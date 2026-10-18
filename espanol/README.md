@@ -14,8 +14,10 @@ Alcance de pagos (D-04, aclarada el 2026-10-16): las consultas se pagan por anti
 2. [Problemática y objetivos](docs/01-problem-statement.md).
 3. [Requerimientos funcionales y no funcionales](docs/02-requirements.md).
 4. [Reglas de negocio](docs/03-business-rules.md).
-5. [Mapa de vistas y brief para Claude Design](docs/04-view-design.md).
-6. [Guía práctica para desarrollar con especificaciones](docs/05-spec-driven-development.md) y [primer ejemplo de funcionalidad](specs/001-schedule-appointment.md).
+5. [Mapa de vistas y acuerdos de diseño](docs/04-view-design.md); su encargo de diseño es el [brief del mapa de navegación por rol](docs/briefs/role-navigation-map.md), uno de los briefs de `docs/briefs/`.
+6. [Modelo de datos y diccionario de datos](docs/07-data-model.md), [diagramas de contexto y de flujo de datos](docs/diagrams/context-dfd.md) y [hoja de ruta, cobertura de la rúbrica y preguntas para la profesora](docs/09-roadmap.md). Los libros generados y los renderizados de diagramas viven en `exports/`.
+7. [Guía práctica para desarrollar con especificaciones](docs/05-spec-driven-development.md) y [primer ejemplo de funcionalidad](specs/001-schedule-appointment.md).
+8. [Estructura del repositorio](docs/10-repository-structure.md): qué pertenece a cada carpeta y cómo se nombran los archivos.
 
 Los PDFs originales se conservan en `contexto/`. [Requisitos del proyecto extraídos de las fuentes originales](../docs/06-source-requirements.md) reúne su alcance, requisitos, reglas, datos y entregables de evaluación en inglés, con una [versión en español](docs/06-source-requirements.md). Omite encabezados institucionales y pies de página; usar también `docs/00-context.md` para las decisiones posteriores del equipo. Los documentos redactados aquí son una base para revisión del equipo, no una aprobación automática de las propuestas.
 
@@ -30,7 +32,7 @@ Trabajar por funcionalidades pequeñas. Para cada una: **necesidad → especific
 | Contexto y alcance | Acuerdos, responsables y dudas registradas | Base creada; falta revisar |
 | Documentación básica | Problemática, RF, RNF y reglas de negocio | Borradores creados |
 | Exploración de interfaz | Mapa general de cinco roles y bocetos | Brief preparado; bocetos pendientes |
-| Primera entrega académica | Diagramas de contexto 0/1/2, entidad-relación y diccionario de datos, además de la documentación básica | Pendiente |
+| Primera entrega académica | Diagramas de contexto 0/1/2, entidad-relación y diccionario de datos, además de la documentación básica | En curso (2026-10-17): borradores escritos, diagramas y libros generados en `exports/`, propuestas etiquetadas; PDF en español y paquete de entrega pendientes |
 | Diseño funcional y de datos | Casos de uso, secuencias y modelo relacional normalizado | Pendiente |
 | Diseño técnico | Arquitectura, autenticación, VPN, contratos y scripts SQL | Pendiente; stack sin elegir |
 | Implementación por flujo | Primero login y agendamiento con validaciones | Pendiente |
@@ -45,28 +47,38 @@ Las entregas académicas se obtuvieron de las rúbricas originales; no basta con
 - `AGENTS.md`: instrucciones comunes del proyecto y entrada para Codex.
 - `CLAUDE.md`: importa las mismas instrucciones para Claude Code.
 - `SKILLS.md`: procedimientos compartidos; `.agents/skills` enlaza a `.claude/skills/` para que ambos agentes lean las mismas skills del proyecto. Usar `claude-codex-sync` para comprobar o reparar esta configuración.
-- `docs/`: contexto funcional compartido; leer solo los documentos relevantes para la tarea.
+- `docs/`: contexto funcional compartido; leer solo los documentos relevantes para la tarea. `docs/10-repository-structure.md` explica cada carpeta.
+- `docs/briefs/`: un brief por diagrama, boceto u otro activo visual (`template.md` ahí mismo); el brief registra qué herramienta produjo realmente el activo.
+- `teammates/`: trabajo producido por integrantes del equipo para revisión (`submissions/`, nunca editado e ignorado por Git) y los informes de revisión (`reviews/`); reglas de nombres, solicitud y compartición en `teammates/README.md`.
 - `specs/template.md`: formato ligero para especificar una funcionalidad cuando se empiece a trabajar en ella.
 - `specs/001-schedule-appointment.md`: ejemplo en borrador para aprender el ciclo antes de implementar.
 - `plans/`: planes del proyecto con fecha. Las propuestas registradas ahí no son decisiones hasta que aparezcan en `docs/00-context.md`.
-- `scripts/`: herramientas versionadas: `trace_check.py` (identificadores, enlaces y espejos en español) y `new_spec.sh` (esqueletos de spec nuevas en ambos idiomas).
+- `scripts/`: herramientas versionadas: `trace_check.py` (identificadores, enlaces y espejos en español), `new_spec.sh` (esqueletos de spec nuevas en ambos idiomas), `data_dictionary_xlsx.py` (diccionario en Excel), `er_panels.py` (paneles ER a partir del diccionario) y `export_diagrams.py` (renderizados SVG/PNG y manifiestos). `exports/` contiene solo archivos generados.
 
 Un encargo a un agente debe incluir: objetivo, RF/RN implicados, archivos a modificar, alcance, pendientes relevantes y cómo verificar el resultado. Ambos agentes pueden implementar o revisar; el equipo asigna responsabilidades por tarea.
 
-## Primer paso en Claude Design
+## Briefs de diseño y Claude Design
 
-Adjuntar el PDF original `contexto/ESPECIFICACIONES PROYECTO FINAL BASES DE DATOS 26-2.pdf` junto con `docs/00-context.md`, `docs/02-requirements.md`, `docs/03-business-rules.md` y `docs/04-view-design.md`. Copiar el prompt del último documento. El PDF conserva las exigencias académicas; los Markdown distinguen las decisiones posteriores del equipo y las propuestas. Si aparece una discrepancia, registrarla para revisión. El encargo inicial es **mapa general de los cinco roles**, no el desarrollo del sistema.
+Todo diagrama, boceto u otro activo visual empieza con un brief en `docs/briefs/` que indica su propósito, contenido, estilo, formato, restricciones, las instrucciones para Claude Design, una lista de aceptación y el resultado realmente obtenido. El primer encargo de diseño (D-06) es [docs/briefs/role-navigation-map.md](docs/briefs/role-navigation-map.md): un **mapa general de los cinco roles**, no el desarrollo del sistema. El PDF que enumera conserva las exigencias académicas; los Markdown distinguen las decisiones posteriores del equipo y las propuestas.
 
-Después, incorporar al proyecto la exportación del diseño, las decisiones tomadas y sus pendientes. Vincular los nombres de pantallas con sus identificadores `UI-*` antes de encargar su implementación.
+Formas de entregar un brief a Claude Design, comprobadas el 2026-10-17:
+
+- Desde una sesión de Claude Code: pedir a Claude que cree el diseño a partir del brief. Claude Code usa el tipo de artefacto Design (Claude Design dentro de Claude), lee los archivos del repositorio directamente y devuelve un enlace privado de claude.ai para revisarlo en el navegador. Requiere sesión iniciada en claude.ai; Codex no tiene equivalente.
+- Desde la aplicación de Claude: abrir Claude Design, adjuntar los archivos que enumera el brief y pegar su prompt.
+- No existe un comando de terminal que envíe un brief: la CLI `claude` no tiene subcomando de diseño y la skill `/design-sync` solo sincroniza una biblioteca de componentes con un proyecto de sistema de diseño.
+
+Después, registrar el resultado en el brief, incorporar al proyecto las decisiones y pendientes, y vincular los nombres de pantallas con sus identificadores `UI-*` antes de encargar su implementación. Todavía no se ha producido ningún diseño.
 
 ## 20 de octubre
 
-- Problemática
-- Requisitos funcionales
-- Requisitos no funcionales
-- Diagrama de contexto
-- Modelo entidad-relación
-- Diccionario de datos
+Entregables de la primera evaluación (cobertura, evidencia y pendientes en [docs/09-roadmap.md](docs/09-roadmap.md)):
+
+- [Problemática](docs/01-problem-statement.md)
+- [Requerimientos funcionales y no funcionales](docs/02-requirements.md)
+- [Reglas de negocio](docs/03-business-rules.md), incluidas la matriz de permisos y las transiciones de estado propuestas
+- [Diagramas de contexto, niveles 0, 1 y 2](docs/diagrams/context-dfd.md), renderizados en `exports/es/diagrams/`
+- [Modelo entidad-relación](docs/07-data-model.md), renderizado en `exports/es/diagrams/`
+- Diccionario de datos: `exports/es/data-dictionary.xlsx`, generado desde el mismo documento
 
 ## Referencias
 

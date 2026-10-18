@@ -12,8 +12,10 @@ Payment scope (D-04, clarified 2026-10-16): consultations are prepaid online thr
 2. [Problem statement and objectives](docs/01-problem-statement.md).
 3. [Functional and non-functional requirements](docs/02-requirements.md).
 4. [Business rules](docs/03-business-rules.md).
-5. [View map and brief for Claude Design](docs/04-view-design.md).
-6. [Practical guide to specification-driven development](docs/05-spec-driven-development.md) and [first feature example](specs/001-schedule-appointment.md).
+5. [View map and design agreements](docs/04-view-design.md); its design assignment is the [role navigation map brief](docs/briefs/role-navigation-map.md), one of the briefs in `docs/briefs/`.
+6. [Data model and data dictionary](docs/07-data-model.md), [context and data-flow diagrams](docs/diagrams/context-dfd.md), and [roadmap, rubric coverage, and instructor questions](docs/09-roadmap.md). Generated workbooks and diagram renderings live in `exports/`.
+7. [Practical guide to specification-driven development](docs/05-spec-driven-development.md) and [first feature example](specs/001-schedule-appointment.md).
+8. [Repository structure](docs/10-repository-structure.md): what belongs in each folder and how files are named.
 
 The original PDFs are preserved in `contexto/`. [Project requirements from the original sources](docs/06-source-requirements.md) collects their scope, requirements, rules, data, and assessment deliverables in English, with a [Spanish version](espanol/docs/06-source-requirements.md). It omits institutional headings and page footers; use `docs/00-context.md` alongside it for later team decisions. The documents written here provide a basis for team review; they do not automatically approve the proposals.
 
@@ -28,7 +30,7 @@ Work on small features. For each one: **need → specification → mockup → re
 | Context and scope | Recorded agreements, owners, and questions | Foundation created; review pending |
 | Basic documentation | Problem statement, RF, RNF, and business rules | Drafts created |
 | Interface exploration | General map of five roles and mockups | Brief prepared; mockups pending |
-| First academic submission | Context diagrams 0/1/2, entity-relationship diagram, and data dictionary, along with the basic documentation | Pending |
+| First academic submission | Context diagrams 0/1/2, entity-relationship diagram, and data dictionary, along with the basic documentation | In progress (2026-10-17): drafts written, diagrams and workbooks generated in `exports/`, proposals labeled; Spanish PDF and submission package pending |
 | Functional and data design | Use cases, sequences, and normalized relational model | Pending |
 | Technical design | Architecture, authentication, VPN, contracts, and SQL scripts | Pending; stack not selected |
 | Implementation by workflow | Login and scheduling with validations first | Pending |
@@ -43,28 +45,38 @@ The academic deliverables were taken from the original rubrics; preparing mockup
 - `AGENTS.md`: shared project instructions and entry point for Codex.
 - `CLAUDE.md`: imports the same instructions for Claude Code.
 - `SKILLS.md`: shared procedures; `.agents/skills` links to `.claude/skills/` so both agents read the same project skills. Use `claude-codex-sync` to check or repair this arrangement.
-- `docs/`: shared functional context; read only documents relevant to the task.
+- `docs/`: shared functional context; read only documents relevant to the task. `docs/10-repository-structure.md` explains every folder.
+- `docs/briefs/`: one brief per diagram, mockup, or other visual asset (`template.md` there); the brief records which tool actually produced the asset.
+- `teammates/`: work produced by teammates for review (`submissions/`, never edited and ignored by Git) and the review reports (`reviews/`); naming, request, and sharing rules in `teammates/README.md`.
 - `specs/template.md`: lightweight format for specifying a feature when work on it begins.
 - `specs/001-schedule-appointment.md`: draft example for learning the cycle before implementation.
 - `plans/`: dated project plans. Proposals recorded there are not decisions until they appear in `docs/00-context.md`.
-- `scripts/`: tracked tooling: `trace_check.py` (identifiers, links, and Spanish mirrors) and `new_spec.sh` (new spec skeletons in both languages).
+- `scripts/`: tracked tooling: `trace_check.py` (identifiers, links, and Spanish mirrors), `new_spec.sh` (new spec skeletons in both languages), `data_dictionary_xlsx.py` (Excel dictionary), `er_panels.py` (ER panels from the dictionary), and `export_diagrams.py` (SVG/PNG renderings and manifests). `exports/` contains only generated files.
 
 An assignment to an agent must include: objective, relevant RF/RN, files to modify, scope, relevant open questions, and how to verify the result. Both agents can implement or review; the team assigns responsibilities per task.
 
-## First step in Claude Design
+## Design briefs and Claude Design
 
-Attach the original PDF `contexto/ESPECIFICACIONES PROYECTO FINAL BASES DE DATOS 26-2.pdf` along with `docs/00-context.md`, `docs/02-requirements.md`, `docs/03-business-rules.md`, and `docs/04-view-design.md`. Copy the prompt from the last document. The PDF preserves the academic requirements; the Markdown files distinguish the team's later decisions from proposals. If a discrepancy appears, record it for review. The initial assignment is a **general map of the five roles**, not system development.
+Every diagram, mockup, or other visual asset starts with a brief in `docs/briefs/` that states its purpose, content, style, format, constraints, the instructions for Claude Design, an acceptance checklist, and the result actually obtained. The first design assignment (D-06) is [docs/briefs/role-navigation-map.md](docs/briefs/role-navigation-map.md): a **general map of the five roles**, not system development. The PDF it lists preserves the academic requirements; the Markdown files distinguish the team's later decisions from proposals.
 
-Afterward, incorporate the design export, decisions made, and open questions into the project. Link screen names to their `UI-*` identifiers before assigning their implementation.
+Ways to hand a brief to Claude Design, checked on 2026-10-17:
+
+- From a Claude Code session: ask Claude to create the design from the brief. Claude Code uses the Design artifact type (Claude Design inside Claude), reads the repository files directly, and returns a private claude.ai link to review in the browser. It needs a claude.ai login; Codex has no equivalent.
+- From the Claude app: open Claude Design, attach the files listed in the brief, and paste its prompt.
+- There is no terminal command that sends a brief: the `claude` CLI has no design subcommand, and the `/design-sync` skill only synchronizes a component library with a design-system project.
+
+Afterward, record the result in the brief, incorporate the decisions and open questions into the project, and link screen names to their `UI-*` identifiers before assigning their implementation. No design has been produced yet.
 
 ## October 20
 
-- Problem statement
-- Functional requirements
-- Non-functional requirements
-- Context diagram
-- Entity–relationship model
-- Data dictionary
+First-assessment deliverables (coverage, evidence, and open questions in [docs/09-roadmap.md](docs/09-roadmap.md)):
+
+- [Problem statement](docs/01-problem-statement.md)
+- [Functional and non-functional requirements](docs/02-requirements.md)
+- [Business rules](docs/03-business-rules.md), including the proposed permissions matrix and status transitions
+- [Context diagrams, levels 0, 1, and 2](docs/diagrams/context-dfd.md), rendered in `exports/es/diagrams/`
+- [Entity–relationship model](docs/07-data-model.md), rendered in `exports/es/diagrams/`
+- Data dictionary: `exports/es/data-dictionary.xlsx`, generated from the same document
 
 ## References
 

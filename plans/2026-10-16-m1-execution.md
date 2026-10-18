@@ -1,0 +1,61 @@
+# M1 execution plan after the proposal review
+
+Status: revised execution instructions, 2026-10-16. The user authorized the necessary review corrections. Their behavioral scope is recorded as D-24 in [context](../docs/00-context.md); D-10–D-23 are not approved wholesale. This tracked plan supersedes the local Claude plan `~/.claude/plans/what-s-next-serene-heron.md` where they differ. The [project plan](2026-10-16-project-plan.md) remains the broader roadmap.
+
+## Scope and ownership
+
+Deliver the first-assessment package for 2026-10-20: problem statement, RF/RNF, business rules, DFD levels 0/1/2, ER model, and Excel data dictionary. Prepare the Spanish PDF and supporting exports. Do not implement the application or choose a payment provider merely to complete these artifacts.
+
+Inspect the current working tree before editing. Some original T1–T5 work already exists in docs 01–03, 07, and 09 and their mirrors; reconcile it instead of regenerating or reverting it. One agent owns a file at a time. Finish with Spanish mirrors and structural checks. A baseline commit is not a prerequisite to proceed, and no commit/push or course submission is authorized by this plan; `/commit-push` remains the separate trigger.
+
+## Corrections that govern the documents
+
+Use D-24 as the authority for these corrections; preserve existing identifiers and annotate partial adoption of PRN-09–PRN-12/PRN-14 rather than renumbering them.
+
+1. **Payments:** eight hours from booking `created_at`; verification accepted through the exact deadline, expiration strictly afterward. Keep provider payment time and system verification time separate. Late notification is different from late payment, but neither restores an expired/canceled appointment; unapplied verified money follows online reconciliation/refund. Missing/untrusted evidence cannot mark a payment verified. Cashier handles only medications/additional services. P-01/P-07 still govern provider and exception execution.
+2. **Clinical access:** end broad access and ordinary clinical entry no later than 24 hours after scheduled start, or earlier at closure/cancellation/no-show. Reading own historical documents and appending a justified correction do not reopen the whole patient record. Put unresolved outcomes on reception's follow-up list; never infer that care happened or that a patient failed to attend.
+3. **Doctor cancellation:** reception may apply status 5 after start to a still-paid, unserved appointment when no consultation began; require reason/evidence and 100% online refund. Patient cancellation remains before start. Terminal-outcome corrections and interrupted care remain P-06. Add the source-gap interpretation to the instructor questions.
+4. **Minors:** adult-only self-registration is still a proposal. If retained, provide the verified responsible adult limited, expiring access to that appointment's online payment and refund status, with no clinical access and no shared child login. Reception still handles booking/cancellation. Do not draw an online payment journey that nobody can access.
+5. **Permissions/history:** doctors read their own sensitive profile fields without editing them. Clinical corrections append linked versions/addenda preserving original values. Distinguish authorized D-24 clauses from unapproved adjacent assumptions in tables and captions.
+6. **Money/sales:** explicit sellable units; two-decimal refund rounding with ties away from zero. Draft sales can be corrected before collection. Errors in finalized sales become recorded incidents; do not silently edit money/stock or claim that a sale reversal is implemented.
+
+## Resume T1–T5: align rules, requirements, and model
+
+- Reconcile docs 00/02/03/04/07/09, SPEC-001, and the project plan with D-24. Update the Spanish mirrors. Keep source extraction in doc 06 intact; update only its later-team-decisions section if needed.
+- The matrix is not automatically confirmed because its basis omits a particular P identifier. Each clause inherits its actual source/decision/proposal status, including P-06/P-09/P-10 and PRN references.
+- Keep the proposed 31-entity inventory as a starting point, not an enforced count. Model payment timestamps separately; retain event verification/match/result evidence, refund linkage, clinical version links, and the bounded financial-access mechanism for responsible adults. A reconciliation result must record who/what resolved it, when, and with which financial outcome, even if no separate reconciliation table is used.
+- Add instructor questions for the exceptional doctor cancellation, minors restriction, permitted simulation, DFD level numbering, and dictionary size notation. Online consultation payment itself is already D-04; do not describe the cashier as the source-required consultation payment route.
+- Update only claims actually supported by the current files. File existence is not completion, rendering, approval, or verification.
+
+## T6 and T9–T13: dictionary and workbook
+
+The canonical dictionary remains in `docs/07-data-model.md`, with the format specified by `sql-conventions`. The Spanish mirror is the source for the submission workbook. Use the spreadsheet skill when creating the actual exporter/workbook.
+
+- Test the parser/exporter first against a disposable, complete fixture containing `role` and `user_account`, with the FK target present. It is not the hospital's final dictionary. Test malformed rows, duplicate columns, unresolved FKs, invalid null values, and failure without partial output.
+- Do not relax FK validation to accommodate an incomplete three-table hospital skeleton. For each intermediate model export, include the complete dependency set or wait for the full dictionary before claiming validation passed.
+- Preserve key/field/type/size/null information required by S2, plus defaults, constraints, and descriptions. Define what size means for length, precision/scale, and fixed-size types; do not silently leave required rubric data blank. Document instructor-dependent interpretation.
+- Include an index with links, readable column widths/wrapping, filters, and frozen headers. Reopen and compare every exported field with its source; inspect workbook appearance in a spreadsheet application or rendered preview.
+- Guarantee repeatable semantic contents. Setting only `wb.properties.created` does not establish byte-identical XLSX files. Record checksums of the actual final artifacts; claim byte reproducibility only if serialization/ZIP metadata are controlled and tested.
+- Crow's-foot ER panels must cover every FK and preserve optionality. Provide a coverage map assigning each relation a canonical panel; repeated context entities are allowed. Make composite and multivalued attributes explicit in diagram annotations and the mapping table. Retain normalization reasoning and historical snapshots.
+
+## T7–T8 and T14: diagrams
+
+Use faithful Yourdon-DeMarco notation: circular processes, rectangular external entities, and data stores as two parallel lines. A database cylinder is not the agreed substitute. Use Graphviz DOT for DFDs if Mermaid cannot render the required notation faithfully; keep Mermaid for crow's-foot ER. Record the DFD format exception in docs 05 and keep both languages synchronized.
+
+Level 0 contains one system process; level 1 decomposes it; level 2 decomposes scheduling/online payment. Label flows and check parent/child balancing. Include the online payment service as an external entity; label a simulator only if selected. Keep cashier sales separate from consultation payment/refund flows. Trace stores to model tables.
+
+Export both Mermaid and DOT inputs through the planned script to PNG/SVG, using pinned/tested tools and explicit engine selection. Avoid platform-specific browser paths as the only supported configuration. Require export names unique across all input files within each language, not merely within a file. Never overwrite another diagram with the same slug. Inspect every output for clipping, overlaps, labels, and readable text; update the manifest only after successful generation.
+
+## T15–T19: assemble and verify the mandatory package
+
+- Update README/docs 05/docs 09 with actual artifact paths, commands, status, evidence, and unanswered instructor questions. Do not claim that all decisions after D-09 are unapproved: D-24 is recorded, while D-10–D-23 remain proposals except for the explicit adopted corrections.
+- Run `python3 scripts/trace_check.py`; fix errors, review warnings, and report them. Search for stale payment, access-window, and cancellation wording manually. A search for words such as “confirmed” is not an approval audit; legitimate confirmed decisions must remain labeled correctly.
+- Reserve time on October 19 for **mandatory T19: the Spanish submission PDF**. Use the PDF skill to render and visually inspect it. Include all S2 items and clear references to the accompanying workbook. Ensure diagrams are readable at normal viewing size.
+- Build the final package containing the PDF, Excel dictionary, diagram exports, and a text manifest of file hashes and source revision/working-tree status. Mark submission evidence pending until someone actually submits through the authorized course channel.
+- If reviewers do not answer, record “review not received,” never approval. Preserve unresolved business/instructor decisions as such.
+
+## Cut order and completion evidence
+
+If time is tight, cut decorative polish, redundant overview diagrams, and optional architectural elaboration first. Do not cut the PDF, dictionary fields, required notation, balancing, existing clinical-history requirements, or availability entities while the retained rules depend on them. Any scope cut must propagate consistently through RF/RN, model, dictionary, diagrams, and mirrors.
+
+Done means every S2 row has an existing artifact and actual evidence: structural check, complete dictionary/FK check, workbook reopen comparison, inspected diagrams, inspected PDF, and source-to-artifact coverage. It does not mean the application, VPN, payments, SQL schema, or clinical controls are implemented.

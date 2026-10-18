@@ -10,6 +10,7 @@ Checks:
 - local Markdown links resolve to existing files;
 - every English .md not listed in scripts/mirror-exclusions.txt has a mirror in
   espanol/ with the same heading structure and the same identifier set.
+Markdown under teammates/submissions/ belongs to teammates and is never scanned.
 
 Exit status is 1 when errors were found (or warnings with --strict), else 0.
 These are structural checks only; they do not prove correct translation,
@@ -43,6 +44,8 @@ DEFAULT_EXCLUSIONS = ["espanol/", "contexto/", ".claude/", ".agents/", ".codex/"
 # Directories and root files never scanned at all (local agent configuration). xd
 SKIP_DIRS = {".git", ".claude", ".agents", ".codex", "node_modules", "contexto"}
 SKIP_FILES = {"AGENTS.md", "CLAUDE.md", "SKILLS.md"}
+# Directories by path relative to the root whose Markdown is not ours (teammates' originals); never scanned. xd
+SKIP_PATHS = {"teammates/submissions"}
 
 ID_PATTERN = r"(RF|RNF|RN|PRN|UI|D|P|SPEC|CA)-([A-Z]?\d{2,3})"
 ID_RE = re.compile(r"\b" + ID_PATTERN + r"\b")
@@ -101,7 +104,10 @@ def is_excluded(rel, exclusions):
 def list_markdown(root):
     files = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        rel_dir = os.path.relpath(dirpath, root).replace(os.sep, "/")
+        rel_dir = "" if rel_dir == "." else rel_dir
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS
+                             and (f"{rel_dir}/{d}" if rel_dir else d) not in SKIP_PATHS)
         for name in sorted(filenames):
             if not name.lower().endswith(".md"):
                 continue

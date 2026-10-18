@@ -1,17 +1,6 @@
-# General map and brief for Claude Design
+# View map and design agreements
 
-Status: draft v0.1, 2026-10-12. Confirmed objective D-06: explore the general map of the five roles. Mockups are pending; this document is the design assignment.
-
-## What to deliver first
-
-1. Navigation map for the five profiles and the points where their tasks connect.
-2. Low-fidelity mockups of login and one main screen per role: six initial views.
-3. Minimal navigable prototype connecting the initial views, with fictional data.
-4. Inventory of secondary screens and a list of decisions/questions discovered.
-
-If a role selector is used to present the prototype, it must indicate **demonstration mode**. In production, access depends on the authenticated account; the selector does not grant permissions.
-
-After reviewing the map, detail one workflow at a time. Do not design every screen with final polish in the first iteration.
+Status: draft v0.2, 2026-10-17. Confirmed objective D-06: explore the general map of the five roles. This document owns the `UI-*` identifiers and the agreements every mockup must preserve; the design assignment for Claude Design is the [role navigation map brief](briefs/role-navigation-map.md). Mockups are pending.
 
 ## Agreements the mockup must preserve
 
@@ -50,14 +39,15 @@ IDs are preserved even if names change. A view can be implemented as a page, tab
 | UI-P02 | My data | View personal details; editing only if agreed | RF-02; P-09 |
 | UI-P03 | Schedule appointment | Steps for specialty, doctor, date, time slot, and review | RF-05; RN-01/02/03/04 |
 | UI-P04 | Appointment confirmation | Reference number, appointment data, línea de captura, deadline, and online prepayment instructions; no cashier step | RF-06; D-04; P-01 |
-| UI-P05 | My appointments and details | Date/status filters, confirmation document, cancellation, and history | RF-08/09 |
+| UI-P05 | My appointments and details | Date/status filters, confirmation document, cancellation, history, and link to the pending payment order of an attended appointment (UI-P09) | RF-08/09; D-25 |
 | UI-P06 | Confirm cancellation | Applicable policy and estimated refund before accepting online; link to refund tracking | RF-09/10; RN-07; D-04 |
 | UI-P07 | Online consultation payment | Línea de captura, amount, deadline, payment instructions, and verified status; integration not yet selected | RF-07; D-04; P-01/P-05 |
 | UI-P08 | Online consultation refund tracking | Entitlement, processing, verified execution or failure; no cashier visit | RF-10; D-04; P-07 |
+| UI-P09 | Pending payment order | Folio, items, quantities, prices, total, validity, and state of the order issued at the consultation, also printed at the consultation; item names only, no clinical content | RF-19; D-25; RN-30/RN-31; P-18/P-19; proposed view |
 | UI-D01 | Doctor schedule | Day/week, patients, time slots, and consultation rooms | RF-08 |
-| UI-D02 | Consultation | Appointment/patient data, clinical information, and care outcome; requires hospital-network VPN access | RF-11; RNF-03; D-09; P-06 |
+| UI-D02 | Consultation | Identity panel with the patient's name and the relevant appointment and medical-record data; findings, weight, height, diagnosis, treatment, and observations; prescription with medications and instructions; selection of additional services from the general catalog and the specialty catalog (candidate entries labeled as proposals) with the summary of the service order and the pending payment order issued at closure; care outcome; requires hospital-network VPN access | RF-11/RF-12/RF-19; RNF-03; D-09; D-25; RN-29/RN-30; PRN-15/PRN-16; P-06/P-18/P-19 |
 | UI-D03 | Medical record | Allergies, blood type, medical history, weight, height, and consultations; requires hospital-network VPN access | RF-11; RNF-03; D-09; P-04/P-12 |
-| UI-D04 | Prescriptions | List, issuance, and printable view; requires hospital-network VPN access | RF-12; RNF-03; D-09 |
+| UI-D04 | Prescriptions | List, issuance with medications and medical instructions, and printable view; requires hospital-network VPN access | RF-12; RNF-03; D-09; D-25 |
 | UI-D05 | My profile | Sensitive data for viewing and working schedule | RN-12/13 |
 | UI-D06 | Cancellation requests | Submit a request and track reception's response | RF-09; RN-08 |
 | UI-R01 | Reception home | Today's schedule and cancellation requests | RF-08/09 |
@@ -65,9 +55,9 @@ IDs are preserved even if names change. A view can be implemented as a page, tab
 | UI-R03 | Patients | Search, registration, administrative record, and appointments | RF-02/08; RN-14 |
 | UI-R04 | Staff | Register/view doctors and receptionists; working schedules according to agreed permissions | RF-03/04; RN-11/15; P-02 |
 | UI-R05 | Cancellations | Doctors' requests, approval, and patient cancellations | RF-09; RN-07/08 |
-| UI-K01 | Cashier home | Medication/additional-service sales and proposed daily summary; no consultation payments | RF-14; D-04 |
+| UI-K01 | Cashier home | Queue of pending payment orders from consultations, medication/additional-service sales, and proposed daily summary; no consultation payments | RF-14/RF-19; D-04; D-25; RN-31 |
 | UI-K02 | Retired: appointment payments at cashier | Historical identifier retained; excluded from navigation and permissions; online replacement UI-P07 | D-04; RF-07 |
-| UI-K03 | Sale | Medications/services, quantities, total, and payment collection; customer without an account | RF-14; RN-16/22 |
+| UI-K03 | Sale | Start from a pending payment order (by folio or patient name) or from scratch for a walk-in customer; items, quantities, prices, total, and payment collection; optional medication lines removable at the patient's request; no diagnosis, findings, prescription instructions, or medical record | RF-14/RF-19; RN-16/22; RN-30/RN-31; D-25; P-18/P-19 |
 | UI-K04 | Sales receipts | View and retrieve receipts again | RF-14; reprinting proposed |
 | UI-K05 | Retired: consultation refunds at cashier | Historical identifier retained; excluded from navigation and permissions; online tracking UI-P08 | D-04; RF-10 |
 | UI-K06 | Stock | View available medications, without clinical content | RF-13; proposed permissions P-02 |
@@ -86,7 +76,8 @@ Do not give administrators all access by default: their detailed matrix must be 
 - **Expiration:** appointment without confirmation within the deadline → cancellation for nonpayment → slot becomes available. The actual automatic process is designed later.
 - **Doctor cancellation:** doctor requests online → reception decides online → if approved, appointment canceled with 100% refund entitlement → online refund processing and verified result; no cashier intervention.
 - **Patient cancellation:** patient or reception cancels online → calculation according to policy → online refund processing and verified result, when applicable.
-- **Sale:** cashier selects medication/service → records payment and sales receipt → inventory is updated according to rules to be validated.
+- **Consultation and services (D-25):** doctor verifies identity → records findings, diagnosis, treatment, and prescription → indicates additional services → at closure the system issues the service order and the pending payment order → patient pays medications and services at the cashier if they buy them (P-18) → cashier issues the receipt; the consultation fee was prepaid online.
+- **Sale:** cashier starts from a pending payment order or selects medication/service for a walk-in customer → records payment and sales receipt → inventory is updated according to rules to be validated.
 - **Administration:** maintains the catalogs and accounts used by other profiles, according to permissions still to be agreed.
 
 The online prepayment channel is confirmed (D-04). Do not require a cashier visit for consultation payment/cancellation/refund, or claim a live payment integration while P-01 remains open. Doctor approvals by reception remain in the online workflow.
@@ -99,45 +90,10 @@ The online prepayment channel is confirmed (D-04). Do not require a cashier visi
 | Schedule | With appointments, no appointments, no time slots, slot taken during confirmation, invalid date |
 | Patient | No upcoming appointment, awaiting payment, paid, expired, canceled, completed, no-show |
 | Cancellation | Refund of 100/50/0%; doctor's request pending/approved/rejected, as a proposal |
-| Cashier | Sale/receipt not found, sale already collected, sale without items, insufficient stock; no consultation-payment/refund actions |
+| Cashier | Sale/receipt not found, sale already collected, sale without items, insufficient stock; pending order not found, already paid, expired, or canceled; optional line removed at the patient's request (P-18); no consultation-payment/refund actions |
 | Online consultation payment/refund | Invalid or expired línea de captura, awaiting verification, duplicate/late notification, payment failure, refund pending/processing/completed/failed; detailed reconciliation in P-01/P-05/P-07 |
-| Doctor | Patient with no medical history, recorded allergy, new prescription, and existing prescription |
+| Doctor | Patient with no medical history, recorded allergy, new prescription, and existing prescription; identity not confirmed, specialty catalog without candidates, inactive service, order summary with nothing to pay |
 
 The error states shown are design scenarios; they must be linked to acceptance criteria before implementation. Do not create new appointment statuses without updating their specification.
 
-## Provisional visual direction
-
-Interface in Spanish, readable and restrained; operational content first. Consistent components across profiles: search controls, forms, tables, appointment cards, status labels, and confirmations. Labels include text, not just color.
-
-Brand, palette, and typography will be chosen later. Use a working name and fictional data. Do not add photographs or decoration that compete with schedules and forms. Currency, dates, and example fields are for demonstration until their formats are agreed.
-
-## Initial prompt to copy into Claude Design
-
-```text
-We are designing an academic hospital management system project at an early stage. We want to explore navigation and content layout before developing the system.
-
-Read the original PDF “ESPECIFICACIONES PROYECTO FINAL BASES DE DATOS 26-2.pdf” and the four attached derived documents: 00-context.md, 02-requirements.md, 03-business-rules.md, and 04-view-design.md. Use the PDF to check the academic requirements; the Markdown files also record the team's later decisions. Distinguish confirmed decisions from proposals and open questions. If you find a discrepancy, flag it for review. Preserve UI/RF/RN IDs so design and specifications can be linked.
-
-The entire application is web-based and has five roles: patient, doctor, receptionist, cashier, and administrator. Reception, cashier, and administration require VPN access to the hospital's private network. Doctors require the same access for consultation, medical record, and prescription functions (UI-D02/UI-D03/UI-D04); without it, show access denied without clinical content. The network policy for other doctor functions remains open in P-10. The patient interface needs mobile adaptation; the other profiles need a comfortable computer layout, and the doctor also needs a tablet layout.
-
-First create the general navigation map for the five roles and low-fidelity mockups of six views: login (UI-C01), patient home (UI-P01), doctor schedule (UI-D01), reception home (UI-R01), cashier home (UI-K01), and administrator home (UI-A01). Include menus for their secondary views, identifying which still need to be designed. Make this minimal presentation navigable with fictional data. If you use a profile selector to explore the prototype, label it as demonstration mode.
-
-Critical rules: reception does not collect payments or view prescriptions or medical records; the cashier collects only medication and additional-service payments. Consultations are prepaid online using a línea de captura; consultation payments, cancellations, and refunds are managed online without cashier intervention (D-04). A doctor’s cancellation still requires reception’s online approval. There is no rescheduling. Appointments are requested between 48 hours and three months in advance, with an available doctor and time slot within their working schedule; the patient cannot have another pending appointment with that same doctor. The confirmation includes the línea de captura and an 8-hour deadline. The payment provider and verification mechanism remain open. Patient cancellation: proposed intervals of 100% at least 48 hours in advance, 50% from 24 to less than 48 hours, and 0% with less than 24 hours’ notice; cancellation by a doctor gives a 100% refund. Executing the online refund is separate from canceling. Audit logs cannot be edited or deleted.
-
-Detailed administrator permissions and some rules remain open. Do not grant clinical access or universal permissions by default. Flag every new proposal in a separate list without presenting it as a confirmed requirement.
-
-Include empty and populated view variants, and representations of errors/internal access without VPN. There is no need to detail every screen now. Propose a consistent visual layout in Spanish and record the decisions. The result is a mockup with simulations; do not connect a database, VPN, or real payments.
-
-Deliver: map by role, six initial views, minimal navigable walkthrough, inventory of secondary views with their IDs, and a short list of questions. Do not choose the production stack. When a question does not block the general map, record it and continue.
-```
-
-## How to review and bring the design back into the project
-
-- Check that all five profiles and the six requested initial views appear.
-- Check the separation of reception/cashier responsibilities and the doctor's clinical access.
-- Review whether navigation makes it clear who schedules, confirms, provides care, and cancels.
-- Verify empty states/errors and that the prototype does not present proposals as approved functions.
-- Save the export and decisions alongside a spec for the workflow to be implemented. Use UI-* IDs to name views and link them to RF/RN.
-- Incorporate business changes into the shared documents before asking Codex or Claude Code to implement that behavior.
-
-Reference on workflows, prototypes, and design handoff: [official Claude Design guide](https://academy.claude.com/tutorials/using-claude-design-for-prototypes-and-ux).
+The visual direction, the prompt for Claude Design, the acceptance checklist, and the record of what was actually produced live in the [role navigation map brief](briefs/role-navigation-map.md); when the design comes back, its decisions are incorporated here and in the owner documents before any implementation is assigned.

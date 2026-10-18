@@ -11,3 +11,8 @@ SKILLS.md
 AGENTS.md
 espanol/SKILLS.md
 espanol/AGENTS.md
+__pycache__/
+
+# Teammates' originals stay local until their author agrees to share them (then git add -f). xd
+teammates/submissions/*
+!teammates/submissions/.gitkeep

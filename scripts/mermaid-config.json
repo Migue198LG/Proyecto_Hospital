@@ -1,0 +1,5 @@
+{
+  "theme": "neutral",
+  "flowchart": { "useMaxWidth": false },
+  "er": { "useMaxWidth": false, "layoutDirection": "LR" }
+}

@@ -10,7 +10,7 @@ El proceso se parece al flujo *Specify → Plan → Tasks → Implement → Conv
 
 ## Dos niveles de especificación
 
-1. **Nivel de proyecto:** `docs/00-context.md` registra decisiones y pendientes; `01-problem-statement.md` explica el problema; `02-requirements.md` reúne RF/RNF; `03-business-rules.md` contiene RN; `04-view-design.md` identifica las pantallas. El PDF de `contexto/` es la fuente académica original.
+1. **Nivel de proyecto:** `docs/00-context.md` registra decisiones y pendientes; `01-problem-statement.md` explica el problema; `02-requirements.md` reúne RF/RNF; `03-business-rules.md` contiene RN; `04-view-design.md` identifica las pantallas; `briefs/` contiene el brief de cada diagrama o boceto. El PDF de `contexto/` es la fuente académica original.
 2. **Nivel de funcionalidad:** un archivo en `specs/` concreta un recorrido que una persona puede completar o una operación del sistema. Ejemplo: `specs/001-schedule-appointment.md`. Se crea desde `specs/template.md`, con referencias a los IDs globales, criterios de aceptación, casos límite y preguntas abiertas.
 
 El documento de proyecto se modifica cuando cambia una regla o decisión compartida. La spec de una funcionalidad se modifica cuando cambia el comportamiento de esa funcionalidad. Un boceto no reemplaza ninguno de los dos.
@@ -80,13 +80,21 @@ Al terminar una tarea, el resultado debe decir qué RF/RN/CA cubre, qué se veri
 ## Orden recomendado ahora
 
 1. Revisar en equipo los borradores de problemática, RF/RNF y RN. Identificar qué proviene del PDF y qué es propuesta.
-2. Obtener en Claude Design el mapa general de cinco roles y seis vistas iniciales, usando `docs/04-view-design.md`.
+2. Obtener en Claude Design el mapa general de cinco roles y seis vistas iniciales, usando `docs/briefs/role-navigation-map.md`.
 3. Preparar los diagramas de contexto, entidad-relación y diccionario de datos de la primera rúbrica; resolver preguntas de negocio que afecten esos modelos.
 4. Refinar `SPEC-001` y elegir el stack cuando se vaya a planear su implementación.
 5. Implementar y verificar primero un recorrido pequeño: registro/login, agendamiento, comprobante y confirmación de pago según el método que acuerden.
 6. Continuar con cancelaciones, consulta/receta, venta/inventario, administración y bitácoras, cada una con su propia spec y criterios.
 
 Los pasos 2 y 3 pueden avanzar a la vez, con revisión cruzada: el boceto puede revelar datos que falten en el modelo, y el modelo puede revelar preguntas de interfaz. La segunda rúbrica exige agendar una cita desde aplicación o web con validaciones; por eso este recorrido merece atención temprana.
+
+## Revisión del trabajo del equipo
+
+El trabajo que un integrante del equipo entrega para revisión va a `teammates/submissions/` y ahí nunca se edita, mueve ni borra. La revisión es un informe aparte en `teammates/reviews/`, escrito a partir de su plantilla, que compara el trabajo con las decisiones confirmadas, los requerimientos, las reglas de negocio, el inventario de vistas, el modelo de datos y los requisitos de la fuente, cita identificadores y etiqueta como tales las propuestas y las preguntas pendientes. Los huecos que la revisión detecta en los documentos del proyecto se registran en el informe, no se corrigen dentro de él. Los nombres, cómo solicitar una revisión y cuándo los originales pueden entrar al repositorio están en [teammates/README.md](../teammates/README.md).
+
+## Briefs para activos visuales
+
+Un diagrama, boceto, prototipo o cualquier otro activo visual empieza con un brief copiado de `briefs/template.md` a `docs/briefs/<slug-del-activo>.md` (y su espejo en español). El brief indica propósito, contenido, estilo y notación, formato, restricciones, las instrucciones que necesitaría Claude Design, una lista de aceptación y una sección Resultado que nombra la herramienta realmente usada y la ruta o enlace de salida. Los diagramas que deben coincidir con el modelo se producen con los scripts del repositorio a partir de fuentes guardadas en los documentos; los mapas de navegación, bocetos y prototipos se producen en Claude Design, ya sea desde una sesión de Claude Code (tipo de artefacto Design) o en la aplicación de Claude con los adjuntos y el prompt del brief. Un brief cuyo Resultado dice "pendiente" significa que no se produjo nada; no describir ese activo como diseñado.
 
 ## Scripts y verificaciones compartidos
 
@@ -96,7 +104,12 @@ Los archivos de configuración de agentes (`AGENTS.md`, `CLAUDE.md`, `SKILLS.md`
 | --- | --- | --- |
 | `python3 scripts/trace_check.py` | Verifica que cada identificador RF/RNF/RN/PRN/UI/D/P/SPEC/CA citado esté definido en su documento propietario, que los enlaces locales resuelvan, que cada `.md` en inglés tenga su espejo en `espanol/` con la misma estructura de encabezados e identificadores, y lista como propuestas los identificadores que solo existen en `plans/` | Traducción correcta, consistencia de permisos, balanceo de diagramas ni cobertura completa de requerimientos; eso requiere revisión manual |
 | `scripts/new_spec.sh <slug> ["Name"] ["Nombre"]` | Crea `specs/NNN-<slug>.md` y `espanol/specs/NNN-<slug>.md` a partir de ambas plantillas con el siguiente número libre y estado borrador | Que las referencias sean correctas; tomarlas de los documentos propietarios y revisarlas |
+| `python3 scripts/data_dictionary_xlsx.py [--lang es] [--check]` | Genera `exports/<lang>/data-dictionary.xlsx` a partir de la sección de diccionario de `docs/07-data-model.md` (o su espejo) con una hoja índice y una hoja por tabla; rechaza cualquier tabla que se desvíe del formato fijo; `--check` vuelve a abrir el libro y compara cada celda con la fuente | Que el modelo sea correcto o completo; solo que el libro coincide con el Markdown |
+| `python3 scripts/export_diagrams.py [--lang es]` | Renderiza cada bloque DOT (diagramas de contexto) y Mermaid (paneles ER) que lleve una directiva de exportación a `exports/<lang>/diagrams/*.svg` y `*.png` con Graphviz y la mermaid-cli fijada, y después reescribe `exports/<lang>/MANIFEST.txt` con hashes SHA-256 | Que los diagramas sean correctos o legibles; abrir los PNG y mirarlos |
+| `python3 scripts/er_panels.py [--check]` | Regenera los paneles ER de pata de gallo dentro de `docs/07-data-model.md` y su espejo a partir de las tablas del diccionario, de modo que cada llave foránea se dibuje exactamente una vez; `--check` falla cuando los paneles están desactualizados | Que el modelo sea correcto; solo que los diagramas coinciden con el diccionario |
 
 Definición de terminado para una tarea de documentación: el documento propietario define cualquier identificador nuevo, los documentos afectados lo citan, el espejo en español está actualizado, `trace_check.py` no reporta errores y la entrega indica lo que queda pendiente. Para tareas de implementación, agregar los criterios de aceptación ejecutados y su evidencia; pasar la verificación estructural no es una prueba funcional.
 
 Las rutas sin espejo en español están listadas en `scripts/mirror-exclusions.txt`, la única lista que usan la verificación y el hook de Claude Code.
+
+Las fuentes de los diagramas viven dentro de bloques de código en los documentos: diagramas de contexto en Graphviz DOT (símbolos Yourdon-DeMarco) y paneles entidad-relación en Mermaid `erDiagram` (pata de gallo). El espejo en español traduce solo el texto de las etiquetas; los identificadores de nodos, los nombres de tablas y los nombres de columnas permanecen en inglés para que ambos renderizados coincidan con el modelo.

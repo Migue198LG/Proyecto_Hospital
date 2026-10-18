@@ -10,7 +10,7 @@ The process resembles the *Specify → Plan → Tasks → Implement → Converge
 
 ## Two levels of specification
 
-1. **Project level:** `docs/00-context.md` records decisions and open questions; `01-problem-statement.md` explains the problem; `02-requirements.md` collects RF/RNF; `03-business-rules.md` contains RN; `04-view-design.md` identifies screens. The PDF in `contexto/` is the original academic source.
+1. **Project level:** `docs/00-context.md` records decisions and open questions; `01-problem-statement.md` explains the problem; `02-requirements.md` collects RF/RNF; `03-business-rules.md` contains RN; `04-view-design.md` identifies screens; `briefs/` holds the brief of each diagram or mockup. The PDF in `contexto/` is the original academic source.
 2. **Feature level:** a file in `specs/` details a journey a person can complete or a system operation. Example: `specs/001-schedule-appointment.md`. It is created from `specs/template.md`, with references to global IDs, acceptance criteria, edge cases, and open questions.
 
 The project document changes when a shared rule or decision changes. A feature spec changes when that feature's behavior changes. A mockup replaces neither.
@@ -80,13 +80,21 @@ At the end of a task, the result must state which RF/RN/CA it covers, what was v
 ## Recommended order now
 
 1. Review the draft problem statement, RF/RNF, and RN as a team. Identify what comes from the PDF and what is proposed.
-2. Obtain the general map of five roles and six initial views in Claude Design, using `docs/04-view-design.md`.
+2. Obtain the general map of five roles and six initial views in Claude Design, using `docs/briefs/role-navigation-map.md`.
 3. Prepare the context diagrams, entity-relationship diagram, and data dictionary from the first rubric; resolve business questions that affect those models.
 4. Refine `SPEC-001` and choose the stack when planning its implementation.
 5. Implement and verify a small journey first: registration/login, scheduling, appointment confirmation document, and payment confirmation according to the agreed method.
 6. Continue with cancellations, consultation/prescription, sales/inventory, administration, and audit logs, each with its own spec and criteria.
 
 Steps 2 and 3 can progress at the same time with cross-review: the mockup can reveal data missing from the model, and the model can reveal interface questions. The second rubric requires scheduling an appointment from an application or website with validations; this is why the journey deserves early attention.
+
+## Reviewing teammates' work
+
+Work a teammate hands over for review goes to `teammates/submissions/` and is never edited, moved, or deleted there. The review is a separate report in `teammates/reviews/`, written from its template, that compares the work with the confirmed decisions, requirements, business rules, view inventory, data model, and source requirements, cites identifiers, and labels proposals and open questions as such. Gaps the review finds in the project documents are recorded in the report, not fixed inside it. Naming, how to request a review, and when originals may enter the repository are in [teammates/README.md](../teammates/README.md).
+
+## Briefs for visual assets
+
+A diagram, mockup, prototype, or any other visual asset starts with a brief copied from `briefs/template.md` into `docs/briefs/<asset-slug>.md` (and its Spanish mirror). The brief states purpose, content, style and notation, format, constraints, the instructions Claude Design would need, an acceptance checklist, and a Result section that names the tool actually used and the output path or link. Diagrams that must match the model are produced by the repository scripts from sources kept in the documents; navigation maps, mockups, and prototypes are produced in Claude Design, either from a Claude Code session (Design artifact type) or in the Claude app with the brief's attachments and prompt. A brief whose Result says "pending" means nothing was produced; do not describe such an asset as designed.
 
 ## Shared scripts and checks
 
@@ -96,7 +104,12 @@ Agent configuration files (`AGENTS.md`, `CLAUDE.md`, `SKILLS.md`, `.claude/`, `.
 | --- | --- | --- |
 | `python3 scripts/trace_check.py` | Checks that every cited RF/RNF/RN/PRN/UI/D/P/SPEC/CA identifier is defined in its owner document, that local links resolve, that every English `.md` has its `espanol/` mirror with the same heading structure and identifiers, and lists identifiers that exist only in `plans/` as proposals | Correct translation, permission consistency, diagram balancing, or complete requirement coverage; those need a manual review |
 | `scripts/new_spec.sh <slug> ["Name"] ["Nombre"]` | Creates `specs/NNN-<slug>.md` and `espanol/specs/NNN-<slug>.md` from both templates with the next free number and status draft | That the references are right; take them from the owner documents and review them |
+| `python3 scripts/data_dictionary_xlsx.py [--lang es] [--check]` | Generates `exports/<lang>/data-dictionary.xlsx` from the dictionary section of `docs/07-data-model.md` (or its mirror) with an index sheet and one sheet per table; rejects any table that deviates from the fixed format; `--check` reopens the workbook and compares every cell with the source | That the model is correct or complete; only that the workbook matches the Markdown |
+| `python3 scripts/export_diagrams.py [--lang es]` | Renders every fenced DOT block (context diagrams) and Mermaid block (ER panels) that carries an export directive to `exports/<lang>/diagrams/*.svg` and `*.png` with Graphviz and the pinned mermaid-cli, then rewrites `exports/<lang>/MANIFEST.txt` with SHA-256 hashes | That the diagrams are correct or legible; open the PNG files and look |
+| `python3 scripts/er_panels.py [--check]` | Regenerates the crow's-foot ER panels inside `docs/07-data-model.md` and its mirror from the dictionary tables, so every foreign key is drawn exactly once; `--check` fails when the panels are stale | That the model is right; only that the diagrams match the dictionary |
 
 Definition of done for a documentation task: the owner document defines any new identifier, the affected documents cite it, the Spanish mirror is updated, `trace_check.py` reports no errors, and the delivery states what remains open. For implementation tasks, add the acceptance criteria executed and their evidence; a passing structural check is not a functional test.
 
 Paths without a Spanish mirror are listed in `scripts/mirror-exclusions.txt`, the single list used by the check and by the Claude Code hook.
+
+Diagram sources live inside fenced code blocks in the documents: context diagrams in Graphviz DOT (Yourdon-DeMarco symbols) and entity-relationship panels in Mermaid `erDiagram` (crow's foot). The Spanish mirror translates only label text; node identifiers, table names, and column names stay in English so both renderings match the model.

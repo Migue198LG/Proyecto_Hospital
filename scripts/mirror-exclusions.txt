@@ -9,3 +9,5 @@ contexto/
 AGENTS.md
 CLAUDE.md
 SKILLS.md
+# Teammates' originals: never mirrored or edited; scripts/trace_check.py also skips them entirely. xd
+teammates/submissions/
