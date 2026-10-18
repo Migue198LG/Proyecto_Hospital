@@ -146,3 +146,14 @@ Severity: *blocking* contradicts a confirmed decision, a requirement, a rule, or
   - `docs/00-context.md`: list the login identifier under P-09 or P-10.
   - `teammates/README.md`: ask authors to cite existing identifiers.
   - Sharing: the original is not added to Git; if the author agrees in writing, it enters only through `/commit-push` with `git add -f`.
+
+## Follow-up 2026-10-18: staff login identifiers (D-27)
+
+After this review the project owner confirmed D-27: patients sign in with their registered e-mail, and doctors, administrators, receptionists, and cashiers sign in with a system-generated institutional identifier (`DOC-[SPECIALTY]-[00000]`, `ADM-[00000]`, `REC-[00000]`, `CAJ-[00000]`), unique, immutable, and never reused. The submission conflicts with it in the places below; the original file was not changed.
+
+| # | Location | What the submission says | Conflict with the confirmed decision | Recommended correction |
+| --- | --- | --- | --- | --- |
+| 40 | USUARIO.`nombre_usuario` | One free-text username for every account, including patients | Patients must sign in with their e-mail and staff with the role-formatted identifier (D-27; RN-40/RN-41); the username is neither system-generated nor sequenced per role (RN-42) and nothing makes it immutable (RN-43) | Replace it with the two columns of `user_account`: `login_email` for patients (unique, normalized) and `institutional_login_id` for staff (generated, immutable, unique), exactly one present per account |
+| 41 | PACIENTE.`correo NOT NULL UQ` | The patient's e-mail is a mandatory, unique contact field | The login e-mail belongs to the account (`user_account.login_email`); the patient's contact e-mail stays optional and is a different field (RF-02; P-09) | Keep `correo` as optional contact data and move the unique login e-mail to the account table |
+| 42 | ESPECIALIDAD and DOCTOR | No institutional specialty code and no record of the specialty used at issuance | Doctor identifiers embed the three-letter code of the primary specialty at issuance, and the current specialty must stay separate (RN-41/RN-43) | Add the three-letter code to the existing specialty catalog and the issuance specialty to the doctor row, as in `specialty.institutional_code` and `doctor.identifier_specialty_id`; do not create a second catalog |
+| 43 | Audit logs (only the two source logs) | Account events are not logged | Account creation, identifier issuance, deactivation, reactivation, role and specialty changes, and rejected identifier edits must be logged insert-only with the internal account key (RN-44; RF-03) | Add an account event log keyed by the internal account identifier, as in `account_event_log` |

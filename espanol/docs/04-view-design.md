@@ -1,6 +1,6 @@
 # Mapa de vistas y acuerdos de diseño
 
-Estado: borrador v0.2, 2026-10-17. Objetivo confirmado D-06: explorar el mapa general de los cinco roles. Este documento es propietario de los identificadores `UI-*` y de los acuerdos que todo boceto debe conservar; el encargo de diseño para Claude Design es el [brief del mapa de navegación por rol](briefs/role-navigation-map.md). Bocetos pendientes.
+Estado: borrador v0.4, 2026-10-18 (pantallas de servicios según D-26; identificadores de inicio de sesión según D-27). Objetivo confirmado D-06: explorar el mapa general de los cinco roles. Este documento es propietario de los identificadores `UI-*` y de los acuerdos que todo boceto debe conservar; el encargo de diseño para Claude Design es el [brief del mapa de navegación por rol](briefs/role-navigation-map.md). Bocetos pendientes.
 
 ## Acuerdos que el boceto debe conservar
 
@@ -9,6 +9,7 @@ Estado: borrador v0.2, 2026-10-17. Objetivo confirmado D-06: explorar el mapa ge
 - Recepción gestiona agenda y aprobaciones de cancelación en línea. El prepago de consultas por línea de captura, cancelaciones y reembolsos se gestionan en línea sin intervención del cajero (D-04). Caja cobra únicamente medicamentos y servicios adicionales. Cancelar no significa que el reembolso ya se haya ejecutado.
 - Recepción no tiene recetas, historial médico ni acciones de cobro.
 - Doctor no se registra solo ni edita nombre, CURP, cédula, número de empleado o especialidad. Solicita cancelación para aprobación de recepción.
+- Los pacientes inician sesión con su correo electrónico registrado; doctores, administradores, recepcionistas y cajeros inician sesión con su identificador institucional (D-27). La pantalla de inicio de sesión separa ambos accesos, muestra el formato del identificador como ayuda y sus mensajes nunca revelan si una cuenta existe, la especialidad, los permisos ni datos médicos (RNF-11).
 - No hay botón Reagendar. Cancelar y solicitar una nueva cita son operaciones distintas.
 - Agendamiento: especialidad/costo → doctor → fecha → horario → revisión → comprobante con línea de captura para prepago en línea y plazo de 8 horas.
 - Fechas desde 48 horas hasta tres meses; horarios disponibles dentro de jornada; sin otra cita pendiente con el mismo doctor.
@@ -18,11 +19,11 @@ Estado: borrador v0.2, 2026-10-17. Objetivo confirmado D-06: explorar el mapa ge
 
 | Perfil | Menú principal | Vista de entrada |
 | --- | --- | --- |
-| Paciente | Inicio, Agendar, Mis citas, Mis datos | Próxima cita y plazo de pago, si aplica |
-| Doctor | Agenda, Consultas, Recetas, Solicitudes, Mi perfil | Agenda del día |
+| Paciente | Inicio, Agendar, Servicios, Mis citas, Mis datos | Próxima cita y plazo de pago, si aplica; orden en el hospital pendiente o servicio programado cuando aplique |
+| Doctor | Agenda, Consultas, Servicios, Recetas, Solicitudes, Mi perfil | Agenda del día |
 | Recepcionista | Inicio, Agenda, Pacientes, Personal, Cancelaciones | Citas y solicitudes pendientes |
 | Cajero | Inicio, Ventas, Tickets, Existencias | Ventas de medicamentos y servicios adicionales |
-| Administrador | Inicio, Usuarios, Catálogos, Farmacia, Servicios, Bitácoras | Resumen administrativo propuesto |
+| Administrador | Inicio, Usuarios, Catálogos, Farmacia, Servicios, Incidencias de servicios, Bitácoras | Resumen administrativo propuesto |
 
 La ubicación de funciones en menús es propuesta. Los permisos de altas administrativas compartidas deben resolverse en P-02.
 
@@ -32,41 +33,45 @@ Los IDs se conservan aunque cambien los nombres. Una vista puede implementarse c
 
 | ID | Vista | Contenido y acción principal | Referencias |
 | --- | --- | --- | --- |
-| UI-C01 | Login | Credenciales, entrada por cuenta, enlace de registro de paciente | RF-01 |
-| UI-C02 | Registro de paciente | Datos personales y acceso; campos pendientes | RF-02; P-09 |
+| UI-C01 | Login | Dos accesos en una pantalla: "Acceso de pacientes" con "Correo electrónico" y contraseña, y "Acceso de personal" con "Identificador institucional" (ayuda de formato como `DOC-CAR-00001`, `ADM-00001`, `REC-00001`, `CAJ-00001`; entrada normalizada a mayúsculas) y contraseña; enlace de registro de paciente; estados: formato de correo inválido, formato de identificador inválido, credenciales inválidas (genérico), cuenta inactiva, rol no autorizado, acceso por VPN requerido y una falla genérica que no revela si la cuenta existe; ningún mensaje muestra especialidad, permisos ni datos médicos | RF-01; RNF-03/RNF-04/RNF-11; D-27; RN-40/RN-41 |
+| UI-C02 | Registro de paciente | Datos personales y de acceso; el correo registrado se vuelve el identificador de inicio de sesión (D-27); demás campos pendientes | RF-02; D-27; P-09 |
 | UI-C03 | Acceso interno no disponible | Explicar restricción de VPN y permitir reintentar; representar también sesión vencida | RNF-03; P-10 |
 | UI-P01 | Inicio paciente | Próxima cita, estado, plazo de pago y acceso a agendar | RF-06/08 |
 | UI-P02 | Mis datos | Consulta de ficha personal; edición solo si se acuerda | RF-02; P-09 |
-| UI-P03 | Agendar cita | Pasos de especialidad, doctor, fecha, horario y revisión | RF-05; RN-01/02/03/04 |
-| UI-P04 | Comprobante | Folio, datos de cita, línea de captura, plazo e instrucciones de prepago en línea; sin paso por caja | RF-06; D-04; P-01 |
+| UI-P03 | Agendar cita | Pasos de especialidad, doctor, fecha, horario, servicios adicionales opcionales marcados como reservables en línea (cada uno con precio; `Servicio personalizado` nunca se ofrece) y revisión con el total combinado | RF-05/RF-20; RN-01/02/03/04; RN-35/RN-37; D-26 |
+| UI-P04 | Comprobante | Folio, datos de cita, línea de captura, plazo e instrucciones de prepago en línea; cuando se agregaron servicios, cada servicio con su precio congelado y el total combinado; sin paso por caja | RF-06/RF-20; D-04; D-26; RN-33; P-01 |
 | UI-P05 | Mis citas y detalle | Filtros de fecha/estado, comprobante, cancelación, historial y enlace a la orden de pago pendiente de una cita atendida (UI-P09) | RF-08/09; D-25 |
 | UI-P06 | Confirmar cancelación | Política aplicable y devolución estimada antes de aceptar en línea; enlace al seguimiento del reembolso | RF-09/10; RN-07; D-04 |
-| UI-P07 | Pago de consulta en línea | Línea de captura, importe, plazo, instrucciones de pago y estado verificado; integración aún no seleccionada | RF-07; D-04; P-01/P-05 |
+| UI-P07 | Pago en línea de una referencia | Línea de captura, importe (costo de la consulta más servicios agregados, o solo servicios), plazo, instrucciones de pago y estado verificado con la marca de prepagado por servicio; integración aún no seleccionada | RF-07/RF-20/RF-21; D-04; D-26; P-01/P-05 |
 | UI-P08 | Seguimiento de reembolso de consulta en línea | Derecho al reembolso, procesamiento, ejecución verificada o falla; sin visita a caja | RF-10; D-04; P-07 |
-| UI-P09 | Orden de pago pendiente | Folio, artículos, cantidades, precios, total, vigencia y estado de la orden emitida en la consulta, también impresa en la consulta; solo nombres de artículos, sin contenido clínico | RF-19; D-25; RN-30/RN-31; P-18/P-19; vista propuesta |
+| UI-P09 | Orden de pago pendiente en el hospital | Folio, nombre e identificador del paciente, líneas obligatorias de servicios realizados, líneas opcionales de medicamentos recetados (nombre, presentación, unidad, cantidad, precio), total, estado de pago y hora de emisión; servicios prepagados mostrados como ya pagados; impresa en la consulta; sin contenido clínico más allá de los nombres de artículos | RF-19; D-25; D-26; RN-30/RN-31/RN-32/RN-34 |
+| UI-P10 | Reservar solo servicios | Seleccionar servicios reservables en línea, fecha y hora cuando el servicio requiere programación, revisar el total, recibir el folio de la reserva de servicios y la línea de captura; nunca se presenta como consulta; campos de política marcados como abiertos (P-22) | RF-21; D-26; RN-35; P-22/P-24; vista propuesta |
+| UI-P11 | Mis servicios | Servicios solicitados, programados, pagados, realizados, cancelados o fallidos con origen (consulta, reserva, reserva de solo servicios), estado y canal de pago, fecha y lugar, y la marca de prepagado; enlace a la orden pendiente o a la línea de captura | RF-22; D-26; RN-33/RN-39; vista propuesta |
 | UI-D01 | Agenda doctor | Día/semana, pacientes, horarios y consultorios | RF-08 |
-| UI-D02 | Consulta | Panel de identidad con el nombre del paciente y los datos pertinentes de la cita y del historial médico; hallazgos, peso, estatura, diagnóstico, tratamiento y observaciones; receta con medicamentos e indicaciones; selección de servicios adicionales del catálogo general y del catálogo de la especialidad (entradas candidatas etiquetadas como propuestas) con el resumen de la orden de servicios y de la orden de pago pendiente emitidas al cierre; resultado de atención; requiere acceso por VPN a la red del hospital | RF-11/RF-12/RF-19; RNF-03; D-09; D-25; RN-29/RN-30; PRN-15/PRN-16; P-06/P-18/P-19 |
+| UI-D02 | Consulta | Panel de identidad con el nombre del paciente, los datos de la cita y la información clínica permitida, y una acción obligatoria de verificación de identidad; hallazgos, mediciones, diagnóstico, tratamiento, observaciones y resultado de la consulta; receta con medicamentos e indicaciones; servicios adicionales en dos modos, solicitud para realización posterior (pago antes del servicio) y registro de un servicio realizado en el consultorio (cargo obligatorio), de los catálogos general y de especialidad, con `Servicio personalizado` exigiendo descripción y motivo; resumen de la orden de servicios y de la orden de pago en el hospital emitidas al cierre, con los servicios prepagados marcados; requiere acceso por VPN a la red del hospital | RF-11/RF-12/RF-19; RNF-03; D-09; D-25; D-26; RN-29/RN-30/RN-32/RN-37; P-06/P-21 |
 | UI-D03 | Historial médico | Alergias, sangre, antecedentes, peso, estatura y consultas; requiere acceso por VPN a la red del hospital | RF-11; RNF-03; D-09; P-04/P-12 |
 | UI-D04 | Recetas | Listado, emisión con medicamentos e indicaciones médicas, y vista imprimible; requiere acceso por VPN a la red del hospital | RF-12; RNF-03; D-09; D-25 |
-| UI-D05 | Mi perfil | Datos sensibles de consulta y jornada | RN-12/13 |
+| UI-D05 | Mi perfil | Datos sensibles de consulta, incluido el identificador institucional de solo lectura, y jornada | RN-12/13; RN-43; D-27 |
 | UI-D06 | Solicitudes de cancelación | Solicitar y seguir respuesta de recepción | RF-09; RN-08 |
+| UI-D07 | Servicios de mis consultas | Servicios solicitados y realizados por consulta con sus estados de solicitud, pago y realización; marcar un servicio que el doctor realizó personalmente como en curso o realizado con inicio, término, ubicación y resultado; correcciones mientras la consulta está abierta, correcciones agregadas después; otros ejecutores pendientes de P-21; requiere acceso por VPN a la red del hospital | RF-22; D-26; RN-39; PRN-17; P-21; vista propuesta |
 | UI-R01 | Inicio recepción | Agenda de hoy y solicitudes de cancelación | RF-08/09 |
-| UI-R02 | Agenda general | Filtros por doctor, especialidad, consultorio y fecha; alta y detalle de cita | RF-05/08/09 |
+| UI-R02 | Agenda general | Filtros por doctor, especialidad, consultorio y fecha; alta y detalle de cita; servicios programados y reservas de solo servicios mostrados por fecha y consultorio sin indicación clínica | RF-05/08/09; RF-21/RF-22; D-26; P-24 |
 | UI-R03 | Pacientes | Búsqueda, registro, ficha administrativa y citas | RF-02/08; RN-14 |
-| UI-R04 | Personal | Altas/consulta de doctores y recepcionistas; jornadas según permisos acordados | RF-03/04; RN-11/15; P-02 |
+| UI-R04 | Personal | Altas/consulta de doctores y recepcionistas; el identificador institucional se genera al guardar, se muestra de solo lectura y nunca es editable; jornadas según permisos acordados | RF-03/04; RN-11/15; RN-42/RN-43; D-27; P-02 |
 | UI-R05 | Cancelaciones | Solicitudes del doctor, aprobación y cancelación por paciente | RF-09; RN-07/08 |
-| UI-K01 | Inicio cajero | Lista de órdenes de pago pendientes provenientes de consultas, ventas de medicamentos/servicios adicionales y resumen propuesto del día; sin pagos de consultas | RF-14/RF-19; D-04; D-25; RN-31 |
+| UI-K01 | Inicio cajero | Lista de órdenes de pago en el hospital sin pagar provenientes de consultas, distinguiendo las órdenes con líneas obligatorias de servicios realizados; ventas de medicamentos y servicios adicionales; incidencias de pago de servicios registradas al fin de la visita; resumen propuesto del día; sin pagos de consultas | RF-14/RF-19/RF-22; D-04; D-25; D-26; RN-31/RN-32 |
 | UI-K02 | Retirada: pagos de citas en caja | Identificador histórico conservado; fuera de navegación y permisos; reemplazo en línea UI-P07 | D-04; RF-07 |
-| UI-K03 | Venta | Parte de una orden de pago pendiente (por folio o nombre del paciente) o desde cero para un cliente ocasional; artículos, cantidades, precios, total y cobro; líneas opcionales de medicamentos que pueden retirarse a petición del paciente; sin diagnóstico, hallazgos, indicaciones de la receta ni historial médico | RF-14/RF-19; RN-16/22; RN-30/RN-31; D-25; P-18/P-19 |
+| UI-K03 | Venta | Parte de una orden pendiente en el hospital (por folio o nombre del paciente) o desde cero para un paciente registrado o un cliente ocasional con nombre; las líneas obligatorias de servicios realizados no pueden retirarse, las líneas opcionales de medicamentos sí; servicios prepagados mostrados como pagados y no cobrables; aviso de verificación de receta antes de la realización cuando un servicio suministra un medicamento de receta; artículos, cantidades, precios, total, cobro, ticket; sin diagnóstico, hallazgos, indicaciones de dosis ni historial médico | RF-14/RF-19; RN-16/22; RN-30/RN-31/RN-32/RN-33/RN-34/RN-36; D-25; D-26; P-08 |
 | UI-K04 | Tickets | Consultar y volver a obtener comprobantes | RF-14; reimpresión propuesta |
 | UI-K05 | Retirada: reembolsos de consultas en caja | Identificador histórico conservado; fuera de navegación y permisos; seguimiento en línea UI-P08 | D-04; RF-10 |
 | UI-K06 | Existencias | Consulta de medicamentos disponibles, sin contenido clínico | RF-13; permisos propuestos P-02 |
 | UI-A01 | Inicio administrador | Resumen administrativo; métricas a validar | Propuesta; RF-08/13/15 |
-| UI-A02 | Usuarios y empleados | Cuentas, perfiles y accesos; permisos por resolver | RF-03; P-02 |
+| UI-A02 | Usuarios y empleados | Cuentas, perfiles, accesos, identificadores institucionales (solo lectura), desactivación y reactivación con su rastro de bitácora; permisos por resolver | RF-03; RN-43/RN-44; D-27; P-02 |
 | UI-A03 | Catálogos | Especialidades/costos, consultorios y jornadas según P-02 | RF-04 |
 | UI-A04 | Farmacia | Medicamentos, precios, inventario y entradas propuestas | RF-13; P-02/P-08 |
 | UI-A05 | Servicios | Catálogo y precios de servicios extras | RF-14; RN-18; P-02 |
 | UI-A06 | Bitácoras | Filtros y consulta de movimientos; sin editar/borrar ni abrir contenido clínico por defecto | RF-15; RN-17; P-12 |
+| UI-A07 | Catálogo de servicios, incidencias y revisión de servicios personalizados | Mantener nombres, descripciones, activación, precios, disponibilidad en línea, relaciones con especialidades, banderas de programación y de pago previo, y el precio fijo de `Servicio personalizado`; revisar incidencias de pago de servicios y descripciones repetidas de servicios personalizados para promoverlas; sin contenido clínico | RF-23/RF-22; D-26; RN-32/RN-37/RN-38; P-02/P-23; vista propuesta |
 
 No dar al administrador todos los accesos por defecto: su matriz detallada se debe acordar. En este inventario sus funciones ampliadas son propuestas.
 
@@ -76,7 +81,8 @@ No dar al administrador todos los accesos por defecto: su matriz detallada se de
 - **Vencimiento:** cita sin confirmación dentro del plazo → cancelación por falta de pago → disponibilidad liberada. El proceso automático real se diseña después.
 - **Cancelación por doctor:** doctor solicita en línea → recepción resuelve en línea → si aprueba, cita cancelada con derecho a reembolso del 100% → procesamiento en línea y resultado verificado; sin intervención de caja.
 - **Cancelación por paciente:** paciente o recepción cancela en línea → cálculo conforme a política → procesamiento de reembolso en línea y resultado verificado, cuando corresponda.
-- **Consulta y servicios (D-25):** doctor verifica identidad → registra hallazgos, diagnóstico, tratamiento y receta → indica servicios adicionales → al cierre el sistema emite la orden de servicios y la orden de pago pendiente → paciente paga medicamentos y servicios en caja si los compra (P-18) → cajero emite el ticket; el costo de la consulta se prepagó en línea.
+- **Consulta y servicios (D-25, D-26):** doctor verifica identidad → registra hallazgos, mediciones, diagnóstico, tratamiento, observaciones, resultado y receta → solicita servicios para después o registra servicios realizados en el consultorio → al cierre el sistema emite la orden de servicios y la orden de pago en el hospital, con cada medicamento recetado como línea opcional → paciente paga en caja durante la visita los servicios obligatorios y los medicamentos elegidos → cajero emite el ticket; el costo de la consulta se prepagó en línea; un servicio realizado sin pagar se vuelve incidencia.
+- **Servicios en línea (D-26):** paciente agrega servicios al agendar, o reserva solo servicios → línea de captura con el total combinado → el pago verificado marca los servicios como prepagados → el servicio se realiza en el hospital en su fecha → realización registrada con quien lo realizó y horas; los servicios prepagados nunca se cobran en caja.
 - **Venta:** cajero parte de una orden de pago pendiente o selecciona medicamento/servicio para un cliente ocasional → registra cobro y ticket → inventario se actualiza según reglas por validar.
 - **Administración:** mantiene los catálogos y cuentas que consumen los demás perfiles, según permisos aún por acordar.
 
@@ -86,13 +92,13 @@ El canal de prepago en línea está confirmado (D-04). No exigir visita a caja p
 
 | Área | Estados y variantes |
 | --- | --- |
-| Común | Cargando, vacío, error, sesión vencida, acceso denegado por rol/VPN |
+| Común | Cargando, vacío, error, sesión vencida, acceso denegado por rol/VPN; inicio de sesión: formato de correo inválido, formato de identificador institucional inválido, credenciales inválidas, cuenta inactiva, rol no autorizado, acceso por VPN requerido, falla de autenticación genérica |
 | Agenda | Con citas, sin citas, sin horarios, horario tomado durante confirmación, fecha inválida |
-| Paciente | Sin próxima cita, pendiente de pago, pagada, vencida, cancelada, atendida, no acudió |
+| Paciente | Sin próxima cita, pendiente de pago, pagada, vencida, cancelada, atendida, no acudió; servicios solicitados, pendientes de pago, pagados o prepagados, programados, realizados, cancelados, fallidos; reserva de solo servicios pendiente de pago o pagada (política abierta, P-22) |
 | Cancelación | Devolución de 100/50/0%; solicitud del doctor pendiente/aprobada/rechazada, como propuesta |
-| Caja | Venta/ticket no encontrado, venta ya cobrada, venta sin artículos, existencias insuficientes; orden pendiente no encontrada, ya pagada, vencida o cancelada; línea opcional retirada a petición del paciente (P-18); sin acciones de pago/reembolso de consultas |
+| Caja | Venta/ticket no encontrado, venta ya cobrada, venta sin artículos, existencias insuficientes; orden pendiente no encontrada, ya pagada, vencida o cancelada; línea obligatoria de servicio realizado (no se puede retirar), línea opcional de medicamento retirada, servicio prepagado (no cobrable), receta requerida antes de la realización, incidencia de impago tras la realización; sin acciones de pago/reembolso de consultas |
 | Pago/reembolso de consulta en línea | Línea de captura inválida o vencida, pendiente de verificación, notificación duplicada/tardía, pago fallido, reembolso pendiente/en proceso/completado/fallido; conciliación detallada en P-01/P-05/P-07 |
-| Doctor | Paciente sin antecedentes, alergia registrada, receta nueva y receta existente; identidad no confirmada, catálogo de la especialidad sin candidatos, servicio inactivo, resumen de orden sin nada que pagar |
+| Doctor | Paciente sin antecedentes, alergia registrada, receta nueva y receta existente; identidad no confirmada, catálogo de la especialidad vacío, servicio inactivo, `Servicio personalizado` sin descripción o motivo, servicio solicitado frente a realizado, corrección tras la realización, resumen de orden sin nada que pagar |
 
 Los estados de error que se presentan son escenarios de diseño; deben vincularse con criterios de aceptación antes de implementar. No crear nuevos estados de cita sin actualizar su especificación.
 

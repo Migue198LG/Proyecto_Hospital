@@ -19,7 +19,8 @@ Work that is already a project document (a spec, a diagram source, a data-model 
 
 1. Copy the files into a new submission folder.
 2. Add `request.md` (any language) with: author, date, what the work is, which deliverable or document it relates to (for example the S2 context diagrams or `docs/03-business-rules.md`), the questions you want answered, and whether the originals may be shared in the repository.
-3. Ask the repository owner, or Claude/Codex directly: "Review `teammates/submissions/<folder>`". The report appears in `reviews/` with its Spanish version in `espanol/teammates/reviews/`.
+3. Cite the project's identifiers as the owner documents define them (`D-*` and `P-*` in `docs/00-context.md`, `RF-*`/`RNF-*` in `docs/02-requirements.md`, `RN-*`/`PRN-*` in `docs/03-business-rules.md`, `UI-*` in `docs/04-view-design.md`) instead of numbering your own rules or requirements; a parallel numbering collides with the project's and the review has to translate it. Leave genuinely new items unnumbered or with a visible draft label; the team assigns identifiers in the owner document.
+4. Ask the repository owner, or Claude/Codex directly: "Review `teammates/submissions/<folder>`". The report appears in `reviews/` with its Spanish version in `espanol/teammates/reviews/`.
 
 ## Review rules
 

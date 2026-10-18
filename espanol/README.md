@@ -53,7 +53,7 @@ Las entregas académicas se obtuvieron de las rúbricas originales; no basta con
 - `specs/template.md`: formato ligero para especificar una funcionalidad cuando se empiece a trabajar en ella.
 - `specs/001-schedule-appointment.md`: ejemplo en borrador para aprender el ciclo antes de implementar.
 - `plans/`: planes del proyecto con fecha. Las propuestas registradas ahí no son decisiones hasta que aparezcan en `docs/00-context.md`.
-- `scripts/`: herramientas versionadas: `trace_check.py` (identificadores, enlaces y espejos en español), `new_spec.sh` (esqueletos de spec nuevas en ambos idiomas), `data_dictionary_xlsx.py` (diccionario en Excel), `er_panels.py` (paneles ER a partir del diccionario) y `export_diagrams.py` (renderizados SVG/PNG y manifiestos). `exports/` contiene solo archivos generados.
+- `scripts/`: herramientas versionadas: `trace_check.py` (identificadores, enlaces y espejos en español), `new_spec.sh` (esqueletos de spec nuevas en ambos idiomas), `data_dictionary_xlsx.py` (diccionario en Excel), `er_panels.py` (paneles ER a partir del diccionario) y `export_diagrams.py` (renderizados PNG, temporales hasta el rediseño en Claude Design, y manifiestos). `exports/` contiene solo archivos generados.
 
 Un encargo a un agente debe incluir: objetivo, RF/RN implicados, archivos a modificar, alcance, pendientes relevantes y cómo verificar el resultado. Ambos agentes pueden implementar o revisar; el equipo asigna responsabilidades por tarea.
 

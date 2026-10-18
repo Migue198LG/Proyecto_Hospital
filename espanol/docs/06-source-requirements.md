@@ -132,7 +132,7 @@ Fuente: S1, pp. 4–5. Requisito relacionado: RF-15; regla RN-17.
 | Estado de la cita | Folio de cita, fecha del movimiento, estado de la cita, fecha de la cita, identificador de especialidad, costo, política de cancelación, monto devuelto |
 | Historial de citas médico–paciente | Identificador del historial, usuario que realiza el movimiento (paciente/doctor/recepcionista), máquina/IP (opcional), folio de cita, fecha de la cita, hora de la cita, identificador del paciente, folio de receta, identificador del doctor, estado de la consulta (atendida/no asistió), especialidad, consultorio |
 
-Las bitácoras permiten únicamente consulta e inserción. Actualizar y eliminar registros está prohibido para todos los usuarios. Incluir un folio de receta en una bitácora no anula la prohibición de que recepción consulte las recetas.
+Las bitácoras permiten únicamente consulta e inserción. Actualizar y eliminar registros está prohibido para todos los usuarios. Incluir un folio de receta en una bitácora no anula la prohibición de que recepción consulte las recetas. La fuente imprime el estado de la consulta de esta bitácora como «Atendida / No aumentará»; este documento lee el segundo valor como inasistencia («No acudió»), el único valor consistente con el estado 7 de la cita, y la revisión del compañero del 2026-10-17 llegó a la misma lectura de forma independiente (IQ-10).
 
 ## Entregables de la primera evaluación
 

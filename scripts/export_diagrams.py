@@ -8,11 +8,15 @@ Usage:
 Sources are fenced blocks in Markdown: ```dot blocks whose first line is
 "// export: <slug> xd" render with Graphviz, and ```mermaid blocks whose first
 line is "%% export: <slug> xd" render with the pinned mermaid-cli through npx.
-Outputs go to <out-root>/<lang>/diagrams/<slug>.svg and .png; slugs must be
-unique across all inputs of one language and nothing is overwritten by a
-second block with the same slug. After a fully successful run the script
-rewrites <out-root>/<lang>/MANIFEST.txt with SHA-256 hashes of every file in
-that language folder and the Git revision. Exit status: 0 ok, 1 any failure,
+Outputs go to <out-root>/<lang>/diagrams/<slug>.png only: the PNG files are
+temporary academic references until the diagrams are redesigned in Claude
+Design (2026-10-18 decision); SVG is produced only as an intermediate file in
+a temporary directory and never kept, and any stale .svg left in the output
+folder from earlier runs is removed. Slugs must be unique across all inputs
+of one language and nothing is overwritten by a second block with the same
+slug. After a fully successful run the script rewrites
+<out-root>/<lang>/MANIFEST.txt with SHA-256 hashes of every file in that
+language folder and the Git revision. Exit status: 0 ok, 1 any failure,
 2 usage or missing tool. xd
 """
 
@@ -92,14 +96,13 @@ def run(cmd, cwd=None):
 
 
 def render(block, out_dir, work):
-    """Render one block to work/<slug>.svg and .png; return the two paths. xd"""
+    """Render one block to work/<slug>.png and return its path; no SVG is kept. xd"""
     slug, kind = block["slug"], block["kind"]
     src = os.path.join(work, f"{slug}.{'dot' if kind == 'dot' else 'mmd'}")
-    svg, png = os.path.join(work, f"{slug}.svg"), os.path.join(work, f"{slug}.png")
+    png = os.path.join(work, f"{slug}.png")
     with open(src, "w", encoding="utf-8") as fh:
         fh.write(block["source"])
     if kind == "dot":
-        run(["dot", "-Tsvg", src, "-o", svg])
         run(["dot", "-Tpng", f"-Gdpi={PNG_DPI}", src, "-o", png])
     else:
         base = mmdc_command()
@@ -108,12 +111,10 @@ def render(block, out_dir, work):
         extra = ["-c", config] if os.path.isfile(config) else []
         if os.path.isfile(puppeteer):
             extra += ["-p", puppeteer]
-        run(base + ["-i", src, "-o", svg, "-b", "white"] + extra, cwd=ROOT)
         run(base + ["-i", src, "-o", png, "-b", "white", "-s", "2"] + extra, cwd=ROOT)
-    for produced in (svg, png):
-        if not os.path.isfile(produced) or os.path.getsize(produced) == 0:
-            raise RuntimeError(f"renderer produced no output: {os.path.basename(produced)}")
-    return svg, png
+    if not os.path.isfile(png) or os.path.getsize(png) == 0:
+        raise RuntimeError(f"renderer produced no output: {os.path.basename(png)}")
+    return png
 
 
 def write_manifest(lang_dir):
@@ -140,7 +141,7 @@ def write_manifest(lang_dir):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Render diagram blocks to SVG and PNG.")
+    parser = argparse.ArgumentParser(description="Render diagram blocks to PNG (temporary references; no SVG is kept).")
     parser.add_argument("--lang", choices=["en", "es", "all"], default="all")
     parser.add_argument("--inputs", nargs="*", help="Markdown files instead of the defaults (language inferred from the path)")
     parser.add_argument("--out-root", default=os.path.join(ROOT, "exports"))
@@ -192,9 +193,13 @@ def main():
             if failed:
                 continue
             # Move everything only after every block rendered, so a failure leaves the previous exports intact. xd
-            for slug, (svg, png) in rendered.items():
-                shutil.move(svg, os.path.join(out_dir, f"{slug}.svg"))
+            for slug, png in rendered.items():
                 shutil.move(png, os.path.join(out_dir, f"{slug}.png"))
+        # SVG drafts are no longer deliverables: remove any left by earlier runs so they never return. xd
+        for name in sorted(os.listdir(out_dir)):
+            if name.lower().endswith(".svg"):
+                os.remove(os.path.join(out_dir, name))
+                print(f"info  {lang}: removed stale draft {name}")
         stale = sorted(f for f in os.listdir(out_dir) if os.path.splitext(f)[0] not in rendered)
         for name in stale:
             print(f"WARN  {lang}: {name} has no source block in this run (left in place)")

@@ -1,31 +1,32 @@
 # Modelo de datos y diccionario de datos
 
-Estado: borrador v0.2, 2026-10-17. Fuente canónica del diccionario de datos (el libro de Excel se genera a partir de la sección "Diccionario de datos" con `../scripts/data_dictionary_xlsx.py`), del modelo lógico entidad-relación y de las notas de normalización. Las entidades provienen de S1 (`06-source-requirements.md`); las formas marcadas "(propuesto)" provienen de `../plans/2026-10-16-project-plan.md` a través de PRN-07–PRN-14 y no están aprobadas; las cláusulas marcadas "(D-24)" siguen las correcciones de revisión registradas en `00-context.md`; las tablas y cláusulas marcadas "(D-25)" siguen el flujo de consulta decidido el 2026-10-17 (orden de servicios y orden de pago pendiente). Nada de lo descrito aquí está implementado; el esquema SQL se derivará de este documento en un hito posterior.
+Estado: borrador v0.4, 2026-10-18. Fuente canónica del diccionario de datos (el libro de Excel se genera a partir de la sección "Diccionario de datos" con `../scripts/data_dictionary_xlsx.py`), del modelo lógico entidad-relación y de las notas de normalización. Las entidades provienen de S1 (`06-source-requirements.md`); las formas marcadas "(propuesto)" provienen de `../plans/2026-10-16-project-plan.md` a través de PRN-07–PRN-14 y no están aprobadas; las cláusulas marcadas "(D-24)" siguen las correcciones de revisión registradas en `00-context.md`; las tablas y cláusulas marcadas "(D-25)" siguen el flujo de consulta decidido el 2026-10-17 (orden de servicios y orden de pago pendiente); las marcadas "(D-26)" siguen las decisiones sobre servicios adicionales de la misma fecha (medicamentos recetados opcionales, pago antes o después de la realización, selección de servicios en línea, reserva de solo servicios, historial de realización, catálogo). Nada de lo descrito aquí está implementado; el esquema SQL se derivará de este documento en un hito posterior.
 
 ## 1. Estado y convenciones
 
 - Nombres: `snake_case` en inglés; nombres de tabla en singular; llave sustituta `<table>_id`; `created_at` para el instante de inserción; columnas de actor `actor_account_id` (nulable) con `actor_kind`, cuyos valores incluyen `system` para procesos e integraciones (propuesto).
 - Tipos: los instantes son `datetime2(3)` en UTC con `SYSUTCDATETIME()` como reloj; las fechas de calendario son `date`; las horas locales recurrentes son `time(0)`; el dinero es `decimal(12,2)` en MXN; el texto libre es `nvarchar`; los códigos son `varchar` (propuesto).
 - Catálogos fijos: los siete estados de cita conservan la numeración de la fuente (RN-09); los cinco roles siguen D-01.
-- Dinero: los derechos de devolución se redondean a dos decimales con empates alejándose de cero; cada medicamento tiene una unidad vendible explícita compartida por existencias y ventas (D-24).
+- Identificadores de inicio de sesión (D-27): los pacientes inician sesión con `user_account.login_email`; el personal inicia sesión con `user_account.institutional_login_id`, construido por el sistema a partir del prefijo del rol en `role.login_prefix`, el código de especialidad del doctor al emitirlo en `specialty.institutional_code` y una secuencia de SQL Server por rol (sección 7). Las llaves internas nunca cambian y son los únicos valores usados en relaciones y registros de bitácora.
+- Dinero: los derechos de devolución se redondean a dos decimales con empates alejándose de cero; cada medicamento tiene una unidad vendible explícita compartida por existencias y ventas (D-24). Los precios de catálogo (consulta, servicio, medicamento) son estrictamente positivos, de modo que toda línea de captura tiene un monto por pagar y no existen conceptos gratuitos en esta versión (propuesto); los totales, derechos y reembolsos pueden ser cero.
 - Hora del pago: la hora de pago verificada por el proveedor y las horas de recepción y verificación del sistema son columnas separadas; la verificación del plazo es inclusiva (D-24).
 - Congelación: una cita guarda la especialidad, el consultorio, el precio, la política, el inicio y el fin que aplicaban al agendarla (PRN-05); una receta emitida guarda los datos del doctor y del paciente tal como se imprimieron (PRN-14).
 - Formato del diccionario: un encabezado `### table_name` por tabla, un párrafo con su propósito y después una tabla con exactamente las columnas Columna, Tipo, Nulo, Predeterminado, Clave, Restricciones y Descripción. `Nulo` es `sí` o `no`; `Clave` es `PK`, `FK → tabla.columna` o vacío. El exportador rechaza cualquier desviación.
 
 ## 2. Inventario de entidades
 
-Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fuente cuya forma sigue una propuesta; P = tabla que existe solo por una propuesta. El conteo es de 38 tablas; es un punto de partida, no un compromiso.
+Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fuente cuya forma sigue una propuesta; P = tabla que existe solo por una propuesta. El conteo es de 43 tablas; es un punto de partida, no un compromiso.
 
 | Grupo | Tabla | Propósito | Base |
 | --- | --- | --- | --- |
-| Acceso | `role` | Cinco roles fijos | D-01; exención de conteo de filas (IQ-06) |
-| Acceso | `user_account` | Identidad de inicio de sesión con un rol; opcional para pacientes | Módulo de login de S1; un rol por cuenta propuesto (P-02) |
-| Personas | `employee` | Número de empleado, fecha de ingreso, nombre estructurado, CURP, contacto, bandera de activo | S1 |
-| Personas | `doctor` | Extensión uno a uno de employee: cédula profesional, especialidad actual | S1; RN-12/RN-13 |
+| Acceso | `role` | Cinco roles fijos con el prefijo de inicio de sesión de los roles de personal | D-01; D-27; exención de conteo de filas (IQ-06) |
+| Acceso | `user_account` | Identidad de inicio de sesión con un rol: correo registrado para pacientes, identificador institucional generado por el sistema para el personal, hash de contraseña, estado activo con instantes de desactivación y reactivación | Módulo de login de S1; D-27; un rol por cuenta propuesto (P-02) |
+| Personas | `employee` | Número de empleado, fecha de ingreso, nombre estructurado, CURP, contacto, cuenta que lo registró, bandera de activo | S1 |
+| Personas | `doctor` | Extensión uno a uno de employee: cédula profesional, especialidad actual y la especialidad congelada al emitir el identificador institucional | S1; RN-12/RN-13; D-27 |
 | Personas | `patient` | Nombre estructurado, fecha de nacimiento, sexo, CURP, datos de contacto, cuenta opcional, adulto responsable para menores | S1\*; PRN-12 (P-09) |
-| Catálogo | `specialty` | Nombre, precio de consulta vigente, bandera de activo | S1; RN-18/RN-19 |
-| Catálogo | `consultation_room` | Código y nombre del consultorio | S1 |
-| Catálogo | `service` | Servicios adicionales con precio y alcance (general o de especialidad) | S1; RN-18; alcance D-25 |
+| Catálogo | `specialty` | Nombre, código institucional de tres letras, precio de consulta vigente, bandera de activo | S1; RN-18/RN-19; D-27 |
+| Catálogo | `consultation_room` | Código, nombre y piso del consultorio | S1 |
+| Catálogo | `service` | Servicios adicionales con descripción, precio, alcance (general o de especialidad), disponibilidad en línea, banderas de programación y de pago previo, requisito de receta y el marcador del servicio simple personalizado | S1; RN-18; D-25; D-26; RN-37/RN-38 |
 | Catálogo | `specialty_service` | Enlace candidato entre una especialidad y los servicios que sus doctores pueden indicar en una consulta | P; D-25; PRN-15 (P-20) |
 | Catálogo | `medication` | Nombre, presentación, unidad vendible explícita, precio unitario, saldo de existencias en caché | S1\*; unidad vendible D-24; saldo de existencias propuesto (P-08) |
 | Agenda | `schedule_block` | Bloque semanal de jornada: doctor, día, inicio y fin locales, consultorio, fechas de vigencia | Jornada de S1\*; PRN-07 (P-03) |
@@ -34,10 +35,12 @@ Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fue
 | Agenda | `cancellation_policy` | Umbrales y porcentajes de devolución versionados y congelados en las citas | PRN-05; exención (IQ-06) |
 | Agenda | `appointment` | Folio, paciente, doctor, especialidad/consultorio/precio/política congelados, inicio y fin en UTC, estado, plazo de pago, datos de cancelación | S1\*; RN-01–RN-09; PRN-07/PRN-13 |
 | Agenda | `cancellation_request` | Solicitud de cancelación del doctor con la decisión de recepción | S1\*; RN-08 |
-| Pagos | `payment_reference` | Línea de captura por cita: referencia, monto, instantes de emisión y vencimiento, estado | Pago de S1\*; D-04; PRN-09 (P-01) |
+| Agendamiento | `service_booking` | Reserva de solo servicios en línea: folio, paciente, estado, plazo de pago cuando P-22 lo decida | D-26; RF-21 (P-22) |
+| Pagos | `payment_reference` | Línea de captura por cita, con o sin servicios agregados, o por reserva de solo servicios: referencia, suma de sus partidas, instantes de emisión y vencimiento, estado | Pago de S1\*; D-04; D-26; PRN-09 (P-01) |
+| Pagos | `payment_reference_item` | Partidas de una referencia: el costo de la consulta y cada servicio cobrado en línea, con montos congelados; un servicio aparece a lo sumo en una referencia | D-26; RN-33/RN-35 |
 | Pagos | `payment_provider_event` | Notificaciones crudas del proveedor con clave de deduplicación, hora de pago del proveedor, horas de recepción y verificación del sistema, resultado de conciliación y quién o qué la resolvió, cuándo y con qué resultado financiero | P; D-24; PRN-04/PRN-09 (P-01/P-05) |
-| Pagos | `consultation_payment` | Pago verificado: monto, identificador de transacción del proveedor, instante de pago autoritativo | S1\*; PRN-04 |
-| Pagos | `refund_request` | Monto del derecho, clave de operación, estado de procesamiento, evidencia | P; RN-07/RN-08 (P-07) |
+| Pagos | `online_payment` | Pago en línea verificado de una referencia: monto, identificador de transacción del proveedor, horas del proveedor y de verificación; marca la cita o la reserva como pagada y sus servicios como prepagados | S1\*; D-26; PRN-04 |
+| Pagos | `refund_request` | Monto del derecho, clave de operación, estado de procesamiento, evidencia, para una cita o una reserva de solo servicios | P; RN-07/RN-08 (P-07); reservas de servicios P-22 |
 | Pagos | `guardian_access_grant` | Acceso con límite de tiempo para un adulto responsable verificado a la línea de captura y al estado de pago/reembolso de una cita, con vencimiento y reemisión tras verificar el contacto | D-24, solo si se adopta PRN-12 (P-09) |
 | Clínico | `medical_record` | Uno por paciente: tipo de sangre y marcador de estado de alergias | S1\* |
 | Clínico | `patient_allergy` | Alergias multivaluadas como versiones vinculadas con autor, instante, estado inactivo, motivo y la versión que corrigen | S1\*; D-24; PRN-14 |
@@ -46,16 +49,19 @@ Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fue
 | Clínico | `consultation_addendum` | Correcciones razonadas y vinculadas después del cierre | D-24; PRN-14 (P-12) |
 | Clínico | `prescription` | Folio, instante de emisión, nombre y cédula del doctor congelados, nombre y edad del paciente, texto; enlace a la receta sustituida | S1\*; RF-12; PRN-14 |
 | Clínico | `prescription_item` | Medicamentos multivaluados: texto congelado, referencia opcional al catálogo, indicaciones | S1\* |
-| Clínico | `service_order` | Servicios indicados por el doctor durante una consulta; borrador hasta el cierre, después emitida | D-25; RN-29; ciclo de vida PRN-16 (P-19) |
-| Clínico | `service_order_item` | Una fila por servicio indicado con cantidad e indicación clínica | D-25 |
+| Clínico | `service_order` | Encabezado de los servicios solicitados o realizados durante una consulta; borrador hasta el cierre, después emitida; sus líneas son filas de `service_request` | D-25; D-26; RN-29 |
+| Servicios | `service_request` | Un servicio solicitado o realizado de cualquier origen: consulta, cita o reserva de servicios relacionada, nombre y precio congelados, momento del pago, canal y estado, programación, estado de realización, quien lo realizó, horas reales, ubicación, descripción del servicio personalizado | D-26; RN-32/RN-33/RN-36/RN-37/RN-39; PRN-17/PRN-18 (P-21/P-24) |
+| Servicios | `service_request_log` | Historial de solo inserción de eventos de solicitud, pago, realización y corrección con actor, motivo y hora | D-26; RN-17/RN-39 |
+| Servicios | `service_payment_incident` | Servicio realizado sin pagar: monto adeudado, quién lo registró y por qué, revisión del administrador, venta que lo liquida | D-26; RN-32 |
 | Ventas | `payment_order` | Orden de pago pendiente emitida al cierre de la consulta para caja: folio, paciente, estado, total congelado, vigencia; sin contenido clínico | D-25; RN-30/RN-31; PRN-16 (P-18/P-19) |
-| Ventas | `payment_order_item` | Exactamente un servicio o un medicamento por línea con cantidad, precio congelado, bandera de opcional y la línea clínica de origen | D-25; P-18 |
+| Ventas | `payment_order_item` | Exactamente un servicio o un medicamento por línea con cantidad, precio congelado, bandera de obligatoria u opcional y la solicitud de servicio o renglón de receta del que proviene | D-25; D-26; RN-32/RN-34 |
 | Ventas | `sale` | Cajero, paciente registrado o cliente ocasional con nombre, orden de pago pendiente opcional que cobra, estado borrador o finalizada, instante, folio del ticket | S1; RN-16/RN-22; estado borrador D-24; enlace a la orden D-25 |
-| Ventas | `sale_line` | Exactamente un medicamento o un servicio, cantidad, precio unitario congelado | S1 |
+| Ventas | `sale_line` | Exactamente un medicamento o un servicio, cantidad, precio unitario congelado y la solicitud de servicio que paga cuando es un servicio | S1; D-26; RN-33 |
 | Ventas | `stock_movement` | Entradas, descuentos y ajustes inmutables en la unidad vendible, que concilian el saldo en caché | P; D-24; PRN-03 (P-08) |
 | Ventas | `sale_incident` | Error registrado sobre una venta finalizada con motivo, cajero y resultado de la revisión del administrador; sin cambio de dinero ni existencias | D-24; flujo de reversión P-07 |
 | Bitácoras | `appointment_status_log` | Campos de la fuente más estado anterior y nuevo, actor, motivo | S1; RN-17 |
 | Bitácoras | `consultation_history_log` | Campos de la fuente, incluida la IP opcional y la referencia opaca de la receta | S1; RN-17; RN-14 |
+| Bitácoras | `account_event_log` | Eventos de cuenta de solo inserción: creación, emisión del identificador, desactivación, reactivación, cambios de rol y de especialidad, ediciones rechazadas del identificador, intentos de inicio de sesión, con la llave interna de la cuenta | D-27; RN-17/RN-44 |
 
 ## 3. Modelo lógico entidad-relación
 
@@ -69,7 +75,9 @@ Generado por `../scripts/er_panels.py` a partir del diccionario de abajo; editar
 erDiagram
     role ||--o{ user_account : ""
     user_account ||--o| employee : ""
+    user_account |o--o{ employee : ""
     employee ||--o| doctor : ""
+    specialty ||--o{ doctor : ""
     specialty ||--o{ doctor : ""
     user_account |o--o| patient : ""
     user_account |o--o{ patient : ""
@@ -91,18 +99,24 @@ erDiagram
     appointment ||--o| cancellation_request : ""
     doctor ||--o{ cancellation_request : ""
     user_account |o--o{ cancellation_request : ""
-    appointment ||--o| payment_reference : ""
+    appointment |o--o| payment_reference : ""
+    service_booking |o--o| payment_reference : ""
+    payment_reference ||--o| payment_reference_item : ""
+    appointment |o--o| payment_reference_item : ""
+    service_request |o--o| payment_reference_item : ""
     payment_reference |o--o{ payment_provider_event : ""
     user_account |o--o{ payment_provider_event : ""
-    appointment ||--o| consultation_payment : ""
-    payment_reference ||--o{ consultation_payment : ""
-    payment_provider_event ||--o| consultation_payment : ""
-    appointment ||--o{ refund_request : ""
-    consultation_payment ||--o{ refund_request : ""
+    payment_reference ||--o| online_payment : ""
+    payment_provider_event ||--o| online_payment : ""
+    appointment |o--o{ refund_request : ""
+    service_booking |o--o{ refund_request : ""
+    online_payment ||--o{ refund_request : ""
     user_account |o--o{ refund_request : ""
     appointment ||--o{ guardian_access_grant : ""
     patient ||--o{ guardian_access_grant : ""
     user_account ||--o{ guardian_access_grant : ""
+    patient ||--o{ service_booking : ""
+    user_account ||--o{ service_booking : ""
     patient ||--o| medical_record : ""
     medical_record ||--o{ patient_allergy : ""
     doctor ||--o{ patient_allergy : ""
@@ -120,14 +134,30 @@ erDiagram
     prescription ||--o| prescription_item : ""
     medication |o--o{ prescription_item : ""
     consultation ||--o| service_order : ""
-    service_order ||--o| service_order_item : ""
-    service ||--o{ service_order_item : ""
+    service ||--o{ service_request : ""
+    service_order |o--o{ service_request : ""
+    consultation |o--o{ service_request : ""
+    appointment |o--o{ service_request : ""
+    service_booking |o--o{ service_request : ""
+    patient |o--o{ service_request : ""
+    user_account |o--o{ service_request : ""
+    consultation_room |o--o{ service_request : ""
+    doctor |o--o{ service_request : ""
+    employee |o--o{ service_request : ""
+    service_request ||--o{ service_request_log : ""
+    user_account |o--o{ service_request_log : ""
+    service_request ||--o| service_payment_incident : ""
+    payment_order |o--o{ service_payment_incident : ""
+    patient |o--o{ service_payment_incident : ""
+    user_account |o--o{ service_payment_incident : ""
+    user_account |o--o{ service_payment_incident : ""
+    sale |o--o{ service_payment_incident : ""
     consultation ||--o| payment_order : ""
     patient ||--o{ payment_order : ""
     payment_order ||--o| payment_order_item : ""
     service |o--o{ payment_order_item : ""
     medication |o--o{ payment_order_item : ""
-    service_order_item |o--o{ payment_order_item : ""
+    service_request |o--o| payment_order_item : ""
     prescription_item |o--o{ payment_order_item : ""
     user_account ||--o{ sale : ""
     patient |o--o{ sale : ""
@@ -135,6 +165,7 @@ erDiagram
     sale ||--o| sale_line : ""
     medication |o--o{ sale_line : ""
     service |o--o{ sale_line : ""
+    service_request |o--o| sale_line : ""
     medication ||--o{ stock_movement : ""
     sale_line |o--o{ stock_movement : ""
     user_account |o--o{ stock_movement : ""
@@ -153,6 +184,8 @@ erDiagram
     doctor ||--o{ consultation_history_log : ""
     specialty ||--o{ consultation_history_log : ""
     consultation_room ||--o{ consultation_history_log : ""
+    user_account |o--o{ account_event_log : ""
+    user_account |o--o{ account_event_log : ""
 ```
 
 ### Panel 1: agenda y pagos en línea
@@ -176,18 +209,24 @@ erDiagram
     appointment ||--o| cancellation_request : appointment_id
     doctor ||--o{ cancellation_request : requested_by_doctor_id
     user_account |o--o{ cancellation_request : decided_by_account_id
-    appointment ||--o| payment_reference : appointment_id
+    appointment |o--o| payment_reference : appointment_id
+    service_booking |o--o| payment_reference : service_booking_id
+    payment_reference ||--o| payment_reference_item : payment_reference_id
+    appointment |o--o| payment_reference_item : appointment_id
+    service_request |o--o| payment_reference_item : service_request_id
     payment_reference |o--o{ payment_provider_event : payment_reference_id
     user_account |o--o{ payment_provider_event : resolved_by_account_id
-    appointment ||--o| consultation_payment : appointment_id
-    payment_reference ||--o{ consultation_payment : payment_reference_id
-    payment_provider_event ||--o| consultation_payment : payment_provider_event_id
-    appointment ||--o{ refund_request : appointment_id
-    consultation_payment ||--o{ refund_request : consultation_payment_id
+    payment_reference ||--o| online_payment : payment_reference_id
+    payment_provider_event ||--o| online_payment : payment_provider_event_id
+    appointment |o--o{ refund_request : appointment_id
+    service_booking |o--o{ refund_request : service_booking_id
+    online_payment ||--o{ refund_request : online_payment_id
     user_account |o--o{ refund_request : created_by_account_id
     appointment ||--o{ guardian_access_grant : appointment_id
     patient ||--o{ guardian_access_grant : patient_id
     user_account ||--o{ guardian_access_grant : issued_by_account_id
+    patient ||--o{ service_booking : patient_id
+    user_account ||--o{ service_booking : booked_by_account_id
     schedule_block {
         int schedule_block_id PK
         int doctor_id FK
@@ -257,9 +296,21 @@ erDiagram
         datetime2 decided_at
         nvarchar decision_note
     }
+    service_booking {
+        int service_booking_id PK
+        varchar folio UK
+        int patient_id FK
+        int booked_by_account_id FK
+        varchar state
+        datetime2 payment_deadline_at
+        datetime2 canceled_at
+        nvarchar cancel_reason
+        datetime2 created_at
+    }
     payment_reference {
         int payment_reference_id PK
         int appointment_id FK, UK
+        int service_booking_id FK, UK
         varchar reference_code UK
         decimal amount
         char currency
@@ -267,6 +318,16 @@ erDiagram
         datetime2 expires_at
         varchar state
         varchar provider_reference
+    }
+    payment_reference_item {
+        int payment_reference_item_id PK
+        int payment_reference_id FK, UK
+        smallint line_number
+        varchar item_kind
+        int appointment_id FK, UK
+        int service_request_id FK, UK
+        nvarchar description_snapshot
+        decimal amount
     }
     payment_provider_event {
         bigint payment_provider_event_id PK
@@ -286,10 +347,9 @@ erDiagram
         datetime2 resolved_at
         varchar resolution_outcome
     }
-    consultation_payment {
-        int consultation_payment_id PK
-        int appointment_id FK, UK
-        int payment_reference_id FK
+    online_payment {
+        int online_payment_id PK
+        int payment_reference_id FK, UK
         bigint payment_provider_event_id FK, UK
         varchar provider_transaction_id UK
         decimal amount
@@ -301,7 +361,8 @@ erDiagram
     refund_request {
         int refund_request_id PK
         int appointment_id FK
-        int consultation_payment_id FK
+        int service_booking_id FK
+        int online_payment_id FK
         uniqueidentifier operation_key UK
         decimal amount
         varchar origin
@@ -335,8 +396,10 @@ erDiagram
 erDiagram
     role ||--o{ user_account : role_id
     user_account ||--o| employee : user_account_id
+    user_account |o--o{ employee : registered_by_account_id
     employee ||--o| doctor : doctor_id
     specialty ||--o{ doctor : specialty_id
+    specialty ||--o{ doctor : identifier_specialty_id
     user_account |o--o| patient : user_account_id
     user_account |o--o{ patient : registered_by_account_id
     patient ||--o| medical_record : patient_id
@@ -359,15 +422,19 @@ erDiagram
         tinyint role_id PK
         varchar code UK
         nvarchar name_es
+        char login_prefix UK
     }
     user_account {
         int user_account_id PK
         tinyint role_id FK
         nvarchar login_email UK
+        varchar institutional_login_id UK
+        datetime2 institutional_login_issued_at
         varchar password_hash
         bit is_active
         datetime2 created_at
         datetime2 deactivated_at
+        datetime2 reactivated_at
     }
     employee {
         int employee_id PK
@@ -380,6 +447,7 @@ erDiagram
         date hire_date
         nvarchar contact_email
         varchar phone
+        int registered_by_account_id FK
         bit is_active
         datetime2 created_at
     }
@@ -387,6 +455,7 @@ erDiagram
         int doctor_id PK, FK
         varchar professional_license UK
         smallint specialty_id FK
+        smallint identifier_specialty_id FK
         bit is_active
         datetime2 created_at
     }
@@ -450,6 +519,7 @@ erDiagram
         nvarchar diagnosis
         nvarchar treatment
         nvarchar observations
+        nvarchar outcome
     }
     consultation_addendum {
         int consultation_addendum_id PK
@@ -503,9 +573,12 @@ erDiagram
     doctor ||--o{ consultation_history_log : doctor_id
     specialty ||--o{ consultation_history_log : specialty_id
     consultation_room ||--o{ consultation_history_log : consultation_room_id
+    user_account |o--o{ account_event_log : user_account_id
+    user_account |o--o{ account_event_log : actor_account_id
     specialty {
         smallint specialty_id PK
         nvarchar name UK
+        char institutional_code UK
         decimal consultation_price
         bit is_active
     }
@@ -513,6 +586,7 @@ erDiagram
         smallint consultation_room_id PK
         varchar code UK
         nvarchar name
+        smallint floor
         bit is_active
     }
     service {
@@ -520,6 +594,12 @@ erDiagram
         nvarchar name UK
         decimal price
         varchar scope
+        nvarchar description
+        bit is_online_bookable
+        bit requires_scheduling
+        bit payment_before_fulfillment
+        bit requires_prescription
+        bit is_custom UK
         bit is_active
     }
     specialty_service {
@@ -571,35 +651,45 @@ erDiagram
         smallint consultation_room_id FK
         datetime2 logged_at
     }
+    account_event_log {
+        bigint account_event_log_id PK
+        int user_account_id FK
+        varchar event_type
+        nvarchar attempted_login
+        nvarchar old_value
+        nvarchar new_value
+        varchar actor_kind
+        int actor_account_id FK
+        varchar client_ip
+        nvarchar reason
+        datetime2 logged_at
+    }
 ```
 
-### Panel 4: órdenes de servicios, órdenes de pago y ventas
+### Panel 4: solicitudes de servicios y realización
 
 ```mermaid
-%% export: er-logical-orders-sales xd
+%% export: er-logical-service-fulfillment xd
 erDiagram
     consultation ||--o| service_order : consultation_id
-    service_order ||--o| service_order_item : service_order_id
-    service ||--o{ service_order_item : service_id
-    consultation ||--o| payment_order : consultation_id
-    patient ||--o{ payment_order : patient_id
-    payment_order ||--o| payment_order_item : payment_order_id
-    service |o--o{ payment_order_item : service_id
-    medication |o--o{ payment_order_item : medication_id
-    service_order_item |o--o{ payment_order_item : service_order_item_id
-    prescription_item |o--o{ payment_order_item : prescription_item_id
-    user_account ||--o{ sale : cashier_account_id
-    patient |o--o{ sale : patient_id
-    payment_order |o--o| sale : payment_order_id
-    sale ||--o| sale_line : sale_id
-    medication |o--o{ sale_line : medication_id
-    service |o--o{ sale_line : service_id
-    medication ||--o{ stock_movement : medication_id
-    sale_line |o--o{ stock_movement : sale_line_id
-    user_account |o--o{ stock_movement : created_by_account_id
-    sale ||--o{ sale_incident : sale_id
-    user_account ||--o{ sale_incident : reported_by_account_id
-    user_account |o--o{ sale_incident : reviewed_by_account_id
+    service ||--o{ service_request : service_id
+    service_order |o--o{ service_request : service_order_id
+    consultation |o--o{ service_request : consultation_id
+    appointment |o--o{ service_request : appointment_id
+    service_booking |o--o{ service_request : service_booking_id
+    patient |o--o{ service_request : patient_id
+    user_account |o--o{ service_request : requested_by_account_id
+    consultation_room |o--o{ service_request : scheduled_room_id
+    doctor |o--o{ service_request : performed_by_doctor_id
+    employee |o--o{ service_request : performed_by_employee_id
+    service_request ||--o{ service_request_log : service_request_id
+    user_account |o--o{ service_request_log : actor_account_id
+    service_request ||--o| service_payment_incident : service_request_id
+    payment_order |o--o{ service_payment_incident : payment_order_id
+    patient |o--o{ service_payment_incident : patient_id
+    user_account |o--o{ service_payment_incident : recorded_by_account_id
+    user_account |o--o{ service_payment_incident : reviewed_by_account_id
+    sale |o--o{ service_payment_incident : settled_sale_id
     service_order {
         int service_order_id PK
         int consultation_id FK, UK
@@ -608,13 +698,98 @@ erDiagram
         nvarchar clinical_note
         datetime2 created_at
     }
-    service_order_item {
-        int service_order_item_id PK
-        int service_order_id FK, UK
+    service_request {
+        int service_request_id PK
         smallint service_id FK
+        nvarchar service_name_snapshot
+        varchar origin
+        int service_order_id FK
+        int consultation_id FK
+        int appointment_id FK
+        int service_booking_id FK
+        int patient_id FK
+        nvarchar customer_name
         smallint quantity
-        nvarchar indication
+        decimal unit_price
+        nvarchar custom_description
+        nvarchar custom_reason
+        nvarchar clinical_indication
+        varchar payment_timing
+        varchar payment_state
+        varchar payment_channel
+        datetime2 paid_at
+        varchar requested_by_kind
+        int requested_by_account_id FK
+        datetime2 requested_at
+        datetime2 scheduled_at
+        smallint scheduled_room_id FK
+        varchar fulfillment_state
+        varchar performed_by_kind
+        int performed_by_doctor_id FK
+        int performed_by_employee_id FK
+        datetime2 started_at
+        datetime2 completed_at
+        nvarchar location
+        nvarchar outcome_reason
+        datetime2 created_at
     }
+    service_request_log {
+        bigint service_request_log_id PK
+        int service_request_id FK
+        varchar aspect
+        nvarchar old_value
+        nvarchar new_value
+        nvarchar detail
+        varchar actor_kind
+        int actor_account_id FK
+        nvarchar reason
+        datetime2 logged_at
+    }
+    service_payment_incident {
+        int service_payment_incident_id PK
+        int service_request_id FK, UK
+        int payment_order_id FK
+        int patient_id FK
+        nvarchar customer_name
+        decimal amount_due
+        varchar recorded_by_kind
+        int recorded_by_account_id FK
+        datetime2 recorded_at
+        nvarchar reason
+        varchar state
+        varchar review_state
+        int reviewed_by_account_id FK
+        datetime2 reviewed_at
+        nvarchar review_outcome
+        int settled_sale_id FK
+    }
+```
+
+### Panel 5: órdenes de pago y ventas
+
+```mermaid
+%% export: er-logical-orders-sales xd
+erDiagram
+    consultation ||--o| payment_order : consultation_id
+    patient ||--o{ payment_order : patient_id
+    payment_order ||--o| payment_order_item : payment_order_id
+    service |o--o{ payment_order_item : service_id
+    medication |o--o{ payment_order_item : medication_id
+    service_request |o--o| payment_order_item : service_request_id
+    prescription_item |o--o{ payment_order_item : prescription_item_id
+    user_account ||--o{ sale : cashier_account_id
+    patient |o--o{ sale : patient_id
+    payment_order |o--o| sale : payment_order_id
+    sale ||--o| sale_line : sale_id
+    medication |o--o{ sale_line : medication_id
+    service |o--o{ sale_line : service_id
+    service_request |o--o| sale_line : service_request_id
+    medication ||--o{ stock_movement : medication_id
+    sale_line |o--o{ stock_movement : sale_line_id
+    user_account |o--o{ stock_movement : created_by_account_id
+    sale ||--o{ sale_incident : sale_id
+    user_account ||--o{ sale_incident : reported_by_account_id
+    user_account |o--o{ sale_incident : reviewed_by_account_id
     payment_order {
         int payment_order_id PK
         varchar folio UK
@@ -634,9 +809,10 @@ erDiagram
         smallint line_number
         smallint service_id FK
         int medication_id FK
-        int service_order_item_id FK
+        int service_request_id FK, UK
         int prescription_item_id FK
         nvarchar description_snapshot
+        nvarchar sellable_unit_snapshot
         int quantity
         decimal unit_price
         bit is_optional
@@ -659,6 +835,7 @@ erDiagram
         smallint line_number
         int medication_id FK
         smallint service_id FK
+        int service_request_id FK, UK
         int quantity
         decimal unit_price
     }
@@ -686,7 +863,7 @@ erDiagram
     }
 ```
 
-Cobertura: 86 llaves foráneas en el diccionario, 86 relaciones dibujadas en los cuatro paneles (28 en er-logical-scheduling-payments, 22 en er-logical-people-clinical, 14 en er-logical-catalogs-audit, 22 en er-logical-orders-sales).
+Cobertura: 113 llaves foráneas en el diccionario, 113 relaciones dibujadas en los cinco paneles (34 en er-logical-scheduling-payments, 24 en er-logical-people-clinical, 16 en er-logical-catalogs-audit, 19 en er-logical-service-fulfillment, 20 en er-logical-orders-sales).
 <!-- er-panels:end -->
 
 ## 4. Atributos compuestos y multivaluados
@@ -702,8 +879,9 @@ El modelo lógico muestra los atributos compuestos como columnas separadas y los
 | Medicamentos y tratamientos (multivaluado) | Receta | Tabla hija `prescription_item` | Campos de la receta en S1 |
 | Edad del paciente (derivado) | Paciente, receta | No se guarda en `patient`; se calcula a partir de `birth_date` en la fecha pertinente; se congela como `patient_age_years` en la receta al emitirla | Los documentos históricos no deben cambiar con el paso del tiempo |
 | Peso y estatura (por episodio de atención) | Consulta | Columnas `weight_kg`, `height_cm` en `consultation`; el historial muestra los últimos valores | Reubicación propuesta (IQ-04) |
-| Servicios indicados (multivaluado) | Consulta | Tablas hijas `service_order` y `service_order_item` | D-25; la indicación es un registro clínico, separado de la receta |
+| Servicios solicitados o realizados (multivaluado) | Consulta, reserva de cita, reserva de solo servicios | Filas de `service_request` con su origen; las filas de la consulta cuelgan del encabezado `service_order` | D-25; D-26; un registro por servicio sea cual sea su origen |
 | Artículos por pagar (multivaluado) | Orden de pago pendiente | Tabla hija `payment_order_item`, cada línea apunta a la línea de receta o de orden de servicios de la que proviene | D-25; el cajero lee solo esta tabla y su encabezado (RN-31) |
+| Partidas cobradas en línea (multivaluado) | Línea de captura | Tabla hija `payment_reference_item` (costo de la consulta y servicios) | D-26; un servicio se cobra a lo sumo en una referencia (RN-33) |
 
 ## 5. Notas de normalización
 
@@ -714,15 +892,16 @@ Toda tabla tiene una llave sustituta de una sola columna, salvo la unicidad comp
 | `patient` | `patient_id` | paciente → partes del nombre, fecha de nacimiento, sexo, CURP, contacto, campos del adulto responsable | Nombre compuesto dividido en columnas atómicas; alergias y padecimientos movidos a tablas hijas | Llave de una columna | Los campos del adulto responsable dependen solo del paciente; la edad nunca se guarda | Un adulto responsable por menor en esta versión, así que es un grupo de atributos, no un grupo repetitivo |
 | `medical_record`, `patient_allergy`, `patient_condition` | `medical_record_id`; ids de las hijas | historial → tipo de sangre, estado de alergias; versión → descripción, autor, hora, estado, versión sustituida | Los grupos repetitivos se volvieron filas | Llaves de una columna | Una descripción no determina nada más | Las versiones vinculadas son historia clínica deliberada (D-24), no duplicación |
 | `employee`, `doctor` | `employee_id`; `doctor_id` = `employee_id` | empleado → datos de la persona; doctor → cédula, especialidad | Atómico | Llaves de una columna | El nombre de la especialidad vive en `specialty`; `doctor` solo guarda el id | La extensión uno a uno evita columnas de cédula nulas para quienes no son doctores |
+| `role`, `user_account`, `account_event_log` | `role_id`; `user_account_id`; id de bitácora; `login_prefix`, `login_email` e `institutional_login_id` únicos | rol → código, prefijo; cuenta → rol, identificador de inicio de sesión, hash, estado, instantes; evento → tipo, valores, actor, hora | Una columna de identificador por canal, cada una atómica; los eventos son filas | Llaves de una columna | El prefijo del identificador lo determina el rol y su código de especialidad la especialidad del doctor al emitirlo: ambos se copian al identificador al crearlo como hechos de emisión validados una vez, nunca recalculados (D-27) | `institutional_login_id` es una instantánea congelada e inmutable por regla (RN-43); `doctor.identifier_specialty_id` mantiene la especialidad de emisión separada de la `specialty_id` actual; la bitácora de eventos es historial de solo inserción (RN-17) |
 | `specialty`, `consultation_room`, `service`, `medication` | ids propios | id → nombre, precio vigente, unidad, bandera de activo | Atómico | Llaves de una columna | Los precios dependen solo del id de catálogo | Valores vigentes; `appointment` y `sale_line` congelan el precio en vigor (PRN-05), un hecho con marca de tiempo y no una dependencia transitiva |
 | `schedule_block`, `doctor_unavailability` | ids propios | bloque → doctor, día, horas locales, consultorio, fechas de vigencia | Los descansos son bloques separados, no una lista dentro de una fila | Llaves de una columna | Consultorio referenciado por id | Las fechas de vigencia versionan la jornada sin sobrescribir la historia |
 | `appointment` | `appointment_id` | cita → paciente, doctor, espacio, estado, plazo, especialidad, consultorio, precio y política congelados, grupo de cancelación | Atómico; los datos de cancelación son un grupo opcional | Llave de una columna | `specialty_id`, `price` y `cancellation_policy_id` son copias de los hechos en vigor al agendar y dependen de la cita, no de la especialidad actual del doctor | Exigido por PRN-05 y por los campos de la bitácora; `end_at` se deriva de `start_at` y se conserva con un CHECK para indexar |
-| `payment_reference`, `payment_provider_event`, `consultation_payment` | ids propios; cita única en referencia y pago; `dedup_key` única; `provider_transaction_id` único | evento → carga cruda, tres instantes, resultado de conciliación, resolución | La carga cruda se conserva como un solo atributo de texto | Llaves de una columna | El resultado de conciliación y la resolución dependen del evento | `provider_paid_at`, `received_at` y `verified_at` son hechos distintos (D-24); `consultation_payment` copia monto y horas del evento verificado como la instantánea que produjo el estado 2 |
+| `payment_reference`, `payment_reference_item`, `online_payment`, `payment_provider_event`, `service_booking` | ids propios; cita o reserva única en la referencia y referencia única en el pago; `dedup_key` única; `provider_transaction_id` único; (`payment_reference_id`, `line_number`) | referencia → cita o reserva, monto, vigencia, estado; partida → tipo, documento cobrado, monto; evento → carga cruda, tres instantes, resultado de conciliación, resolución | Las partidas son filas; la carga cruda es un solo atributo de texto | Los atributos de la partida dependen de la llave completa (referencia, línea) | El monto de la referencia es igual a la suma de sus partidas y se guarda como el valor impreso congelado; el resultado de conciliación y la resolución dependen del evento | `provider_paid_at`, `received_at` y `verified_at` son hechos distintos (D-24); `online_payment` copia monto y horas del evento verificado como la instantánea que marcó la cita, la reserva y los servicios como pagados (D-26) |
 | `refund_request` | `refund_request_id`; `operation_key` única | solicitud → monto, origen, estado, evidencia | Atómico | Llave de una columna | El monto depende de la solicitud, no de la política vigente | El derecho es una instantánea calculada con la regla de redondeo de D-24 |
 | `consultation`, `consultation_addendum` | `consultation_id`; `appointment_id` único | consulta → instantes, mediciones, textos | Atómico; las correcciones son filas de adenda | Llaves de una columna | `doctor_id` y `medical_record_id` quedan determinados por la cita y el paciente; se conservan como redundancia controlada protegida por un CHECK o trigger que exige coincidencia | Peso y estatura por consulta (IQ-04) |
 | `prescription`, `prescription_item` | `prescription_id`; `folio` único; (`prescription_id`, `line_number`) | receta → instantáneas, textos; renglón → texto del medicamento, indicaciones | Los renglones son filas | Los atributos del renglón dependen de la llave completa (receta, renglón) | `medication_text` depende del renglón; la referencia al catálogo es opcional | Las instantáneas de doctor y paciente son hechos de la emisión; la inmutabilidad y la sustitución siguen en PRN-14 |
 | `sale`, `sale_line`, `stock_movement`, `sale_incident` | `sale_id`; (`sale_id`, `line_number`); ids de movimiento e incidencia | venta → cajero, comprador, estado, total; línea → artículo, cantidad, precio unitario | Columnas excluyentes (paciente o nombre del cliente; medicamento o servicio) con CHECK | Los atributos de la línea dependen de toda la llave de línea | `total_amount` se deriva de las líneas; se guarda solo al finalizar como el valor congelado del ticket | `unit_price` se congela; `medication.stock_quantity` es un saldo derivado controlado que se concilia contra los movimientos |
-| `service_order`, `service_order_item` | `service_order_id`; `consultation_id` único; (`service_order_id`, `service_id`) | orden → consulta, estado, instante de emisión; renglón → servicio, cantidad, indicación | Los servicios indicados son filas, no una lista dentro de la consulta | Los atributos del renglón dependen de la llave completa (orden, servicio) | El estado y el instante de emisión dependen solo de la orden | La indicación clínica se queda aquí y nunca se copia a la orden de pago (RN-31) |
+| `service_order`, `service_request`, `service_request_log`, `service_payment_incident` | `service_order_id`; `service_request_id`; ids de bitácora e incidencia; `consultation_id` único en la orden; solicitud única en la incidencia | solicitud → servicio, origen, documento relacionado, nombre y precio congelados, momento del pago, tres estados, quien realiza, horas; entrada de bitácora → aspecto, valores, actor, hora | Una fila por unidad de servicio; los tres estados son columnas atómicas separadas (RN-39); el historial son filas, no una lista | Llaves de una columna | Los estados de pago y realización dependen solo de la solicitud; quien realiza lo determina el evento de realización, no el servicio | `service_name_snapshot` y `unit_price` son hechos del momento de la solicitud (RN-33); la bitácora es historial de solo inserción (RN-17); la incidencia congela el monto adeudado (RN-32) |
 | `payment_order`, `payment_order_item` | `payment_order_id`; `folio` único; `consultation_id` único; (`payment_order_id`, `line_number`) | orden → paciente, estado, total, instantes; línea → artículo, cantidad, precio unitario, línea de origen | Columnas excluyentes (servicio o medicamento) con CHECK | Los atributos de la línea dependen de toda la llave de línea | `patient_name_snapshot` y `unit_price` son hechos de emisión que dependen de la orden, no de las filas actuales del paciente o del catálogo | Congelados para el documento del cajero (D-25); la venta vuelve a congelar sus propias líneas al cobrar, así que un cambio posterior del catálogo no altera ninguno |
 | `appointment_status_log`, `consultation_history_log` | ids de bitácora | entrada → campos instantánea | Atómico | Llaves de una columna | Desnormalizadas deliberadamente según las listas de campos que exige la fuente | Instantáneas de solo inserción; recalcularlas desde las filas actuales cambiaría la historia |
 
@@ -732,7 +911,20 @@ Los nombres provienen del plan del proyecto y no están implementados; las defin
 
 ## 6. Tablas diferidas
 
-No modeladas en este hito porque dependen del stack o de decisiones posteriores: `user_session` (sesiones del servidor), `schema_migration` (registro de versiones aplicadas), `operation_request` (identificadores durables de operación para reintentos) y una `account_audit_log` opcional. No modeladas en absoluto en esta versión: una tabla de conciliación separada (cubierta por el resultado de conciliación en `payment_provider_event`), anulaciones de venta y lotes o caducidades de medicamentos (P-08) y la realización de un servicio ordenado (quién lo ejecuta y cuándo, P-19).
+No modeladas en este hito porque dependen del stack o de decisiones posteriores: `user_session` (sesiones del servidor), `schema_migration` (registro de versiones aplicadas), `operation_request` (identificadores durables de operación para reintentos). La bitácora de eventos de cuenta que una versión anterior listaba como opcional se agregó el 2026-10-18 como `account_event_log` (D-27). No modeladas en absoluto en esta versión: una tabla de conciliación separada (cubierta por el resultado de conciliación en `payment_provider_event`), anulaciones de venta y lotes o caducidades de medicamentos (P-08), el equipo y las duraciones de los servicios programados (P-24) y la cuenta de aplicación de quienes realizan sin ser doctores (P-21); la referencia a quien realiza en `service_request` es una propuesta etiquetada (PRN-17).
+
+## 7. Generación de identificadores institucionales (D-27)
+
+Los identificadores de inicio de sesión del personal los construye el procedimiento de alta de cuentas (`usp_create_staff_account`, nombre propuesto) dentro de la misma transacción que inserta las filas de `user_account`, `employee` y, para doctores, `doctor`, y las entradas de `account_event_log` de creación y emisión. El diseño físico usa una secuencia de SQL Server por rol, que da números seguros ante concurrencia y nunca reutilizados sin una tabla de contadores:
+
+| Secuencia | Se usa para | Definición (propuesta) |
+| --- | --- | --- |
+| `seq_login_doctor` | Todos los doctores, sea cual sea la especialidad | `AS int START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999 NO CYCLE` |
+| `seq_login_administrator` | Administradores | igual |
+| `seq_login_receptionist` | Recepcionistas | igual |
+| `seq_login_cashier` | Cajeros | igual |
+
+Construcción: `prefix + '-' + [specialty code + '-'] + RIGHT('00000' + CAST(NEXT VALUE FOR <sequence> AS varchar(5)), 5)`, donde el prefijo proviene de `role.login_prefix` y el código de especialidad de `specialty.institutional_code` de la especialidad principal del doctor al emitir, guardada también en `doctor.identifier_specialty_id`. `NEXT VALUE FOR` nunca se revierte, así que un alta abortada deja un hueco y nunca un número reutilizado; los huecos se permiten, como con los folios. Llegar a `MAXVALUE` es una decisión operativa, no un reinicio automático. Capas de validación: el `CHECK` sobre `institutional_login_id` impone las cuatro formas con patrones `LIKE`; el índice único filtrado impone la unicidad entre el personal; el procedimiento verifica que el prefijo coincida con el rol de la cuenta y que el código de especialidad exista y esté activo; el trigger `trg_user_account_login_identifier` (propuesto) rechaza cualquier `UPDATE` de la columna y escribe un evento `identifier_change_rejected`. El inicio de sesión compara la entrada normalizada a mayúsculas con el valor canónico guardado. Nada de esto está implementado; es el diseño físico que el diccionario asume.
 
 ## Diccionario de datos
 
@@ -745,20 +937,24 @@ Catálogo fijo de los cinco roles (D-01). Las filas se cargan una sola vez; la a
 | role_id | tinyint | no | | PK | | Llave sustituta |
 | code | varchar(20) | no | | | UQ uq_role_code; CK code in (patient, doctor, receptionist, cashier, administrator) | Código estable del rol usado por las verificaciones de autorización (RN-20) |
 | name_es | nvarchar(40) | no | | | | Nombre mostrado en la interfaz en español |
+| login_prefix | char(3) | sí | | | UQ uq_role_login_prefix filtered where not null; CK login_prefix in (DOC, ADM, REC, CAJ) | Prefijo del identificador institucional de inicio de sesión para los roles de personal; nulo para paciente, que inicia sesión con correo (D-27; RN-41) |
 
 ### user_account
 
-Identidad de inicio de sesión de toda persona que ingresa. Cada cuenta tiene exactamente un rol (propuesto, P-02); los pacientes registrados por recepción pueden no tener cuenta.
+Identidad de inicio de sesión de toda persona que ingresa. Cada cuenta tiene exactamente un rol (propuesto, P-02); los pacientes registrados por recepción pueden no tener cuenta. Los pacientes inician sesión con `login_email`; doctores, administradores, recepcionistas y cajeros inician sesión con `institutional_login_id`, generado por el sistema como describe la sección 7 (D-27). `user_account_id` es la llave interna usada por toda relación, registro de bitácora y evento de autenticación; el identificador con formato es solo un nombre de inicio de sesión (RN-44). Las cuentas nunca se borran: la desactivación y la reactivación se registran aquí y en `account_event_log`, y el identificador sobrevive a ambas (RN-43).
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
 | user_account_id | int | no | identity | PK | | Llave sustituta |
 | role_id | tinyint | no | | FK → role.role_id | | Rol de la cuenta; los cambios se auditan (propuesto) |
-| login_email | nvarchar(254) | no | | | UQ uq_user_account_login_email | Identificador de inicio de sesión; distinto del correo de contacto del paciente |
+| login_email | nvarchar(254) | sí | | | UQ uq_user_account_login_email filtered where not null; CK exactly one of login_email, institutional_login_id is present | Identificador de inicio de sesión del paciente (D-27; RN-40): el correo registrado, guardado sin espacios y en minúsculas y comparado en esa forma; nulo para cuentas de personal, cuyo correo es dato de contacto en employee; distinto de patient.contact_email |
+| institutional_login_id | varchar(20) | sí | | | UQ uq_user_account_institutional_login_id filtered where not null; CK institutional_login_id LIKE 'DOC-[A-Z][A-Z][A-Z]-[0-9][0-9][0-9][0-9][0-9]' or LIKE 'ADM-[0-9][0-9][0-9][0-9][0-9]' or LIKE 'REC-[0-9][0-9][0-9][0-9][0-9]' or LIKE 'CAJ-[0-9][0-9][0-9][0-9][0-9]'; prefix = role.login_prefix and doctor code present in specialty.institutional_code, enforced by usp_create_staff_account; UPDATE rejected and logged by trg_user_account_login_identifier | Nombre de inicio de sesión del personal generado por el sistema al crear la cuenta desde la secuencia del rol (RN-42), por ejemplo DOC-CAR-00027, ADM-00003, REC-00018, CAJ-00007; forma canónica en mayúsculas, 13 caracteres hoy, longitud 20 para permitir la evolución del catálogo; único entre el personal, inmutable, nunca reutilizado, conservado tras la desactivación (RN-43); nulo para pacientes; un nombre de usuario, nunca una contraseña, token ni llave (D-27) |
+| institutional_login_issued_at | datetime2(3) | sí | | | CK present when institutional_login_id is present | Instante de emisión en UTC, escrito una sola vez junto con el identificador |
 | password_hash | varchar(255) | no | | | | Hash de contraseña producido por el algoritmo elegido en el diseño técnico; nunca texto plano (RNF-06) |
-| is_active | bit | no | 1 | | | Las cuentas desactivadas no pueden iniciar sesión; las cuentas nunca se borran |
+| is_active | bit | no | 1 | | | Activa o desactivada; las cuentas desactivadas no pueden iniciar sesión; las cuentas nunca se borran y conservan su identificador (RN-43) |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instante de creación en UTC |
-| deactivated_at | datetime2(3) | sí | | | CK deactivated_at is null or deactivated_at >= created_at | Instante de desactivación en UTC |
+| deactivated_at | datetime2(3) | sí | | | CK deactivated_at is null or deactivated_at >= created_at | Instante de la última desactivación en UTC; la bitácora de eventos conserva todas las anteriores |
+| reactivated_at | datetime2(3) | sí | | | CK reactivated_at is null or (deactivated_at is not null and reactivated_at >= deactivated_at) | Instante de la última reactivación en UTC; regresan la misma cuenta y el mismo identificador (RN-43) |
 
 ### employee
 
@@ -774,8 +970,9 @@ Integrante del personal del hospital (doctor, recepcionista, cajero o administra
 | last_name_maternal | nvarchar(60) | sí |  |  |  | Apellido materno |
 | curp | char(18) | no |  |  | UQ uq_employee_curp; CK format pattern | CURP; solo validación de formato |
 | hire_date | date | no |  |  | CK hire_date <= cast(SYSUTCDATETIME() as date) | Fecha de ingreso |
-| contact_email | nvarchar(254) | sí |  |  |  | Correo de contacto |
+| contact_email | nvarchar(254) | sí |  |  |  | Correo de contacto; nunca identificador de inicio de sesión, el personal inicia sesión con el identificador institucional (D-27) |
 | phone | varchar(20) | sí |  |  |  | Teléfono de contacto |
+| registered_by_account_id | int | sí |  | FK → user_account.user_account_id | CK registered_by_account_id is null or registered_by_account_id <> user_account_id | Cuenta de recepcionista o administrador que registró al empleado (RN-11; RN-15); nunca la cuenta del propio empleado; nulo solo para el administrador inicial sembrado por el despliegue (propuesto) |
 | is_active | bit | no | 1 |  |  | Los empleados inactivos conservan su historial; los registros nunca se borran |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de alta en UTC |
 
@@ -787,7 +984,8 @@ Extensión uno a uno de employee para doctores: cédula profesional y la única 
 | --- | --- | --- | --- | --- | --- | --- |
 | doctor_id | int | no |  | PK, FK → employee.employee_id |  | Mismo valor que la llave del empleado; una fila de doctor por empleado doctor |
 | professional_license | varchar(20) | no |  |  | UQ uq_doctor_license | Número de cédula profesional impreso en las recetas |
-| specialty_id | smallint | no |  | FK → specialty.specialty_id |  | Especialidad actual; exactamente una a la vez (RN-13); los cambios no deben invalidar citas futuras (PRN-05) |
+| specialty_id | smallint | no |  | FK → specialty.specialty_id |  | Especialidad actual; exactamente una a la vez (RN-13); los cambios no deben invalidar citas futuras (PRN-05); un cambio conserva el identificador institucional y se audita (RN-43/RN-44) |
+| identifier_specialty_id | smallint | no |  | FK → specialty.specialty_id |  | Especialidad cuyo código institucional se colocó en el identificador de inicio de sesión del doctor al emitirlo; se escribe una vez y nunca se actualiza, así que el identificador nunca se analiza para recuperarla (D-27; RN-43) |
 | is_active | bit | no | 1 |  |  | Los doctores inactivos no reciben citas nuevas |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de creación en UTC |
 
@@ -805,7 +1003,7 @@ Persona que recibe atención. Contiene el nombre compuesto, los datos de identid
 | birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Fecha de nacimiento; la edad se deriva en la fecha pertinente y nunca se guarda aquí |
 | sex | char(1) | no | | | CK contra la lista de valores por fijar en P-09 | Sexo registrado en el alta |
 | curp | char(18) | sí | | | UQ uq_patient_curp filtered where not null; CK format pattern | CURP; solo validación de formato, no verificación de identidad |
-| contact_email | nvarchar(254) | sí | | | | Correo de contacto; distinto del correo de inicio de sesión |
+| contact_email | nvarchar(254) | sí | | | | Correo de contacto; distinto de user_account.login_email, que es el identificador de inicio de sesión del paciente (D-27) |
 | phone | varchar(20) | sí | | | | Teléfono de contacto |
 | guardian_name | nvarchar(150) | sí | | | CK las tres columnas de adulto responsable son todas nulas o todas presentes | Nombre completo del adulto responsable para menores (PRN-12) |
 | guardian_relationship | nvarchar(40) | sí | | | | Parentesco del adulto responsable con el menor |
@@ -822,7 +1020,8 @@ Especialidad médica con su precio de consulta vigente (RN-19); se requieren al 
 | --- | --- | --- | --- | --- | --- | --- |
 | specialty_id | smallint | no | identity | PK |  | Llave sustituta |
 | name | nvarchar(80) | no |  |  | UQ uq_specialty_name | Nombre de la especialidad mostrado en español |
-| consultation_price | decimal(12,2) | no |  |  | CK consultation_price >= 0 | Precio de consulta vigente en MXN |
+| institutional_code | char(3) | no |  |  | UQ uq_specialty_institutional_code; CK institutional_code LIKE '[A-Z][A-Z][A-Z]' | Código de tres letras mayúsculas usado en los identificadores de inicio de sesión de doctores al emitirlos, por ejemplo MGE, CAR, DER, GIN, NEF, NUT, OFT, ONC, ORT, PED (D-27; RN-41); obligatorio para toda especialidad porque cualquiera puede asignarse a un doctor; la especialidad actual del doctor sigue viniendo de doctor.specialty_id |
+| consultation_price | decimal(12,2) | no |  |  | CK consultation_price > 0 | Precio de consulta vigente en MXN; estrictamente positivo (propuesto, §1) |
 | is_active | bit | no | 1 |  |  | Las especialidades inactivas se ocultan al agendar pero conservan su historial |
 
 ### consultation_room
@@ -834,19 +1033,26 @@ Consultorio físico donde se realizan las consultas; se asigna mediante los bloq
 | consultation_room_id | smallint | no | identity | PK |  | Llave sustituta |
 | code | varchar(10) | no |  |  | UQ uq_consultation_room_code | Código corto del consultorio impreso en los documentos |
 | name | nvarchar(60) | no |  |  |  | Nombre descriptivo del consultorio |
+| floor | smallint | sí |  |  |  | Piso o nivel donde se ubica el consultorio; opcional, impreso junto con el consultorio en el comprobante (propuesto) |
 | is_active | bit | no | 1 |  |  | Los consultorios inactivos no pueden programarse |
 
 ### service
 
-Servicio adicional del hospital vendido por caja, distinto de consultas y medicamentos; se requieren al menos tres (RN-18). Los servicios generales aparecen en el catálogo de toda consulta; los de especialidad aparecen mediante `specialty_service` (D-25; PRN-15).
+Servicio adicional del hospital vendido por caja, distinto de consultas y medicamentos; se requieren al menos tres (RN-18). Los servicios generales aparecen en el catálogo de toda consulta; los de especialidad aparecen mediante `specialty_service` (D-25; D-26). El administrador mantiene todas las columnas (RN-38); el catálogo adoptado por D-26 está en `03-business-rules.md`.
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
 | service_id | smallint | no | identity | PK |  | Llave sustituta |
 | name | nvarchar(80) | no |  |  | UQ uq_service_name | Nombre del servicio mostrado en español |
-| price | decimal(12,2) | no |  |  | CK price >= 0 | Precio vigente en MXN; se congela en cada línea de orden de pago y de venta |
+| price | decimal(12,2) | no |  |  | CK price > 0 | Precio vigente en MXN, estrictamente positivo (propuesto, §1); se congela en cada línea de orden de pago y de venta |
 | scope | varchar(10) | no | general |  | CK scope in (general, specialty) | general: se ofrece en toda consulta y a clientes ocasionales; specialty: se ofrece mediante las especialidades vinculadas en specialty_service (D-25; PRN-15); la venta a clientes ocasionales de servicios de especialidad es P-19 |
-| is_active | bit | no | 1 |  |  | Los servicios inactivos no pueden indicarse ni venderse |
+| description | nvarchar(300) | sí |  |  |  | Descripción mostrada en el catálogo y en los documentos (RN-38) |
+| is_online_bookable | bit | no | 0 |  | CK is_online_bookable = 0 when is_custom = 1 | 1 cuando un paciente puede agregarlo a una reserva o reservarlo solo en línea (RN-35); nunca para el servicio personalizado (RN-37) |
+| requires_scheduling | bit | no | 0 |  |  | 1 cuando el servicio necesita fecha, hora y recurso antes de la realización (P-24) |
+| payment_before_fulfillment | bit | no | 1 |  |  | 1 cuando el pago precede a la realización; 0 cuando puede realizarse en el consultorio y cobrarse después (D-26) |
+| requires_prescription | bit | no | 0 |  |  | 1 cuando el servicio administra o suministra un medicamento que requiere receta; se verifica una receta válida antes de la realización (RN-36) |
+| is_custom | bit | no | 0 |  | UQ filtered where is_custom = 1 | 1 solo para la fila mostrada como Servicio personalizado; exactamente una fila así; su precio es el precio fijo central (RN-37; P-23) |
+| is_active | bit | no | 1 |  |  | Los servicios inactivos no pueden solicitarse, reservarse ni venderse |
 
 ### specialty_service
 
@@ -870,7 +1076,7 @@ Artículo del catálogo de farmacia con su unidad vendible explícita (D-24) y u
 | name | nvarchar(120) | no |  |  | UQ uq_medication_name_presentation (name, presentation) | Nombre comercial o genérico |
 | presentation | nvarchar(80) | no |  |  |  | Presentación, por ejemplo caja de 10 tabletas de 500 mg |
 | sellable_unit | nvarchar(30) | no |  |  |  | La única unidad en la que se cuentan existencias y ventas, por ejemplo caja o tableta (D-24) |
-| unit_price | decimal(12,2) | no |  |  | CK unit_price >= 0 | Precio vigente por unidad vendible en MXN; se congela en cada línea de venta |
+| unit_price | decimal(12,2) | no |  |  | CK unit_price > 0 | Precio vigente por unidad vendible en MXN, estrictamente positivo (propuesto, §1); se congela en cada línea de venta |
 | stock_quantity | int | no | 0 |  | CK stock_quantity >= 0 | Saldo en caché en unidades vendibles; todo cambio es también un movimiento de existencias (PRN-03) |
 | is_active | bit | no | 1 |  |  | Los medicamentos inactivos no pueden venderse |
 
@@ -975,19 +1181,35 @@ Solicitud del doctor para cancelar una cita, decidida por recepción (RN-08). Es
 
 ### payment_reference
 
-Línea de captura emitida para una cita al agendar (D-04): la referencia que el paciente paga en línea, su monto y su ventana de validez, que es igual al plazo de pago de la cita. Una referencia por cita; el proveedor emisor está abierto en P-01.
+Línea de captura emitida al agendar para una cita, con o sin servicios agregados, o para una reserva de solo servicios (D-04; D-26): la referencia que el paciente paga en línea, la suma de sus partidas y su ventana de validez. Para una cita la ventana es igual al plazo de pago; para una reserva de servicios está abierta (P-22). Una referencia por cita o reserva; el proveedor emisor está abierto en P-01.
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
 | payment_reference_id | int | no | identity | PK |  | Llave sustituta |
-| appointment_id | int | no |  | FK → appointment.appointment_id | UQ uq_payment_reference_appointment | Cita que paga la referencia |
+| appointment_id | int | sí |  | FK → appointment.appointment_id | UQ uq_payment_reference_appointment filtered where not null; CK exactly one of appointment_id, service_booking_id is present | Cita que paga la referencia, cuando aplica |
+| service_booking_id | int | sí |  | FK → service_booking.service_booking_id | UQ uq_payment_reference_booking filtered where not null | Reserva de solo servicios que paga la referencia (D-26) |
 | reference_code | varchar(30) | no |  |  | UQ uq_payment_reference_code | Línea de captura impresa en el comprobante; nunca una credencial |
-| amount | decimal(12,2) | no |  |  | CK amount > 0 | Monto a pagar, igual al precio congelado de la cita |
+| amount | decimal(12,2) | no |  |  | CK amount > 0 | Monto a pagar: la suma de las partidas de la referencia (costo de la consulta más servicios agregados, o los servicios reservados), congelado al emitir (RN-33) |
 | currency | char(3) | no | MXN |  | CK currency = MXN | Moneda; un solo pago completo en MXN (propuesto) |
 | issued_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de emisión en UTC |
-| expires_at | datetime2(3) | no |  |  | CK expires_at > issued_at | Fin de la validez, igual al plazo de pago de la cita (D-24) |
+| expires_at | datetime2(3) | no |  |  | CK expires_at > issued_at | Fin de la validez: el plazo de pago de la cita (D-24), o el plazo de la reserva de servicios cuando P-22 lo decida |
 | state | varchar(12) | no | issued |  | CK state in (issued, paid, expired, canceled) | Estado de la referencia; derivado de la cita pero guardado para la conciliación con el proveedor |
 | provider_reference | varchar(60) | sí |  |  |  | Identificador asignado por el proveedor, si el proveedor elegido emite uno (P-01) |
+
+### payment_reference_item
+
+Partidas cubiertas por una línea de captura (D-26): el costo de la consulta de la cita y cada servicio agregado a la reserva, o los servicios de una reserva de solo servicios. Los montos se congelan al emitir (RN-33); una solicitud de servicio aparece a lo sumo en una referencia, lo que impide un segundo cobro en línea, y un servicio prepagado nunca se vuelve a vender en caja.
+
+| Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
+| --- | --- | --- | --- | --- | --- | --- |
+| payment_reference_item_id | int | no | identity | PK |  | Llave sustituta |
+| payment_reference_id | int | no |  | FK → payment_reference.payment_reference_id | UQ uq_payment_reference_item_line (payment_reference_id, line_number) | Referencia a la que pertenece la partida |
+| line_number | smallint | no |  |  | CK line_number > 0 | Orden en el documento |
+| item_kind | varchar(12) | no |  |  | CK item_kind in (consultation, service) | Costo de consulta o servicio adicional |
+| appointment_id | int | sí |  | FK → appointment.appointment_id | CK present when item_kind = consultation; UQ filtered where not null | Cita cuyo costo se cobra; una partida de costo por cita |
+| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when item_kind = service; UQ filtered where not null | Servicio cobrado en línea; a lo sumo una referencia por solicitud (RN-33) |
+| description_snapshot | nvarchar(120) | no |  |  |  | Nombre de la partida tal como se imprimió en la referencia |
+| amount | decimal(12,2) | no |  |  | CK amount >= 0 | Monto congelado en MXN |
 
 ### payment_provider_event
 
@@ -1012,21 +1234,20 @@ Toda notificación recibida del servicio de pago en línea (o del simulador etiq
 | resolved_at | datetime2(3) | sí |  |  |  | Instante de resolución en UTC |
 | resolution_outcome | varchar(20) | sí |  |  | CK resolution_outcome in (applied, refund_requested, discarded, pending_follow_up) | Resultado financiero de la resolución (D-24) |
 
-### consultation_payment
+### online_payment
 
-Pago de consulta verificado que marcó la cita como pagada (estado 2). Exactamente uno por cita y uno por transacción del proveedor (PRN-04); el monto y las horas se copian del evento verificado.
+Pago en línea verificado de una línea de captura (D-26 generaliza el pago de consulta de D-04): marca la cita como pagada (estado 2) o la reserva de servicios como pagada, y todas las partidas de servicio de la referencia como prepagadas (RN-33). Exactamente uno por referencia y uno por transacción del proveedor (PRN-04); el monto y las horas se copian del evento verificado.
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
-| consultation_payment_id | int | no | identity | PK |  | Llave sustituta |
-| appointment_id | int | no |  | FK → appointment.appointment_id | UQ uq_consultation_payment_appointment | Cita pagada |
-| payment_reference_id | int | no |  | FK → payment_reference.payment_reference_id |  | Referencia que se pagó |
-| payment_provider_event_id | bigint | no |  | FK → payment_provider_event.payment_provider_event_id | UQ uq_consultation_payment_event | Evento verificado que evidenció el pago |
-| provider_transaction_id | varchar(60) | no |  |  | UQ uq_consultation_payment_transaction | Identificador de transacción del proveedor; un identificador repetido nunca es un segundo pago (PRN-04) |
-| amount | decimal(12,2) | no |  |  | CK amount > 0 | Monto verificado en MXN |
+| online_payment_id | int | no | identity | PK |  | Llave sustituta |
+| payment_reference_id | int | no |  | FK → payment_reference.payment_reference_id | UQ uq_online_payment_reference | Referencia que se pagó; la cita o la reserva de servicios se alcanza a través de ella |
+| payment_provider_event_id | bigint | no |  | FK → payment_provider_event.payment_provider_event_id | UQ uq_online_payment_event | Evento verificado que evidenció el pago |
+| provider_transaction_id | varchar(60) | no |  |  | UQ uq_online_payment_transaction | Identificador de transacción del proveedor; un identificador repetido nunca es un segundo pago (PRN-04) |
+| amount | decimal(12,2) | no |  |  | CK amount > 0 | Monto verificado en MXN; igual al monto de la referencia |
 | currency | char(3) | no | MXN |  |  | Moneda |
 | provider_paid_at | datetime2(3) | no |  |  |  | Hora de pago del proveedor (D-24) |
-| verified_at | datetime2(3) | no |  |  |  | Instante de verificación; debe ser en el plazo o antes para el estado 2 (D-24) |
+| verified_at | datetime2(3) | no |  |  |  | Instante de verificación; para una cita debe ser en el plazo o antes para el estado 2 (D-24) |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de creación de la fila en UTC |
 
 ### refund_request
@@ -1036,11 +1257,12 @@ Derecho a reembolso en línea creado por una cancelación o por un pago verifica
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
 | refund_request_id | int | no | identity | PK |  | Llave sustituta |
-| appointment_id | int | no |  | FK → appointment.appointment_id |  | Cita a la que pertenece el reembolso |
-| consultation_payment_id | int | no |  | FK → consultation_payment.consultation_payment_id |  | Pago verificado que se reembolsa |
+| appointment_id | int | sí |  | FK → appointment.appointment_id | CK exactly one of appointment_id, service_booking_id is present | Cita a la que pertenece el reembolso, cuando aplica |
+| service_booking_id | int | sí |  | FK → service_booking.service_booking_id |  | Reserva de solo servicios a la que pertenece el reembolso; su política está abierta (P-22) |
+| online_payment_id | int | no |  | FK → online_payment.online_payment_id |  | Pago en línea verificado que se reembolsa |
 | operation_key | uniqueidentifier | no | newid() |  | UQ uq_refund_request_operation_key | Identificador durable de operación; un reintento con la misma clave devuelve la misma solicitud (PRN-04) |
 | amount | decimal(12,2) | no |  |  | CK amount >= 0 | Derecho en MXN, redondeado a dos decimales con empates alejándose de cero (D-24) |
-| origin | varchar(20) | no |  |  | CK origin in (patient_cancellation, doctor_cancellation, unapplied_payment) | Por qué procede el reembolso |
+| origin | varchar(28) | no |  |  | CK origin in (patient_cancellation, doctor_cancellation, unapplied_payment, service_booking_cancellation) | Por qué procede el reembolso; las devoluciones de reservas de servicios siguen P-22 |
 | state | varchar(12) | no | pending |  | CK state in (pending, processing, failed, completed) | Estado financiero de procesamiento; no es un estado de cita |
 | requested_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de creación en UTC |
 | executed_at | datetime2(3) | sí |  |  | CK present when state = completed | Instante en que el proveedor confirmó la ejecución |
@@ -1066,6 +1288,22 @@ Acceso con límite de tiempo para el adulto responsable verificado de un menor a
 | expires_at | datetime2(3) | no |  |  | CK expires_at <= dateadd(hour, 24, issued_at) | Vencimiento dentro de 24 horas; la reemisión requiere un nuevo acceso tras verificar el contacto |
 | revoked_at | datetime2(3) | sí |  |  |  | Instante de revocación, si se revocó antes del vencimiento |
 | issued_by_account_id | int | no |  | FK → user_account.user_account_id |  | Recepcionista que emitió el acceso |
+
+### service_booking
+
+Reserva de solo servicios en línea (D-26; RF-21): el encabezado que agrupa los servicios que un paciente reserva sin consulta y paga mediante una línea de captura. Nunca es una consulta. Las reglas de plazo, cancelación, devolución y vencimiento están abiertas (P-22), así que la columna del plazo es nulable y aquí no se congela ninguna política.
+
+| Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
+| --- | --- | --- | --- | --- | --- | --- |
+| service_booking_id | int | no | identity | PK |  | Llave sustituta |
+| folio | varchar(20) | no |  |  | UQ uq_service_booking_folio | Folio de la reserva mostrado al paciente; distinto de los folios de cita |
+| patient_id | int | no |  | FK → patient.patient_id |  | Paciente que reserva |
+| booked_by_account_id | int | no |  | FK → user_account.user_account_id |  | Cuenta que reservó: el paciente o una recepcionista en su nombre |
+| state | varchar(16) | no | awaiting_payment |  | CK state in (awaiting_payment, paid, canceled, expired) | Estado de la reserva; cada servicio conserva sus propios estados en service_request |
+| payment_deadline_at | datetime2(3) | sí |  |  | CK payment_deadline_at is null or payment_deadline_at > created_at | Plazo de pago cuando P-22 decida uno; nulo hasta entonces |
+| canceled_at | datetime2(3) | sí |  |  | CK present when state = canceled | Instante de cancelación en UTC |
+| cancel_reason | nvarchar(300) | sí |  |  | CK present when state = canceled | Motivo; reglas de devolución P-22 |
+| created_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de la reserva en UTC |
 
 ### medical_record
 
@@ -1129,6 +1367,7 @@ Encuentro clínico de una cita pagada (RF-11): instantes de inicio y cierre, med
 | diagnosis | nvarchar(max) | sí |  |  | CK required when closed_at is not null | Texto del diagnóstico |
 | treatment | nvarchar(max) | sí |  |  | CK required when closed_at is not null | Texto del tratamiento |
 | observations | nvarchar(max) | sí |  |  |  | Observaciones |
+| outcome | nvarchar(300) | sí |  |  | CK required when closed_at is not null | Resultado de la consulta registrado al cierre, por ejemplo seguimiento, referencia o alta (D-26) |
 
 ### consultation_addendum
 
@@ -1178,7 +1417,7 @@ Medicamentos multivaluados de una receta: el texto tal como se imprimió, un enl
 
 ### service_order
 
-Servicios adicionales indicados por el doctor asignado durante una consulta (D-25; RN-29). Una orden por consulta; es una indicación clínica guardada con los registros clínicos y el cajero nunca la lee (RN-31).
+Encabezado de los servicios adicionales solicitados o realizados por el doctor asignado durante una consulta (D-25; D-26; RN-29). Una orden por consulta; sus líneas son las filas de `service_request` con origen consultation. Es un registro clínico separado de la receta y el cajero nunca lo lee (RN-31).
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1189,21 +1428,89 @@ Servicios adicionales indicados por el doctor asignado durante una consulta (D-2
 | clinical_note | nvarchar(500) | sí |  |  |  | Nota del doctor sobre los servicios indicados; nunca se muestra al cajero (RN-31) |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de creación en UTC |
 
-### service_order_item
+### service_request
 
-Servicios multivaluados de una orden de servicios: una fila por servicio indicado con su cantidad e indicación clínica.
+Un servicio adicional solicitado o realizado, sea cual sea su origen (D-26; RF-22): el registro autoritativo de qué se pidió, cuánto cuesta, cómo se paga y cómo se realizó. Las líneas de la orden de servicios de una consulta, los servicios agregados a una reserva, los servicios de una reserva de solo servicios y las ventas a clientes ocasionales crean filas aquí. Los estados de solicitud, pago y realización son columnas separadas (RN-39); cada cambio se escribe en `service_request_log`. La referencia a `employee` como quien realiza es una propuesta hasta que se decida P-21 (PRN-17); las columnas de programación siguen PRN-18 (P-24).
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
-| service_order_item_id | int | no | identity | PK |  | Llave sustituta |
-| service_order_id | int | no |  | FK → service_order.service_order_id | UQ uq_service_order_item (service_order_id, service_id) | Orden a la que pertenece el renglón |
-| service_id | smallint | no |  | FK → service.service_id | Cross-table rule: the service is general or linked to the consultation's specialty in specialty_service, enforced by the indication procedure | Servicio indicado del catálogo general o de especialidad (PRN-15) |
-| quantity | smallint | no | 1 |  | CK quantity > 0 | Número de veces que se indica el servicio |
-| indication | nvarchar(300) | sí |  |  |  | Indicación clínica de este servicio; nunca se copia a la orden de pago (RN-31) |
+| service_request_id | int | no | identity | PK |  | Llave sustituta |
+| service_id | smallint | no |  | FK → service.service_id |  | Servicio del catálogo solicitado |
+| service_name_snapshot | nvarchar(80) | no |  |  |  | Nombre del servicio tal como se imprimió; congelado al solicitar |
+| origin | varchar(20) | no |  |  | CK origin in (consultation, appointment_booking, service_booking, walk_in_sale) | De dónde proviene la solicitud |
+| service_order_id | int | sí |  | FK → service_order.service_order_id | CK present when origin = consultation | Orden de servicios de la consulta a la que pertenece la línea |
+| consultation_id | int | sí |  | FK → consultation.consultation_id | CK present when origin = consultation | Consulta en la que se solicitó o realizó |
+| appointment_id | int | sí |  | FK → appointment.appointment_id | CK present when origin = appointment_booking | Cita a la que se agregó el servicio al agendar |
+| service_booking_id | int | sí |  | FK → service_booking.service_booking_id | CK present when origin = service_booking | Encabezado de la reserva de solo servicios |
+| patient_id | int | sí |  | FK → patient.patient_id | CK exactly one of patient_id, customer_name is present | Paciente registrado, cuando aplica |
+| customer_name | nvarchar(150) | sí |  |  |  | Cliente ocasional con nombre sin registro de paciente (RN-36) |
+| quantity | smallint | no | 1 |  | CK quantity > 0 | Número de veces que se solicita el servicio |
+| unit_price | decimal(12,2) | no |  |  | CK unit_price >= 0 | Precio de catálogo congelado al solicitar (RN-33) |
+| custom_description | nvarchar(300) | sí |  |  | CK present when the service row has is_custom = 1, enforced by the request procedure | Descripción en lenguaje llano de un Servicio personalizado (RN-37) |
+| custom_reason | nvarchar(300) | sí |  |  | CK present when the service row has is_custom = 1 | Por qué el catálogo no tenía el servicio (RN-37) |
+| clinical_indication | nvarchar(300) | sí |  |  |  | Indicación del doctor; nunca se muestra al cajero ni se copia a los datos de venta (RN-31) |
+| payment_timing | varchar(10) | no |  |  | CK payment_timing in (before, after) | Si el pago precede a la realización; de la bandera del catálogo, forzado a after cuando se registra como ya realizado |
+| payment_state | varchar(24) | no | awaiting_payment |  | CK payment_state in (awaiting_payment, paid, unpaid_after_performance) | Estado de pago (RN-32; RN-39) |
+| payment_channel | varchar(10) | sí |  |  | CK payment_channel in (online, cashier); CK present when payment_state = paid | Cómo se pagó: una partida de referencia en línea o una línea de venta en caja, nunca ambas |
+| paid_at | datetime2(3) | sí |  |  | CK present when payment_state = paid | Instante del pago verificado o de la finalización de la venta en UTC |
+| requested_by_kind | varchar(12) | no |  |  | CK requested_by_kind in (patient, doctor, receptionist, cashier, system) | Quién lo solicitó |
+| requested_by_account_id | int | sí |  | FK → user_account.user_account_id | CK present when requested_by_kind <> system | Cuenta de quien solicita |
+| requested_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de la solicitud en UTC |
+| scheduled_at | datetime2(3) | sí |  |  | CK scheduled_at is null or (minutes in (0, 30) and seconds = 0) | Inicio programado en UTC cuando el servicio requiere programación (retícula propuesta, PRN-18; P-24) |
+| scheduled_room_id | smallint | sí |  | FK → consultation_room.consultation_room_id |  | Consultorio reservado para el servicio, cuando aplica (propuesto, PRN-18; P-24) |
+| fulfillment_state | varchar(12) | no | not_started |  | CK fulfillment_state in (not_started, ready, in_progress, performed, canceled, failed) | Estado de realización (RN-39) |
+| performed_by_kind | varchar(10) | sí |  |  | CK performed_by_kind in (doctor, employee); CK present when fulfillment_state in (in_progress, performed, failed) | Doctor que lo realizó u otro empleado (propuesto, PRN-17; P-21) |
+| performed_by_doctor_id | int | sí |  | FK → doctor.doctor_id | CK present when performed_by_kind = doctor | Doctor que realiza |
+| performed_by_employee_id | int | sí |  | FK → employee.employee_id | CK present when performed_by_kind = employee | Quien realiza sin ser doctor; propuesto hasta que P-21 decida el rol y la cuenta (PRN-17) |
+| started_at | datetime2(3) | sí |  |  | CK present when fulfillment_state in (in_progress, performed, failed) | Inicio real en UTC |
+| completed_at | datetime2(3) | sí |  |  | CK present when fulfillment_state in (performed, failed); CK completed_at >= started_at | Instante real de término o falla en UTC |
+| location | nvarchar(80) | sí |  |  |  | Lugar físico de la realización cuando no es el consultorio programado |
+| outcome_reason | nvarchar(300) | sí |  |  | CK present when fulfillment_state in (canceled, failed) | Motivo de cancelación, rechazo, falla o no realización |
+| created_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de creación de la fila en UTC |
+
+### service_request_log
+
+Historial de solo inserción de cada solicitud de servicio (RN-17; RN-39): cambios de estado de solicitud, pago y realización y correcciones posteriores a la realización, cada uno con actor, motivo y hora. Ningún rol de la aplicación actualiza ni borra filas; la fila original de la solicitud nunca se reescribe por una corrección.
+
+| Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
+| --- | --- | --- | --- | --- | --- | --- |
+| service_request_log_id | bigint | no | identity | PK |  | Llave sustituta |
+| service_request_id | int | no |  | FK → service_request.service_request_id |  | Solicitud en cuestión |
+| aspect | varchar(12) | no |  |  | CK aspect in (request, payment, fulfillment, correction) | Qué estado cambió, o una corrección posterior a la realización |
+| old_value | nvarchar(100) | sí |  |  |  | Valor o estado anterior |
+| new_value | nvarchar(100) | sí |  |  |  | Valor o estado nuevo |
+| detail | nvarchar(500) | sí |  |  |  | Texto libre: qué se corrigió, referencia de evidencia, ubicación |
+| actor_kind | varchar(14) | no |  |  | CK actor_kind in (patient, doctor, receptionist, cashier, administrator, employee, system) | Quién actuó; employee es propuesto (PRN-17; P-21) |
+| actor_account_id | int | sí |  | FK → user_account.user_account_id | CK present when actor_kind not in (system, employee) | Cuenta del actor cuando existe |
+| reason | nvarchar(300) | sí |  |  | CK present when aspect = correction or new_value in (canceled, failed) | Motivo registrado con correcciones y resultados negativos |
+| logged_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante del registro en UTC |
+
+### service_payment_incident
+
+Servicio realizado que quedó sin pagar cuando el paciente se retiró (D-26; RN-32): saldo pendiente conservado para revisión del administrador, con el monto, quién lo registró y por qué, la revisión y la venta posterior que lo liquidó, si la hay. Registrar una incidencia no cambia existencias ni condona nada; quien realizó y las marcas de tiempo están en la solicitud de servicio.
+
+| Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
+| --- | --- | --- | --- | --- | --- | --- |
+| service_payment_incident_id | int | no | identity | PK |  | Llave sustituta |
+| service_request_id | int | no |  | FK → service_request.service_request_id | UQ uq_service_payment_incident_request | Servicio realizado y sin pagar |
+| payment_order_id | int | sí |  | FK → payment_order.payment_order_id |  | Orden en el hospital que no se cobró, cuando el servicio provino de una consulta |
+| patient_id | int | sí |  | FK → patient.patient_id | CK exactly one of patient_id, customer_name is present | Paciente registrado que adeuda el monto |
+| customer_name | nvarchar(150) | sí |  |  |  | Cliente ocasional con nombre que adeuda el monto |
+| amount_due | decimal(12,2) | no |  |  | CK amount_due > 0 | Precio congelado por cantidad |
+| recorded_by_kind | varchar(10) | no | system |  | CK recorded_by_kind in (system, account) | El sistema al fin de la visita, o el cajero que cerró la visita |
+| recorded_by_account_id | int | sí |  | FK → user_account.user_account_id | CK present when recorded_by_kind = account | Cuenta del cajero cuando se registra manualmente |
+| recorded_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante del registro en UTC |
+| reason | nvarchar(300) | no |  |  |  | Por qué no se pagó el servicio, según se sabía al registrar |
+| state | varchar(12) | no | open |  | CK state in (open, settled, closed) | open hasta que se pague o el administrador la cierre con un resultado |
+| review_state | varchar(12) | no | open |  | CK review_state in (open, reviewed, closed) | Estado de la revisión del administrador |
+| reviewed_by_account_id | int | sí |  | FK → user_account.user_account_id | CK present when review_state <> open | Administrador que la revisó |
+| reviewed_at | datetime2(3) | sí |  |  |  | Instante de la revisión en UTC |
+| review_outcome | nvarchar(500) | sí |  |  |  | Resultado registrado por el administrador |
+| settled_sale_id | int | sí |  | FK → sale.sale_id | CK present when state = settled | Venta posterior que cobró el monto |
 
 ### payment_order
 
-Orden de pago pendiente preparada por el sistema al cierre de la consulta para caja (D-25; RN-30): los servicios indicados y los medicamentos recetados que el paciente comprará, con los datos que la venta necesita y sin contenido clínico (RN-31). El costo de la consulta nunca se incluye (RN-22). Los valores del ciclo de vida son propuestas (PRN-16; P-18/P-19).
+Orden de pago pendiente en el hospital preparada por el sistema al cierre de la consulta para caja (D-25; D-26; RN-30), pagadera durante la misma visita: los servicios solicitados o realizados y cada medicamento recetado como línea opcional, con los datos que la venta necesita y sin contenido clínico (RN-31). El costo de la consulta y los servicios prepagados en línea nunca se incluyen (RN-22; RN-33). Una orden con una línea de servicio realizado no puede cancelarse ni vencer (RN-32); los demás valores del ciclo de vida son propuestas (PRN-16; P-19).
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1212,7 +1519,7 @@ Orden de pago pendiente preparada por el sistema al cierre de la consulta para c
 | consultation_id | int | no |  | FK → consultation.consultation_id | UQ uq_payment_order_consultation | Consulta que produjo la orden; la vista del cajero nunca une la fila de la consulta |
 | patient_id | int | no |  | FK → patient.patient_id |  | Paciente que pagará; el cajero ve solo nombre e identificador |
 | patient_name_snapshot | nvarchar(180) | no |  |  |  | Nombre del paciente tal como se imprimió en la orden |
-| state | varchar(10) | no | pending |  | CK state in (pending, paid, canceled, expired) | pending hasta que se finaliza la venta que la cobra; cancelada por recepción con motivo o vencida tras el periodo de vigencia (propuesto, PRN-16; P-19) |
+| state | varchar(24) | no | pending |  | CK state in (pending, paid, canceled, expired, unpaid_after_performance) | pending hasta que se finaliza la venta que la cobra; una orden con una línea de servicio realizado solo puede pasar a paid o unpaid_after_performance (RN-32); cancelada por recepción con motivo o vencida solo cuando ninguna línea se realizó (propuesto, PRN-16; P-19) |
 | total_amount | decimal(12,2) | no |  |  | CK total_amount >= 0 | Suma de las líneas al emitir; referencia congelada para el cajero |
 | issued_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de emisión en UTC, al cierre de la consulta |
 | expires_at | datetime2(3) | sí |  |  | CK expires_at is null or expires_at > issued_at | Límite de vigencia, 30 días propuestos (PRN-16; P-19) |
@@ -1221,7 +1528,7 @@ Orden de pago pendiente preparada por el sistema al cierre de la consulta para c
 
 ### payment_order_item
 
-Líneas de una orden de pago pendiente: exactamente un servicio, proveniente de la orden de servicios, o un medicamento, proveniente de la receta, con cantidad y el precio de catálogo congelado al emitir. Las líneas de medicamentos son opcionales hasta que se decida P-18 (PRN-16).
+Líneas de una orden de pago pendiente en el hospital: exactamente un servicio, proveniente de una solicitud de servicio de la consulta, o un medicamento, proveniente de la receta, con cantidad y el precio de catálogo congelado al emitir (RN-33). Las líneas de servicio son obligatorias una vez realizado el servicio (RN-32); las líneas de medicamentos son compras opcionales (RN-34).
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1230,12 +1537,13 @@ Líneas de una orden de pago pendiente: exactamente un servicio, proveniente de 
 | line_number | smallint | no |  |  | CK line_number > 0 | Orden en el documento |
 | service_id | smallint | sí |  | FK → service.service_id | CK exactly one of service_id, medication_id is present | Servicio por pagar, cuando aplica |
 | medication_id | int | sí |  | FK → medication.medication_id |  | Medicamento por comprar, cuando aplica |
-| service_order_item_id | int | sí |  | FK → service_order_item.service_order_item_id | CK present when service_id is present | Renglón de la orden de servicios que originó la línea |
+| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when service_id is present; UQ filtered where not null | Solicitud de servicio que cobra la línea; una línea de orden por solicitud, y nunca una ya prepagada en línea |
 | prescription_item_id | int | sí |  | FK → prescription_item.prescription_item_id | CK present when medication_id is present | Renglón de la receta que originó la línea; el cajero ve medicamento y cantidad, nunca las indicaciones |
-| description_snapshot | nvarchar(200) | no |  |  |  | Nombre del artículo tal como se imprimió; sin dosis ni indicación clínica (RN-31) |
+| description_snapshot | nvarchar(200) | no |  |  |  | Nombre del artículo tal como se imprimió: nombre del servicio, o nombre y presentación del medicamento; sin dosis ni indicación clínica (RN-31) |
+| sellable_unit_snapshot | nvarchar(30) | sí |  |  | CK present when medication_id is present | Unidad vendible del medicamento tal como se imprimió (RN-31) |
 | quantity | int | no |  |  | CK quantity > 0 | Número de servicios, o cantidad del medicamento en su unidad vendible (D-24) |
-| unit_price | decimal(12,2) | no |  |  | CK unit_price >= 0 | Precio de catálogo congelado al emitir; un cambio de precio posterior conserva este valor (propuesto, PRN-16; P-19) |
-| is_optional | bit | no | 0 |  |  | 1 cuando el cajero puede retirar la línea a petición del paciente; líneas de medicamentos hasta que se decida P-18, líneas de servicios 0 |
+| unit_price | decimal(12,2) | no |  |  | CK unit_price >= 0 | Precio de catálogo congelado al emitir; un cambio de precio posterior conserva este valor (RN-33) |
+| is_optional | bit | no | 0 |  | CK is_optional = 1 when medication_id is present | 1 para líneas de medicamentos, que el paciente puede rechazar (RN-34); 0 para líneas de servicios, obligatorias una vez realizado (RN-32) |
 
 ### sale
 
@@ -1265,6 +1573,7 @@ Línea de una venta: exactamente un medicamento o un servicio, la cantidad en la
 | line_number | smallint | no |  |  | CK line_number > 0 | Orden en el ticket |
 | medication_id | int | sí |  | FK → medication.medication_id | CK exactly one of medication_id, service_id is present | Medicamento vendido, cuando aplica |
 | service_id | smallint | sí |  | FK → service.service_id |  | Servicio vendido, cuando aplica |
+| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when service_id is present; UQ filtered where not null | Solicitud de servicio que esta línea paga por el canal de caja; una venta de servicio a cliente ocasional crea la solicitud; una solicitud prepagada en línea nunca se vuelve a vender (RN-33) |
 | quantity | int | no |  |  | CK quantity > 0 | Cantidad en la unidad vendible del medicamento, o número de servicios (D-24) |
 | unit_price | decimal(12,2) | no |  |  | CK unit_price >= 0 | Precio por unidad congelado al momento de la venta |
 
@@ -1342,3 +1651,21 @@ Bitácora de historial de consulta doctor–paciente con los campos que exige la
 | specialty_id | smallint | no |  | FK → specialty.specialty_id |  | Especialidad, instantánea |
 | consultation_room_id | smallint | no |  | FK → consultation_room.consultation_room_id |  | Consultorio, instantánea |
 | logged_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de registro en UTC |
+
+### account_event_log
+
+Bitácora de solo inserción de eventos de cuenta (D-27; RN-44), con la llave interna de la cuenta y nunca con el identificador de inicio de sesión con formato: creación de cuentas de personal, emisión del identificador institucional, desactivación, reactivación, cambios de rol, cambios de especialidad del doctor, intentos rechazados de modificar un identificador e intentos de inicio de sesión. Solo inserción y consulta (RN-17); ningún rol de la aplicación actualiza ni borra filas.
+
+| Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
+| --- | --- | --- | --- | --- | --- | --- |
+| account_event_log_id | bigint | no | identity | PK |  | Llave sustituta |
+| user_account_id | int | sí |  | FK → user_account.user_account_id | CK present unless event_type = login_failed | Cuenta en cuestión, por llave interna; nulo solo para un inicio de sesión fallido que no coincidió con ninguna cuenta |
+| event_type | varchar(32) | no |  |  | CK event_type in (account_created, identifier_issued, deactivated, reactivated, role_changed, specialty_changed, identifier_change_rejected, login_succeeded, login_failed) | Qué ocurrió |
+| attempted_login | nvarchar(254) | sí |  |  | CK present when event_type = login_failed and user_account_id is null | Valor de inicio de sesión capturado en un intento fallido que no coincidió con ninguna cuenta, normalizado; nunca una contraseña |
+| old_value | nvarchar(100) | sí |  |  |  | Valor anterior en cambios de rol y especialidad, o el identificador que una edición intentó cambiar |
+| new_value | nvarchar(100) | sí |  |  |  | Valor nuevo en cambios de rol y especialidad, el identificador emitido o el reemplazo rechazado |
+| actor_kind | varchar(14) | no |  |  | CK actor_kind in (patient, doctor, receptionist, cashier, administrator, system) | Quién actuó; system para eventos automáticos |
+| actor_account_id | int | sí |  | FK → user_account.user_account_id | CK present when actor_kind <> system | Llave interna del actor |
+| client_ip | varchar(45) | sí |  |  |  | Dirección del cliente cuando se conoce |
+| reason | nvarchar(300) | sí |  |  | CK present when event_type in (deactivated, identifier_change_rejected) | Motivo registrado en desactivaciones y ediciones rechazadas |
+| logged_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante del registro en UTC |

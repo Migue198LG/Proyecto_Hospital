@@ -19,7 +19,8 @@ El trabajo que ya es un documento del proyecto (una spec, la fuente de un diagra
 
 1. Copiar los archivos en una carpeta de entrega nueva.
 2. Agregar `request.md` (en cualquier idioma) con: autor, fecha, qué es el trabajo, con qué entregable o documento se relaciona (por ejemplo, los diagramas de contexto de S2 o `docs/03-business-rules.md`), las preguntas que quieres que se respondan y si los originales pueden compartirse en el repositorio.
-3. Pedir a quien administra el repositorio, o directamente a Claude/Codex: "Revisa `teammates/submissions/<carpeta>`". El informe aparece en `reviews/` con su versión en español en `espanol/teammates/reviews/`.
+3. Citar los identificadores del proyecto tal como los definen los documentos propietarios (`D-*` y `P-*` en `docs/00-context.md`, `RF-*`/`RNF-*` en `docs/02-requirements.md`, `RN-*`/`PRN-*` en `docs/03-business-rules.md`, `UI-*` en `docs/04-view-design.md`) en lugar de numerar reglas o requerimientos propios; una numeración paralela choca con la del proyecto y la revisión tiene que traducirla. Los elementos realmente nuevos van sin número o con una etiqueta visible de borrador; el equipo asigna los identificadores en el documento propietario.
+4. Pedir a quien administra el repositorio, o directamente a Claude/Codex: "Revisa `teammates/submissions/<carpeta>`". El informe aparece en `reviews/` con su versión en español en `espanol/teammates/reviews/`.
 
 ## Reglas de la revisión
 

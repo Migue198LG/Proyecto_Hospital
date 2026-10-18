@@ -132,7 +132,7 @@ Source: S1, pp. 4–5. Related requirement: RF-15; rule RN-17.
 | Appointment status | Appointment reference number, activity date, appointment status, appointment date, specialty identifier, cost, cancellation policy, refunded amount |
 | Doctor–patient appointment history | History identifier, user performing the action (patient/doctor/receptionist), machine/IP (optional), appointment reference number, appointment date, appointment time, patient identifier, prescription reference number, doctor identifier, consultation status (completed/no-show), specialty, consultation room |
 
-Audit logs allow reading and insertion only. Updating and deleting entries are prohibited for all users. Listing a prescription reference in an audit log does not override reception's prohibition on viewing prescriptions.
+Audit logs allow reading and insertion only. Updating and deleting entries are prohibited for all users. Listing a prescription reference in an audit log does not override reception's prohibition on viewing prescriptions. The source prints the consultation status of this log as "Atendida / No aumentará"; this document reads the second value as no-show ("No acudió"), the only value consistent with appointment status 7, and the teammate review of 2026-10-17 reached the same reading independently (IQ-10).
 
 ## First assessment deliverables
 

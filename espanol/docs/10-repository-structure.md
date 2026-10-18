@@ -16,7 +16,7 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 ├── plans/                         Planes con fecha; sus propuestas no son decisiones
 ├── scripts/                       Herramientas versionadas (Python 3, Bash) y su configuración
 ├── exports/                       Archivos generados por scripts/; nunca se editan a mano
-│   ├── en/, es/                   data-dictionary.xlsx, diagrams/*.svg y *.png, MANIFEST.txt
+│   ├── en/, es/                   data-dictionary.xlsx, diagrams/*.png (referencias temporales, sin SVG), MANIFEST.txt
 │   └── m1-2026-10-20/             Paquete de entrega, creado el día de la entrega (planeado)
 ├── design/                        Exportaciones traídas de Claude Design, una carpeta por slug de brief (planeado)
 ├── teammates/                     Trabajo del equipo: submissions/ (originales, ignorados por Git) y reviews/ (informes versionados)
@@ -51,7 +51,7 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 - Especificaciones: `specs/NNN-<slug>.md`, asignadas por `scripts/new_spec.sh`; el primer encabezado empieza con `SPEC-NNN`.
 - Planes: `plans/YYYY-MM-DD-<slug>.md`.
 - Briefs: `docs/briefs/<slug-del-activo>.md`, en minúsculas y con guiones. Para un diagrama generado el slug coincide con su directiva de exportación; para un activo de Claude Design nombra la carpeta `design/<slug>/`.
-- Exportaciones de diagramas: `exports/<lang>/diagrams/<slug>.svg` y `.png`; el slug proviene de la directiva `// export: <slug> xd` (DOT) o `%% export: <slug> xd` (Mermaid) y es único por idioma entre todos los archivos de entrada.
+- Exportaciones de diagramas: `exports/<lang>/diagrams/<slug>.png` solamente, referencias temporales hasta el rediseño en Claude Design; el slug proviene de la directiva `// export: <slug> xd` (DOT) o `%% export: <slug> xd` (Mermaid) y es único por idioma entre todos los archivos de entrada.
 - Entregas del equipo: `teammates/submissions/AAAA-MM-DD-<autor>-<tema>/`; la revisión toma el mismo nombre base en `teammates/reviews/`, con `-r2` para una segunda ronda (detalles en `teammates/README.md`).
 - Los nombres de archivo están en inglés en todas partes, incluso dentro de `espanol/`; el texto de la interfaz y el PDF de entrega están en español.
 

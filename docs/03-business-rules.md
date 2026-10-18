@@ -28,9 +28,22 @@ Status: draft v0.3, 2026-10-16. References S1/EQUIPO and decisions D-* are in `0
 | RN-20 | There are five roles, and all their interfaces are web-based | D-01/D-02 |
 | RN-21 | Reception, administrator, and cashier operations, and doctors' consultation functions (patient/clinical data, medical records, diagnoses, treatments, and prescriptions), require VPN access to the hospital's private network in addition to application authentication and role permissions | D-03/D-09; implementation, remote VPN policy, other doctor functions, and connection loss in P-10 |
 | RN-22 | The cashier collects only medication and additional-service payments. Consultations are prepaid online by línea de captura; their payments, cancellations, and associated refunds are managed online without cashier intervention. Reception does not collect payments | D-04; provider and reconciliation P-01/P-05/P-07; doctor approval remains RN-08 |
-| RN-29 | During a consultation, the assigned doctor records findings, diagnosis, treatment, and prescription and may indicate additional services from the general catalog and from their specialty's catalog; the indication is a service order linked to the consultation, separate from the prescription | D-25; catalog contents proposed in PRN-15 (P-20) |
-| RN-30 | The system prepares one pending payment order per consultation with the indicated services and the prescribed medications the patient will buy, carrying order folio, patient name, items, quantities, prices, and total; the cashier collects it and issues the sales receipt; the consultation fee is never part of it | D-25; RN-22; medication inclusion P-18; lifecycle P-19 |
-| RN-31 | The cashier sees of a pending payment order only the data the sale needs: folio, patient name and identifier, items, quantities, prices, total, and state; diagnosis, treatment, findings, prescription instructions, and the medical record are never shown or transmitted to the cashier | D-25; same principle as RN-14 and PRN-06 |
+| RN-29 | During a consultation, the assigned doctor verifies the patient's identity, records findings, measurements, diagnosis, treatment, observations, outcome, and prescription, and may request services to be performed later or record services already performed, from the general catalog and from their specialty's catalog; the service order is a clinical record separate from the prescription; the doctor may perform and record a service when authorized and never collects money | D-25; D-26; catalog in the section below |
+| RN-30 | The system prepares one pending payment order per consultation, payable during the same hospital visit, with folio, patient name and identifier, services, optional prescribed medications, quantities, frozen unit prices, total, payment state, and issue timestamp; the cashier collects it and issues the sales receipt; the consultation fee and any service prepaid online are never part of it | D-25; D-26; RN-22; same-visit boundary P-19 |
+| RN-31 | The cashier sees of a pending payment order only the data the sale needs: folio, patient name and identifier, items (medication name, presentation, sellable unit; service name), quantities, prices, total, and state; diagnosis, treatment, findings, dosage or treatment instructions, and the medical record are never shown or transmitted to the cashier | D-25; D-26; same principle as RN-14 and PRN-06 |
+| RN-32 | A service that was performed is mandatory to pay: it is never silently removed, canceled, or lost through expiration; a performed service left unpaid when the patient leaves is kept as an unpaid balance and recorded as a service-payment incident for administrator review with service, patient, price, performer, timestamps, reason, and payment state | D-26 |
+| RN-33 | Prices freeze when the online payment reference or the cashier order is generated; later catalog price changes affect only new orders; a service prepaid online is visibly marked prepaid and is never charged again by the cashier | D-26 |
+| RN-34 | Every prescribed medication is copied automatically into the pending payment order as an optional line; the patient buys all, some, or none; removing a line from the sale never changes the prescription; an eligible prescribed medication may be bought later through a separate pharmacy sale | D-26; resolves P-18; prescription requirements for pharmacy sales P-08 |
+| RN-35 | While booking a consultation the patient may add online-bookable services; the payment reference covers the consultation fee, the services, and the combined total under the eight-hour deadline (RN-06). Services may also be booked alone online through a payment reference; that journey is never represented as a medical consultation and its policy is not copied from the consultation (P-22). No service is performed through the website | D-26; RN-06 |
+| RN-36 | Any additional service may be sold to a registered patient or a named walk-in customer without a consultation; when the service administers or supplies a medication that requires a prescription, a valid prescription is verified before fulfillment; permission to purchase a service is distinct from clinical permission to perform it, and the cashier records no clinical findings and views no medical information | D-26; RN-16; prescription scope P-08 |
+| RN-37 | `Servicio personalizado` is a general catalog option for a simple service without its own entry: one centrally configured fixed price (amount open in P-23) that no doctor, cashier, or performer may change per use, frozen on the reference or order; a plain-language description and the reason the catalog lacked it are required; requesting actor, performer, and request, payment, and fulfillment timestamps are recorded; it appears in audit and fulfillment history; repeated descriptions are reviewed by the administrator for promotion. It is not used for medications, consultations, complex diagnostic studies, invasive procedures, or to circumvent a prescription, specialty, or authorization rule, and it is never offered online | D-26; P-23 |
+| RN-38 | The administrator maintains the service catalog: names and descriptions, activation, prices, online availability, specialty mappings, whether scheduling is required, and whether payment precedes fulfillment; a general service offered to a specialty is one record through scope and mappings; doctors read and use the catalog but cannot modify it | D-26; resolves P-20; shared administrative permissions P-02 |
+| RN-39 | Every service request keeps an immutable, insert-only history of its request, payment, and fulfillment states (requested, awaiting payment, paid, ready, in progress, performed, canceled, failed, unpaid after performance), kept apart so one status never represents all three; the doctor may correct a request while the consultation is open; after fulfillment, corrections preserve the original and append actor, reason, and timestamp; no application role updates or deletes history entries; traceability fields do not by themselves establish legal compliance | D-26; RN-17 |
+| RN-40 | Patients sign in with their registered e-mail; doctors, administrators, receptionists, and cashiers sign in with a system-generated institutional identifier; staff e-mail is contact information, never a login identifier; the identifier is a username, not a password, token, secret, key, or authorization: access still requires the correct credential, an active account, the applicable VPN (RN-21), and server-side role authorization, and a valid identifier alone grants nothing | D-27 |
+| RN-41 | Institutional identifiers follow the role formats of the section below (DOC with a three-letter specialty code, ADM, REC, and CAJ, each with a five-digit zero-padded sequence) in uppercase ASCII with hyphen separators; the specialty segment is the code of the doctor's primary specialty at issuance, taken from the specialty catalog; login input may be normalized to uppercase before comparison and the identifier is always displayed in canonical form | D-27 |
+| RN-42 | Identifiers are generated by the system when the staff account is created: one numeric sequence per role, one shared sequence for all doctors regardless of specialty, never restarted; the complete identifier is unique across all staff accounts; allocation prevents duplicate numbers under concurrent creation; deactivated or deleted accounts never release their numbers; users cannot choose or edit their identifier | D-27 |
+| RN-43 | An issued identifier is immutable and is never reassigned to another person; deactivation keeps it reserved and reactivation restores the same account with the same identifier; a doctor's specialty change keeps the identifier and updates only the current specialty (RN-13), rewriting no history; the specialty code inside the identifier is issuance information, never the authoritative current specialty | D-27 |
+| RN-44 | The formatted identifier is a login name only: primary and foreign keys, audit records, authentication events, account status changes, and clinical and administrative operations use the immutable internal account key; staff account creation, identifier issuance, deactivation, reactivation, role changes, doctor specialty changes, failed logins, and rejected attempts to modify an identifier are recorded in an insert-only account event log that no role may update or delete | D-27; RN-17 |
 
 The six identifiers between RN-22 and RN-29 are not defined here: the 2026-10-16 project plan reserved them for a promotion of PRN-01–PRN-06 that has not happened, and they are not reused.
 
@@ -48,7 +61,7 @@ Confirm this interpretation and what happens after the appointment starts (P-06)
 
 ### Exact boundaries
 
-Let `t` be the time elapsed between the instant the cancellation is committed (database clock) and the appointment's frozen start. The bands below close the gaps in the source text and remain a proposal pending P-06; the rounding rule and the doctor exception are decisions (D-24).
+Let `t` be the time elapsed between the instant the cancellation is committed (database clock) and the appointment's frozen start. The bands below close the gaps in the source text and remain a proposal pending P-06; the teammate review of 2026-10-17 reached the same bands independently; the rounding rule and the doctor exception are decisions (D-24).
 
 | Condition | Refund entitlement | Notes |
 | --- | --- | --- |
@@ -99,6 +112,52 @@ Every transition rechecks the current status inside the same transaction, captur
 
 Not allowed: any transition out of statuses 3, 4, 5, 6, or 7; 2 → 1; and 3 → 2 (a late payment is a reconciliation case, not a reactivation, D-24). Completion and no-show must not race: the consultation start or closure and the no-show record lock the same appointment. An unresolved appointment still counts as pending under RN-03 until reception records its resolution (D-24; PRN-08).
 
+## Service lifecycle (D-26)
+
+A service request carries three states that are recorded separately (RN-39): the request itself, its payment, and its fulfillment. The combined labels below are the ones the interface shows; none of them is an appointment status (RN-09), and no role updates or deletes the history that records each change (RN-17).
+
+| Label | Request | Payment | Fulfillment | Typical origin and next step |
+| --- | --- | --- | --- | --- |
+| Requested | active | awaiting payment | not started | Doctor request with payment before the service; patient adds it to a booking; service-only booking created |
+| Awaiting payment | active | awaiting payment | not started or performed | Online reference issued, or in-hospital order pending; a performed service here is already mandatory (RN-32) |
+| Paid | active | paid | not started | Reference verified or cashier sale finalized; prepaid services are marked and never charged again (RN-33) |
+| Ready | active | paid | ready | Scheduled date, time, and resource confirmed when the service requires them (P-24) |
+| In progress | active | paid or awaiting payment | in progress | Performer started; services performed inside the consultation may start before payment |
+| Performed | active | paid or awaiting payment | performed | Performer recorded completion; payment after the service is collected at the cashier during the visit |
+| Canceled | canceled | n/a | canceled | Only before performance; reason recorded; refund rules for prepaid services remain P-07/P-22 |
+| Failed | active | paid or awaiting payment | failed | Attempted and not completed; reason recorded; financial handling P-07 |
+| Unpaid after performance | active | unpaid after performance | performed | Patient left without paying; service-payment incident for administrator review (RN-32) |
+
+Corrections: while the consultation is open the doctor may cancel a request entered by mistake or not performed; after fulfillment, a correction appends actor, reason, and timestamp and preserves the original. Who may mark a service as performed, beyond the doctor who performed it, is open in P-21.
+
+## Staff login identifiers (D-27)
+
+Patients sign in with their registered e-mail; staff sign in with the institutional identifier below (RN-40). These formats, validation patterns, and specialty codes are the canonical reference for the data dictionary (`user_account.institutional_login_id`, `specialty.institutional_code`) and for the login screen (UI-C01).
+
+| Role | Format | Validation pattern | Example |
+| --- | --- | --- | --- |
+| Doctor | `DOC-[SPECIALTY]-[00000]` | `^DOC-[A-Z]{3}-[0-9]{5}$` | `DOC-CAR-00001` |
+| Administrator | `ADM-[00000]` | `^ADM-[0-9]{5}$` | `ADM-00001` |
+| Receptionist | `REC-[00000]` | `^REC-[0-9]{5}$` | `REC-00001` |
+| Cashier | `CAJ-[00000]` | `^CAJ-[0-9]{5}$` | `CAJ-00001` |
+
+Specialty codes of the existing catalog (no second catalog is created); the segment records the primary specialty at issuance and the current specialty stays in the doctor record (RN-43):
+
+| Specialty | Code | Example |
+| --- | --- | --- |
+| General medicine | `MGE` | `DOC-MGE-00001` |
+| Cardiology | `CAR` | `DOC-CAR-00002` |
+| Dermatology | `DER` | `DOC-DER-00003` |
+| Gynecology | `GIN` | `DOC-GIN-00004` |
+| Nephrology | `NEF` | `DOC-NEF-00005` |
+| Nutrition | `NUT` | `DOC-NUT-00006` |
+| Ophthalmology | `OFT` | `DOC-OFT-00007` |
+| Oncology | `ONC` | `DOC-ONC-00008` |
+| Orthopedics | `ORT` | `DOC-ORT-00009` |
+| Pediatrics | `PED` | `DOC-PED-00010` |
+
+Sequence examples after some issuances: `DOC-CAR-00027`, `DOC-PED-00142`, `ADM-00003`, `REC-00018`, `CAJ-00007`. All doctors draw from one sequence, so a cardiologist and a pediatrician never share a number. RN-41 to RN-44 state the generation, immutability, and audit requirements; the physical mechanism (one SQL Server sequence per role, construction inside the account-creation transaction) is described in `07-data-model.md`.
+
 ## Permissions matrix (proposed)
 
 Vocabulary: C create, R read, U update, D deactivate, A approve, I issue, P print; "own" limits the action to the user's own records; "—" means no permission. Network scope: Public (reachable from the Internet with authentication), Private (hospital network through VPN, RN-21), System (job or server operation without an interactive user), Provider (dedicated online-payment integration endpoint). Everything in this matrix is enforced on the server after authentication, regardless of the network (RNF-04). Each row inherits the status of its basis: S1 and D-* entries are source or decisions, PRN-* and P-* entries are proposals or open questions.
@@ -106,22 +165,24 @@ Vocabulary: C create, R read, U update, D deactivate, A approve, I issue, P prin
 | Domain | Operation | Patient | Doctor | Receptionist | Cashier | Administrator | Network | Data scope | Basis |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Accounts | Self-register as patient | C own | — | — | — | — | Public | Own personal data; adults only, minors via reception | S1 p. 2; RN-10; PRN-12 (P-09) |
-| Accounts | Register receptionist | — | — | C | — | C | Private | Employee data | S1 p. 5; RN-15 |
-| Accounts | Register doctor (employee and doctor data) | — | — | C | — | C | Private | Employee and license data | RN-11/RN-15; administrator share P-02 |
-| Accounts | Register cashier or administrator | — | — | — | — | C | Private | Employee data | Proposed; P-02 |
-| Accounts | Assign or change a role | — | — | — | — | U | Private | One role per account | Proposed; reception's registration is not role escalation; P-02 |
-| Accounts | Deactivate account and revoke sessions | — | — | — | — | D | Private | Any account; no physical deletion | Proposed; P-02 |
+| Accounts | Sign in | e-mail | institutional identifier | institutional identifier | institutional identifier | institutional identifier | Patient: Public; staff: Private (doctor non-clinical functions pending P-10) | E-mail or identifier plus password, active account, VPN where required, and server-side authorization; generic failure messages (RNF-11) | D-27; RN-40/RN-41; RNF-03/RNF-04 |
+| Accounts | Register receptionist | — | — | C | — | C | Private | Employee data; the institutional identifier is issued automatically and shown read-only (RN-42) | S1 p. 5; RN-15; D-27 |
+| Accounts | Register doctor (employee and doctor data) | — | — | C | — | C | Private | Employee and license data; the identifier takes the primary specialty code at issuance (RN-41/RN-42) | RN-11/RN-15; D-27; administrator share P-02 |
+| Accounts | Register cashier or administrator | — | — | — | — | C | Private | Employee data; identifier issued automatically (RN-42) | Proposed; D-27; P-02 |
+| Accounts | Assign or change a role | — | — | — | — | U | Private | One role per account; the change is audited and the issued identifier is not reissued (RN-43/RN-44) | Proposed; reception's registration is not role escalation; P-02 |
+| Accounts | Deactivate or reactivate an account and revoke sessions | — | — | — | — | D/U | Private | Any account; no physical deletion; the institutional identifier stays reserved and is restored on reactivation; both events audited (RN-43/RN-44) | Proposed; D-27; P-02 |
+| Accounts | Edit an institutional identifier | — | — | — | — | — | — | Prohibited for every role, including administrators; attempts are rejected and logged (RN-43/RN-44) | D-27 |
 | Patients | Register patient, including a minor with a responsible adult | — | — | C | — | — | Private | Personal data; responsible-adult fields for minors | RN-15; PRN-12 (P-09) |
 | Patients | View patient personal data | R own | R linked | R | R name and identifier for a sale | — | Patient: Public; others: Private | Doctor limited to patients of their appointments within the clinical window | RN-10/RN-15; PRN-06/PRN-11 (P-02/P-04) |
 | Patients | Update patient personal data | U own | — | U | — | — | Patient: Public; reception: Private | Fields to be agreed; identity fields proposed read-only after registration | P-09 |
 | Staff | View employee and doctor data | — | R own | R | — | R | Private | Doctors read their own sensitive fields without editing them (D-24); other employees' sensitive fields visible only to reception and administration | RN-15; D-24 |
-| Staff | Update doctor sensitive data (employee number, license, CURP, name, specialty) | — | — | U | — | U | Private | One active specialty per doctor | RN-12/RN-13; owner P-02 |
+| Staff | Update doctor sensitive data (employee number, license, CURP, name, specialty) | — | — | U | — | U | Private | One active specialty per doctor; a specialty change keeps the institutional identifier and is audited (RN-43/RN-44) | RN-12/RN-13; D-27; owner P-02 |
 | Staff | Update own contact data | — | U own | U own | U own | U own | Private; doctor non-clinical scope pending P-10 | Non-sensitive fields only | RN-12 (only sensitive fields are restricted); P-02 |
 | Catalogs | View specialties, costs, rooms, services, and medications | R booking data | R | R | R services, medications, prices | R | Patient: Public; others: Private | Patient sees what booking needs | S1 pp. 2/4; RF-04/RF-13 |
-| Catalogs | Edit specialties, costs, rooms, services, and medications | — | — | — | — | C/U/D | Private | Catalog rows; changes must not invalidate future appointments (PRN-05) | Proposed; P-02 |
-| Catalogs | Maintain the specialty service catalog (which services each specialty may indicate) | — | R own specialty | — | — | C/U/D | Private | Candidate links labeled as proposals until approved (PRN-15); general services need no link | D-25; P-02/P-20 |
+| Catalogs | Edit specialties, costs, rooms, services, and medications | — | — | — | — | C/U/D | Private | Catalog rows; changes must not invalidate future appointments (PRN-05) | Proposed; P-02. The source's example reception interface holds specialties, rooms, services, and the pharmacy (S1 pp. 3–4); assigning their editing to the administrator departs from that example and is the team's to decide |
+| Catalogs | Maintain the service catalog: names, descriptions, activation, prices, online availability, specialty mappings, scheduling and payment-before flags, and the `Servicio personalizado` fixed price | — | R own specialty and general | — | R | C/U/D | Private | One record per service; general and specialty scope; doctors never modify it | D-26; RN-37/RN-38; P-02/P-23 |
 | Catalogs | Manage doctor working schedules and unavailability | — | R own | C/U | — | C/U | Private | Weekly blocks, room, effective dates | RN-13; PRN-07 (P-02/P-03) |
-| Catalogs | Record stock entries and adjustments | — | — | — | — | C | Private | Movements with reason in the medication's explicit sellable unit (D-24); sales decrement stock only through a sale | Proposed; D-24; PRN-03 (P-08) |
+| Catalogs | Record stock entries and adjustments | — | — | — | — | C | Private | Movements with reason in the medication's explicit sellable unit (D-24); sales decrement stock only through a sale | Proposed; D-24; PRN-03 (P-08). The source places the pharmacy inventory in the reception interface (S1 p. 4); the administrator as owner is pending P-02 |
 | Appointments | Book an appointment | C own | — | C on behalf | — | — | Patient: Public; reception: Private | Any patient for reception, including minors | S1 pp. 1–2; RN-01/RN-02/RN-03/RN-04; PRN-02/PRN-07/PRN-13 |
 | Appointments | View appointments | R own | R own schedule | R all | — | — | Patient: Public; doctor schedule pending P-10; reception: Private | Administrator access to the schedule is open in P-02 | S1 pp. 2–4; RF-08 |
 | Appointments | Cancel an appointment under the patient policy | U own | — | U on behalf | — | — | Patient: Public; reception: Private | Before the frozen start | RN-07; PRN-10 (P-06) |
@@ -137,15 +198,21 @@ Vocabulary: C create, R read, U update, D deactivate, A approve, I issue, P prin
 | Online payments | Expire unpaid appointments | — | — | — | — | — | System | Status 1 past its deadline | RN-06; PRN-09 (P-05) |
 | Clinical | View the medical record | — | R linked | — | — | — | Private | From 24 hours before a paid appointment until the earliest of closure, cancellation/no-show, or 24 hours after the scheduled start (D-24); patient access open | RN-14; D-24; PRN-06/PRN-11 (P-04/P-12) |
 | Clinical | Record the consultation (diagnosis, treatment, observations, weight, height) | — | C/U own | — | — | — | Private | Own consultation, from the scheduled start until the same upper bound (D-24) | S1 p. 3; RF-11; D-24; PRN-11 |
-| Clinical | Indicate additional services during the consultation (service order) | — | C/U own | — | — | — | Private | Own open consultation; general catalog and the doctor's specialty catalog; the order and the pending payment order are issued at closure; clinical indications stay in the clinical record | D-25; RN-29/RN-30; PRN-15/PRN-16 (P-19/P-20) |
+| Clinical | Request or record additional services during the consultation (service order) | — | C/U own | — | — | — | Private | Own open consultation; general catalog and the doctor's specialty catalog; payment before or after the service; `Servicio personalizado` with description and reason; corrections only while open | D-25; D-26; RN-29/RN-32/RN-37; PRN-16 |
+| Clinical | Perform a service and mark it performed, with start, completion, location, and outcome | — | U own | — | — | — | Private | Services the doctor personally performs; other performers are open in P-21 (generic employee reference proposed, PRN-17); corrections after fulfillment are appended with actor, reason, and time | D-26; RN-39; P-21 |
+| Clinical | View a patient's service requests and fulfillment history | R own | R linked | R folio, state, schedule | — | R | Patient: Public; others: Private | Reception and administration see no clinical indication; the patient sees their own services and payment status | D-26; RN-14/RN-39 |
 | Clinical | Add a clinical correction after closure | — | C own | — | — | — | Private | Reasoned, linked addendum to the doctor's own record; original text preserved; grants no broader patient-record access (D-24) | D-24; PRN-14 (P-12) |
 | Clinical | Correct allergies and previous conditions | — | C/U linked | — | — | — | Private | Linked versions keep original values, author, time, and reason; logical deactivation only; reception cannot read these revisions (D-24) | D-24; PRN-14 (P-12) |
 | Clinical | Issue a prescription | — | I own | — | — | — | Private | Own consultations; immutable once issued | S1 p. 3; RF-12; RN-14 |
 | Clinical | View or print a prescription | — | R/P own | — | — | — | Private | Reception sees only the opaque reference in the history log; patient access open | RN-14 (P-04) |
 | Sales | Register a sale of medications or services, collect payment, and issue the receipt | — | — | — | C/I | — | Private | Registered patient or named walk-in customer; quantities in the sellable unit (D-24) | RN-16/RN-22; D-24; PRN-03 |
-| Sales | View pending payment orders | R own | — | R folio and state | R sale data only | R | Patient: Public; others: Private | Folio, patient name and identifier, items, quantities, prices, total, state; no diagnosis, findings, prescription instructions, or medical record (RN-31) | D-25; RN-30/RN-31; administrator access proposed P-02 |
-| Sales | Collect a pending payment order and issue the receipt | — | — | — | C/I | — | Private | The sale starts from the order's lines; optional medication lines may be removed at the patient's request (P-18); the consultation fee is never collected (RN-22) | D-25; RN-30; PRN-16 (P-18/P-19) |
-| Sales | Cancel or expire a pending payment order | — | — | U with reason | — | — | Private; expiry by System | Pending orders only; a new order requires a new consultation | PRN-16 (P-19) |
+| Sales | View pending in-hospital payment orders | R own | — | R folio and state | R sale data only | R | Patient: Public; others: Private | Folio, patient name and identifier, items (medication name, presentation, unit; service name), quantities, prices, total, state; mandatory and optional lines distinguished; no diagnosis, findings, dosage instructions, or medical record (RN-31) | D-25; D-26; RN-30/RN-31; administrator access proposed P-02 |
+| Sales | Collect a pending payment order and issue the receipt | — | — | — | C/I | — | Private | Every mandatory (performed) service line is collected; optional medication lines may be removed at the patient's request without touching the prescription (RN-34); prepaid services and the consultation fee are never collected (RN-22/RN-33) | D-26; RN-30/RN-32/RN-34 |
+| Sales | Cancel or expire a pending payment order | — | — | U with reason | — | — | Private; expiry by System | Only orders without performed-service lines; an order with a performed service becomes an unpaid-after-performance incident instead (RN-32); the rest remains P-19 | PRN-16 (P-19); RN-32 |
+| Sales | Sell an additional service to a registered patient or a named walk-in customer, without a consultation | — | — | — | C/I | — | Private | Any catalog service; the sale creates the service request for fulfillment; a valid prescription is verified before fulfillment when the service administers or supplies a prescription medication; the cashier records no clinical data | D-26; RN-16/RN-36; P-08 |
+| Sales | Record and review a service-payment incident (performed service left unpaid) | — | — | — | C | R/A | Private; recorded by System at end of visit | Service, patient, price, performer, timestamps, reason, payment state; settlement through a later sale; no silent write-off | D-26; RN-32 |
+| Online payments | Add services to a consultation booking and pay them in the same payment reference | C own | — | C on behalf | — | — | Patient: Public; reception: Private | Online-bookable services only; fee plus services under the eight-hour deadline; prepaid mark on verification | D-26; RN-06/RN-33/RN-35 |
+| Online payments | Book services only and pay by payment reference | C own | — | C on behalf | — | — | Patient: Public; reception: Private | Separate journey, never a consultation; deadline, cancellation, refund, and scheduling rules open in P-22/P-24 | D-26; RN-35; [SPEC-003](../specs/003-service-only-booking.md) |
 | Sales | View sales and receipts | — | — | — | R | R | Private | Administrator access proposed | S1 p. 4; P-02 |
 | Sales | Correct a draft sale before collection | — | — | — | U own draft | — | Private | Drafts only; a finalized sale is never silently edited (D-24) | D-24 |
 | Sales | Record an incident on a finalized sale and review it | — | — | — | C | R/A | Private | Incident with reason for administrator review; no money or stock change; a financial reversal workflow remains P-07 and is not simulated with a stock adjustment (D-24) | D-24; P-07 |
@@ -167,31 +234,37 @@ Cashiers and administrators receive no clinical content solely by holding those 
 | PRN-05 | Preserve the cost and policy applied to an appointment even if catalogs change | Consistent history; to be validated |
 | PRN-06 | Administrators and cashiers have no clinical content access by default; doctors have access to patients related to their care | Permissions matrix pending P-02/P-04/P-12 |
 | PRN-07 | Appointments occupy 30-minute slots on a hospital-wide `:00`/`:30` grid; intervals are start-inclusive and end-exclusive and do not cross midnight. Working schedules are weekly blocks with weekday, start/end, room, and effective dates; breaks are separate blocks; unavailability is a dated interval | Gives RN-02/RN-04 a verifiable duration and room assignment; P-03/P-11 |
-| PRN-08 | "Pending" in RN-03 means statuses 1 and 2, evaluated after resolving expiration | Definition of pending; P-04 |
+| PRN-08 | "Pending" in RN-03 means statuses 1 and 2, evaluated after resolving expiration | Definition of pending; P-04; same reading reached independently in the teammate review of 2026-10-17 |
 | PRN-09 | The payment deadline is the booking `created_at` plus eight hours; only server-verified evidence marks an appointment paid; a payment after expiration never reactivates it and is recorded for online reconciliation | RN-06 boundary. Adopted in part by D-24: inclusive deadline, strict expiration afterwards, provider payment time stored separately, late-verified notifications to reconciliation. Provider-specific timestamp verification remains P-05; reconciliation execution P-07 |
 | PRN-10 | Status transitions follow the guards table above: cancellations are committed before the frozen start, completion requires a closed consultation after the start, no-show is recorded by reception at or after the scheduled end, and a rejected request leaves the appointment unchanged | Actors and guards for RN-09; P-06. D-24 adds the decided parts: no automatic completion or no-show, reception's follow-up queue at the scheduled end, and the exceptional doctor cancellation after the start |
 | PRN-11 | The assigned doctor reads the medical record from 24 hours before a paid appointment until the consultation is closed, writes only after the appointment start, and afterwards reads only their own consultation and prescriptions; unpaid, canceled, or no-show appointments grant no clinical access | Scope of "patients related to their care" in PRN-06. Adopted by D-24 with an upper bound of 24 hours after the scheduled start and read-only access to the doctor's own documents afterwards; patient access remains P-04 |
 | PRN-12 | Online self-registration is for adults; reception registers minors with the responsible adult's name, relationship, and phone, and performs their booking and cancellation | Narrows the source's general self-registration; still a proposal (P-09; IQ-02). If adopted, D-24 requires limited, expiring financial access for the verified responsible adult |
 | PRN-13 | A patient cannot hold two active appointments (statuses 1 or 2) with the same start instant, even with different doctors | Beyond RN-03; prevents impossible simultaneous attendance; P-03 |
 | PRN-14 | Allergies and previous conditions are child records with author, timestamp, inactive state, and correction reason, never deleted; consultation corrections after closure are linked addenda; an issued prescription is immutable and a correction references the superseded one | Clinical history integrity. Linked versions with original values and reasoned corrections are adopted by D-24; prescription immutability and supersession remain proposals (P-12) |
-| PRN-15 | Candidate catalog of additional services: four general services from the source examples (injection, vaccination, wound care, blood test) available to every specialty, plus up to three candidate services per specialty listed below; all are fictional proposals, not approved hospital offerings | Gives the consultation a concrete catalog to design against (D-25); approval and maintenance P-20 |
-| PRN-16 | Order lifecycle: the service order is a draft while the consultation is open and is issued at closure; the pending payment order is issued at the same moment with catalog prices frozen, stays pending for 30 days, is paid when the collecting sale is finalized, can be canceled by reception with a reason, and expires afterwards; medication lines are optional and the cashier may remove them at the patient's request; a price change before collection keeps the order price | Proposed answers to P-18 and P-19 for the mockup; none is decided |
+| PRN-15 | Superseded on 2026-10-18: the candidate catalog became the approved academic catalog adopted by D-26 (section below). Kept for traceability; not cited as a proposal anymore | D-26 resolved P-20 |
+| PRN-16 | Order lifecycle, remaining proposal after D-26: a pending in-hospital order whose lines are all unperformed and unpaid stays pending for 30 days, may be canceled by reception with a reason, and expires afterwards; the same-visit boundary is the end of the calendar day. Decided by D-26 and no longer proposals: performed services are mandatory charges, prices are frozen at issue, medication lines are optional | Remaining part of P-19 |
+| PRN-17 | The performer of a service is recorded as the doctor who performed it or, when another kind of employee performs it, as a generic reference to `employee`; that reference, whether such employees need an application account, and who may mark a service performed are labeled proposed until P-21 is decided | P-21; the five roles are not extended |
+| PRN-18 | Services that require scheduling use a date and time on the same 30-minute grid as appointments and an optional consultation room; equipment and durations are not modeled yet | P-24; PRN-07 |
 
 These proposals can be considered in mockups with labels indicating that they are pending. They are not approved as the team's business rules.
 
-### Candidate service catalog (PRN-15)
+### Academic service catalog (D-26)
 
-Fictional proposals for the mockup and the data model; none is an approved hospital offering, and the team may replace any entry (P-20). General services, available to every specialty and to walk-in customers under RN-16: injection, vaccination, wound care, and blood test (the examples of S1 p. 4). A service may be linked to more than one specialty.
+Initial fictional catalog adopted by the project owner on 2026-10-17 (resolves P-20). The administrator maintains it (RN-38): names and descriptions, activation, prices, online availability, specialty mappings, whether scheduling is required, and whether payment precedes fulfillment. A general service also offered to a specialty is one record: `scope` general plus, where useful, a specialty mapping; never a duplicate row. Prices are fixture values, and the `Servicio personalizado` price is open (P-23).
 
-| Specialty | Candidate specialty services (proposal, up to three) |
+General services, available to every specialty and to walk-in customers (RN-36): injection, vaccination, wound care, blood test, and the custom simple service shown as `Servicio personalizado` (RN-37; never online-selectable).
+
+| Specialty | Services (three per specialty) |
 | --- | --- |
-| Cardiology | Electrocardiogram; ambulatory blood pressure monitoring; lipid profile test |
-| Dermatology | Cryotherapy of a skin lesion; skin biopsy; phototherapy session |
-| Gynecology | Pap smear; pelvic ultrasound; contraceptive device placement |
-| General medicine | Capillary glucose test; nebulization; urinalysis |
-| Nephrology | Renal function panel; urinalysis; renal ultrasound |
-| Nutrition | Body composition analysis; personalized meal plan; follow-up measurement session |
-| Ophthalmology | Visual acuity exam; tonometry; fundus examination |
-| Oncology | Tumor marker blood test; biopsy sample collection; infusion session |
-| Orthopedics | Cast placement; splint fitting; joint infiltration |
-| Pediatrics | Pediatric vaccination dose; growth and development assessment; pediatric nebulization |
+| Cardiology | Electrocardiogram; echocardiogram; Holter monitoring |
+| Dermatology | Dermoscopy; cryotherapy; skin biopsy |
+| Gynecology | Pap-smear sample collection; colposcopy; pelvic ultrasound |
+| General medicine | Injection; vaccination; wound care (the general records, mapped) |
+| Nephrology | Renal-function tests; urinalysis; twenty-four-hour urine collection |
+| Nutrition | Anthropometric assessment; body-composition analysis; indirect calorimetry |
+| Ophthalmology | Visual-acuity and refraction assessment; tonometry; fundus photography |
+| Oncology | Tumor-marker panel; biopsy sample collection; specialized catheter care |
+| Orthopedics | Radiography; splint placement or removal; cast placement or removal |
+| Pediatrics | Nebulization; pediatric sample collection; vaccination (the general record, mapped) |
+
+Payment timing by default: services that can be completed in the consultation room (injection, vaccination, wound care, nebulization, cryotherapy, splint or cast work, `Servicio personalizado`) may be performed before payment and collected at the cashier during the visit; studies and procedures that need another room, equipment, or a later date (radiography, laboratory tests, Holter monitoring, echocardiogram, colposcopy, biopsies, calorimetry, fundus photography) are paid before the service. The administrator sets the flag per service (RN-38); which services require scheduling and with which resources is P-24.

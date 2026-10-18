@@ -51,7 +51,7 @@ The academic deliverables were taken from the original rubrics; preparing mockup
 - `specs/template.md`: lightweight format for specifying a feature when work on it begins.
 - `specs/001-schedule-appointment.md`: draft example for learning the cycle before implementation.
 - `plans/`: dated project plans. Proposals recorded there are not decisions until they appear in `docs/00-context.md`.
-- `scripts/`: tracked tooling: `trace_check.py` (identifiers, links, and Spanish mirrors), `new_spec.sh` (new spec skeletons in both languages), `data_dictionary_xlsx.py` (Excel dictionary), `er_panels.py` (ER panels from the dictionary), and `export_diagrams.py` (SVG/PNG renderings and manifests). `exports/` contains only generated files.
+- `scripts/`: tracked tooling: `trace_check.py` (identifiers, links, and Spanish mirrors), `new_spec.sh` (new spec skeletons in both languages), `data_dictionary_xlsx.py` (Excel dictionary), `er_panels.py` (ER panels from the dictionary), and `export_diagrams.py` (PNG renderings, temporary until the Claude Design redesign, and manifests). `exports/` contains only generated files.
 
 An assignment to an agent must include: objective, relevant RF/RN, files to modify, scope, relevant open questions, and how to verify the result. Both agents can implement or review; the team assigns responsibilities per task.
 
