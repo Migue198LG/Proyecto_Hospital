@@ -1,6 +1,6 @@
 # Brief: nombre del activo
 
-Estado: borrador, AAAA-MM-DD. Productor: script del repositorio / Claude Design / otro (indicar cuál). Resultado: pendiente.
+Estado: borrador, AAAA-MM-DD. Productor: Claude Design (el repositorio nunca renderiza visuales). Resultado: pendiente.
 
 ## Propósito
 
@@ -12,11 +12,11 @@ Elementos que deben aparecer, los datos ficticios mostrados, identificadores que
 
 ## Estilo y notación
 
-Notación (Yourdon-DeMarco, pata de gallo, boceto de baja fidelidad), idioma de las etiquetas, dirección visual y requisitos de leyenda.
+Notación (Gane y Sarson para DFD, pata de gallo, boceto de baja fidelidad), idioma de las etiquetas, dirección visual y requisitos de leyenda.
 
 ## Formato
 
-Tipos de archivo, tamaños y orientación; dónde vive la fuente; dónde se guarda la salida (`exports/<lang>/diagrams/<slug>` para diagramas generados, `design/<slug>/` para exportaciones de diseño); cómo se regenera.
+Tipos de archivo, tamaños y orientación; dónde vive la fuente; nombres de los artefactos; dónde se guarda una exportación aceptada (`design/<slug>/`, solo cuando se importa).
 
 ## Restricciones
 
@@ -24,7 +24,7 @@ Decisiones confirmadas frente a propuestas que el activo debe etiquetar; permiso
 
 ## Instrucciones para Claude Design
 
-Archivos que se adjuntan y el prompt que se pega o se envía. Cuando el productor es un script del repositorio, escribir "No aplica" e indicar qué recibiría un diseñador si alguna vez se pidiera redibujarlo.
+Archivos que se adjuntan y el prompt que se pega o se envía, incluido el idioma del artefacto y la instrucción de no agregar, quitar, renombrar ni reinterpretar elementos del proyecto.
 
 ```text
 Prompt.

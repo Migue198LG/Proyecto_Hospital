@@ -1,11 +1,2 @@
-# SHA-256 of every file in en/; source revision 7588528 with uncommitted changes; mermaid-cli 11.17.0. xd
-b9f0c4561fe130c01f9da16ad3343febc69ff6b87b079b44ef759781bab2797a  data-dictionary.xlsx
-2ebab2b47a2774eb6c5f8dbbfd4d172cc1de9d7e4d2f6faf9b0284c60e9df646  diagrams/dfd-level-0.png
-d0c3cc2ce061f41680e128fa0a2dd1b080b3c9e5b3fc36d319bc0a1ebb54309b  diagrams/dfd-level-1.png
-2b4b857127e6ef57b93b0da4496c9c210f8a04ad9d34011212aded6f13881acd  diagrams/dfd-level-2-scheduling.png
-6a9dc98d866af885d33f96a9af966f540260d490889c28658efde9ee406c3324  diagrams/er-logical-catalogs-audit.png
-d19d127aafc2b2423a5ad612277b8ea86d7dad1084e8201694138d2ad6fd60f3  diagrams/er-logical-orders-sales.png
-5f674ca8f22cdbb0a3660d0d26197aa38e9485c78a64e5ee9a19fc6b59d9217e  diagrams/er-logical-overview.png
-13a1607230c87ae32a4a9540d3a08e4086ba935a1312e6e87249b8f1b5b6212e  diagrams/er-logical-people-clinical.png
-087b9b56ff1329fc8ac093680af9380b66b2bbec738e190034bc92f6b8488b35  diagrams/er-logical-scheduling-payments.png
-997cff080e33d7942a999dc1e5e1db12a4bfed7a486507e90632c1fe70ca51de  diagrams/er-logical-service-fulfillment.png
+# SHA-256 of every file in en/; source revision 950bb7e with uncommitted changes. xd
+d68492c40d69d9b3c1b182ecb77ff2c22f8c07413623ff233438d5537b9fe5e2  data-dictionary.xlsx

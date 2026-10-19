@@ -1,10 +1,10 @@
 # Plan de ejecución M1 después de la revisión de propuestas
 
-Estado: instrucciones de ejecución revisadas, 2026-10-16. El usuario autorizó las correcciones necesarias de la revisión. Su alcance funcional está registrado como D-24 en el [contexto](../docs/00-context.md); D-10–D-23 no se aprueban en bloque. Este plan versionado sustituye al plan local de Claude `~/.claude/plans/what-s-next-serene-heron.md` donde difieran. El [plan del proyecto](2026-10-16-project-plan.md) sigue siendo la hoja de ruta general.
+Estado: instrucciones de ejecución revisadas, 2026-10-16; sección de diagramas actualizada el 2026-10-18 por D-28 y D-29. El usuario autorizó las correcciones necesarias de la revisión. Su alcance funcional está registrado como D-24 en el [contexto](../docs/00-context.md); D-10–D-23 no se aprueban en bloque. Este plan versionado sustituye al plan local de Claude `~/.claude/plans/what-s-next-serene-heron.md` donde difieran. El [plan del proyecto](2026-10-16-project-plan.md) sigue siendo la hoja de ruta general.
 
 ## Alcance y responsables
 
-Entregar el paquete de primera evaluación para el 2026-10-20: planteamiento, RF/RNF, reglas de negocio, DFD 0/1/2, modelo ER y diccionario en Excel. Preparar PDF en español y exportaciones complementarias. No implementar la aplicación ni elegir proveedor de pagos solo para completar estos artefactos.
+Entregar el paquete de primera evaluación para el 2026-10-20: planteamiento, RF/RNF, reglas de negocio, cuatro diagramas de flujo de datos separados (diagrama de contexto, nivel 0, nivel 1 y nivel 2; D-29), modelo ER y diccionario en Excel. Preparar PDF en español y exportaciones complementarias. No implementar la aplicación ni elegir proveedor de pagos solo para completar estos artefactos.
 
 Inspeccionar el árbol de trabajo antes de editar. Parte de T1–T5 ya existe en docs 01–03, 07 y 09 y sus espejos; conciliarla en lugar de regenerar o revertirla. Un agente es responsable de cada archivo a la vez. Terminar con espejos y comprobaciones estructurales. Un commit inicial no es requisito para avanzar, y este plan no autoriza commit/push ni entrega al curso; `/commit-push` sigue como activador separado.
 
@@ -24,7 +24,7 @@ Usar D-24 como autoridad; conservar identificadores y anotar adopción parcial d
 - Conciliar docs 00/02/03/04/07/09, SPEC-001 y el plan del proyecto con D-24. Actualizar espejos. Conservar extracción de fuentes de doc 06; modificar solo decisiones posteriores del equipo cuando corresponda.
 - La matriz no queda confirmada porque su fundamento omita cierto identificador P. Cada cláusula hereda su estado real de fuente/decisión/propuesta, incluidas referencias P-06/P-09/P-10 y PRN.
 - Conservar las 31 entidades propuestas como punto de partida, no cantidad obligatoria. Modelar fechas separadas de pago; conservar evidencia de verificación/correspondencia/resultado, vínculo al reembolso, versiones clínicas y acceso financiero acotado de responsables. La conciliación debe registrar quién/qué la resolvió, cuándo y con qué resultado financiero, aunque no exista una tabla separada.
-- Agregar preguntas al profesor sobre cancelación excepcional, restricción de menores, simulación permitida, numeración DFD y tamaños del diccionario. El pago de consultas en línea ya está en D-04; no describir caja como ruta exigida por la fuente para pagar consultas.
+- Agregar preguntas al profesor sobre cancelación excepcional, restricción de menores, simulación permitida, el conjunto de DFD y la numeración de niveles (IQ-01, interpretación del equipo D-29) y tamaños del diccionario. El pago de consultas en línea ya está en D-04; no describir caja como ruta exigida por la fuente para pagar consultas.
 - Actualizar solo afirmaciones sustentadas por archivos actuales. Existir no significa completado, renderizado, aprobado ni verificado.
 
 ## T6 y T9–T13: diccionario y libro
@@ -40,11 +40,18 @@ El diccionario canónico sigue en `docs/07-data-model.md`, con formato de `sql-c
 
 ## T7–T8 y T14: diagramas
 
-Usar Yourdon-DeMarco fiel: procesos circulares, entidades externas rectangulares y almacenes como dos líneas paralelas. Un cilindro de base de datos no es el sustituto acordado. Usar Graphviz DOT para DFD si Mermaid no representa fielmente la notación; conservar Mermaid para ER con pata de cuervo. Registrar excepción de formato DFD en docs 05 y sincronizar ambos idiomas.
+Usar notación fiel de Gane y Sarson (D-29, que sustituye la cláusula anterior de notación de DFD de D-24): procesos como rectángulos redondeados divididos en un compartimento de número y uno de nombre, entidades externas rectangulares, almacenes como rectángulos abiertos por un extremo con un compartimento de identificador (un almacén repetido lleva la marca de duplicado) y flechas dirigidas con etiqueta. Un cilindro de base de datos no es un sustituto aceptable. Desde el 2026-10-18 el repositorio no renderiza ningún diagrama: el contenido de los DFD y del ER vive como tablas de texto (`docs/diagrams/context-dfd.md`; las tablas de relaciones en `docs/07-data-model.md`), y las imágenes se encargan a Claude Design solo a partir de los briefs en español, creadas directamente en español, sin duplicado en inglés.
 
-Nivel 0 contiene un proceso del sistema; nivel 1 lo descompone; nivel 2 descompone reservas/pagos en línea. Etiquetar flujos y comprobar balance padre/hijo. Incluir servicio de pagos en línea como entidad externa; identificar simulador solo si se elige. Separar ventas de caja de pagos/reembolsos de consultas. Relacionar almacenes con tablas.
+Entregar cuatro diagramas separados (D-29), cada uno listado por separado en la cobertura de la rúbrica:
 
-Exportar entradas Mermaid y DOT mediante el script previsto a PNG/SVG, con herramientas fijadas/probadas y selección explícita de motor. Evitar que rutas de navegador de una plataforma sean la única configuración admitida. Exigir nombres únicos entre todos los archivos de entrada de cada idioma, no solo dentro de cada archivo. Nunca sobrescribir otro diagrama con el mismo nombre. Inspeccionar recortes, traslapes, etiquetas y legibilidad de cada salida; actualizar manifiesto solo al generar con éxito.
+1. **Diagrama de contexto** (`dfd-context`): todo el sistema de gestión hospitalaria como un solo proceso con sus entidades externas y flujos principales; nunca se etiqueta como nivel 0.
+2. **Nivel 0** (`dfd-level-0`): todo el sistema descompuesto en los procesos principales 1.0–8.0 y los almacenes D1–D12.
+3. **Nivel 1** (`dfd-level-1-p3-scheduling`): descomposición del proceso 3.0 del nivel 0 (agenda, servicios y prepago en línea).
+4. **Nivel 2** (`dfd-level-2-p3-2-reservation`): descomposición del proceso 3.2 del nivel 1 (validación de reglas y reserva del horario).
+
+Indicar el proceso padre de cada diagrama inferior, conservar las entradas y salidas externas del padre (tablas de balanceo para contexto→0, 3.0→nivel 1 y 3.2→nivel 2) y etiquetar cada flujo. Incluir los flujos de cuentas de cajero de recepción (D-28) a través del proceso de acceso. Validar con el profesor que este conjunto responde al texto de S2 "tres diagramas de contexto, niveles 0, 1 y 2" (IQ-01). Incluir servicio de pagos en línea como entidad externa; identificar simulador solo si se elige. Separar ventas de caja de pagos/reembolsos de consultas. Relacionar almacenes con tablas.
+
+Encargar el diagrama de contexto, los tres niveles de DFD y los paneles ER mediante la capacidad de artefactos de Claude Design a partir de `espanol/docs/briefs/context-dfd.md` y `espanol/docs/briefs/er-logical-model.md`, con los nombres de artefacto `dfd-context-es`, `dfd-level-0-es`, `dfd-level-1-p3-scheduling-es`, `dfd-level-2-p3-2-reservation-es` y `er-logical-model-es` con sus paneles. Revisar cada artefacto devuelto en cuanto a notación, completitud frente a las tablas de texto, balanceo, recortes, traslapes y legibilidad; registrar enlace, fecha, idioma, estado y revisión pendiente en el Resultado del brief. Un artefacto es candidato a revisión hasta que el equipo lo acepte; una exportación entra al repositorio solo cuando realmente se importa.
 
 ## T15–T19: integrar y verificar el paquete obligatorio
 

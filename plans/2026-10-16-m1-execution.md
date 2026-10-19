@@ -1,10 +1,10 @@
 # M1 execution plan after the proposal review
 
-Status: revised execution instructions, 2026-10-16. The user authorized the necessary review corrections. Their behavioral scope is recorded as D-24 in [context](../docs/00-context.md); D-10–D-23 are not approved wholesale. This tracked plan supersedes the local Claude plan `~/.claude/plans/what-s-next-serene-heron.md` where they differ. The [project plan](2026-10-16-project-plan.md) remains the broader roadmap.
+Status: revised execution instructions, 2026-10-16; diagram section updated 2026-10-18 for D-28 and D-29. The user authorized the necessary review corrections. Their behavioral scope is recorded as D-24 in [context](../docs/00-context.md); D-10–D-23 are not approved wholesale. This tracked plan supersedes the local Claude plan `~/.claude/plans/what-s-next-serene-heron.md` where they differ. The [project plan](2026-10-16-project-plan.md) remains the broader roadmap.
 
 ## Scope and ownership
 
-Deliver the first-assessment package for 2026-10-20: problem statement, RF/RNF, business rules, DFD levels 0/1/2, ER model, and Excel data dictionary. Prepare the Spanish PDF and supporting exports. Do not implement the application or choose a payment provider merely to complete these artifacts.
+Deliver the first-assessment package for 2026-10-20: problem statement, RF/RNF, business rules, four separate data-flow diagrams (context diagram, level 0, level 1, and level 2; D-29), ER model, and Excel data dictionary. Prepare the Spanish PDF and supporting exports. Do not implement the application or choose a payment provider merely to complete these artifacts.
 
 Inspect the current working tree before editing. Some original T1–T5 work already exists in docs 01–03, 07, and 09 and their mirrors; reconcile it instead of regenerating or reverting it. One agent owns a file at a time. Finish with Spanish mirrors and structural checks. A baseline commit is not a prerequisite to proceed, and no commit/push or course submission is authorized by this plan; `/commit-push` remains the separate trigger.
 
@@ -24,7 +24,7 @@ Use D-24 as the authority for these corrections; preserve existing identifiers a
 - Reconcile docs 00/02/03/04/07/09, SPEC-001, and the project plan with D-24. Update the Spanish mirrors. Keep source extraction in doc 06 intact; update only its later-team-decisions section if needed.
 - The matrix is not automatically confirmed because its basis omits a particular P identifier. Each clause inherits its actual source/decision/proposal status, including P-06/P-09/P-10 and PRN references.
 - Keep the proposed 31-entity inventory as a starting point, not an enforced count. Model payment timestamps separately; retain event verification/match/result evidence, refund linkage, clinical version links, and the bounded financial-access mechanism for responsible adults. A reconciliation result must record who/what resolved it, when, and with which financial outcome, even if no separate reconciliation table is used.
-- Add instructor questions for the exceptional doctor cancellation, minors restriction, permitted simulation, DFD level numbering, and dictionary size notation. Online consultation payment itself is already D-04; do not describe the cashier as the source-required consultation payment route.
+- Add instructor questions for the exceptional doctor cancellation, minors restriction, permitted simulation, the DFD set and level numbering (IQ-01, team reading D-29), and dictionary size notation. Online consultation payment itself is already D-04; do not describe the cashier as the source-required consultation payment route.
 - Update only claims actually supported by the current files. File existence is not completion, rendering, approval, or verification.
 
 ## T6 and T9–T13: dictionary and workbook
@@ -40,11 +40,18 @@ The canonical dictionary remains in `docs/07-data-model.md`, with the format spe
 
 ## T7–T8 and T14: diagrams
 
-Use faithful Yourdon-DeMarco notation: circular processes, rectangular external entities, and data stores as two parallel lines. A database cylinder is not the agreed substitute. Use Graphviz DOT for DFDs if Mermaid cannot render the required notation faithfully; keep Mermaid for crow's-foot ER. Record the DFD format exception in docs 05 and keep both languages synchronized.
+Use faithful Gane and Sarson notation (D-29, which replaces the earlier DFD notation clause of D-24): processes as rounded rectangles divided into a number compartment and a name compartment, rectangular external entities, data stores as open-ended rectangles with an identifier compartment (a repeated store carries the duplicate mark), and labeled directional arrows. A database cylinder is not an acceptable substitute. Since 2026-10-18 the repository renders no diagram: the DFD and ER content lives as text tables (`docs/diagrams/context-dfd.md`; the relationship tables in `docs/07-data-model.md`), and the pictures are commissioned through Claude Design from the Spanish briefs only, created directly in Spanish, with no English duplicate.
 
-Level 0 contains one system process; level 1 decomposes it; level 2 decomposes scheduling/online payment. Label flows and check parent/child balancing. Include the online payment service as an external entity; label a simulator only if selected. Keep cashier sales separate from consultation payment/refund flows. Trace stores to model tables.
+Deliver four separate diagrams (D-29), each listed on its own in the rubric coverage:
 
-Export both Mermaid and DOT inputs through the planned script to PNG/SVG, using pinned/tested tools and explicit engine selection. Avoid platform-specific browser paths as the only supported configuration. Require export names unique across all input files within each language, not merely within a file. Never overwrite another diagram with the same slug. Inspect every output for clipping, overlaps, labels, and readable text; update the manifest only after successful generation.
+1. **Context diagram** (`dfd-context`): the whole hospital management system as one process with its external entities and principal flows; never labeled level 0.
+2. **Level 0** (`dfd-level-0`): the whole system decomposed into major processes 1.0–8.0 and data stores D1–D12.
+3. **Level 1** (`dfd-level-1-p3-scheduling`): decomposition of level 0 process 3.0 (scheduling, services, and online prepayment).
+4. **Level 2** (`dfd-level-2-p3-2-reservation`): decomposition of level 1 process 3.2 (rule validation and slot reservation).
+
+State each lower diagram's parent process, keep the parent's external inputs and outputs (balancing tables for context→0, 3.0→level 1, and 3.2→level 2), and label every flow. Include reception's cashier-account flows (D-28) through the access process. Validate with the instructor that this set answers the S2 wording "three context diagrams, levels 0, 1, and 2" (IQ-01). Include the online payment service as an external entity; label a simulator only if selected. Keep cashier sales separate from consultation payment/refund flows. Trace stores to model tables.
+
+Commission the context diagram, the three DFD levels, and the ER panels through the Claude Design artifact capability from `espanol/docs/briefs/context-dfd.md` and `espanol/docs/briefs/er-logical-model.md`, with the artifact names `dfd-context-es`, `dfd-level-0-es`, `dfd-level-1-p3-scheduling-es`, `dfd-level-2-p3-2-reservation-es`, and `er-logical-model-es` with its panels. Review each returned artifact for notation, completeness against the text tables, balancing, clipping, overlaps, and legibility; record link, date, language, status, and pending review in the brief's Result. An artifact is a review candidate until the team accepts it; an export enters the repository only when actually imported.
 
 ## T15–T19: assemble and verify the mandatory package
 

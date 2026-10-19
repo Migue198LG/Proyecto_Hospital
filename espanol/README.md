@@ -15,7 +15,7 @@ Alcance de pagos (D-04, aclarada el 2026-10-16): las consultas se pagan por anti
 3. [Requerimientos funcionales y no funcionales](docs/02-requirements.md).
 4. [Reglas de negocio](docs/03-business-rules.md).
 5. [Mapa de vistas y acuerdos de diseño](docs/04-view-design.md); su encargo de diseño es el [brief del mapa de navegación por rol](docs/briefs/role-navigation-map.md), uno de los briefs de `docs/briefs/`.
-6. [Modelo de datos y diccionario de datos](docs/07-data-model.md), [diagramas de contexto y de flujo de datos](docs/diagrams/context-dfd.md) y [hoja de ruta, cobertura de la rúbrica y preguntas para la profesora](docs/09-roadmap.md). Los libros generados y los renderizados de diagramas viven en `exports/`.
+6. [Modelo de datos y diccionario de datos](docs/07-data-model.md), [diagrama de contexto y diagramas de flujo de datos](docs/diagrams/context-dfd.md) y [hoja de ruta, cobertura de la rúbrica y preguntas para la profesora](docs/09-roadmap.md). Los libros del diccionario generados viven en `exports/`; los diagramas son artefactos de Claude Design listados en sus briefs.
 7. [Guía práctica para desarrollar con especificaciones](docs/05-spec-driven-development.md) y [primer ejemplo de funcionalidad](specs/001-schedule-appointment.md).
 8. [Estructura del repositorio](docs/10-repository-structure.md): qué pertenece a cada carpeta y cómo se nombran los archivos.
 
@@ -32,7 +32,7 @@ Trabajar por funcionalidades pequeñas. Para cada una: **necesidad → especific
 | Contexto y alcance | Acuerdos, responsables y dudas registradas | Base creada; falta revisar |
 | Documentación básica | Problemática, RF, RNF y reglas de negocio | Borradores creados |
 | Exploración de interfaz | Mapa general de cinco roles y bocetos | Brief preparado; bocetos pendientes |
-| Primera entrega académica | Diagramas de contexto 0/1/2, entidad-relación y diccionario de datos, además de la documentación básica | En curso (2026-10-17): borradores escritos, diagramas y libros generados en `exports/`, propuestas etiquetadas; PDF en español y paquete de entrega pendientes |
+| Primera entrega académica | Diagrama de contexto y diagramas de flujo de datos de niveles 0, 1 y 2 (D-29), entidad-relación y diccionario de datos, además de la documentación básica | En curso (2026-10-17): borradores escritos, libros generados en `exports/`, artefactos DFD y ER en español creados en Claude Design como candidatos a revisión (enlaces en los briefs en español), propuestas etiquetadas; PDF en español y paquete de entrega pendientes |
 | Diseño funcional y de datos | Casos de uso, secuencias y modelo relacional normalizado | Pendiente |
 | Diseño técnico | Arquitectura, autenticación, VPN, contratos y scripts SQL | Pendiente; stack sin elegir |
 | Implementación por flujo | Primero login y agendamiento con validaciones | Pendiente |
@@ -53,7 +53,7 @@ Las entregas académicas se obtuvieron de las rúbricas originales; no basta con
 - `specs/template.md`: formato ligero para especificar una funcionalidad cuando se empiece a trabajar en ella.
 - `specs/001-schedule-appointment.md`: ejemplo en borrador para aprender el ciclo antes de implementar.
 - `plans/`: planes del proyecto con fecha. Las propuestas registradas ahí no son decisiones hasta que aparezcan en `docs/00-context.md`.
-- `scripts/`: herramientas versionadas: `trace_check.py` (identificadores, enlaces y espejos en español), `new_spec.sh` (esqueletos de spec nuevas en ambos idiomas), `data_dictionary_xlsx.py` (diccionario en Excel), `er_panels.py` (paneles ER a partir del diccionario) y `export_diagrams.py` (renderizados PNG, temporales hasta el rediseño en Claude Design, y manifiestos). `exports/` contiene solo archivos generados.
+- `scripts/`: herramientas versionadas: `trace_check.py` (identificadores, enlaces y espejos en español), `new_spec.sh` (esqueletos de spec nuevas en ambos idiomas), `data_dictionary_xlsx.py` (diccionario en Excel), `er_relationships.py` (tablas de relaciones ER a partir del diccionario, solo texto) y `exports_manifest.py` (manifiestos de los archivos generados). `exports/` contiene solo los libros generados del diccionario y los manifiestos; los diagramas se encargan a Claude Design y el repositorio nunca los renderiza.
 
 Un encargo a un agente debe incluir: objetivo, RF/RN implicados, archivos a modificar, alcance, pendientes relevantes y cómo verificar el resultado. Ambos agentes pueden implementar o revisar; el equipo asigna responsabilidades por tarea.
 
@@ -76,8 +76,8 @@ Entregables de la primera evaluación (cobertura, evidencia y pendientes en [doc
 - [Problemática](docs/01-problem-statement.md)
 - [Requerimientos funcionales y no funcionales](docs/02-requirements.md)
 - [Reglas de negocio](docs/03-business-rules.md), incluidas la matriz de permisos y las transiciones de estado propuestas
-- [Diagramas de contexto, niveles 0, 1 y 2](docs/diagrams/context-dfd.md), renderizados en `exports/es/diagrams/`
-- [Modelo entidad-relación](docs/07-data-model.md), renderizado en `exports/es/diagrams/`
+- [Diagrama de contexto y diagramas de flujo de datos, niveles 0, 1 y 2](docs/diagrams/context-dfd.md) (cuatro diagramas separados en notación de Gane y Sarson, D-29): definición textual; los artefactos en español de Claude Design se listan en [el brief](docs/briefs/context-dfd.md)
+- [Modelo entidad-relación](docs/07-data-model.md): tablas de relaciones y diccionario; el artefacto en español de Claude Design se lista en [el brief](docs/briefs/er-logical-model.md)
 - Diccionario de datos: `exports/es/data-dictionary.xlsx`, generado desde el mismo documento
 
 ## Referencias

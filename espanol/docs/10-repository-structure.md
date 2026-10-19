@@ -11,12 +11,12 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 ├── docs/                          Documentos de nivel de proyecto, numerados en orden de lectura
 │   ├── 00-context.md … 09-roadmap.md, 10-repository-structure.md
 │   ├── briefs/                    Un brief por diagrama, boceto u otro activo visual; template.md
-│   └── diagrams/                  Fuentes de diagramas (Graphviz DOT, Mermaid) dentro de Markdown
+│   └── diagrams/                  Definición textual de los DFD (tablas), sin fuentes de diagramas
 ├── specs/                         Especificaciones de funcionalidad SPEC-NNN; template.md
 ├── plans/                         Planes con fecha; sus propuestas no son decisiones
 ├── scripts/                       Herramientas versionadas (Python 3, Bash) y su configuración
 ├── exports/                       Archivos generados por scripts/; nunca se editan a mano
-│   ├── en/, es/                   data-dictionary.xlsx, diagrams/*.png (referencias temporales, sin SVG), MANIFEST.txt
+│   ├── en/, es/                   data-dictionary.xlsx, MANIFEST.txt (sin imágenes de diagramas)
 │   └── m1-2026-10-20/             Paquete de entrega, creado el día de la entrega (planeado)
 ├── design/                        Exportaciones traídas de Claude Design, una carpeta por slug de brief (planeado)
 ├── teammates/                     Trabajo del equipo: submissions/ (originales, ignorados por Git) y reviews/ (informes versionados)
@@ -32,12 +32,12 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 | `README.md` | Orientación, orden de lectura, tabla de situación, enlaces de entrega | Reglas, requisitos o decisiones (viven en `docs/`) |
 | `contexto/` | Los tres PDFs originales | Cualquier otra cosa; los PDFs nunca se editan |
 | `docs/NN-*.md` | Documentos de nivel de proyecto: contexto y decisiones (00), problemática (01), requerimientos (02), reglas de negocio (03), mapa de vistas (04), método de trabajo (05), extracción de fuentes (06), modelo y diccionario de datos (07), arquitectura (08, pendiente del stack), hoja de ruta y cobertura de la rúbrica (09), esta estructura (10) | Comportamiento de funcionalidades (`specs/`), planeación con fecha (`plans/`), archivos generados |
-| `docs/briefs/` | Un brief en Markdown por activo visual: propósito, contenido, estilo, formato, restricciones, instrucciones para Claude Design, lista de aceptación y el resultado realmente obtenido | Fuentes o renderizados de diagramas; el brief apunta a ellos |
-| `docs/diagrams/` | Documentos cuyos bloques de código son fuentes de diagramas con directiva de exportación | Renderizados (`exports/`) o paneles ER (generados dentro de `docs/07-data-model.md`) |
+| `docs/briefs/` | Un brief en Markdown por activo visual: propósito, contenido, estilo, formato, restricciones, instrucciones para Claude Design, lista de aceptación y el resultado realmente obtenido | Imágenes o fuentes de diagramas; el brief apunta al artefacto de Claude Design y a las tablas textuales |
+| `docs/diagrams/` | Definiciones textuales de diagramas (tablas de procesos, entidades, almacenes y flujos) que usan los briefs | Fuentes de diagramas en DOT o Mermaid e imágenes generadas; las tablas de relaciones ER viven en `docs/07-data-model.md` |
 | `specs/` | Especificaciones `SPEC-NNN` creadas con `scripts/new_spec.sh`, más `template.md` | Reglas o decisiones globales; una spec las cita |
 | `plans/` | Planes nombrados `YYYY-MM-DD-<slug>.md` | Definiciones de identificadores; un identificador definido solo aquí es una propuesta |
-| `scripts/` | Scripts, su configuración (`mermaid-config.json`, `mirror-exclusions.txt`) y configuración local opcional de herramientas | Salida generada; documentación más allá de un comentario de uso |
-| `exports/<lang>/` | Libros, renderizados y manifiestos regenerados por los scripts | Ediciones a mano; cualquier cambio empieza en el documento fuente |
+| `scripts/` | Scripts, su configuración (`mirror-exclusions.txt`) y configuración local opcional de herramientas; ningún script de renderizado de diagramas | Salida generada; documentación más allá de un comentario de uso |
+| `exports/<lang>/` | Libros del diccionario y manifiestos regenerados por los scripts; sin imágenes de diagramas | Ediciones a mano; cualquier cambio empieza en el documento fuente |
 | `exports/m1-2026-10-20/` | Los archivos realmente entregados, con sus checksums y el commit del que provienen | Borradores |
 | `design/<slug>/` | Exportaciones traídas de Claude Design para el brief `<slug>`; las notas van en la sección Resultado del brief | Documentos Markdown (necesitarían espejo) |
 | `teammates/submissions/` | Originales exactamente como los entregó un integrante del equipo, una carpeta por entrega con su `request.md`; ignorados por Git hasta que el autor acepte compartirlos | Ediciones de cualquiera que no sea el autor; documentos del proyecto |
@@ -50,14 +50,14 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 - Documentos: `docs/NN-<slug>.md`; los números nunca se reutilizan y `08` queda reservado para el documento de arquitectura.
 - Especificaciones: `specs/NNN-<slug>.md`, asignadas por `scripts/new_spec.sh`; el primer encabezado empieza con `SPEC-NNN`.
 - Planes: `plans/YYYY-MM-DD-<slug>.md`.
-- Briefs: `docs/briefs/<slug-del-activo>.md`, en minúsculas y con guiones. Para un diagrama generado el slug coincide con su directiva de exportación; para un activo de Claude Design nombra la carpeta `design/<slug>/`.
-- Exportaciones de diagramas: `exports/<lang>/diagrams/<slug>.png` solamente, referencias temporales hasta el rediseño en Claude Design; el slug proviene de la directiva `// export: <slug> xd` (DOT) o `%% export: <slug> xd` (Mermaid) y es único por idioma entre todos los archivos de entrada.
+- Briefs: `docs/briefs/<slug-del-activo>.md`, en minúsculas y con guiones. El slug nombra el artefacto de Claude Design (con el sufijo `-es` para los diagramas de M1) y la futura carpeta `design/<slug>/`.
+- Diagramas: nunca se renderizan en el repositorio. Se encargan a Claude Design a partir de `docs/briefs/<slug>.md` (para M1, solo desde el brief en español) y los nombres de sus artefactos llevan el sufijo `-es`; una exportación entra al repositorio en `design/<slug>/` solo cuando se importa y se registra como aceptada en el brief.
 - Entregas del equipo: `teammates/submissions/AAAA-MM-DD-<autor>-<tema>/`; la revisión toma el mismo nombre base en `teammates/reviews/`, con `-r2` para una segunda ronda (detalles en `teammates/README.md`).
 - Los nombres de archivo están en inglés en todas partes, incluso dentro de `espanol/`; el texto de la interfaz y el PDF de entrega están en español.
 
 ## Dónde va un archivo nuevo
 
-1. Markdown sobre el proyecto: un documento numerado en `docs/` cuando es de nivel de proyecto; `docs/briefs/` cuando especifica un activo visual; `docs/diagrams/` cuando contiene fuentes de diagramas; `specs/` para una funcionalidad; `plans/` para un plan con fecha.
+1. Markdown sobre el proyecto: un documento numerado en `docs/` cuando es de nivel de proyecto; `docs/briefs/` cuando especifica un activo visual; `docs/diagrams/` cuando contiene la definición textual de un diagrama; `specs/` para una funcionalidad; `plans/` para un plan con fecha.
 2. Un script: `scripts/`, con comentarios que terminan en ` xd` y una fila en la tabla de scripts compartidos de `docs/05-spec-driven-development.md`.
 3. Salida generada: `exports/`, producida solo por un script cuyo comando está registrado en la documentación.
 4. Una exportación de diseño: `design/<slug>/`, referenciada desde la sección Resultado del brief.

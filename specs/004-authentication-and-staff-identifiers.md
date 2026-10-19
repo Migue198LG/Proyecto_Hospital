@@ -1,6 +1,6 @@
 # SPEC-004 — Authentication and staff institutional identifiers
 
-Status: **draft**. Owner: project owner with Claude/Codex. Date: 2026-10-18. Documents the login behavior and the staff account provisioning decided in D-27; nothing here is implemented or security-tested.
+Status: **draft**. Owner: project owner with Claude/Codex. Date: 2026-10-18. Documents the login behavior and the staff account provisioning decided in D-27, with reception's management of cashier accounts decided in D-28 (2026-10-18); nothing here is implemented or security-tested.
 
 ## Need and scope
 
@@ -13,7 +13,7 @@ In scope: the login screen (UI-C01), format validation and normalization, creden
 - Source: `contexto/ESPECIFICACIONES PROYECTO FINAL BASES DE DATOS 26-2.pdf`, p. 1 (login module) and p. 3 (doctors registered by reception).
 - Requirements: RF-01, RF-02, RF-03; RNF-03, RNF-04, RNF-06, RNF-08, RNF-11.
 - Rules: RN-11, RN-12, RN-13, RN-15, RN-17, RN-20, RN-21, RN-40, RN-41, RN-42, RN-43, RN-44; the formats and specialty codes in the section "Staff login identifiers" of `docs/03-business-rules.md`.
-- Decisions: D-01, D-03, D-09, D-27; open questions: P-02 (multiple roles), P-09 (remaining identity fields), P-10 (sessions, throttling, VPN policy).
+- Decisions: D-01, D-03, D-09, D-27, D-28; open questions: P-02 (multiple roles), P-09 (remaining identity fields), P-10 (sessions, throttling, VPN policy).
 - Screens: UI-C01, UI-C02, UI-C03, UI-D05, UI-R04, UI-A02.
 - Data: `role`, `user_account`, `employee`, `doctor`, `specialty`, `account_event_log`, and section 7 of `docs/07-data-model.md` (sequences).
 
@@ -21,8 +21,8 @@ In scope: the login screen (UI-C01), format validation and normalization, creden
 
 - **Patient (public):** signs in with the registered e-mail and password; never holds an institutional identifier.
 - **Doctor, administrator, receptionist, cashier (private network per RN-21; doctor non-clinical scope P-10):** sign in with the institutional identifier and password; the identifier is visible read-only in their profile.
-- **Receptionist or administrator registering staff:** creates the employee and account; the system issues the identifier and shows it; nobody types or edits it.
-- **Administrator:** deactivates and reactivates accounts and changes roles or a doctor's current specialty; every such action is audited.
+- **Receptionist registering staff:** creates doctor, receptionist, and cashier accounts (RN-11/RN-15; D-28); the system issues the identifier and shows it; nobody types or edits it. Views cashier accounts and deactivates them with a reason (D-28). Never creates, deactivates, or reactivates an administrator account, never reactivates any account, and never changes a role.
+- **Administrator:** registers staff, including cashiers and administrators; deactivates and reactivates accounts, including cashier accounts (D-28); changes roles or a doctor's current specialty; every such action is audited.
 - **System:** allocates sequence numbers, builds the identifier, validates format, role prefix, and specialty code, writes the audit events, and answers failed attempts with generic messages.
 - **Data not exposed:** whether an account exists (beyond what the user typed), specialty, permissions, and any medical data in login responses; passwords anywhere (hash only, RNF-06).
 
@@ -34,9 +34,10 @@ In scope: the login screen (UI-C01), format validation and normalization, creden
 4. **Outcomes.** Success leads to the role's navigation and writes a `login_succeeded` event. Failure writes a `login_failed` event with the internal key when an account matched, or with the normalized typed value when none did, and shows one of: generic failure, inactive account, unauthorized role, or VPN access required; the last three only after the credential was verified.
 5. **Staff account creation.** The registrar enters employee data, the role, and, for doctors, the primary specialty. In one transaction the system inserts the account, takes the next value of the role's sequence, builds the identifier (`DOC-<code>-<00000>`, `ADM-<00000>`, `REC-<00000>`, `CAJ-<00000>`), stores it with its issuance instant, stores the issuance specialty on the doctor row, and writes `account_created` and `identifier_issued` events. A specialty without a code or inactive, or a prefix that does not match the role, aborts the whole transaction.
 6. **Immutability.** No screen offers to edit the identifier; a direct update is rejected by the database and recorded as `identifier_change_rejected`.
-7. **Deactivation and reactivation.** Deactivation sets the account inactive, keeps the identifier reserved, revokes sessions, and writes `deactivated` with a reason; reactivation sets it active again with the same identifier and writes `reactivated`. Numbers are never released.
-8. **Role and specialty changes.** A role change is audited and does not reissue the identifier (the prefix then documents the role at issuance; the authoritative role is `role_id`). A doctor's specialty change updates `doctor.specialty_id`, leaves `identifier_specialty_id` and the identifier untouched, and writes `specialty_changed` with old and new values; historical records and audit events are never rewritten.
-9. **Concurrency.** Two registrations at the same instant get different numbers because the sequence is atomic; the filtered unique index is the last guard.
+7. **Deactivation and reactivation.** Deactivation sets the account inactive, keeps the identifier reserved, revokes sessions, and writes `deactivated` with a reason; reactivation sets it active again with the same identifier and writes `reactivated`. Numbers are never released and accounts are never deleted, so a cashier referenced by sales, incidents, or audit records keeps every reference. The server checks the actor before any change: an administrator may deactivate or reactivate any account; a receptionist may deactivate only an account whose role is cashier and may reactivate none (D-28); every other attempt is rejected and nothing changes.
+8. **Registration authority.** The server checks the registrar's role against the role being created: a receptionist may create doctor, receptionist, and cashier accounts; an administrator may create any staff account; a request from reception for an administrator account is rejected before any sequence value is taken.
+9. **Role and specialty changes.** A role change is audited and does not reissue the identifier (the prefix then documents the role at issuance; the authoritative role is `role_id`). A doctor's specialty change updates `doctor.specialty_id`, leaves `identifier_specialty_id` and the identifier untouched, and writes `specialty_changed` with old and new values; historical records and audit events are never rewritten.
+10. **Concurrency.** Two registrations at the same instant get different numbers because the sequence is atomic; the filtered unique index is the last guard.
 
 ## Acceptance criteria
 
@@ -58,10 +59,17 @@ In scope: the login screen (UI-C01), format validation and normalization, creden
 - CA-16: Given any audit row written by this workflow, then it references the account by `user_account_id` and never stores the identifier as a key.
 - CA-17: Given a patient account, then `institutional_login_id` is null and no process assigns one to it.
 - CA-18: Given two staff registrations started concurrently, when both commit, then they hold two different identifiers and no duplicate exists.
+- CA-19: Given a signed-in receptionist on the hospital network, when they register a cashier, then the account is created with a `CAJ-` identifier issued by the system and shown read-only, and `account_created` and `identifier_issued` events reference the receptionist's internal account key as actor.
+- CA-20: Given an active cashier with recorded sales, when a receptionist deactivates the account with a reason, then the account is inactive, the cashier can no longer sign in, the identifier stays reserved, the sales still reference the account, and a `deactivated` event with the receptionist as actor and the reason exists.
+- CA-21: Given a receptionist, when they attempt to create an administrator account, deactivate an administrator, reactivate any account, or change any account's role (including promoting a cashier, receptionist, doctor, or patient to administrator), then the server rejects the request and no account, identifier, or role changes.
+- CA-22: Given a receptionist, when they attempt to deactivate a doctor or receptionist account, then the server rejects it; only cashier accounts are within reception's deactivation permission.
+- CA-23: Given a receptionist managing cashier accounts, when they open the staff screen, then they see employee data, institutional identifier, and state only, and no sales, receipts, consultation payments, refunds, prescriptions, medical records, or diagnoses.
+- CA-24: Given a deactivated cashier, when an administrator reactivates the account, then it signs in again with the same identifier and a `reactivated` event with the administrator as actor exists.
+- CA-25: Given any account that is referenced by a sale or an audit record, when any role requests its physical deletion, then no deletion path exists and the account can only be deactivated.
 
 ## Technical plan and tasks
 
-Pending until the stack is a recorded decision. Known elements: the account-creation procedure with the per-role sequences of section 7 of the data model; the `CHECK`, filtered unique index, and update-rejecting trigger on `user_account.institutional_login_id`; a login procedure that normalizes input, verifies the hash, and writes the event; deactivation, reactivation, role-change, and specialty-change procedures that write their events in the same transaction.
+Pending until the stack is a recorded decision. Known elements: the account-creation procedure, which checks the registrar's role against the role being created (D-28), with the per-role sequences of section 7 of the data model; the `CHECK`, filtered unique index, and update-rejecting trigger on `user_account.institutional_login_id`; a login procedure that normalizes input, verifies the hash, and writes the event; deactivation, reactivation, role-change, and specialty-change procedures that write their events in the same transaction.
 
 ## Verification and result
 

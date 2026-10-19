@@ -1,44 +1,340 @@
 # Brief: diagrama entidad-relación lógico
 
-Estado: borrador v0.2, 2026-10-18. Productor actual: scripts del repositorio (`scripts/er_panels.py` genera los paneles Mermaid de `../07-data-model.md` a partir del diccionario de datos; `scripts/export_diagrams.py` renderiza referencias PNG). Productor del entregable visual final: Claude Design, pendiente. Resultado: referencias PNG renderizadas el 2026-10-18; borradores SVG eliminados el mismo día; no existe ningún artefacto de Claude Design.
+Estado: borrador v0.5, 2026-10-19; actualizado para las tablas clínicas de D-30/D-31 y para la decisión G-1 (llaves foráneas únicas solo de forma compuesta o filtrada dibujadas como cero o más). Productor: Claude Design (tipo de artefacto Design), único productor; el repositorio no genera ningún diagrama. Entrada para Claude Design: este brief en español; la versión en inglés nunca se usa como entrada. Resultado: ver la última sección.
 
 ## Propósito
 
-Entregable de la primera evaluación "diagrama entidad-relación con PK, FK, cardinalidad, atributos multivaluados y compuestos" (S2, 30%). Lectores: la profesora y el equipo. El renderizado en español va al PDF de entrega junto con la correspondencia de atributos y el libro del diccionario de datos. El diccionario de `../07-data-model.md` es la definición autoritativa de entidades, atributos, llaves y relaciones; los paneles generados demuestran que cada llave foránea se dibuja una vez (línea de cobertura en la sección 3 de ese documento); un rediseño cambia la imagen, nunca los hechos.
+Entregable de la primera evaluación "diagrama entidad-relación con PK, FK, cardinalidad, atributos multivaluados y compuestos" (S2, 30%). Lectores: la profesora y el equipo. El entregable académico se produce intencionalmente solo en español, para el PDF de entrega junto con la correspondencia de atributos y el libro del diccionario; no se crea ningún artefacto en inglés.
 
-## Contenido requerido
+Fuentes y decisiones: `../07-data-model.md` (el diccionario es canónico para entidades, atributos y llaves; las tablas de relaciones entre los marcadores `er-relationships`, generadas y verificadas por `scripts/er_relationships.py`, son canónicas para relaciones, extremos de pata de gallo y asignación a paneles; la sección 4 relaciona los atributos compuestos y multivaluados). El modelo refleja D-24 a D-28, D-30 y D-31 de `../00-context.md`; las propuestas a nivel de tabla siguen rotuladas en el diccionario. Si este brief y `../07-data-model.md` llegaran a diferir, prevalece el documento y el brief se corrige antes de encargar.
 
-Las 43 tablas del diccionario de datos y todas sus relaciones por llave foránea, dibujadas como una vista general (solo entidades y relaciones, sin etiquetas) y cinco paneles con atributos: agendamiento y pagos en línea; personas y registros clínicos; catálogos y bitácoras; solicitudes de servicios y realización (la cadena de D-26); órdenes de pago y ventas (la cadena de D-25). Cada panel muestra atributos tipados marcados PK, FK o UK y cada relación con su columna de llave foránea como etiqueta; cada relación se dibuja exactamente en un panel, donde la tabla hija muestra sus atributos, y las tablas padre repetidas como contexto no muestran atributos. Los atributos compuestos y multivaluados no tienen símbolo en pata de gallo, por lo que la sección 4 del documento del modelo los mapea a columnas y tablas hijas; las notas de normalización siguen en la sección 5.
+## Contenido
 
-## Documentos fuente
+45 entidades y 116 relaciones en cinco paneles. Cada relación aparece exactamente en un panel, aquel cuyas tablas propias incluyen a la hija; las tablas propias se dibujan con todos sus atributos y las tablas padre de otros paneles se repiten como cajas de contexto solo con su nombre. Un sexto tablero es un índice: el mapa de paneles (qué entidades muestra cada panel), la simbología y la correspondencia de atributos compuestos y multivaluados de abajo. Cada caja de entidad muestra como título la etiqueta en español y debajo el identificador canónico en inglés; las etiquetas de atributos y relaciones conservan los nombres canónicos de columna.
 
-`../07-data-model.md` (secciones 2 a 5 y el diccionario de datos; los bloques Mermaid entre los marcadores `er-panels` listan cada entidad y relación de cada panel), `scripts/er_panels.py` (asignación de paneles) y `../03-business-rules.md` (ciclo de vida de servicios detrás del panel de realización).
+### Entidades y sus etiquetas en español
 
-## Notación y relaciones
+| Identificador | Etiqueta en español | Panel propio |
+| --- | --- | --- |
+| `schedule_block` | Bloque de horario | 1 |
+| `doctor_unavailability` | Ausencia del doctor | 1 |
+| `appointment_status` | Estado de cita | 1 |
+| `cancellation_policy` | Política de cancelación | 1 |
+| `appointment` | Cita | 1 |
+| `cancellation_request` | Solicitud de cancelación | 1 |
+| `service_booking` | Reserva de servicios | 1 |
+| `payment_reference` | Línea de captura | 1 |
+| `payment_reference_item` | Concepto de línea de captura | 1 |
+| `payment_provider_event` | Evento del proveedor de pago | 1 |
+| `online_payment` | Pago en línea | 1 |
+| `refund_request` | Solicitud de reembolso | 1 |
+| `guardian_access_grant` | Acceso del adulto responsable | 1 |
+| `role` | Rol | 2 |
+| `user_account` | Cuenta de usuario | 2 |
+| `employee` | Empleado | 2 |
+| `doctor` | Doctor | 2 |
+| `patient` | Paciente | 2 |
+| `medical_record` | Expediente clínico | 2 |
+| `patient_allergy` | Alergia del paciente | 2 |
+| `patient_condition` | Padecimiento previo | 2 |
+| `consultation` | Consulta | 2 |
+| `consultation_addendum` | Adenda de consulta | 2 |
+| `consultation_prescription_entry` | Entrada de receta en consulta | 2 |
+| `prescription` | Receta | 2 |
+| `prescription_item` | Partida de receta | 2 |
+| `prescription_email_delivery` | Entrega de receta por correo | 2 |
+| `specialty` | Especialidad | 3 |
+| `consultation_room` | Consultorio | 3 |
+| `service` | Servicio | 3 |
+| `specialty_service` | Servicio por especialidad | 3 |
+| `medication` | Medicamento | 3 |
+| `appointment_status_log` | Bitácora de estados de cita | 3 |
+| `consultation_history_log` | Bitácora de historial de consultas | 3 |
+| `account_event_log` | Bitácora de eventos de cuenta | 3 |
+| `service_order` | Orden de servicio | 4 |
+| `service_request` | Solicitud de servicio | 4 |
+| `service_request_log` | Historial de solicitud de servicio | 4 |
+| `service_payment_incident` | Incidencia de pago de servicio | 4 |
+| `payment_order` | Orden de pago | 5 |
+| `payment_order_item` | Partida de orden de pago | 5 |
+| `sale` | Venta | 5 |
+| `sale_line` | Línea de venta | 5 |
+| `stock_movement` | Movimiento de inventario | 5 |
+| `sale_incident` | Incidencia de venta | 5 |
 
-Cardinalidad y opcionalidad en pata de gallo (`||` exactamente uno, `|o` cero o uno, `o{` cero o más, `|{` uno o más), como en las fuentes Mermaid `erDiagram`. Los nombres de tablas y columnas permanecen en inglés en ambos idiomas; solo se traduce la prosa que los rodea. Las etiquetas de relación son los nombres de columna de llave foránea.
+### Panel 1: agenda y pagos en línea (`er-logical-scheduling-payments-es`)
 
-## Idioma y restricciones de disposición
+Tablas propias, dibujadas con todos sus atributos (tipo base; marcas PK, FK y UK como en el diccionario):
 
-Un renderizado por idioma de los mismos paneles; identificadores idénticos en ambos. Cada panel debe caber en una página carta horizontal con tamaño legible; ninguna etiqueta de relación se encima con otra ni con una caja de tabla; las tablas padre mostradas como contexto quedan cerca de sus hijas; la cadena de ventas se lee de orden de pago a venta, a línea de venta y a movimiento de existencias; la cadena de realización se lee de orden de servicios a solicitud de servicio, a bitácora e incidencia.
+- `schedule_block` (Bloque de horario): `schedule_block_id` int PK; `doctor_id` int FK; `weekday` tinyint; `start_local` time; `end_local` time; `consultation_room_id` smallint FK; `effective_from` date; `effective_to` date; `created_by_account_id` int FK; `created_at` datetime2.
+- `doctor_unavailability` (Ausencia del doctor): `doctor_unavailability_id` int PK; `doctor_id` int FK; `start_at` datetime2; `end_at` datetime2; `reason` nvarchar; `created_by_account_id` int FK; `created_at` datetime2.
+- `appointment_status` (Estado de cita): `appointment_status_id` tinyint PK; `name_es` nvarchar UK; `is_terminal` bit.
+- `cancellation_policy` (Política de cancelación): `cancellation_policy_id` smallint PK; `name` nvarchar UK; `full_refund_min_hours` smallint; `half_refund_min_hours` smallint; `full_refund_percent` decimal; `half_refund_percent` decimal; `late_refund_percent` decimal; `effective_from` date; `effective_to` date.
+- `appointment` (Cita): `appointment_id` int PK; `folio` varchar UK; `patient_id` int FK, UK; `doctor_id` int FK, UK; `specialty_id` smallint FK; `consultation_room_id` smallint FK, UK; `cancellation_policy_id` smallint FK; `appointment_status_id` tinyint FK; `start_at` datetime2; `end_at` datetime2; `price` decimal; `payment_deadline_at` datetime2; `booked_by_account_id` int FK; `canceled_at` datetime2; `canceled_by_account_id` int FK; `cancellation_reason` nvarchar; `cancellation_evidence` nvarchar; `refund_entitlement` decimal; `created_at` datetime2.
+- `cancellation_request` (Solicitud de cancelación): `cancellation_request_id` int PK; `appointment_id` int FK, UK; `requested_by_doctor_id` int FK; `reason` nvarchar; `requested_at` datetime2; `state` varchar; `decided_by_account_id` int FK; `decided_at` datetime2; `decision_note` nvarchar.
+- `service_booking` (Reserva de servicios): `service_booking_id` int PK; `folio` varchar UK; `patient_id` int FK; `booked_by_account_id` int FK; `state` varchar; `payment_deadline_at` datetime2; `canceled_at` datetime2; `cancel_reason` nvarchar; `created_at` datetime2.
+- `payment_reference` (Línea de captura): `payment_reference_id` int PK; `appointment_id` int FK, UK; `service_booking_id` int FK, UK; `reference_code` varchar UK; `amount` decimal; `currency` char; `issued_at` datetime2; `expires_at` datetime2; `state` varchar; `provider_reference` varchar.
+- `payment_reference_item` (Concepto de línea de captura): `payment_reference_item_id` int PK; `payment_reference_id` int FK, UK; `line_number` smallint; `item_kind` varchar; `appointment_id` int FK, UK; `service_request_id` int FK, UK; `description_snapshot` nvarchar; `amount` decimal.
+- `payment_provider_event` (Evento del proveedor de pago): `payment_provider_event_id` bigint PK; `payment_reference_id` int FK; `dedup_key` varchar UK; `provider_transaction_id` varchar; `reference_code` varchar; `amount` decimal; `currency` char; `provider_paid_at` datetime2; `received_at` datetime2; `verified_at` datetime2; `raw_payload` nvarchar; `match_result` varchar; `resolved_by_kind` varchar; `resolved_by_account_id` int FK; `resolved_at` datetime2; `resolution_outcome` varchar.
+- `online_payment` (Pago en línea): `online_payment_id` int PK; `payment_reference_id` int FK, UK; `payment_provider_event_id` bigint FK, UK; `provider_transaction_id` varchar UK; `amount` decimal; `currency` char; `provider_paid_at` datetime2; `verified_at` datetime2; `created_at` datetime2.
+- `refund_request` (Solicitud de reembolso): `refund_request_id` int PK; `appointment_id` int FK; `service_booking_id` int FK; `online_payment_id` int FK; `operation_key` uniqueidentifier UK; `amount` decimal; `origin` varchar; `state` varchar; `requested_at` datetime2; `executed_at` datetime2; `provider_refund_id` varchar; `evidence_reference` nvarchar; `failure_reason` nvarchar; `created_by_kind` varchar; `created_by_account_id` int FK.
+- `guardian_access_grant` (Acceso del adulto responsable): `guardian_access_grant_id` int PK; `appointment_id` int FK; `patient_id` int FK; `guardian_contact` nvarchar; `contact_verified_at` datetime2; `token_hash` varchar UK; `issued_at` datetime2; `expires_at` datetime2; `revoked_at` datetime2; `issued_by_account_id` int FK.
 
-## Renderizados actuales y defectos conocidos
+Tablas de contexto, dibujadas solo con su nombre: `doctor` (Doctor), `consultation_room` (Consultorio), `user_account` (Cuenta de usuario), `patient` (Paciente), `specialty` (Especialidad), `service_request` (Solicitud de servicio).
 
-`exports/<lang>/diagrams/er-logical-overview.png`, `er-logical-scheduling-payments.png`, `er-logical-people-clinical.png`, `er-logical-catalogs-audit.png`, `er-logical-service-fulfillment.png` y `er-logical-orders-sales.png`, renderizados con la mermaid-cli fijada a escala 2, solo PNG (borradores SVG eliminados el 2026-10-18; el exportador ya no los produce). Siguen siendo referencias temporales hasta que exista un reemplazo revisado de Claude Design y no deben borrarse antes. Defectos conocidos para el rediseño: en el panel de catálogos y bitácoras las etiquetas `actor_account_id` y `specialty_id` se enciman junto a `consultation_history_log` (no se reparó a propósito); en el mismo panel las etiquetas `user_account_id` y `actor_account_id` de `account_event_log` se enciman junto a `user_account`; en el panel de agendamiento y pagos las etiquetas `booked_by_account_id` y `canceled_by_account_id` se enciman junto a `appointment`; en el panel de órdenes y ventas una etiqueta `medication_id` queda parcialmente oculta detrás de `payment_order_item`; la vista general es muy ancha y solo legible con acercamiento; los paneles anchos se vuelven pequeños al imprimir.
+| # | Padre | Hija | Columna de llave foránea | Extremo del padre | Extremo de la hija |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `doctor` | `schedule_block` | `doctor_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 2 | `consultation_room` | `schedule_block` | `consultation_room_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 3 | `user_account` | `schedule_block` | `created_by_account_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 4 | `doctor` | `doctor_unavailability` | `doctor_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 5 | `user_account` | `doctor_unavailability` | `created_by_account_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 6 | `patient` | `appointment` | `patient_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 7 | `doctor` | `appointment` | `doctor_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 8 | `specialty` | `appointment` | `specialty_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 9 | `consultation_room` | `appointment` | `consultation_room_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 10 | `cancellation_policy` | `appointment` | `cancellation_policy_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 11 | `appointment_status` | `appointment` | `appointment_status_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 12 | `user_account` | `appointment` | `booked_by_account_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 13 | `user_account` | `appointment` | `canceled_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 14 | `appointment` | `cancellation_request` | `appointment_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 15 | `doctor` | `cancellation_request` | `requested_by_doctor_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 16 | `user_account` | `cancellation_request` | `decided_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 17 | `appointment` | `payment_reference` | `appointment_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 18 | `service_booking` | `payment_reference` | `service_booking_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 19 | `payment_reference` | `payment_reference_item` | `payment_reference_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 20 | `appointment` | `payment_reference_item` | `appointment_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 21 | `service_request` | `payment_reference_item` | `service_request_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 22 | `payment_reference` | `payment_provider_event` | `payment_reference_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 23 | `user_account` | `payment_provider_event` | `resolved_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 24 | `payment_reference` | `online_payment` | `payment_reference_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 25 | `payment_provider_event` | `online_payment` | `payment_provider_event_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 26 | `appointment` | `refund_request` | `appointment_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 27 | `service_booking` | `refund_request` | `service_booking_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 28 | `online_payment` | `refund_request` | `online_payment_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 29 | `user_account` | `refund_request` | `created_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 30 | `appointment` | `guardian_access_grant` | `appointment_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 31 | `patient` | `guardian_access_grant` | `patient_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 32 | `user_account` | `guardian_access_grant` | `issued_by_account_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 33 | `patient` | `service_booking` | `patient_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 34 | `user_account` | `service_booking` | `booked_by_account_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+
+### Panel 2: personas y registros clínicos (`er-logical-people-clinical-es`)
+
+Tablas propias, dibujadas con todos sus atributos (tipo base; marcas PK, FK y UK como en el diccionario):
+
+- `role` (Rol): `role_id` tinyint PK; `code` varchar UK; `name_es` nvarchar; `login_prefix` char UK.
+- `user_account` (Cuenta de usuario): `user_account_id` int PK; `role_id` tinyint FK; `login_email` nvarchar UK; `institutional_login_id` varchar UK; `institutional_login_issued_at` datetime2; `password_hash` varchar; `is_active` bit; `created_at` datetime2; `deactivated_at` datetime2; `reactivated_at` datetime2.
+- `employee` (Empleado): `employee_id` int PK; `user_account_id` int FK, UK; `employee_number` varchar UK; `first_name` nvarchar; `last_name_paternal` nvarchar; `last_name_maternal` nvarchar; `curp` char UK; `hire_date` date; `contact_email` nvarchar; `phone` varchar; `registered_by_account_id` int FK; `is_active` bit; `created_at` datetime2.
+- `doctor` (Doctor): `doctor_id` int PK, FK; `professional_license` varchar UK; `specialty_id` smallint FK; `identifier_specialty_id` smallint FK; `is_active` bit; `created_at` datetime2.
+- `patient` (Paciente): `patient_id` int PK; `user_account_id` int FK, UK; `first_name` nvarchar; `last_name_paternal` nvarchar; `last_name_maternal` nvarchar; `birth_date` date; `sex` char; `curp` char UK; `contact_email` nvarchar; `phone` varchar; `guardian_name` nvarchar; `guardian_relationship` nvarchar; `guardian_phone` varchar; `registered_by_account_id` int FK; `is_active` bit; `created_at` datetime2.
+- `medical_record` (Expediente clínico): `medical_record_id` int PK; `patient_id` int FK, UK; `blood_type` varchar; `allergy_status` varchar; `created_at` datetime2.
+- `patient_allergy` (Alergia del paciente): `patient_allergy_id` int PK; `medical_record_id` int FK; `description` nvarchar; `recorded_by_doctor_id` int FK; `recorded_at` datetime2; `is_active` bit; `inactivated_at` datetime2; `inactivation_reason` nvarchar; `supersedes_patient_allergy_id` int FK.
+- `patient_condition` (Padecimiento previo): `patient_condition_id` int PK; `medical_record_id` int FK; `description` nvarchar; `recorded_by_doctor_id` int FK; `recorded_at` datetime2; `is_active` bit; `inactivated_at` datetime2; `inactivation_reason` nvarchar; `supersedes_patient_condition_id` int FK.
+- `consultation` (Consulta): `consultation_id` int PK; `appointment_id` int FK, UK; `doctor_id` int FK; `medical_record_id` int FK; `started_at` datetime2; `identity_verified_at` datetime2; `last_saved_at` datetime2; `consultation_row_version` rowversion; `closed_at` datetime2; `weight_kg` decimal; `height_cm` decimal; `findings` nvarchar; `diagnosis` nvarchar; `treatment` nvarchar; `observations` nvarchar; `outcome` nvarchar.
+- `consultation_addendum` (Adenda de consulta): `consultation_addendum_id` int PK; `consultation_id` int FK; `doctor_id` int FK; `addendum_text` nvarchar; `reason` nvarchar; `created_at` datetime2.
+- `consultation_prescription_entry` (Entrada de receta en consulta): `consultation_prescription_entry_id` int PK; `consultation_id` int FK, UK; `line_number` smallint; `medication_id` int FK; `medication_text` nvarchar; `instructions` nvarchar; `updated_at` datetime2.
+- `prescription` (Receta): `prescription_id` int PK; `folio` varchar UK; `consultation_id` int FK; `issued_at` datetime2; `doctor_name_snapshot` nvarchar; `doctor_license_snapshot` varchar; `patient_name_snapshot` nvarchar; `patient_age_years` tinyint; `diagnosis` nvarchar; `treatment` nvarchar; `observations` nvarchar; `supersedes_prescription_id` int FK; `is_superseded` bit. Un índice único filtrado permite una receta original por consulta y correcciones vinculadas.
+- `prescription_item` (Partida de receta): `prescription_item_id` int PK; `prescription_id` int FK, UK; `line_number` smallint; `medication_id` int FK; `medication_text` nvarchar; `instructions` nvarchar.
+- `prescription_email_delivery` (Entrega de receta por correo): `prescription_email_delivery_id` bigint PK; `prescription_id` int FK, UK; `recipient_email_snapshot` nvarchar; `state` varchar; `attempt_count` smallint; `queued_at` datetime2; `last_attempt_at` datetime2; `sent_at` datetime2; `provider_message_id` nvarchar UK; `last_error_code` nvarchar.
+
+Tablas de contexto, dibujadas solo con su nombre: `specialty` (Especialidad), `appointment` (Cita), `medication` (Medicamento).
+
+| # | Padre | Hija | Columna de llave foránea | Extremo del padre | Extremo de la hija |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `role` | `user_account` | `role_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 2 | `user_account` | `employee` | `user_account_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 3 | `user_account` | `employee` | `registered_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 4 | `employee` | `doctor` | `doctor_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 5 | `specialty` | `doctor` | `specialty_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 6 | `specialty` | `doctor` | `identifier_specialty_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 7 | `user_account` | `patient` | `user_account_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 8 | `user_account` | `patient` | `registered_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 9 | `patient` | `medical_record` | `patient_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 10 | `medical_record` | `patient_allergy` | `medical_record_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 11 | `doctor` | `patient_allergy` | `recorded_by_doctor_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 12 | `patient_allergy` | `patient_allergy` | `supersedes_patient_allergy_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 13 | `medical_record` | `patient_condition` | `medical_record_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 14 | `doctor` | `patient_condition` | `recorded_by_doctor_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 15 | `patient_condition` | `patient_condition` | `supersedes_patient_condition_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 16 | `appointment` | `consultation` | `appointment_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 17 | `doctor` | `consultation` | `doctor_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 18 | `medical_record` | `consultation` | `medical_record_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 19 | `consultation` | `consultation_addendum` | `consultation_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 20 | `doctor` | `consultation_addendum` | `doctor_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 21 | `consultation` | `consultation_prescription_entry` | `consultation_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 22 | `medication` | `consultation_prescription_entry` | `medication_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 23 | `consultation` | `prescription` | `consultation_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 24 | `prescription` | `prescription` | `supersedes_prescription_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 25 | `prescription` | `prescription_item` | `prescription_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 26 | `medication` | `prescription_item` | `medication_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 27 | `prescription` | `prescription_email_delivery` | `prescription_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+
+### Panel 3: catálogos y bitácoras (`er-logical-catalogs-audit-es`)
+
+Tablas propias, dibujadas con todos sus atributos (tipo base; marcas PK, FK y UK como en el diccionario):
+
+- `specialty` (Especialidad): `specialty_id` smallint PK; `name` nvarchar UK; `institutional_code` char UK; `consultation_price` decimal; `is_active` bit.
+- `consultation_room` (Consultorio): `consultation_room_id` smallint PK; `code` varchar UK; `name` nvarchar; `floor` smallint; `is_active` bit.
+- `service` (Servicio): `service_id` smallint PK; `name` nvarchar UK; `price` decimal; `scope` varchar; `description` nvarchar; `is_online_bookable` bit; `requires_scheduling` bit; `payment_before_fulfillment` bit; `requires_prescription` bit; `is_custom` bit UK; `is_active` bit.
+- `specialty_service` (Servicio por especialidad): `specialty_service_id` int PK; `specialty_id` smallint FK, UK; `service_id` smallint FK; `is_active` bit; `created_at` datetime2.
+- `medication` (Medicamento): `medication_id` int PK; `name` nvarchar UK; `presentation` nvarchar; `sellable_unit` nvarchar; `unit_price` decimal; `stock_quantity` int; `is_active` bit.
+- `appointment_status_log` (Bitácora de estados de cita): `appointment_status_log_id` bigint PK; `appointment_id` int FK; `appointment_folio` varchar; `logged_at` datetime2; `old_status_id` tinyint FK; `new_status_id` tinyint FK; `appointment_start_at` datetime2; `specialty_id` smallint FK; `price` decimal; `cancellation_policy_id` smallint FK; `refunded_amount` decimal; `actor_kind` varchar; `actor_account_id` int FK; `reason` nvarchar.
+- `consultation_history_log` (Bitácora de historial de consultas): `consultation_history_log_id` bigint PK; `actor_kind` varchar; `actor_account_id` int FK; `client_ip` varchar; `appointment_id` int FK; `appointment_folio` varchar; `appointment_date` date; `appointment_time` time; `patient_id` int FK; `prescription_folio` varchar; `doctor_id` int FK; `consultation_outcome` varchar; `specialty_id` smallint FK; `consultation_room_id` smallint FK; `logged_at` datetime2.
+- `account_event_log` (Bitácora de eventos de cuenta): `account_event_log_id` bigint PK; `user_account_id` int FK; `event_type` varchar; `attempted_login` nvarchar; `old_value` nvarchar; `new_value` nvarchar; `actor_kind` varchar; `actor_account_id` int FK; `client_ip` varchar; `reason` nvarchar; `logged_at` datetime2.
+
+Tablas de contexto, dibujadas solo con su nombre: `appointment` (Cita), `appointment_status` (Estado de cita), `cancellation_policy` (Política de cancelación), `user_account` (Cuenta de usuario), `patient` (Paciente), `doctor` (Doctor).
+
+| # | Padre | Hija | Columna de llave foránea | Extremo del padre | Extremo de la hija |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `specialty` | `specialty_service` | `specialty_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 2 | `service` | `specialty_service` | `service_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 3 | `appointment` | `appointment_status_log` | `appointment_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 4 | `appointment_status` | `appointment_status_log` | `old_status_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 5 | `appointment_status` | `appointment_status_log` | `new_status_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 6 | `specialty` | `appointment_status_log` | `specialty_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 7 | `cancellation_policy` | `appointment_status_log` | `cancellation_policy_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 8 | `user_account` | `appointment_status_log` | `actor_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 9 | `user_account` | `consultation_history_log` | `actor_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 10 | `appointment` | `consultation_history_log` | `appointment_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 11 | `patient` | `consultation_history_log` | `patient_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 12 | `doctor` | `consultation_history_log` | `doctor_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 13 | `specialty` | `consultation_history_log` | `specialty_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 14 | `consultation_room` | `consultation_history_log` | `consultation_room_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 15 | `user_account` | `account_event_log` | `user_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 16 | `user_account` | `account_event_log` | `actor_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+
+### Panel 4: solicitudes de servicios y realización (`er-logical-service-fulfillment-es`)
+
+Tablas propias, dibujadas con todos sus atributos (tipo base; marcas PK, FK y UK como en el diccionario):
+
+- `service_order` (Orden de servicio): `service_order_id` int PK; `consultation_id` int FK, UK; `state` varchar; `issued_at` datetime2; `clinical_note` nvarchar; `created_at` datetime2.
+- `service_request` (Solicitud de servicio): `service_request_id` int PK; `service_id` smallint FK; `service_name_snapshot` nvarchar; `origin` varchar; `service_order_id` int FK; `consultation_id` int FK; `appointment_id` int FK; `service_booking_id` int FK; `patient_id` int FK; `customer_name` nvarchar; `quantity` smallint; `unit_price` decimal; `custom_description` nvarchar; `custom_reason` nvarchar; `clinical_indication` nvarchar; `payment_timing` varchar; `payment_state` varchar; `payment_channel` varchar; `paid_at` datetime2; `requested_by_kind` varchar; `requested_by_account_id` int FK; `requested_at` datetime2; `scheduled_at` datetime2; `scheduled_room_id` smallint FK; `fulfillment_state` varchar; `performed_by_kind` varchar; `performed_by_doctor_id` int FK; `performed_by_employee_id` int FK; `started_at` datetime2; `completed_at` datetime2; `location` nvarchar; `outcome_reason` nvarchar; `created_at` datetime2.
+- `service_request_log` (Historial de solicitud de servicio): `service_request_log_id` bigint PK; `service_request_id` int FK; `aspect` varchar; `old_value` nvarchar; `new_value` nvarchar; `detail` nvarchar; `actor_kind` varchar; `actor_account_id` int FK; `reason` nvarchar; `logged_at` datetime2.
+- `service_payment_incident` (Incidencia de pago de servicio): `service_payment_incident_id` int PK; `service_request_id` int FK, UK; `payment_order_id` int FK; `patient_id` int FK; `customer_name` nvarchar; `amount_due` decimal; `recorded_by_kind` varchar; `recorded_by_account_id` int FK; `recorded_at` datetime2; `reason` nvarchar; `state` varchar; `review_state` varchar; `reviewed_by_account_id` int FK; `reviewed_at` datetime2; `review_outcome` nvarchar; `settled_sale_id` int FK.
+
+Tablas de contexto, dibujadas solo con su nombre: `consultation` (Consulta), `service` (Servicio), `appointment` (Cita), `service_booking` (Reserva de servicios), `patient` (Paciente), `user_account` (Cuenta de usuario), `consultation_room` (Consultorio), `doctor` (Doctor), `employee` (Empleado), `payment_order` (Orden de pago), `sale` (Venta).
+
+| # | Padre | Hija | Columna de llave foránea | Extremo del padre | Extremo de la hija |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `consultation` | `service_order` | `consultation_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 2 | `service` | `service_request` | `service_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 3 | `service_order` | `service_request` | `service_order_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 4 | `consultation` | `service_request` | `consultation_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 5 | `appointment` | `service_request` | `appointment_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 6 | `service_booking` | `service_request` | `service_booking_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 7 | `patient` | `service_request` | `patient_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 8 | `user_account` | `service_request` | `requested_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 9 | `consultation_room` | `service_request` | `scheduled_room_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 10 | `doctor` | `service_request` | `performed_by_doctor_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 11 | `employee` | `service_request` | `performed_by_employee_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 12 | `service_request` | `service_request_log` | `service_request_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 13 | `user_account` | `service_request_log` | `actor_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 14 | `service_request` | `service_payment_incident` | `service_request_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 15 | `payment_order` | `service_payment_incident` | `payment_order_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 16 | `patient` | `service_payment_incident` | `patient_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 17 | `user_account` | `service_payment_incident` | `recorded_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 18 | `user_account` | `service_payment_incident` | `reviewed_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 19 | `sale` | `service_payment_incident` | `settled_sale_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+
+### Panel 5: órdenes de pago y ventas (`er-logical-orders-sales-es`)
+
+Tablas propias, dibujadas con todos sus atributos (tipo base; marcas PK, FK y UK como en el diccionario):
+
+- `payment_order` (Orden de pago): `payment_order_id` int PK; `folio` varchar UK; `consultation_id` int FK, UK; `patient_id` int FK; `patient_name_snapshot` nvarchar; `state` varchar; `total_amount` decimal; `issued_at` datetime2; `expires_at` datetime2; `closed_at` datetime2; `close_reason` nvarchar.
+- `payment_order_item` (Partida de orden de pago): `payment_order_item_id` int PK; `payment_order_id` int FK, UK; `line_number` smallint; `service_id` smallint FK; `medication_id` int FK; `service_request_id` int FK, UK; `prescription_item_id` int FK; `description_snapshot` nvarchar; `sellable_unit_snapshot` nvarchar; `quantity` int; `unit_price` decimal; `is_optional` bit.
+- `sale` (Venta): `sale_id` int PK; `receipt_folio` varchar UK; `cashier_account_id` int FK; `patient_id` int FK; `customer_name` nvarchar; `payment_order_id` int FK, UK; `state` varchar; `total_amount` decimal; `finalized_at` datetime2; `created_at` datetime2.
+- `sale_line` (Línea de venta): `sale_line_id` int PK; `sale_id` int FK, UK; `line_number` smallint; `medication_id` int FK; `service_id` smallint FK; `service_request_id` int FK, UK; `quantity` int; `unit_price` decimal.
+- `stock_movement` (Movimiento de inventario): `stock_movement_id` bigint PK; `medication_id` int FK; `movement_type` varchar; `quantity` int; `sale_line_id` int FK; `reason` nvarchar; `created_by_kind` varchar; `created_by_account_id` int FK; `created_at` datetime2.
+- `sale_incident` (Incidencia de venta): `sale_incident_id` int PK; `sale_id` int FK; `reported_by_account_id` int FK; `reported_at` datetime2; `description` nvarchar; `review_state` varchar; `reviewed_by_account_id` int FK; `reviewed_at` datetime2; `review_outcome` nvarchar.
+
+Tablas de contexto, dibujadas solo con su nombre: `consultation` (Consulta), `patient` (Paciente), `service` (Servicio), `medication` (Medicamento), `service_request` (Solicitud de servicio), `prescription_item` (Partida de receta), `user_account` (Cuenta de usuario).
+
+| # | Padre | Hija | Columna de llave foránea | Extremo del padre | Extremo de la hija |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `consultation` | `payment_order` | `consultation_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 2 | `patient` | `payment_order` | `patient_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 3 | `payment_order` | `payment_order_item` | `payment_order_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 4 | `service` | `payment_order_item` | `service_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 5 | `medication` | `payment_order_item` | `medication_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 6 | `service_request` | `payment_order_item` | `service_request_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 7 | `prescription_item` | `payment_order_item` | `prescription_item_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 8 | `user_account` | `sale` | `cashier_account_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 9 | `patient` | `sale` | `patient_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 10 | `payment_order` | `sale` | `payment_order_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 11 | `sale` | `sale_line` | `sale_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 12 | `medication` | `sale_line` | `medication_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 13 | `service` | `sale_line` | `service_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 14 | `service_request` | `sale_line` | `service_request_id` | cero o uno (`\|o`) | cero o uno (`o\|`) |
+| 15 | `medication` | `stock_movement` | `medication_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 16 | `sale_line` | `stock_movement` | `sale_line_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 17 | `user_account` | `stock_movement` | `created_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 18 | `sale` | `sale_incident` | `sale_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 19 | `user_account` | `sale_incident` | `reported_by_account_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
+| 20 | `user_account` | `sale_incident` | `reviewed_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+
+### Atributos compuestos y multivaluados (para el tablero índice)
+
+| Atributo conceptual | Entidad | Representación en el modelo lógico | Motivo |
+| --- | --- | --- | --- |
+| Nombre completo (compuesto: nombres, apellido paterno, apellido materno) | Paciente, empleado | Columnas `first_name`, `last_name_paternal`, `last_name_maternal` | Valores atómicos (1FN); nomenclatura mexicana |
+| Adulto responsable (compuesto: nombre, parentesco, teléfono) | Paciente | Columnas `guardian_name`, `guardian_relationship`, `guardian_phone` | PRN-12 (P-09) |
+| Alergias (multivaluado) | Historial médico | Tabla hija `patient_allergy` | PRN-14; versiones vinculadas, nunca se borran (D-24) |
+| Padecimientos previos (multivaluado) | Historial médico | Tabla hija `patient_condition` | PRN-14; versiones vinculadas (D-24) |
+| Medicamentos y tratamientos (multivaluado) | Receta | Tabla hija `prescription_item` | Campos de la receta en S1 |
+| Edad del paciente (derivado) | Paciente, receta | No se guarda en `patient`; se calcula a partir de `birth_date` en la fecha pertinente; se congela como `patient_age_years` en la receta al emitirla | Los documentos históricos no deben cambiar con el paso del tiempo |
+| Peso y estatura (por episodio de atención) | Consulta | Columnas `weight_kg`, `height_cm` en `consultation`; el historial muestra los últimos valores | Reubicación propuesta (IQ-04) |
+| Servicios solicitados o realizados (multivaluado) | Consulta, reserva de cita, reserva de solo servicios | Filas de `service_request` con su origen; las filas de la consulta cuelgan del encabezado `service_order` | D-25; D-26; un registro por servicio sea cual sea su origen |
+| Artículos por pagar (multivaluado) | Orden de pago pendiente | Tabla hija `payment_order_item`, cada línea apunta a la línea de receta o de orden de servicios de la que proviene | D-25; el cajero lee solo esta tabla y su encabezado (RN-31) |
+| Partidas cobradas en línea (multivaluado) | Línea de captura | Tabla hija `payment_reference_item` (costo de la consulta y servicios) | D-26; un servicio se cobra a lo sumo en una referencia (RN-33) |
+
+Decisión G-1 (2026-10-19): una llave foránea que es única solo junto con otras columnas, o solo para algunas filas, tiene extremo de hija cero o más. Esto cambió nueve relaciones de cero o uno a cero o más: `appointment.patient_id`, `appointment.doctor_id`, `appointment.consultation_room_id`, `payment_reference_item.payment_reference_id`, `consultation_prescription_entry.consultation_id`, `prescription_item.prescription_id`, `specialty_service.specialty_id`, `payment_order_item.payment_order_id`, `sale_line.sale_id`.
+
+## Estilo y notación
+
+- Notación pata de gallo en cada línea de relación: en cada extremo el símbolo de la tabla de arriba (`||` dos barras, exactamente uno; `|o` u `o|` un círculo y una barra, cero o uno; `o{` un círculo y una pata de gallo, cero o más). El extremo del padre va sobre la caja del padre y el de la hija sobre la caja de la hija.
+- Caja de entidad: franja de título con la etiqueta en español en negritas y debajo el identificador en inglés en tipografía monoespaciada; en las tablas propias, un atributo por línea como `columna tipo` con las marcas `PK`, `FK` o `UK` a la derecha; las cajas de contexto muestran solo la franja de título y llevan contorno punteado.
+- Etiqueta de relación: la columna de llave foránea, junto a su línea.
+- Una tabla de contexto puede repetirse dentro de un panel, como caja punteada junto a cada tabla propia que la referencia, para que cada línea de relación sea recta; cada tabla propia aparece una sola vez por panel.
+- Una simbología en cada panel explica en español los símbolos de pata de gallo y las marcas PK, FK y UK; el índice agrega el mapa de paneles y la correspondencia de atributos compuestos y multivaluados.
+- Monocromático o con un solo acento neutro; sin íconos, degradados ni sombras.
+
+## Formato
+
+- Artefacto: un lienzo de Claude Design con seis tableros llamados exactamente `er-logical-model-es` (índice), `er-logical-scheduling-payments-es`, `er-logical-people-clinical-es`, `er-logical-catalogs-audit-es`, `er-logical-service-fulfillment-es` y `er-logical-orders-sales-es`.
+- Idioma: español en títulos, etiquetas de entidades, simbología, notas y anotaciones; los identificadores canónicos de tablas y columnas se quedan en inglés y siempre van acompañados de la etiqueta en español de la entidad.
+- Tamaños de lienzo (px CSS al 100 %): cada panel de hasta unos 3600 × 2800 (doble carta horizontal al imprimir); el índice de unos 2000 × 1400 (carta horizontal).
+- Legibilidad al 100 %: texto de atributos de al menos 12 px, títulos de entidad de al menos 15 px, etiquetas de relación de al menos 12 px, títulos de panel de al menos 28 px; ninguna etiqueta se superpone a una línea, una caja u otra etiqueta; nada recortado.
+- Exportaciones: ninguna se importa al repositorio salvo que el equipo acepte un artefacto; una exportación aceptada va a `design/er-logical-model/`.
+
+## Restricciones
+
+- No agregar, quitar, renombrar, fusionar ni reinterpretar ninguna entidad, atributo, marca de llave, relación, cardinalidad o etiqueta; dibujar las cardinalidades exactamente como dicen las tablas, incluidas las nueve relaciones cuya llave foránea es única solo junto con otras columnas o solo para algunas filas, que son cero o más (G-1).
+- Cada una de las 116 relaciones se dibuja exactamente una vez en los cinco paneles.
+- Sistema ficticio; nada se presenta como implementado.
 
 ## Instrucciones para Claude Design
 
-Adjuntar `docs/07-data-model.md`, este brief y los PNG actuales como referencia. Prompt: redibuja la vista general y los cinco paneles en notación pata de gallo con exactamente las entidades, atributos, marcas de llave, relaciones, cardinalidades y etiquetas de las fuentes Mermaid, en páginas horizontales legibles en tamaño carta, sin etiquetas encimadas; no agregues, quites ni renombres ningún elemento; conserva los identificadores en inglés; entrega una imagen por panel y la vista general, y una lista de cualquier inconsistencia encontrada en las fuentes.
+Entrada: solo este brief en español. Prompt: crea un lienzo en español con los seis tableros nombrados arriba; dibuja cada panel a partir de sus tablas en este brief en notación pata de gallo, las tablas propias con todos sus atributos y marcas de llave, las tablas de contexto solo con su nombre, cada relación listada con su etiqueta de llave foránea y los extremos exactos; arma el índice con el mapa de paneles, la simbología y la correspondencia de atributos compuestos y multivaluados; no agregues, no quites, no renombres nada; registra cualquier inconsistencia encontrada como una nota en el lienzo.
 
 ## Lista de aceptación
 
-- [x] Vista general más cinco paneles renderizados en ambos idiomas a partir del diccionario actual; cada PNG abierto e inspeccionado (2026-10-18).
-- [x] `er_panels.py --check` pasa: cada llave foránea dibujada una vez; la línea de cobertura de la sección 3 del documento del modelo da los conteos.
-- [x] Marcas PK, FK y UK presentes en cada panel; cardinalidad y opcionalidad en cada relación.
-- [x] Atributos compuestos y multivaluados mapeados en la sección 4 del documento del modelo.
-- [ ] Reemplazo de Claude Design producido, comparado entidad por entidad con las fuentes Mermaid y revisado por el equipo.
-- [ ] Legible al 100% dentro del PDF de entrega en español (se comprueba cuando exista el PDF).
+- [ ] Existen seis tableros con los nombres exactos, creados a partir del brief en español y totalmente en español salvo los identificadores canónicos.
+- [ ] Cada entidad, atributo, marca de llave y relación de cada tabla de panel aparece exactamente una vez con sus extremos y etiqueta; 116 relaciones en total.
+- [ ] Símbolos de pata de gallo como se especifican; simbología en cada panel.
+- [ ] Correspondencia de atributos compuestos y multivaluados presente en el índice.
+- [ ] Reglas de legibilidad cumplidas al 100 %; sin superposiciones ni recortes.
+- [ ] Revisado visual y semánticamente por el equipo (pendiente; un artefacto es candidato a revisión hasta entonces), incluidas las nueve relaciones cambiadas a cero o más por G-1.
+- [ ] Legible dentro del PDF de entrega en español (se comprueba cuando exista el PDF).
 
 ## Resultado
 
-2026-10-18: paneles regenerados por `scripts/er_panels.py` tras agregar las tablas de D-26 y renderizados con `@mermaid-js/mermaid-cli@11.17.0` mediante `scripts/export_diagrams.py`; referencias PNG en `exports/en/diagrams/` y `exports/es/diagrams/`; inspeccionadas por el autor, revisión del equipo pendiente. Borradores SVG eliminados. No se usó Claude Design; el rediseño está pendiente.
+2026-10-18, sustituido: el retirado `scripts/export_diagrams.py` generó referencias PNG con Mermaid a partir de paneles generados por el retirado `scripts/er_panels.py`, y se eliminaron el mismo día cuando el repositorio dejó de generar diagramas (las versionadas se recuperan del historial de Git). Su contenido de relaciones se conserva, idéntico, en las tablas de relaciones de `../07-data-model.md`.
+
+2026-10-18, candidato actual a revisión: artefacto de Claude Design "Modelo entidad-relación lógico (pata de gallo)", https://claude.ai/artifact/5RejpdgwYbsSZd6YwT3UEv, creado desde la sesión de Claude Code con el tipo Design de la herramienta Artifact y solo este brief en español como entrada (45 entidades, 116 relaciones, después de D-30/D-31). Idioma: español; los identificadores canónicos se conservan en inglés junto a las etiquetas en español; no existe artefacto en inglés. Tableros: `er-logical-model-es` (índice: mapa de paneles, simbología, correspondencia de atributos compuestos y multivaluados, y las nueve relaciones para revisión), `er-logical-scheduling-payments-es` (34 relaciones), `er-logical-people-clinical-es` (27), `er-logical-catalogs-audit-es` (16), `er-logical-service-fulfillment-es` (19) y `er-logical-orders-sales-es` (20). Una comparación de texto contra este brief coincidió en los atributos y marcas de llave de cada tabla propia, cada etiqueta de llave foránea y cada par de extremos de pata de gallo; qué extremo queda en qué caja sigue la disposición y forma parte de la revisión visual. En esta sesión "Claude Design" es el tipo de artefacto Design, que Claude organizó a partir del brief. Estado: no aceptado; revisión visual y semántica del equipo pendiente, incluidas las nueve relaciones listadas para revisión; ninguna exportación importada al repositorio. El artefacto es privado hasta que se comparta desde su menú Share.
+
+2026-10-18, actualización del mismo artefacto (identificador de versión 1792388179-b81b): el tablero `er-logical-people-clinical-es` todavía mostraba la relación 23 (`consultation` → `prescription`) con extremo de hija cero o uno y `prescription.consultation_id` como UK. Ahora muestra cero o más, `consultation_id` solo como FK y una nota de que un índice único filtrado permite una receta original por consulta con correcciones vinculadas, como en el brief. La comparación de texto contra el brief en español ahora coincide en atributos, etiquetas de FK y símbolos de extremo en los cinco paneles (34, 27, 16, 19, 20). El cambio no se inspeccionó visualmente. Estado sin cambios: no aceptado; revisión del equipo pendiente; ninguna exportación importada.
+
+2026-10-19, actualización del mismo artefacto (identificador de versión 1792391170-d859) por la decisión G-1: los extremos de hija de las nueve relaciones cuya llave foránea es única solo junto con otras columnas o solo para algunas filas se redibujaron como cero o más (cuatro en `er-logical-scheduling-payments-es`, dos en `er-logical-people-clinical-es`, una en `er-logical-catalogs-audit-es`, dos en `er-logical-orders-sales-es`), y la nota del índice ahora enuncia la regla G-1 en lugar de una solicitud de revisión. La comparación de texto contra el brief en español coincide en atributos, etiquetas de FK y símbolos de extremo en los cinco paneles (34, 27, 16, 19, 20). El cambio no se inspeccionó visualmente. Estado sin cambios: no aceptado; pendiente de la revisión visual del propietario del proyecto; ninguna exportación importada.
+
+2026-10-19, verificación sin cambios (versión en vivo 1792391170-d859): ninguna decisión registrada desde la última actualización cambia el contenido de este diagrama, así que no se editó ninguna mesa de trabajo. Se comprobó: los archivos en vivo son iguales a las fuentes publicadas; atributos, etiquetas de FK y pares de extremos de pata de gallo coinciden con el brief en los cinco paneles (34, 27, 16, 19, 20), el brief coincide con el diccionario columna por columna (45 tablas, 461 columnas), `consultation_prescription_entry` es una tabla de trabajo separada y solo `prescription`/`prescription_item` contienen el contenido definitivo. Legibilidad, comprobada geométricamente a partir de las fuentes de las mesas porque la extensión del navegador no estaba conectada: ningún texto se superpone a otra etiqueta o caja, ninguna línea de etiqueta parece desbordar su caja y la fuente más pequeña es de 11 px (la nota del índice filtrado) y 12 px en el resto. Limitación conocida: las mesas miden hasta 3608 × 2460 px por panel; colocadas en una sola página vertical, su texto se reduciría a unos 2–4 pt, así que el informe necesita una disposición horizontal o de varias páginas, o recortes exportados. No se inspeccionó visualmente. Estado: actualizado, pendiente de la revisión visual del propietario del proyecto; no aceptado; ninguna exportación importada.

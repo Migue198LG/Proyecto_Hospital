@@ -1,44 +1,365 @@
-# Brief: context and data-flow diagrams (levels 0, 1, and 2)
+# Brief: context diagram and data-flow diagrams (context, levels 0, 1, and 2)
 
-Status: draft v0.2, 2026-10-18. Producer today: repository script (`scripts/export_diagrams.py` over the DOT blocks in `../diagrams/context-dfd.md`), whose PNG output is a temporary academic reference. Producer of the final visual deliverable: Claude Design, pending. Result: PNG references rendered 2026-10-18; SVG drafts deleted the same day; no Claude Design artifact exists.
+Status: draft v0.6, 2026-10-18; updated for D-31 prescription e-mail delivery and for the D-30 doctor flows (consultation in progress, explicit closure, delivery retry). Producer: Claude Design (Design artifact type), the only producer; the repository renders no diagram. Input for Claude Design: the Spanish mirror of this brief, [`../../espanol/docs/briefs/context-dfd.md`](../../espanol/docs/briefs/context-dfd.md), never this English version. Result: see the last section.
 
 ## Purpose
 
-First-assessment deliverable "three context diagrams, levels 0, 1, and 2" (S2, 30%). Readers: the instructor and the team. The Spanish rendering goes into the submission PDF; the English rendering accompanies the English documentation. The DOT sources in `../diagrams/context-dfd.md` are the authoritative definition of processes, stores, entities, and flows; a redesign changes the picture, never the facts.
+First-assessment data-flow deliverable (S2, 30%; the rubric says "three context diagrams, levels 0, 1, and 2"), delivered as four separate diagrams under D-29: context diagram, level 0, level 1, and level 2, in Gane and Sarson notation and balanced parent to child. The reading of the rubric is validated with the instructor (IQ-01). Readers: the instructor and the team. The academic deliverable is intentionally produced in Spanish only, for the Spanish submission PDF; this English brief is the synchronized project documentation and is not an input for artifact generation, and no English artifact is created.
 
-## Required content
+Sources and decisions: [`../diagrams/context-dfd.md`](../diagrams/context-dfd.md) (canonical text tables, balancing tables, store-to-table mapping), `../07-data-model.md` (tables behind each store), `../03-business-rules.md`, and `../00-context.md`: D-04 (online consultation payments outside the cashier), D-24 (review corrections), D-25 and D-26 (consultation, services, payment orders, fulfillment), D-27 (login identifiers), D-28 (reception manages cashier accounts), D-29 (four diagrams, Gane and Sarson), D-30 (autosaved consultation in progress and explicit closure), D-31 (final-prescription e-mail delivery). Open points shown as labels: P-01, P-21, P-22, P-25, PRN-13. If this brief and `../diagrams/context-dfd.md` ever differ, the document prevails and the brief is corrected before commissioning.
 
-Level 0: one process (the whole system) and the external entities patient, doctor, receptionist, cashier, administrator, online payment service (provider or labeled simulator, P-01), walk-in customer, and the service performer (an employee whose role is open, P-21; not a sixth application role). Level 1: processes 1.0 to 8.0 (access, catalogs and schedules, scheduling and services with online prepayment, cancellations and refunds, consultations and prescriptions, cashier sales, audit logs, service fulfillment) and data stores D1 to D12. Level 2: decomposition of 3.0 into 3.1 to 3.7, including 3.7 service-only booking. Every flow is labeled with the data it carries, exactly as the DOT labels say. The source document holds the balancing table between levels and the mapping from stores to the 43 dictionary tables; flows that depend on D-24, D-25, D-26, or on open questions say so in their label.
+## Content
 
-## Source documents
+Four diagrams, each one artboard. Every element and every flow below must appear exactly once in its diagram (except permitted duplicates of stores and entities, see notation), with the label exactly as written. No other element, flow, or label may be added. External entities in all diagrams: Patient, Doctor, Walk-in customer, Receptionist, Cashier, Administrator, Online payment service (provider or labeled simulator, P-01), E-mail delivery service (provider open, P-25), Service performer (employee; role open, P-21), each where its flows require it. Stores D1–D12 are defined in the level 0 table.
 
-`../diagrams/context-dfd.md` (DOT blocks, conventions, balancing table, store-to-table mapping), `../07-data-model.md` (tables behind each store), `../03-business-rules.md` (service lifecycle), `../00-context.md` (D-24 to D-26), and `../09-roadmap.md` (IQ-01 on level numbering).
+Balancing (D-29): every flow between the context process and an entity reappears at level 0 split by process; every level 0 flow touching 3.0 reappears at level 1; every level 1 flow touching 3.2 reappears at level 2. The flow tables below already satisfy this; drawing them exactly keeps the set balanced. Each lower diagram's title names its parent process.
 
-## Notation and relationships
+### Context diagram (`dfd-context-es`)
 
-Yourdon-DeMarco: circles for processes, rectangles for external entities, two parallel lines for data stores, labeled arrows for flows. Each level-1 flow that touches 3.0 reappears at level 2 (balancing table); level 2 introduces no external entity absent from level 1. Numbering is identical in both languages; only label text is translated.
+The whole hospital management system is one process (0); only external entities and the principal flows between them and the system appear. No data store is drawn at this level.
 
-## Language and layout constraints
+Processes:
 
-One version per language: English for the documentation, Spanish for the submission PDF. Left-to-right reading: external entities on the left, processes in the middle, stores on the right at levels 1 and 2; the level-0 process centered with entities around it. Minimum readable text at 100% on a letter page; no flow label crosses another; the cashier has no flow to payment-reference, provider-event, or refund stores (D-04); the performer connects only to 8.0. Keep the process and store numbers visible and the D-24/D-25/D-26 marks in the labels.
+| Number | Name |
+| --- | --- |
+| 0 | Hospital management system |
 
-## Current renderings and known defects
+**External entities:** Patient, Doctor, Walk-in customer, Service performer (employee; role open, P-21), Receptionist, Cashier, Administrator, Online payment service (provider or labeled simulator, P-01), E-mail delivery service (provider open, P-25).
 
-`exports/<lang>/diagrams/dfd-level-0.png`, `dfd-level-1.png`, and `dfd-level-2-scheduling.png`, rendered with Graphviz at 144 dpi, PNG only (SVG drafts were deleted on 2026-10-18 and the exporter no longer produces them). They remain temporary references until a reviewed Claude Design replacement exists and must not be deleted before that. Known defects for the redesign: level 1 is tall and dense, with many long curved flows crossing between stores; some labels sit close to flows they do not belong to; the level-2 layout places 3.7 far from 3.3.
+**Data stores:** None at this level.
+
+Data flows:
+
+| # | From | To | Data (exact label) |
+| --- | --- | --- | --- |
+| 1 | Patient | 0 | registration data and credentials, appointment request, service selection, service-only booking, cancellation |
+| 2 | 0 | Patient | access by role, available slots, rejection reasons, confirmation document and payment reference, payment and booking status, cancellation and refund status, pending payment order (D-25), service status (D-26) |
+| 3 | Doctor | 0 | credentials, consultation in progress (autosave), prescription entries, consultation closure, delivery retry, service request, performed service, clinical correction, cancellation request |
+| 4 | 0 | Doctor | access by role, own schedule, patient clinical data within the access window, save state, final prescription and delivery state |
+| 5 | Walk-in customer | 0 | items requested and payment (through the cashier) |
+| 6 | 0 | Walk-in customer | sales receipt |
+| 7 | Service performer (employee; role open, P-21) | 0 | performed service, start and completion, outcome, evidence |
+| 8 | 0 | Service performer (employee; role open, P-21) | services to perform |
+| 9 | Receptionist | 0 | credentials; patient, doctor, receptionist and cashier registrations; cashier deactivations (D-28); schedule blocks; bookings and cancellations on behalf; approvals, outcome resolutions, audit queries |
+| 10 | 0 | Receptionist | access by role, issued identifiers and cashier account state (D-28); general schedule, available slots, rejection reasons; follow-up queue (D-24); audit log entries (metadata only) |
+| 11 | Cashier | 0 | credentials, sale lines and collected payment, sale incident |
+| 12 | 0 | Cashier | access by role, pending payment orders (sale data only), prices, stock, sales receipt |
+| 13 | Administrator | 0 | credentials, staff registrations, roles, deactivations and reactivations, catalogs, service flags, stock entries, audit queries, incident review |
+| 14 | 0 | Administrator | access by role, issued identifiers, account states, audit log entries, sale incidents, unpaid-service incidents and custom-service reviews |
+| 15 | Online payment service (provider or labeled simulator, P-01) | 0 | payment notification (reference, amount, provider payment time, transaction id), refund result |
+| 16 | 0 | Online payment service (provider or labeled simulator, P-01) | payment reference issued, refund request |
+| 17 | 0 | E-mail delivery service (provider open, P-25) | recipient address, final prescription PDF, idempotency key (D-31) |
+| 18 | E-mail delivery service (provider open, P-25) | 0 | delivery result, provider message id (D-31) |
+
+### Level 0 DFD: major processes and data stores (`dfd-level-0-es`)
+
+Decomposes process 0 of the context diagram. Every external flow of the context diagram reappears here split by process (first balancing table below). Stores are drawn next to each process that uses them; a store drawn more than once carries the duplicate mark.
+
+Processes:
+
+| Number | Name |
+| --- | --- |
+| 1.0 | Manage access and accounts |
+| 2.0 | Maintain catalogs and schedules |
+| 3.0 | Schedule appointments and services, verify online prepayment |
+| 4.0 | Manage cancellations, outcomes and online refunds |
+| 5.0 | Attend consultations and issue prescriptions |
+| 6.0 | Sell medications and services (cashier) |
+| 7.0 | Record and query audit logs |
+| 8.0 | Fulfill services and record history |
+
+**External entities:** Patient, Doctor, Cashier, Receptionist, Administrator, Online payment service (provider or labeled simulator, P-01), E-mail delivery service (provider open, P-25), Walk-in customer, Service performer (employee; role open, P-21).
+
+Data stores:
+
+| Identifier | Name | Used by |
+| --- | --- | --- |
+| D1 | Accounts and employees | 1.0 |
+| D2 | Patients | 1.0, 3.0, 5.0, 6.0 |
+| D3 | Catalogs | 2.0, 3.0, 5.0, 6.0 |
+| D4 | Schedules | 2.0, 3.0 |
+| D5 | Appointments | 2.0, 3.0, 4.0, 5.0 |
+| D6 | Payment references and provider events | 3.0 |
+| D7 | Refund requests | 3.0, 4.0 |
+| D8 | Clinical records | 5.0 |
+| D9 | Medications and stock movements | 2.0, 6.0 |
+| D10 | Sales and payment orders | 5.0, 6.0 |
+| D11 | Audit logs | 1.0, 3.0, 4.0, 5.0, 7.0 |
+| D12 | Service requests and fulfillment history | 3.0, 5.0, 6.0, 8.0 |
+
+Data flows:
+
+| # | From | To | Data (exact label) |
+| --- | --- | --- | --- |
+| 1 | Patient | 1.0 | registration data, credentials |
+| 2 | Doctor | 1.0 | credentials |
+| 3 | Cashier | 1.0 | credentials |
+| 4 | Receptionist | 1.0 | credentials; patient, doctor, receptionist and cashier registrations; cashier deactivations (D-28) |
+| 5 | Administrator | 1.0 | credentials, staff registrations, roles, deactivations and reactivations |
+| 6 | 1.0 | Patient | access by role |
+| 7 | 1.0 | Doctor | access by role |
+| 8 | 1.0 | Cashier | access by role |
+| 9 | 1.0 | Receptionist | access by role, issued identifiers, cashier account state (D-28) |
+| 10 | 1.0 | Administrator | access by role, issued identifiers, account states |
+| 11 | 1.0 | D1 Accounts and employees | account and employee data, issued identifier, account state |
+| 12 | D1 Accounts and employees | 1.0 | login identifier, credential hash, role and account state |
+| 13 | 1.0 | D2 Patients | patient registered |
+| 14 | 1.0 | D11 Audit logs | account events: creation, identifier issuance, deactivation, reactivation, logins (D-27, D-28) |
+| 15 | Administrator | 2.0 | catalog updates, service flags and mappings, stock entries |
+| 16 | Receptionist | 2.0 | schedule blocks, unavailability |
+| 17 | 2.0 | D3 Catalogs | specialties, rooms, services, prices |
+| 18 | 2.0 | D4 Schedules | schedule blocks |
+| 19 | D5 Appointments | 2.0 | future appointments (change validation) |
+| 20 | 2.0 | D9 Medications and stock movements | stock movements |
+| 21 | Patient | 3.0 | appointment request, service selection, service-only booking |
+| 22 | Receptionist | 3.0 | booking on behalf |
+| 23 | 3.0 | Receptionist | general schedule, available slots, rejection reasons |
+| 24 | D2 Patients | 3.0 | patient record |
+| 25 | D3 Catalogs | 3.0 | specialties, costs, rooms, policies, service prices and online flags |
+| 26 | D4 Schedules | 3.0 | working schedules, unavailability |
+| 27 | D5 Appointments | 3.0 | occupied slots, pending appointments, deadlines |
+| 28 | 3.0 | D5 Appointments | reservation, payment deadline, status 1/2/3 |
+| 29 | 3.0 | D6 Payment references and provider events | payment reference, provider events, match results |
+| 30 | D6 Payment references and provider events | 3.0 | payment references, prior provider events |
+| 31 | 3.0 | D7 Refund requests | unapplied verified payment for refund (D-24) |
+| 32 | 3.0 | Online payment service (provider or labeled simulator, P-01) | payment reference issued |
+| 33 | Online payment service (provider or labeled simulator, P-01) | 3.0 | payment notification |
+| 34 | 3.0 | Patient | available slots, rejection reasons, confirmation document and payment reference, payment status, service booking folio |
+| 35 | 3.0 | D12 Service requests and fulfillment history | service requests from bookings, prepaid mark (D-26) |
+| 36 | 3.0 | D11 Audit logs | appointment status events |
+| 37 | Patient | 4.0 | cancellation |
+| 38 | Doctor | 4.0 | cancellation request |
+| 39 | Receptionist | 4.0 | approval, cancellation on behalf, outcome resolution |
+| 40 | D5 Appointments | 4.0 | appointment, frozen start, payment |
+| 41 | 4.0 | D5 Appointments | status 4/5/7, cancellation data |
+| 42 | 4.0 | D7 Refund requests | refund entitlement |
+| 43 | D7 Refund requests | 4.0 | refund state |
+| 44 | 4.0 | Online payment service (provider or labeled simulator, P-01) | refund request |
+| 45 | Online payment service (provider or labeled simulator, P-01) | 4.0 | refund result |
+| 46 | 4.0 | Patient | cancellation and refund status |
+| 47 | 4.0 | Receptionist | follow-up queue (D-24) |
+| 48 | 4.0 | D11 Audit logs | appointment status events |
+| 49 | Doctor | 5.0 | consultation in progress (autosave), prescription entries, consultation closure, delivery retry, service request, performed service, clinical correction |
+| 50 | D5 Appointments | 5.0 | paid appointment, access window |
+| 51 | D2 Patients | 5.0 | patient data |
+| 52 | D8 Clinical records | 5.0 | medical record, last saved consultation, pending deliveries |
+| 53 | D3 Catalogs | 5.0 | service catalog (general and specialty) |
+| 54 | 5.0 | D8 Clinical records | saved consultation revision, final prescription, service order, prescription delivery record, clinical versions |
+| 55 | 5.0 | D5 Appointments | status 6 completed |
+| 56 | 5.0 | Doctor | own schedule, clinical data within the access window, save state, final prescription and delivery state |
+| 57 | 5.0 | D11 Audit logs | consultation history events |
+| 58 | 5.0 | D10 Sales and payment orders | pending in-hospital payment order (D-25, D-26) |
+| 59 | 5.0 | D12 Service requests and fulfillment history | service requests, performed services |
+| 60 | 5.0 | Patient | pending payment order (folio, items, total) |
+| 61 | Walk-in customer | 6.0 | items requested and payment (through the cashier) |
+| 62 | Cashier | 6.0 | sale lines, collected payment, incident report |
+| 63 | Administrator | 6.0 | incident review |
+| 64 | D10 Sales and payment orders | 6.0 | pending payment order (sale data only) |
+| 65 | D12 Service requests and fulfillment history | 6.0 | mandatory service lines, prepaid marks, prescription flag |
+| 66 | D3 Catalogs | 6.0 | services and prices |
+| 67 | D9 Medications and stock movements | 6.0 | medication price and stock |
+| 68 | D2 Patients | 6.0 | registered patient name |
+| 69 | 6.0 | D9 Medications and stock movements | stock decrement |
+| 70 | 6.0 | D10 Sales and payment orders | sale, receipt, incident |
+| 71 | 6.0 | D12 Service requests and fulfillment history | cashier payment link, walk-in service request |
+| 72 | 6.0 | Cashier | pending payment orders (sale data only), receipt, prices, stock |
+| 73 | 6.0 | Walk-in customer | sales receipt |
+| 74 | 6.0 | Administrator | sale incidents for review (D-24) |
+| 75 | Receptionist | 7.0 | audit query |
+| 76 | Administrator | 7.0 | audit query |
+| 77 | D11 Audit logs | 7.0 | log entries |
+| 78 | 7.0 | Receptionist | log entries (metadata only) |
+| 79 | 7.0 | Administrator | log entries |
+| 80 | Service performer (employee; role open, P-21) | 8.0 | performed service, start and completion, outcome, evidence |
+| 81 | D12 Service requests and fulfillment history | 8.0 | paid, ready or scheduled services |
+| 82 | 8.0 | D12 Service requests and fulfillment history | fulfillment state, corrections, insert-only history |
+| 83 | 8.0 | Service performer (employee; role open, P-21) | services to perform |
+| 84 | 8.0 | Patient | service status |
+| 85 | 8.0 | Administrator | unpaid-service incidents, custom-service reviews |
+| 86 | 5.0 | E-mail delivery service (provider open, P-25) | recipient address, final prescription PDF, idempotency key (D-31) |
+| 87 | E-mail delivery service (provider open, P-25) | 5.0 | delivery result, provider message id (D-31) |
+
+### Level 1 DFD: decomposition of process 3.0 (`dfd-level-1-p3-scheduling-es`)
+
+Parent: level 0 process 3.0, "Schedule appointments and services, verify online prepayment". It keeps every external input and output of 3.0 (second balancing table below) and introduces no external entity absent from the parent's flows. The refund itself (request to the provider, result, and patient status) belongs to 4.0 and is not repeated here; 3.6 only records the entitlement to refund an unapplied payment.
+
+Processes:
+
+| Number | Name |
+| --- | --- |
+| 3.1 | Select specialty, doctor, date, slot and services |
+| 3.2 | Validate rules and reserve slot |
+| 3.3 | Issue confirmation document and payment reference |
+| 3.4 | Receive and verify provider notification |
+| 3.5 | Expire unpaid appointments (time-triggered) |
+| 3.6 | Park late or unmatched events for follow-up |
+| 3.7 | Book services only (no consultation) |
+
+**External entities:** Patient, Receptionist, Online payment service (provider or labeled simulator, P-01).
+
+Data stores:
+
+| Identifier | Name | Used by |
+| --- | --- | --- |
+| D2 | Patients | 3.2 |
+| D3 | Catalogs | 3.1, 3.2, 3.7 |
+| D4 | Schedules | 3.1, 3.2 |
+| D5 | Appointments | 3.1, 3.2, 3.4, 3.5 |
+| D6 | Payment references and provider events | 3.3, 3.4, 3.6 |
+| D7 | Refund requests | 3.6 |
+| D11 | Audit logs | 3.2, 3.4, 3.5 |
+| D12 | Service requests and fulfillment history | 3.2, 3.4, 3.7 |
+
+Data flows:
+
+| # | From | To | Data (exact label) |
+| --- | --- | --- | --- |
+| 1 | Patient | 3.1 | appointment request (specialty, doctor, date, slot, optional services) |
+| 2 | Receptionist | 3.1 | booking on behalf |
+| 3 | D3 Catalogs | 3.1 | specialties, costs, rooms, online-bookable services |
+| 4 | D4 Schedules | 3.1 | working schedules, unavailability |
+| 5 | D5 Appointments | 3.1 | occupied slots |
+| 6 | 3.1 | Patient | available dates and slots |
+| 7 | 3.1 | Receptionist | general schedule, available slots |
+| 8 | 3.1 | 3.2 | chosen slot and services |
+| 9 | D2 Patients | 3.2 | patient record |
+| 10 | D3 Catalogs | 3.2 | consultation price, cancellation policy, service prices |
+| 11 | D4 Schedules | 3.2 | working schedules, unavailability (revalidation) |
+| 12 | D5 Appointments | 3.2 | doctor's reservations, patient's pending appointments, slot recheck |
+| 13 | 3.2 | D5 Appointments | reservation: status 1, frozen data, payment deadline = created_at + 8 h |
+| 14 | 3.2 | D12 Service requests and fulfillment history | service requests added to the booking (frozen prices, D-26) |
+| 15 | 3.2 | D11 Audit logs | status event: created |
+| 16 | 3.2 | Patient | rejection reasons |
+| 17 | 3.2 | Receptionist | rejection reasons |
+| 18 | 3.2 | 3.3 | reserved appointment with services |
+| 19 | 3.3 | D6 Payment references and provider events | payment reference issued (fee plus services, or services only) |
+| 20 | 3.3 | Patient | confirmation document and payment reference |
+| 21 | 3.3 | Online payment service (provider or labeled simulator, P-01) | payment reference issued (P-01) |
+| 22 | Online payment service (provider or labeled simulator, P-01) | 3.4 | payment notification |
+| 23 | D6 Payment references and provider events | 3.4 | payment references, prior provider events |
+| 24 | D5 Appointments | 3.4 | reservation and deadline |
+| 25 | 3.4 | D6 Payment references and provider events | provider event: dedup key, provider payment time, verification time, match result |
+| 26 | 3.4 | D5 Appointments | status 2 when verified at or before the deadline (D-24) |
+| 27 | 3.4 | D12 Service requests and fulfillment history | services marked prepaid, booking paid (D-26) |
+| 28 | 3.4 | D11 Audit logs | status event: paid |
+| 29 | 3.4 | Patient | payment status |
+| 30 | 3.4 | 3.6 | late, duplicate or unmatched event |
+| 31 | D5 Appointments | 3.5 | status 1 past deadline |
+| 32 | 3.5 | D5 Appointments | status 3, slot released (now > deadline, D-24) |
+| 33 | 3.5 | D11 Audit logs | status event: expired |
+| 34 | 3.6 | D6 Payment references and provider events | match result, resolver, resolution time, outcome (D-24) |
+| 35 | 3.6 | D7 Refund requests | unapplied verified payment for online refund |
+| 36 | Patient | 3.7 | service-only booking (services, date and time) |
+| 37 | Receptionist | 3.7 | service-only booking on behalf |
+| 38 | D3 Catalogs | 3.7 | online-bookable services, scheduling flag |
+| 39 | 3.7 | D12 Service requests and fulfillment history | service booking and service requests (P-22) |
+| 40 | 3.7 | Patient | service booking folio |
+| 41 | 3.7 | 3.3 | service booking to charge |
+
+### Level 2 DFD: decomposition of process 3.2 (`dfd-level-2-p3-2-reservation-es`)
+
+Parent: level 1 process 3.2, "Validate rules and reserve slot". The sibling processes 3.1 and 3.3 appear dashed only as the source and destination of the flows that enter and leave 3.2. Validations run in order; each one that fails sends the violated rule to 3.2.6, which returns the rejection reasons to whoever booked. RN-03 depends on the definition of pending (P-04; PRN-08 proposes statuses 1 and 2), and the check of two appointments at the same instant is the proposal PRN-13.
+
+Processes:
+
+| Number | Name |
+| --- | --- |
+| 3.1 | Select specialty, doctor, date, slot and services (sibling at level 1, reference only) |
+| 3.2.1 | Validate booking window (RN-01) |
+| 3.2.2 | Validate doctor availability (RN-02, RN-04) |
+| 3.2.3 | Validate patient restrictions (RN-03; PRN-13 proposed) |
+| 3.2.4 | Reserve slot and freeze booking data (PRN-02, PRN-05) |
+| 3.2.5 | Attach selected services at frozen prices (D-26) |
+| 3.2.6 | Report rejection reasons |
+| 3.3 | Issue confirmation document and payment reference (sibling at level 1, reference only) |
+
+**External entities:** Patient, Receptionist.
+
+Data stores:
+
+| Identifier | Name | Used by |
+| --- | --- | --- |
+| D2 | Patients | 3.2.3 |
+| D3 | Catalogs | 3.2.4, 3.2.5 |
+| D4 | Schedules | 3.2.2 |
+| D5 | Appointments | 3.2.2, 3.2.3, 3.2.4 |
+| D11 | Audit logs | 3.2.4 |
+| D12 | Service requests and fulfillment history | 3.2.5 |
+
+Data flows:
+
+| # | From | To | Data (exact label) |
+| --- | --- | --- | --- |
+| 1 | 3.1 | 3.2.1 | chosen slot and services |
+| 2 | 3.2.1 | 3.2.2 | request within the window |
+| 3 | 3.2.2 | 3.2.3 | available slot |
+| 4 | 3.2.3 | 3.2.4 | eligible request |
+| 5 | 3.2.4 | 3.2.5 | reserved appointment, selected services |
+| 6 | 3.2.5 | 3.3 | reserved appointment with services |
+| 7 | D4 Schedules | 3.2.2 | working schedules, unavailability (revalidation) |
+| 8 | D5 Appointments | 3.2.2 | doctor's reservations |
+| 9 | D2 Patients | 3.2.3 | patient record |
+| 10 | D5 Appointments | 3.2.3 | patient's pending appointments |
+| 11 | D3 Catalogs | 3.2.4 | consultation price, cancellation policy |
+| 12 | D5 Appointments | 3.2.4 | slot recheck under lock |
+| 13 | 3.2.4 | D5 Appointments | reservation: status 1, frozen data, payment deadline = created_at + 8 h |
+| 14 | 3.2.4 | D11 Audit logs | status event: created |
+| 15 | D3 Catalogs | 3.2.5 | service prices |
+| 16 | 3.2.5 | D12 Service requests and fulfillment history | service requests added to the booking (frozen prices, D-26) |
+| 17 | 3.2.1 | 3.2.6 | date outside 48 h to three months, or past |
+| 18 | 3.2.2 | 3.2.6 | slot taken or outside the working schedule |
+| 19 | 3.2.3 | 3.2.6 | pending appointment with the same doctor |
+| 20 | 3.2.4 | 3.2.6 | slot taken during confirmation |
+| 21 | 3.2.6 | Patient | rejection reasons |
+| 22 | 3.2.6 | Receptionist | rejection reasons |
+
+## Style and notation
+
+Gane and Sarson (D-29):
+
+- **Process:** rounded rectangle divided by a horizontal line into an identification compartment on top (process number in bold: `0`, `1.0`–`8.0`, `3.1`–`3.7`, `3.2.1`–`3.2.6`) and a description compartment below (process name). White fill, dark outline.
+- **External entity:** rectangle with a light gray fill and the entity name. An entity drawn more than once in the same diagram (to keep flows short) carries the Gane and Sarson duplicate mark, a short diagonal line across its lower-right corner, on every copy.
+- **Data store:** open-ended rectangle, closed on the left and open on the right, with a left identifier compartment (`D1`–`D12`) separated by a vertical line, then the store name. A store drawn more than once carries the duplicate mark, an extra vertical line at the left end, on every copy.
+- **Data flow:** solid directional arrow with its label next to it; the label names the data, never the action. No unlabeled arrow.
+- **Sibling reference (level 2 only):** processes 3.1 and 3.3 drawn as dashed rounded rectangles in gray, marked "proceso hermano del nivel 1", only as source and destination of the flows that cross the boundary of 3.2.
+- Each diagram includes a small legend of the symbols it uses and a one-line subtitle naming the notation and, for levels 1 and 2, the parent process.
+- Monochrome; no decorative color, icons, gradients, or shadows. Decision and open-question marks (D-24 to D-28, P-01, P-21, P-22, PRN-13) stay inside the labels exactly as written.
+
+## Format
+
+- Artifact: one Claude Design canvas holding four artboards named exactly `dfd-context-es`, `dfd-level-0-es`, `dfd-level-1-p3-scheduling-es`, and `dfd-level-2-p3-2-reservation-es`.
+- Language: Spanish for every visible text (titles, subtitles, process names, entities, stores, flow labels, legends, notes). Identifiers stay as written (`D1`, `3.2.1`, `RN-01`, `created_at`).
+- Canvas sizes (CSS px at 100 %): context about 2100 × 1200 (letter landscape when printed); level 0 up to about 4600 × 4400 (tabloid landscape when printed); level 1 about 2400 × 4400 (tabloid portrait); level 2 about 2400 × 2200 (letter landscape).
+- Layout: entities on the left, processes in the middle, stores on the right; flows as straight horizontal or vertical segments; at level 0 each process may form its own band with copies of its entities and stores; at levels 1 and 2 the process-to-process flows run vertically between stacked process boxes.
+- Legibility at 100 %: flow labels at least 13 px, entity and process names at least 15 px, titles at least 28 px; no label crosses a line or another label; no arrow crosses a box; nothing clipped at the artboard edge.
+- Exports: none are imported into the repository unless the team accepts an artifact; an accepted export goes to `design/context-dfd/`.
+
+## Constraints
+
+- Do not add, remove, rename, merge, split, or reinterpret any process, entity, store, or flow, and do not change any label, number, or identifier. If something looks wrong, list it in a note outside the diagrams and draw it as written.
+- The cashier has no flow to stores D6 or D7 or to processes 3.0 and 4.0 (D-04); reception's account flows reach only 1.0 (D-28); the service performer connects only to 8.0; the e-mail delivery service connects only to 5.0 (D-31).
+- Fictional system; nothing is presented as implemented.
 
 ## Instructions for Claude Design
 
-Attach `docs/diagrams/context-dfd.md`, this brief, and the three current PNGs as references. Prompt: redraw the three data-flow diagrams in Yourdon-DeMarco notation with exactly the processes, stores, external entities, flows, and labels of the DOT sources, in the requested language, laid out left to right with no crossing labels, readable at letter-page size; do not add, remove, or rename any element; mark D-24, D-25, D-26, P-01, and P-21 in the labels as the sources do; deliver one image per level and a list of any source inconsistency found.
+Input: only the Spanish brief `espanol/docs/briefs/context-dfd.md` (this file's mirror). Prompt: create one Spanish canvas with four artboards, `dfd-context-es`, `dfd-level-0-es`, `dfd-level-1-p3-scheduling-es`, and `dfd-level-2-p3-2-reservation-es`, drawing each diagram from its tables in the brief in Gane and Sarson notation with the symbols, sizes, and legibility rules above; draw every process, entity, store, and flow exactly as listed, with the exact Spanish labels; state the parent process in the title of levels 1 and 2; add nothing, remove nothing, rename nothing; record any inconsistency found in the sources as a note on the canvas.
 
 ## Acceptance checklist
 
-- [x] Three levels rendered in both languages from the current sources; every PNG opened and inspected for clipping and legibility (2026-10-18).
-- [x] Symbols follow the notation above and every flow is labeled.
-- [x] Every level-1 flow that touches 3.0 reappears at level 2 (balancing table).
-- [x] Every dictionary table maps to exactly one store.
-- [ ] Claude Design replacement produced, compared element by element with the DOT sources, and reviewed by the team.
-- [ ] Readable at 100% inside the Spanish submission PDF (checked when the PDF exists).
+- [ ] Four artboards exist with the exact names, created from the Spanish brief, entirely in Spanish.
+- [ ] Every process, entity, store, and flow of each table appears with its exact label; no extra element.
+- [ ] Gane and Sarson symbols as specified, including duplicate marks on every repeated store or entity.
+- [ ] Balancing holds against the three balancing tables in `../diagrams/context-dfd.md`.
+- [ ] Legibility rules met at 100 %; no clipped or overlapping labels; no arrow crosses a box.
+- [ ] Reviewed visually and semantically by the team (pending; an artifact is a review candidate until then).
+- [ ] Readable inside the Spanish submission PDF (checked when the PDF exists).
 
 ## Result
 
-2026-10-18: PNG references rendered with Graphviz `dot` through `scripts/export_diagrams.py` in `exports/en/diagrams/` and `exports/es/diagrams/`; inspected by the author; team review pending. SVG drafts removed. Claude Design was not used; the redesign is pending.
+2026-10-18, superseded: Graphviz PNG references were rendered by the retired `scripts/export_diagrams.py` and deleted the same day when the repository stopped rendering diagrams (the tracked ones are recoverable from Git history). A first Design canvas, https://claude.ai/artifact/FsbRe28N5F9Cf342FwZsap, held a Spanish context diagram drawn from the former DOT source rather than from the Spanish brief; it is not the M1 candidate.
+
+2026-10-18, current review candidate: Claude Design artifact "Diagramas de flujo de datos (Gane y Sarson)", https://claude.ai/artifact/AmpFXj7CsyhaYv2js4MpUA, created from the Claude Code session with the Artifact tool's Design type and only the Spanish brief as input. Language: Spanish; the academic deliverable is intentionally produced in Spanish and no English artifact exists. Artboards: `dfd-context-es` (2128 × 1380 px), `dfd-level-0-es` (3728 × 3360 px; each process drawn as a band with marked copies of its entities and stores), `dfd-level-1-p3-scheduling-es` (1848 × 3960 px), `dfd-level-2-p3-2-reservation-es` (2408 × 2840 px), and an index board. It includes the D-31 e-mail delivery service and its flows. A text comparison of the artboards against the Spanish brief found every flow label exactly once (18, 87, 41, and 22 flows) with one arrow per flow; that checks content, not appearance. In this session "Claude Design" is the Design artifact type, laid out by Claude from the brief rather than by a separate designer. Status: not accepted; visual and semantic review by the team pending (notation, balancing, legibility, print size of level 0 and level 1); no export imported into the repository. The artifact is private until it is shared from its Share menu.
+
+2026-10-18, update of the same artifact (version id 1792388176-8288): the doctor's flows 3 and 4 on `dfd-context-es` and 49, 52, 54, and 56 on `dfd-level-0-es` were relabeled from the Spanish brief for D-30 (consultation in progress with autosave, prescription entries, explicit closure, delivery retry, save and delivery states); no element, arrow, or other label changed. The text comparison against the Spanish brief again found every flow label exactly once (18, 87, 41, and 22). The new labels were not visually inspected. Status unchanged: not accepted; team review pending; no export imported.
+
+2026-10-19, verification without changes (live 1792388176-8288): no decision recorded since the last update changes this diagram's content, so no artboard was edited. Checked: the live files equal the published sources; the canonical flow tables of `../diagrams/context-dfd.md` equal this brief's (168 rows); every flow label appears once with one arrow on each board (18, 87, 41, 22); no cashier flow touches consultation payments or refunds; reception's cashier-account flows reach only 1.0 and D1; the e-mail delivery service and the D-30 doctor flows are present. Legibility, checked geometrically from the board sources because the browser extension was not connected: no text overlaps another label or box, no label line is likely to overflow its box, and the smallest font is 13 px. Known limitation: the boards are 2128 × 1380 px (context) up to 3728 × 3360 px (level 0); placed on a single portrait page, their text would shrink to roughly 2–4 pt, so the report needs a landscape or multi-page layout or exported detail crops. Not visually inspected. Status: updated, pending the project owner's visual review; not accepted; no export imported.

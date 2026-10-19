@@ -13,7 +13,7 @@ Payment scope (D-04, clarified 2026-10-16): consultations are prepaid online thr
 3. [Functional and non-functional requirements](docs/02-requirements.md).
 4. [Business rules](docs/03-business-rules.md).
 5. [View map and design agreements](docs/04-view-design.md); its design assignment is the [role navigation map brief](docs/briefs/role-navigation-map.md), one of the briefs in `docs/briefs/`.
-6. [Data model and data dictionary](docs/07-data-model.md), [context and data-flow diagrams](docs/diagrams/context-dfd.md), and [roadmap, rubric coverage, and instructor questions](docs/09-roadmap.md). Generated workbooks and diagram renderings live in `exports/`.
+6. [Data model and data dictionary](docs/07-data-model.md), [context diagram and data-flow diagrams](docs/diagrams/context-dfd.md), and [roadmap, rubric coverage, and instructor questions](docs/09-roadmap.md). Generated dictionary workbooks live in `exports/`; diagrams are Claude Design artifacts listed in their briefs.
 7. [Practical guide to specification-driven development](docs/05-spec-driven-development.md) and [first feature example](specs/001-schedule-appointment.md).
 8. [Repository structure](docs/10-repository-structure.md): what belongs in each folder and how files are named.
 
@@ -30,7 +30,7 @@ Work on small features. For each one: **need → specification → mockup → re
 | Context and scope | Recorded agreements, owners, and questions | Foundation created; review pending |
 | Basic documentation | Problem statement, RF, RNF, and business rules | Drafts created |
 | Interface exploration | General map of five roles and mockups | Brief prepared; mockups pending |
-| First academic submission | Context diagrams 0/1/2, entity-relationship diagram, and data dictionary, along with the basic documentation | In progress (2026-10-17): drafts written, diagrams and workbooks generated in `exports/`, proposals labeled; Spanish PDF and submission package pending |
+| First academic submission | Context diagram plus data-flow diagrams levels 0, 1, and 2 (D-29), entity-relationship diagram, and data dictionary, along with the basic documentation | In progress (2026-10-17): drafts written, workbooks generated in `exports/`, Spanish DFD and ER artifacts created in Claude Design as review candidates (links in the Spanish briefs), proposals labeled; Spanish PDF and submission package pending |
 | Functional and data design | Use cases, sequences, and normalized relational model | Pending |
 | Technical design | Architecture, authentication, VPN, contracts, and SQL scripts | Pending; stack not selected |
 | Implementation by workflow | Login and scheduling with validations first | Pending |
@@ -51,7 +51,7 @@ The academic deliverables were taken from the original rubrics; preparing mockup
 - `specs/template.md`: lightweight format for specifying a feature when work on it begins.
 - `specs/001-schedule-appointment.md`: draft example for learning the cycle before implementation.
 - `plans/`: dated project plans. Proposals recorded there are not decisions until they appear in `docs/00-context.md`.
-- `scripts/`: tracked tooling: `trace_check.py` (identifiers, links, and Spanish mirrors), `new_spec.sh` (new spec skeletons in both languages), `data_dictionary_xlsx.py` (Excel dictionary), `er_panels.py` (ER panels from the dictionary), and `export_diagrams.py` (PNG renderings, temporary until the Claude Design redesign, and manifests). `exports/` contains only generated files.
+- `scripts/`: tracked tooling: `trace_check.py` (identifiers, links, and Spanish mirrors), `new_spec.sh` (new spec skeletons in both languages), `data_dictionary_xlsx.py` (Excel dictionary), `er_relationships.py` (ER relationship tables from the dictionary, text only), and `exports_manifest.py` (manifests of the generated files). `exports/` contains only the generated dictionary workbooks and manifests; diagrams are commissioned through Claude Design and are never rendered by the repository.
 
 An assignment to an agent must include: objective, relevant RF/RN, files to modify, scope, relevant open questions, and how to verify the result. Both agents can implement or review; the team assigns responsibilities per task.
 
@@ -74,8 +74,8 @@ First-assessment deliverables (coverage, evidence, and open questions in [docs/0
 - [Problem statement](docs/01-problem-statement.md)
 - [Functional and non-functional requirements](docs/02-requirements.md)
 - [Business rules](docs/03-business-rules.md), including the proposed permissions matrix and status transitions
-- [Context diagrams, levels 0, 1, and 2](docs/diagrams/context-dfd.md), rendered in `exports/es/diagrams/`
-- [Entity–relationship model](docs/07-data-model.md), rendered in `exports/es/diagrams/`
+- [Context diagram and data-flow diagrams, levels 0, 1, and 2](docs/diagrams/context-dfd.md) (four separate diagrams in Gane and Sarson notation, D-29): textual definition; the Spanish Claude Design artifacts are listed in [the brief](espanol/docs/briefs/context-dfd.md)
+- [Entity–relationship model](docs/07-data-model.md): relationship tables and dictionary; the Spanish Claude Design artifact is listed in [the brief](espanol/docs/briefs/er-logical-model.md)
 - Data dictionary: `exports/es/data-dictionary.xlsx`, generated from the same document
 
 ## References

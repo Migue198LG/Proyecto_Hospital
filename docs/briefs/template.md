@@ -1,6 +1,6 @@
 # Brief: asset name
 
-Status: draft, YYYY-MM-DD. Producer: repository script / Claude Design / other (state which). Result: pending.
+Status: draft, YYYY-MM-DD. Producer: Claude Design (the repository never renders visuals). Result: pending.
 
 ## Purpose
 
@@ -12,11 +12,11 @@ Elements that must appear, the fictional data shown, identifiers to preserve (UI
 
 ## Style and notation
 
-Notation (Yourdon-DeMarco, crow's foot, low-fidelity wireframe), language of labels, visual direction, and legend requirements.
+Notation (Gane and Sarson for DFDs, crow's foot, low-fidelity wireframe), language of labels, visual direction, and legend requirements.
 
 ## Format
 
-File types, sizes, and orientation; where the source lives; where the output is stored (`exports/<lang>/diagrams/<slug>` for generated diagrams, `design/<slug>/` for design exports); how it is regenerated.
+File types, sizes, and orientation; where the source lives; artifact names; where an accepted export is stored (`design/<slug>/`, only when imported).
 
 ## Constraints
 
@@ -24,7 +24,7 @@ Confirmed decisions versus proposals the asset must label; permissions that must
 
 ## Instructions for Claude Design
 
-Files to attach and the prompt to paste or send. When the producer is a repository script, write "Not applicable" and say what a designer would receive if a redraw were ever requested.
+Files to attach and the prompt to paste or send, including the language of the artifact and the instruction not to add, remove, rename, or reinterpret project elements.
 
 ```text
 Prompt.

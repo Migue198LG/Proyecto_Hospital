@@ -1,304 +1,395 @@
-# Diagramas de contexto y de flujo de datos (niveles 0, 1 y 2)
+# Diagrama de contexto y diagramas de flujo de datos (contexto, niveles 0, 1 y 2)
 
-Estado: borrador v0.4, 2026-10-18 (reservas de servicios, proceso de realización 8.0, almacén D12 y quien realiza el servicio agregados según D-26; flujo de eventos de cuenta según D-27). Fuentes de los diagramas de contexto de la primera evaluación (S2). Los diagramas usan la notación Yourdon-DeMarco: los procesos son círculos, las entidades externas son rectángulos, los almacenes de datos son dos líneas paralelas y todo flujo es una flecha etiquetada. Las fuentes son bloques Graphviz DOT; `../../scripts/export_diagrams.py` los renderiza en `exports/<lang>/diagrams/`. El sistema descrito es el caso ficticio de `../01-problem-statement.md`; los flujos marcados (D-24) siguen las correcciones de revisión adoptadas, los flujos marcados (propuesto) dependen de pendientes abiertos y nada de esto está implementado.
+Estado: borrador v0.8, 2026-10-18; las fuentes Graphviz se sustituyeron ese mismo día por estas tablas, con elementos y etiquetas idénticos. Reestructurado según D-29 en cuatro diagramas separados en notación Gane y Sarson; flujos de recepción sobre cuentas de cajero agregados según D-28 entrega por correo de la receta definitiva agregada según D-31 y flujos del doctor reetiquetados según D-30 para la consulta en progreso con autoguardado, el cierre explícito y el reintento de envío (versiones anteriores agregaron reservas de servicios, el proceso de realización 8.0, el almacén D12 y quien realiza el servicio según D-26, y el flujo de eventos de cuenta según D-27). Definición textual canónica del entregable de flujo de datos de la primera evaluación (S2): cada proceso, entidad externa, almacén de datos y flujo etiquetado de los cuatro diagramas, en tablas. Las imágenes se encargan a Claude Design a partir del brief en español [`../briefs/context-dfd.md`](../briefs/context-dfd.md) y el repositorio no las genera; el resultado se registra en el brief. El sistema descrito es el caso ficticio de `../01-problem-statement.md`; los flujos marcados (D-24) siguen las correcciones de revisión adoptadas, los marcados (propuesto) o con una referencia P-* o PRN-* dependen de preguntas abiertas o propuestas, y nada aquí está implementado.
 
 ## Convenciones
 
-| Símbolo | Significado | Numeración |
+Los cuatro diagramas usan la notación Gane y Sarson (D-29).
+
+| Símbolo | Significado | Identificación |
 | --- | --- | --- |
-| Círculo | Proceso que transforma datos | `0` para todo el sistema, `1.0`–`8.0` en el nivel 1, `3.1`–`3.7` en el nivel 2 |
-| Rectángulo | Entidad externa (persona o sistema fuera del límite) | Solo nombre |
-| Dos líneas paralelas | Almacén de datos | `D1`–`D12`, relacionados con tablas más abajo |
-| Flecha etiquetada | Flujo de datos; la etiqueta nombra los datos, no la acción | — |
+| Rectángulo redondeado dividido en dos compartimentos | Proceso que transforma datos: el compartimento superior lleva el número del proceso y el inferior su nombre | `0` para todo el sistema en el diagrama de contexto; `1.0`–`8.0` en el nivel 0; `3.1`–`3.7` en el nivel 1; `3.2.1`–`3.2.6` en el nivel 2 |
+| Rectángulo | Entidad externa (persona o sistema fuera del límite) | Solo el nombre |
+| Rectángulo abierto con compartimento de identificador | Almacén de datos, cerrado a la izquierda y abierto a la derecha | `D1`–`D12`, relacionados con tablas más abajo |
+| Rectángulo abierto con una línea vertical adicional a la izquierda | El mismo almacén dibujado más de una vez en un diagrama para evitar cruces de flujos; cada copia es el mismo almacén | Mismo identificador del almacén |
+| Flecha dirigida con etiqueta | Flujo de datos; la etiqueta nombra los datos, no la acción | — |
+| Rectángulo redondeado punteado (solo nivel 2) | Proceso hermano del diagrama de nivel 1, mostrado solo como origen o destino de un flujo que cruza el límite del proceso descompuesto; no forma parte de la descomposición | Número del proceso hermano |
 
-El servicio de pago en línea es una entidad externa según D-04; si la demostración académica usa un proveedor real o un simulador explícitamente etiquetado está abierto en P-01 (IQ-03). El cliente ocasional compra a través del cajero y aparece como entidad externa porque la fuente permite ventas a personas sin registro de paciente (RN-16). Si el diagrama de contexto cuenta como nivel 0 se confirma con la profesora (IQ-01). Quien realiza el servicio es una entidad externa por los datos que aporta (servicio realizado, resultado); no es un sexto rol de la aplicación y quién es sigue abierto (P-21).
+El servicio de pago en línea es una entidad externa según D-04; si la demostración académica usa un proveedor real o un simulador rotulado explícitamente sigue pendiente en P-01 (IQ-03). El servicio de entrega de correo es una entidad externa según D-31; el proceso 5.0 le envía solo la dirección destinataria, el PDF de la receta definitiva y la clave de idempotencia, y recibe el resultado de entrega y el identificador del mensaje; la selección del proveedor sigue en P-25. Según D-30 el doctor envía la consulta en progreso y sus entradas para la receta, que 5.0 autoguarda en D8 como revisión guardada; solo el cierre explícito de la consulta escribe la receta definitiva, las órdenes, el estado Atendida y el historial, y el registro de entrega pendiente se lee de D8 para el envío y el reintento del doctor (RN-45/RN-46). El cliente sin registro compra a través de caja y aparece como entidad externa porque la fuente permite ventas a personas sin registro de paciente (RN-16). Quien realiza el servicio es una entidad externa por los datos que aporta (servicio realizado, resultado); no es un sexto rol de la aplicación y quién es sigue pendiente (P-21). Los pagos y reembolsos de consultas en línea (procesos 3.0 y 4.0, almacenes D6 y D7) nunca se conectan con el cajero, cuyo único proceso es 6.0 para ventas de medicamentos y servicios adicionales (D-04). Los flujos de recepción sobre cuentas de cajero (D-28) llegan solo al proceso 1.0 y al almacén D1, y sus eventos van a D11.
 
-## Nivel 0: diagrama de contexto
+## Conjunto de diagramas y procesos padre
 
-```dot
-// export: dfd-level-0 xd
-digraph dfd_level_0 {
-  graph [rankdir=LR, fontname="Helvetica", nodesep=0.7, ranksep=1.6, pad=0.4, splines=true];
-  node  [fontname="Helvetica", fontsize=11];
-  edge  [fontname="Helvetica", fontsize=9, arrowsize=0.7];
+| Diagrama | Nombre del artefacto (español) | Descompone | Contenido |
+| --- | --- | --- | --- |
+| Diagrama de contexto | `dfd-context-es` | — | Todo el sistema de gestión hospitalaria como proceso 0 con sus nueve entidades externas y flujos principales |
+| DFD de nivel 0 | `dfd-level-0-es` | Proceso 0 del diagrama de contexto | Procesos principales 1.0–8.0 y almacenes D1–D12 |
+| DFD de nivel 1 | `dfd-level-1-p3-scheduling-es` | Proceso 3.0 del nivel 0, "Agendar citas y servicios, verificar prepago en línea" | Subprocesos 3.1–3.7 |
+| DFD de nivel 2 | `dfd-level-2-p3-2-reservation-es` | Proceso 3.2 del nivel 1, "Validar reglas y reservar horario" | Subprocesos 3.2.1–3.2.6 |
 
-  patient  [shape=box, label="Paciente"];
-  doctor   [shape=box, label="Doctor"];
-  customer [shape=box, label="Cliente ocasional"];
-  reception [shape=box, label="Recepcionista"];
-  cashier  [shape=box, label="Cajero"];
-  admin    [shape=box, label="Administrador"];
-  provider [shape=box, label="Servicio de pago en línea\n(proveedor o simulador etiquetado, P-01)"];
-  performer [shape=box, label="Quien realiza el servicio\n(empleado; rol abierto, P-21)"];
+Si este conjunto cumple la redacción de S2 "tres diagramas de contexto, niveles 0, 1 y 2" se confirma con el profesor (IQ-01); la lectura del equipo es D-29.
 
-  sys [shape=circle, fixedsize=true, width=2.6, label="0\nSistema de gestión\nhospitalaria"];
+## Diagrama de contexto
 
-  patient -> sys [label="datos de registro, solicitud de cita,\nselección de servicios, reserva de solo servicios,\ncancelación, consulta de estado de pago"];
-  sys -> patient [label="comprobante y línea de captura,\nestado de cita, pago y reembolso,\norden de pago pendiente (D-25),\nestado de servicios (D-26)"];
-  doctor -> sys [label="registro de consulta, receta,\ncorrección clínica, solicitud de cancelación"];
-  sys -> doctor [label="agenda propia, datos clínicos del paciente\ndentro de la ventana de acceso"];
-  customer -> sys [label="artículos solicitados y pago\n(a través del cajero)"];
-  sys -> customer [label="ticket de venta"];
-  performer -> sys [label="servicio realizado, inicio y\ntérmino, resultado, evidencia"];
-  sys -> performer [label="servicios pagados o programados\npor realizar"];
+Todo el sistema de gestión hospitalaria es un proceso (0); solo aparecen las entidades externas y los flujos principales entre ellas y el sistema. En este nivel no se dibujan almacenes.
 
-  reception -> sys [label="altas de pacientes, doctores y recepcionistas,\ncitas y cancelaciones en nombre de, aprobaciones,\nresolución de resultados, cambios de jornada"];
-  sys -> reception [label="agenda general, lista de seguimiento,\nentradas de bitácora"];
-  cashier -> sys [label="líneas de venta y pago cobrado,\nincidencia de venta"];
-  sys -> cashier [label="órdenes de pago pendientes (solo datos de venta),\nprecios, existencias, ticket de venta"];
-  admin -> sys [label="catálogos, cuentas y roles,\nentradas de existencias, revisión de incidencias"];
-  sys -> admin [label="entradas de bitácora,\nincidencias de venta"];
-  provider -> sys [label="notificación de pago (referencia, monto,\nhora de pago del proveedor, id de transacción),\nresultado del reembolso"];
-  sys -> provider [label="línea de captura emitida,\nsolicitud de reembolso"];
-}
-```
+**Procesos**
 
-## Nivel 1: procesos principales y almacenes de datos
-
-```dot
-// export: dfd-level-1 xd
-digraph dfd_level_1 {
-  graph [rankdir=LR, fontname="Helvetica", nodesep=0.5, ranksep=2.6, pad=0.4, splines=true];
-  node  [fontname="Helvetica", fontsize=10];
-  edge  [fontname="Helvetica", fontsize=8, arrowsize=0.6];
-
-  // Entidades externas xd
-  node [shape=box];
-  patient [label="Paciente"]; doctor [label="Doctor"]; reception [label="Recepcionista"];
-  cashier [label="Cajero"]; customer [label="Cliente ocasional"]; admin [label="Administrador"];
-  provider [label="Servicio de pago en línea"]; performer [label="Quien realiza el servicio\n(rol abierto, P-21)"];
-  { rank=min; patient; doctor; reception; cashier; customer; admin; provider; performer; }
-
-  // Procesos xd
-  node [shape=circle, fixedsize=true, width=1.45];
-  p1 [label="1.0\nGestionar acceso\ny cuentas"];
-  p2 [label="2.0\nMantener catálogos\ny jornadas"];
-  p3 [label="3.0\nAgendar citas y\nservicios, verificar\nprepago en línea"];
-  p4 [label="4.0\nGestionar cancelaciones,\nresultados y\nreembolsos en línea"];
-  p5 [label="5.0\nAtender consultas\ny emitir\nrecetas"];
-  p6 [label="6.0\nVender medicamentos\ny servicios\n(caja)"];
-  p7 [label="7.0\nRegistrar y consultar\nbitácoras"];
-  p8 [label="8.0\nRealizar servicios\ny registrar\nhistorial"];
-
-  // Almacenes de datos xd
-  node [shape=plaintext, fixedsize=false];
-  d1  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D1</B> cuentas y empleados</TD></TR></TABLE>>];
-  d2  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D2</B> pacientes</TD></TR></TABLE>>];
-  d3  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D3</B> catálogos</TD></TR></TABLE>>];
-  d4  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D4</B> jornadas</TD></TR></TABLE>>];
-  d5  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D5</B> citas</TD></TR></TABLE>>];
-  d6  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D6</B> líneas de captura y eventos del proveedor</TD></TR></TABLE>>];
-  d7  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D7</B> solicitudes de reembolso</TD></TR></TABLE>>];
-  d8  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D8</B> registros clínicos</TD></TR></TABLE>>];
-  d9  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D9</B> medicamentos y movimientos de existencias</TD></TR></TABLE>>];
-  d10 [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D10</B> ventas</TD></TR></TABLE>>];
-  d11 [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D11</B> bitácoras</TD></TR></TABLE>>];
-  d12 [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D12</B> solicitudes de servicios e historial de realización</TD></TR></TABLE>>];
-  { rank=max; d1; d2; d3; d4; d5; d6; d7; d8; d9; d10; d11; d12; }
-
-  // 1.0 acceso y cuentas xd
-  patient -> p1 [label="datos de registro, credenciales"];
-  reception -> p1 [label="altas de pacientes, doctores\ny recepcionistas"];
-  admin -> p1 [label="cuentas, roles,\ndesactivaciones"];
-  p1 -> d1 [label="datos de cuenta y empleado"];
-  d1 -> p1 [label="identificador de inicio de sesión, hash\nde credencial, rol y estado de la cuenta"];
-  p1 -> d11 [label="eventos de cuenta:\nemisión del identificador, estado, inicios de sesión (D-27)"];
-  p1 -> d2 [label="paciente registrado"];
-  p1 -> patient [label="acceso por rol"];
-
-  // 2.0 catálogos y jornadas xd
-  admin -> p2 [label="actualizaciones de catálogo, banderas\ny relaciones de servicios, entradas de existencias"];
-  reception -> p2 [label="bloques de jornada,\nindisponibilidad"];
-  p2 -> d3 [label="especialidades, consultorios,\nservicios, precios"];
-  p2 -> d4 [label="bloques de jornada"];
-  d5 -> p2 [label="citas futuras\n(validación de cambios)"];
-  p2 -> d9 [label="movimientos de existencias"];
-
-  // 3.0 agendamiento y prepago en línea xd
-  patient -> p3 [label="solicitud de cita,\nselección de servicios,\nreserva de solo servicios"];
-  reception -> p3 [label="cita en nombre de"];
-  d2 -> p3 [label="paciente, citas pendientes"];
-  d3 -> p3 [label="especialidades, costos, consultorios,\nservicios reservables en línea"];
-  d4 -> p3 [label="jornadas"];
-  d5 -> p3 [label="espacios ocupados"];
-  p3 -> d5 [label="reserva, plazo de pago,\nestado 1/2/3"];
-  p3 -> d6 [label="línea de captura,\neventos del proveedor"];
-  d6 -> p3 [label="pago conciliado"];
-  p3 -> d7 [label="pago verificado no aplicado\npara reembolso (D-24)"];
-  p3 -> provider [label="línea de captura emitida"];
-  provider -> p3 [label="notificación de pago"];
-  p3 -> patient [label="comprobante,\nlínea de captura, estado de pago,\nestado de la reserva de servicios"];
-  p3 -> d12 [label="solicitudes de servicio de reservas,\nmarca de prepagado al verificar (D-26)"];
-  p3 -> d11 [label="eventos de estado de cita"];
-
-  // 4.0 cancelaciones, resultados, reembolsos xd
-  patient -> p4 [label="cancelación"];
-  doctor -> p4 [label="solicitud de cancelación"];
-  reception -> p4 [label="aprobación, cancelación en nombre de,\nresolución de resultado"];
-  d5 -> p4 [label="cita, inicio congelado,\npago"];
-  p4 -> d5 [label="estado 4/5/7,\ndatos de cancelación"];
-  p4 -> d7 [label="derecho a reembolso"];
-  d7 -> p4 [label="estado del reembolso"];
-  p4 -> provider [label="solicitud de reembolso"];
-  provider -> p4 [label="resultado del reembolso"];
-  p4 -> patient [label="estado de cancelación\ny reembolso"];
-  p4 -> reception [label="lista de seguimiento (D-24)"];
-  p4 -> d11 [label="eventos de estado de cita"];
-
-  // 5.0 consultas y recetas xd
-  doctor -> p5 [label="registro de consulta, receta,\nsolicitud de servicio, servicio realizado,\ncorrección clínica"];
-  d5 -> p5 [label="cita pagada,\nventana de acceso"];
-  d2 -> p5 [label="datos del paciente"];
-  d8 -> p5 [label="historial médico"];
-  p5 -> d8 [label="consulta, receta,\norden de servicios, versiones clínicas"];
-  p5 -> d5 [label="estado 6 atendida"];
-  p5 -> doctor [label="agenda, datos clínicos\ndentro de la ventana"];
-  p5 -> d11 [label="eventos de historial de consulta"];
-  d3 -> p5 [label="catálogo de servicios\n(general y de especialidad)"];
-  p5 -> d10 [label="orden de pago pendiente en el hospital\n(D-25, D-26)"];
-  p5 -> d12 [label="solicitudes de servicio,\nservicios realizados"];
-  p5 -> patient [label="orden de pago pendiente\n(folio, artículos, total)"];
-  d10 -> p6 [label="orden de pago pendiente\n(solo datos de venta)"];
-  d12 -> p6 [label="líneas de servicio obligatorias,\nmarcas de prepagado, bandera de receta"];
-  p6 -> d12 [label="vínculo del pago en caja,\nsolicitud de servicio de cliente ocasional"];
-
-  // 6.0 ventas xd
-  customer -> p6 [label="artículos y pago\n(a través del cajero)"];
-  cashier -> p6 [label="líneas de venta, pago cobrado,\nreporte de incidencia"];
-  d3 -> p6 [label="servicios y precios"];
-  d9 -> p6 [label="precio y existencias\ndel medicamento"];
-  p6 -> d9 [label="descuento de existencias"];
-  d2 -> p6 [label="nombre del paciente registrado"];
-  p6 -> d10 [label="venta, ticket, incidencia"];
-  p6 -> cashier [label="ticket, precios, existencias"];
-  p6 -> customer [label="ticket de venta"];
-  p6 -> admin [label="incidencias de venta\npara revisión (D-24)"];
-
-  // 7.0 bitácoras xd
-  reception -> p7 [label="consulta de bitácora"];
-  admin -> p7 [label="consulta de bitácora"];
-  d11 -> p7 [label="entradas de bitácora"];
-  p7 -> reception [label="entradas de bitácora\n(solo metadatos)"];
-  p7 -> admin [label="entradas de bitácora"];
-
-  // 8.0 realización de servicios xd
-  performer -> p8 [label="servicio realizado, inicio y\ntérmino, resultado, evidencia"];
-  d12 -> p8 [label="servicios pagados, listos\no programados"];
-  p8 -> d12 [label="estado de realización, correcciones,\nhistorial de solo inserción"];
-  p8 -> performer [label="servicios por realizar"];
-  p8 -> patient [label="estado de servicios"];
-  p8 -> admin [label="incidencias de impago tras realización,\nrevisiones de servicios personalizados"];
-}
-```
-
-## Nivel 2: descomposición de 3.0 (agendamiento, selección de servicios y prepago en línea)
-
-```dot
-// export: dfd-level-2-scheduling xd
-digraph dfd_level_2_scheduling {
-  graph [rankdir=LR, fontname="Helvetica", nodesep=0.55, ranksep=2.2, pad=0.4, splines=true];
-  node  [fontname="Helvetica", fontsize=10];
-  edge  [fontname="Helvetica", fontsize=8, arrowsize=0.6];
-
-  node [shape=box];
-  patient [label="Paciente"]; reception [label="Recepcionista"]; provider [label="Servicio de pago en línea"];
-  { rank=min; patient; reception; provider; }
-
-  node [shape=circle, fixedsize=true, width=1.45];
-  p31 [label="3.1\nElegir especialidad,\ndoctor, fecha, horario\ny servicios"];
-  p32 [label="3.2\nValidar reglas\ny reservar espacio"];
-  p33 [label="3.3\nEmitir comprobante\ny línea de\ncaptura"];
-  p34 [label="3.4\nRecibir y verificar\nnotificación del\nproveedor"];
-  p35 [label="3.5\nVencer citas\nno pagadas\n(por tiempo)"];
-  p36 [label="3.6\nApartar eventos\ntardíos o sin\ncorrespondencia"];
-  p37 [label="3.7\nReservar solo\nservicios (sin\nconsulta)"];
-
-  node [shape=plaintext, fixedsize=false];
-  d2  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D2</B> pacientes</TD></TR></TABLE>>];
-  d3  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D3</B> catálogos</TD></TR></TABLE>>];
-  d4  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D4</B> jornadas</TD></TR></TABLE>>];
-  d5  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D5</B> citas</TD></TR></TABLE>>];
-  d6  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D6</B> líneas de captura y eventos del proveedor</TD></TR></TABLE>>];
-  d7  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D7</B> solicitudes de reembolso</TD></TR></TABLE>>];
-  d11 [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D11</B> bitácoras</TD></TR></TABLE>>];
-  d12 [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="TB"><B>D12</B> solicitudes de servicios e historial de realización</TD></TR></TABLE>>];
-  { rank=max; d2; d3; d4; d5; d6; d7; d11; d12; }
-
-  // 3.1 selección xd
-  patient -> p31 [label="solicitud de cita\n(especialidad, doctor, fecha, horario,\nservicios opcionales)"];
-  reception -> p31 [label="cita en nombre de"];
-  d3 -> p31 [label="especialidades, costos, consultorios,\nservicios reservables en línea"];
-  d4 -> p31 [label="jornadas,\nindisponibilidad"];
-  d5 -> p31 [label="espacios ocupados"];
-  p31 -> patient [label="fechas y horarios disponibles"];
-  p31 -> p32 [label="horario elegido"];
-
-  // 3.2 validación y reserva xd
-  d2 -> p32 [label="paciente, citas pendientes"];
-  d5 -> p32 [label="reservas actuales\n(verificación atómica)"];
-  p32 -> d5 [label="reserva: estado 1, datos congelados,\nplazo de pago = created_at + 8 h"];
-  p32 -> d12 [label="solicitudes de servicio agregadas a la reserva\n(precios congelados, D-26)"];
-  p32 -> d11 [label="evento de estado: creada"];
-  p32 -> patient [label="motivos de rechazo"];
-  p32 -> p33 [label="cita reservada"];
-
-  // 3.3 comprobante y línea de captura xd
-  p33 -> d6 [label="línea de captura emitida\n(costo más servicios, o solo servicios)"];
-  p33 -> patient [label="comprobante\ny línea de captura"];
-  p33 -> provider [label="línea de captura emitida (P-01)"];
-
-  // 3.4 notificación del proveedor xd
-  provider -> p34 [label="notificación de pago"];
-  p34 -> d6 [label="evento del proveedor: clave de deduplicación,\nhora de pago del proveedor,\nhora de verificación, resultado de conciliación"];
-  d6 -> p34 [label="línea de captura, eventos previos"];
-  d5 -> p34 [label="reserva y plazo"];
-  p34 -> d5 [label="estado 2 al verificar\nen el plazo o antes (D-24)"];
-  p34 -> d12 [label="servicios marcados como prepagados,\nreserva pagada (D-26)"];
-  p34 -> d11 [label="evento de estado: pagada"];
-  p34 -> patient [label="estado de pago"];
-  p34 -> p36 [label="evento tardío, duplicado\no sin correspondencia"];
-
-  // 3.5 vencimiento xd
-  d5 -> p35 [label="estado 1 con plazo vencido"];
-  p35 -> d5 [label="estado 3, espacio liberado\n(now > deadline, D-24)"];
-  p35 -> d11 [label="evento de estado: vencida"];
-
-  // 3.6 seguimiento xd
-  p36 -> d6 [label="resultado de conciliación, quién resolvió,\nhora de resolución, resultado (D-24)"];
-  p36 -> d7 [label="pago verificado no aplicado\npara reembolso en línea"];
-
-  // 3.7 reserva de solo servicios xd
-  patient -> p37 [label="reserva de solo servicios\n(servicios, fecha y hora)"];
-  d3 -> p37 [label="servicios reservables en línea,\nbandera de programación"];
-  p37 -> d12 [label="reserva de servicios y\nsolicitudes de servicio (P-22)"];
-  p37 -> patient [label="folio de la reserva"];
-  p37 -> p33 [label="reserva de servicios por cobrar"];
-}
-```
-
-## Balanceo entre niveles
-
-Todo flujo que toca el proceso 3.0 en el nivel 1 aparece en el nivel 2 con la misma etiqueta o dividido en partes con nombre; el nivel 2 no introduce ninguna entidad externa nueva. Los flujos internos entre procesos 3.x no aparecen en el nivel 1.
-
-| Flujo del nivel 1 en 3.0 | Flujos del nivel 2 |
+| Número | Nombre |
 | --- | --- |
-| Paciente → solicitud de cita, selección de servicios, reserva de solo servicios | Paciente → 3.1 solicitud de cita con servicios opcionales; 3.1 → 3.2 horario elegido; Paciente → 3.7 reserva de solo servicios |
-| Recepcionista → cita en nombre de | Recepcionista → 3.1 cita en nombre de |
-| D2 → paciente, citas pendientes | D2 → 3.2 |
-| D3 → especialidades, costos, consultorios, servicios reservables en línea | D3 → 3.1; D3 → 3.7 |
-| D4 → jornadas | D4 → 3.1 |
-| D5 → espacios ocupados | D5 → 3.1 espacios ocupados; D5 → 3.2 reservas actuales; D5 → 3.4 reserva y plazo; D5 → 3.5 estado 1 con plazo vencido |
-| 3.0 → D5 reserva, plazo de pago, estado 1/2/3 | 3.2 → D5 estado 1; 3.4 → D5 estado 2; 3.5 → D5 estado 3 |
-| 3.0 → D6 línea de captura, eventos del proveedor | 3.3 → D6 línea de captura (costo más servicios, o solo servicios); 3.4 → D6 evento del proveedor; 3.6 → D6 resultado de conciliación y resolución |
-| 3.0 → D12 solicitudes de servicio de reservas, marca de prepagado | 3.2 → D12 servicios agregados a la reserva; 3.7 → D12 reserva de servicios y solicitudes; 3.4 → D12 marca de prepagado |
-| D6 → pago conciliado | D6 → 3.4 línea de captura, eventos previos |
-| 3.0 → D7 pago verificado no aplicado para reembolso | 3.6 → D7 |
-| 3.0 → Servicio de pago en línea: línea de captura emitida | 3.3 → proveedor |
-| Servicio de pago en línea → notificación de pago | proveedor → 3.4 |
-| 3.0 → Paciente: comprobante, línea de captura, estado de pago, estado de la reserva de servicios | 3.1 → fechas y horarios disponibles; 3.2 → motivos de rechazo; 3.3 → comprobante y línea de captura; 3.4 → estado de pago; 3.7 → folio de la reserva |
-| 3.0 → D11 eventos de estado de cita | 3.2, 3.4, 3.5 → D11 |
+| 0 | Sistema de gestión hospitalaria |
 
-El reembolso en sí (solicitud al proveedor, resultado, estado para el paciente) pertenece a 4.0 y no se repite en el nivel 2; 3.6 solo registra el derecho a reembolsar un pago no aplicado.
+**Entidades externas:** Paciente, Doctor, Cliente sin registro, Quien realiza el servicio (empleado; rol pendiente, P-21), Recepcionista, Cajero, Administrador, Servicio de pago en línea (proveedor o simulador rotulado, P-01), Servicio de entrega de correo (proveedor pendiente, P-25).
+
+**Almacenes de datos:** Ninguno en este nivel.
+
+**Flujos de datos**
+
+| # | Origen | Destino | Datos (etiqueta exacta) |
+| --- | --- | --- | --- |
+| 1 | Paciente | 0 | datos de registro y credenciales, solicitud de cita, selección de servicios, reserva solo de servicios, cancelación |
+| 2 | 0 | Paciente | acceso por rol, horarios disponibles, motivos de rechazo, comprobante de cita y línea de captura, estado de pago y de reserva, estado de cancelación y reembolso, orden de pago pendiente (D-25), estado del servicio (D-26) |
+| 3 | Doctor | 0 | credenciales, consulta en progreso (autoguardado), entradas para la receta, cierre de consulta, reintento de envío, solicitud de servicio, servicio realizado, corrección clínica, solicitud de cancelación |
+| 4 | 0 | Doctor | acceso por rol, agenda propia, datos clínicos dentro de la ventana de acceso, estado de guardado, receta definitiva y estado de envío |
+| 5 | Cliente sin registro | 0 | artículos solicitados y pago (a través de caja) |
+| 6 | 0 | Cliente sin registro | comprobante de venta |
+| 7 | Quien realiza el servicio (empleado; rol pendiente, P-21) | 0 | servicio realizado, inicio y fin, resultado, evidencia |
+| 8 | 0 | Quien realiza el servicio (empleado; rol pendiente, P-21) | servicios por realizar |
+| 9 | Recepcionista | 0 | credenciales; registros de pacientes, doctores, recepcionistas y cajeros; bajas de cajeros (D-28); bloques de horario; reservas y cancelaciones a nombre de otros; aprobaciones, resoluciones de desenlace, consultas de auditoría |
+| 10 | 0 | Recepcionista | acceso por rol, identificadores emitidos y estado de cuentas de cajero (D-28); agenda general, horarios disponibles, motivos de rechazo; cola de seguimiento (D-24); entradas de bitácora (solo metadatos) |
+| 11 | Cajero | 0 | credenciales, líneas de venta y pago cobrado, incidencia de venta |
+| 12 | 0 | Cajero | acceso por rol, órdenes de pago pendientes (solo datos de venta), precios, existencias, comprobante |
+| 13 | Administrador | 0 | credenciales, registros de personal, roles, bajas y reactivaciones, catálogos, indicadores de servicio, entradas de inventario, consultas de auditoría, revisión de incidencias |
+| 14 | 0 | Administrador | acceso por rol, identificadores emitidos, estados de cuenta, entradas de bitácora, incidencias de venta, incidencias de servicios no pagados y revisiones de servicio personalizado |
+| 15 | Servicio de pago en línea (proveedor o simulador rotulado, P-01) | 0 | notificación de pago (referencia, monto, hora de pago del proveedor, id de transacción), resultado del reembolso |
+| 16 | 0 | Servicio de pago en línea (proveedor o simulador rotulado, P-01) | línea de captura emitida, solicitud de reembolso |
+| 17 | 0 | Servicio de entrega de correo (proveedor pendiente, P-25) | dirección destinataria, PDF de receta definitiva, clave de idempotencia (D-31) |
+| 18 | Servicio de entrega de correo (proveedor pendiente, P-25) | 0 | resultado de entrega, identificador de mensaje del proveedor (D-31) |
+
+## DFD de nivel 0: procesos principales y almacenes de datos
+
+Descompone el proceso 0 del diagrama de contexto. Cada flujo externo del diagrama de contexto reaparece aquí dividido por proceso (primera tabla de balanceo más abajo). Los almacenes se dibujan junto a cada proceso que los usa; un almacén dibujado más de una vez lleva la marca de duplicado.
+
+**Procesos**
+
+| Número | Nombre |
+| --- | --- |
+| 1.0 | Gestionar acceso y cuentas |
+| 2.0 | Mantener catálogos y horarios |
+| 3.0 | Agendar citas y servicios, verificar prepago en línea |
+| 4.0 | Gestionar cancelaciones, desenlaces y reembolsos en línea |
+| 5.0 | Atender consultas y emitir recetas |
+| 6.0 | Vender medicamentos y servicios (caja) |
+| 7.0 | Registrar y consultar bitácoras de auditoría |
+| 8.0 | Realizar servicios y registrar historial |
+
+**Entidades externas:** Paciente, Doctor, Cajero, Recepcionista, Administrador, Servicio de pago en línea (proveedor o simulador rotulado, P-01), Servicio de entrega de correo (proveedor pendiente, P-25), Cliente sin registro, Quien realiza el servicio (empleado; rol pendiente, P-21).
+
+**Almacenes de datos**
+
+| Identificador | Nombre | Usado por |
+| --- | --- | --- |
+| D1 | Cuentas y empleados | 1.0 |
+| D2 | Pacientes | 1.0, 3.0, 5.0, 6.0 |
+| D3 | Catálogos | 2.0, 3.0, 5.0, 6.0 |
+| D4 | Jornadas | 2.0, 3.0 |
+| D5 | Citas | 2.0, 3.0, 4.0, 5.0 |
+| D6 | Líneas de captura y eventos del proveedor | 3.0 |
+| D7 | Solicitudes de reembolso | 3.0, 4.0 |
+| D8 | Registros clínicos | 5.0 |
+| D9 | Medicamentos y movimientos de existencias | 2.0, 6.0 |
+| D10 | Ventas y órdenes de pago | 5.0, 6.0 |
+| D11 | Bitácoras de auditoría | 1.0, 3.0, 4.0, 5.0, 7.0 |
+| D12 | Solicitudes de servicios e historial de realización | 3.0, 5.0, 6.0, 8.0 |
+
+**Flujos de datos**
+
+| # | Origen | Destino | Datos (etiqueta exacta) |
+| --- | --- | --- | --- |
+| 1 | Paciente | 1.0 | datos de registro, credenciales |
+| 2 | Doctor | 1.0 | credenciales |
+| 3 | Cajero | 1.0 | credenciales |
+| 4 | Recepcionista | 1.0 | credenciales; registros de pacientes, doctores, recepcionistas y cajeros; bajas de cajeros (D-28) |
+| 5 | Administrador | 1.0 | credenciales, registros de personal, roles, bajas y reactivaciones |
+| 6 | 1.0 | Paciente | acceso por rol |
+| 7 | 1.0 | Doctor | acceso por rol |
+| 8 | 1.0 | Cajero | acceso por rol |
+| 9 | 1.0 | Recepcionista | acceso por rol, identificadores emitidos, estado de cuentas de cajero (D-28) |
+| 10 | 1.0 | Administrador | acceso por rol, identificadores emitidos, estados de cuenta |
+| 11 | 1.0 | D1 Cuentas y empleados | datos de cuenta y empleado, identificador emitido, estado de cuenta |
+| 12 | D1 Cuentas y empleados | 1.0 | identificador de acceso, hash de credencial, rol y estado de cuenta |
+| 13 | 1.0 | D2 Pacientes | paciente registrado |
+| 14 | 1.0 | D11 Bitácoras de auditoría | eventos de cuenta: alta, emisión de identificador, baja, reactivación, accesos (D-27, D-28) |
+| 15 | Administrador | 2.0 | actualizaciones de catálogo, indicadores y asignaciones de servicios, entradas de inventario |
+| 16 | Recepcionista | 2.0 | bloques de horario, ausencias |
+| 17 | 2.0 | D3 Catálogos | especialidades, consultorios, servicios, precios |
+| 18 | 2.0 | D4 Jornadas | bloques de horario |
+| 19 | D5 Citas | 2.0 | citas futuras (validación de cambios) |
+| 20 | 2.0 | D9 Medicamentos y movimientos de existencias | movimientos de inventario |
+| 21 | Paciente | 3.0 | solicitud de cita, selección de servicios, reserva solo de servicios |
+| 22 | Recepcionista | 3.0 | reserva a nombre del paciente |
+| 23 | 3.0 | Recepcionista | agenda general, horarios disponibles, motivos de rechazo |
+| 24 | D2 Pacientes | 3.0 | registro del paciente |
+| 25 | D3 Catálogos | 3.0 | especialidades, costos, consultorios, políticas, precios de servicios e indicadores en línea |
+| 26 | D4 Jornadas | 3.0 | horarios laborales, ausencias |
+| 27 | D5 Citas | 3.0 | horarios ocupados, citas pendientes, plazos |
+| 28 | 3.0 | D5 Citas | reservación, plazo de pago, estado 1/2/3 |
+| 29 | 3.0 | D6 Líneas de captura y eventos del proveedor | línea de captura, eventos del proveedor, resultados de conciliación |
+| 30 | D6 Líneas de captura y eventos del proveedor | 3.0 | líneas de captura, eventos previos del proveedor |
+| 31 | 3.0 | D7 Solicitudes de reembolso | pago verificado no aplicado para reembolso (D-24) |
+| 32 | 3.0 | Servicio de pago en línea (proveedor o simulador rotulado, P-01) | línea de captura emitida |
+| 33 | Servicio de pago en línea (proveedor o simulador rotulado, P-01) | 3.0 | notificación de pago |
+| 34 | 3.0 | Paciente | horarios disponibles, motivos de rechazo, comprobante de cita y línea de captura, estado de pago, folio de reserva de servicios |
+| 35 | 3.0 | D12 Solicitudes de servicios e historial de realización | solicitudes de servicio de reservas, marca de prepagado (D-26) |
+| 36 | 3.0 | D11 Bitácoras de auditoría | eventos de estado de cita |
+| 37 | Paciente | 4.0 | cancelación |
+| 38 | Doctor | 4.0 | solicitud de cancelación |
+| 39 | Recepcionista | 4.0 | aprobación, cancelación a nombre de otro, resolución de desenlace |
+| 40 | D5 Citas | 4.0 | cita, inicio congelado, pago |
+| 41 | 4.0 | D5 Citas | estado 4/5/7, datos de cancelación |
+| 42 | 4.0 | D7 Solicitudes de reembolso | derecho a reembolso |
+| 43 | D7 Solicitudes de reembolso | 4.0 | estado del reembolso |
+| 44 | 4.0 | Servicio de pago en línea (proveedor o simulador rotulado, P-01) | solicitud de reembolso |
+| 45 | Servicio de pago en línea (proveedor o simulador rotulado, P-01) | 4.0 | resultado del reembolso |
+| 46 | 4.0 | Paciente | estado de cancelación y reembolso |
+| 47 | 4.0 | Recepcionista | cola de seguimiento (D-24) |
+| 48 | 4.0 | D11 Bitácoras de auditoría | eventos de estado de cita |
+| 49 | Doctor | 5.0 | consulta en progreso (autoguardado), entradas para la receta, cierre de consulta, reintento de envío, solicitud de servicio, servicio realizado, corrección clínica |
+| 50 | D5 Citas | 5.0 | cita pagada, ventana de acceso |
+| 51 | D2 Pacientes | 5.0 | datos del paciente |
+| 52 | D8 Registros clínicos | 5.0 | expediente clínico, última consulta guardada, envíos pendientes |
+| 53 | D3 Catálogos | 5.0 | catálogo de servicios (general y de especialidad) |
+| 54 | 5.0 | D8 Registros clínicos | revisión guardada de la consulta, receta definitiva, orden de servicio, registro de envío de receta, versiones clínicas |
+| 55 | 5.0 | D5 Citas | estado 6 atendida |
+| 56 | 5.0 | Doctor | agenda propia, datos clínicos dentro de la ventana de acceso, estado de guardado, receta definitiva y estado de envío |
+| 57 | 5.0 | D11 Bitácoras de auditoría | eventos del historial de consultas |
+| 58 | 5.0 | D10 Ventas y órdenes de pago | orden de pago pendiente en hospital (D-25, D-26) |
+| 59 | 5.0 | D12 Solicitudes de servicios e historial de realización | solicitudes de servicio, servicios realizados |
+| 60 | 5.0 | Paciente | orden de pago pendiente (folio, artículos, total) |
+| 61 | Cliente sin registro | 6.0 | artículos solicitados y pago (a través de caja) |
+| 62 | Cajero | 6.0 | líneas de venta, pago cobrado, reporte de incidencia |
+| 63 | Administrador | 6.0 | revisión de incidencias |
+| 64 | D10 Ventas y órdenes de pago | 6.0 | orden de pago pendiente (solo datos de venta) |
+| 65 | D12 Solicitudes de servicios e historial de realización | 6.0 | líneas de servicio obligatorias, marcas de prepagado, indicador de receta |
+| 66 | D3 Catálogos | 6.0 | servicios y precios |
+| 67 | D9 Medicamentos y movimientos de existencias | 6.0 | precio y existencias de medicamentos |
+| 68 | D2 Pacientes | 6.0 | nombre del paciente registrado |
+| 69 | 6.0 | D9 Medicamentos y movimientos de existencias | disminución de existencias |
+| 70 | 6.0 | D10 Ventas y órdenes de pago | venta, comprobante, incidencia |
+| 71 | 6.0 | D12 Solicitudes de servicios e historial de realización | vínculo de pago en caja, solicitud de servicio sin cita |
+| 72 | 6.0 | Cajero | órdenes de pago pendientes (solo datos de venta), comprobante, precios, existencias |
+| 73 | 6.0 | Cliente sin registro | comprobante de venta |
+| 74 | 6.0 | Administrador | incidencias de venta para revisión (D-24) |
+| 75 | Recepcionista | 7.0 | consulta de auditoría |
+| 76 | Administrador | 7.0 | consulta de auditoría |
+| 77 | D11 Bitácoras de auditoría | 7.0 | entradas de bitácora |
+| 78 | 7.0 | Recepcionista | entradas de bitácora (solo metadatos) |
+| 79 | 7.0 | Administrador | entradas de bitácora |
+| 80 | Quien realiza el servicio (empleado; rol pendiente, P-21) | 8.0 | servicio realizado, inicio y fin, resultado, evidencia |
+| 81 | D12 Solicitudes de servicios e historial de realización | 8.0 | servicios pagados, listos o programados |
+| 82 | 8.0 | D12 Solicitudes de servicios e historial de realización | estado de realización, correcciones, historial de solo inserción |
+| 83 | 8.0 | Quien realiza el servicio (empleado; rol pendiente, P-21) | servicios por realizar |
+| 84 | 8.0 | Paciente | estado del servicio |
+| 85 | 8.0 | Administrador | incidencias de servicios no pagados, revisiones de servicio personalizado |
+| 86 | 5.0 | Servicio de entrega de correo (proveedor pendiente, P-25) | dirección destinataria, PDF de receta definitiva, clave de idempotencia (D-31) |
+| 87 | Servicio de entrega de correo (proveedor pendiente, P-25) | 5.0 | resultado de entrega, identificador de mensaje del proveedor (D-31) |
+
+## DFD de nivel 1: descomposición del proceso 3.0
+
+Padre: proceso 3.0 del nivel 0, "Agendar citas y servicios, verificar prepago en línea". Conserva todas las entradas y salidas externas de 3.0 (segunda tabla de balanceo más abajo) y no introduce ninguna entidad externa ausente de los flujos del padre. El reembolso en sí (solicitud al proveedor, resultado y estado para el paciente) pertenece a 4.0 y no se repite aquí; 3.6 solo registra el derecho a reembolsar un pago no aplicado.
+
+**Procesos**
+
+| Número | Nombre |
+| --- | --- |
+| 3.1 | Seleccionar especialidad, doctor, fecha, horario y servicios |
+| 3.2 | Validar reglas y reservar horario |
+| 3.3 | Emitir comprobante de cita y línea de captura |
+| 3.4 | Recibir y verificar notificación del proveedor |
+| 3.5 | Vencer citas no pagadas (por tiempo) |
+| 3.6 | Apartar eventos tardíos o sin coincidencia para seguimiento |
+| 3.7 | Reservar solo servicios (sin consulta) |
+
+**Entidades externas:** Paciente, Recepcionista, Servicio de pago en línea (proveedor o simulador rotulado, P-01).
+
+**Almacenes de datos**
+
+| Identificador | Nombre | Usado por |
+| --- | --- | --- |
+| D2 | Pacientes | 3.2 |
+| D3 | Catálogos | 3.1, 3.2, 3.7 |
+| D4 | Jornadas | 3.1, 3.2 |
+| D5 | Citas | 3.1, 3.2, 3.4, 3.5 |
+| D6 | Líneas de captura y eventos del proveedor | 3.3, 3.4, 3.6 |
+| D7 | Solicitudes de reembolso | 3.6 |
+| D11 | Bitácoras de auditoría | 3.2, 3.4, 3.5 |
+| D12 | Solicitudes de servicios e historial de realización | 3.2, 3.4, 3.7 |
+
+**Flujos de datos**
+
+| # | Origen | Destino | Datos (etiqueta exacta) |
+| --- | --- | --- | --- |
+| 1 | Paciente | 3.1 | solicitud de cita (especialidad, doctor, fecha, horario, servicios opcionales) |
+| 2 | Recepcionista | 3.1 | reserva a nombre del paciente |
+| 3 | D3 Catálogos | 3.1 | especialidades, costos, consultorios, servicios reservables en línea |
+| 4 | D4 Jornadas | 3.1 | horarios laborales, ausencias |
+| 5 | D5 Citas | 3.1 | horarios ocupados |
+| 6 | 3.1 | Paciente | fechas y horarios disponibles |
+| 7 | 3.1 | Recepcionista | agenda general, horarios disponibles |
+| 8 | 3.1 | 3.2 | horario y servicios elegidos |
+| 9 | D2 Pacientes | 3.2 | registro del paciente |
+| 10 | D3 Catálogos | 3.2 | precio de consulta, política de cancelación, precios de servicios |
+| 11 | D4 Jornadas | 3.2 | horarios laborales, ausencias (revalidación) |
+| 12 | D5 Citas | 3.2 | reservaciones del doctor, citas pendientes del paciente, reverificación |
+| 13 | 3.2 | D5 Citas | reservación: estado 1, datos congelados, plazo de pago = created_at + 8 h |
+| 14 | 3.2 | D12 Solicitudes de servicios e historial de realización | solicitudes de servicio agregadas a la reserva (precios congelados, D-26) |
+| 15 | 3.2 | D11 Bitácoras de auditoría | evento de estado: creada |
+| 16 | 3.2 | Paciente | motivos de rechazo |
+| 17 | 3.2 | Recepcionista | motivos de rechazo |
+| 18 | 3.2 | 3.3 | cita reservada con servicios |
+| 19 | 3.3 | D6 Líneas de captura y eventos del proveedor | línea de captura emitida (cuota más servicios, o solo servicios) |
+| 20 | 3.3 | Paciente | comprobante de cita y línea de captura |
+| 21 | 3.3 | Servicio de pago en línea (proveedor o simulador rotulado, P-01) | línea de captura emitida (P-01) |
+| 22 | Servicio de pago en línea (proveedor o simulador rotulado, P-01) | 3.4 | notificación de pago |
+| 23 | D6 Líneas de captura y eventos del proveedor | 3.4 | líneas de captura, eventos previos del proveedor |
+| 24 | D5 Citas | 3.4 | reservación y plazo |
+| 25 | 3.4 | D6 Líneas de captura y eventos del proveedor | evento del proveedor: clave de deduplicación, hora de pago del proveedor, hora de verificación, resultado |
+| 26 | 3.4 | D5 Citas | estado 2 si se verifica en o antes del plazo (D-24) |
+| 27 | 3.4 | D12 Solicitudes de servicios e historial de realización | servicios marcados prepagados, reserva pagada (D-26) |
+| 28 | 3.4 | D11 Bitácoras de auditoría | evento de estado: pagada |
+| 29 | 3.4 | Paciente | estado de pago |
+| 30 | 3.4 | 3.6 | evento tardío, duplicado o sin coincidencia |
+| 31 | D5 Citas | 3.5 | estado 1 vencido |
+| 32 | 3.5 | D5 Citas | estado 3, horario liberado (ahora > plazo, D-24) |
+| 33 | 3.5 | D11 Bitácoras de auditoría | evento de estado: vencida |
+| 34 | 3.6 | D6 Líneas de captura y eventos del proveedor | resultado de conciliación, responsable, hora y desenlace de la resolución (D-24) |
+| 35 | 3.6 | D7 Solicitudes de reembolso | pago verificado no aplicado para reembolso en línea |
+| 36 | Paciente | 3.7 | reserva solo de servicios (servicios, fecha y hora) |
+| 37 | Recepcionista | 3.7 | reserva solo de servicios a nombre del paciente |
+| 38 | D3 Catálogos | 3.7 | servicios reservables en línea, indicador de programación |
+| 39 | 3.7 | D12 Solicitudes de servicios e historial de realización | reserva de servicios y solicitudes de servicio (P-22) |
+| 40 | 3.7 | Paciente | folio de reserva de servicios |
+| 41 | 3.7 | 3.3 | reserva de servicios por cobrar |
+
+## DFD de nivel 2: descomposición del proceso 3.2
+
+Padre: proceso 3.2 del nivel 1, "Validar reglas y reservar horario". Los procesos hermanos 3.1 y 3.3 aparecen punteados solo como origen y destino de los flujos que entran y salen de 3.2. Las validaciones se ejecutan en orden; cada una que falla envía la regla incumplida a 3.2.6, que devuelve los motivos de rechazo a quien reservó. RN-03 depende de la definición de pendiente (P-04; PRN-08 propone los estados 1 y 2), y la verificación de dos citas en el mismo instante es la propuesta PRN-13.
+
+**Procesos**
+
+| Número | Nombre |
+| --- | --- |
+| 3.1 | Seleccionar especialidad, doctor, fecha, horario y servicios (proceso hermano del nivel 1, solo referencia) |
+| 3.2.1 | Validar ventana de reserva (RN-01) |
+| 3.2.2 | Validar disponibilidad del doctor (RN-02, RN-04) |
+| 3.2.3 | Validar restricciones del paciente (RN-03; PRN-13 propuesta) |
+| 3.2.4 | Reservar horario y congelar datos (PRN-02, PRN-05) |
+| 3.2.5 | Agregar servicios elegidos a precio congelado (D-26) |
+| 3.2.6 | Informar motivos de rechazo |
+| 3.3 | Emitir comprobante de cita y línea de captura (proceso hermano del nivel 1, solo referencia) |
+
+**Entidades externas:** Paciente, Recepcionista.
+
+**Almacenes de datos**
+
+| Identificador | Nombre | Usado por |
+| --- | --- | --- |
+| D2 | Pacientes | 3.2.3 |
+| D3 | Catálogos | 3.2.4, 3.2.5 |
+| D4 | Jornadas | 3.2.2 |
+| D5 | Citas | 3.2.2, 3.2.3, 3.2.4 |
+| D11 | Bitácoras de auditoría | 3.2.4 |
+| D12 | Solicitudes de servicios e historial de realización | 3.2.5 |
+
+**Flujos de datos**
+
+| # | Origen | Destino | Datos (etiqueta exacta) |
+| --- | --- | --- | --- |
+| 1 | 3.1 | 3.2.1 | horario y servicios elegidos |
+| 2 | 3.2.1 | 3.2.2 | solicitud dentro de la ventana |
+| 3 | 3.2.2 | 3.2.3 | horario disponible |
+| 4 | 3.2.3 | 3.2.4 | solicitud elegible |
+| 5 | 3.2.4 | 3.2.5 | cita reservada, servicios elegidos |
+| 6 | 3.2.5 | 3.3 | cita reservada con servicios |
+| 7 | D4 Jornadas | 3.2.2 | horarios laborales, ausencias (revalidación) |
+| 8 | D5 Citas | 3.2.2 | reservaciones del doctor |
+| 9 | D2 Pacientes | 3.2.3 | registro del paciente |
+| 10 | D5 Citas | 3.2.3 | citas pendientes del paciente |
+| 11 | D3 Catálogos | 3.2.4 | precio de consulta, política de cancelación |
+| 12 | D5 Citas | 3.2.4 | reverificación del horario con bloqueo |
+| 13 | 3.2.4 | D5 Citas | reservación: estado 1, datos congelados, plazo de pago = created_at + 8 h |
+| 14 | 3.2.4 | D11 Bitácoras de auditoría | evento de estado: creada |
+| 15 | D3 Catálogos | 3.2.5 | precios de servicios |
+| 16 | 3.2.5 | D12 Solicitudes de servicios e historial de realización | solicitudes de servicio agregadas a la reserva (precios congelados, D-26) |
+| 17 | 3.2.1 | 3.2.6 | fecha fuera de 48 h a tres meses, o pasada |
+| 18 | 3.2.2 | 3.2.6 | horario ocupado o fuera del horario laboral |
+| 19 | 3.2.3 | 3.2.6 | cita pendiente con el mismo doctor |
+| 20 | 3.2.4 | 3.2.6 | horario tomado durante la confirmación |
+| 21 | 3.2.6 | Paciente | motivos de rechazo |
+| 22 | 3.2.6 | Recepcionista | motivos de rechazo |
+
+## Balanceo entre diagramas
+
+Cada diagrama hijo conserva las entradas y salidas de su padre: la misma entidad o almacén y los mismos datos, con la misma etiqueta o divididos en partes con nombre. Los flujos entre subprocesos del mismo padre son internos y no aparecen en el diagrama padre.
+
+### Diagrama de contexto y nivel 0
+
+| Flujo del contexto | Flujos del nivel 0 |
+| --- | --- |
+| Paciente → 0: datos de registro y credenciales, solicitud de cita, selección de servicios, reserva solo de servicios, cancelación | Paciente → 1.0 datos de registro, credenciales; Paciente → 3.0 solicitud de cita, selección de servicios, reserva solo de servicios; Paciente → 4.0 cancelación |
+| 0 → Paciente: acceso por rol, horarios disponibles, motivos de rechazo, comprobante de cita y línea de captura, estado de pago y de reserva, estado de cancelación y reembolso, orden de pago pendiente, estado del servicio | 1.0 → acceso por rol; 3.0 → horarios disponibles, motivos de rechazo, comprobante de cita y línea de captura, estado de pago, folio de reserva de servicios; 4.0 → estado de cancelación y reembolso; 5.0 → orden de pago pendiente; 8.0 → estado del servicio |
+| Doctor → 0: credenciales, consulta en progreso (autoguardado), entradas para la receta, cierre de consulta, reintento de envío, solicitud de servicio, servicio realizado, corrección clínica, solicitud de cancelación | Doctor → 1.0 credenciales; Doctor → 5.0 consulta en progreso (autoguardado), entradas para la receta, cierre de consulta, reintento de envío, solicitud de servicio, servicio realizado, corrección clínica; Doctor → 4.0 solicitud de cancelación |
+| 0 → Doctor: acceso por rol, agenda propia, datos clínicos dentro de la ventana de acceso, estado de guardado, receta definitiva y estado de envío | 1.0 → acceso por rol; 5.0 → agenda propia, datos clínicos dentro de la ventana de acceso, estado de guardado, receta definitiva y estado de envío |
+| Cliente sin registro ↔ 0: artículos solicitados y pago; comprobante de venta | Cliente sin registro → 6.0 artículos solicitados y pago; 6.0 → comprobante de venta |
+| Quien realiza el servicio ↔ 0: servicio realizado, inicio y fin, resultado, evidencia; servicios por realizar | Quien realiza el servicio → 8.0; 8.0 → servicios por realizar |
+| Recepcionista → 0: credenciales; registros de pacientes, doctores, recepcionistas y cajeros; bajas de cajeros (D-28); bloques de horario; reservas y cancelaciones a nombre de otros; aprobaciones, resoluciones de desenlace, consultas de auditoría | Recepcionista → 1.0 credenciales, registros, bajas de cajeros (D-28); → 2.0 bloques de horario, ausencias; → 3.0 reserva a nombre del paciente; → 4.0 aprobación, cancelación a nombre de otro, resolución de desenlace; → 7.0 consulta de auditoría |
+| 0 → Recepcionista: acceso por rol, identificadores emitidos y estado de cuentas de cajero (D-28); agenda general, horarios disponibles, motivos de rechazo; cola de seguimiento; entradas de bitácora (solo metadatos) | 1.0 → acceso por rol, identificadores emitidos, estado de cuentas de cajero (D-28); 3.0 → agenda general, horarios disponibles, motivos de rechazo; 4.0 → cola de seguimiento (D-24); 7.0 → entradas de bitácora (solo metadatos) |
+| Cajero → 0: credenciales, líneas de venta y pago cobrado, incidencia de venta | Cajero → 1.0 credenciales; Cajero → 6.0 líneas de venta, pago cobrado, reporte de incidencia |
+| 0 → Cajero: acceso por rol, órdenes de pago pendientes (solo datos de venta), precios, existencias, comprobante | 1.0 → acceso por rol; 6.0 → órdenes de pago pendientes (solo datos de venta), comprobante, precios, existencias |
+| Administrador → 0: credenciales, registros de personal, roles, bajas y reactivaciones, catálogos, indicadores de servicio, entradas de inventario, consultas de auditoría, revisión de incidencias | Administrador → 1.0 credenciales, registros de personal, roles, bajas y reactivaciones; → 2.0 actualizaciones de catálogo, indicadores y asignaciones de servicios, entradas de inventario; → 6.0 revisión de incidencias; → 7.0 consulta de auditoría |
+| 0 → Administrador: acceso por rol, identificadores emitidos, estados de cuenta, entradas de bitácora, incidencias de venta, incidencias de servicios no pagados y revisiones de servicio personalizado | 1.0 → acceso por rol, identificadores emitidos, estados de cuenta; 7.0 → entradas de bitácora; 6.0 → incidencias de venta para revisión (D-24); 8.0 → incidencias de servicios no pagados, revisiones de servicio personalizado |
+| Servicio de pago en línea → 0: notificación de pago, resultado del reembolso | Servicio de pago en línea → 3.0 notificación de pago; → 4.0 resultado del reembolso |
+| 0 → Servicio de pago en línea: línea de captura emitida, solicitud de reembolso | 3.0 → línea de captura emitida; 4.0 → solicitud de reembolso |
+| 0 → Servicio de entrega de correo: dirección destinataria, PDF de receta definitiva, clave de idempotencia | 5.0 → dirección destinataria, PDF de receta definitiva, clave de idempotencia (D-31) |
+| Servicio de entrega de correo → 0: resultado de entrega, identificador de mensaje del proveedor | Servicio de entrega de correo → 5.0 resultado de entrega, identificador de mensaje del proveedor (D-31) |
+
+### Proceso 3.0 del nivel 0 y nivel 1
+
+| Flujo del nivel 0 en 3.0 | Flujos del nivel 1 |
+| --- | --- |
+| Paciente → solicitud de cita, selección de servicios, reserva solo de servicios | Paciente → 3.1 solicitud de cita con servicios opcionales; Paciente → 3.7 reserva solo de servicios |
+| Recepcionista → reserva a nombre del paciente | Recepcionista → 3.1 reserva a nombre del paciente; Recepcionista → 3.7 reserva solo de servicios a nombre del paciente |
+| 3.0 → Recepcionista: agenda general, horarios disponibles, motivos de rechazo | 3.1 → agenda general, horarios disponibles; 3.2 → motivos de rechazo |
+| D2 → registro del paciente | D2 → 3.2 |
+| D3 → especialidades, costos, consultorios, políticas, precios de servicios e indicadores en línea | D3 → 3.1 especialidades, costos, consultorios, servicios reservables en línea; D3 → 3.2 precio de consulta, política de cancelación, precios de servicios; D3 → 3.7 servicios reservables en línea, indicador de programación |
+| D4 → horarios laborales, ausencias | D4 → 3.1; D4 → 3.2 (revalidación) |
+| D5 → horarios ocupados, citas pendientes, plazos | D5 → 3.1 horarios ocupados; D5 → 3.2 reservaciones del doctor, citas pendientes del paciente, reverificación; D5 → 3.4 reservación y plazo; D5 → 3.5 estado 1 vencido |
+| 3.0 → D5 reservación, plazo de pago, estado 1/2/3 | 3.2 → D5 estado 1; 3.4 → D5 estado 2; 3.5 → D5 estado 3 |
+| 3.0 → D6 línea de captura, eventos del proveedor, resultados de conciliación | 3.3 → D6 línea de captura (cuota más servicios, o solo servicios); 3.4 → D6 evento del proveedor; 3.6 → D6 resultado de conciliación y resolución |
+| D6 → líneas de captura, eventos previos del proveedor | D6 → 3.4 |
+| 3.0 → D7 pago verificado no aplicado para reembolso | 3.6 → D7 |
+| 3.0 → D12 solicitudes de servicio de reservas, marca de prepagado | 3.2 → D12 servicios agregados a la reserva; 3.7 → D12 reserva de servicios y solicitudes; 3.4 → D12 marca de prepagado |
+| 3.0 → D11 eventos de estado de cita | 3.2, 3.4, 3.5 → D11 |
+| 3.0 → Servicio de pago en línea: línea de captura emitida | 3.3 → línea de captura emitida |
+| Servicio de pago en línea → notificación de pago | Servicio de pago en línea → 3.4 |
+| 3.0 → Paciente: horarios disponibles, motivos de rechazo, comprobante de cita y línea de captura, estado de pago, folio de reserva de servicios | 3.1 → fechas y horarios disponibles; 3.2 → motivos de rechazo; 3.3 → comprobante de cita y línea de captura; 3.4 → estado de pago; 3.7 → folio de reserva de servicios |
+
+### Proceso 3.2 del nivel 1 y nivel 2
+
+| Flujo del nivel 1 en 3.2 | Flujos del nivel 2 |
+| --- | --- |
+| 3.1 → 3.2 horario y servicios elegidos | 3.1 → 3.2.1 |
+| D2 → registro del paciente | D2 → 3.2.3 |
+| D3 → precio de consulta, política de cancelación, precios de servicios | D3 → 3.2.4 precio de consulta, política de cancelación; D3 → 3.2.5 precios de servicios |
+| D4 → horarios laborales, ausencias (revalidación) | D4 → 3.2.2 |
+| D5 → reservaciones del doctor, citas pendientes del paciente, reverificación | D5 → 3.2.2 reservaciones del doctor; D5 → 3.2.3 citas pendientes del paciente; D5 → 3.2.4 reverificación del horario con bloqueo |
+| 3.2 → D5 reservación: estado 1, datos congelados, plazo de pago | 3.2.4 → D5 |
+| 3.2 → D12 solicitudes de servicio agregadas a la reserva | 3.2.5 → D12 |
+| 3.2 → D11 evento de estado: creada | 3.2.4 → D11 |
+| 3.2 → Paciente: motivos de rechazo | 3.2.6 → Paciente |
+| 3.2 → Recepcionista: motivos de rechazo | 3.2.6 → Recepcionista |
+| 3.2 → 3.3 cita reservada con servicios | 3.2.5 → 3.3 |
+
+Internos a 3.2: la cadena 3.2.1 → 3.2.2 → 3.2.3 → 3.2.4 → 3.2.5 y los flujos de regla incumplida de 3.2.1–3.2.4 hacia 3.2.6.
 
 ## Almacenes de datos y tablas del modelo
 
@@ -313,8 +404,8 @@ Los almacenes agrupan las tablas de `../07-data-model.md`. `medication` aparece 
 | D5 citas | `appointment`, `cancellation_request` |
 | D6 líneas de captura y eventos del proveedor | `payment_reference`, `payment_reference_item`, `payment_provider_event`, `online_payment`, `guardian_access_grant` |
 | D7 solicitudes de reembolso | `refund_request` |
-| D8 registros clínicos | `medical_record`, `patient_allergy`, `patient_condition`, `consultation`, `consultation_addendum`, `prescription`, `prescription_item`, `service_order` |
+| D8 registros clínicos | `medical_record`, `patient_allergy`, `patient_condition`, `consultation`, `consultation_addendum`, `consultation_prescription_entry`, `prescription`, `prescription_item`, `prescription_email_delivery`, `service_order` |
 | D9 medicamentos y movimientos de existencias | `medication` (saldo de existencias), `stock_movement` |
-| D10 ventas | `payment_order`, `payment_order_item` (D-25; el cajero lee solo estas de la consulta), `sale`, `sale_line`, `sale_incident` |
-| D11 bitácoras | `appointment_status_log`, `consultation_history_log`, `account_event_log` (D-27) |
+| D10 ventas y órdenes de pago | `payment_order`, `payment_order_item` (D-25; el cajero lee solo estas de la consulta), `sale`, `sale_line`, `sale_incident` |
+| D11 bitácoras de auditoría | `appointment_status_log`, `consultation_history_log`, `account_event_log` (D-27) |
 | D12 solicitudes de servicios e historial de realización | `service_booking`, `service_request`, `service_request_log`, `service_payment_incident` (D-26) |
