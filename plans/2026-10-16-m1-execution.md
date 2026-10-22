@@ -2,6 +2,8 @@
 
 Status: revised execution instructions, 2026-10-16; diagram section updated 2026-10-18 for D-28 and D-29. The user authorized the necessary review corrections. Their behavioral scope is recorded as D-24 in [context](../docs/00-context.md); D-10–D-23 are not approved wholesale. This tracked plan supersedes the local Claude plan `~/.claude/plans/what-s-next-serene-heron.md` where they differ. The [project plan](2026-10-16-project-plan.md) remains the broader roadmap.
 
+Note of 2026-10-21: the decisions D-32–D-41 recorded in `docs/00-context.md` postdate this plan and the M1 date of 2026-10-20; the M1 diagrams and dictionary reflect the decisions through D-31, and their update is tracked in `docs/09-roadmap.md`.
+
 ## Scope and ownership
 
 Deliver the first-assessment package for 2026-10-20: problem statement, RF/RNF, business rules, four separate data-flow diagrams (context diagram, level 0, level 1, and level 2; D-29), ER model, and Excel data dictionary. Prepare the Spanish PDF and supporting exports. Do not implement the application or choose a payment provider merely to complete these artifacts.

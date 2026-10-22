@@ -1,6 +1,6 @@
 # Hospital management system — revised project plan
 
-Status: proposed revision for review, 2026-10-16, updated after the user authorized the review corrections recorded as D-24 in `docs/00-context.md`. D-04 preserves online consultation payments and cashier-only medication/additional-service collection. D-10–D-23 remain proposals except for the explicit D-24 corrections; D-25–D-31 are separate confirmed decisions recorded later in `docs/00-context.md`. Use `plans/2026-10-16-m1-execution.md` for the current M1 execution order.
+Status: proposed revision for review, 2026-10-16, updated after the user authorized the review corrections recorded as D-24 in `docs/00-context.md`. D-04 preserves online consultation payments and cashier-only medication/additional-service collection. D-10–D-23 remain proposals except for the explicit D-24 corrections; D-25–D-31 are separate confirmed decisions recorded later in `docs/00-context.md`. Use `plans/2026-10-16-m1-execution.md` for the current M1 execution order. **Note of 2026-10-21:** the project owner's decisions D-32–D-41 in `docs/00-context.md` override the conflicting parts of proposals D-13, D-17, D-18, D-19, and D-20 below; each affected section carries a note, and the proposals are otherwise unchanged.
 
 ## Basis and priorities
 
@@ -38,6 +38,8 @@ Keep a once-per-minute expiration worker with startup catch-up, monitoring, boun
 
 ### D-13 — Slots, rooms, and schedule changes
 
+*Superseded in part (2026-10-21):* D-32 confirms the 30-minute grid, two-hour consultations (four slots) inside the morning or afternoon shift, and one-hour services in any shift; a night service may cross midnight inside the night window, so the no-midnight rule below holds only for consultations and daytime blocks.
+
 Use 30-minute slots on a hospital-wide `:00`/`:30` grid. Represent intervals as start-inclusive/end-exclusive; blocks and appointments cannot cross midnight in v1. Weekly blocks include weekday, start/end, room, and effective dates. Breaks use separate blocks. Unavailability uses dated intervals. Freeze appointment start, end, doctor, specialty, room, price, and policy.
 
 Serialize booking, block edits, and unavailability changes over the same doctor/room resources; lock hints without an indexed access strategy and shared locking protocol are not a concurrency design. Reject schedule, room, specialty, or availability changes that invalidate existing future reservations; resolve affected appointments through the cancellation workflow first. Preserve referenced schedule versions.
@@ -72,6 +74,8 @@ Cancellation calculates entitlement from the actual confirmed payment; doctor ca
 
 ### D-17 — Permissions and accounts
 
+*Superseded in part (2026-10-21):* D-35 sets the account operations: reception registers patients, doctors, receptionists, technicians, and cashiers and deactivates and reactivates patients, doctors, cashiers, and technicians; the administrator creates and deactivates receptionist accounts only and reads all hospital data except consultations in progress. The statements below that only the administrator creates cashier accounts and that the administrator has no clinical access no longer apply; administrator-account provisioning and role changes stay open (P-02/P-27).
+
 Keep the supplied role allocation with corrected D-04: reception registers doctors/receptionists, reads both audit logs, shares schedule management with admin, and handles authorized online cancellations/doctor approvals. Cashier monetary operations cover only medications and additional services; no consultation payments, cancellations, or refunds. Reception, cashier, and administrator have no clinical content. Reception retains read access to administrative catalog/inventory information shown in S1; catalog editing belongs to administration.
 
 The matrix must specify create/read/update/deactivate/approve/issue/print actions, own-versus-other records, sensitive fields, and network scope. “Manage accounts” must not imply role escalation by reception. Only admin creates cashier/admin accounts; the first admin is provisioned through a documented setup operation. Audit registration and role changes. Disable accounts rather than deleting referenced people; revoke sessions on deactivation or role changes. No hard deletion of referenced catalogs.
@@ -80,17 +84,23 @@ One account has one role in v1. Keep patient records separate from login account
 
 ### D-18 — Academic pharmacy and sales
 
+*Superseded in part (2026-10-21):* D-38 brings prescription verification before a medicine sale and the cashier's void request with administrator approval into scope and confirms that expiration dates are not tracked; batches and the effect of an approved void stay open (P-07/P-08).
+
 Keep unit inventory, admin entries, atomic decrements, frozen line prices, and sales to registered patients or named walk-ins. D-24 requires an explicit sellable unit per medication, shared by stock and sale quantities. Aggregate duplicate medication lines, lock in stable order, and commit sale, recorded payment, stock movements, and receipt reference together. Each sale line references exactly one medication or service with valid FKs. Cashiers may correct drafts before collection. Errors in finalized sales become recorded incidents for administrator review; financial reversals remain P-07 and cannot be replaced with stock-only adjustments.
 
 Medication prescription checks, batches, expiration tracking, sale voids, and tax invoicing are excluded from this fictional academic prototype. This exclusion does not establish real-world dispensing permission. Store no real patient or payment-card data in fixtures. Define stock as a cached balance reconciled against immutable movements, with every entry/decrement recorded in the same transaction. Positive and negative adjustments require explicit reasons and admin permission.
 
 ### D-19 — Identity, minors, and historical documents
 
+*Superseded in part (2026-10-21):* D-34 replaces the adult-only, reception-managed minors proposal with guardians linked to minors (a guardian with an account manages them and books on their behalf) and fixes the adult registration fields; the remaining questions are P-31/P-32.
+
 Keep the fictional hospital's name and visual identity explicitly to be defined under P-09. Retain structured person names, birth date, sex, CURP, contact information, employee number/hire date, and doctor license/specialty. Specify field lengths, uniqueness, and optionality in the dictionary; distinguish account login email from patient contact email. CURP validation in the prototype is format validation, not identity verification.
 
 Adult-only self-service registration remains a proposal subject to P-09 and instructor validation against S1. If adopted, D-24 requires reception to record/verify the responsible adult’s contact and provide access limited to one appointment’s online payment reference and payment/refund status, with no clinical content. Access expires within 24 hours and can be reissued after verification; a payment reference alone is not a credential. Reception handles the minor’s booking/cancellation. Do not require a unique email per child or share the child’s account. A full guardian portal remains deferred. Calculate age at the relevant date and freeze prescription age, patient/doctor names, license, and clinical text at issuance.
 
 ### D-20 — Network boundary and web security
+
+*Superseded in part (2026-10-21):* D-41 rejects the proposal below to allow staff VPN connections from outside the hospital facilities: protected functions are available only on site, within the hospital network, and never through a remote-access VPN or overlay network reachable from off site. The Tailscale proposal therefore does not apply to protected functions; the options are compared in `docs/11-hospital-network-access.md`, and the production design stays open (P-10). The web-security, session, and payment-endpoint proposals below are unaffected.
 
 Use Tailscale subject to verifying account eligibility, team/device limits, and the chosen host. Do not promise it is unconditionally free. Propose allowing authorized staff VPN connections from outside hospital facilities; that explicitly resolves the remote-origin part of P-10. All doctor routes and reception/cashier/admin routes use the private entry point.
 

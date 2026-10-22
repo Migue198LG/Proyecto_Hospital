@@ -1,6 +1,6 @@
 # Sistema de gestión hospitalaria — plan del proyecto revisado
 
-Estado: propuesta de revisión, 2026-10-16, actualizada tras autorizar el usuario las correcciones registradas como D-24 en `docs/00-context.md`. D-04 conserva pagos de consultas en línea y caja solo para medicamentos/servicios adicionales. D-10–D-23 siguen propuestas salvo correcciones explícitas de D-24; D-25–D-31 son decisiones confirmadas por separado y registradas después en `docs/00-context.md`. Usar `plans/2026-10-16-m1-execution.md` para el orden M1 vigente.
+Estado: propuesta de revisión, 2026-10-16, actualizada tras autorizar el usuario las correcciones registradas como D-24 en `docs/00-context.md`. D-04 conserva pagos de consultas en línea y caja solo para medicamentos/servicios adicionales. D-10–D-23 siguen propuestas salvo correcciones explícitas de D-24; D-25–D-31 son decisiones confirmadas por separado y registradas después en `docs/00-context.md`. Usar `plans/2026-10-16-m1-execution.md` para el orden M1 vigente. **Nota del 2026-10-21:** las decisiones del propietario del proyecto D-32–D-41 en `docs/00-context.md` prevalecen sobre las partes en conflicto de las propuestas D-13, D-17, D-18, D-19 y D-20 siguientes; cada sección afectada lleva una nota y las propuestas quedan sin otro cambio.
 
 ## Fundamento y prioridades
 
@@ -38,6 +38,8 @@ Conservar proceso de vencimiento cada minuto con recuperación al arrancar, segu
 
 ### D-13 — Turnos, consultorios y cambios de horario
 
+*Sustituida en parte (2026-10-21):* D-32 confirma la retícula de 30 minutos, consultas de dos horas (cuatro espacios) dentro del turno matutino o vespertino y servicios de una hora en cualquier turno; un servicio nocturno puede cruzar la medianoche dentro de la ventana nocturna, por lo que la regla siguiente de no cruzar la medianoche aplica solo a consultas y bloques diurnos.
+
 Usar turnos de 30 minutos alineados a `:00`/`:30` en todo el hospital. Representar intervalos con inicio incluido y fin excluido; los bloques y citas no cruzan medianoche en v1. Los bloques semanales incluyen día de semana, inicio/fin, consultorio y fechas de vigencia. Los descansos se representan con bloques separados. Las indisponibilidades usan intervalos fechados. Congelar inicio, fin, doctor, especialidad, consultorio, precio y política de la cita.
 
 Serializar reservas, ediciones de bloques y cambios de indisponibilidad sobre los mismos recursos de doctor/consultorio; las indicaciones de bloqueo sin estrategia de acceso indexado y protocolo compartido no constituyen un diseño de concurrencia. Rechazar cambios de horario, consultorio, especialidad o disponibilidad que invaliden reservas futuras; resolver primero las citas afectadas mediante cancelación. Conservar las versiones de horario referenciadas.
@@ -72,6 +74,8 @@ La cancelación calcula el derecho de reembolso sobre el pago confirmado real; l
 
 ### D-17 — Permisos y cuentas
 
+*Sustituida en parte (2026-10-21):* D-35 fija las operaciones de cuenta: recepción registra pacientes, doctores, recepcionistas, técnicos y cajeros y desactiva y reactiva pacientes, doctores, cajeros y técnicos; el administrador solo crea y desactiva cuentas de recepcionista y lee todos los datos del hospital excepto las consultas en progreso. Ya no aplican las afirmaciones siguientes de que solo el administrador crea cuentas de cajero y de que el administrador no tiene acceso clínico; el aprovisionamiento de cuentas de administrador y los cambios de rol siguen pendientes (P-02/P-27).
+
 Conservar la asignación de roles con D-04 corregida: recepción registra doctores/recepcionistas, lee ambas bitácoras, comparte horarios con administración y realiza cancelaciones/aprobaciones de doctores autorizadas en línea. Las operaciones monetarias de caja cubren solo medicamentos y servicios adicionales; no pagos, cancelaciones ni reembolsos de consultas. Recepción, cajero y administrador no acceden a contenido clínico. Recepción conserva lectura de información administrativa de catálogos/inventario de S1; editar catálogos corresponde a administración.
 
 La matriz debe especificar crear/leer/actualizar/desactivar/aprobar/emitir/imprimir, registros propios frente a ajenos, campos sensibles y alcance de red. “Gestionar cuentas” no debe implicar elevación de roles por recepción. Solo administración crea cuentas de cajero/administrador; el primer administrador se provisiona mediante una operación de configuración documentada. Auditar registros y cambios de rol. Desactivar cuentas en lugar de eliminar personas referenciadas; revocar sesiones al desactivar o cambiar roles. No eliminar físicamente catálogos referenciados.
@@ -80,17 +84,23 @@ Una cuenta tiene un rol en v1. Separar registros de pacientes y cuentas de acces
 
 ### D-18 — Farmacia y ventas académicas
 
+*Sustituida en parte (2026-10-21):* D-38 incorpora al alcance la verificación de receta antes de una venta de medicamentos y la solicitud de anulación del cajero con aprobación del administrador, y confirma que no se controlan fechas de caducidad; los lotes y el efecto de una anulación aprobada siguen pendientes (P-07/P-08).
+
 Conservar inventario por unidad, entradas del administrador, decrementos atómicos, precios congelados y ventas a pacientes o clientes de mostrador por nombre. D-24 exige unidad de venta explícita por medicamento, compartida por existencias y cantidades vendidas. Agrupar partidas repetidas, bloquear en orden estable y confirmar venta, pago registrado, movimientos y folio juntos. Cada partida referencia exactamente un medicamento o servicio con FK válidas. El cajero puede corregir borradores antes del cobro. Errores en ventas finalizadas se registran como incidencias para revisión administrativa; reversión financiera sigue en P-07 y no se sustituye con ajustes exclusivos de existencias.
 
 La comprobación de recetas para venta, lotes, caducidades, anulación de ventas y facturación fiscal quedan fuera de este prototipo académico ficticio. Esta exclusión no establece permiso de dispensación real. No almacenar datos reales de pacientes o tarjetas en los datos de prueba. Definir existencias como un saldo almacenado conciliado con movimientos inmutables; cada entrada/decremento se registra en la misma transacción. Los ajustes positivos y negativos requieren motivos explícitos y permiso de administrador.
 
 ### D-19 — Identidad, menores y documentos históricos
 
+*Sustituida en parte (2026-10-21):* D-34 sustituye la propuesta de menores gestionados por recepción y autorregistro solo de adultos por tutores vinculados con menores (un tutor con cuenta los administra y reserva en su nombre) y fija los campos de registro del adulto; las preguntas restantes son P-31/P-32.
+
 Mantener explícitamente por definir en P-09 el nombre y la identidad visual del hospital ficticio. Conservar nombres estructurados de personas, fecha de nacimiento, sexo, CURP, datos de contacto, número y fecha de contratación del empleado, y cédula y especialidad del doctor. Especificar longitudes, unicidad y opcionalidad en el diccionario; distinguir correo de acceso y correo de contacto del paciente. La validación de CURP en el prototipo verifica formato, no identidad.
 
 Autorregistro solo para adultos sigue propuesto, sujeto a P-09 y validación contra S1 con el profesor. Si se adopta, D-24 exige que recepción registre/verifique contacto del responsable y proporcione acceso limitado a la línea de captura y estado de pago/reembolso de una cita, sin contenido clínico. Vence en máximo 24 horas y se renueva tras verificar; la línea de captura no es una credencial. Recepción maneja reserva/cancelación del menor. No exigir correo único por menor ni compartir su cuenta. Portal completo de tutores sigue diferido. Calcular edad en fecha pertinente y congelar edad, nombres del paciente/doctor, cédula y texto clínico al emitir receta.
 
 ### D-20 — Límite de red y seguridad web
+
+*Sustituida en parte (2026-10-21):* D-41 rechaza la propuesta siguiente de permitir conexiones VPN del personal desde fuera de las instalaciones del hospital: las funciones protegidas están disponibles solo en sitio, dentro de la red del hospital, y nunca mediante una VPN de acceso remoto ni una red superpuesta accesible desde fuera. Por lo tanto, la propuesta de Tailscale no aplica a las funciones protegidas; las opciones se comparan en `docs/11-hospital-network-access.md` y el diseño de producción sigue pendiente (P-10). Las propuestas de seguridad web, sesiones y punto de integración de pagos siguientes no cambian.
 
 Usar Tailscale sujeto a verificar elegibilidad de la cuenta, límites de equipo/dispositivos y servidor elegido. No prometer gratuidad incondicional. Proponer que personal autorizado pueda conectarse por VPN desde fuera del hospital; esto resuelve explícitamente la parte de origen remoto de P-10. Todas las rutas de doctores y de recepción/cajero/administración usan el punto de entrada privado.
 

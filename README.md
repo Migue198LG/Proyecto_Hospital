@@ -2,9 +2,9 @@
 
 Status: draft v0.1. Date: 2026-10-12.
 
-Academic project to manage appointments, consultations, prescriptions, medications, services, and payments with Microsoft SQL Server. All five role interfaces will be web-based: patient, doctor, receptionist, cashier, and administrator. Receptionist, cashier, and administrator functions, and the doctor's consultation functions, require VPN access to the hospital's private network (D-03/D-09).
+Academic project to manage appointments, consultations, prescriptions, medications, services, and payments with Microsoft SQL Server. All five role interfaces will be web-based: patient, doctor, receptionist, cashier, and administrator. Receptionist, cashier, and administrator functions, and the doctor's consultation functions, are available only while physically connected within the hospital network, never through remote access or a remote-access VPN (D-03/D-09/D-41).
 
-Payment scope (D-04, clarified 2026-10-16): consultations are prepaid online through a payment reference (línea de captura), and their cancellations/refunds are managed online. The cashier collects only medication and additional hospital-service payments. The online payment provider and integration remain to be defined.
+Payment scope (D-04, clarified 2026-10-16): consultations are prepaid online through a payment reference (línea de captura), and their cancellations/refunds are managed online. The cashier collects only medication and additional hospital-service payments. In the academic version the online payment is simulated with a fictional reference and a simulated payment button (D-38); a production provider remains to be defined (P-01).
 
 ## Start here
 
@@ -16,6 +16,7 @@ Payment scope (D-04, clarified 2026-10-16): consultations are prepaid online thr
 6. [Data model and data dictionary](docs/07-data-model.md), [context diagram and data-flow diagrams](docs/diagrams/context-dfd.md), and [roadmap, rubric coverage, and instructor questions](docs/09-roadmap.md). Generated dictionary workbooks live in `exports/`; diagrams are Claude Design artifacts listed in their briefs.
 7. [Practical guide to specification-driven development](docs/05-spec-driven-development.md) and [first feature example](specs/001-schedule-appointment.md).
 8. [Repository structure](docs/10-repository-structure.md): what belongs in each folder and how files are named.
+9. Research notes of 2026-10-21, which inform decisions without making them: [hospital-network access options](docs/11-hospital-network-access.md) (D-41, P-10) and [prescription-required medicines in Mexico](docs/12-prescription-medicines-mexico.md) (D-38, P-08). The [application architecture proposal](docs/13-architecture-proposal.md) (P-10) awaits the owner's decision.
 
 The original PDFs are preserved in `contexto/`. [Project requirements from the original sources](docs/06-source-requirements.md) collects their scope, requirements, rules, data, and assessment deliverables in English, with a [Spanish version](espanol/docs/06-source-requirements.md). It omits institutional headings and page footers; use `docs/00-context.md` alongside it for later team decisions. The documents written here provide a basis for team review; they do not automatically approve the proposals.
 
@@ -32,7 +33,7 @@ Work on small features. For each one: **need → specification → mockup → re
 | Interface exploration | General map of five roles and mockups | Brief prepared; mockups pending |
 | First academic submission | Context diagram plus data-flow diagrams levels 0, 1, and 2 (D-29), entity-relationship diagram, and data dictionary, along with the basic documentation | In progress (2026-10-17): drafts written, workbooks generated in `exports/`, Spanish DFD and ER artifacts created in Claude Design as review candidates (links in the Spanish briefs), proposals labeled; Spanish PDF and submission package pending |
 | Functional and data design | Use cases, sequences, and normalized relational model | Pending |
-| Technical design | Architecture, authentication, VPN, contracts, and SQL scripts | Pending; stack not selected |
+| Technical design | Architecture, authentication, hospital-network access (research note in `docs/11-hospital-network-access.md`), contracts, and SQL scripts | Pending; stack not selected |
 | Implementation by workflow | Login and scheduling with validations first | Pending |
 | Second academic submission | Scripts, connection, test data, four views, four functions, and scheduling from the application | Pending |
 

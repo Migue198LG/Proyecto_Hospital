@@ -9,7 +9,7 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 ├── README.md                      Punto de entrada en inglés; espanol/README.md es su espejo
 ├── contexto/                      PDFs originales S1–S3; solo lectura
 ├── docs/                          Documentos de nivel de proyecto, numerados en orden de lectura
-│   ├── 00-context.md … 09-roadmap.md, 10-repository-structure.md
+│   ├── 00-context.md … 09-roadmap.md, 10-repository-structure.md, 11–13 notas de investigación y propuestas
 │   ├── briefs/                    Un brief por diagrama, boceto u otro activo visual; template.md
 │   └── diagrams/                  Definición textual de los DFD (tablas), sin fuentes de diagramas
 ├── specs/                         Especificaciones de funcionalidad SPEC-NNN; template.md
@@ -31,7 +31,7 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 | --- | --- | --- |
 | `README.md` | Orientación, orden de lectura, tabla de situación, enlaces de entrega | Reglas, requisitos o decisiones (viven en `docs/`) |
 | `contexto/` | Los tres PDFs originales | Cualquier otra cosa; los PDFs nunca se editan |
-| `docs/NN-*.md` | Documentos de nivel de proyecto: contexto y decisiones (00), problemática (01), requerimientos (02), reglas de negocio (03), mapa de vistas (04), método de trabajo (05), extracción de fuentes (06), modelo y diccionario de datos (07), arquitectura (08, pendiente del stack), hoja de ruta y cobertura de la rúbrica (09), esta estructura (10) | Comportamiento de funcionalidades (`specs/`), planeación con fecha (`plans/`), archivos generados |
+| `docs/NN-*.md` | Documentos de nivel de proyecto: contexto y decisiones (00), problemática (01), requerimientos (02), reglas de negocio (03), mapa de vistas (04), método de trabajo (05), extracción de fuentes (06), modelo y diccionario de datos (07), arquitectura (08, pendiente del stack), hoja de ruta y cobertura de la rúbrica (09), esta estructura (10) y notas de investigación fechadas que informan decisiones sin tomarlas: acceso desde la red del hospital (11), medicamentos que requieren receta (12) y la propuesta de arquitectura de la aplicación (13) | Comportamiento de funcionalidades (`specs/`), planeación con fecha (`plans/`), archivos generados |
 | `docs/briefs/` | Un brief en Markdown por activo visual: propósito, contenido, estilo, formato, restricciones, instrucciones para Claude Design, lista de aceptación y el resultado realmente obtenido | Imágenes o fuentes de diagramas; el brief apunta al artefacto de Claude Design y a las tablas textuales |
 | `docs/diagrams/` | Definiciones textuales de diagramas (tablas de procesos, entidades, almacenes y flujos) que usan los briefs | Fuentes de diagramas en DOT o Mermaid e imágenes generadas; las tablas de relaciones ER viven en `docs/07-data-model.md` |
 | `specs/` | Especificaciones `SPEC-NNN` creadas con `scripts/new_spec.sh`, más `template.md` | Reglas o decisiones globales; una spec las cita |

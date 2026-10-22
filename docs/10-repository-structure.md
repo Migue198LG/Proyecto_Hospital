@@ -9,7 +9,7 @@ Status: reference v0.1, 2026-10-17. This document describes every folder, what b
 ├── README.md                      Entry point in English; espanol/README.md is its mirror
 ├── contexto/                      Original PDFs S1–S3; read-only
 ├── docs/                          Project-level documents, numbered in reading order
-│   ├── 00-context.md … 09-roadmap.md, 10-repository-structure.md
+│   ├── 00-context.md … 09-roadmap.md, 10-repository-structure.md, 11–13 research notes and proposals
 │   ├── briefs/                    One brief per diagram, mockup, or other visual asset; template.md
 │   └── diagrams/                  Textual definition of the DFDs (tables), no diagram sources
 ├── specs/                         Feature specifications SPEC-NNN; template.md
@@ -31,7 +31,7 @@ Status: reference v0.1, 2026-10-17. This document describes every folder, what b
 | --- | --- | --- |
 | `README.md` | Orientation, reading order, status table, submission links | Rules, requirements, or decisions (they live in `docs/`) |
 | `contexto/` | The three original PDFs | Anything else; the PDFs are never edited |
-| `docs/NN-*.md` | Project-level documents: context and decisions (00), problem statement (01), requirements (02), business rules (03), view map (04), working method (05), source extraction (06), data model and dictionary (07), architecture (08, pending the stack), roadmap and rubric coverage (09), this structure (10) | Feature behavior (`specs/`), dated planning (`plans/`), generated files |
+| `docs/NN-*.md` | Project-level documents: context and decisions (00), problem statement (01), requirements (02), business rules (03), view map (04), working method (05), source extraction (06), data model and dictionary (07), architecture (08, pending the stack), roadmap and rubric coverage (09), this structure (10), and dated research notes that inform decisions without making them: hospital-network access (11), prescription-required medicines (12), and the application architecture proposal (13) | Feature behavior (`specs/`), dated planning (`plans/`), generated files |
 | `docs/briefs/` | One Markdown brief per visual asset: purpose, content, style, format, constraints, instructions for Claude Design, checklist, and the result actually obtained | Diagram images or diagram sources; the brief points to the Claude Design artifact and to the text tables |
 | `docs/diagrams/` | Textual definitions of diagrams (process, entity, store, and flow tables) used by the briefs | Diagram sources in DOT or Mermaid and rendered images; the ER relationship tables live in `docs/07-data-model.md` |
 | `specs/` | `SPEC-NNN` specifications created with `scripts/new_spec.sh`, plus `template.md` | Global rules or decisions; a spec cites them |

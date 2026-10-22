@@ -2,6 +2,8 @@
 
 Estado: instrucciones de ejecución revisadas, 2026-10-16; sección de diagramas actualizada el 2026-10-18 por D-28 y D-29. El usuario autorizó las correcciones necesarias de la revisión. Su alcance funcional está registrado como D-24 en el [contexto](../docs/00-context.md); D-10–D-23 no se aprueban en bloque. Este plan versionado sustituye al plan local de Claude `~/.claude/plans/what-s-next-serene-heron.md` donde difieran. El [plan del proyecto](2026-10-16-project-plan.md) sigue siendo la hoja de ruta general.
 
+Nota del 2026-10-21: las decisiones D-32–D-41 registradas en `docs/00-context.md` son posteriores a este plan y a la fecha de M1 del 2026-10-20; los diagramas y el diccionario de M1 reflejan las decisiones hasta D-31, y su actualización se sigue en `docs/09-roadmap.md`.
+
 ## Alcance y responsables
 
 Entregar el paquete de primera evaluación para el 2026-10-20: planteamiento, RF/RNF, reglas de negocio, cuatro diagramas de flujo de datos separados (diagrama de contexto, nivel 0, nivel 1 y nivel 2; D-29), modelo ER y diccionario en Excel. Preparar PDF en español y exportaciones complementarias. No implementar la aplicación ni elegir proveedor de pagos solo para completar estos artefactos.

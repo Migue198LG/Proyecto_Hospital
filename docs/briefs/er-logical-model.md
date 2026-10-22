@@ -1,16 +1,16 @@
 # Brief: logical entity-relationship diagram
 
-Status: draft v0.5, 2026-10-19; updated for the D-30/D-31 clinical tables and for decision G-1 (composite or filtered unique foreign keys drawn as zero or more). Producer: Claude Design (Design artifact type), the only producer; the repository renders no diagram. Input for Claude Design: the Spanish mirror of this brief, [`../../espanol/docs/briefs/er-logical-model.md`](../../espanol/docs/briefs/er-logical-model.md), never this English version. Result: see the last section.
+Status: draft v0.6, 2026-10-21; updated for the tables and columns of D-32–D-41, for the proposed medication and sale-line columns of the research note `12-prescription-medicines-mexico.md`, and for the corrected application of decision G-1 to `cancellation_request.appointment_id`; earlier updates covered D-30/D-31 and G-1. Producer: Claude Design (Design artifact type), the only producer; the repository renders no diagram. Input for Claude Design: the Spanish mirror of this brief, [`../../espanol/docs/briefs/er-logical-model.md`](../../espanol/docs/briefs/er-logical-model.md), never this English version. Result: see the last section.
 
 ## Purpose
 
 First-assessment deliverable "entity-relationship diagram with PK, FK, cardinality, multivalued and composite attributes" (S2, 30%). Readers: the instructor and the team. The academic deliverable is intentionally produced in Spanish only, for the Spanish submission PDF together with the attribute mapping and the dictionary workbook; this English brief is the synchronized project documentation and is not an input for artifact generation, and no English artifact is created.
 
-Sources and decisions: `../07-data-model.md` (the dictionary is canonical for entities, attributes, and keys; the relationship tables between the `er-relationships` markers, generated and checked by `scripts/er_relationships.py`, are canonical for relationships, crow's-foot ends, and panel assignment; section 4 maps composite and multivalued attributes). The model reflects D-24 to D-28, D-30, and D-31 in `../00-context.md`; table-level proposals stay labeled in the dictionary. If this brief and `../07-data-model.md` ever differ, the document prevails and the brief is corrected before commissioning.
+Sources and decisions: `../07-data-model.md` (the dictionary is canonical for entities, attributes, and keys; the relationship tables between the `er-relationships` markers, generated and checked by `scripts/er_relationships.py`, are canonical for relationships, crow's-foot ends, and panel assignment; section 4 maps composite and multivalued attributes). The model reflects D-24 to D-41 in `../00-context.md` (D-28 as amended by D-35, D-31 as amended by D-40); table-level and column-level proposals, including the dispensing-class and prescription-evidence columns taken from `12-prescription-medicines-mexico.md` (P-08; IQ-12), stay labeled in the dictionary. If this brief and `../07-data-model.md` ever differ, the document prevails and the brief is corrected before commissioning.
 
 ## Content
 
-45 entities and 116 relationships in five panels. Each relationship appears in exactly one panel, the one whose home tables include the child; home tables are drawn with all their attributes, and parent tables from other panels are repeated as context boxes with name only. A sixth artboard is an index: the panel map (which entities each panel shows), the notation legend, and the composite and multivalued mapping below. Every entity box shows the Spanish presentation label as its title and the canonical English identifier beneath it; attribute and relationship labels keep the canonical column names.
+55 entities and 156 relationships in five panels. Each relationship appears in exactly one panel, the one whose home tables include the child; home tables are drawn with all their attributes, and parent tables from other panels are repeated as context boxes with name only. A sixth artboard is an index: the panel map (which entities each panel shows), the notation legend, and the composite and multivalued mapping below. Every entity box shows the Spanish presentation label as its title and the canonical English identifier beneath it; attribute and relationship labels keep the canonical column names.
 
 ### Entities and their Spanish labels
 
@@ -28,7 +28,8 @@ Sources and decisions: `../07-data-model.md` (the dictionary is canonical for en
 | `payment_provider_event` | Evento del proveedor de pago | 1 |
 | `online_payment` | Pago en línea | 1 |
 | `refund_request` | Solicitud de reembolso | 1 |
-| `guardian_access_grant` | Acceso del adulto responsable | 1 |
+| `guardian_access_grant` | Acceso temporal del tutor | 1 |
+| `consultation_follow_up_case` | Caso de seguimiento de consulta | 1 |
 | `role` | Rol | 2 |
 | `user_account` | Cuenta de usuario | 2 |
 | `employee` | Empleado | 2 |
@@ -43,6 +44,12 @@ Sources and decisions: `../07-data-model.md` (the dictionary is canonical for en
 | `prescription` | Receta | 2 |
 | `prescription_item` | Partida de receta | 2 |
 | `prescription_email_delivery` | Entrega de receta por correo | 2 |
+| `prescription_email_attempt` | Intento de envío de receta | 2 |
+| `technician` | Técnico | 2 |
+| `technician_qualification` | Habilitación de técnico | 2 |
+| `guardian` | Tutor | 2 |
+| `patient_guardian` | Vínculo de tutela | 2 |
+| `hospital_shift` | Turno hospitalario | 3 |
 | `specialty` | Especialidad | 3 |
 | `consultation_room` | Consultorio | 3 |
 | `service` | Servicio | 3 |
@@ -55,12 +62,15 @@ Sources and decisions: `../07-data-model.md` (the dictionary is canonical for en
 | `service_request` | Solicitud de servicio | 4 |
 | `service_request_log` | Historial de solicitud de servicio | 4 |
 | `service_payment_incident` | Incidencia de pago de servicio | 4 |
+| `check_in` | Registro de llegada | 4 |
+| `service_result` | Resultado de servicio | 4 |
 | `payment_order` | Orden de pago | 5 |
 | `payment_order_item` | Partida de orden de pago | 5 |
 | `sale` | Venta | 5 |
 | `sale_line` | Línea de venta | 5 |
 | `stock_movement` | Movimiento de inventario | 5 |
 | `sale_incident` | Incidencia de venta | 5 |
+| `sale_void_request` | Solicitud de anulación de venta | 5 |
 
 ### Panel 1: scheduling and online payments (`er-logical-scheduling-payments-es`)
 
@@ -69,18 +79,19 @@ Home tables, drawn with every attribute (base type; PK, FK, and UK markers as in
 - `schedule_block` (Bloque de horario): `schedule_block_id` int PK; `doctor_id` int FK; `weekday` tinyint; `start_local` time; `end_local` time; `consultation_room_id` smallint FK; `effective_from` date; `effective_to` date; `created_by_account_id` int FK; `created_at` datetime2.
 - `doctor_unavailability` (Ausencia del doctor): `doctor_unavailability_id` int PK; `doctor_id` int FK; `start_at` datetime2; `end_at` datetime2; `reason` nvarchar; `created_by_account_id` int FK; `created_at` datetime2.
 - `appointment_status` (Estado de cita): `appointment_status_id` tinyint PK; `name_es` nvarchar UK; `is_terminal` bit.
-- `cancellation_policy` (Política de cancelación): `cancellation_policy_id` smallint PK; `name` nvarchar UK; `full_refund_min_hours` smallint; `half_refund_min_hours` smallint; `full_refund_percent` decimal; `half_refund_percent` decimal; `late_refund_percent` decimal; `effective_from` date; `effective_to` date.
-- `appointment` (Cita): `appointment_id` int PK; `folio` varchar UK; `patient_id` int FK, UK; `doctor_id` int FK, UK; `specialty_id` smallint FK; `consultation_room_id` smallint FK, UK; `cancellation_policy_id` smallint FK; `appointment_status_id` tinyint FK; `start_at` datetime2; `end_at` datetime2; `price` decimal; `payment_deadline_at` datetime2; `booked_by_account_id` int FK; `canceled_at` datetime2; `canceled_by_account_id` int FK; `cancellation_reason` nvarchar; `cancellation_evidence` nvarchar; `refund_entitlement` decimal; `created_at` datetime2.
+- `cancellation_policy` (Política de cancelación): `cancellation_policy_id` smallint PK; `name` nvarchar UK; `applies_to` varchar UK; `full_refund_min_hours` smallint; `half_refund_min_hours` smallint; `full_refund_percent` decimal; `half_refund_percent` decimal; `late_refund_percent` decimal; `effective_from` date; `effective_to` date.
+- `appointment` (Cita): `appointment_id` int PK; `folio` varchar UK; `patient_id` int FK, UK; `doctor_id` int FK, UK; `specialty_id` smallint FK; `consultation_room_id` smallint FK, UK; `hospital_shift_id` tinyint FK; `cancellation_policy_id` smallint FK; `appointment_status_id` tinyint FK; `start_at` datetime2; `end_at` datetime2; `price` decimal; `payment_deadline_at` datetime2; `booked_by_account_id` int FK; `canceled_at` datetime2; `canceled_by_account_id` int FK; `cancellation_reason` nvarchar; `cancellation_evidence` nvarchar; `refund_entitlement` decimal; `created_at` datetime2.
 - `cancellation_request` (Solicitud de cancelación): `cancellation_request_id` int PK; `appointment_id` int FK, UK; `requested_by_doctor_id` int FK; `reason` nvarchar; `requested_at` datetime2; `state` varchar; `decided_by_account_id` int FK; `decided_at` datetime2; `decision_note` nvarchar.
-- `service_booking` (Reserva de servicios): `service_booking_id` int PK; `folio` varchar UK; `patient_id` int FK; `booked_by_account_id` int FK; `state` varchar; `payment_deadline_at` datetime2; `canceled_at` datetime2; `cancel_reason` nvarchar; `created_at` datetime2.
+- `service_booking` (Reserva de servicios): `service_booking_id` int PK; `folio` varchar UK; `patient_id` int FK; `booked_by_account_id` int FK; `cancellation_policy_id` smallint FK; `state` varchar; `payment_deadline_at` datetime2; `canceled_at` datetime2; `canceled_by_account_id` int FK; `cancel_reason` nvarchar; `created_at` datetime2.
 - `payment_reference` (Línea de captura): `payment_reference_id` int PK; `appointment_id` int FK, UK; `service_booking_id` int FK, UK; `reference_code` varchar UK; `amount` decimal; `currency` char; `issued_at` datetime2; `expires_at` datetime2; `state` varchar; `provider_reference` varchar.
 - `payment_reference_item` (Concepto de línea de captura): `payment_reference_item_id` int PK; `payment_reference_id` int FK, UK; `line_number` smallint; `item_kind` varchar; `appointment_id` int FK, UK; `service_request_id` int FK, UK; `description_snapshot` nvarchar; `amount` decimal.
 - `payment_provider_event` (Evento del proveedor de pago): `payment_provider_event_id` bigint PK; `payment_reference_id` int FK; `dedup_key` varchar UK; `provider_transaction_id` varchar; `reference_code` varchar; `amount` decimal; `currency` char; `provider_paid_at` datetime2; `received_at` datetime2; `verified_at` datetime2; `raw_payload` nvarchar; `match_result` varchar; `resolved_by_kind` varchar; `resolved_by_account_id` int FK; `resolved_at` datetime2; `resolution_outcome` varchar.
 - `online_payment` (Pago en línea): `online_payment_id` int PK; `payment_reference_id` int FK, UK; `payment_provider_event_id` bigint FK, UK; `provider_transaction_id` varchar UK; `amount` decimal; `currency` char; `provider_paid_at` datetime2; `verified_at` datetime2; `created_at` datetime2.
-- `refund_request` (Solicitud de reembolso): `refund_request_id` int PK; `appointment_id` int FK; `service_booking_id` int FK; `online_payment_id` int FK; `operation_key` uniqueidentifier UK; `amount` decimal; `origin` varchar; `state` varchar; `requested_at` datetime2; `executed_at` datetime2; `provider_refund_id` varchar; `evidence_reference` nvarchar; `failure_reason` nvarchar; `created_by_kind` varchar; `created_by_account_id` int FK.
-- `guardian_access_grant` (Acceso del adulto responsable): `guardian_access_grant_id` int PK; `appointment_id` int FK; `patient_id` int FK; `guardian_contact` nvarchar; `contact_verified_at` datetime2; `token_hash` varchar UK; `issued_at` datetime2; `expires_at` datetime2; `revoked_at` datetime2; `issued_by_account_id` int FK.
+- `refund_request` (Solicitud de reembolso): `refund_request_id` int PK; `appointment_id` int FK; `service_booking_id` int FK; `consultation_follow_up_case_id` int FK, UK; `online_payment_id` int FK; `operation_key` uniqueidentifier UK; `amount` decimal; `origin` varchar; `state` varchar; `requested_at` datetime2; `executed_at` datetime2; `provider_refund_id` varchar; `evidence_reference` nvarchar; `failure_reason` nvarchar; `created_by_kind` varchar; `created_by_account_id` int FK.
+- `guardian_access_grant` (Acceso temporal del tutor): `guardian_access_grant_id` int PK; `appointment_id` int FK; `patient_id` int FK; `guardian_id` int FK; `guardian_contact` nvarchar; `contact_verified_at` datetime2; `token_hash` varchar UK; `issued_at` datetime2; `expires_at` datetime2; `revoked_at` datetime2; `issued_by_account_id` int FK.
+- `consultation_follow_up_case` (Caso de seguimiento de consulta): `consultation_follow_up_case_id` int PK; `appointment_id` int FK, UK; `consultation_id` int FK; `opened_by_account_id` int FK; `opened_at` datetime2; `reason` nvarchar; `care_provided` varchar; `patient_choice` varchar; `patient_choice_at` datetime2; `patient_choice_by_account_id` int FK; `case_state` varchar; `review_outcome` varchar; `reviewed_by_account_id` int FK; `reviewed_at` datetime2; `review_note` nvarchar; `follow_up_appointment_id` int FK; `follow_up_note` nvarchar.
 
-Context tables, drawn as a box with name only: `doctor` (Doctor), `consultation_room` (Consultorio), `user_account` (Cuenta de usuario), `patient` (Paciente), `specialty` (Especialidad), `service_request` (Solicitud de servicio).
+Context tables, drawn as a box with name only: `doctor` (Doctor), `consultation_room` (Consultorio), `user_account` (Cuenta de usuario), `patient` (Paciente), `specialty` (Especialidad), `hospital_shift` (Turno hospitalario), `consultation` (Consulta), `service_request` (Solicitud de servicio), `guardian` (Tutor).
 
 | # | Parent | Child | Foreign-key column | Parent end | Child end |
 | --- | --- | --- | --- | --- | --- |
@@ -93,31 +104,42 @@ Context tables, drawn as a box with name only: `doctor` (Doctor), `consultation_
 | 7 | `doctor` | `appointment` | `doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 8 | `specialty` | `appointment` | `specialty_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 9 | `consultation_room` | `appointment` | `consultation_room_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 10 | `cancellation_policy` | `appointment` | `cancellation_policy_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 11 | `appointment_status` | `appointment` | `appointment_status_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 12 | `user_account` | `appointment` | `booked_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 13 | `user_account` | `appointment` | `canceled_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 14 | `appointment` | `cancellation_request` | `appointment_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 15 | `doctor` | `cancellation_request` | `requested_by_doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 16 | `user_account` | `cancellation_request` | `decided_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 17 | `appointment` | `payment_reference` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 18 | `service_booking` | `payment_reference` | `service_booking_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 19 | `payment_reference` | `payment_reference_item` | `payment_reference_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 20 | `appointment` | `payment_reference_item` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 21 | `service_request` | `payment_reference_item` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 22 | `payment_reference` | `payment_provider_event` | `payment_reference_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 23 | `user_account` | `payment_provider_event` | `resolved_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 24 | `payment_reference` | `online_payment` | `payment_reference_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 25 | `payment_provider_event` | `online_payment` | `payment_provider_event_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 26 | `appointment` | `refund_request` | `appointment_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 27 | `service_booking` | `refund_request` | `service_booking_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 28 | `online_payment` | `refund_request` | `online_payment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 29 | `user_account` | `refund_request` | `created_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 30 | `appointment` | `guardian_access_grant` | `appointment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 31 | `patient` | `guardian_access_grant` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 32 | `user_account` | `guardian_access_grant` | `issued_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 33 | `patient` | `service_booking` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 34 | `user_account` | `service_booking` | `booked_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 10 | `hospital_shift` | `appointment` | `hospital_shift_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 11 | `cancellation_policy` | `appointment` | `cancellation_policy_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 12 | `appointment_status` | `appointment` | `appointment_status_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 13 | `user_account` | `appointment` | `booked_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 14 | `user_account` | `appointment` | `canceled_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 15 | `appointment` | `cancellation_request` | `appointment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 16 | `doctor` | `cancellation_request` | `requested_by_doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 17 | `user_account` | `cancellation_request` | `decided_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 18 | `appointment` | `consultation_follow_up_case` | `appointment_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 19 | `consultation` | `consultation_follow_up_case` | `consultation_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 20 | `user_account` | `consultation_follow_up_case` | `opened_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 21 | `user_account` | `consultation_follow_up_case` | `patient_choice_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 22 | `user_account` | `consultation_follow_up_case` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 23 | `appointment` | `consultation_follow_up_case` | `follow_up_appointment_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 24 | `appointment` | `payment_reference` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 25 | `service_booking` | `payment_reference` | `service_booking_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 26 | `payment_reference` | `payment_reference_item` | `payment_reference_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 27 | `appointment` | `payment_reference_item` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 28 | `service_request` | `payment_reference_item` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 29 | `payment_reference` | `payment_provider_event` | `payment_reference_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 30 | `user_account` | `payment_provider_event` | `resolved_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 31 | `payment_reference` | `online_payment` | `payment_reference_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 32 | `payment_provider_event` | `online_payment` | `payment_provider_event_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 33 | `appointment` | `refund_request` | `appointment_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 34 | `service_booking` | `refund_request` | `service_booking_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 35 | `consultation_follow_up_case` | `refund_request` | `consultation_follow_up_case_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 36 | `online_payment` | `refund_request` | `online_payment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 37 | `user_account` | `refund_request` | `created_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 38 | `appointment` | `guardian_access_grant` | `appointment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 39 | `patient` | `guardian_access_grant` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 40 | `guardian` | `guardian_access_grant` | `guardian_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 41 | `user_account` | `guardian_access_grant` | `issued_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 42 | `patient` | `service_booking` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 43 | `user_account` | `service_booking` | `booked_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 44 | `cancellation_policy` | `service_booking` | `cancellation_policy_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 45 | `user_account` | `service_booking` | `canceled_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 
 ### Panel 2: people and clinical records (`er-logical-people-clinical-es`)
 
@@ -127,63 +149,83 @@ Home tables, drawn with every attribute (base type; PK, FK, and UK markers as in
 - `user_account` (Cuenta de usuario): `user_account_id` int PK; `role_id` tinyint FK; `login_email` nvarchar UK; `institutional_login_id` varchar UK; `institutional_login_issued_at` datetime2; `password_hash` varchar; `is_active` bit; `created_at` datetime2; `deactivated_at` datetime2; `reactivated_at` datetime2.
 - `employee` (Empleado): `employee_id` int PK; `user_account_id` int FK, UK; `employee_number` varchar UK; `first_name` nvarchar; `last_name_paternal` nvarchar; `last_name_maternal` nvarchar; `curp` char UK; `hire_date` date; `contact_email` nvarchar; `phone` varchar; `registered_by_account_id` int FK; `is_active` bit; `created_at` datetime2.
 - `doctor` (Doctor): `doctor_id` int PK, FK; `professional_license` varchar UK; `specialty_id` smallint FK; `identifier_specialty_id` smallint FK; `is_active` bit; `created_at` datetime2.
-- `patient` (Paciente): `patient_id` int PK; `user_account_id` int FK, UK; `first_name` nvarchar; `last_name_paternal` nvarchar; `last_name_maternal` nvarchar; `birth_date` date; `sex` char; `curp` char UK; `contact_email` nvarchar; `phone` varchar; `guardian_name` nvarchar; `guardian_relationship` nvarchar; `guardian_phone` varchar; `registered_by_account_id` int FK; `is_active` bit; `created_at` datetime2.
+- `patient` (Paciente): `patient_id` int PK; `user_account_id` int FK, UK; `first_name` nvarchar; `last_name_paternal` nvarchar; `last_name_maternal` nvarchar; `birth_date` date; `sex` char; `curp` char UK; `contact_email` nvarchar; `phone` varchar; `self_reported_height_cm` decimal; `self_reported_weight_kg` decimal; `registered_by_account_id` int FK; `account_linked_at` datetime2; `is_active` bit; `created_at` datetime2.
 - `medical_record` (Expediente clínico): `medical_record_id` int PK; `patient_id` int FK, UK; `blood_type` varchar; `allergy_status` varchar; `created_at` datetime2.
-- `patient_allergy` (Alergia del paciente): `patient_allergy_id` int PK; `medical_record_id` int FK; `description` nvarchar; `recorded_by_doctor_id` int FK; `recorded_at` datetime2; `is_active` bit; `inactivated_at` datetime2; `inactivation_reason` nvarchar; `supersedes_patient_allergy_id` int FK.
+- `patient_allergy` (Alergia del paciente): `patient_allergy_id` int PK; `medical_record_id` int FK; `description` nvarchar; `source` varchar; `recorded_by_doctor_id` int FK; `reported_by_account_id` int FK; `recorded_at` datetime2; `is_active` bit; `inactivated_at` datetime2; `inactivation_reason` nvarchar; `supersedes_patient_allergy_id` int FK.
 - `patient_condition` (Padecimiento previo): `patient_condition_id` int PK; `medical_record_id` int FK; `description` nvarchar; `recorded_by_doctor_id` int FK; `recorded_at` datetime2; `is_active` bit; `inactivated_at` datetime2; `inactivation_reason` nvarchar; `supersedes_patient_condition_id` int FK.
 - `consultation` (Consulta): `consultation_id` int PK; `appointment_id` int FK, UK; `doctor_id` int FK; `medical_record_id` int FK; `started_at` datetime2; `identity_verified_at` datetime2; `last_saved_at` datetime2; `consultation_row_version` rowversion; `closed_at` datetime2; `weight_kg` decimal; `height_cm` decimal; `findings` nvarchar; `diagnosis` nvarchar; `treatment` nvarchar; `observations` nvarchar; `outcome` nvarchar.
 - `consultation_addendum` (Adenda de consulta): `consultation_addendum_id` int PK; `consultation_id` int FK; `doctor_id` int FK; `addendum_text` nvarchar; `reason` nvarchar; `created_at` datetime2.
 - `consultation_prescription_entry` (Entrada de receta en consulta): `consultation_prescription_entry_id` int PK; `consultation_id` int FK, UK; `line_number` smallint; `medication_id` int FK; `medication_text` nvarchar; `instructions` nvarchar; `updated_at` datetime2.
 - `prescription` (Receta): `prescription_id` int PK; `folio` varchar UK; `consultation_id` int FK; `issued_at` datetime2; `doctor_name_snapshot` nvarchar; `doctor_license_snapshot` varchar; `patient_name_snapshot` nvarchar; `patient_age_years` tinyint; `diagnosis` nvarchar; `treatment` nvarchar; `observations` nvarchar; `supersedes_prescription_id` int FK; `is_superseded` bit. A filtered unique index permits one original prescription per consultation while allowing linked corrections.
 - `prescription_item` (Partida de receta): `prescription_item_id` int PK; `prescription_id` int FK, UK; `line_number` smallint; `medication_id` int FK; `medication_text` nvarchar; `instructions` nvarchar.
-- `prescription_email_delivery` (Entrega de receta por correo): `prescription_email_delivery_id` bigint PK; `prescription_id` int FK, UK; `recipient_email_snapshot` nvarchar; `state` varchar; `attempt_count` smallint; `queued_at` datetime2; `last_attempt_at` datetime2; `sent_at` datetime2; `provider_message_id` nvarchar UK; `last_error_code` nvarchar.
+- `prescription_email_delivery` (Entrega de receta por correo): `prescription_email_delivery_id` bigint PK; `prescription_id` int FK, UK; `recipient_email_snapshot` nvarchar; `idempotency_key` uniqueidentifier UK; `state` varchar; `attempt_count` smallint; `queued_at` datetime2; `first_attempt_at` datetime2; `next_attempt_at` datetime2; `sent_at` datetime2; `failed_at` datetime2.
+- `prescription_email_attempt` (Intento de envío de receta): `prescription_email_attempt_id` bigint PK; `prescription_email_delivery_id` bigint FK, UK; `attempt_number` tinyint; `scheduled_for` datetime2; `attempted_at` datetime2; `outcome` varchar; `provider_message_id` nvarchar UK; `error_code` nvarchar.
+- `technician` (Técnico): `technician_id` int PK, FK; `qualification_note` nvarchar; `created_at` datetime2.
+- `technician_qualification` (Habilitación de técnico): `technician_qualification_id` int PK; `technician_id` int FK, UK; `service_id` smallint FK; `specialty_id` smallint FK; `is_active` bit; `granted_by_account_id` int FK; `granted_at` datetime2; `revoked_by_account_id` int FK; `revoked_at` datetime2.
+- `guardian` (Tutor): `guardian_id` int PK; `user_account_id` int FK, UK; `first_name` nvarchar; `last_name_paternal` nvarchar; `last_name_maternal` nvarchar; `birth_date` date; `registered_by_account_id` int FK; `created_at` datetime2.
+- `patient_guardian` (Vínculo de tutela): `patient_guardian_id` int PK; `patient_id` int FK, UK; `guardian_id` int FK; `relationship` nvarchar; `is_active` bit; `linked_at` datetime2; `linked_by_account_id` int FK; `unlinked_at` datetime2; `unlinked_by_account_id` int FK; `end_reason` varchar.
 
-Context tables, drawn as a box with name only: `specialty` (Especialidad), `appointment` (Cita), `medication` (Medicamento).
+Context tables, drawn as a box with name only: `specialty` (Especialidad), `service` (Servicio), `appointment` (Cita), `medication` (Medicamento).
 
 | # | Parent | Child | Foreign-key column | Parent end | Child end |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `role` | `user_account` | `role_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 2 | `user_account` | `employee` | `user_account_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 2 | `user_account` | `employee` | `user_account_id` | zero or one (`\|o`) | zero or one (`o\|`) |
 | 3 | `user_account` | `employee` | `registered_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 4 | `employee` | `doctor` | `doctor_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
 | 5 | `specialty` | `doctor` | `specialty_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 6 | `specialty` | `doctor` | `identifier_specialty_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 7 | `user_account` | `patient` | `user_account_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 8 | `user_account` | `patient` | `registered_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 9 | `patient` | `medical_record` | `patient_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 10 | `medical_record` | `patient_allergy` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 11 | `doctor` | `patient_allergy` | `recorded_by_doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 12 | `patient_allergy` | `patient_allergy` | `supersedes_patient_allergy_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 13 | `medical_record` | `patient_condition` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 14 | `doctor` | `patient_condition` | `recorded_by_doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 15 | `patient_condition` | `patient_condition` | `supersedes_patient_condition_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 16 | `appointment` | `consultation` | `appointment_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 17 | `doctor` | `consultation` | `doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 18 | `medical_record` | `consultation` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 19 | `consultation` | `consultation_addendum` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 20 | `doctor` | `consultation_addendum` | `doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 21 | `consultation` | `consultation_prescription_entry` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 22 | `medication` | `consultation_prescription_entry` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 23 | `consultation` | `prescription` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 24 | `prescription` | `prescription` | `supersedes_prescription_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 25 | `prescription` | `prescription_item` | `prescription_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 26 | `medication` | `prescription_item` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 27 | `prescription` | `prescription_email_delivery` | `prescription_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 7 | `employee` | `technician` | `technician_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 8 | `technician` | `technician_qualification` | `technician_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 9 | `service` | `technician_qualification` | `service_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 10 | `specialty` | `technician_qualification` | `specialty_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 11 | `user_account` | `technician_qualification` | `granted_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 12 | `user_account` | `technician_qualification` | `revoked_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 13 | `user_account` | `patient` | `user_account_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 14 | `user_account` | `patient` | `registered_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 15 | `user_account` | `guardian` | `user_account_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 16 | `user_account` | `guardian` | `registered_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 17 | `patient` | `patient_guardian` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 18 | `guardian` | `patient_guardian` | `guardian_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 19 | `user_account` | `patient_guardian` | `linked_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 20 | `user_account` | `patient_guardian` | `unlinked_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 21 | `patient` | `medical_record` | `patient_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 22 | `medical_record` | `patient_allergy` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 23 | `doctor` | `patient_allergy` | `recorded_by_doctor_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 24 | `user_account` | `patient_allergy` | `reported_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 25 | `patient_allergy` | `patient_allergy` | `supersedes_patient_allergy_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 26 | `medical_record` | `patient_condition` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 27 | `doctor` | `patient_condition` | `recorded_by_doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 28 | `patient_condition` | `patient_condition` | `supersedes_patient_condition_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 29 | `appointment` | `consultation` | `appointment_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 30 | `doctor` | `consultation` | `doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 31 | `medical_record` | `consultation` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 32 | `consultation` | `consultation_addendum` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 33 | `doctor` | `consultation_addendum` | `doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 34 | `consultation` | `consultation_prescription_entry` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 35 | `medication` | `consultation_prescription_entry` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 36 | `consultation` | `prescription` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 37 | `prescription` | `prescription` | `supersedes_prescription_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 38 | `prescription` | `prescription_item` | `prescription_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 39 | `medication` | `prescription_item` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 40 | `prescription` | `prescription_email_delivery` | `prescription_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 41 | `prescription_email_delivery` | `prescription_email_attempt` | `prescription_email_delivery_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 
 ### Panel 3: catalogs and audit logs (`er-logical-catalogs-audit-es`)
 
 Home tables, drawn with every attribute (base type; PK, FK, and UK markers as in the dictionary):
 
+- `hospital_shift` (Turno hospitalario): `hospital_shift_id` tinyint PK; `code` varchar UK; `name_es` nvarchar; `start_local` time; `end_local` time; `crosses_midnight` bit; `allows_consultations` bit; `allows_services` bit; `cash_desk_sells_services` bit.
 - `specialty` (Especialidad): `specialty_id` smallint PK; `name` nvarchar UK; `institutional_code` char UK; `consultation_price` decimal; `is_active` bit.
 - `consultation_room` (Consultorio): `consultation_room_id` smallint PK; `code` varchar UK; `name` nvarchar; `floor` smallint; `is_active` bit.
 - `service` (Servicio): `service_id` smallint PK; `name` nvarchar UK; `price` decimal; `scope` varchar; `description` nvarchar; `is_online_bookable` bit; `requires_scheduling` bit; `payment_before_fulfillment` bit; `requires_prescription` bit; `is_custom` bit UK; `is_active` bit.
 - `specialty_service` (Servicio por especialidad): `specialty_service_id` int PK; `specialty_id` smallint FK, UK; `service_id` smallint FK; `is_active` bit; `created_at` datetime2.
-- `medication` (Medicamento): `medication_id` int PK; `name` nvarchar UK; `presentation` nvarchar; `sellable_unit` nvarchar; `unit_price` decimal; `stock_quantity` int; `is_active` bit.
+- `medication` (Medicamento): `medication_id` int PK; `name` nvarchar UK; `presentation` nvarchar; `sellable_unit` nvarchar; `unit_price` decimal; `stock_quantity` int; `dispensing_class` varchar; `requires_prescription` bit; `is_antibiotic` bit; `is_active` bit.
 - `appointment_status_log` (Bitácora de estados de cita): `appointment_status_log_id` bigint PK; `appointment_id` int FK; `appointment_folio` varchar; `logged_at` datetime2; `old_status_id` tinyint FK; `new_status_id` tinyint FK; `appointment_start_at` datetime2; `specialty_id` smallint FK; `price` decimal; `cancellation_policy_id` smallint FK; `refunded_amount` decimal; `actor_kind` varchar; `actor_account_id` int FK; `reason` nvarchar.
 - `consultation_history_log` (Bitácora de historial de consultas): `consultation_history_log_id` bigint PK; `actor_kind` varchar; `actor_account_id` int FK; `client_ip` varchar; `appointment_id` int FK; `appointment_folio` varchar; `appointment_date` date; `appointment_time` time; `patient_id` int FK; `prescription_folio` varchar; `doctor_id` int FK; `consultation_outcome` varchar; `specialty_id` smallint FK; `consultation_room_id` smallint FK; `logged_at` datetime2.
-- `account_event_log` (Bitácora de eventos de cuenta): `account_event_log_id` bigint PK; `user_account_id` int FK; `event_type` varchar; `attempted_login` nvarchar; `old_value` nvarchar; `new_value` nvarchar; `actor_kind` varchar; `actor_account_id` int FK; `client_ip` varchar; `reason` nvarchar; `logged_at` datetime2.
+- `account_event_log` (Bitácora de eventos de cuenta): `account_event_log_id` bigint PK; `user_account_id` int FK; `employee_id` int FK; `patient_id` int FK; `event_type` varchar; `attempted_login` nvarchar; `old_value` nvarchar; `new_value` nvarchar; `actor_kind` varchar; `actor_account_id` int FK; `client_ip` varchar; `reason` nvarchar; `logged_at` datetime2.
 
-Context tables, drawn as a box with name only: `appointment` (Cita), `appointment_status` (Estado de cita), `cancellation_policy` (Política de cancelación), `user_account` (Cuenta de usuario), `patient` (Paciente), `doctor` (Doctor).
+Context tables, drawn as a box with name only: `appointment` (Cita), `appointment_status` (Estado de cita), `cancellation_policy` (Política de cancelación), `user_account` (Cuenta de usuario), `patient` (Paciente), `doctor` (Doctor), `employee` (Empleado).
 
 | # | Parent | Child | Foreign-key column | Parent end | Child end |
 | --- | --- | --- | --- | --- | --- |
@@ -202,18 +244,22 @@ Context tables, drawn as a box with name only: `appointment` (Cita), `appointmen
 | 13 | `specialty` | `consultation_history_log` | `specialty_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 14 | `consultation_room` | `consultation_history_log` | `consultation_room_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 15 | `user_account` | `account_event_log` | `user_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 16 | `user_account` | `account_event_log` | `actor_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 16 | `employee` | `account_event_log` | `employee_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 17 | `patient` | `account_event_log` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 18 | `user_account` | `account_event_log` | `actor_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 
 ### Panel 4: service requests and fulfillment (`er-logical-service-fulfillment-es`)
 
 Home tables, drawn with every attribute (base type; PK, FK, and UK markers as in the dictionary):
 
 - `service_order` (Orden de servicio): `service_order_id` int PK; `consultation_id` int FK, UK; `state` varchar; `issued_at` datetime2; `clinical_note` nvarchar; `created_at` datetime2.
-- `service_request` (Solicitud de servicio): `service_request_id` int PK; `service_id` smallint FK; `service_name_snapshot` nvarchar; `origin` varchar; `service_order_id` int FK; `consultation_id` int FK; `appointment_id` int FK; `service_booking_id` int FK; `patient_id` int FK; `customer_name` nvarchar; `quantity` smallint; `unit_price` decimal; `custom_description` nvarchar; `custom_reason` nvarchar; `clinical_indication` nvarchar; `payment_timing` varchar; `payment_state` varchar; `payment_channel` varchar; `paid_at` datetime2; `requested_by_kind` varchar; `requested_by_account_id` int FK; `requested_at` datetime2; `scheduled_at` datetime2; `scheduled_room_id` smallint FK; `fulfillment_state` varchar; `performed_by_kind` varchar; `performed_by_doctor_id` int FK; `performed_by_employee_id` int FK; `started_at` datetime2; `completed_at` datetime2; `location` nvarchar; `outcome_reason` nvarchar; `created_at` datetime2.
+- `service_request` (Solicitud de servicio): `service_request_id` int PK; `service_id` smallint FK; `service_name_snapshot` nvarchar; `origin` varchar; `service_order_id` int FK; `consultation_id` int FK; `appointment_id` int FK; `service_booking_id` int FK; `patient_id` int FK; `customer_name` nvarchar; `quantity` smallint; `unit_price` decimal; `custom_description` nvarchar; `custom_reason` nvarchar; `clinical_indication` nvarchar; `payment_timing` varchar; `payment_state` varchar; `payment_channel` varchar; `paid_at` datetime2; `requested_by_kind` varchar; `requested_by_account_id` int FK; `requested_at` datetime2; `scheduled_at` datetime2; `scheduled_end_at` datetime2; `scheduled_shift_id` tinyint FK; `scheduled_room_id` smallint FK; `fulfillment_state` varchar; `performed_by_kind` varchar; `performed_by_doctor_id` int FK; `performed_by_technician_id` int FK; `technician_assigned_at` datetime2; `technician_assigned_by_account_id` int FK; `started_at` datetime2; `completed_at` datetime2; `location` nvarchar; `outcome_reason` nvarchar; `created_at` datetime2.
 - `service_request_log` (Historial de solicitud de servicio): `service_request_log_id` bigint PK; `service_request_id` int FK; `aspect` varchar; `old_value` nvarchar; `new_value` nvarchar; `detail` nvarchar; `actor_kind` varchar; `actor_account_id` int FK; `reason` nvarchar; `logged_at` datetime2.
 - `service_payment_incident` (Incidencia de pago de servicio): `service_payment_incident_id` int PK; `service_request_id` int FK, UK; `payment_order_id` int FK; `patient_id` int FK; `customer_name` nvarchar; `amount_due` decimal; `recorded_by_kind` varchar; `recorded_by_account_id` int FK; `recorded_at` datetime2; `reason` nvarchar; `state` varchar; `review_state` varchar; `reviewed_by_account_id` int FK; `reviewed_at` datetime2; `review_outcome` nvarchar; `settled_sale_id` int FK.
+- `check_in` (Registro de llegada): `check_in_id` int PK; `appointment_id` int FK, UK; `service_request_id` int FK, UK; `checked_in_by_account_id` int FK; `checked_in_at` datetime2; `guardian_id` int FK; `notes` nvarchar.
+- `service_result` (Resultado de servicio): `service_result_id` int PK; `service_request_id` int FK, UK; `version_number` smallint; `template_code` varchar; `result_summary` nvarchar; `report_document_ref` nvarchar; `graph_data` nvarchar; `is_simulated` bit; `generated_by_kind` varchar; `generated_by_account_id` int FK; `generated_at` datetime2.
 
-Context tables, drawn as a box with name only: `consultation` (Consulta), `service` (Servicio), `appointment` (Cita), `service_booking` (Reserva de servicios), `patient` (Paciente), `user_account` (Cuenta de usuario), `consultation_room` (Consultorio), `doctor` (Doctor), `employee` (Empleado), `payment_order` (Orden de pago), `sale` (Venta).
+Context tables, drawn as a box with name only: `consultation` (Consulta), `service` (Servicio), `appointment` (Cita), `service_booking` (Reserva de servicios), `patient` (Paciente), `user_account` (Cuenta de usuario), `hospital_shift` (Turno hospitalario), `consultation_room` (Consultorio), `doctor` (Doctor), `technician` (Técnico), `guardian` (Tutor), `payment_order` (Orden de pago), `sale` (Venta).
 
 | # | Parent | Child | Foreign-key column | Parent end | Child end |
 | --- | --- | --- | --- | --- | --- |
@@ -225,17 +271,25 @@ Context tables, drawn as a box with name only: `consultation` (Consulta), `servi
 | 6 | `service_booking` | `service_request` | `service_booking_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 7 | `patient` | `service_request` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 8 | `user_account` | `service_request` | `requested_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 9 | `consultation_room` | `service_request` | `scheduled_room_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 10 | `doctor` | `service_request` | `performed_by_doctor_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 11 | `employee` | `service_request` | `performed_by_employee_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 12 | `service_request` | `service_request_log` | `service_request_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 13 | `user_account` | `service_request_log` | `actor_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 14 | `service_request` | `service_payment_incident` | `service_request_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 15 | `payment_order` | `service_payment_incident` | `payment_order_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 16 | `patient` | `service_payment_incident` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 17 | `user_account` | `service_payment_incident` | `recorded_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 18 | `user_account` | `service_payment_incident` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 19 | `sale` | `service_payment_incident` | `settled_sale_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 9 | `hospital_shift` | `service_request` | `scheduled_shift_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 10 | `consultation_room` | `service_request` | `scheduled_room_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 11 | `doctor` | `service_request` | `performed_by_doctor_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 12 | `technician` | `service_request` | `performed_by_technician_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 13 | `user_account` | `service_request` | `technician_assigned_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 14 | `appointment` | `check_in` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 15 | `service_request` | `check_in` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 16 | `user_account` | `check_in` | `checked_in_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 17 | `guardian` | `check_in` | `guardian_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 18 | `service_request` | `service_result` | `service_request_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 19 | `user_account` | `service_result` | `generated_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 20 | `service_request` | `service_request_log` | `service_request_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 21 | `user_account` | `service_request_log` | `actor_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 22 | `service_request` | `service_payment_incident` | `service_request_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 23 | `payment_order` | `service_payment_incident` | `payment_order_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 24 | `patient` | `service_payment_incident` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 25 | `user_account` | `service_payment_incident` | `recorded_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 26 | `user_account` | `service_payment_incident` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 27 | `sale` | `service_payment_incident` | `settled_sale_id` | zero or one (`\|o`) | zero or more (`o{`) |
 
 ### Panel 5: payment orders and sales (`er-logical-orders-sales-es`)
 
@@ -244,11 +298,12 @@ Home tables, drawn with every attribute (base type; PK, FK, and UK markers as in
 - `payment_order` (Orden de pago): `payment_order_id` int PK; `folio` varchar UK; `consultation_id` int FK, UK; `patient_id` int FK; `patient_name_snapshot` nvarchar; `state` varchar; `total_amount` decimal; `issued_at` datetime2; `expires_at` datetime2; `closed_at` datetime2; `close_reason` nvarchar.
 - `payment_order_item` (Partida de orden de pago): `payment_order_item_id` int PK; `payment_order_id` int FK, UK; `line_number` smallint; `service_id` smallint FK; `medication_id` int FK; `service_request_id` int FK, UK; `prescription_item_id` int FK; `description_snapshot` nvarchar; `sellable_unit_snapshot` nvarchar; `quantity` int; `unit_price` decimal; `is_optional` bit.
 - `sale` (Venta): `sale_id` int PK; `receipt_folio` varchar UK; `cashier_account_id` int FK; `patient_id` int FK; `customer_name` nvarchar; `payment_order_id` int FK, UK; `state` varchar; `total_amount` decimal; `finalized_at` datetime2; `created_at` datetime2.
-- `sale_line` (Línea de venta): `sale_line_id` int PK; `sale_id` int FK, UK; `line_number` smallint; `medication_id` int FK; `service_id` smallint FK; `service_request_id` int FK, UK; `quantity` int; `unit_price` decimal.
+- `sale_line` (Línea de venta): `sale_line_id` int PK; `sale_id` int FK, UK; `line_number` smallint; `medication_id` int FK; `service_id` smallint FK; `service_request_id` int FK, UK; `quantity` int; `unit_price` decimal; `prescription_source` varchar; `prescription_id` int FK; `prescriber_name` nvarchar; `prescriber_license` varchar; `prescribed_on` date; `document_action` varchar; `prescription_verified_by_account_id` int FK; `prescription_verified_at` datetime2.
 - `stock_movement` (Movimiento de inventario): `stock_movement_id` bigint PK; `medication_id` int FK; `movement_type` varchar; `quantity` int; `sale_line_id` int FK; `reason` nvarchar; `created_by_kind` varchar; `created_by_account_id` int FK; `created_at` datetime2.
 - `sale_incident` (Incidencia de venta): `sale_incident_id` int PK; `sale_id` int FK; `reported_by_account_id` int FK; `reported_at` datetime2; `description` nvarchar; `review_state` varchar; `reviewed_by_account_id` int FK; `reviewed_at` datetime2; `review_outcome` nvarchar.
+- `sale_void_request` (Solicitud de anulación de venta): `sale_void_request_id` int PK; `sale_id` int FK, UK; `requested_by_account_id` int FK; `requested_at` datetime2; `reason` nvarchar; `evidence_reference` nvarchar; `state` varchar; `decided_by_account_id` int FK; `decided_at` datetime2; `decision_note` nvarchar.
 
-Context tables, drawn as a box with name only: `consultation` (Consulta), `patient` (Paciente), `service` (Servicio), `medication` (Medicamento), `service_request` (Solicitud de servicio), `prescription_item` (Partida de receta), `user_account` (Cuenta de usuario).
+Context tables, drawn as a box with name only: `consultation` (Consulta), `patient` (Paciente), `service` (Servicio), `medication` (Medicamento), `service_request` (Solicitud de servicio), `prescription_item` (Partida de receta), `user_account` (Cuenta de usuario), `prescription` (Receta).
 
 | # | Parent | Child | Foreign-key column | Parent end | Child end |
 | --- | --- | --- | --- | --- | --- |
@@ -266,29 +321,40 @@ Context tables, drawn as a box with name only: `consultation` (Consulta), `patie
 | 12 | `medication` | `sale_line` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 13 | `service` | `sale_line` | `service_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 14 | `service_request` | `sale_line` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 15 | `medication` | `stock_movement` | `medication_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 16 | `sale_line` | `stock_movement` | `sale_line_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 17 | `user_account` | `stock_movement` | `created_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 18 | `sale` | `sale_incident` | `sale_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 19 | `user_account` | `sale_incident` | `reported_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 20 | `user_account` | `sale_incident` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 15 | `prescription` | `sale_line` | `prescription_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 16 | `user_account` | `sale_line` | `prescription_verified_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 17 | `medication` | `stock_movement` | `medication_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 18 | `sale_line` | `stock_movement` | `sale_line_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 19 | `user_account` | `stock_movement` | `created_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 20 | `sale` | `sale_incident` | `sale_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 21 | `user_account` | `sale_incident` | `reported_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 22 | `user_account` | `sale_incident` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 23 | `sale` | `sale_void_request` | `sale_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 24 | `user_account` | `sale_void_request` | `requested_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 25 | `user_account` | `sale_void_request` | `decided_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 
 ### Composite and multivalued attributes (for the index artboard)
 
 | Conceptual attribute | Entity | Representation in the logical model | Reason |
 | --- | --- | --- | --- |
 | Full name (composite: given names, paternal surname, maternal surname) | Patient, employee | Columns `first_name`, `last_name_paternal`, `last_name_maternal` | Atomic values (1NF); Mexican naming |
-| Responsible adult (composite: name, relationship, phone) | Patient | Columns `guardian_name`, `guardian_relationship`, `guardian_phone` | PRN-12 (P-09) |
-| Allergies (multivalued) | Medical record | Child table `patient_allergy` | PRN-14; linked versions, never deleted (D-24) |
+| Guardians (multivalued; each with name, birth date, and relationship to the child) | Patient (minor) | Entity `guardian` with its composite name, and link table `patient_guardian`, whose `relationship` belongs to the link | D-34; the shape allows several guardians per minor, which P-31 decides |
+| Allergies (multivalued) | Medical record | Child table `patient_allergy`, with `source` separating clinician entries from those the adult enters at registration | PRN-14; linked versions, never deleted (D-24); D-34; source proposed (P-32) |
 | Previous conditions (multivalued) | Medical record | Child table `patient_condition` | PRN-14; linked versions (D-24) |
 | Medications and treatments (multivalued) | Prescription | Child table `prescription_item` | S1 prescription fields |
 | Patient age (derived) | Patient, prescription | Not stored in `patient`; calculated from `birth_date` at the relevant date; frozen as `patient_age_years` on the prescription at issuance | Historical documents must not change when time passes |
 | Weight and height (per care episode) | Consultation | Columns `weight_kg`, `height_cm` on `consultation`; the record shows the latest values | Proposed relocation (IQ-04) |
+| Weight and height (self-reported at registration) | Patient | Columns `self_reported_weight_kg`, `self_reported_height_cm` on `patient`, kept apart from measured values | D-34; whether they become medical history is P-32 |
+| Technician qualifications (multivalued) | Technician | Child table `technician_qualification`, one service or one specialty per row | D-33; shape proposed (P-21) |
+| Service results (multivalued: versions) | Service request | Child table `service_result`, one row per version | D-33; corrections and templates P-30 |
+| Delivery attempts (multivalued, at most three) | Prescription e-mail delivery | Child table `prescription_email_attempt` | D-40 |
 | Requested or performed services (multivalued) | Consultation, appointment booking, service-only booking | `service_request` rows with their origin; the consultation's rows hang from the `service_order` header | D-25; D-26; one record per service whatever its origin |
 | Items to pay (multivalued) | Pending payment order | Child table `payment_order_item`, each line pointing to the prescription or service-order line it came from | D-25; the cashier reads only this table and its header (RN-31) |
 | Items charged online (multivalued) | Payment reference | Child table `payment_reference_item` (consultation fee and services) | D-26; a service is charged in at most one reference (RN-33) |
 
 Decision G-1 (2026-10-19): a foreign key that is unique only together with other columns, or only for some rows, has a zero-or-more child end. This changed nine relationships from zero or one to zero or more: `appointment.patient_id`, `appointment.doctor_id`, `appointment.consultation_room_id`, `payment_reference_item.payment_reference_id`, `consultation_prescription_entry.consultation_id`, `prescription_item.prescription_id`, `specialty_service.specialty_id`, `payment_order_item.payment_order_id`, `sale_line.sale_id`.
+
+Correction of the G-1 application (2026-10-21): `scripts/er_relationships.py` now gives a zero-or-more child end to a single-column unique constraint whose where-clause is anything other than a plain not-null filter. `cancellation_request.appointment_id`, unique only while the request is pending, therefore changes from zero or one to zero or more (Panel 1, relationship 15), and `sale_void_request.sale_id` follows the same rule; the 2026-10-19 artifact still shows the earlier end for `cancellation_request`.
 
 ## Style and notation
 
@@ -303,14 +369,14 @@ Decision G-1 (2026-10-19): a foreign key that is unique only together with other
 
 - Artifact: one Claude Design canvas holding six artboards named exactly `er-logical-model-es` (index), `er-logical-scheduling-payments-es`, `er-logical-people-clinical-es`, `er-logical-catalogs-audit-es`, `er-logical-service-fulfillment-es`, and `er-logical-orders-sales-es`.
 - Language: Spanish for titles, entity labels, legends, notes, and annotations; canonical table and column identifiers stay in English and are always accompanied by the Spanish entity label.
-- Canvas sizes (CSS px at 100 %): each panel up to about 3600 × 2800 (tabloid landscape when printed); the index about 2000 × 1400 (letter landscape).
+- Canvas sizes (CSS px at 100 %): each panel up to about 3600 × 2800 (tabloid landscape when printed); the index about 2000 × 1400 (letter landscape). Panels 1 and 2 now hold 45 and 41 relationships; if a panel cannot meet the legibility rules at that size, it is split into boards with the suffixes `-a` and `-b` (and `-c` if needed), each relationship staying on exactly one board, and the Result records the split.
 - Legibility at 100 %: attribute text at least 12 px, entity titles at least 15 px, relationship labels at least 12 px, panel titles at least 28 px; no label overlaps a line, box, or another label; nothing clipped.
 - Exports: none are imported into the repository unless the team accepts an artifact; an accepted export goes to `design/er-logical-model/`.
 
 ## Constraints
 
-- Do not add, remove, rename, merge, or reinterpret any entity, attribute, key marker, relationship, cardinality, or label; draw the cardinalities exactly as the tables say, including the nine relationships whose foreign key is unique only with other columns or only for some rows, which are zero or more (G-1).
-- Every one of the 116 relationships is drawn exactly once across the five panels.
+- Do not add, remove, rename, merge, or reinterpret any entity, attribute, key marker, relationship, cardinality, or label; draw the cardinalities exactly as the tables say, including every relationship whose foreign key is unique only with other columns or only for some rows, which is zero or more (G-1 and its 2026-10-21 correction).
+- Every one of the 156 relationships is drawn exactly once across the five panels.
 - Fictional system; nothing is presented as implemented.
 
 ## Instructions for Claude Design
@@ -320,11 +386,11 @@ Input: only the Spanish brief `espanol/docs/briefs/er-logical-model.md` (this fi
 ## Acceptance checklist
 
 - [ ] Six artboards exist with the exact names, created from the Spanish brief, entirely in Spanish apart from canonical identifiers.
-- [ ] Every entity, attribute, key marker, and relationship of each panel table appears exactly once with its ends and label; 116 relationships in total.
+- [ ] Every entity, attribute, key marker, and relationship of each panel table appears exactly once with its ends and label; 156 relationships in total.
 - [ ] Crow's-foot symbols as specified; legend on every panel.
 - [ ] Composite and multivalued mapping present on the index.
 - [ ] Legibility rules met at 100 %; no overlaps or clipping.
-- [ ] Reviewed visually and semantically by the team (pending; an artifact is a review candidate until then), including the nine relationships changed to zero or more by G-1.
+- [ ] Reviewed visually and semantically by the team (pending; an artifact is a review candidate until then), including the relationships drawn as zero or more under G-1 and the 2026-10-21 correction of `cancellation_request`.
 - [ ] Readable inside the Spanish submission PDF (checked when the PDF exists).
 
 ## Result
@@ -338,3 +404,5 @@ Input: only the Spanish brief `espanol/docs/briefs/er-logical-model.md` (this fi
 2026-10-19, update of the same artifact (version id 1792391170-d859) for decision G-1: the child ends of the nine relationships whose foreign key is unique only with other columns or only for some rows were redrawn as zero or more (four on `er-logical-scheduling-payments-es`, two on `er-logical-people-clinical-es`, one on `er-logical-catalogs-audit-es`, two on `er-logical-orders-sales-es`), and the index note now states the G-1 rule instead of a review request. The text comparison against the Spanish brief matches attributes, FK labels, and end symbols on all five panels (34, 27, 16, 19, 20). The change was not visually inspected. Status unchanged: not accepted; pending the project owner's visual review; no export imported.
 
 2026-10-19, verification without changes (live 1792391170-d859): no decision recorded since the last update changes this diagram's content, so no artboard was edited. Checked: the live files equal the published sources; attributes, FK labels, and crow's-foot end pairs match the brief on all five panels (34, 27, 16, 19, 20), the brief matches the dictionary column for column (45 tables, 461 columns), `consultation_prescription_entry` is a separate working table and only `prescription`/`prescription_item` hold final content. Legibility, checked geometrically from the board sources because the browser extension was not connected: no text overlaps another label or box, no label line is likely to overflow its box, and the smallest font is 11 px (the filtered-index note) and 12 px elsewhere. Known limitation: the boards are up to 3608 × 2460 px per panel; placed on a single portrait page, their text would shrink to roughly 2–4 pt, so the report needs a landscape or multi-page layout or exported detail crops. Not visually inspected. Status: updated, pending the project owner's visual review; not accepted; no export imported.
+
+2026-10-21, out of date (not re-commissioned): the dictionary grew to 55 tables, 579 columns, and 156 relationships (45, 41, 18, 27, and 25 per panel) with the D-32–D-41 tables and columns and the proposed columns of `12-prescription-medicines-mexico.md`, and the G-1 correction changed `cancellation_request.appointment_id` to zero or more. The artifact https://claude.ai/artifact/5RejpdgwYbsSZd6YwT3UEv (version 1792391170-d859) predates D-32–D-41 and no longer matches this brief. Re-commissioning from the updated Spanish brief is pending and was not done in this update; no artifact was created or edited. Status: out of date; not accepted; no export imported.

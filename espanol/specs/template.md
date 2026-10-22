@@ -15,7 +15,7 @@ Qué problema resuelve, para quién y qué resultado observable produce. Indicar
 
 ## Actores, permisos y datos
 
-Quién inicia, quién confirma y quién puede consultar. Entradas, salidas, campos obligatorios y datos que no deben exponerse. Para roles internos, incluir restricción de VPN.
+Quién inicia, quién confirma y quién puede consultar. Entradas, salidas, campos obligatorios y datos que no deben exponerse. Para roles internos, incluir la restricción de red del hospital (disponible solo en sus instalaciones, nunca mediante acceso remoto).
 
 ## Comportamiento
 

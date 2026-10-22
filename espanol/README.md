@@ -4,9 +4,9 @@
 
 Estado: borrador v0.1. Fecha: 2026-10-12.
 
-Proyecto académico para gestionar citas, consultas, recetas, medicamentos, servicios y pagos con Microsoft SQL Server. Las cinco experiencias serán web: paciente, doctor, recepcionista, cajero y administrador. Las funciones de recepcionista, cajero y administrador, y las funciones de consultorio del doctor, requieren acceso por VPN a la red privada del hospital (D-03/D-09).
+Proyecto académico para gestionar citas, consultas, recetas, medicamentos, servicios y pagos con Microsoft SQL Server. Las cinco experiencias serán web: paciente, doctor, recepcionista, cajero y administrador. Las funciones de recepcionista, cajero y administrador, y las funciones de consultorio del doctor, están disponibles solo mientras se está conectado físicamente dentro de la red del hospital, nunca mediante acceso remoto ni una VPN de acceso remoto (D-03/D-09/D-41).
 
-Alcance de pagos (D-04, aclarada el 2026-10-16): las consultas se pagan por anticipado en línea mediante línea de captura y sus cancelaciones/reembolsos se gestionan en línea. El cajero cobra únicamente medicamentos y servicios adicionales del hospital. El proveedor y la integración del pago en línea siguen por definir.
+Alcance de pagos (D-04, aclarada el 2026-10-16): las consultas se pagan por anticipado en línea mediante línea de captura y sus cancelaciones/reembolsos se gestionan en línea. El cajero cobra únicamente medicamentos y servicios adicionales del hospital. En la versión académica el pago en línea se simula con una línea de captura ficticia y un botón de pago simulado (D-38); un proveedor de producción sigue por definir (P-01).
 
 ## Empezar aquí
 
@@ -18,6 +18,7 @@ Alcance de pagos (D-04, aclarada el 2026-10-16): las consultas se pagan por anti
 6. [Modelo de datos y diccionario de datos](docs/07-data-model.md), [diagrama de contexto y diagramas de flujo de datos](docs/diagrams/context-dfd.md) y [hoja de ruta, cobertura de la rúbrica y preguntas para la profesora](docs/09-roadmap.md). Los libros del diccionario generados viven en `exports/`; los diagramas son artefactos de Claude Design listados en sus briefs.
 7. [Guía práctica para desarrollar con especificaciones](docs/05-spec-driven-development.md) y [primer ejemplo de funcionalidad](specs/001-schedule-appointment.md).
 8. [Estructura del repositorio](docs/10-repository-structure.md): qué pertenece a cada carpeta y cómo se nombran los archivos.
+9. Notas de investigación del 2026-10-21, que informan decisiones sin tomarlas: [opciones de acceso desde la red del hospital](docs/11-hospital-network-access.md) (D-41, P-10) y [medicamentos que requieren receta en México](docs/12-prescription-medicines-mexico.md) (D-38, P-08). La [propuesta de arquitectura de la aplicación](docs/13-architecture-proposal.md) (P-10) espera la decisión del dueño.
 
 Los PDFs originales se conservan en `contexto/`. [Requisitos del proyecto extraídos de las fuentes originales](../docs/06-source-requirements.md) reúne su alcance, requisitos, reglas, datos y entregables de evaluación en inglés, con una [versión en español](docs/06-source-requirements.md). Omite encabezados institucionales y pies de página; usar también `docs/00-context.md` para las decisiones posteriores del equipo. Los documentos redactados aquí son una base para revisión del equipo, no una aprobación automática de las propuestas.
 
@@ -34,7 +35,7 @@ Trabajar por funcionalidades pequeñas. Para cada una: **necesidad → especific
 | Exploración de interfaz | Mapa general de cinco roles y bocetos | Brief preparado; bocetos pendientes |
 | Primera entrega académica | Diagrama de contexto y diagramas de flujo de datos de niveles 0, 1 y 2 (D-29), entidad-relación y diccionario de datos, además de la documentación básica | En curso (2026-10-17): borradores escritos, libros generados en `exports/`, artefactos DFD y ER en español creados en Claude Design como candidatos a revisión (enlaces en los briefs en español), propuestas etiquetadas; PDF en español y paquete de entrega pendientes |
 | Diseño funcional y de datos | Casos de uso, secuencias y modelo relacional normalizado | Pendiente |
-| Diseño técnico | Arquitectura, autenticación, VPN, contratos y scripts SQL | Pendiente; stack sin elegir |
+| Diseño técnico | Arquitectura, autenticación, acceso desde la red del hospital (nota de investigación en `docs/11-hospital-network-access.md`), contratos y scripts SQL | Pendiente; stack sin elegir |
 | Implementación por flujo | Primero login y agendamiento con validaciones | Pendiente |
 | Segunda entrega académica | Scripts, conexión, datos de prueba, cuatro vistas, cuatro funciones y agendamiento desde aplicación | Pendiente |
 

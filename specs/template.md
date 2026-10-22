@@ -15,7 +15,7 @@ What problem it solves, for whom, and what observable result it produces. State 
 
 ## Actors, permissions, and data
 
-Who initiates, who confirms, and who can view. Inputs, outputs, required fields, and data that must not be exposed. For internal roles, include the VPN restriction.
+Who initiates, who confirms, and who can view. Inputs, outputs, required fields, and data that must not be exposed. For internal roles, include the hospital-network restriction (available only on site, never through remote access).
 
 ## Behavior
 
