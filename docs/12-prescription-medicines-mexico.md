@@ -1,6 +1,6 @@
 # Prescription-required medicines in Mexico (research note)
 
-Status: research note, 2026-10-21. Not legal advice and not a compliance claim; it informs D-38, RN-60, and the open question P-08, and needs instructor or domain-expert validation (IQ-12).
+Status: research note, 2026-10-21. Not legal advice and not a compliance claim; it informs D-38, RN-60, and the open question P-08, and needs instructor or domain-expert validation (IQ-12). Update of 2026-10-22: for the closed, simulated academic environment only, the project owner adopted this note's reading that fractions I–IV require a prescription and fractions V–VI do not, with the additional antibiotic flags (D-49); the sources, the reading, and the uncertainties below are unchanged, and real-world validation stays open (P-08; IQ-12).
 
 This note collects what official Mexican sources say about which medicines need a prescription at the point of sale, so the team can model the cashier's check decided in D-38 and stated in RN-60. Source facts cite the article or clause they come from and were checked against the fetched text on 2026-10-21 (section 7). Everything labeled **Proposal** is a modeling suggestion for team review; the rules owner and the data-model owner decide.
 

@@ -4,9 +4,11 @@ Estado: instrucciones de ejecución revisadas, 2026-10-16; sección de diagramas
 
 Nota del 2026-10-21: las decisiones D-32–D-41 registradas en `docs/00-context.md` son posteriores a este plan y a la fecha de M1 del 2026-10-20; los diagramas y el diccionario de M1 reflejan las decisiones hasta D-31, y su actualización se sigue en `docs/09-roadmap.md`.
 
+Nota del 2026-10-22: el propietario del proyecto cambió la fecha de M1 del 2026-10-20 al **2026-10-26**; las fechas de abajo que se refieren al calendario anterior se conservan como historial. La documentación refleja ahora D-32–D-49, los artefactos DFD y ER se actualizan en el mismo lugar a partir de los briefs en español actualizados (su estado se registra en la sección Resultado de los briefs y en `docs/09-roadmap.md`), y por solicitud del propietario se conservan fuentes XML editables de draw.io en `espanol/diagramas/`. Qué versiones de los artefactos entran en el PDF y el paquete finales de entrega se registra solo cuando el paquete se arme realmente.
+
 ## Alcance y responsables
 
-Entregar el paquete de primera evaluación para el 2026-10-20: planteamiento, RF/RNF, reglas de negocio, cuatro diagramas de flujo de datos separados (diagrama de contexto, nivel 0, nivel 1 y nivel 2; D-29), modelo ER y diccionario en Excel. Preparar PDF en español y exportaciones complementarias. No implementar la aplicación ni elegir proveedor de pagos solo para completar estos artefactos.
+Entregar el paquete de primera evaluación para el 2026-10-26 (cambiado el 2026-10-22 desde el 2026-10-20): planteamiento, RF/RNF, reglas de negocio, cuatro diagramas de flujo de datos separados (diagrama de contexto, nivel 0, nivel 1 y nivel 2; D-29), modelo ER y diccionario en Excel. Preparar PDF en español y exportaciones complementarias. No implementar la aplicación ni elegir proveedor de pagos solo para completar estos artefactos.
 
 Inspeccionar el árbol de trabajo antes de editar. Parte de T1–T5 ya existe en docs 01–03, 07 y 09 y sus espejos; conciliarla en lugar de regenerar o revertirla. Un agente es responsable de cada archivo a la vez. Terminar con espejos y comprobaciones estructurales. Un commit inicial no es requisito para avanzar, y este plan no autoriza commit/push ni entrega al curso; `/commit-push` sigue como activador separado.
 
@@ -47,7 +49,7 @@ Usar notación fiel de Gane y Sarson (D-29, que sustituye la cláusula anterior 
 Entregar cuatro diagramas separados (D-29), cada uno listado por separado en la cobertura de la rúbrica:
 
 1. **Diagrama de contexto** (`dfd-context`): todo el sistema de gestión hospitalaria como un solo proceso con sus entidades externas y flujos principales; nunca se etiqueta como nivel 0.
-2. **Nivel 0** (`dfd-level-0`): todo el sistema descompuesto en los procesos principales 1.0–8.0 y los almacenes D1–D12.
+2. **Nivel 0** (`dfd-level-0`): todo el sistema descompuesto en los procesos principales 1.0–8.0 y los almacenes D1–D12 (1.0–9.0 y D1–D13 desde D-33, 2026-10-21).
 3. **Nivel 1** (`dfd-level-1-p3-scheduling`): descomposición del proceso 3.0 del nivel 0 (agenda, servicios y prepago en línea).
 4. **Nivel 2** (`dfd-level-2-p3-2-reservation`): descomposición del proceso 3.2 del nivel 1 (validación de reglas y reserva del horario).
 
@@ -59,7 +61,7 @@ Encargar el diagrama de contexto, los tres niveles de DFD y los paneles ER media
 
 - Actualizar README/docs 05/docs 09 con rutas, comandos, estado, evidencia y preguntas sin responder reales. No afirmar que todas las decisiones posteriores a D-09 están sin aprobar: D-24 está registrada, mientras D-10–D-23 siguen propuestas salvo correcciones adoptadas explícitamente.
 - Ejecutar `python3 scripts/trace_check.py`; corregir errores, revisar advertencias e informarlas. Buscar manualmente texto obsoleto sobre pagos, ventana clínica y cancelación. Buscar palabras como “confirmado” no es una auditoría de aprobación; las decisiones legítimas deben conservar su estado correcto.
-- Reservar tiempo el 19 de octubre para **T19 obligatoria: PDF de entrega en español**. Usar la habilidad PDF para renderizar y revisar visualmente. Incluir todos los elementos S2 y referencias claras al libro adjunto. Asegurar diagramas legibles a tamaño normal.
+- Reservar tiempo el 25 de octubre (el 19 de octubre en el calendario anterior) para **T19 obligatoria: PDF de entrega en español**. Usar la habilidad PDF para renderizar y revisar visualmente. Incluir todos los elementos S2 y referencias claras al libro adjunto. Asegurar diagramas legibles a tamaño normal.
 - Preparar paquete final con PDF, diccionario Excel, diagramas y manifiesto de hashes y revisión/estado del árbol de trabajo. Mantener evidencia de envío pendiente hasta que alguien entregue realmente por el canal autorizado del curso.
 - Si revisores no responden, registrar “revisión no recibida”, nunca aprobación. Conservar como pendientes las decisiones de negocio/profesor no resueltas.
 

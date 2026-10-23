@@ -1,30 +1,30 @@
 # SPEC-001 — Schedule an appointment and generate a confirmation document
 
-Status: **draft specification example**. Owner: team, to be assigned. Date: 2026-10-12, revised 2026-10-21 (shifts and grid under D-32, guardian bookings under D-34, simulated payment under D-38, hospital-network wording under D-41). This is not yet an instruction to implement.
+Status: **draft specification example**. Owner: team, to be assigned. Date: 2026-10-12, revised 2026-10-21 (shifts and grid under D-32, guardian bookings under D-34, simulated payment under D-38, hospital-network wording under D-41) and 2026-10-22 (age-18 notice on the consultation booking and adult self-registration under D-45, consultation check-in window under D-43, and a pointer to SPEC-005 and SPEC-006 for free replacement and follow-up appointments under D-42/D-43). This is not yet an instruction to implement.
 
 ## Need and scope
 
 A patient must be able to find a valid slot with a doctor and request an appointment, for themselves or, as a guardian with an account, for a linked minor (D-34). The observable result is an appointment **Scheduled, awaiting payment**, with an appointment reference number, confirmation document, and payment reference. Reception can also schedule on behalf of a patient, following the same availability rules.
 
-This spec covers creation and the confirmation document. Online consultation prepayment by línea de captura and online cancellation/refund management are confirmed by D-04; in the academic version the payment is simulated with a fictional payment reference and a simulated payment button (D-38); the cashier handles only medication and additional-service payments. Payment verification, automatic expiration, and cancellation details will be specified separately; their statuses and data must be considered when modeling appointments. The in-person check-in that precedes the consultation (D-33) happens after this journey and is only announced on the confirmation document.
+This spec covers creation and the confirmation document. Online consultation prepayment by línea de captura and online cancellation/refund management are confirmed by D-04; in the academic version the payment is simulated with a fictional payment reference and a simulated payment button (D-38); the cashier handles only medication and additional-service payments. Payment verification, automatic expiration, and cancellation details will be specified separately; their statuses and data must be considered when modeling appointments. The in-person check-in that precedes the consultation (D-33) happens after this journey, from 15 minutes before through 15 minutes after the scheduled start (D-43), and is only announced on the confirmation document. A new adult who wants a consultation registers on the website and books from that account (D-45). Free replacement appointments after a no-show and free follow-up appointments of an incomplete consultation are new consultation appointments with no charge, linked to the original (D-42; D-43; RF-31; RN-64); they are created by reception and specified in SPEC-005 and SPEC-006, not in this journey.
 
 ## References
 
 - Source: `contexto/ESPECIFICACIONES PROYECTO FINAL BASES DE DATOS 26-2.pdf`, pp. 1-3.
-- Requirements: RF-01, RF-04, RF-05, RF-06, RF-27; RNF-02, RNF-04, and RNF-05.
-- Rules: RN-01, RN-02, RN-03, RN-04, RN-05, RN-06, RN-13, RN-18, RN-19, RN-47, RN-51, RN-55, RN-56.
-- Screens: UI-P03 and UI-P04; UI-P12 for a guardian's linked minors; UI-R02 for reception's operation.
-- Decisions: D-01, D-02, D-03 for internal access with its on-site mechanism D-41, D-04 for online consultation payments and cashier scope, D-32 for shifts and the scheduling grid, D-34 for guardians, and D-38 for the simulated payment.
-- Open questions affecting implementation: P-01, P-03, P-04, P-05, P-11, and P-31.
+- Requirements: RF-01, RF-02, RF-04, RF-05, RF-06, RF-27; RNF-02, RNF-04, and RNF-05; RF-31 only as the boundary with SPEC-005/SPEC-006.
+- Rules: RN-01, RN-02, RN-03, RN-04, RN-05, RN-06, RN-13, RN-18, RN-19, RN-47, RN-51, RN-55, RN-56, RN-63.
+- Screens: UI-C02 for adult self-registration, UI-P03 and UI-P04; UI-P12 for a guardian's linked minors; UI-R02 for reception's operation; UI-R08 holds the free replacement and follow-up appointments outside this journey.
+- Decisions: D-01, D-02, D-03 for internal access with its on-site mechanism D-41, D-04 for online consultation payments and cashier scope, D-32 for shifts and the scheduling grid, D-34 and D-45 for guardians, the age-18 notice, and adult self-registration, D-38 for the simulated payment, D-43 for the check-in window announced on the confirmation, and D-42/D-43 for the boundary with free appointments.
+- Open questions affecting implementation: P-01, P-02, P-03, P-04, P-05, P-11, P-28, P-31, and P-34.
 - Proposals to review: PRN-01, PRN-02, and PRN-05.
 
 ## Actors, data, and permissions
 
-- **Authenticated patient:** schedules for themselves, or, as a guardian with an account, for a linked minor (RN-55). Whether a guardian may still book for a person who turned 18 before that person creates an account is open (P-31); RN-56 ties the persistent notification to service bookings, so its appearance on this consultation booking is "por definir (P-31)".
-- **Authenticated receptionist on the hospital network, on site (D-03; D-41):** can create an appointment for a registered patient. Access to the schedule does not grant access to medical records or prescriptions.
+- **Authenticated patient:** schedules for themselves, or, as a guardian with an account, for a linked minor (RN-55). Whether a guardian may still book for a person who turned 18 before that person creates an account is open (P-31); the persistent age-18 notice appears on this consultation booking as well as on service bookings (D-45; RN-56). A new adult without an account registers on the website (UI-C02) and books from that account (D-45).
+- **Authenticated receptionist on the hospital network, on site (D-03; D-41):** can create an appointment for a registered patient. Access to the schedule does not grant access to medical records or prescriptions. Whether reception's patient registration is still used for an adult who wants a consultation is open (P-02). Free replacement and follow-up appointments are created in UI-R08 under SPEC-005 and SPEC-006.
 - **Doctor:** appears as a search option if they belong to the selected specialty and their working schedule permits the time slot. They do not create this appointment from their profile in this workflow.
 - **Visible inputs:** person (the patient or a linked minor), specialty and cost, doctor, date, time slot, and patient. The patient comes from the session, the guardian's linked minors, or reception's authorized selection.
-- **Outputs:** reference number, initial status, date, start and end time, patient, doctor, specialty, consultation room, payment reference, eight-hour deadline notice, cancellation policy, and a reminder to check in at reception in person before the consultation (RN-51).
+- **Outputs:** reference number, initial status, date, start and end time, patient, doctor, specialty, consultation room, payment reference, eight-hour deadline notice, cancellation policy, and a reminder to check in at reception in person from 15 minutes before through 15 minutes after the start, after which the appointment is recorded as No-show with no refund (D-43; RN-51; RN-63).
 
 The confirmation document fields come from the source. The format of the appointment reference number and payment reference and the consultation room allocation method require definition before programming. The consultation duration is decided: two hours, four consecutive 30-minute slots, inside the morning (07:00–14:00) or afternoon (14:00–21:00) shift (D-32; RN-47).
 
@@ -35,7 +35,7 @@ The confirmation document fields come from the source. The format of the appoint
 3. They see available dates and two-hour time slots within the permitted interval: each slot starts on the 30-minute grid, fits entirely within the morning or afternoon shift (latest start 12:00 or 19:00), and lies within the doctor's working schedule.
 4. They review the appointment data.
 5. Upon confirmation, the server revalidates the rules and creates a single appointment awaiting payment.
-6. The system presents the confirmation document and payment reference. It states that payment must be confirmed within eight hours and that the patient checks in at reception before the consultation.
+6. The system presents the confirmation document and payment reference. It states that payment must be confirmed within eight hours and that the patient checks in at reception within the window from 15 minutes before to 15 minutes after the start.
 
 Revalidation at confirmation and atomic reservation are implementation proposals to prevent simultaneous booking; document them explicitly when preparing the technical plan.
 
@@ -47,6 +47,9 @@ Revalidation at confirmation and atomic reservation are implementation proposals
 - Time slot taken between viewing and confirmation: report the conflict and allow another selection; the source requires showing errors and restarting the request, so how to preserve already-entered data must be agreed.
 - Specialty without doctors or time slot without availability: show an empty state with a clear next action.
 - Booking for a minor who is not linked to the guardian's account: reject it on the server.
+- Person who turned 18 without an own account: the persistent age-18 notice appears on the consultation booking (D-45; RN-56); whether the booking may proceed when a guardian books is open (P-31).
+- Adult without an account: the journey asks them to register on the website (UI-C02) or sign in before booking (D-45).
+- Free replacement or follow-up appointment: not created through this journey (SPEC-005, SPEC-006); its booking limits are open (P-34), and whether a pending incomplete-consultation case counts toward RN-03 is open (P-28).
 - Request without a valid session or permission: reject it on the server.
 
 ## Draft acceptance criteria
@@ -64,6 +67,9 @@ Revalidation at confirmation and atomic reservation are implementation proposals
 | CA-09 | Given a doctor whose working schedule covers the whole shift, when starts at 07:00, 12:00, 14:00, and 19:00 are confirmed, then each is accepted and ends two hours later; when a start at 12:30, 19:30, any time from 21:00 to 06:30, or off the grid such as 09:15 is attempted, then the server rejects it and creates nothing | RN-47; D-32 |
 | CA-10 | Given an appointment of that doctor from 09:00 to 11:00, when a new appointment starting at 10:30 is attempted, then it is rejected because it shares a slot; when one starting at 11:00 is attempted, then it is accepted | RN-02/47 |
 | CA-11 | Given a guardian with an account and a linked minor, when the guardian confirms an appointment for that minor, then the appointment belongs to the minor's patient record and records the guardian as the booking actor; given a minor not linked to that guardian, the server rejects the request | RN-55; RF-27; D-34 |
+| CA-12 | Given a linked person who has turned 18 and has no own account, when the guardian opens the consultation booking for that person, with or without added services, then the persistent age-18 notice is shown on the consultation booking; whether the booking may proceed is not decided here | RN-56; D-45; P-31 |
+| CA-13 | Given a visitor without a patient session, when they start a consultation booking, then they are asked to sign in or to register as an adult patient on the website (UI-C02), and the appointment can be created only under an authenticated patient account or a linked minor's record | RF-02; RF-05; D-45 |
+| CA-14 | Given a created appointment, when its confirmation document is opened, then the check-in reminder states the window from 15 minutes before to 15 minutes after the start and that an appointment without a check-in by the end of that grace period is recorded as No-show with no refund | RN-51; RN-63; D-43 |
 
 **Limit of this version:** CA-02 through CA-05 contain parts that are not sufficiently defined to be declared accepted or implemented. For example, “three months” requires agreement on whether they are calendar months, how breaks block slots is still open, and “pending” requires specific statuses. The duration and the grid behind “occupied” are decided by D-32.
 
@@ -74,12 +80,14 @@ Revalidation at confirmation and atomic reservation are implementation proposals
 3. P-05: How are three months, the 48-hour boundary, and the start of the payment deadline calculated?
 4. P-11: How is a consultation room selected, and how are two simultaneous appointments in the same room prevented?
 5. P-01: The academic version simulates the payment with a fictional reference and a simulated button (D-38). For a production design, which provider issues and verifies the línea de captura, and what evidence is retained?
-6. P-31: May a guardian still book for a person who turned 18 before that person creates an account, and how is the new adult account matched to the existing record?
+6. P-31: May a guardian still book for a person who turned 18 before that person creates an account, and how is an adult account matched to an existing record outside the linked-minor flow? (The notice on the consultation booking and the automatic linking through the linked-minor flow are decided by D-45.)
 7. PRN-05: Is the cost shown at booking frozen in the appointment?
+8. P-02: Is reception's patient registration still used for an adult who wants a consultation, given that D-45 routes that adult to self-registration?
+9. P-28/P-34: Does a pending incomplete-consultation case count toward RN-03, and which limits apply to free replacement and follow-up appointments (SPEC-005, SPEC-006)?
 
 ## Technical plan and tasks
 
-Pending until the team confirms the rules above and selects a stack. When planning: SQL Server schema and constraints, availability service on the 30-minute grid and the fixed shifts, transactional creation, authorization (including guardian links), confirmation document generation, interface, and tests for criteria CA-01 through CA-11. Do not create final tables or endpoints from a mockup.
+Pending until the team confirms the rules above and selects a stack. When planning: SQL Server schema and constraints, availability service on the 30-minute grid and the fixed shifts, transactional creation, authorization (including guardian links), confirmation document generation, interface, and tests for criteria CA-01 through CA-14. Do not create final tables or endpoints from a mockup.
 
 ## Verification
 

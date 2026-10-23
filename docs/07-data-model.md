@@ -1,6 +1,6 @@
 # Data model and data dictionary
 
-Status: draft v0.5, 2026-10-21 (post-M1 update for D-32–D-41). Canonical source for the data dictionary (the Excel workbook is generated from the "Data dictionary" section by `../scripts/data_dictionary_xlsx.py`), for the logical entity-relationship model, and for the normalization notes. Entities come from S1 (`06-source-requirements.md`); shapes marked "(proposed)" come from `../plans/2026-10-16-project-plan.md` through PRN-07–PRN-14 and are not approved; clauses marked "(D-24)" follow the review corrections recorded in `00-context.md`; clauses marked "(D-27)" and "(D-28)" follow the login-identifier and cashier-account decisions of 2026-10-18; tables and clauses marked "(D-25)" follow the consultation workflow decided on 2026-10-17 (service order and pending payment order); those marked "(D-26)" follow the additional-services decisions of the same date (optional prescribed medications, payment before or after fulfillment, online service selection, service-only booking, fulfillment history, catalog); D-30 and D-31 define consultation autosave, final prescription creation, and post-commit e-mail delivery; clauses marked "(D-32)" to "(D-41)" follow the project owner's decisions of 2026-10-21 (shifts and grid, check-in and technicians, minors and guardians, account permissions, incomplete consultations, service cancellation, sales and voids, the custom-service price, automatic e-mail attempts, and hospital-network access), and columns marked "(proposed; docs/12; P-08; IQ-12)" follow the research note `12-prescription-medicines-mexico.md`, pending validation. Nothing described here is implemented; the SQL schema will be derived from this document in a later milestone.
+Status: draft v0.6, 2026-10-22 (update for D-42–D-49; v0.5 of 2026-10-21 covered D-32–D-41). Canonical source for the data dictionary (the Excel workbook is generated from the "Data dictionary" section by `../scripts/data_dictionary_xlsx.py`), for the logical entity-relationship model, and for the normalization notes. Entities come from S1 (`06-source-requirements.md`); shapes marked "(proposed)" come from `../plans/2026-10-16-project-plan.md` through PRN-07–PRN-14 and are not approved; clauses marked "(D-24)" follow the review corrections recorded in `00-context.md`; clauses marked "(D-27)" and "(D-28)" follow the login-identifier and cashier-account decisions of 2026-10-18; tables and clauses marked "(D-25)" follow the consultation workflow decided on 2026-10-17 (service order and pending payment order); those marked "(D-26)" follow the additional-services decisions of the same date (optional prescribed medications, payment before or after fulfillment, online service selection, service-only booking, fulfillment history, catalog); D-30 and D-31 define consultation autosave, final prescription creation, and post-commit e-mail delivery; clauses marked "(D-32)" to "(D-41)" follow the project owner's decisions of 2026-10-21 (shifts and grid, check-in and technicians, minors and guardians, account permissions, incomplete consultations, service cancellation, sales and voids, the custom-service price, automatic e-mail attempts, and hospital-network access); clauses marked "(D-42)" to "(D-49)" follow the project owner's decisions of 2026-10-22 (incomplete-consultation follow-up and refund validation, the consultation check-in window with no-show and free replacement appointments, night and same-day services, minors, guardians, adult accounts, and walk-in service records, self-reported health data, receptionist reactivation and the administrator's review scope, service result generation, and the academic prescription classification). The medication classification follows D-49, which adopts the classification researched in `12-prescription-medicines-mexico.md` for the academic model, and columns still marked "(proposed; docs/12; P-08; IQ-12)" follow that note pending validation. Nothing described here is implemented; the SQL schema will be derived from this document in a later milestone.
 
 ## 1. Status and conventions
 
@@ -9,48 +9,52 @@ Status: draft v0.5, 2026-10-21 (post-M1 update for D-32–D-41). Canonical sourc
 - Fixed catalogs: the seven appointment statuses keep the source numbering (RN-09); the five roles follow D-01, and technicians are staff records, not a role (D-33); the three hospital shifts follow D-32 (`hospital_shift`).
 - Scheduling (D-32): a 30-minute `:00`/`:30` grid with start-inclusive, end-exclusive intervals; a consultation occupies four slots (two hours) entirely within the morning or afternoon shift; a service occupies two slots (one hour) in any shift and may cross midnight only inside the night window. Filtered unique indexes on start instants catch only identical starts, so the booking procedures also reject overlapping intervals for the same doctor, room, patient, and technician under the resource lock (proposed); a slot-occupancy table is deferred (section 6).
 - Login identifiers (D-27): patients sign in with `user_account.login_email`; staff sign in with `user_account.institutional_login_id`, built by the system from the role prefix in `role.login_prefix`, the doctor's specialty code at issuance in `specialty.institutional_code`, and one SQL Server sequence per role (section 7). Internal keys never change and are the only values used in relationships and audit records. Technicians have no account and receive no identifier (D-33).
-- Money: refund entitlements round to two decimals with ties away from zero; each medication has one explicit sellable unit shared by stock and sales (D-24). Catalog prices (consultation, service, medication) are strictly positive, so every payment reference has an amount to pay and no free item exists in this version (proposed); totals, entitlements, and refunds may be zero.
+- Money: refund entitlements round to two decimals with ties away from zero; each medication has one explicit sellable unit shared by stock and sales (D-24). Catalog prices (consultation, service, medication) are strictly positive, so every payment reference has an amount to pay and no free catalog item exists in this version (proposed); the only document with a zero price is a free replacement or follow-up consultation appointment, which freezes 0.00 and is never charged (D-42/D-43); totals, entitlements, and refunds may be zero.
 - Time of payment: the provider's verified payment time and the system's receipt and verification times are separate columns; the deadline check is inclusive (D-24).
 - Freezing: an appointment stores the specialty, room, price, policy, start, and end that applied when it was booked (PRN-05); an issued prescription stores the doctor and patient data as printed (PRN-14).
+- Person data (D-45/D-46): `gender` is one column with the same value list on `patient`, `guardian`, and `walk_in_customer`; the list is open (P-09), and S1 names no sex or gender field. Self-reported height, weight, and allergies are added as new rows that never overwrite an earlier value or a clinician entry.
 - Dictionary format: one `### table_name` heading per table, one paragraph stating its purpose, then a table with exactly the columns Column, Type, Null, Default, Key, Constraints, and Description. `Null` is `yes` or `no`; `Key` is `PK`, `FK → table.column`, or empty. The exporter rejects any deviation.
 
 ## 2. Entity inventory
 
-Basis legend: S1 = entity required by the source; S1\* = source entity whose shape follows a proposal; P = table that exists only because of a proposal. The count is 55 tables; it is a starting point, not a commitment.
+Basis legend: S1 = entity required by the source; S1\* = source entity whose shape follows a proposal; P = table that exists only because of a proposal. The count is 58 tables; it is a starting point, not a commitment.
 
 | Group | Table | Purpose | Basis |
 | --- | --- | --- | --- |
 | Access | `role` | Five fixed roles with the login prefix of the staff roles | D-01; D-27; row-count exemption (IQ-06) |
-| Access | `user_account` | Login identity with one role: registered e-mail for patients and guardians with an account, system-generated institutional identifier for staff, password hash, active state with deactivation and reactivation instants | S1 login module; D-27; D-34/D-35; one role per account proposed (P-02) |
+| Access | `user_account` | Login identity with one role: registered e-mail for patients and guardians with an account, system-generated institutional identifier for staff, password hash, active state with deactivation and reactivation instants | S1 login module; D-27; D-34/D-35/D-47; one role per account proposed (P-02) |
 | People | `employee` | Employee number, hire date, structured name, CURP, contact, registering account, active flag; account absent only for technicians | S1; D-33/D-35 |
 | People | `doctor` | One-to-one extension of employee: professional license, current specialty, and the specialty frozen when the institutional identifier was issued | S1; RN-12/RN-13; D-27 |
 | People | `technician` | One-to-one extension of employee for technicians: a managed staff record without an account or identifier | D-33; D-35 |
 | People | `technician_qualification` | Services or specialties a technician is qualified to perform, with who recorded or withdrew each one | D-33; shape proposed (P-21) |
-| People | `patient` | Structured name, birth date, optional sex, CURP and contact data, self-reported height and weight, optional account and the instant a former minor's account was linked | S1\*; D-34 (P-09/P-31/P-32) |
-| People | `guardian` | Guardian of minors: structured name, birth date, optional own account | D-34 (P-31) |
-| People | `patient_guardian` | Link between a minor and a guardian with the relationship to the child, link and unlink actors and instants, end reason | D-34 (P-31) |
+| People | `patient` | Structured name, birth date, optional gender, CURP and contact data, optional account and the instant a former minor's adult account was linked to the record | S1\*; D-34; D-45 (P-09/P-31) |
+| People | `self_reported_health_entry` | Insert-only height and weight values that the patient reports at registration or updates later, kept apart from clinician measurements; earlier values preserved | D-34; D-46 (P-32) |
+| People | `guardian` | Guardian of minors: structured name, birth date, gender, contact, optional own account; also the record of a guardian present at a minor's in-person service | D-34; D-45 (P-09/P-31) |
+| People | `patient_guardian` | Link between a minor and a guardian with the relationship to the child, link and unlink actors and instants, end reason, including the automatic end when the former minor's adult account is linked | D-34; D-45 (P-31) |
+| People | `walk_in_customer` | In-person service customer without an account: structured name, gender, birth date, one contact method (telephone or e-mail), registering receptionist, and, for a minor, the accompanying guardian and the relationship | D-45 (P-09/P-31) |
 | Catalog | `specialty` | Name, three-letter institutional code, current consultation price, active flag | S1; RN-18/RN-19; D-27 |
 | Catalog | `consultation_room` | Room code, name, and floor | S1 |
 | Catalog | `service` | Additional services with description, price, scope (general or specialty), online availability, scheduling and payment-before flags, prescription requirement, and the marker of the custom simple service, whose configured price is MXN 100.00 | S1; RN-18; D-25; D-26; D-39; RN-37/RN-38 |
 | Catalog | `specialty_service` | Link between a specialty and the services its doctors may indicate in a consultation, loaded with the adopted catalog | D-25; D-26 (resolved P-20) |
-| Catalog | `medication` | Name, presentation, explicit sellable unit, unit price, cached stock balance, dispensing class, prescription requirement, antibiotic indicator; no expiration dates | S1\*; sellable unit D-24; D-38; classes proposed (docs/12; P-08; IQ-12); stock balance proposed (P-08) |
+| Catalog | `medication` | Name, presentation, explicit sellable unit, unit price, cached stock balance, dispensing class, prescription requirement derived from the class, antibiotic indicator; no expiration dates | S1\*; sellable unit D-24; D-38; classes D-49 (real-world validation P-08; IQ-12); stock balance proposed (P-08) |
 | Catalog | `hospital_shift` | Three fixed shifts in local time with the consultation, service, and night cash-desk flags | D-32; exemption (IQ-06) |
 | Scheduling | `schedule_block` | Weekly working block: doctor, weekday, local start and end, room, effective dates | S1\* working schedule; PRN-07 (P-03) |
 | Scheduling | `doctor_unavailability` | Dated intervals when a doctor is not available | P; PRN-07 |
 | Scheduling | `appointment_status` | Seven fixed statuses | S1; RN-09; exemption (IQ-06) |
 | Scheduling | `cancellation_policy` | Versioned refund thresholds and percentages for consultations or services, frozen on appointments and service bookings | PRN-05; D-37; exemption (IQ-06) |
-| Scheduling | `appointment` | Reference folio, patient, doctor, frozen specialty/room/shift/price/policy, two-hour UTC interval, status, payment deadline, cancellation data | S1\*; RN-01–RN-09; D-32; PRN-07/PRN-13 |
+| Scheduling | `appointment` | Reference folio, patient, doctor, frozen specialty/room/shift/price/policy, two-hour UTC interval, status, payment deadline, cancellation data; price 0.00 for a free replacement or follow-up appointment | S1\*; RN-01–RN-09; D-32; D-42/D-43; PRN-07/PRN-13 |
 | Scheduling | `cancellation_request` | Doctor's cancellation request with reception's decision | S1\*; RN-08; D-36 |
-| Scheduling | `consultation_follow_up_case` | Incomplete consultation pending follow-up: reason, care provided, patient's choice, administrator's refund validation, follow-up | D-36; state list proposed (P-28) |
-| Scheduling | `service_booking` | Service-only online booking: folio, patient, state, payment deadline `created_at` + 8 hours, frozen service policy, cancellation data | D-26; D-37; RF-21 (P-22) |
+| Scheduling | `consultation_follow_up_case` | Incomplete consultation: administrative reason, care provided, patient's choice, administrator's refund decision with reason, actor, and time; no clinical content | D-36; D-42; state list proposed (P-28) |
+| Scheduling | `appointment_replacement` | One-to-one extension of a free consultation appointment: the original appointment it replaces, the reason (no-show or incomplete consultation), and the incomplete-consultation case it continues | D-42; D-43; details open (P-34) |
+| Scheduling | `service_booking` | Service-only booking, online or same-day by reception: folio, patient or walk-in customer, booking channel, state, payment deadline `created_at` + 8 hours for an online booking, frozen service policy, cancellation data | D-26; D-37; D-44; RF-21 (P-22/P-24) |
 | Payments | `payment_reference` | Línea de captura per appointment, with or without added services, or per service-only booking: reference, sum of its items, issue and expiry instants, state | S1\* payment; D-04; D-26; PRN-09 (P-01) |
 | Payments | `payment_reference_item` | Items of one reference: the consultation fee and each service charged online, with frozen amounts; a service appears in at most one reference | D-26; RN-33/RN-35 |
 | Payments | `payment_provider_event` | Raw provider notifications with deduplication key, provider payment time, system receipt and verification times, match result, and who or what resolved it, when, and with which financial outcome | P; D-24; PRN-04/PRN-09 (P-01/P-05) |
 | Payments | `online_payment` | Verified online payment of one reference: amount, provider transaction id, provider and verification times; marks the appointment or booking paid and its services prepaid | S1\*; D-26; PRN-04 |
-| Payments | `refund_request` | Entitlement amount, operation key, processing state, evidence, for an appointment, a service-only booking, or an approved incomplete-consultation case | P; RN-07/RN-08; D-36/D-37; simulated D-38 (P-07) |
+| Payments | `refund_request` | Entitlement amount, operation key, processing state, evidence, for an appointment, a service-only booking, or an approved incomplete-consultation case | P; RN-07/RN-08; D-36/D-37/D-42; simulated D-38 (P-07) |
 | Payments | `guardian_access_grant` | Time-limited access for a minor's guardian to one appointment's payment reference and payment/refund status, with expiry and reissue after contact verification | D-24; retained pending P-31 since D-34 replaced PRN-12 |
 | Clinical | `medical_record` | One per patient: blood type and allergy-status marker | S1\* |
-| Clinical | `patient_allergy` | Multivalued allergies as linked versions with source (clinician or self-reported at registration), author, instant, inactive state, reason, and the version they correct | S1\*; D-24; D-34; PRN-14; source proposed (P-32) |
+| Clinical | `patient_allergy` | Multivalued allergies as linked versions with source (clinician or self-reported), author, instant, inactive state, reason, and the version they correct; a patient update adds a self-reported version and never edits a clinician entry | S1\*; D-24; D-34; D-46; PRN-14; labeling and display P-32 |
 | Clinical | `patient_condition` | Multivalued previous conditions, same versioned pattern | S1\*; D-24; PRN-14 |
 | Clinical | `consultation` | Autosaved consultation in progress per appointment with identity verification, save time and concurrency token; frozen clinical encounter after closure | S1\*; D-30; RF-11/RF-16 (IQ-04) |
 | Clinical | `consultation_addendum` | Reasoned, linked corrections after closure | D-24; PRN-14 (P-12) |
@@ -60,21 +64,21 @@ Basis legend: S1 = entity required by the source; S1\* = source entity whose sha
 | Clinical | `prescription_email_delivery` | Post-commit delivery of one final prescription PDF to the patient's registered e-mail, with frozen recipient, idempotency key, attempt schedule, and pending/sent/failed state | D-31; D-40; RF-12/RN-46 |
 | Clinical | `prescription_email_attempt` | Insert-only record of each of the at most three automatic attempts: number, planned and actual instants, outcome, provider message or error code | D-40 |
 | Clinical | `service_order` | Header of the services requested or performed during a consultation; draft until closure, then issued; its lines are `service_request` rows | D-25; D-26; RN-29 |
-| Services | `service_request` | One requested or performed service of any origin: related consultation, appointment, or service booking, frozen name and price, payment timing, channel and state, one-hour scheduled interval and shift, fulfillment state, performer (doctor or assigned technician) with assignment actor and time, actual times, location, custom-service description | D-26; D-32; D-33; RN-32/RN-33/RN-36/RN-37/RN-39; PRN-18 (P-21/P-24) |
-| Services | `check_in` | In-person check-in with reception for one appointment or one service request: receptionist, instant, guardian present | D-33; RN-51; details open (P-33) |
-| Services | `service_result` | Simulated result of a performed service as versions: template, PDF report reference, graph data | D-33; RN-53; templates and the rest open (P-30) |
+| Services | `service_request` | One requested or performed service of any origin: related consultation, appointment, or service booking, patient or walk-in customer, frozen name and price, payment timing, channel and state, one-hour scheduled interval and shift, fulfillment state, performer (doctor or assigned technician) with assignment actor and time, actual times, location, custom-service description | D-26; D-32; D-33; D-44; D-45; RN-32/RN-33/RN-36/RN-37/RN-39; PRN-18 (P-21/P-24) |
+| Services | `check_in` | In-person check-in with reception for one appointment or one service request: receptionist, instant, guardian present; for a consultation, from 15 minutes before to 15 minutes after the start | D-33; D-43; RN-51; other details open (P-33) |
+| Services | `service_result` | Simulated result of a performed service as versions: template, PDF report reference, graph data; generated once the scheduled start has arrived and check-in is recorded, or at the completion point of a same-day service | D-33; D-48; RN-53; templates and the rest open (P-30) |
 | Services | `service_request_log` | Insert-only history of request, payment, fulfillment, and correction events with actor, reason, and time | D-26; RN-17/RN-39 |
-| Services | `service_payment_incident` | Performed service left unpaid: amount due, who recorded it and why, administrator review, settling sale | D-26; RN-32 |
+| Services | `service_payment_incident` | Performed service left unpaid: registered patient or walk-in customer, amount due, who recorded it and why, administrator review, settling sale | D-26; D-45; D-47; RN-32 |
 | Sales | `payment_order` | Pending payment order issued at consultation closure for the cashier: folio, patient, state, frozen total, validity; no clinical content | D-25; RN-30/RN-31; PRN-16 (P-18/P-19) |
 | Sales | `payment_order_item` | Exactly one service or one medication per line with quantity, frozen price, mandatory or optional flag, and the service request or prescription line it came from | D-25; D-26; RN-32/RN-34 |
-| Sales | `sale` | Cashier, registered patient or named walk-in customer, optional pending payment order collected, draft or finalized state, instant, receipt folio | S1; RN-16/RN-22; draft state D-24; order link D-25 |
+| Sales | `sale` | Cashier, registered patient, walk-in service customer, or named buyer of medications only, optional pending payment order collected, draft or finalized state, instant, receipt folio | S1; RN-16/RN-22; draft state D-24; order link D-25; D-45 |
 | Sales | `sale_line` | Exactly one medication or one service, quantity, frozen unit price, the service request it pays when it is a service, and the cashier's prescription verification for a prescription-required medicine | S1; D-26; RN-33; D-38; evidence shape proposed (docs/12; P-08; IQ-12) |
 | Sales | `stock_movement` | Immutable entries, decrements, and adjustments in the sellable unit, reconciling the cached balance | P; D-24; PRN-03 (P-08) |
 | Sales | `sale_incident` | Recorded error on a finalized sale with reason, cashier, and administrator review outcome; no money or stock change | D-24; reversal workflow P-07 |
 | Sales | `sale_void_request` | Cashier's request to void a finalized sale with reason and evidence, and the administrator's approval or rejection | D-38; RN-62; effect open (P-07) |
 | Audit | `appointment_status_log` | Source fields plus old and new status, actor, reason | S1; RN-17 |
 | Audit | `consultation_history_log` | Source fields including optional IP and the opaque prescription reference | S1; RN-17; RN-14 |
-| Audit | `account_event_log` | Insert-only account and record events: creation, identifier issuance, deactivation, reactivation, role and specialty changes, rejected identifier edits, login attempts, events of technician and patient records without an account, and adult account linking, keyed by internal keys | D-27; D-34; D-35; RN-17/RN-44 |
+| Audit | `account_event_log` | Insert-only account and record events: creation, identifier issuance, deactivation, reactivation (of patient, doctor, cashier, and technician records by reception, D-35, and of receptionist accounts by the administrator, D-47), role and specialty changes, rejected identifier edits, login attempts, events of technician and patient records without an account, and automatic adult account linking, keyed by internal keys | D-27; D-34; D-35; D-45; D-47; RN-17/RN-44 |
 
 ## 3. Logical entity-relationship model
 
@@ -83,9 +87,9 @@ Generated by `../scripts/er_relationships.py` from the dictionary below; edit th
 
 ### Panel 1: scheduling and online payments
 
-Home tables (shown with attributes): `schedule_block`, `doctor_unavailability`, `appointment_status`, `cancellation_policy`, `appointment`, `cancellation_request`, `service_booking`, `payment_reference`, `payment_reference_item`, `payment_provider_event`, `online_payment`, `refund_request`, `guardian_access_grant`, `consultation_follow_up_case`.
+Home tables (shown with attributes): `schedule_block`, `doctor_unavailability`, `appointment_status`, `cancellation_policy`, `appointment`, `cancellation_request`, `service_booking`, `payment_reference`, `payment_reference_item`, `payment_provider_event`, `online_payment`, `refund_request`, `guardian_access_grant`, `consultation_follow_up_case`, `appointment_replacement`.
 
-Context tables (shown without attributes): `doctor`, `consultation_room`, `user_account`, `patient`, `specialty`, `hospital_shift`, `consultation`, `service_request`, `guardian`.
+Context tables (shown without attributes): `doctor`, `consultation_room`, `user_account`, `patient`, `specialty`, `hospital_shift`, `consultation`, `service_request`, `guardian`, `walk_in_customer`.
 
 | # | Parent | Child | Foreign-key column | Parent end | Child end |
 | --- | --- | --- | --- | --- | --- |
@@ -110,34 +114,37 @@ Context tables (shown without attributes): `doctor`, `consultation_room`, `user_
 | 19 | `consultation` | `consultation_follow_up_case` | `consultation_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 20 | `user_account` | `consultation_follow_up_case` | `opened_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 21 | `user_account` | `consultation_follow_up_case` | `patient_choice_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 22 | `user_account` | `consultation_follow_up_case` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 23 | `appointment` | `consultation_follow_up_case` | `follow_up_appointment_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 24 | `appointment` | `payment_reference` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 25 | `service_booking` | `payment_reference` | `service_booking_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 26 | `payment_reference` | `payment_reference_item` | `payment_reference_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 27 | `appointment` | `payment_reference_item` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 28 | `service_request` | `payment_reference_item` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 29 | `payment_reference` | `payment_provider_event` | `payment_reference_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 30 | `user_account` | `payment_provider_event` | `resolved_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 31 | `payment_reference` | `online_payment` | `payment_reference_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 32 | `payment_provider_event` | `online_payment` | `payment_provider_event_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 33 | `appointment` | `refund_request` | `appointment_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 34 | `service_booking` | `refund_request` | `service_booking_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 35 | `consultation_follow_up_case` | `refund_request` | `consultation_follow_up_case_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 36 | `online_payment` | `refund_request` | `online_payment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 37 | `user_account` | `refund_request` | `created_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 38 | `appointment` | `guardian_access_grant` | `appointment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 39 | `patient` | `guardian_access_grant` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 40 | `guardian` | `guardian_access_grant` | `guardian_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 41 | `user_account` | `guardian_access_grant` | `issued_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 42 | `patient` | `service_booking` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 43 | `user_account` | `service_booking` | `booked_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 44 | `cancellation_policy` | `service_booking` | `cancellation_policy_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 45 | `user_account` | `service_booking` | `canceled_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 22 | `user_account` | `consultation_follow_up_case` | `decided_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 23 | `appointment` | `appointment_replacement` | `appointment_replacement_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 24 | `appointment` | `appointment_replacement` | `replaces_appointment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 25 | `consultation_follow_up_case` | `appointment_replacement` | `consultation_follow_up_case_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 26 | `appointment` | `payment_reference` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 27 | `service_booking` | `payment_reference` | `service_booking_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 28 | `payment_reference` | `payment_reference_item` | `payment_reference_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 29 | `appointment` | `payment_reference_item` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 30 | `service_request` | `payment_reference_item` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 31 | `payment_reference` | `payment_provider_event` | `payment_reference_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 32 | `user_account` | `payment_provider_event` | `resolved_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 33 | `payment_reference` | `online_payment` | `payment_reference_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 34 | `payment_provider_event` | `online_payment` | `payment_provider_event_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 35 | `appointment` | `refund_request` | `appointment_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 36 | `service_booking` | `refund_request` | `service_booking_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 37 | `consultation_follow_up_case` | `refund_request` | `consultation_follow_up_case_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 38 | `online_payment` | `refund_request` | `online_payment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 39 | `user_account` | `refund_request` | `created_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 40 | `appointment` | `guardian_access_grant` | `appointment_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 41 | `patient` | `guardian_access_grant` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 42 | `guardian` | `guardian_access_grant` | `guardian_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 43 | `user_account` | `guardian_access_grant` | `issued_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 44 | `patient` | `service_booking` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 45 | `walk_in_customer` | `service_booking` | `walk_in_customer_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 46 | `user_account` | `service_booking` | `booked_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 47 | `cancellation_policy` | `service_booking` | `cancellation_policy_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 48 | `user_account` | `service_booking` | `canceled_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 
 ### Panel 2: people and clinical records
 
-Home tables (shown with attributes): `role`, `user_account`, `employee`, `doctor`, `patient`, `medical_record`, `patient_allergy`, `patient_condition`, `consultation`, `consultation_addendum`, `consultation_prescription_entry`, `prescription`, `prescription_item`, `prescription_email_delivery`, `prescription_email_attempt`, `technician`, `technician_qualification`, `guardian`, `patient_guardian`.
+Home tables (shown with attributes): `role`, `user_account`, `employee`, `doctor`, `patient`, `self_reported_health_entry`, `medical_record`, `patient_allergy`, `patient_condition`, `consultation`, `consultation_addendum`, `consultation_prescription_entry`, `prescription`, `prescription_item`, `prescription_email_delivery`, `prescription_email_attempt`, `technician`, `technician_qualification`, `guardian`, `patient_guardian`.
 
 Context tables (shown without attributes): `specialty`, `service`, `appointment`, `medication`.
 
@@ -157,33 +164,35 @@ Context tables (shown without attributes): `specialty`, `service`, `appointment`
 | 12 | `user_account` | `technician_qualification` | `revoked_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 13 | `user_account` | `patient` | `user_account_id` | zero or one (`\|o`) | zero or one (`o\|`) |
 | 14 | `user_account` | `patient` | `registered_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 15 | `user_account` | `guardian` | `user_account_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 16 | `user_account` | `guardian` | `registered_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 17 | `patient` | `patient_guardian` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 18 | `guardian` | `patient_guardian` | `guardian_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 19 | `user_account` | `patient_guardian` | `linked_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 20 | `user_account` | `patient_guardian` | `unlinked_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 21 | `patient` | `medical_record` | `patient_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 22 | `medical_record` | `patient_allergy` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 23 | `doctor` | `patient_allergy` | `recorded_by_doctor_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 24 | `user_account` | `patient_allergy` | `reported_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 25 | `patient_allergy` | `patient_allergy` | `supersedes_patient_allergy_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 26 | `medical_record` | `patient_condition` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 27 | `doctor` | `patient_condition` | `recorded_by_doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 28 | `patient_condition` | `patient_condition` | `supersedes_patient_condition_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 29 | `appointment` | `consultation` | `appointment_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 30 | `doctor` | `consultation` | `doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 31 | `medical_record` | `consultation` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 32 | `consultation` | `consultation_addendum` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 33 | `doctor` | `consultation_addendum` | `doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 34 | `consultation` | `consultation_prescription_entry` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 35 | `medication` | `consultation_prescription_entry` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 36 | `consultation` | `prescription` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 37 | `prescription` | `prescription` | `supersedes_prescription_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 38 | `prescription` | `prescription_item` | `prescription_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 39 | `medication` | `prescription_item` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 40 | `prescription` | `prescription_email_delivery` | `prescription_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 41 | `prescription_email_delivery` | `prescription_email_attempt` | `prescription_email_delivery_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 15 | `patient` | `self_reported_health_entry` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 16 | `user_account` | `self_reported_health_entry` | `reported_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 17 | `user_account` | `guardian` | `user_account_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 18 | `user_account` | `guardian` | `registered_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 19 | `patient` | `patient_guardian` | `patient_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 20 | `guardian` | `patient_guardian` | `guardian_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 21 | `user_account` | `patient_guardian` | `linked_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 22 | `user_account` | `patient_guardian` | `unlinked_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 23 | `patient` | `medical_record` | `patient_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 24 | `medical_record` | `patient_allergy` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 25 | `doctor` | `patient_allergy` | `recorded_by_doctor_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 26 | `user_account` | `patient_allergy` | `reported_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 27 | `patient_allergy` | `patient_allergy` | `supersedes_patient_allergy_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 28 | `medical_record` | `patient_condition` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 29 | `doctor` | `patient_condition` | `recorded_by_doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 30 | `patient_condition` | `patient_condition` | `supersedes_patient_condition_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 31 | `appointment` | `consultation` | `appointment_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 32 | `doctor` | `consultation` | `doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 33 | `medical_record` | `consultation` | `medical_record_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 34 | `consultation` | `consultation_addendum` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 35 | `doctor` | `consultation_addendum` | `doctor_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 36 | `consultation` | `consultation_prescription_entry` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 37 | `medication` | `consultation_prescription_entry` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 38 | `consultation` | `prescription` | `consultation_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 39 | `prescription` | `prescription` | `supersedes_prescription_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 40 | `prescription` | `prescription_item` | `prescription_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 41 | `medication` | `prescription_item` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 42 | `prescription` | `prescription_email_delivery` | `prescription_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 43 | `prescription_email_delivery` | `prescription_email_attempt` | `prescription_email_delivery_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 
 ### Panel 3: catalogs and audit logs
 
@@ -214,45 +223,49 @@ Context tables (shown without attributes): `appointment`, `appointment_status`, 
 
 ### Panel 4: service requests and fulfillment
 
-Home tables (shown with attributes): `service_order`, `service_request`, `service_request_log`, `service_payment_incident`, `check_in`, `service_result`.
+Home tables (shown with attributes): `service_order`, `service_request`, `service_request_log`, `service_payment_incident`, `check_in`, `service_result`, `walk_in_customer`.
 
-Context tables (shown without attributes): `consultation`, `service`, `appointment`, `service_booking`, `patient`, `user_account`, `hospital_shift`, `consultation_room`, `doctor`, `technician`, `guardian`, `payment_order`, `sale`.
+Context tables (shown without attributes): `guardian`, `user_account`, `consultation`, `service`, `appointment`, `service_booking`, `patient`, `hospital_shift`, `consultation_room`, `doctor`, `technician`, `payment_order`, `sale`.
 
 | # | Parent | Child | Foreign-key column | Parent end | Child end |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `consultation` | `service_order` | `consultation_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 2 | `service` | `service_request` | `service_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 3 | `service_order` | `service_request` | `service_order_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 4 | `consultation` | `service_request` | `consultation_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 5 | `appointment` | `service_request` | `appointment_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 6 | `service_booking` | `service_request` | `service_booking_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 7 | `patient` | `service_request` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 8 | `user_account` | `service_request` | `requested_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 9 | `hospital_shift` | `service_request` | `scheduled_shift_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 10 | `consultation_room` | `service_request` | `scheduled_room_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 11 | `doctor` | `service_request` | `performed_by_doctor_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 12 | `technician` | `service_request` | `performed_by_technician_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 13 | `user_account` | `service_request` | `technician_assigned_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 14 | `appointment` | `check_in` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 15 | `service_request` | `check_in` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 16 | `user_account` | `check_in` | `checked_in_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 17 | `guardian` | `check_in` | `guardian_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 18 | `service_request` | `service_result` | `service_request_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 19 | `user_account` | `service_result` | `generated_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 20 | `service_request` | `service_request_log` | `service_request_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 21 | `user_account` | `service_request_log` | `actor_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 22 | `service_request` | `service_payment_incident` | `service_request_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
-| 23 | `payment_order` | `service_payment_incident` | `payment_order_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 24 | `patient` | `service_payment_incident` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 25 | `user_account` | `service_payment_incident` | `recorded_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 26 | `user_account` | `service_payment_incident` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 27 | `sale` | `service_payment_incident` | `settled_sale_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 1 | `guardian` | `walk_in_customer` | `guardian_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 2 | `user_account` | `walk_in_customer` | `registered_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 3 | `consultation` | `service_order` | `consultation_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 4 | `service` | `service_request` | `service_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 5 | `service_order` | `service_request` | `service_order_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 6 | `consultation` | `service_request` | `consultation_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 7 | `appointment` | `service_request` | `appointment_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 8 | `service_booking` | `service_request` | `service_booking_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 9 | `patient` | `service_request` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 10 | `walk_in_customer` | `service_request` | `walk_in_customer_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 11 | `user_account` | `service_request` | `requested_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 12 | `hospital_shift` | `service_request` | `scheduled_shift_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 13 | `consultation_room` | `service_request` | `scheduled_room_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 14 | `doctor` | `service_request` | `performed_by_doctor_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 15 | `technician` | `service_request` | `performed_by_technician_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 16 | `user_account` | `service_request` | `technician_assigned_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 17 | `appointment` | `check_in` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 18 | `service_request` | `check_in` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 19 | `user_account` | `check_in` | `checked_in_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 20 | `guardian` | `check_in` | `guardian_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 21 | `service_request` | `service_result` | `service_request_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 22 | `user_account` | `service_result` | `generated_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 23 | `service_request` | `service_request_log` | `service_request_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 24 | `user_account` | `service_request_log` | `actor_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 25 | `service_request` | `service_payment_incident` | `service_request_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 26 | `payment_order` | `service_payment_incident` | `payment_order_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 27 | `patient` | `service_payment_incident` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 28 | `walk_in_customer` | `service_payment_incident` | `walk_in_customer_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 29 | `user_account` | `service_payment_incident` | `recorded_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 30 | `user_account` | `service_payment_incident` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 31 | `sale` | `service_payment_incident` | `settled_sale_id` | zero or one (`\|o`) | zero or more (`o{`) |
 
 ### Panel 5: payment orders and sales
 
 Home tables (shown with attributes): `payment_order`, `payment_order_item`, `sale`, `sale_line`, `stock_movement`, `sale_incident`, `sale_void_request`.
 
-Context tables (shown without attributes): `consultation`, `patient`, `service`, `medication`, `service_request`, `prescription_item`, `user_account`, `prescription`.
+Context tables (shown without attributes): `consultation`, `patient`, `service`, `medication`, `service_request`, `prescription_item`, `user_account`, `walk_in_customer`, `prescription`.
 
 | # | Parent | Child | Foreign-key column | Parent end | Child end |
 | --- | --- | --- | --- | --- | --- |
@@ -265,24 +278,25 @@ Context tables (shown without attributes): `consultation`, `patient`, `service`,
 | 7 | `prescription_item` | `payment_order_item` | `prescription_item_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 8 | `user_account` | `sale` | `cashier_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 9 | `patient` | `sale` | `patient_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 10 | `payment_order` | `sale` | `payment_order_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 11 | `sale` | `sale_line` | `sale_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 12 | `medication` | `sale_line` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 13 | `service` | `sale_line` | `service_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 14 | `service_request` | `sale_line` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
-| 15 | `prescription` | `sale_line` | `prescription_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 16 | `user_account` | `sale_line` | `prescription_verified_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 17 | `medication` | `stock_movement` | `medication_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 18 | `sale_line` | `stock_movement` | `sale_line_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 19 | `user_account` | `stock_movement` | `created_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 20 | `sale` | `sale_incident` | `sale_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 21 | `user_account` | `sale_incident` | `reported_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 22 | `user_account` | `sale_incident` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
-| 23 | `sale` | `sale_void_request` | `sale_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 24 | `user_account` | `sale_void_request` | `requested_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 25 | `user_account` | `sale_void_request` | `decided_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 10 | `walk_in_customer` | `sale` | `walk_in_customer_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 11 | `payment_order` | `sale` | `payment_order_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 12 | `sale` | `sale_line` | `sale_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 13 | `medication` | `sale_line` | `medication_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 14 | `service` | `sale_line` | `service_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 15 | `service_request` | `sale_line` | `service_request_id` | zero or one (`\|o`) | zero or one (`o\|`) |
+| 16 | `prescription` | `sale_line` | `prescription_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 17 | `user_account` | `sale_line` | `prescription_verified_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 18 | `medication` | `stock_movement` | `medication_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 19 | `sale_line` | `stock_movement` | `sale_line_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 20 | `user_account` | `stock_movement` | `created_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 21 | `sale` | `sale_incident` | `sale_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 22 | `user_account` | `sale_incident` | `reported_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 23 | `user_account` | `sale_incident` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 24 | `sale` | `sale_void_request` | `sale_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 25 | `user_account` | `sale_void_request` | `requested_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 26 | `user_account` | `sale_void_request` | `decided_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 
-Coverage: 156 foreign keys in the dictionary, 156 relationships listed across the five panels (45 in er-logical-scheduling-payments, 41 in er-logical-people-clinical, 18 in er-logical-catalogs-audit, 27 in er-logical-service-fulfillment, 25 in er-logical-orders-sales).
+Coverage: 166 foreign keys in the dictionary, 166 relationships listed across the five panels (48 in er-logical-scheduling-payments, 43 in er-logical-people-clinical, 18 in er-logical-catalogs-audit, 31 in er-logical-service-fulfillment, 26 in er-logical-orders-sales).
 <!-- er-relationships:end -->
 
 ## 4. Composite and multivalued attributes
@@ -291,14 +305,15 @@ The logical model shows composite attributes as separate columns and multivalued
 
 | Conceptual attribute | Entity | Representation in the logical model | Reason |
 | --- | --- | --- | --- |
-| Full name (composite: given names, paternal surname, maternal surname) | Patient, employee | Columns `first_name`, `last_name_paternal`, `last_name_maternal` | Atomic values (1NF); Mexican naming |
-| Guardians (multivalued; each with name, birth date, and relationship to the child) | Patient (minor) | Entity `guardian` with its composite name, and link table `patient_guardian`, whose `relationship` belongs to the link | D-34; the shape allows several guardians per minor, which P-31 decides |
-| Allergies (multivalued) | Medical record | Child table `patient_allergy`, with `source` separating clinician entries from those the adult enters at registration | PRN-14; linked versions, never deleted (D-24); D-34; source proposed (P-32) |
+| Full name (composite: given names, paternal surname, maternal surname) | Patient, employee, guardian, walk-in customer | Columns `first_name`, `last_name_paternal`, `last_name_maternal` | Atomic values (1NF); Mexican naming |
+| Guardians (multivalued; each with name, birth date, and relationship to the child) | Patient (minor) | Entity `guardian` with its composite name, and link table `patient_guardian`, whose `relationship` belongs to the link; a walk-in minor names one accompanying guardian on `walk_in_customer`, with the relationship there | D-34; D-45; the shape allows several guardians per minor, which P-31 decides |
+| Allergies (multivalued) | Medical record | Child table `patient_allergy`, with `source` separating clinician entries from the self-reported ones that the patient enters at registration or updates later | PRN-14; linked versions, never deleted (D-24); D-34; D-46; labeling P-32 |
 | Previous conditions (multivalued) | Medical record | Child table `patient_condition` | PRN-14; linked versions (D-24) |
 | Medications and treatments (multivalued) | Prescription | Child table `prescription_item` | S1 prescription fields |
 | Patient age (derived) | Patient, prescription | Not stored in `patient`; calculated from `birth_date` at the relevant date; frozen as `patient_age_years` on the prescription at issuance | Historical documents must not change when time passes |
 | Weight and height (per care episode) | Consultation | Columns `weight_kg`, `height_cm` on `consultation`; the record shows the latest values | Proposed relocation (IQ-04) |
-| Weight and height (self-reported at registration) | Patient | Columns `self_reported_weight_kg`, `self_reported_height_cm` on `patient`, kept apart from measured values | D-34; whether they become medical history is P-32 |
+| Weight and height (self-reported; multivalued: successive values) | Patient | Child table `self_reported_health_entry`, one insert-only row per entry, kept apart from measured values; the current self-reported value is the latest row | D-34; D-46; which value is shown beside a clinician value is P-32 |
+| Contact method (exactly one: telephone or e-mail) | Walk-in customer, guardian recorded at a minor's in-person service | Columns `phone` and `contact_email`, exactly one present | D-45 |
 | Technician qualifications (multivalued) | Technician | Child table `technician_qualification`, one service or one specialty per row | D-33; shape proposed (P-21) |
 | Service results (multivalued: versions) | Service request | Child table `service_result`, one row per version | D-33; corrections and templates P-30 |
 | Delivery attempts (multivalued, at most three) | Prescription e-mail delivery | Child table `prescription_email_attempt` | D-40 |
@@ -312,32 +327,35 @@ Every table has a single-column surrogate key except the composite uniqueness of
 
 | Entity | Key | Notable functional dependencies | 1NF | 2NF | 3NF | Snapshot versus duplication |
 | --- | --- | --- | --- | --- | --- | --- |
-| `patient` | `patient_id` | patient → name parts, birth date, optional sex, CURP, contact, self-reported measurements, account and its link instant | Composite name split into atomic columns; allergies and conditions moved to child tables; guardians moved to their own entity | Single-column key | Age and minority are never stored; the guardian's data depend on the guardian and the relationship on the link | Self-reported height and weight are registration facts kept apart from each consultation's measurements (P-32; IQ-04) |
-| `guardian`, `patient_guardian` | `guardian_id`; link id; filtered unique active (`patient_id`, `guardian_id`) | guardian → name parts, birth date, account; link → relationship, state, actors, instants, end reason | A minor's guardians are rows, not a repeating group | Single-column keys | The relationship depends on the pair, so it lives on the link, not on the guardian or the patient | A guardian who also has a patient record is recorded independently; matching the two is P-31; ended links stay as history rows |
+| `patient` | `patient_id` | patient → name parts, birth date, optional gender, CURP, contact, account and its link instant | Composite name split into atomic columns; allergies, conditions, and self-reported measurements moved to child tables; guardians moved to their own entity | Single-column key | Age and minority are never stored; the guardian's data depend on the guardian and the relationship on the link | Self-reported height and weight are insert-only rows of `self_reported_health_entry`, kept apart from each consultation's measurements (D-46; IQ-04) |
+| `self_reported_health_entry` | `self_reported_health_entry_id` | entry → patient, height, weight, context, reporting account, instant | One entry is one row; height and weight are separate atomic columns | Single-column key | The current self-reported value of each measure is derived from the latest row and never stored on `patient` | Insert-only: an update adds a row and never overwrites an earlier value or a clinician measurement (D-46) |
+| `guardian`, `patient_guardian` | `guardian_id`; link id; filtered unique active (`patient_id`, `guardian_id`) | guardian → name parts, birth date, gender, contact, account; link → relationship, state, actors, instants, end reason | A minor's guardians are rows, not a repeating group | Single-column keys | The relationship depends on the pair, so it lives on the link, not on the guardian or the patient | A guardian who also has a patient record is recorded independently; matching the two is P-31; ended links, including those ended by the automatic adult account linking (D-45), stay as history rows |
+| `walk_in_customer` | `walk_in_customer_id` | customer → name parts, gender, birth date, contact, registering account, accompanying guardian and relationship | Composite name split into atomic columns; the contact method is two atomic columns, exactly one present | Single-column key | The relationship depends on the walk-in record, which names at most one accompanying guardian, so it lives on the record; the guardian's own data live in `guardian` | `service_request`, `service_booking`, `sale`, and `service_payment_incident` reference the record by key instead of copying the name (D-45); reuse by a returning customer and matching to a patient record are P-31 |
 | `medical_record`, `patient_allergy`, `patient_condition` | `medical_record_id`; child ids | record → blood type, allergy status; version → description, author, time, state, superseded version | Repeating groups became rows | Single-column keys | A description determines nothing else | Linked versions are deliberate clinical history (D-24), not duplication |
 | `employee`, `doctor`, `technician`, `technician_qualification` | `employee_id`; `doctor_id` = `technician_id` = `employee_id`; qualification id with filtered unique active (`technician_id`, `service_id`, `specialty_id`) | employee → person data; doctor → license, specialty; technician → qualification note; qualification → service or specialty, state, actors | Atomic; qualifications are rows; exclusive-or service or specialty enforced by CHECK | Single-column keys | The specialty name lives in `specialty`; `doctor` holds only the id | The one-to-one extensions avoid null license or qualification columns for other employees; a technician's employee row has no account (D-33) |
 | `role`, `user_account`, `account_event_log` | `role_id`; `user_account_id`; log id; unique `login_prefix`, `login_email`, and `institutional_login_id` | role → code, prefix; account → role, login identifier, hash, state, instants; event → type, values, actor, time | One login identifier column per channel, each atomic; events are rows | Single-column keys | The identifier's prefix is determined by the role and its specialty code by the doctor's specialty at issuance: both are copied into the identifier at creation as issuance facts validated once, never recomputed (D-27) | `institutional_login_id` is a frozen, immutable snapshot by rule (RN-43); `doctor.identifier_specialty_id` keeps the issuance specialty apart from the current `specialty_id`; the event log is insert-only history (RN-17) |
-| `specialty`, `consultation_room`, `service`, `medication`, `hospital_shift` | own ids; unique shift code | id → name, current price, unit, active flag; medication → dispensing class, prescription requirement, antibiotic indicator; shift → local times and flags | Atomic | Single-column keys | Prices depend on the catalog id only; `requires_prescription` and `crosses_midnight` are determined by other columns of the same row and kept with a CHECK that ties them (proposed) | Current values; `appointment` and `sale_line` freeze the price in force (PRN-05), a time-stamped fact rather than a transitive dependency |
+| `specialty`, `consultation_room`, `service`, `medication`, `hospital_shift` | own ids; unique shift code | id → name, current price, unit, active flag; medication → dispensing class, prescription requirement, antibiotic indicator; shift → local times and flags | Atomic | Single-column keys | Prices depend on the catalog id only; `requires_prescription` is determined by `dispensing_class` (D-49) and `crosses_midnight` by the shift times; both are kept with a CHECK that ties them (proposed) | Current values; `appointment` and `sale_line` freeze the price in force (PRN-05), a time-stamped fact rather than a transitive dependency |
 | `schedule_block`, `doctor_unavailability` | own ids | block → doctor, weekday, local times, room, effective dates | Breaks are separate blocks, not a list inside one row | Single-column keys | Room referenced by id | Effective dates version the schedule without overwriting history |
-| `appointment` | `appointment_id` | appointment → patient, doctor, interval, shift, status, deadline, frozen specialty, room, price, policy, cancellation group | Atomic; cancellation data is one optional group | Single-column key | `specialty_id`, `price`, and `cancellation_policy_id` are copies of the facts in force at booking and depend on the appointment, not on the doctor's current specialty; `hospital_shift_id` is determined by the start and the shift catalog and kept as a validated frozen fact (proposed) | Required by PRN-05 and by the audit log fields; `end_at` is derived from `start_at` (two hours, D-32) and kept with a CHECK for indexing |
-| `consultation_follow_up_case` | `consultation_follow_up_case_id`; unique `appointment_id` | case → reason, care provided, choice, state, review, follow-up | Choice, review, and follow-up are optional column groups | Single-column key | The review depends on the case; the refund amount lives in `refund_request` | One case per appointment; the state list is proposed (P-28) |
-| `payment_reference`, `payment_reference_item`, `online_payment`, `payment_provider_event`, `service_booking` | own ids; unique appointment or booking on the reference and unique reference on the payment; unique `dedup_key`; unique `provider_transaction_id`; (`payment_reference_id`, `line_number`) | reference → appointment or booking, amount, validity, state; item → kind, charged document, amount; event → raw payload, three instants, match result, resolution; booking → patient, state, deadline, frozen service policy | Items are rows; the raw payload is one text attribute | Item attributes depend on the whole (reference, line) key | The reference amount equals the sum of its items and is stored as the frozen printed value; match result and resolution depend on the event; the booking deadline is derived from `created_at` (D-37) and kept with a CHECK | `provider_paid_at`, `received_at`, and `verified_at` are distinct facts (D-24); `online_payment` copies amount and times from the verified event as the snapshot that marked the appointment, booking, and services paid (D-26) |
-| `refund_request` | `refund_request_id`; unique `operation_key`; unique follow-up case when present | request → amount, origin, state, evidence, case | Atomic | Single-column key | Amount depends on the request, not on the current policy | Entitlement is a computed snapshot with the D-24 rounding rule; 100% for an approved incomplete-consultation case (D-36) |
+| `appointment` | `appointment_id` | appointment → patient, doctor, interval, shift, status, deadline, frozen specialty, room, price, policy, cancellation group | Atomic; cancellation data is one optional group | Single-column key | `specialty_id`, `price`, and `cancellation_policy_id` are copies of the facts in force at booking and depend on the appointment, not on the doctor's current specialty; `hospital_shift_id` is determined by the start and the shift catalog and kept as a validated frozen fact (proposed) | Required by PRN-05 and by the audit log fields; `end_at` is derived from `start_at` (two hours, D-32) and kept with a CHECK for indexing; a free replacement freezes the price 0.00 (D-42/D-43) |
+| `appointment_replacement` | `appointment_replacement_id` = `appointment_id` of the free appointment | replacement → original appointment, reason, case | Atomic | Single-column key | The case is determined by the original appointment, whose case is unique; it is kept as a validated reference because D-42 links the follow-up appointment to its case (cross-table rule) | One-to-one extension, like `doctor`, so that ordinary appointments carry no replacement columns; the number of replacements per original is open (P-34) |
+| `consultation_follow_up_case` | `consultation_follow_up_case_id`; unique `appointment_id` | case → administrative reason, care provided, choice, state, administrator's decision | Choice and decision are optional column groups | Single-column key | The decision depends on the case; the refund amount and its execution live in `refund_request`; follow-up appointments reference the case from `appointment_replacement` | One case per appointment; no clinical content (D-42); the decision is written once; the state list is proposed (P-28) |
+| `payment_reference`, `payment_reference_item`, `online_payment`, `payment_provider_event`, `service_booking` | own ids; unique appointment or booking on the reference and unique reference on the payment; unique `dedup_key`; unique `provider_transaction_id`; (`payment_reference_id`, `line_number`) | reference → appointment or booking, amount, validity, state; item → kind, charged document, amount; event → raw payload, three instants, match result, resolution; booking → patient or walk-in customer, channel, state, deadline, frozen service policy | Items are rows; the raw payload is one text attribute | Item attributes depend on the whole (reference, line) key | The reference amount equals the sum of its items and is stored as the frozen printed value; match result and resolution depend on the event; an online booking's deadline is derived from `created_at` (D-37) and kept with a CHECK | `provider_paid_at`, `received_at`, and `verified_at` are distinct facts (D-24); `online_payment` copies amount and times from the verified event as the snapshot that marked the appointment, booking, and services paid (D-26) |
+| `refund_request` | `refund_request_id`; unique `operation_key`; unique follow-up case when present | request → amount, origin, state, evidence, case | Atomic | Single-column key | Amount depends on the request, not on the current policy | Entitlement is a computed snapshot with the D-24 rounding rule; 100% for an approved incomplete-consultation case (D-36; D-42) |
 | `consultation`, `consultation_addendum` | `consultation_id`; unique `appointment_id` | consultation → instants, measurements, texts | Atomic; corrections are addendum rows | Single-column keys | `doctor_id` and `medical_record_id` are determined by the appointment and patient; kept as controlled redundancy guarded by a CHECK or trigger that they match | Weight and height per consultation (IQ-04) |
 | `consultation_prescription_entry`, `prescription`, `prescription_item`, `prescription_email_delivery`, `prescription_email_attempt` | working-entry id; `prescription_id`; unique `folio`; (`prescription_id`, `line_number`); delivery id with unique prescription; (`prescription_email_delivery_id`, `attempt_number`) | consultation entry → medication text and instructions; prescription → snapshots and texts; final item → medication text and instructions; delivery → recipient, idempotency key, schedule, state; attempt → instants, outcome, provider message or error | Medication entries, final items, and attempts are rows; one delivery is one row | Line and attempt attributes depend on their whole key; delivery attributes depend on one prescription | Catalog references are optional; the registered e-mail is copied only to the delivery row and does not determine the prescription; `attempt_count`, `first_attempt_at`, and `next_attempt_at` are a controlled summary of the attempt rows kept for the schedule check (D-40) | Working entries exist only while the consultation is in progress; doctor and patient snapshots are issuance facts; the recipient is frozen at closure (D-31); immutability and supersession remain PRN-14 |
-| `sale`, `sale_line`, `stock_movement`, `sale_incident`, `sale_void_request` | `sale_id`; (`sale_id`, `line_number`); movement, incident, and void-request ids; filtered unique pending request per sale | sale → cashier, buyer, state, total; line → item, quantity, unit price, prescription verification; void request → requester, reason, evidence, state, decider | Exclusive-or columns (patient or customer name; medication or service; hospital or external prescription) enforced by CHECK | Line attributes, including the verification evidence, depend on the whole line key | `total_amount` is derived from the lines; it is stored only at finalization as the frozen receipt value | `unit_price` and the evidence as read are frozen; `medication.stock_quantity` is a controlled derived balance reconciled against movements; a void decision is written once (D-38) |
-| `service_order`, `service_request`, `service_request_log`, `service_payment_incident` | `service_order_id`; `service_request_id`; log and incident ids; unique `consultation_id` on the order; unique request on the incident | request → service, origin, related document, frozen name and price, payment timing, three states, interval and shift, performer and assignment, times; log entry → aspect, values, actor, time | One row per service unit; the three states are separate atomic columns (RN-39); history is rows, not a list | Single-column keys | Payment and fulfillment states depend on the request only; the performer is determined by the technician assignment or the doctor's record, not by the service; `scheduled_end_at` is derived from the start (one hour, D-32) and kept with a CHECK | `service_name_snapshot` and `unit_price` are request-time facts (RN-33); the log is insert-only history (RN-17); the incident freezes the amount due (RN-32) |
+| `sale`, `sale_line`, `stock_movement`, `sale_incident`, `sale_void_request` | `sale_id`; (`sale_id`, `line_number`); movement, incident, and void-request ids; filtered unique pending request per sale | sale → cashier, buyer, state, total; line → item, quantity, unit price, prescription verification; void request → requester, reason, evidence, state, decider | Exclusive-or columns (patient, walk-in customer, or buyer name; medication or service; hospital or external prescription) enforced by CHECK | Line attributes, including the verification evidence, depend on the whole line key | `total_amount` is derived from the lines; it is stored only at finalization as the frozen receipt value | `unit_price` and the evidence as read are frozen; `medication.stock_quantity` is a controlled derived balance reconciled against movements; a void decision is written once (D-38) |
+| `service_order`, `service_request`, `service_request_log`, `service_payment_incident` | `service_order_id`; `service_request_id`; log and incident ids; unique `consultation_id` on the order; unique request on the incident | request → service, origin, related document, patient or walk-in customer, frozen name and price, payment timing, three states, interval and shift, performer and assignment, times; log entry → aspect, values, actor, time | One row per service unit; the three states are separate atomic columns (RN-39); history is rows, not a list | Single-column keys | Payment and fulfillment states depend on the request only; the performer is determined by the technician assignment or the doctor's record, not by the service; `scheduled_end_at` is derived from the start (one hour, D-32) and kept with a CHECK | `service_name_snapshot` and `unit_price` are request-time facts (RN-33); the log is insert-only history (RN-17); the incident freezes the amount due (RN-32) |
 | `payment_order`, `payment_order_item` | `payment_order_id`; unique `folio`; unique `consultation_id`; (`payment_order_id`, `line_number`) | order → patient, state, total, instants; line → item, quantity, unit price, origin line | Exclusive-or columns (service or medication) enforced by CHECK | Line attributes depend on the whole line key | `patient_name_snapshot` and `unit_price` are issuance facts that depend on the order, not on the current patient or catalog rows | Frozen for the cashier's document (D-25); the sale freezes its own lines again at collection, so a later catalog change alters neither |
-| `check_in`, `service_result` | ids; unique appointment or request on the check-in; (`service_request_id`, `version_number`) | check-in → target, receptionist, instant, guardian present; result → version, template, document, graph data, generation | Exclusive-or target columns enforced by CHECK; graph data is one text attribute | Result attributes depend on the whole (request, version) key | A check-in determines nothing about the appointment or request it records | Insert-only check-ins; result versions are kept, never overwritten (P-30) |
+| `check_in`, `service_result` | ids; unique appointment or request on the check-in; (`service_request_id`, `version_number`) | check-in → target, receptionist, instant, guardian present; result → version, template, document, graph data, generation | Exclusive-or target columns enforced by CHECK; graph data is one text attribute | Result attributes depend on the whole (request, version) key | A check-in determines nothing about the appointment or request it records; the D-43 window and the D-48 generation point are rules checked against the frozen start, not stored values | Insert-only check-ins; result versions are kept, never overwritten (P-30) |
 | `appointment_status_log`, `consultation_history_log` | log ids | entry → snapshot fields | Atomic | Single-column keys | Deliberately denormalized to the field lists the source requires | Insert-only snapshots; recomputing them from current rows would change history |
 
 ### Planned views and functions (proposed names for the second assessment)
 
-Names come from the project plan and are not implemented; definitions belong to M3. Views: `vw_doctor_schedule` (a doctor's agenda from blocks, unavailability, and two-hour appointments), `vw_patient_appointments` (a patient's appointments with status and payment state, and those of linked minors for a guardian, D-34), `vw_appointment_payment_status` (payment and refund state for the online workflow, never granted to the cashier), `vw_reception_follow_up_queue` (paid appointments past their end with no recorded outcome, D-24), and `vw_administrator_review_queue` (pending incomplete-consultation refund requests and sale void requests, D-36/D-38). Functions: `fn_patient_age(birth_date, as_of_date)`, `fn_refund_percentage(cancel_at, start_at, cancellation_policy_id)` (consultation or service bands, D-37), `fn_doctor_slots(doctor_id, from_at, to_at, reference_at)` (four-slot starts that fit within the morning or afternoon shift, D-32), and `fn_sale_total(sale_id)`; every function receives its reference instant explicitly instead of reading the clock.
+Names come from the project plan and are not implemented; definitions belong to M3. Views: `vw_doctor_schedule` (a doctor's agenda from blocks, unavailability, and two-hour appointments), `vw_patient_appointments` (a patient's appointments with status and payment state, and those of linked minors for a guardian until the minor's adult account is linked, D-34/D-45), `vw_appointment_payment_status` (payment and refund state for the online workflow, never granted to the cashier), `vw_reception_follow_up_queue` (paid appointments past their end with no recorded outcome, D-24, and consultations past their start + 15 minutes without a check-in, for which reception records the no-show, D-43), and `vw_administrator_review_queue` (pending incomplete-consultation refund requests, sale void requests, and the incidents reviewed under D-24/D-26, which is the whole review scope of D-47). Functions: `fn_patient_age(birth_date, as_of_date)`, `fn_refund_percentage(cancel_at, start_at, cancellation_policy_id)` (consultation or service bands, D-37), `fn_doctor_slots(doctor_id, from_at, to_at, reference_at)` (four-slot starts that fit within the morning or afternoon shift, D-32), and `fn_sale_total(sale_id)`; every function receives its reference instant explicitly instead of reading the clock.
 
 ## 6. Deferred tables
 
-Not modeled in this milestone because they depend on the stack or on later decisions: `user_session` (server sessions), `schema_migration` (applied-version ledger), `operation_request` (durable operation identifiers for retries), and `slot_reservation` (one row per occupied 30-minute slot, so that filtered unique indexes would reject overlapping multi-slot consultations and services by doctor, room, patient, and technician; until then the booking procedures reject overlapping intervals under the resource lock, proposed, D-32). The research note `12-prescription-medicines-mexico.md` suggests a separate `prescription_check` table (one row per prescription presented in a sale, with a retention number from a sequence); this version keeps the verification evidence on `sale_line` instead and defers that table until P-08 decides the evidence form. The account event log that an earlier version listed as optional was added on 2026-10-18 as `account_event_log` (D-27). Not modeled at all in this version: a separate reconciliation table (covered by the match result in `payment_provider_event`), medication batches (P-08; expiration dates are excluded by D-38), the money and stock effect of an approved sale void (P-07), rooms and equipment for scheduled services (P-24), technician availability and working schedules (P-21), result templates (P-30), and a stored notification for a former minor without an account, which is derived (D-34).
+Not modeled in this milestone because they depend on the stack or on later decisions: `user_session` (server sessions), `schema_migration` (applied-version ledger), `operation_request` (durable operation identifiers for retries), and `slot_reservation` (one row per occupied 30-minute slot, so that filtered unique indexes would reject overlapping multi-slot consultations and services by doctor, room, patient, and technician; until then the booking procedures reject overlapping intervals under the resource lock, proposed, D-32). The research note `12-prescription-medicines-mexico.md` suggests a separate `prescription_check` table (one row per prescription presented in a sale, with a retention number from a sequence); this version keeps the verification evidence on `sale_line` instead and defers that table until P-08 decides the evidence form. The account event log that an earlier version listed as optional was added on 2026-10-18 as `account_event_log` (D-27). Not modeled at all in this version: a separate reconciliation table (covered by the match result in `payment_provider_event`), medication batches (P-08; expiration dates are excluded by D-38), the money and stock effect of an approved sale void (P-07), rooms and equipment for scheduled services (P-24), technician availability and working schedules (P-21), result templates (P-30), and a stored notification for a former minor without an account, which is derived and shown when a service or a consultation is booked (D-34; D-45).
 
 ## 7. Institutional identifier generation (D-27)
 
@@ -350,7 +368,7 @@ Staff login identifiers are built by the account-creation procedure (`usp_create
 | `seq_login_receptionist` | Receptionists | same |
 | `seq_login_cashier` | Cashiers | same |
 
-Construction: `prefix + '-' + [specialty code + '-'] + RIGHT('00000' + CAST(NEXT VALUE FOR <sequence> AS varchar(5)), 5)`, where the prefix comes from `role.login_prefix` and the specialty code from `specialty.institutional_code` of the doctor's primary specialty at issuance, also stored in `doctor.identifier_specialty_id`. `NEXT VALUE FOR` is never rolled back, so an aborted creation leaves a gap and never a reused number; gaps are allowed, as with folios. Reaching `MAXVALUE` is an operational decision, not an automatic restart. The procedure also checks the registrar's role against the role being created before any sequence value is taken (D-35): a receptionist may create doctor, receptionist, and cashier accounts and never an administrator account; the administrator may create receptionist accounts only; how administrator accounts are created, including the first one provisioned by the deployment, is open (P-02). Technicians are registered by reception through `usp_register_technician` (proposed name), which inserts the `employee` and `technician` rows without an account, takes no sequence value, and issues no institutional identifier (D-33). Deactivation (`usp_deactivate_account`, proposed name, and its counterpart for records without an account) accepts a receptionist for patient, doctor, cashier, and technician records or accounts and the administrator for receptionist accounts only; reactivation accepts a receptionist for patient, doctor, cashier, and technician records or accounts; no role reactivates a receptionist account until P-27 is decided, and no role changes a role (P-02). Every one of these events is written to `account_event_log` (D-35). Validation layers: the `CHECK` on `institutional_login_id` enforces the four shapes with `LIKE` patterns; the filtered unique index enforces uniqueness among staff; the procedure verifies that the prefix matches the account's role and that the specialty code exists and is active; the trigger `trg_user_account_login_identifier` (proposed) rejects any `UPDATE` of the column and writes an `identifier_change_rejected` event. Login compares the uppercase-normalized input with the stored canonical value. None of this is implemented; it is the physical design the dictionary assumes.
+Construction: `prefix + '-' + [specialty code + '-'] + RIGHT('00000' + CAST(NEXT VALUE FOR <sequence> AS varchar(5)), 5)`, where the prefix comes from `role.login_prefix` and the specialty code from `specialty.institutional_code` of the doctor's primary specialty at issuance, also stored in `doctor.identifier_specialty_id`. `NEXT VALUE FOR` is never rolled back, so an aborted creation leaves a gap and never a reused number; gaps are allowed, as with folios. Reaching `MAXVALUE` is an operational decision, not an automatic restart. The procedure also checks the registrar's role against the role being created before any sequence value is taken (D-35): a receptionist may create doctor, receptionist, and cashier accounts and never an administrator account; the administrator may create receptionist accounts only; how administrator accounts are created, including the first one provisioned by the deployment, is open (P-02). Technicians are registered by reception through `usp_register_technician` (proposed name), which inserts the `employee` and `technician` rows without an account, takes no sequence value, and issues no institutional identifier (D-33). Deactivation (`usp_deactivate_account`, proposed name, and its counterpart for records without an account) accepts a receptionist for patient, doctor, cashier, and technician records or accounts and the administrator for receptionist accounts only; reactivation accepts a receptionist for patient, doctor, cashier, and technician records or accounts and the administrator for receptionist accounts only (D-47); no role changes a role (P-02). Every one of these events is written to `account_event_log` (D-35; D-47). Validation layers: the `CHECK` on `institutional_login_id` enforces the four shapes with `LIKE` patterns; the filtered unique index enforces uniqueness among staff; the procedure verifies that the prefix matches the account's role and that the specialty code exists and is active; the trigger `trg_user_account_login_identifier` (proposed) rejects any `UPDATE` of the column and writes an `identifier_change_rejected` event. Login compares the uppercase-normalized input with the stored canonical value. None of this is implemented; it is the physical design the dictionary assumes.
 
 ## Data dictionary
 
@@ -367,7 +385,7 @@ Fixed catalog of the five roles (D-01). Rows are seeded once; the application ne
 
 ### user_account
 
-Login identity for every person who signs in. Each account has exactly one role (proposed, P-02); patients registered by reception, minors, and guardians without an account have no account (D-34), and technicians never have one (D-33). Patients, and guardians with an account, sign in with `login_email` under the patient role; doctors, administrators, receptionists, and cashiers sign in with `institutional_login_id`, generated by the system as section 7 describes (D-27). `user_account_id` is the internal key used by every relationship, audit record, and authentication event; the formatted identifier is a login name only (RN-44). Accounts are never deleted: deactivation and reactivation are recorded here and in `account_event_log` with the actors D-35 allows (section 7), and the identifier survives both (RN-43).
+Login identity for every person who signs in. Each account has exactly one role (proposed, P-02); patients registered by reception, minors, and guardians without an account have no account (D-34), and technicians and walk-in service customers never have one (D-33; D-45). Patients, and guardians with an account, sign in with `login_email` under the patient role; doctors, administrators, receptionists, and cashiers sign in with `institutional_login_id`, generated by the system as section 7 describes (D-27). `user_account_id` is the internal key used by every relationship, audit record, and authentication event; the formatted identifier is a login name only (RN-44). Accounts are never deleted: deactivation and reactivation are recorded here and in `account_event_log` with the actors D-35 and D-47 allow (section 7), and the identifier survives both (RN-43).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -443,30 +461,42 @@ Service or specialty a technician is qualified to perform (D-33: reception assig
 
 ### patient
 
-Person who receives care, adult or minor (D-34). Holds the composite name, birth date, optional identity and contact data, self-reported measurements, and the optional login account. Adult registration requires only name, birth date, e-mail, and password, the last two in `user_account`; every other personal column is optional, and any further required field is open in P-09. A minor's record has no account and no e-mail; its guardians are linked through `patient_guardian`. Minority is derived from `birth_date`, and the persistent notice for a former minor without an account is derived (age 18 or more, no account, a guardian link) rather than stored. When that person creates an account, it is linked to this record and the guardian links end (D-34). Records are never deleted; reception deactivates and reactivates them (D-35).
+Person who receives care, adult or minor (D-34). Holds the composite name, birth date, optional gender, identity, and contact data, and the optional login account; self-reported height and weight are rows of `self_reported_health_entry` (D-46). Adult registration requires only name, birth date, e-mail, and password, the last two in `user_account`; every other personal column is optional, and any further required field is open in P-09. A new adult who wants a consultation registers on the website and books from that account (D-45). A minor's record has no account and no e-mail; its guardians are linked through `patient_guardian`, and until the minor's own adult account is linked a guardian may view all information about the minor (D-45). Minority is derived from `birth_date`, and the persistent notice for a former minor without an account is derived (age 18 or more, no account, a guardian link) rather than stored; it is shown when a service or a consultation is booked (D-45). When that person creates their adult account through the linked-minor flow, the system links it to this record and history and ends every active guardian link and the guardian's access in the same operation, with no guardian verification step (D-45); matching an adult account to a record outside that flow is open (P-31). Records are never deleted; reception deactivates and reactivates them (D-35).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | patient_id | int | no | identity | PK | | Surrogate key; also the identifier printed on documents |
-| user_account_id | int | yes | | FK → user_account.user_account_id | UQ uq_patient_user_account filtered where not null | Login account (patient role); null for a minor, for a person registered by reception without an account, and for a former minor until their own account is linked (D-34) |
+| user_account_id | int | yes | | FK → user_account.user_account_id | UQ uq_patient_user_account filtered where not null | Login account (patient role); null for a minor, for a person registered by reception without an account, and for a former minor until their own adult account is linked (D-34; D-45) |
 | first_name | nvarchar(60) | no | | | | Given names; part of the composite name required by D-34 |
 | last_name_paternal | nvarchar(60) | no | | | | Paternal surname; part of the composite name |
 | last_name_maternal | nvarchar(60) | yes | | | | Maternal surname; part of the composite name |
 | birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Birth date, required (D-34); age and minority are derived at the relevant date and never stored here |
-| sex | char(1) | yes | | | CK sex is null or in the value list to be fixed in P-09 | Sex as recorded; not required by D-34; value list P-09 |
+| gender | varchar(20) | yes | | | CK gender is null or in the value list to be fixed in P-09 | Gender as recorded, the same attribute that D-45 names for walk-in customers and guardians; not required by D-34; value list and length open (P-09); replaces the earlier proposed sex column, since S1 names neither |
 | curp | char(18) | yes | | | UQ uq_patient_curp filtered where not null; CK format pattern | CURP; optional, not required by D-34 (P-09); format validation only, not identity verification |
 | contact_email | nvarchar(254) | yes | | | | Contact email; distinct from user_account.login_email, which is the patient's login identifier (D-27); a minor's record has none, and whether a guardian receives a minor's documents is P-31 |
 | phone | varchar(20) | yes | | | | Contact phone; optional (D-34) |
-| self_reported_height_cm | decimal(5,1) | yes | | | CK self_reported_height_cm is null or self_reported_height_cm > 0 | Height the adult entered at registration, optional (D-34); distinct from heights measured in consultations (IQ-04); whether it becomes medical history and whether the patient may update it are P-32 |
-| self_reported_weight_kg | decimal(5,2) | yes | | | CK self_reported_weight_kg is null or self_reported_weight_kg > 0 | Weight the adult entered at registration, optional (D-34); same rules as the height (P-32) |
 | registered_by_account_id | int | yes | | FK → user_account.user_account_id | | Account that registered the record: a receptionist (D-35), or a guardian's account creating a minor's record if P-31 allows it; null for self-registration |
-| account_linked_at | datetime2(3) | yes | | | CK account_linked_at is null or user_account_id is not null | Instant a former minor's own account was linked to this existing record, which ends the guardian links (D-34); null for records created with their account |
+| account_linked_at | datetime2(3) | yes | | | CK account_linked_at is null or user_account_id is not null | Instant the former minor's own adult account was linked automatically to this existing record and history, in the same transaction that ends every active guardian link with end_reason adult_account_linked and writes the adult_account_linked event; no guardian verification step (D-45); null for records created with their account |
 | is_active | bit | no | 1 | | | Inactive patients cannot book; records are never deleted; reception deactivates and reactivates them (D-35); the effect on pending bookings and linked minors is P-02 |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Registration instant in UTC |
 
+### self_reported_health_entry
+
+Insert-only log of the height and weight a patient reports about themself (D-34; D-46): one row per entry made at adult registration or in a later update of the patient's data. A new entry never overwrites or deletes an earlier one, and the current self-reported value of each measure is the latest row that carries it, derived and never stored. These values stay distinct from the heights and weights a doctor measures in a consultation (`consultation`, D-30), which a patient's edit never changes; self-reported allergies are versioned rows of `patient_allergy` with source self_reported. How each source is labeled for the patient and the doctor and which value is shown as current beside a clinician value are open (P-32). Insert and select only; no application role updates or deletes rows.
+
+| Column | Type | Null | Default | Key | Constraints | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| self_reported_health_entry_id | bigint | no | identity | PK | | Surrogate key |
+| patient_id | int | no | | FK → patient.patient_id | | Patient the values describe |
+| height_cm | decimal(5,1) | yes | | | CK height_cm is null or height_cm > 0; CK at least one of height_cm, weight_kg is present | Height the patient reported, in centimeters; null when the entry reports only the weight |
+| weight_kg | decimal(5,2) | yes | | | CK weight_kg is null or weight_kg > 0 | Weight the patient reported, in kilograms; null when the entry reports only the height |
+| entry_context | varchar(16) | no | | | CK entry_context in (registration, profile_update) | Whether the value was entered at adult registration (D-34) or in a later update of the patient's data (D-46) |
+| reported_by_account_id | int | no | | FK → user_account.user_account_id | | Account that entered the value: the patient's own under D-46; whether a guardian may enter values for a linked minor is open (P-32) |
+| reported_at | datetime2(3) | no | SYSUTCDATETIME() | | | Entry instant in UTC |
+
 ### guardian
 
-Guardian of one or more minors (D-34): name and date of birth as recorded for the minor, and the guardian's own account when there is one. A guardian with an account signs in with the patient role and manages and books for linked minors; a guardian without an account takes part in person only. Who creates guardian records, how identity and relationship are verified, and how a guardian is matched to their own patient record are open (P-31).
+Guardian of one or more minors (D-34): name and date of birth as recorded for the minor, and the guardian's own account when there is one. A guardian with an account signs in with the patient role and manages and books for linked minors; until a linked minor's own adult account is linked, the guardian may view all information about that minor, and afterwards none (D-45). A guardian without an account takes part in person only. When a guardian is present at a minor's in-person service, reception records the guardian's name, gender, date of birth, relationship to the minor, and one contact method, as a record and never an account (D-45); the relationship is stored on `walk_in_customer` or on the `patient_guardian` link. No identity or relationship verification is defined for the academic simulation (IQ-02). Who creates guardian records in other cases, multiple guardians, and how a guardian is matched to their own patient record are open (P-31); the gender value list is open (P-09).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -476,12 +506,15 @@ Guardian of one or more minors (D-34): name and date of birth as recorded for th
 | last_name_paternal | nvarchar(60) | no | | | | Paternal surname |
 | last_name_maternal | nvarchar(60) | yes | | | | Maternal surname |
 | birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Guardian's date of birth (D-34) |
-| registered_by_account_id | int | yes | | FK → user_account.user_account_id | | Account that recorded the guardian: reception or the guardian's own account; who may do it is P-31 |
+| gender | varchar(20) | yes | | | CK gender is null or in the value list to be fixed in P-09; cross-table rule: present for a guardian recorded at a minor's in-person service, enforced by the walk-in record procedure (D-45) | Guardian's gender as recorded (D-45); value list open (P-09) |
+| contact_email | nvarchar(254) | yes | | | Cross-table rule: exactly one of phone, contact_email is present for a guardian recorded at a minor's in-person service, enforced by the walk-in record procedure (D-45) | Contact e-mail; contact data only, never a login identifier; a guardian with an account signs in with user_account.login_email |
+| phone | varchar(20) | yes | | | | Contact telephone (D-45) |
+| registered_by_account_id | int | yes | | FK → user_account.user_account_id | | Account that recorded the guardian: a receptionist for a guardian present at a minor's in-person service (D-45), or the guardian's own account; who may do it in other cases is P-31 |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Record instant in UTC |
 
 ### patient_guardian
 
-Link between a minor's patient record and a guardian, with the guardian's relationship to the child (D-34). A guardian with an account manages and books for the minors linked here while the link is active. Unlinking only ends the link: the patient record and medical history are never deleted. When the former minor's own account is linked to the record, every active link ends and the guardian's access stops (D-34). Each new link is a new row, so ended links remain as history. Whether a minor may have several guardians and who may create or end a link are open (P-31).
+Link between a minor's patient record and a guardian, with the guardian's relationship to the child (D-34). A guardian with an account manages and books for the minors linked here while the link is active and may view all information about them (D-45). Unlinking only ends the link: the patient record and medical history are never deleted. When the former minor creates their own adult account through the linked-minor flow, the system links it to the existing record and history and ends every active link in the same operation, with end_reason adult_account_linked and no unlinking account; the guardian's access stops and no guardian approval is requested (D-45). Each new link is a new row, so ended links remain as history. Whether a minor may have several guardians and who may create or end a link are open (P-31).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -493,8 +526,27 @@ Link between a minor's patient record and a guardian, with the guardian's relati
 | linked_at | datetime2(3) | no | SYSUTCDATETIME() | | | Link instant in UTC |
 | linked_by_account_id | int | no | | FK → user_account.user_account_id | | Account that created the link; who may do it is P-31 |
 | unlinked_at | datetime2(3) | yes | | | CK present when is_active = 0; CK unlinked_at >= linked_at | Instant the link ended |
-| unlinked_by_account_id | int | yes | | FK → user_account.user_account_id | | Account that ended the link; null when the system ended it because the former minor's own account was linked |
-| end_reason | varchar(24) | yes | | | CK end_reason in (unlinked, adult_account_linked); CK present when is_active = 0 | Why the link ended: an unlinking, or the former minor's own account (D-34) |
+| unlinked_by_account_id | int | yes | | FK → user_account.user_account_id | | Account that ended the link; null when the system ended it because the former minor's own adult account was linked (D-45) |
+| end_reason | varchar(24) | yes | | | CK end_reason in (unlinked, adult_account_linked); CK present when is_active = 0 | Why the link ended: an unlinking, or the automatic linking of the former minor's own adult account (D-34; D-45) |
+
+### walk_in_customer
+
+Basic record of an in-person service customer who has no patient account (D-45): name, gender, date of birth, and exactly one contact method, telephone or e-mail, recorded by reception; no account is created and the record grants no access. For a minor receiving an in-person service with a guardian present, the record names the guardian, whose own data live in `guardian`, and the guardian's relationship to the minor. Service requests, same-day service bookings made by reception, sales, and unpaid-service incidents reference this record by key instead of copying the customer's name. No identity or relationship verification is defined for the academic simulation (IQ-02). Whether a returning customer reuses a record, how a record is matched to a patient record or account, and whether a minor may be served without a guardian present are open (P-31); the gender value list is open (P-09).
+
+| Column | Type | Null | Default | Key | Constraints | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| walk_in_customer_id | int | no | identity | PK | | Surrogate key |
+| first_name | nvarchar(60) | no | | | | Given names; part of the composite name (D-45) |
+| last_name_paternal | nvarchar(60) | no | | | | Paternal surname |
+| last_name_maternal | nvarchar(60) | yes | | | | Maternal surname |
+| gender | varchar(20) | no | | | CK gender in the value list to be fixed in P-09 | Gender as recorded (D-45); value list open (P-09) |
+| birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Date of birth (D-45); minority is derived from it at the service date |
+| phone | varchar(20) | yes | | | CK exactly one of phone, contact_email is present | Contact telephone, when that is the contact method given (D-45) |
+| contact_email | nvarchar(254) | yes | | | | Contact e-mail, when that is the contact method given (D-45); never a login identifier |
+| guardian_id | int | yes | | FK → guardian.guardian_id | CK guardian_id and guardian_relationship are both present or both null | Guardian present with a minor customer, recorded by reception (D-45); whether a minor may be served without one is P-31 |
+| guardian_relationship | nvarchar(40) | yes | | | | Guardian's relationship to the minor as recorded (D-45) |
+| registered_by_account_id | int | no | | FK → user_account.user_account_id | Cross-table rule: a receptionist account, enforced by the walk-in record procedure | Receptionist who recorded the customer in person (D-45) |
+| created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Record instant in UTC |
 
 ### specialty
 
@@ -552,7 +604,7 @@ Link between a specialty and the specialty-scoped services its doctors may indic
 
 ### medication
 
-Pharmacy catalog item with its explicit sellable unit (D-24), its dispensing class and prescription requirement (D-38), and a cached stock balance reconciled against `stock_movement` (proposed, P-08). Inventory tracks stock but never expiration dates (D-38); batches are not modeled (P-08). The class columns follow the research note `12-prescription-medicines-mexico.md` (LGS art. 226 fractions I–VI, with fractions I–IV requiring a prescription and extra duties for antibiotics) and are proposals pending validation (IQ-12); whether the academic catalog sells fractions I–III at all is open (P-08), so no constraint excludes them.
+Pharmacy catalog item with its explicit sellable unit (D-24), its dispensing class and prescription requirement (D-38; D-49), and a cached stock balance reconciled against `stock_movement` (proposed, P-08). Inventory tracks stock but never expiration dates (D-38); batches are not modeled (P-08). For the academic, closed, simulated environment the class is the LGS art. 226 fraction researched in `12-prescription-medicines-mexico.md`: fractions I–IV require the cashier's prescription verification and fractions V–VI do not, and antibiotics, which fall within fraction IV, keep the additional simulated verification flag that the note describes (D-49). This is an academic model, not a claim of legal compliance; real-world validation stays open (P-08; IQ-12), and whether the academic catalog sells fractions I–III at all is open (P-08), so no constraint excludes them.
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -562,14 +614,14 @@ Pharmacy catalog item with its explicit sellable unit (D-24), its dispensing cla
 | sellable_unit | nvarchar(30) | no | | | | The one unit in which stock and sales are counted, for example box or tablet (D-24) |
 | unit_price | decimal(12,2) | no | | | CK unit_price > 0 | Current price per sellable unit in MXN, strictly positive (proposed, §1); frozen on each sale line |
 | stock_quantity | int | no | 0 | | CK stock_quantity >= 0 | Cached balance in sellable units; every change is also a stock movement (PRN-03) |
-| dispensing_class | varchar(3) | no | | | CK dispensing_class in (I, II, III, IV, V, VI) | LGS art. 226 fraction taken from the product's registration or label, fictional in fixtures (proposed; docs/12; P-08; IQ-12) |
-| requires_prescription | bit | no | | | CK requires_prescription = 1 exactly when dispensing_class in (I, II, III, IV) | 1 when the cashier must verify a prescription before recording the sale (D-38; RN-60); derived from the class and never set independently (proposed; docs/12; P-08; IQ-12) |
-| is_antibiotic | bit | no | 0 | | CK is_antibiotic = 0 or dispensing_class = IV | Antibiotic under the 2010 agreement, whose stamping, retention, and register duties go beyond fraction IV; the agreement's current force is not certified (proposed; docs/12; P-08; IQ-12) |
+| dispensing_class | varchar(3) | no | | | CK dispensing_class in (I, II, III, IV, V, VI) | LGS art. 226 fraction taken from the product's registration or label, fictional in fixtures; it determines the prescription requirement (D-49; real-world validation P-08; IQ-12) |
+| requires_prescription | bit | no | | | CK requires_prescription = 1 exactly when dispensing_class in (I, II, III, IV) | 1 when the cashier must verify a prescription before recording the sale (D-38; RN-60): fractions I–IV, 0 for fractions V–VI (D-49); never set independently, and the CHECK keeps it consistent with the class |
+| is_antibiotic | bit | no | 0 | | CK is_antibiotic = 0 or dispensing_class = IV | Antibiotic under the 2010 agreement, flagged for the additional simulated verification duties of the research note (stamping, retention, register, treatment-duration window), which go beyond fraction IV (D-49); the agreement's current force is not certified (P-08; IQ-12) |
 | is_active | bit | no | 1 | | | Inactive medications cannot be sold |
 
 ### hospital_shift
 
-Fixed catalog of the three hospital shifts in local time (D-32): morning 07:00–14:00, afternoon 14:00–21:00, and night 21:00–07:00 of the following day. Consultations are scheduled only in the morning and afternoon shifts and fit entirely within one of them; services may be scheduled in any shift, and a night service may cross midnight only inside the night window. The cash desk operates 24 hours but sells only medications at night; how a night service is paid is open (P-26). Rows are seeded once; the row count is exempt from ten records (IQ-06).
+Fixed catalog of the three hospital shifts in local time (D-32): morning 07:00–14:00, afternoon 14:00–21:00, and night 21:00–07:00 of the following day. Consultations are scheduled only in the morning and afternoon shifts and fit entirely within one of them; services may be scheduled in any shift, and a night service may cross midnight only inside the night window. The cash desk operates 24 hours but sells only medications at night; a night service exists only when booked and paid online in advance (D-44), and how a service line still unpaid when the night begins is settled is open (P-26). Rows are seeded once; the row count is exempt from ten records (IQ-06).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -581,7 +633,7 @@ Fixed catalog of the three hospital shifts in local time (D-32): morning 07:00�
 | crosses_midnight | bit | no | | | CK crosses_midnight = 1 exactly when end_local <= start_local | 1 only for the night shift (D-32) |
 | allows_consultations | bit | no | | | | 1 for the morning and afternoon shifts, 0 for the night shift (D-32) |
 | allows_services | bit | no | 1 | | | 1 for every shift (D-32) |
-| cash_desk_sells_services | bit | no | | | | 0 for the night shift, when the cash desk sells only medications (D-32; RN-50); payment of night services is P-26 |
+| cash_desk_sells_services | bit | no | | | | 0 for the night shift, when the cash desk sells only medications and collects no service line (D-32; D-44; RN-50); unpaid service lines at night are P-26 |
 
 ### schedule_block
 
@@ -626,7 +678,7 @@ Fixed catalog of the seven appointment statuses with the numbering of the source
 
 ### cancellation_policy
 
-Versioned refund policy for consultations (RN-07) and for services (D-37): thresholds in hours before the frozen start and the percentages they grant. Seeded versions: consultations 48 and 24 hours with 100, 50, and 0% (RN-07), and services 24 and 8 hours with 100, 50, and 0% (D-37). The version in force is frozen on each appointment and each service booking (PRN-05); an administrator-approved refund for an incomplete consultation is 100% and takes precedence over the bands (D-36). The row count is exempt from ten records (IQ-06).
+Versioned refund policy for consultations (RN-07) and for services (D-37): thresholds in hours before the frozen start and the percentages they grant. Seeded versions: consultations 48 and 24 hours with 100, 50, and 0% (RN-07), and services 24 and 8 hours with 100, 50, and 0% (D-37). The version in force is frozen on each appointment and each service booking (PRN-05); an administrator-approved refund for an incomplete consultation is 100% and takes precedence over the bands (D-36; D-42); the service bands are confirmed by D-44. The row count is exempt from ten records (IQ-06).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -643,7 +695,7 @@ Versioned refund policy for consultations (RN-07) and for services (D-37): thres
 
 ### appointment
 
-Consultation appointment with the data frozen at booking (PRN-05), its status (RN-09), the inclusive payment deadline (D-24), and the cancellation record. It lasts two hours, four 30-minute slots, entirely within the morning or afternoon shift (D-32). Filtered unique indexes over active statuses 1 and 2 enforce RN-02, RN-03 with PRN-08, PRN-01, and the proposed PRN-13 for identical starts; because an appointment spans four slots, the booking procedure also rejects overlapping intervals for the same doctor, room, and patient under the resource lock (proposed). A consultation that cannot be completed keeps the seven statuses and opens a `consultation_follow_up_case` (D-36; P-28).
+Consultation appointment with the data frozen at booking (PRN-05), its status (RN-09), the inclusive payment deadline (D-24), and the cancellation record. It lasts two hours, four 30-minute slots, entirely within the morning or afternoon shift (D-32). Filtered unique indexes over active statuses 1 and 2 enforce RN-02, RN-03 with PRN-08, PRN-01, and the proposed PRN-13 for identical starts; because an appointment spans four slots, the booking procedure also rejects overlapping intervals for the same doctor, room, and patient under the resource lock (proposed). Reception records the check-in from 15 minutes before to 15 minutes after the frozen start (D-43; `check_in`); when no check-in exists by start + 15 minutes, reception records status 7 (No-show), a recorded action that is never inferred automatically and gives no refund (D-24; D-43). A free replacement consultation appointment after a no-show (D-43), or a free follow-up appointment after an incomplete consultation (D-42), is a new row with price 0.00 and an `appointment_replacement` row naming the original, and it is never charged. How such an appointment enters the seven statuses, who books a no-show replacement and within which limits, and how many replacements one original allows are open (P-34). A consultation that cannot be completed keeps the seven statuses and opens a `consultation_follow_up_case` (D-36; D-42; P-28).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -658,9 +710,9 @@ Consultation appointment with the data frozen at booking (PRN-05), its status (R
 | appointment_status_id | tinyint | no | 1 | FK → appointment_status.appointment_status_id | | Current status 1–7; transitions follow the guards table in `03-business-rules.md` |
 | start_at | datetime2(3) | no | | | CK minutes in (0, 30) and seconds = 0 | Start in UTC on the 30-minute grid; in local time from 07:00 to 12:00 or from 14:00 to 19:00, so that the consultation fits within one shift (D-32), checked by the booking procedure |
 | end_at | datetime2(3) | no | | | CK end_at = dateadd(minute, 120, start_at) | End in UTC, exclusive: two hours, four slots, after the start (D-32) |
-| price | decimal(12,2) | no | | | CK price >= 0 | Consultation price frozen at booking (RN-19) |
-| payment_deadline_at | datetime2(3) | no | | | CK payment_deadline_at = dateadd(hour, 8, created_at) | Payment deadline; a verified payment is accepted while now <= deadline (RN-06; D-24) |
-| booked_by_account_id | int | no | | FK → user_account.user_account_id | | Account that booked: the patient, a guardian's account for a linked minor (D-34), or the receptionist acting on the patient's behalf |
+| price | decimal(12,2) | no | | | CK price >= 0; cross-table rule: price = 0 exactly when an appointment_replacement row exists for the appointment, enforced by the booking procedure | Consultation price frozen at booking (RN-19); 0.00 for a free replacement or follow-up appointment, which is never charged (D-42/D-43) |
+| payment_deadline_at | datetime2(3) | yes | | | CK payment_deadline_at is null or payment_deadline_at = dateadd(hour, 8, created_at); cross-table rule: present unless an appointment_replacement row exists for the appointment | Payment deadline; a verified payment is accepted while now <= deadline (RN-06; D-24); whether a deadline applies to a free replacement appointment is P-34 |
+| booked_by_account_id | int | no | | FK → user_account.user_account_id | | Account that booked: the patient, a guardian's account for a linked minor (D-34), or the receptionist acting on the patient's behalf; reception for a follow-up appointment (D-42); who books a no-show replacement is P-34 |
 | canceled_at | datetime2(3) | yes | | | CK null unless status in (3, 4, 5) | Cancellation instant in UTC |
 | canceled_by_account_id | int | yes | | FK → user_account.user_account_id | | Account that canceled; null for the system expiration (status 3) |
 | cancellation_reason | nvarchar(300) | yes | | | | Reason recorded at cancellation |
@@ -686,27 +738,36 @@ Doctor's request to cancel an appointment, decided by reception (RN-08); the doc
 
 ### consultation_follow_up_case
 
-Incomplete consultation kept pending for follow-up (D-36): why it could not be completed, the patient's choice between follow-up and a refund request, and the administrator's validation of that request. An approved request creates a 100% refund in `refund_request`, which takes precedence over the time-based bands; a rejected one keeps the case pending for documented follow-up. Reception's approval of appointment cancellations stays separate, and reception gains no refund permission. The case is a process attached to the appointment, not an eighth status; who declares it and when, how follow-up happens, the appointment's resulting status, and whether the 100% covers services prepaid in the same reference are open (P-28), so the state list is proposed.
+Incomplete consultation kept pending (D-36; D-42): the administrative reason it could not be completed, the patient's choice between follow-up and a refund request, and the administrator's decision on that request. Follow-up is a new consultation appointment that reception creates free of charge and links to the original appointment and to this case through `appointment_replacement`; the original consultation is never resumed (D-42). A refund request goes to the administrator's review section (D-47); the administrator validates it by speaking with the doctor in person, outside the system, and the case stores only the decision, its reason, the acting administrator, and the time, while the refund outcome is the linked `refund_request`. The case holds no clinical content and never the conversation with the doctor; only the assigned doctor sees a consultation in progress (D-30; D-42). An approved request creates a 100% refund, whether no care or only partial care was provided, which takes precedence over the time-based bands, and the case closes after the refund; a rejected one keeps the case pending for follow-up (D-36; D-42). The decision is written once and later updates of its columns are rejected by a trigger (proposed), so the row is its own audit trail. Reception's approval of appointment cancellations stays separate, and reception processes no refund. The case is a process attached to the appointment, not an eighth status; who declares it and when, the original appointment's status in each outcome, the fate of its autosaved consultation in progress, and whether the 100% covers services prepaid in the same reference are open (P-28), so the state list is proposed.
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | consultation_follow_up_case_id | int | no | identity | PK | | Surrogate key |
 | appointment_id | int | no | | FK → appointment.appointment_id | UQ uq_consultation_follow_up_case_appointment | Paid appointment whose consultation could not be completed; one case per appointment |
-| consultation_id | int | yes | | FK → consultation.consultation_id | | Consultation that began, when partial care was provided; null when no care was provided; how a case without a started consultation relates to the exceptional status-5 cancellation of D-24 is P-28 |
+| consultation_id | int | yes | | FK → consultation.consultation_id | | Consultation that began, when partial care was provided; null when no care was provided; the key gives the administrator no access to its content (D-42); how a case without a started consultation relates to the exceptional status-5 cancellation of D-24 is P-28 |
 | opened_by_account_id | int | yes | | FK → user_account.user_account_id | | Account that recorded the case; who declares an incomplete consultation, and when, is P-28 |
 | opened_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instant the case was recorded in UTC |
-| reason | nvarchar(300) | no | | | | Why the consultation could not be completed |
-| care_provided | varchar(8) | no | | | CK care_provided in (none, partial) | Whether no care or only partial care was provided; both qualify for the 100% refund when approved (D-36) |
+| reason | nvarchar(300) | no | | | | Administrative reason the consultation could not be completed, recorded without clinical detail (D-42) |
+| care_provided | varchar(8) | no | | | CK care_provided in (none, partial) | Whether no care or only partial care was provided; both qualify for the 100% refund when approved (D-36; D-42) |
 | patient_choice | varchar(10) | yes | | | CK patient_choice in (follow_up, refund) | The patient's choice between follow-up and a refund request (D-36); null until the patient chooses |
 | patient_choice_at | datetime2(3) | yes | | | CK present when patient_choice is not null | Choice instant in UTC |
 | patient_choice_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when patient_choice is not null | Account that recorded the choice: the patient, or a guardian for a linked minor; any part for reception is P-28 |
-| case_state | varchar(18) | no | awaiting_choice | | CK case_state in (awaiting_choice, follow_up_pending, refund_review, refund_approved) | Case state (proposed; P-28): awaiting the patient's choice, pending follow-up (also after a rejected refund request), awaiting the administrator, or refund approved |
-| review_outcome | varchar(10) | yes | | | CK review_outcome in (approved, rejected); CK present when case_state = refund_approved | Administrator's validation of the refund request (D-36) |
-| reviewed_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when review_outcome is not null | Administrator who validated the request (D-36) |
-| reviewed_at | datetime2(3) | yes | | | CK present when review_outcome is not null | Validation instant in UTC |
-| review_note | nvarchar(500) | yes | | | CK present when review_outcome = rejected | Reason recorded with the decision; a rejection keeps the case for documented follow-up |
-| follow_up_appointment_id | int | yes | | FK → appointment.appointment_id | | New appointment used for the follow-up, if P-28 chooses that mechanism (proposed) |
-| follow_up_note | nvarchar(500) | yes | | | | Documented follow-up of the pending case |
+| case_state | varchar(18) | no | awaiting_choice | | CK case_state in (awaiting_choice, follow_up_pending, refund_review, refund_approved, closed) | Case state (proposed; P-28): awaiting the patient's choice; pending follow-up, also after a rejected refund request (D-36); awaiting the administrator; refund approved and in process; closed after the approved refund (D-42) |
+| refund_decision | varchar(10) | yes | | | CK refund_decision in (approved, rejected); CK refund_decision = approved when case_state in (refund_approved, closed) | Administrator's decision on the refund request (D-36; D-42) |
+| decided_by_account_id | int | yes | | FK → user_account.user_account_id | CK present exactly when refund_decision is not null; cross-table rule: an administrator account | Administrator who decided (D-42; D-47) |
+| decided_at | datetime2(3) | yes | | | CK present exactly when refund_decision is not null; CK decided_at >= patient_choice_at | Decision instant in UTC |
+| decision_reason | nvarchar(300) | yes | | | CK present exactly when refund_decision is not null | Administrative reason recorded with the decision; never clinical details or the conversation with the doctor (D-42) |
+
+### appointment_replacement
+
+One-to-one extension of a free consultation appointment created to replace another (D-42; D-43): the replacement consultation appointment at no additional cost after a no-show recorded by reception, whose original payment is not refunded (D-43), or the follow-up appointment that reception creates free of charge after an incomplete consultation whose patient chose follow-up, linked to the original appointment and to its case (D-42). The original consultation is never resumed. The free appointment's own row carries price 0.00 and is never charged. Free replacement applies to consultations only, never to services. Who books a no-show replacement and until when, whether RN-01 and RN-03 apply, whether the doctor or specialty must stay the same, how many replacements one original allows and what happens when a replacement is also missed, the status entry of an appointment without a charge, and whether services prepaid in the original reference carry over are open (P-34), so no constraint limits the number of replacements per original. The extension keeps ordinary appointments free of replacement columns.
+
+| Column | Type | Null | Default | Key | Constraints | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| appointment_replacement_id | int | no | | PK, FK → appointment.appointment_id | | Same value as the key of the free replacement or follow-up appointment; one row per such appointment |
+| replaces_appointment_id | int | no | | FK → appointment.appointment_id | CK replaces_appointment_id <> appointment_replacement_id | Original appointment the free appointment replaces, kept for traceability (D-42; D-43); several replacements of one original are not excluded while P-34 is open |
+| replacement_reason | varchar(24) | no | | | CK replacement_reason in (no_show, incomplete_consultation); cross-table rule: no_show requires the original in status 7 (D-43), and incomplete_consultation requires a case on the original whose patient_choice = follow_up (D-42), enforced by the booking procedure | Why the free appointment exists: a no-show replacement (D-43) or an incomplete-consultation follow-up (D-42) |
+| consultation_follow_up_case_id | int | yes | | FK → consultation_follow_up_case.consultation_follow_up_case_id | CK present exactly when replacement_reason = incomplete_consultation; cross-table rule: the case's appointment_id = replaces_appointment_id | Incomplete-consultation case the follow-up appointment continues (D-42); null for a no-show replacement |
 
 ### payment_reference
 
@@ -735,7 +796,7 @@ Items covered by one payment reference (D-26): the consultation fee of the appoi
 | payment_reference_id | int | no | | FK → payment_reference.payment_reference_id | UQ uq_payment_reference_item_line (payment_reference_id, line_number) | Reference the item belongs to |
 | line_number | smallint | no | | | CK line_number > 0 | Order on the document |
 | item_kind | varchar(12) | no | | | CK item_kind in (consultation, service) | Consultation fee or additional service |
-| appointment_id | int | yes | | FK → appointment.appointment_id | CK present when item_kind = consultation; UQ filtered where not null | Appointment whose fee is charged; one fee line per appointment |
+| appointment_id | int | yes | | FK → appointment.appointment_id | CK present when item_kind = consultation; UQ filtered where not null; cross-table rule: never a free replacement appointment (D-42/D-43) | Appointment whose fee is charged; one fee line per appointment, and none for a free replacement or follow-up appointment |
 | service_request_id | int | yes | | FK → service_request.service_request_id | CK present when item_kind = service; UQ filtered where not null | Service charged online; at most one reference per request (RN-33) |
 | description_snapshot | nvarchar(120) | no | | | | Item name as printed on the reference |
 | amount | decimal(12,2) | no | | | CK amount >= 0 | Frozen amount in MXN |
@@ -781,17 +842,17 @@ Verified online payment of one payment reference (D-26 generalizes the consultat
 
 ### refund_request
 
-Online refund entitlement created by a cancellation, by an administrator-approved incomplete-consultation case, or by an unapplied verified payment, with a durable operation key and the financial processing state. Consultation cancellations follow the consultation bands (RN-07), service cancellations the service bands (D-37), and an approved incomplete-consultation case is 100% and takes precedence over both (D-36). Refunds are simulated in the academic version (D-38); neither cashier nor reception executes refunds (RN-22), and production execution, timing, and exception ownership remain P-07.
+Online refund entitlement created by a cancellation, by an administrator-approved incomplete-consultation case, or by an unapplied verified payment, with a durable operation key and the financial processing state. Consultation cancellations follow the consultation bands (RN-07), service cancellations the service bands (D-37), and an approved incomplete-consultation case is 100% and takes precedence over both (D-36; D-42); a consultation no-show gives no refund (D-43). Refunds are simulated in the academic version (D-38); neither cashier nor reception executes refunds (RN-22), and production execution, timing, and exception ownership remain P-07.
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | refund_request_id | int | no | identity | PK | | Surrogate key |
 | appointment_id | int | yes | | FK → appointment.appointment_id | CK exactly one of appointment_id, service_booking_id is present | Appointment the refund belongs to, when applicable |
 | service_booking_id | int | yes | | FK → service_booking.service_booking_id | | Service-only booking the refund belongs to, under the service bands (D-37) |
-| consultation_follow_up_case_id | int | yes | | FK → consultation_follow_up_case.consultation_follow_up_case_id | UQ uq_refund_request_follow_up_case filtered where not null; CK present exactly when origin = incomplete_consultation | Incomplete-consultation case whose refund the administrator approved (D-36) |
+| consultation_follow_up_case_id | int | yes | | FK → consultation_follow_up_case.consultation_follow_up_case_id | UQ uq_refund_request_follow_up_case filtered where not null; CK present exactly when origin = incomplete_consultation | Incomplete-consultation case whose refund the administrator approved (D-36; D-42); this request and its state are the case's refund outcome |
 | online_payment_id | int | no | | FK → online_payment.online_payment_id | | Verified online payment being refunded |
 | operation_key | uniqueidentifier | no | newid() | | UQ uq_refund_request_operation_key | Durable operation identifier; a retry with the same key returns the same request (PRN-04) |
-| amount | decimal(12,2) | no | | | CK amount >= 0 | Entitlement in MXN, rounded to two decimals with ties away from zero (D-24); 100% of the verified payment for an approved incomplete consultation (D-36), whether that includes services prepaid in the same reference being P-28 |
+| amount | decimal(12,2) | no | | | CK amount >= 0 | Entitlement in MXN, rounded to two decimals with ties away from zero (D-24); 100% of the verified payment for an approved incomplete consultation (D-36; D-42), whether that includes services prepaid in the same reference being P-28 |
 | origin | varchar(28) | no | | | CK origin in (patient_cancellation, doctor_cancellation, unapplied_payment, service_booking_cancellation, incomplete_consultation) | Why the refund is due: an appointment canceled by the patient or the doctor, a service booking canceled by the patient under the service bands (D-37), an approved incomplete-consultation case (D-36), or an unapplied payment; partial cancellation of a booking is P-22 |
 | state | varchar(12) | no | pending | | CK state in (pending, processing, failed, completed) | Financial processing state; not an appointment status |
 | requested_at | datetime2(3) | no | SYSUTCDATETIME() | | | Creation instant in UTC |
@@ -800,7 +861,7 @@ Online refund entitlement created by a cancellation, by an administrator-approve
 | evidence_reference | nvarchar(200) | yes | | | | Reference to retained evidence |
 | failure_reason | nvarchar(300) | yes | | | CK present when state = failed | Reason reported on failure |
 | created_by_kind | varchar(10) | no | system | | CK created_by_kind in (system, account) | Whether the system or a person created the request |
-| created_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when created_by_kind = account | Account whose decision led to the request, when applicable: the receptionist who approved a doctor cancellation, or the administrator who approved an incomplete-consultation refund (D-36). The system creates the refund as a consequence of that decision; reception's approval concerns the cancellation only, and reception holds no refund permission (D-04; RN-22) |
+| created_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when created_by_kind = account | Account whose decision led to the request, when applicable: the receptionist who approved a doctor cancellation, or the administrator who approved an incomplete-consultation refund (D-36; D-42). The system creates the refund as a consequence of that decision; reception's approval concerns the cancellation only, and reception holds no refund permission (D-04; RN-22) |
 
 ### guardian_access_grant
 
@@ -822,17 +883,19 @@ Time-limited access for a minor's verified guardian to one appointment's payment
 
 ### service_booking
 
-Service-only online booking (D-26; RF-21): the header that groups the services a patient books without a consultation and pays through one payment reference. It is never a consultation. Each service is booked from 24 hours to three months ahead, in any shift, for one hour (D-32); the payment deadline is `created_at` + 8 hours with inclusive acceptance and strict expiration, and the service cancellation policy is frozen here (D-37). The patient may cancel only before the service starts (D-37); whether the bands apply per service or per booking and whether part of a booking may be canceled are open (P-22).
+Service-only booking (D-26; D-44): the header that groups the services booked without a consultation, either online by the patient (RF-21) or, during the morning and afternoon shifts, same-day or immediately by reception for a person at the hospital (D-44). It is never a consultation. An online booking places each service from 24 hours to three months ahead, in any shift, for one hour (D-32), and is paid through one payment reference with deadline `created_at` + 8 hours, inclusive acceptance, and strict expiration (D-37); a service in the night shift exists only when booked and paid online in advance (D-44). A same-day reception booking has no 24-hour minimum, follows the same technician assignment, check-in, and fulfillment (D-33), and is paid under the in-hospital service rules (D-26); reception collects nothing (D-04), and whether it may also be paid online is open (P-24). The person is a registered patient or, only for a reception booking, a walk-in customer without an account (D-45). The service cancellation policy is frozen here and its bands are those of D-37, confirmed by D-44; the patient may cancel only before the service starts; whether the bands apply per service or per booking, partial cancellation, and refund execution for a service paid at the cashier are open (P-22).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | service_booking_id | int | no | identity | PK | | Surrogate key |
 | folio | varchar(20) | no | | | UQ uq_service_booking_folio | Booking reference number shown to the patient; distinct from appointment folios |
-| patient_id | int | no | | FK → patient.patient_id | | Patient who books |
-| booked_by_account_id | int | no | | FK → user_account.user_account_id | | Account that booked: the patient, a guardian's account for a linked minor (D-34), or a receptionist on the patient's behalf |
+| booking_channel | varchar(20) | no | online | | CK booking_channel in (online, reception_same_day); cross-table rule: reception_same_day only while the morning or afternoon shift is in force, with every service scheduled on the same local date within the morning or afternoon shift, enforced by the booking procedure (D-44) | How the booking was made: online by the patient or a guardian, 24 hours to three months ahead (D-32; D-37), or same-day by reception for a person at the hospital, without the 24-hour minimum (D-44); whether a service may span two daytime shifts is P-24 |
+| patient_id | int | yes | | FK → patient.patient_id | CK exactly one of patient_id, walk_in_customer_id is present | Registered patient the services are for, when applicable |
+| walk_in_customer_id | int | yes | | FK → walk_in_customer.walk_in_customer_id | CK walk_in_customer_id is null when booking_channel = online | Walk-in customer without an account, booked in person by reception (D-44; D-45) |
+| booked_by_account_id | int | no | | FK → user_account.user_account_id | Cross-table rule: a receptionist account when booking_channel = reception_same_day | Account that booked: the patient, a guardian's account for a linked minor (D-34), or a receptionist on the patient's behalf, and the receptionist of a same-day booking (D-44) |
 | cancellation_policy_id | smallint | no | | FK → cancellation_policy.cancellation_policy_id | Cross-table rule: applies_to = service | Service cancellation policy version frozen at booking (D-37) |
-| state | varchar(16) | no | awaiting_payment | | CK state in (awaiting_payment, paid, canceled, expired) | Booking state; each service keeps its own states in service_request |
-| payment_deadline_at | datetime2(3) | no | | | CK payment_deadline_at = dateadd(hour, 8, created_at) | Payment deadline; a verified payment is accepted while now <= deadline and the booking expires when now > deadline (D-37; RN-06; D-24) |
+| state | varchar(16) | no | awaiting_payment | | CK state in (awaiting_payment, paid, canceled, expired) | Booking state; each service keeps its own states in service_request; expired applies only to a booking with a payment deadline |
+| payment_deadline_at | datetime2(3) | yes | | | CK payment_deadline_at is null or payment_deadline_at = dateadd(hour, 8, created_at); CK present when booking_channel = online | Payment deadline of an online booking; a verified payment is accepted while now <= deadline and the booking expires when now > deadline (D-37; RN-06; D-24); a same-day reception booking is paid under the in-hospital rules (D-26), and whether it may be paid online is P-24 |
 | canceled_at | datetime2(3) | yes | | | CK present when state = canceled | Cancellation instant in UTC; only before the service starts (D-37) |
 | canceled_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when state = canceled | Account that canceled: the patient, a guardian for a linked minor, or a receptionist on the patient's behalf |
 | cancel_reason | nvarchar(300) | yes | | | CK present when state = canceled | Reason recorded at cancellation |
@@ -840,7 +903,7 @@ Service-only online booking (D-26; RF-21): the header that groups the services a
 
 ### medical_record
 
-One medical record per patient (S1): blood type and an explicit allergy-status marker that distinguishes unknown from no known allergies. Allergies and previous conditions are child tables; weight and height are recorded per consultation (IQ-04). Patients never modify their medical history, and doctors view it without modifying it directly; corrections follow D-24 and D-30 (D-34). The administrator may read it (D-35).
+One medical record per patient (S1): blood type and an explicit allergy-status marker that distinguishes unknown from no known allergies. Allergies and previous conditions are child tables; weight and height are recorded per consultation (IQ-04). Patients never modify their medical history, and doctors view it without modifying it directly; corrections follow D-24 and D-30 (D-34). A patient's self-reported allergies, height, and weight are separate self-reported rows that never change a clinician entry (D-46). The administrator may read it (D-35).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -852,21 +915,21 @@ One medical record per patient (S1): blood type and an explicit allergy-status m
 
 ### patient_allergy
 
-Multivalued allergies of a medical record as linked versions: a correction creates a new row that references the one it supersedes and keeps the original values, author, time, and reason; rows are deactivated, never deleted (D-24; PRN-14). An adult may enter allergies at registration (D-34). Storing those entries here, under the medical record and marked self-reported, is a proposed placement pending P-32, which decides whether self-reported data becomes medical history the patient can no longer modify and how it is shown apart from clinician entries.
+Multivalued allergies of a medical record as linked versions: a correction creates a new row that references the one it supersedes and keeps the original values, author, time, and reason; rows are deactivated, never deleted (D-24; PRN-14). A patient may enter allergies at registration (D-34) and update them later (D-46): each update adds a self-reported version and keeps the earlier one, and a self-reported version never supersedes or edits a clinician entry, which only a doctor records, during a consultation and under its correction rules (D-24; D-30). Self-reported and clinician entries stay distinct through `source`; how each is labeled for the patient and the doctor, which one is shown as current, and whether a patient may withdraw a self-reported entry or only supersede it are open (P-32).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | patient_allergy_id | int | no | identity | PK | | Surrogate key |
 | medical_record_id | int | no | | FK → medical_record.medical_record_id | | Record the allergy belongs to |
 | description | nvarchar(200) | no | | | | Allergy as recorded |
-| source | varchar(14) | no | clinician | | CK source in (clinician, self_reported) | Who provided the entry: a doctor, or the adult patient at registration; storing self-reported entries in this table is a proposed placement pending P-32 |
+| source | varchar(14) | no | clinician | | CK source in (clinician, self_reported) | Who provided the entry: a doctor, or the patient at registration or in a later update (D-34; D-46) |
 | recorded_by_doctor_id | int | yes | | FK → doctor.doctor_id | CK present when source = clinician | Doctor who recorded this version; null for a self-reported entry |
-| reported_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when source = self_reported | Account that entered a self-reported allergy at registration (D-34); proposed placement pending P-32 |
+| reported_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when source = self_reported | Account that entered a self-reported version (D-34; D-46); whether a guardian may do it for a linked minor is P-32 |
 | recorded_at | datetime2(3) | no | SYSUTCDATETIME() | | | Recording instant in UTC |
 | is_active | bit | no | 1 | | | 0 when superseded or deactivated; content is preserved |
 | inactivated_at | datetime2(3) | yes | | | CK present when is_active = 0 | Deactivation instant in UTC |
 | inactivation_reason | nvarchar(300) | yes | | | CK present when is_active = 0 | Why the version was deactivated or corrected |
-| supersedes_patient_allergy_id | int | yes | | FK → patient_allergy.patient_allergy_id | | Version this row corrects; null for the first version |
+| supersedes_patient_allergy_id | int | yes | | FK → patient_allergy.patient_allergy_id | Cross-row rule: the superseded version belongs to the same medical record and has the same source, enforced by the recording procedures (D-46) | Version this row corrects or updates; null for the first version |
 
 ### patient_condition
 
@@ -886,7 +949,7 @@ Multivalued previous conditions of a medical record, with the same linked-versio
 
 ### consultation
 
-Clinical encounter of a paid appointment (RF-11) and its authoritative server-side state while it is in progress (D-30): identity verification, save metadata, measurements, findings, diagnosis, treatment, and observations; prescription entries and service selections are saved as related working rows. Closing the consultation moves the appointment to status 6 (RF-16); writing is allowed from the scheduled start until the access window ends (D-24), and closed content is never reopened for editing. A consultation in progress is visible only to its assigned doctor, never to the administrator (D-35); a consultation that cannot be completed stays pending in `consultation_follow_up_case` (D-36; P-28).
+Clinical encounter of a paid appointment (RF-11) and its authoritative server-side state while it is in progress (D-30): identity verification, save metadata, measurements, findings, diagnosis, treatment, and observations; prescription entries and service selections are saved as related working rows. Closing the consultation moves the appointment to status 6 (RF-16); writing is allowed from the scheduled start until the access window ends (D-24), and closed content is never reopened for editing. A consultation in progress is visible only to its assigned doctor, never to the administrator (D-35; D-42); a consultation that cannot be completed stays pending in `consultation_follow_up_case` and is never resumed, since follow-up is a new free appointment (D-36; D-42; P-28).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1015,7 +1078,7 @@ Header of the additional services requested or performed by the assigned doctor 
 
 ### service_request
 
-One requested or performed additional service, whatever its origin (D-26; RF-22): the authoritative record of what was asked, what it costs, how it is paid, and how it was fulfilled. Lines of a consultation's service order, services added to a booking, services of a service-only booking, and walk-in sales all create rows here. Request, payment, and fulfillment states are separate columns (RN-39); every change is written to `service_request_log`. The performer is the technician that reception assigns, recorded with the assignment actor and time (D-33), or the doctor who performs the service in the consultation (D-26); whether a service the doctor performs also needs a technician assignment, and who records start and completion, are open (P-21). Each service lasts one hour, two 30-minute slots, in any shift, and a night service may cross midnight only inside the night window (D-32); the booking procedure rejects overlapping intervals for the same technician, room, and patient under the resource lock (proposed). The patient checks in with reception before the service (D-33; `check_in`); how a night service is paid is open (P-26). The scheduled room follows PRN-18 (P-24).
+One requested or performed additional service, whatever its origin (D-26; RF-22): the authoritative record of what was asked, what it costs, how it is paid, and how it was fulfilled. Lines of a consultation's service order, services added to a booking, services of a service-only booking (online, or same-day by reception, D-44), and walk-in sales all create rows here; the person served is a registered patient or a walk-in customer without an account (D-45). Request, payment, and fulfillment states are separate columns (RN-39); every change is written to `service_request_log`. The performer is the technician that reception assigns, recorded with the assignment actor and time (D-33), or the doctor who performs the service in the consultation (D-26); whether a service the doctor performs also needs a technician assignment, and who records start and completion, are open (P-21). Each service lasts one hour, two 30-minute slots, in any shift, and a night service may cross midnight only inside the night window (D-32); the booking procedure rejects overlapping intervals for the same technician, room, and patient under the resource lock (proposed). The patient checks in with reception before the service (D-33; `check_in`). A service in the night shift exists only when booked and paid online in advance, and no service line is sold or collected in person at night (D-44; RN-50); how a mandatory service line still unpaid when the night begins is settled is open (P-26). The scheduled room follows PRN-18 (P-24).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1027,8 +1090,8 @@ One requested or performed additional service, whatever its origin (D-26; RF-22)
 | consultation_id | int | yes | | FK → consultation.consultation_id | CK present when origin = consultation | Consultation in which it was requested or performed |
 | appointment_id | int | yes | | FK → appointment.appointment_id | CK present when origin = appointment_booking | Appointment the service was added to at booking |
 | service_booking_id | int | yes | | FK → service_booking.service_booking_id | CK present when origin = service_booking | Service-only booking header |
-| patient_id | int | yes | | FK → patient.patient_id | CK exactly one of patient_id, customer_name is present | Registered patient, when applicable |
-| customer_name | nvarchar(150) | yes | | | | Named walk-in customer without patient registration (RN-36) |
+| patient_id | int | yes | | FK → patient.patient_id | CK exactly one of patient_id, walk_in_customer_id is present | Registered patient, when applicable |
+| walk_in_customer_id | int | yes | | FK → walk_in_customer.walk_in_customer_id | | Walk-in customer without an account, recorded by reception (D-45; RN-36) |
 | quantity | smallint | no | 1 | | CK quantity > 0 | Number of times the service is requested |
 | unit_price | decimal(12,2) | no | | | CK unit_price >= 0 | Catalog price frozen at request (RN-33) |
 | custom_description | nvarchar(300) | yes | | | CK present when the service row has is_custom = 1, enforced by the request procedure | Plain-language description of a Servicio personalizado (RN-37) |
@@ -1041,9 +1104,9 @@ One requested or performed additional service, whatever its origin (D-26; RF-22)
 | requested_by_kind | varchar(12) | no | | | CK requested_by_kind in (patient, doctor, receptionist, cashier, system) | Who requested it |
 | requested_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when requested_by_kind <> system | Account of the requester |
 | requested_at | datetime2(3) | no | SYSUTCDATETIME() | | | Request instant in UTC |
-| scheduled_at | datetime2(3) | yes | | | CK scheduled_at is null or (minutes in (0, 30) and seconds = 0); CK scheduled_at >= dateadd(hour, 24, requested_at) when origin = service_booking | Scheduled start in UTC on the 30-minute grid (D-32); for a service-only booking at least 24 hours after the request (D-32; D-37), whether that minimum applies to other origins being P-24; the three-month limit is checked by the booking procedure (P-05); null for a service that requires no scheduling, and how the booking window and the cancellation bands apply to such a service is P-24 |
+| scheduled_at | datetime2(3) | yes | | | CK scheduled_at is null or (minutes in (0, 30) and seconds = 0); cross-table rule: scheduled_at >= dateadd(hour, 24, requested_at) when origin = service_booking and the booking's booking_channel = online, and on the booking's local date when it is reception_same_day, enforced by the booking procedure | Scheduled start in UTC on the 30-minute grid (D-32); for an online service-only booking at least 24 hours after the request (D-32; D-37), never required for a same-day reception booking (D-44); whether that minimum applies to services added to a consultation booking or scheduled from a consultation is P-24; the three-month limit is checked by the booking procedure (P-05); null for a service that requires no scheduling, and how the booking window and the cancellation bands apply to such a service is P-24 |
 | scheduled_end_at | datetime2(3) | yes | | | CK present exactly when scheduled_at is present; CK scheduled_end_at = dateadd(minute, 60, scheduled_at) | Scheduled end in UTC, exclusive: one hour, two slots, after the start (D-32) |
-| scheduled_shift_id | tinyint | yes | | FK → hospital_shift.hospital_shift_id | CK present when scheduled_at is present; cross-table rule: the interval lies within this shift, a night interval possibly crossing midnight, enforced by the scheduling procedure | Shift that contains the scheduled service, frozen at scheduling (proposed; D-32); whether a daytime service may span two shifts is P-24 |
+| scheduled_shift_id | tinyint | yes | | FK → hospital_shift.hospital_shift_id | CK present when scheduled_at is present; cross-table rule: the interval lies within this shift, a night interval possibly crossing midnight, enforced by the scheduling procedure; cross-table rule: the night shift only for a service booked online and paid online before its start (D-44) | Shift that contains the scheduled service, frozen at scheduling (proposed; D-32; D-44); whether a daytime service may span two shifts is P-24 |
 | scheduled_room_id | smallint | yes | | FK → consultation_room.consultation_room_id | | Room reserved for the service, when applicable (proposed, PRN-18; P-24) |
 | fulfillment_state | varchar(12) | no | not_started | | CK fulfillment_state in (not_started, ready, in_progress, performed, canceled, failed) | Fulfillment state (RN-39) |
 | performed_by_kind | varchar(10) | yes | | | CK performed_by_kind in (doctor, technician); CK present when fulfillment_state in (in_progress, performed, failed) | Doctor who performed it in the consultation, or the technician assigned by reception (D-33) |
@@ -1059,21 +1122,21 @@ One requested or performed additional service, whatever its origin (D-26; RF-22)
 
 ### check_in
 
-In-person check-in of a patient with reception before a consultation or an additional service, whether the booking was made online or in person (D-33; RN-51); a medication-only sale needs none. One row per appointment or per service request; rows are insert-only and serve as the record of the check-in (proposed). The check-in window, identity verification, the guardian's presence for a minor, the correction of a mistaken check-in, night and walk-in check-ins, and the effect of a missing check-in are open (P-33).
+In-person check-in of a patient or walk-in customer with reception before a consultation or an additional service, whether the booking was made online or in person (D-33; RN-51); a medication-only sale needs none. One row per appointment or per service request; rows are insert-only and serve as the record of the check-in (proposed). For a consultation, the check-in procedure accepts the check-in only when start − 15 minutes ≤ checked_in_at ≤ start + 15 minutes, with the appointment's frozen start; after start + 15 minutes without a check-in, reception records status 7 (No-show) on the appointment, never automatically, with no refund and the possibility of a free replacement appointment (D-43; `appointment_replacement`). Whether the same window and a no-show apply to scheduled services, identity verification, how the guardian's presence for a minor is verified, the correction of a mistaken check-in, night check-ins, and any exception are open (P-33).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | check_in_id | int | no | identity | PK | | Surrogate key |
-| appointment_id | int | yes | | FK → appointment.appointment_id | UQ uq_check_in_appointment filtered where not null; CK exactly one of appointment_id, service_request_id is present | Consultation appointment checked in |
-| service_request_id | int | yes | | FK → service_request.service_request_id | UQ uq_check_in_service_request filtered where not null | Additional service checked in |
+| appointment_id | int | yes | | FK → appointment.appointment_id | UQ uq_check_in_appointment filtered where not null; CK exactly one of appointment_id, service_request_id is present; cross-table rule: dateadd(minute, -15, appointment.start_at) <= checked_in_at <= dateadd(minute, 15, appointment.start_at), enforced by the check-in procedure (D-43) | Consultation appointment checked in, within the 15-minute window around its start (D-43) |
+| service_request_id | int | yes | | FK → service_request.service_request_id | UQ uq_check_in_service_request filtered where not null | Additional service checked in; whether the consultation window applies to services is P-33 |
 | checked_in_by_account_id | int | no | | FK → user_account.user_account_id | | Receptionist who recorded the check-in in person (D-33) |
 | checked_in_at | datetime2(3) | no | SYSUTCDATETIME() | | | Check-in instant in UTC |
-| guardian_id | int | yes | | FK → guardian.guardian_id | | Guardian present with a minor, when recorded (D-34; P-33) |
+| guardian_id | int | yes | | FK → guardian.guardian_id | | Guardian present with a minor, when recorded (D-34; D-45); for a walk-in minor, the guardian named on walk_in_customer; how the presence is verified is P-33 |
 | notes | nvarchar(300) | yes | | | | Non-clinical remarks recorded by reception |
 
 ### service_result
 
-Simulated result of a performed service (D-33; RN-53): a PDF report and graphs generated from templates that are still to be designed (P-30). It is clinical content: the patient sees their own results in their service history, the doctor sees relevant results during a consultation, and the administrator can read them; reception and the cashier never do. A correction adds a new version and keeps the earlier ones (proposed); who triggers generation, the relevance window, and retention are open (P-30).
+Simulated result of a performed service (D-33; RN-53): a PDF report and graphs. For a scheduled service the system generates it once the scheduled start has arrived and the check-in is recorded; for a same-day service booked by reception (D-44) the same check-in and fulfillment process applies and the result is generated at the service completion point (D-48). The templates are still to be designed and do not exist, so the template code list is open (P-30). It is clinical content: the patient sees their own results in their service history, the doctor sees relevant results during a consultation, and the administrator can read them; reception and the cashier never do (D-48). A correction adds a new version and keeps the earlier ones (proposed); the generation timing in edge cases, how a wrong result is corrected, and retention are open (P-30).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1085,9 +1148,9 @@ Simulated result of a performed service (D-33; RN-53): a PDF report and graphs g
 | report_document_ref | nvarchar(260) | yes | | | | Reference to the generated PDF report in document storage, which depends on the stack (P-10) |
 | graph_data | nvarchar(max) | yes | | | | Data series for the result graphs; format open (P-30) |
 | is_simulated | bit | no | 1 | | CK is_simulated = 1 | Every result is simulated in this version (D-33) |
-| generated_by_kind | varchar(10) | no | system | | CK generated_by_kind in (system, account) | Whether the system or a person triggered generation (P-30) |
-| generated_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when generated_by_kind = account | Account that triggered generation, when applicable |
-| generated_at | datetime2(3) | no | SYSUTCDATETIME() | | | Generation instant in UTC |
+| generated_by_kind | varchar(10) | no | system | | CK generated_by_kind in (system, account) | system for the automatic generation at the D-48 point; account for a later correction version, whose procedure is P-30 |
+| generated_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when generated_by_kind = account | Account that generated a correction version, when applicable (P-30) |
+| generated_at | datetime2(3) | no | SYSUTCDATETIME() | | Cross-table rule: a check_in row exists for the request; generated_at >= service_request.scheduled_at for a scheduled service, and at or after the completion point for a same-day reception booking, enforced by the generation procedure (D-48) | Generation instant in UTC; edge cases, such as a check-in recorded after the scheduled start, are P-30 |
 
 ### service_request_log
 
@@ -1108,15 +1171,15 @@ Insert-only history of every service request (RN-17; RN-39): request, payment, a
 
 ### service_payment_incident
 
-Performed service left unpaid when the patient left (D-26; RN-32): an unpaid balance kept for administrator review, with the amount, who recorded it and why, the review, and the later sale that settled it, if any. Recording an incident changes no stock and writes nothing off; the performer and timestamps are in the service request.
+Performed service left unpaid when the patient or walk-in customer left (D-26; RN-32): an unpaid balance kept for administrator review in the review section (D-47), with the amount, who recorded it and why, the review, and the later sale that settled it, if any. Recording an incident changes no stock and writes nothing off; the performer and timestamps are in the service request.
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | service_payment_incident_id | int | no | identity | PK | | Surrogate key |
 | service_request_id | int | no | | FK → service_request.service_request_id | UQ uq_service_payment_incident_request | Performed, unpaid service |
 | payment_order_id | int | yes | | FK → payment_order.payment_order_id | | In-hospital order that was not collected, when the service came from a consultation |
-| patient_id | int | yes | | FK → patient.patient_id | CK exactly one of patient_id, customer_name is present | Registered patient who owes the amount |
-| customer_name | nvarchar(150) | yes | | | | Named walk-in customer who owes the amount |
+| patient_id | int | yes | | FK → patient.patient_id | CK exactly one of patient_id, walk_in_customer_id is present | Registered patient who owes the amount |
+| walk_in_customer_id | int | yes | | FK → walk_in_customer.walk_in_customer_id | | Walk-in customer without an account who owes the amount (D-45) |
 | amount_due | decimal(12,2) | no | | | CK amount_due > 0 | Frozen price times quantity |
 | recorded_by_kind | varchar(10) | no | system | | CK recorded_by_kind in (system, account) | System at end of visit, or the cashier who closed the visit |
 | recorded_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when recorded_by_kind = account | Cashier account when recorded manually |
@@ -1131,7 +1194,7 @@ Performed service left unpaid when the patient left (D-26; RN-32): an unpaid bal
 
 ### payment_order
 
-Pending in-hospital payment order prepared by the system at consultation closure for the cashier (D-25; D-26; RN-30), payable during the same visit: the services requested or performed and every prescribed medication as an optional line, with the data the sale needs and no clinical content (RN-31). The consultation fee and services prepaid online are never included (RN-22; RN-33). An order with a performed-service line cannot be canceled or expired (RN-32); the remaining lifecycle values are proposals (PRN-16; P-19). How service lines are paid when the order is issued at night, or remain unpaid when the night shift begins, is open (P-26).
+Pending in-hospital payment order prepared by the system at consultation closure for the cashier (D-25; D-26; RN-30), payable during the same visit: the services requested or performed and every prescribed medication as an optional line, with the data the sale needs and no clinical content (RN-31). The consultation fee and services prepaid online are never included (RN-22; RN-33). An order with a performed-service line cannot be canceled or expired (RN-32); the remaining lifecycle values are proposals (PRN-16; P-19). No service line is collected at night (D-44); how a service line still unpaid when the night shift begins is settled is open (P-26).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1168,15 +1231,16 @@ Lines of a pending in-hospital payment order: exactly one service, from a servic
 
 ### sale
 
-Cashier sale of medications and additional services to a registered patient or a named walk-in customer (RN-16; RN-22). A sale is a draft until collection; a finalized sale is never edited, errors become incidents (D-24), and a void is requested separately (D-38). A sale may collect one pending payment order (D-25) or stand alone for a walk-in customer. The cash desk operates 24 hours, but at night it sells only medications (D-32), which the sale procedure checks against `hospital_shift`.
+Cashier sale of medications and additional services to a registered patient, to a walk-in service customer recorded by reception (D-45), or to a named buyer of medications only (RN-16; RN-22). A sale is a draft until collection; a finalized sale is never edited, errors become incidents (D-24), and a void is requested separately (D-38). A sale may collect one pending payment order (D-25) or stand alone for a walk-in customer. The cash desk operates 24 hours, but at night it sells only medications and collects no service line (D-32; D-44), which the sale procedure checks against `hospital_shift`.
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | sale_id | int | no | identity | PK | | Surrogate key |
 | receipt_folio | varchar(20) | yes | | | UQ uq_sale_receipt_folio filtered where not null; CK present when state = finalized | Sales receipt number, assigned at finalization |
 | cashier_account_id | int | no | | FK → user_account.user_account_id | | Cashier who registers the sale |
-| patient_id | int | yes | | FK → patient.patient_id | CK exactly one of patient_id, customer_name is present | Registered patient buying, when applicable |
-| customer_name | nvarchar(150) | yes | | | | Walk-in customer name when there is no patient registration |
+| patient_id | int | yes | | FK → patient.patient_id | CK exactly one of patient_id, walk_in_customer_id, customer_name is present | Registered patient buying, when applicable |
+| walk_in_customer_id | int | yes | | FK → walk_in_customer.walk_in_customer_id | Cross-table rule: equals the walk_in_customer_id of every service request the sale pays, enforced by the sale procedure | Walk-in service customer without an account whose services the sale collects (D-45) |
+| customer_name | nvarchar(150) | yes | | | | Name of a walk-in buyer of medications only, for whom no walk-in record is defined (RN-16); whether a guardian present at a minor's medication sale is recorded is P-31 |
 | payment_order_id | int | yes | | FK → payment_order.payment_order_id | UQ uq_sale_payment_order filtered where not null | Pending payment order this sale collects, when it starts from one; finalizing the sale marks the order paid; walk-in sales have none (RN-16; D-25) |
 | state | varchar(10) | no | draft | | CK state in (draft, finalized) | Draft until payment is collected (D-24) |
 | total_amount | decimal(12,2) | yes | | | CK present when state = finalized; CK total_amount >= 0 | Total frozen at finalization; equals the sum of the lines |
@@ -1197,7 +1261,7 @@ Line of a sale: exactly one medication or one service, the quantity in the sella
 | service_request_id | int | yes | | FK → service_request.service_request_id | CK present when service_id is present; UQ filtered where not null | Service request this line pays through the cashier channel; a walk-in service sale creates the request; a request prepaid online is never sold again (RN-33) |
 | quantity | int | no | | | CK quantity > 0 | Quantity in the medication's sellable unit, or number of services (D-24) |
 | unit_price | decimal(12,2) | no | | | CK unit_price >= 0 | Price per unit frozen at sale time |
-| prescription_source | varchar(10) | yes | | | CK prescription_source in (hospital, external); CK present when the medication requires a prescription, enforced by the sale procedure (cross-table); CK null when medication_id is null | Whether the presented prescription was issued by this hospital or externally (proposed; docs/12; P-08; IQ-12) |
+| prescription_source | varchar(10) | yes | | | CK prescription_source in (hospital, external); CK present when the medication requires a prescription (fractions I–IV, D-49), enforced by the sale procedure (cross-table); CK null when medication_id is null | Whether the presented prescription was issued by this hospital or externally (proposed; docs/12; P-08; IQ-12) |
 | prescription_id | int | yes | | FK → prescription.prescription_id | CK present exactly when prescription_source = hospital | Hospital prescription presented; the key grants no read access, which server-side authorization controls, and the cashier sees its folio only (RN-31) (proposed; docs/12; P-08; IQ-12) |
 | prescriber_name | nvarchar(180) | yes | | | CK present exactly when prescription_source = external | Prescriber name as read from an external prescription (proposed; docs/12; P-08; IQ-12) |
 | prescriber_license | varchar(20) | yes | | | CK present exactly when prescription_source = external | Prescriber's cédula profesional as read (proposed; docs/12; P-08; IQ-12) |
@@ -1293,21 +1357,21 @@ Doctor–patient consultation history audit log with the fields the source requi
 | patient_id | int | no | | FK → patient.patient_id | | Patient identifier |
 | prescription_folio | varchar(20) | yes | | | | Prescription reference number, opaque for reception |
 | doctor_id | int | no | | FK → doctor.doctor_id | | Doctor identifier |
-| consultation_outcome | varchar(20) | no | | | CK consultation_outcome in (completed, no_show, canceled_by_doctor, request_rejected) | Consultation status; the source names completed and no-show, the other two record the cancellation process |
+| consultation_outcome | varchar(20) | no | | | CK consultation_outcome in (completed, no_show, canceled_by_doctor, request_rejected) | Consultation status; the source names completed and no-show, which reception records after the 15-minute grace period (D-43); the other two record the cancellation process |
 | specialty_id | smallint | no | | FK → specialty.specialty_id | | Specialty, snapshot |
 | consultation_room_id | smallint | no | | FK → consultation_room.consultation_room_id | | Consultation room, snapshot |
 | logged_at | datetime2(3) | no | SYSUTCDATETIME() | | | Record instant in UTC |
 
 ### account_event_log
 
-Insert-only log of account and record events (D-27; RN-44), keyed by internal keys and never by the formatted login identifier: staff account creation, institutional identifier issuance, deactivation, reactivation, role changes, doctor specialty changes, rejected attempts to modify an identifier, login attempts, the registration, deactivation, and reactivation of records without an account (technicians, D-33, and patients without an account), and the linking of a former minor's own account to their record (D-34). Actors follow D-35: a receptionist for doctor, receptionist, technician, and cashier registrations and for patient, doctor, cashier, and technician deactivations and reactivations; the administrator for receptionist account creation and deactivation; no role holds role changes (P-02) or receptionist reactivation (P-27). Insert and select only (RN-17); no application role updates or deletes rows.
+Insert-only log of account and record events (D-27; RN-44), keyed by internal keys and never by the formatted login identifier: staff account creation, institutional identifier issuance, deactivation, reactivation, role changes, doctor specialty changes, rejected attempts to modify an identifier, login attempts, the registration, deactivation, and reactivation of records without an account (technicians, D-33, and patients without an account), and the automatic linking of a former minor's own adult account to their record, written by the system in the same transaction that ends the guardian links (D-34; D-45). Actors follow D-35 and D-47: a receptionist for doctor, receptionist, technician, and cashier registrations and for patient, doctor, cashier, and technician deactivations and reactivations; the administrator for receptionist account creation, deactivation, and reactivation (D-47); no role holds role changes (P-02). Insert and select only (RN-17); no application role updates or deletes rows.
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | account_event_log_id | bigint | no | identity | PK | | Surrogate key |
 | user_account_id | int | yes | | FK → user_account.user_account_id | CK present unless event_type = login_failed or the event concerns a record without an account (employee_id or patient_id present) | Account concerned, by internal key; null for a failed login that matched no account and for events on records without an account |
 | employee_id | int | yes | | FK → employee.employee_id | CK present when event_type in (record_registered, record_deactivated, record_reactivated) and patient_id is null | Technician record concerned, which has no account (D-33; D-35) |
-| patient_id | int | yes | | FK → patient.patient_id | CK present when event_type = adult_account_linked | Patient record concerned when it has no account, or the record a former minor's own account was linked to (D-34; D-35) |
+| patient_id | int | yes | | FK → patient.patient_id | CK present when event_type = adult_account_linked | Patient record concerned when it has no account, or the record a former minor's own adult account was linked to (D-34; D-35; D-45) |
 | event_type | varchar(32) | no | | | CK event_type in (account_created, identifier_issued, deactivated, reactivated, role_changed, specialty_changed, identifier_change_rejected, login_succeeded, login_failed, record_registered, record_deactivated, record_reactivated, adult_account_linked) | What happened |
 | attempted_login | nvarchar(254) | yes | | | CK present when event_type = login_failed and user_account_id is null | Login value typed in a failed attempt that matched no account, normalized; never a password |
 | old_value | nvarchar(100) | yes | | | | Previous value for role and specialty changes, or the identifier an edit tried to change |

@@ -1,6 +1,6 @@
 # Medicamentos que requieren receta en México (nota de investigación)
 
-Estado: nota de investigación, 2026-10-21. No constituye asesoría legal ni una afirmación de cumplimiento; sustenta D-38, RN-60 y la pregunta abierta P-08, y requiere validación del profesor o de una persona experta en el dominio (IQ-12).
+Estado: nota de investigación, 2026-10-21. No constituye asesoría legal ni una afirmación de cumplimiento; sustenta D-38, RN-60 y la pregunta abierta P-08, y requiere validación del profesor o de una persona experta en el dominio (IQ-12). Actualización del 2026-10-22: solo para el entorno académico cerrado y simulado, el propietario del proyecto adoptó la lectura de esta nota de que las fracciones I–IV requieren receta y las fracciones V–VI no, con las marcas adicionales para antibióticos (D-49); las fuentes, la lectura y las incertidumbres de abajo no cambian, y la validación para uso real sigue pendiente (P-08; IQ-12).
 
 Esta nota reúne lo que dicen las fuentes oficiales mexicanas sobre qué medicamentos requieren receta en el punto de venta, para que el equipo modele la verificación del cajero que decide D-38 y que enuncia RN-60. Los hechos de las fuentes citan el artículo o la disposición de donde provienen y se cotejaron con el texto obtenido el 2026-10-21 (sección 7). Todo lo marcado como **Propuesta** es una sugerencia de modelado para revisión del equipo; deciden el responsable de las reglas y el responsable del modelo de datos.
 

@@ -13,7 +13,7 @@ Payment scope (D-04, clarified 2026-10-16): consultations are prepaid online thr
 3. [Functional and non-functional requirements](docs/02-requirements.md).
 4. [Business rules](docs/03-business-rules.md).
 5. [View map and design agreements](docs/04-view-design.md); its design assignment is the [role navigation map brief](docs/briefs/role-navigation-map.md), one of the briefs in `docs/briefs/`.
-6. [Data model and data dictionary](docs/07-data-model.md), [context diagram and data-flow diagrams](docs/diagrams/context-dfd.md), and [roadmap, rubric coverage, and instructor questions](docs/09-roadmap.md). Generated dictionary workbooks live in `exports/`; diagrams are Claude Design artifacts listed in their briefs.
+6. [Data model and data dictionary](docs/07-data-model.md), [context diagram and data-flow diagrams](docs/diagrams/context-dfd.md), and [roadmap, rubric coverage, and instructor questions](docs/09-roadmap.md). Generated dictionary workbooks live in `exports/`; diagrams are Claude Design artifacts listed in their briefs, and their editable draw.io XML sources (owner request of 2026-10-22) live in `espanol/diagramas/`.
 7. [Practical guide to specification-driven development](docs/05-spec-driven-development.md) and [first feature example](specs/001-schedule-appointment.md).
 8. [Repository structure](docs/10-repository-structure.md): what belongs in each folder and how files are named.
 9. Research notes of 2026-10-21, which inform decisions without making them: [hospital-network access options](docs/11-hospital-network-access.md) (D-41, P-10) and [prescription-required medicines in Mexico](docs/12-prescription-medicines-mexico.md) (D-38, P-08). The [application architecture proposal](docs/13-architecture-proposal.md) (P-10) awaits the owner's decision.
@@ -31,7 +31,7 @@ Work on small features. For each one: **need → specification → mockup → re
 | Context and scope | Recorded agreements, owners, and questions | Foundation created; review pending |
 | Basic documentation | Problem statement, RF, RNF, and business rules | Drafts created |
 | Interface exploration | General map of five roles and mockups | Brief prepared; mockups pending |
-| First academic submission | Context diagram plus data-flow diagrams levels 0, 1, and 2 (D-29), entity-relationship diagram, and data dictionary, along with the basic documentation | In progress (2026-10-17): drafts written, workbooks generated in `exports/`, Spanish DFD and ER artifacts created in Claude Design as review candidates (links in the Spanish briefs), proposals labeled; Spanish PDF and submission package pending |
+| First academic submission | Context diagram plus data-flow diagrams levels 0, 1, and 2 (D-29), entity-relationship diagram, and data dictionary, along with the basic documentation | In progress (2026-10-22): due 2026-10-26 (moved from 2026-10-20); drafts updated through D-49, workbooks generated in `exports/`, Spanish DFD and ER artifacts in Claude Design as review candidates (links and update state in the Spanish briefs), editable XML sources in `espanol/diagramas/`, proposals labeled; team review, Spanish PDF, and submission package pending |
 | Functional and data design | Use cases, sequences, and normalized relational model | Pending |
 | Technical design | Architecture, authentication, hospital-network access (research note in `docs/11-hospital-network-access.md`), contracts, and SQL scripts | Pending; stack not selected |
 | Implementation by workflow | Login and scheduling with validations first | Pending |
@@ -66,11 +66,11 @@ Ways to hand a brief to Claude Design, checked on 2026-10-17:
 - From the Claude app: open Claude Design, attach the files listed in the brief, and paste its prompt.
 - There is no terminal command that sends a brief: the `claude` CLI has no design subcommand, and the `/design-sync` skill only synchronizes a component library with a design-system project.
 
-Afterward, record the result in the brief, incorporate the decisions and open questions into the project, and link screen names to their `UI-*` identifiers before assigning their implementation. No design has been produced yet.
+Afterward, record the result in the brief, incorporate the decisions and open questions into the project, and link screen names to their `UI-*` identifiers before assigning their implementation. Apart from the DFD and ER diagram artifacts recorded in their briefs, no design has been produced yet.
 
-## October 20
+## October 26
 
-First-assessment deliverables (coverage, evidence, and open questions in [docs/09-roadmap.md](docs/09-roadmap.md)):
+First-assessment submission, planned for 2026-10-26 (moved from the earlier date of 2026-10-20). Deliverables (coverage, evidence, and open questions in [docs/09-roadmap.md](docs/09-roadmap.md)):
 
 - [Problem statement](docs/01-problem-statement.md)
 - [Functional and non-functional requirements](docs/02-requirements.md)

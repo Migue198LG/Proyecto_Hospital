@@ -4,9 +4,11 @@ Status: revised execution instructions, 2026-10-16; diagram section updated 2026
 
 Note of 2026-10-21: the decisions D-32–D-41 recorded in `docs/00-context.md` postdate this plan and the M1 date of 2026-10-20; the M1 diagrams and dictionary reflect the decisions through D-31, and their update is tracked in `docs/09-roadmap.md`.
 
+Note of 2026-10-22: the project owner moved the M1 date from 2026-10-20 to **2026-10-26**; the dates below that refer to the earlier schedule are kept as history. The documentation now reflects D-32–D-49, the DFD and ER artifacts are updated in place from the updated Spanish briefs (their state is recorded in the briefs' Result sections and in `docs/09-roadmap.md`), and editable draw.io XML sources are kept in `espanol/diagramas/` at the owner's request. Which artifact versions enter the final submission PDF and package is recorded only when the package is actually assembled.
+
 ## Scope and ownership
 
-Deliver the first-assessment package for 2026-10-20: problem statement, RF/RNF, business rules, four separate data-flow diagrams (context diagram, level 0, level 1, and level 2; D-29), ER model, and Excel data dictionary. Prepare the Spanish PDF and supporting exports. Do not implement the application or choose a payment provider merely to complete these artifacts.
+Deliver the first-assessment package for 2026-10-26 (moved on 2026-10-22 from 2026-10-20): problem statement, RF/RNF, business rules, four separate data-flow diagrams (context diagram, level 0, level 1, and level 2; D-29), ER model, and Excel data dictionary. Prepare the Spanish PDF and supporting exports. Do not implement the application or choose a payment provider merely to complete these artifacts.
 
 Inspect the current working tree before editing. Some original T1–T5 work already exists in docs 01–03, 07, and 09 and their mirrors; reconcile it instead of regenerating or reverting it. One agent owns a file at a time. Finish with Spanish mirrors and structural checks. A baseline commit is not a prerequisite to proceed, and no commit/push or course submission is authorized by this plan; `/commit-push` remains the separate trigger.
 
@@ -47,7 +49,7 @@ Use faithful Gane and Sarson notation (D-29, which replaces the earlier DFD nota
 Deliver four separate diagrams (D-29), each listed on its own in the rubric coverage:
 
 1. **Context diagram** (`dfd-context`): the whole hospital management system as one process with its external entities and principal flows; never labeled level 0.
-2. **Level 0** (`dfd-level-0`): the whole system decomposed into major processes 1.0–8.0 and data stores D1–D12.
+2. **Level 0** (`dfd-level-0`): the whole system decomposed into major processes 1.0–8.0 and data stores D1–D12 (1.0–9.0 and D1–D13 since D-33, 2026-10-21).
 3. **Level 1** (`dfd-level-1-p3-scheduling`): decomposition of level 0 process 3.0 (scheduling, services, and online prepayment).
 4. **Level 2** (`dfd-level-2-p3-2-reservation`): decomposition of level 1 process 3.2 (rule validation and slot reservation).
 
@@ -59,7 +61,7 @@ Commission the context diagram, the three DFD levels, and the ER panels through 
 
 - Update README/docs 05/docs 09 with actual artifact paths, commands, status, evidence, and unanswered instructor questions. Do not claim that all decisions after D-09 are unapproved: D-24 is recorded, while D-10–D-23 remain proposals except for the explicit adopted corrections.
 - Run `python3 scripts/trace_check.py`; fix errors, review warnings, and report them. Search for stale payment, access-window, and cancellation wording manually. A search for words such as “confirmed” is not an approval audit; legitimate confirmed decisions must remain labeled correctly.
-- Reserve time on October 19 for **mandatory T19: the Spanish submission PDF**. Use the PDF skill to render and visually inspect it. Include all S2 items and clear references to the accompanying workbook. Ensure diagrams are readable at normal viewing size.
+- Reserve time on October 25 (October 19 under the earlier schedule) for **mandatory T19: the Spanish submission PDF**. Use the PDF skill to render and visually inspect it. Include all S2 items and clear references to the accompanying workbook. Ensure diagrams are readable at normal viewing size.
 - Build the final package containing the PDF, Excel dictionary, diagram exports, and a text manifest of file hashes and source revision/working-tree status. Mark submission evidence pending until someone actually submits through the authorized course channel.
 - If reviewers do not answer, record “review not received,” never approval. Preserve unresolved business/instructor decisions as such.
 

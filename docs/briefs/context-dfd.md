@@ -1,12 +1,12 @@
 # Brief: context diagram and data-flow diagrams (context, levels 0, 1, and 2)
 
-Status: draft v0.7, 2026-10-21; updated for D-32–D-41 (process 9.0 and store D13 for check-in and technician assignment, the technician as external entity, guardians and minors, the D-35 account allocation, incomplete-consultation follow-up and administrator review, service cancellation and booking expiration, prescription verification and sale voids, the simulated payment service, automatic e-mail attempts with no doctor retry, and shifts and the slot grid); earlier updates covered D-30 and D-31. Producer: Claude Design (Design artifact type), the only producer; the repository renders no diagram. Input for Claude Design: the Spanish mirror of this brief, [`../../espanol/docs/briefs/context-dfd.md`](../../espanol/docs/briefs/context-dfd.md), never this English version. Result: see the last section.
+Status: draft v0.8, 2026-10-22; updated for D-42–D-49 (level 1 process 3.8 for free follow-up and replacement consultation appointments, the consultation check-in window and no-show, the administrator's refund validation without clinical content, reception's daytime same-day service bookings and walk-in service customer and guardian records, night services booked and paid online only, the automatic adult account link at 18, self-reported health data, receptionist reactivation by the administrator, result generation, and the dispensing-class prescription check; store D2 renamed to include walk-in customers, and the walk-in customer entity's Spanish label changed to `Cliente sin cuenta`); the 2026-10-21 update covered D-32–D-41 (process 9.0 and store D13 for check-in and technician assignment, the technician as external entity, guardians and minors, the D-35 account allocation, incomplete-consultation follow-up and administrator review, service cancellation and booking expiration, prescription verification and sale voids, the simulated payment service, automatic e-mail attempts with no doctor retry, and shifts and the slot grid); earlier updates covered D-30 and D-31. Producer: Claude Design (Design artifact type), the only producer; the repository renders no diagram. Input for Claude Design: the Spanish mirror of this brief, [`../../espanol/docs/briefs/context-dfd.md`](../../espanol/docs/briefs/context-dfd.md), never this English version. Result: see the last section.
 
 ## Purpose
 
 First-assessment data-flow deliverable (S2, 30%; the rubric says "three context diagrams, levels 0, 1, and 2"), delivered as four separate diagrams under D-29: context diagram, level 0, level 1, and level 2, in Gane and Sarson notation and balanced parent to child. The reading of the rubric is validated with the instructor (IQ-01). Readers: the instructor and the team. The academic deliverable is intentionally produced in Spanish only, for the Spanish submission PDF; this English brief is the synchronized project documentation and is not an input for artifact generation, and no English artifact is created.
 
-Sources and decisions: [`../diagrams/context-dfd.md`](../diagrams/context-dfd.md) (canonical text tables, balancing tables, store-to-table mapping), `../07-data-model.md` (tables behind each store), `../03-business-rules.md`, and `../00-context.md`: D-04 (online consultation payments outside the cashier), D-24 (review corrections), D-25 and D-26 (consultation, services, payment orders, fulfillment), D-27 (login identifiers), D-28 (reception manages cashier accounts), D-29 (four diagrams, Gane and Sarson), D-30 (autosaved consultation in progress and explicit closure), D-31 (final-prescription e-mail delivery), D-32 (shifts and slot grid), D-33 (check-in, technicians, simulated results), D-34 (minors and guardians), D-35 (account permissions and administrator read access), D-36 (incomplete consultations and administrator review), D-37 (service cancellation and refunds), D-38 (simulated payment, prescription verification, sale voids), D-40 (automatic e-mail attempts). Open points shown as labels: P-21, P-25, P-28, P-30, P-32, PRN-13. If this brief and `../diagrams/context-dfd.md` ever differ, the document prevails and the brief is corrected before commissioning.
+Sources and decisions: [`../diagrams/context-dfd.md`](../diagrams/context-dfd.md) (canonical text tables, balancing tables, store-to-table mapping), `../07-data-model.md` (tables behind each store), `../03-business-rules.md`, and `../00-context.md`: D-04 (online consultation payments outside the cashier), D-24 (review corrections), D-25 and D-26 (consultation, services, payment orders, fulfillment), D-27 (login identifiers), D-28 (reception manages cashier accounts), D-29 (four diagrams, Gane and Sarson), D-30 (autosaved consultation in progress and explicit closure), D-31 (final-prescription e-mail delivery), D-32 (shifts and slot grid), D-33 (check-in, technicians, simulated results), D-34 (minors and guardians), D-35 (account permissions and administrator read access), D-36 (incomplete consultations and administrator review), D-37 (service cancellation and refunds), D-38 (simulated payment, prescription verification, sale voids), D-40 (automatic e-mail attempts), D-42 (incomplete-consultation follow-up and refund validation), D-43 (consultation check-in window, no-show, free replacement), D-44 (night services and reception's same-day service bookings), D-45 (adult account at 18, walk-in service customer and guardian records), D-46 (self-reported health data), D-47 (receptionist reactivation and review scope), D-48 (result generation), D-49 (prescription classification). Open points shown as labels: P-09, P-21, P-24, P-25, P-28, P-30, P-32, P-33, P-34, PRN-13. If this brief and `../diagrams/context-dfd.md` ever differ, the document prevails and the brief is corrected before commissioning.
 
 ## Content
 
@@ -32,20 +32,20 @@ Data flows:
 
 | # | From | To | Data (exact label) |
 | --- | --- | --- | --- |
-| 1 | Patient | 0 | registration data and credentials, linked minors (guardian, D-34), appointment request, service selection, service-only booking, cancellation, follow-up or refund choice (D-36) |
-| 2 | 0 | Patient | access by role, linked minors and turned-18 notice (D-34), available slots, rejection reasons, confirmation document and payment reference, payment and booking status, cancellation and refund status, follow-up case status (D-36), pending payment order (D-25), service status and simulated results (D-26, D-33), prescription delivery status (D-40) |
+| 1 | Patient | 0 | registration data and credentials, adult account of a former minor (D-45), linked minors (guardian, D-34), self-reported allergies, height and weight updates (D-46), appointment request, service selection, service-only booking, cancellation, follow-up or refund choice (D-36) |
+| 2 | 0 | Patient | access by role, linked minors and turned-18 notice (D-34, D-45), self-reported health data (D-46), available slots, rejection reasons, confirmation document and payment reference, free appointment confirmation (D-42, D-43), payment and booking status, cancellation and refund status, follow-up case status (D-36), pending payment order (D-25), service status and simulated results (D-26, D-33), prescription delivery status (D-40) |
 | 3 | Doctor | 0 | credentials, consultation in progress (autosave), prescription entries, consultation closure, service request, performed service, clinical correction, cancellation request |
 | 4 | 0 | Doctor | access by role, own schedule, patient clinical data within the access window, relevant service results (P-30), save state, final prescription and delivery state (read-only) |
 | 5 | Walk-in customer | 0 | items requested and payment (through the cashier) |
 | 6 | 0 | Walk-in customer | sales receipt |
 | 7 | Technician (staff record without account, D-33) | 0 | performed service, start and completion, outcome, evidence (recording channel open, P-21) |
 | 8 | 0 | Technician (staff record without account, D-33) | assigned services to perform |
-| 9 | Receptionist | 0 | credentials; patient, doctor, receptionist, technician and cashier registrations; deactivations and reactivations of patients, doctors, cashiers and technicians (D-35); technician qualifications (P-21); schedule blocks; bookings and cancellations on behalf; check-in and technician assignment (D-33); approvals, outcome resolutions, incomplete-consultation case record (whether reception declares it is open, P-28), audit queries |
-| 10 | 0 | Receptionist | access by role, issued identifiers and account and record states (D-35); general schedule, available slots, rejection reasons; check-in list and available qualified technicians (D-33); follow-up queue (D-24); audit log entries (metadata only) |
-| 11 | Cashier | 0 | credentials, sale lines (medications only at night, D-32) and collected payment, prescription verification (D-38), sale incident, void request (D-38) |
-| 12 | 0 | Cashier | access by role, pending payment orders (sale data only), prices, stock, prescription requirement, sales receipt, void request status |
-| 13 | Administrator | 0 | credentials, receptionist account creation and deactivation (D-35), catalogs, service flags, stock entries, audit and hospital record queries, incident review, void and incomplete-consultation refund decisions (D-36, D-38) |
-| 14 | 0 | Administrator | access by role, receptionist account states (D-35), audit log entries, hospital records read-only except consultations in progress (D-35), review queue: sale incidents, void requests, incomplete-consultation refund requests, unpaid-service incidents and custom-service reviews |
+| 9 | Receptionist | 0 | credentials; patient, doctor, receptionist, technician and cashier registrations; deactivations and reactivations of patients, doctors, cashiers and technicians (D-35); walk-in service customer and accompanying guardian records, no account created (D-45); technician qualifications (P-21); schedule blocks; bookings and cancellations on behalf; daytime same-day service bookings (D-44); free follow-up or replacement consultation appointments (D-42, D-43; P-34); check-in within the consultation window (D-43) and technician assignment (D-33); approvals, outcome resolutions, consultation no-shows (D-43), incomplete-consultation case record (whether reception declares it is open, P-28), audit queries |
+| 10 | 0 | Receptionist | access by role, issued identifiers and account and record states (D-35); general schedule, available slots, rejection reasons, service booking folio, free appointment confirmation; check-in list, consultation check-in window (D-43) and available qualified technicians (D-33); follow-up queue (D-24) and incomplete-consultation cases awaiting a follow-up appointment (D-42); audit log entries (metadata only) |
+| 11 | Cashier | 0 | credentials, sale lines (medications only at night, D-32, D-44) and collected payment, prescription verification (D-38, D-49), sale incident, void request (D-38) |
+| 12 | 0 | Cashier | access by role, pending payment orders (sale data only), prices, stock, prescription requirement (D-49), sales receipt, void request status |
+| 13 | Administrator | 0 | credentials, receptionist account creation, deactivation and reactivation (D-35, D-47), catalogs, service flags, stock entries, audit and hospital record queries, incident review, void and incomplete-consultation refund decisions (D-36, D-38, D-42) |
+| 14 | 0 | Administrator | access by role, receptionist account states (D-35, D-47), audit log entries, hospital records read-only except consultations in progress (D-35), review queue (D-47): sale incidents, void requests, incomplete-consultation refund requests without clinical content (D-42), unpaid-service incidents and custom-service reviews |
 | 15 | Online payment service (simulated, D-38) | 0 | payment notification (reference, amount, provider payment time, transaction id), refund result |
 | 16 | 0 | Online payment service (simulated, D-38) | payment reference issued, refund request |
 | 17 | 0 | E-mail delivery service (provider open, P-25) | recipient address, final prescription PDF, idempotency key, automatic attempts at 0, +5 min and +1 h (D-40) |
@@ -76,7 +76,7 @@ Data stores:
 | Identifier | Name | Used by |
 | --- | --- | --- |
 | D1 | Accounts, employees and technicians | 1.0, 9.0 |
-| D2 | Patients and guardians | 1.0, 3.0, 5.0, 6.0, 7.0, 9.0 |
+| D2 | Patients, guardians and walk-in customers | 1.0, 3.0, 5.0, 6.0, 7.0, 9.0 |
 | D3 | Catalogs | 2.0, 3.0, 5.0, 6.0 |
 | D4 | Schedules | 2.0, 3.0 |
 | D5 | Appointments | 2.0, 3.0, 4.0, 5.0, 9.0 |
@@ -87,26 +87,26 @@ Data stores:
 | D10 | Sales and payment orders | 5.0, 6.0 |
 | D11 | Audit logs | 1.0, 3.0, 4.0, 5.0, 7.0 |
 | D12 | Service requests and fulfillment history | 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0 |
-| D13 | Check-ins | 5.0, 8.0, 9.0 |
+| D13 | Check-ins | 4.0, 5.0, 8.0, 9.0 |
 
 Data flows:
 
 | # | From | To | Data (exact label) |
 | --- | --- | --- | --- |
-| 1 | Patient | 1.0 | registration data (name, birth date, e-mail, password; optional allergies, height, weight, phone), credentials, linked minors (guardian, D-34) |
+| 1 | Patient | 1.0 | registration data (name, birth date, e-mail, password; optional allergies, height, weight, phone), credentials, adult account of a former minor (D-45), linked minors (guardian, D-34), self-reported allergies, height and weight updates (D-46) |
 | 2 | Doctor | 1.0 | credentials |
 | 3 | Cashier | 1.0 | credentials |
-| 4 | Receptionist | 1.0 | credentials; patient, doctor, receptionist, technician and cashier registrations; deactivations and reactivations of patients, doctors, cashiers and technicians (D-35); technician qualifications (P-21) |
-| 5 | Administrator | 1.0 | credentials, receptionist account creation and deactivation (D-35) |
-| 6 | 1.0 | Patient | access by role, linked minors, turned-18 notice (D-34) |
+| 4 | Receptionist | 1.0 | credentials; patient, doctor, receptionist, technician and cashier registrations; deactivations and reactivations of patients, doctors, cashiers and technicians (D-35); walk-in service customer record (name, gender, birth date, one contact method) and accompanying guardian record of a minor (also relationship), no account created (D-45; gender values P-09); technician qualifications (P-21) |
+| 5 | Administrator | 1.0 | credentials, receptionist account creation, deactivation and reactivation (D-35, D-47) |
+| 6 | 1.0 | Patient | access by role, linked minors, turned-18 notice (D-34), self-reported health data (D-46; display P-32) |
 | 7 | 1.0 | Doctor | access by role |
 | 8 | 1.0 | Cashier | access by role |
 | 9 | 1.0 | Receptionist | access by role, issued identifiers, account and record states (D-35) |
-| 10 | 1.0 | Administrator | access by role, receptionist account states (D-35) |
+| 10 | 1.0 | Administrator | access by role, receptionist account states (D-35, D-47) |
 | 11 | 1.0 | D1 Accounts, employees and technicians | account, employee and technician data, qualifications, issued identifier, account and record state |
 | 12 | D1 Accounts, employees and technicians | 1.0 | login identifier, credential hash, role and account state |
-| 13 | 1.0 | D2 Patients and guardians | patient registered, guardian and guardian links, adult account link (D-34) |
-| 14 | 1.0 | D11 Audit logs | account and record events: creation, identifier issuance, deactivation, reactivation, adult account link, logins (D-27, D-35) |
+| 13 | 1.0 | D2 Patients, guardians and walk-in customers | patient registered, guardian and guardian links, adult account linked to the existing record and guardian link ended (D-45), walk-in service customer and accompanying guardian records (D-45) |
+| 14 | 1.0 | D11 Audit logs | account and record events: creation, identifier issuance, deactivation, reactivation, adult account link and guardian link end, logins (D-27, D-35, D-45) |
 | 15 | Administrator | 2.0 | catalog updates, service flags and mappings, stock entries |
 | 16 | Receptionist | 2.0 | schedule blocks, unavailability |
 | 17 | 2.0 | D3 Catalogs | specialties, rooms, services, prices |
@@ -114,37 +114,37 @@ Data flows:
 | 19 | D5 Appointments | 2.0 | future appointments (change validation) |
 | 20 | 2.0 | D9 Medications and stock movements | stock movements |
 | 21 | Patient | 3.0 | appointment request, service selection, service-only booking, for self or a linked minor (D-34) |
-| 22 | Receptionist | 3.0 | booking on behalf |
-| 23 | 3.0 | Receptionist | general schedule, available slots, rejection reasons |
-| 24 | D2 Patients and guardians | 3.0 | patient record, guardian links and age (D-34) |
+| 22 | Receptionist | 3.0 | booking on behalf; daytime same-day service booking for a person at the hospital (D-44); free follow-up or no-show replacement consultation appointment linked to the original (D-42, D-43; P-34) |
+| 23 | 3.0 | Receptionist | general schedule, available slots, rejection reasons, service booking folio, free appointment confirmation (D-42, D-43, D-44) |
+| 24 | D2 Patients, guardians and walk-in customers | 3.0 | patient record, guardian links and age (D-34, D-45), walk-in service customer and guardian records (D-45) |
 | 25 | D3 Catalogs | 3.0 | specialties, costs, rooms, consultation and service policies, service prices and online flags, shifts and grid (D-32) |
 | 26 | D4 Schedules | 3.0 | working schedules, unavailability |
-| 27 | D5 Appointments | 3.0 | occupied slots, pending appointments, deadlines |
-| 28 | 3.0 | D5 Appointments | reservation (two-hour interval, shift), payment deadline, status 1/2/3 |
+| 27 | D5 Appointments | 3.0 | occupied slots, pending appointments, deadlines, original appointment and follow-up case (D-42, D-43) |
+| 28 | 3.0 | D5 Appointments | reservation (two-hour interval, shift), payment deadline, status 1/2/3, free appointment linked to the original without payment reference (D-42, D-43; status P-34) |
 | 29 | 3.0 | D6 Payment references and provider events | payment reference, provider events, match results |
 | 30 | D6 Payment references and provider events | 3.0 | payment references, prior provider events |
 | 31 | 3.0 | D7 Refund requests | unapplied verified payment for refund (D-24) |
 | 32 | 3.0 | Online payment service (simulated, D-38) | payment reference issued |
 | 33 | Online payment service (simulated, D-38) | 3.0 | payment notification |
-| 34 | 3.0 | Patient | available slots, rejection reasons, confirmation document and payment reference, payment status, service booking folio, turned-18 notice (D-34) |
-| 35 | 3.0 | D12 Service requests and fulfillment history | service bookings with deadline and frozen service policy, service requests from bookings, prepaid mark, expiration (D-26, D-37) |
+| 34 | 3.0 | Patient | available slots, rejection reasons, confirmation document and payment reference, payment status, service booking folio, turned-18 notice (D-34, D-45), free appointment confirmation (D-42, D-43) |
+| 35 | 3.0 | D12 Service requests and fulfillment history | service bookings with deadline and frozen service policy, same-day reception bookings (D-44), service requests from bookings, prepaid mark, expiration (D-26, D-37) |
 | 36 | 3.0 | D11 Audit logs | appointment status events |
-| 37 | Patient | 4.0 | appointment or service cancellation, follow-up or refund choice for an incomplete consultation (D-36) |
+| 37 | Patient | 4.0 | appointment or service cancellation, follow-up or refund choice for an incomplete consultation (D-36, D-42) |
 | 38 | Doctor | 4.0 | cancellation request |
-| 39 | Receptionist | 4.0 | approval, cancellation on behalf, outcome resolution, incomplete-consultation case record (whether reception declares it is open, P-28) |
+| 39 | Receptionist | 4.0 | approval, cancellation on behalf, outcome resolution, consultation no-show after the 15-minute grace period (D-43), incomplete-consultation case record (whether reception declares it is open, P-28) |
 | 40 | D5 Appointments | 4.0 | appointment, frozen start, payment, follow-up case |
-| 41 | 4.0 | D5 Appointments | status 4/5/7, cancellation data, follow-up case and patient choice (D-36; P-28) |
-| 42 | 4.0 | D7 Refund requests | refund entitlement (consultation or service bands, or approved 100% for an incomplete consultation) |
+| 41 | 4.0 | D5 Appointments | status 4/5/7 (no-show without refund, D-43), cancellation data, follow-up case and patient choice, refund decision with reason, administrator and time, case closed after an approved refund (D-36, D-42; P-28) |
+| 42 | 4.0 | D7 Refund requests | refund entitlement (consultation or service bands, D-37, D-44, or approved 100% for an incomplete consultation, D-42) |
 | 43 | D7 Refund requests | 4.0 | refund state |
 | 44 | 4.0 | Online payment service (simulated, D-38) | refund request |
 | 45 | Online payment service (simulated, D-38) | 4.0 | refund result |
-| 46 | 4.0 | Patient | cancellation and refund status, follow-up case status and refund review outcome (D-36) |
-| 47 | 4.0 | Receptionist | follow-up queue (D-24) |
+| 46 | 4.0 | Patient | cancellation and refund status, follow-up case status and refund review outcome (D-36, D-42) |
+| 47 | 4.0 | Receptionist | follow-up queue (D-24), incomplete-consultation cases awaiting a follow-up appointment, administrative data only (D-42) |
 | 48 | 4.0 | D11 Audit logs | appointment status events |
 | 49 | Doctor | 5.0 | consultation in progress (autosave), prescription entries, consultation closure, service request, performed service, clinical correction |
-| 50 | D5 Appointments | 5.0 | paid appointment, access window |
-| 51 | D2 Patients and guardians | 5.0 | patient data |
-| 52 | D8 Clinical records | 5.0 | medical record, last saved consultation, relevant service results (P-30), pending deliveries and attempt schedule (D-40) |
+| 50 | D5 Appointments | 5.0 | paid appointment or free follow-up or replacement appointment, access window (D-42, D-43) |
+| 51 | D2 Patients, guardians and walk-in customers | 5.0 | patient data |
+| 52 | D8 Clinical records | 5.0 | medical record, self-reported health data apart from clinician entries (D-46; P-32), last saved consultation, relevant service results (P-30), pending deliveries and attempt schedule (D-40) |
 | 53 | D3 Catalogs | 5.0 | service catalog (general and specialty) |
 | 54 | 5.0 | D8 Clinical records | saved consultation revision, final prescription, service order, prescription delivery record and attempts (D-40), clinical versions |
 | 55 | 5.0 | D5 Appointments | status 6 completed |
@@ -154,17 +154,17 @@ Data flows:
 | 59 | 5.0 | D12 Service requests and fulfillment history | service requests, performed services |
 | 60 | 5.0 | Patient | pending payment order (folio, items, total), prescription delivery status (D-40) |
 | 61 | Walk-in customer | 6.0 | items requested and payment (through the cashier) |
-| 62 | Cashier | 6.0 | sale lines (medications only at night, D-32), prescription verification (D-38), collected payment, incident report, void request (D-38) |
+| 62 | Cashier | 6.0 | sale lines (medications only at night, D-32, D-44), prescription verification by dispensing class (D-38, D-49), collected payment, incident report, void request (D-38) |
 | 63 | Administrator | 6.0 | incident review, void decision (D-38) |
 | 64 | D10 Sales and payment orders | 6.0 | pending payment order (sale data only) |
 | 65 | D12 Service requests and fulfillment history | 6.0 | mandatory service lines, prepaid marks, prescription flag |
-| 66 | D3 Catalogs | 6.0 | services and prices, medication dispensing class and prescription requirement (D-38), cash-desk scope by shift (D-32) |
+| 66 | D3 Catalogs | 6.0 | services and prices, medication dispensing class and prescription requirement: fractions I–IV, antibiotic flags (D-38, D-49), cash-desk scope by shift (D-32) |
 | 67 | D9 Medications and stock movements | 6.0 | medication price and stock |
-| 68 | D2 Patients and guardians | 6.0 | registered patient name |
+| 68 | D2 Patients, guardians and walk-in customers | 6.0 | registered patient or walk-in service customer name (D-45) |
 | 69 | 6.0 | D9 Medications and stock movements | stock decrement |
 | 70 | 6.0 | D10 Sales and payment orders | sale, receipt, prescription verification, incident, void request and decision |
 | 71 | 6.0 | D12 Service requests and fulfillment history | cashier payment link, walk-in service request |
-| 72 | 6.0 | Cashier | pending payment orders (sale data only), receipt, prices, stock, prescription requirement, void request status |
+| 72 | 6.0 | Cashier | pending payment orders (sale data only), receipt, prices, stock, prescription requirement (D-49), void request status |
 | 73 | 6.0 | Walk-in customer | sales receipt |
 | 74 | 6.0 | Administrator | sale incidents and void requests for review (D-24, D-38) |
 | 75 | Receptionist | 7.0 | audit query |
@@ -173,39 +173,41 @@ Data flows:
 | 78 | 7.0 | Receptionist | log entries (metadata only) |
 | 79 | 7.0 | Administrator | log entries, hospital records read-only (D-35) |
 | 80 | Technician (staff record without account, D-33) | 8.0 | performed service, start and completion, outcome, evidence (recording channel open, P-21) |
-| 81 | D12 Service requests and fulfillment history | 8.0 | paid, ready or scheduled services with assigned technician |
+| 81 | D12 Service requests and fulfillment history | 8.0 | paid, ready or scheduled services with assigned technician and scheduled start, same-day reception bookings (D-44, D-48) |
 | 82 | 8.0 | D12 Service requests and fulfillment history | fulfillment state, corrections, insert-only history |
 | 83 | 8.0 | Technician (staff record without account, D-33) | assigned services to perform |
 | 84 | 8.0 | Patient | service status, simulated results: PDF reports and graphs (D-33) |
 | 85 | 8.0 | Administrator | unpaid-service incidents, custom-service reviews |
 | 86 | 5.0 | E-mail delivery service (provider open, P-25) | recipient address, final prescription PDF, idempotency key, automatic attempts at 0, +5 min and +1 h (D-40) |
 | 87 | E-mail delivery service (provider open, P-25) | 5.0 | delivery result per attempt, provider message id (D-40) |
-| 88 | D2 Patients and guardians | 1.0 | patient record, guardian links, birth date (turning 18) |
+| 88 | D2 Patients, guardians and walk-in customers | 1.0 | patient record, guardian links, birth date (turning 18) |
 | 89 | 1.0 | D8 Clinical records | self-reported allergies at registration (proposed placement, P-32) |
 | 90 | D12 Service requests and fulfillment history | 4.0 | service booking, frozen service start, payment, service policy (D-37) |
 | 91 | 4.0 | D12 Service requests and fulfillment history | service booking or service canceled (D-37) |
-| 92 | Administrator | 4.0 | incomplete-consultation refund decision (D-36) |
-| 93 | 4.0 | Administrator | incomplete-consultation refund requests for review (D-36) |
+| 92 | Administrator | 4.0 | incomplete-consultation refund decision: approval or rejection with reason (D-36, D-42) |
+| 93 | 4.0 | Administrator | incomplete-consultation refund requests for review, administrative case data only, no clinical content (D-36, D-42) |
 | 94 | D13 Check-ins | 5.0 | appointment check-in (D-33) |
-| 95 | D2 Patients and guardians | 7.0 | patient and guardian records (administrator reading, D-35) |
+| 95 | D2 Patients, guardians and walk-in customers | 7.0 | patient, guardian and walk-in service customer records (administrator reading, D-35, D-45) |
 | 96 | D8 Clinical records | 7.0 | clinical records, prescriptions and results, never a consultation in progress (D-35) |
 | 97 | D12 Service requests and fulfillment history | 7.0 | service history (administrator reading, D-35) |
-| 98 | 8.0 | D8 Clinical records | simulated service results (templates pending, P-30) |
+| 98 | 8.0 | D8 Clinical records | simulated service results: PDF report and graph generated at the scheduled start with check-in recorded, or at the completion point of a same-day booking (D-48; templates and edge cases pending, P-30) |
 | 99 | D8 Clinical records | 8.0 | service results for the patient's service history |
-| 100 | D13 Check-ins | 8.0 | service check-in (D-33) |
-| 101 | Receptionist | 9.0 | in-person check-in (guardian present for a minor), technician assignment (D-33) |
-| 102 | D5 Appointments | 9.0 | paid appointments to check in |
-| 103 | D12 Service requests and fulfillment history | 9.0 | scheduled services to check in, technician assignments (availability) |
-| 104 | D2 Patients and guardians | 9.0 | patient identity, linked guardians |
+| 100 | D13 Check-ins | 8.0 | service check-in (D-33, D-48) |
+| 101 | Receptionist | 9.0 | in-person check-in (consultation from start − 15 min to start + 15 min, D-43; service window open, P-33; guardian present for a minor), technician assignment (D-33) |
+| 102 | D5 Appointments | 9.0 | paid or free appointments to check in, frozen start (D-43) |
+| 103 | D12 Service requests and fulfillment history | 9.0 | scheduled services and same-day reception bookings to check in (D-44), technician assignments (availability) |
+| 104 | D2 Patients, guardians and walk-in customers | 9.0 | patient identity, linked guardians, walk-in service customer and guardian records (D-45) |
 | 105 | D1 Accounts, employees and technicians | 9.0 | active technicians and their qualifications |
 | 106 | 9.0 | D13 Check-ins | check-in record |
 | 107 | 9.0 | D12 Service requests and fulfillment history | assigned technician as performer of record, assignment actor and time (D-33) |
-| 108 | 9.0 | Receptionist | check-in list, available qualified technicians |
+| 108 | 9.0 | Receptionist | check-in list, consultation check-in window (D-43), available qualified technicians |
 | 109 | D12 Service requests and fulfillment history | 3.0 | service bookings past their payment deadline (D-37) |
+| 110 | D8 Clinical records | 1.0 | own self-reported health entries (D-46) |
+| 111 | D13 Check-ins | 4.0 | consultation check-in, or none by start + 15 min (D-43) |
 
 ### Level 1 DFD: decomposition of process 3.0 (`dfd-level-1-p3-scheduling-es`)
 
-Parent: level 0 process 3.0, "Schedule appointments and services, verify online prepayment". It keeps every external input and output of 3.0 (second balancing table below) and introduces no external entity absent from the parent's flows. The refund itself (request to the payment service, result, and patient status) belongs to 4.0 and is not repeated here; 3.6 only records the entitlement to refund an unapplied payment. Consultations occupy four 30-minute slots inside the morning or afternoon shift and services two slots in any shift (D-32); service bookings follow the 24-hour to three-month window, the `created_at` + 8 hours deadline, and the frozen service policy (D-37).
+Parent: level 0 process 3.0, "Schedule appointments and services, verify online prepayment". It keeps every external input and output of 3.0 (second balancing table below) and introduces no external entity absent from the parent's flows. The refund itself (request to the payment service, result, and patient status) belongs to 4.0 and is not repeated here; 3.6 only records the entitlement to refund an unapplied payment. Consultations occupy four 30-minute slots inside the morning or afternoon shift and services two slots in any shift (D-32); service bookings follow the 24-hour to three-month window, the `created_at` + 8 hours deadline, and the frozen service policy (D-37). Process 3.8 books, at reception's request, the free follow-up appointment of an incomplete consultation (D-42) and the free replacement appointment after a consultation no-show (D-43): it is linked to the original appointment and its case, carries no payment reference, and does not pass through 3.2 or 3.3, so the RN-01 window, RN-03, and the eight-hour payment deadline are not drawn for it; whether they apply, who books a no-show replacement, and its status are open (P-34). Reception's daytime same-day service booking (D-44) for a patient or a walk-in service customer record (D-45) goes through 3.7, and the turned-18 notice appears when a consultation (3.1) or a service (3.7) is booked (D-45).
 
 Processes:
 
@@ -218,6 +220,7 @@ Processes:
 | 3.5 | Expire unpaid appointments and service bookings (time-triggered) |
 | 3.6 | Park late or unmatched events for follow-up |
 | 3.7 | Book services only (no consultation) |
+| 3.8 | Book free follow-up or replacement appointment (D-42, D-43; P-34) |
 
 **External entities:** Patient, Receptionist, Online payment service (simulated, D-38).
 
@@ -225,13 +228,13 @@ Data stores:
 
 | Identifier | Name | Used by |
 | --- | --- | --- |
-| D2 | Patients and guardians | 3.2, 3.7 |
-| D3 | Catalogs | 3.1, 3.2, 3.7 |
-| D4 | Schedules | 3.1, 3.2 |
-| D5 | Appointments | 3.1, 3.2, 3.4, 3.5 |
+| D2 | Patients, guardians and walk-in customers | 3.1, 3.2, 3.7 |
+| D3 | Catalogs | 3.1, 3.2, 3.7, 3.8 |
+| D4 | Schedules | 3.1, 3.2, 3.8 |
+| D5 | Appointments | 3.1, 3.2, 3.4, 3.5, 3.8 |
 | D6 | Payment references and provider events | 3.3, 3.4, 3.6 |
 | D7 | Refund requests | 3.6 |
-| D11 | Audit logs | 3.2, 3.4, 3.5 |
+| D11 | Audit logs | 3.2, 3.4, 3.5, 3.8 |
 | D12 | Service requests and fulfillment history | 3.2, 3.4, 3.5, 3.7 |
 
 Data flows:
@@ -243,10 +246,10 @@ Data flows:
 | 3 | D3 Catalogs | 3.1 | specialties, costs, rooms, online-bookable services, shifts and grid (D-32) |
 | 4 | D4 Schedules | 3.1 | working schedules, unavailability |
 | 5 | D5 Appointments | 3.1 | occupied slots |
-| 6 | 3.1 | Patient | available dates and two-hour slots in the morning and afternoon shifts (D-32) |
+| 6 | 3.1 | Patient | available dates and two-hour slots in the morning and afternoon shifts (D-32), turned-18 notice (D-45) |
 | 7 | 3.1 | Receptionist | general schedule, available slots |
 | 8 | 3.1 | 3.2 | chosen slot and services |
-| 9 | D2 Patients and guardians | 3.2 | patient record |
+| 9 | D2 Patients, guardians and walk-in customers | 3.2 | patient record |
 | 10 | D3 Catalogs | 3.2 | consultation price, consultation cancellation policy, service prices, shifts and grid (D-32) |
 | 11 | D4 Schedules | 3.2 | working schedules, unavailability (revalidation) |
 | 12 | D5 Appointments | 3.2 | doctor's reservations, patient's pending appointments, slot recheck (four slots) |
@@ -273,19 +276,29 @@ Data flows:
 | 33 | 3.5 | D11 Audit logs | status event: expired |
 | 34 | 3.6 | D6 Payment references and provider events | match result, resolver, resolution time, outcome (D-24) |
 | 35 | 3.6 | D7 Refund requests | unapplied verified payment for online refund |
-| 36 | Patient | 3.7 | service-only booking (services, date and time; 24 h to three months ahead, any shift), for self or a linked minor (D-32, D-34) |
-| 37 | Receptionist | 3.7 | service-only booking on behalf |
-| 38 | D3 Catalogs | 3.7 | online-bookable services, scheduling flag, service cancellation policy, shifts and grid (D-32, D-37) |
-| 39 | 3.7 | D12 Service requests and fulfillment history | service booking (payment deadline = created_at + 8 h, frozen service policy) and service requests with one-hour intervals (D-37) |
-| 40 | 3.7 | Patient | service booking folio, rejection reasons, turned-18 notice (D-34) |
+| 36 | Patient | 3.7 | service-only booking (services, date and time; 24 h to three months ahead, any shift; a night service only booked and paid online in advance, D-44), for self or a linked minor (D-32, D-34) |
+| 37 | Receptionist | 3.7 | service-only booking on behalf; daytime same-day service booking for a person at the hospital, without the 24-hour minimum, for a patient or a walk-in service customer record (D-44, D-45) |
+| 38 | D3 Catalogs | 3.7 | online-bookable services, scheduling flag, service cancellation policy, shifts and grid (D-32, D-37, D-44) |
+| 39 | 3.7 | D12 Service requests and fulfillment history | service booking (payment deadline = created_at + 8 h, frozen service policy) and service requests with one-hour intervals (D-37); same-day reception booking paid under the in-hospital service rules (D-26, D-44; online payment open, P-24) |
+| 40 | 3.7 | Patient | service booking folio, rejection reasons, turned-18 notice (D-34, D-45) |
 | 41 | 3.7 | 3.3 | service booking to charge |
-| 42 | D2 Patients and guardians | 3.7 | patient record, guardian links and age (D-34) |
+| 42 | D2 Patients, guardians and walk-in customers | 3.7 | patient record, guardian links and age (D-34), walk-in service customer and guardian records (D-45) |
 | 43 | D12 Service requests and fulfillment history | 3.5 | service bookings past their payment deadline (D-37) |
 | 44 | 3.5 | D12 Service requests and fulfillment history | service booking expired, its services canceled (now > deadline, D-37) |
+| 45 | D2 Patients, guardians and walk-in customers | 3.1 | linked minors and age (D-34, D-45) |
+| 46 | 3.7 | Receptionist | service booking folio, rejection reasons (same-day booking only in the morning and afternoon shifts, D-44) |
+| 47 | Receptionist | 3.8 | free follow-up (incomplete consultation, D-42) or no-show replacement (D-43; who books it, P-34) consultation appointment request linked to the original appointment |
+| 48 | D5 Appointments | 3.8 | original appointment and follow-up case, doctor's reservations (four slots) |
+| 49 | D4 Schedules | 3.8 | working schedules, unavailability |
+| 50 | D3 Catalogs | 3.8 | shifts and grid (D-32) |
+| 51 | 3.8 | D5 Appointments | free appointment: frozen data and shift, two-hour interval, link to the original appointment and case, no payment reference (status P-34) |
+| 52 | 3.8 | D11 Audit logs | status event: free appointment created (status P-34) |
+| 53 | 3.8 | Receptionist | free appointment confirmation, rejection reasons |
+| 54 | 3.8 | Patient | free appointment confirmation (no payment reference) |
 
 ### Level 2 DFD: decomposition of process 3.2 (`dfd-level-2-p3-2-reservation-es`)
 
-Parent: level 1 process 3.2, "Validate rules and reserve slot". The sibling processes 3.1 and 3.3 appear dashed only as the source and destination of the flows that enter and leave 3.2. Validations run in order; each one that fails sends the violated rule to 3.2.6, which returns the rejection reasons to whoever booked. 3.2.2 also checks that the four slots fit within one morning or afternoon shift (D-32). RN-03 depends on the definition of pending (P-04; PRN-08 proposes statuses 1 and 2), and the check of two appointments at the same instant is the proposal PRN-13; overlapping intervals are rejected by the booking procedure under the resource lock (proposed).
+Parent: level 1 process 3.2, "Validate rules and reserve slot". The sibling processes 3.1 and 3.3 appear dashed only as the source and destination of the flows that enter and leave 3.2. Validations run in order; each one that fails sends the violated rule to 3.2.6, which returns the rejection reasons to whoever booked. 3.2.2 also checks that the four slots fit within one morning or afternoon shift (D-32). RN-03 depends on the definition of pending (P-04; PRN-08 proposes statuses 1 and 2), and the check of two appointments at the same instant is the proposal PRN-13; overlapping intervals are rejected by the booking procedure under the resource lock (proposed). Free follow-up and replacement appointments are booked by level 1 process 3.8 and never pass through 3.2; whether the RN-01 window applies to them is open (P-34).
 
 Processes:
 
@@ -306,7 +319,7 @@ Data stores:
 
 | Identifier | Name | Used by |
 | --- | --- | --- |
-| D2 | Patients and guardians | 3.2.3 |
+| D2 | Patients, guardians and walk-in customers | 3.2.3 |
 | D3 | Catalogs | 3.2.2, 3.2.4, 3.2.5 |
 | D4 | Schedules | 3.2.2 |
 | D5 | Appointments | 3.2.2, 3.2.3, 3.2.4 |
@@ -325,7 +338,7 @@ Data flows:
 | 6 | 3.2.5 | 3.3 | reserved appointment with services |
 | 7 | D4 Schedules | 3.2.2 | working schedules, unavailability (revalidation) |
 | 8 | D5 Appointments | 3.2.2 | doctor's reservations (overlap across four slots) |
-| 9 | D2 Patients and guardians | 3.2.3 | patient record |
+| 9 | D2 Patients, guardians and walk-in customers | 3.2.3 | patient record |
 | 10 | D5 Appointments | 3.2.3 | patient's pending appointments |
 | 11 | D3 Catalogs | 3.2.4 | consultation price, consultation cancellation policy |
 | 12 | D5 Appointments | 3.2.4 | slot recheck under lock (all four slots) |
@@ -345,27 +358,28 @@ Data flows:
 
 Gane and Sarson (D-29):
 
-- **Process:** rounded rectangle divided by a horizontal line into an identification compartment on top (process number in bold: `0`, `1.0`–`9.0`, `3.1`–`3.7`, `3.2.1`–`3.2.6`) and a description compartment below (process name). White fill, dark outline.
+- **Process:** rounded rectangle divided by a horizontal line into an identification compartment on top (process number in bold: `0`, `1.0`–`9.0`, `3.1`–`3.8`, `3.2.1`–`3.2.6`) and a description compartment below (process name). White fill, dark outline.
 - **External entity:** rectangle with a light gray fill and the entity name. An entity drawn more than once in the same diagram (to keep flows short) carries the Gane and Sarson duplicate mark, a short diagonal line across its lower-right corner, on every copy.
 - **Data store:** open-ended rectangle, closed on the left and open on the right, with a left identifier compartment (`D1`–`D13`) separated by a vertical line, then the store name. A store drawn more than once carries the duplicate mark, an extra vertical line at the left end, on every copy.
 - **Data flow:** solid directional arrow with its label next to it; the label names the data, never the action. No unlabeled arrow.
 - **Sibling reference (level 2 only):** processes 3.1 and 3.3 drawn as dashed rounded rectangles in gray, marked "proceso hermano del nivel 1", only as source and destination of the flows that cross the boundary of 3.2.
 - Each diagram includes a small legend of the symbols it uses and a one-line subtitle naming the notation and, for levels 1 and 2, the parent process.
-- Monochrome; no decorative color, icons, gradients, or shadows. Decision and open-question marks (D-24 to D-40, P-21, P-25, P-28, P-30, P-32, PRN-13) stay inside the labels exactly as written.
+- Monochrome; no decorative color, icons, gradients, or shadows. Decision and open-question marks (D-24 to D-49, P-09, P-21, P-24, P-25, P-28, P-30, P-32, P-33, P-34, PRN-13) stay inside the labels exactly as written.
 
 ## Format
 
 - Artifact: one Claude Design canvas holding four artboards named exactly `dfd-context-es`, `dfd-level-0-es`, `dfd-level-1-p3-scheduling-es`, and `dfd-level-2-p3-2-reservation-es`.
 - Language: Spanish for every visible text (titles, subtitles, process names, entities, stores, flow labels, legends, notes). Identifiers stay as written (`D1`, `3.2.1`, `RN-01`, `created_at`).
-- Canvas sizes (CSS px at 100 %): context about 2100 × 1200 (letter landscape when printed); level 0 up to about 4600 × 4400 (tabloid landscape when printed); level 1 about 2400 × 4400 (tabloid portrait); level 2 about 2400 × 2200 (letter landscape).
+- Canvas sizes (CSS px at 100 %): context about 2500 × 1250 (letter landscape when printed); level 0 up to about 4600 × 4400 (tabloid landscape when printed); level 1 about 2500 × 3450 (tabloid portrait); level 2 about 3000 × 2300 (letter landscape).
 - Layout: entities on the left, processes in the middle, stores on the right; flows as straight horizontal or vertical segments; at level 0 each process may form its own band with copies of its entities and stores; at levels 1 and 2 the process-to-process flows run vertically between stacked process boxes.
 - Legibility at 100 %: flow labels at least 13 px, entity and process names at least 15 px, titles at least 28 px; no label crosses a line or another label; no arrow crosses a box; nothing clipped at the artboard edge.
 - Exports: none are imported into the repository unless the team accepts an artifact; an accepted export goes to `design/context-dfd/`.
+- Editable sources: draw.io XML files of the four diagrams are kept in `espanol/diagramas/` (`dfd-context-es.xml`, `dfd-level-0-es.xml`, `dfd-level-1-p3-scheduling-es.xml`, `dfd-level-2-p3-2-reservation-es.xml`) as editable support derived from the Spanish tables (project owner request of 2026-10-22); the repository renders no image from them, and where they differ, this brief and `../diagrams/context-dfd.md` prevail.
 
 ## Constraints
 
 - Do not add, remove, rename, merge, split, or reinterpret any process, entity, store, or flow, and do not change any label, number, or identifier. If something looks wrong, list it in a note outside the diagrams and draw it as written.
-- The cashier has no flow to stores D6 or D7 or to processes 3.0 and 4.0 (D-04); reception's account flows reach only 1.0 (D-35); reception has no flow from D8 (D-33); the technician connects only to 8.0 (D-33); the e-mail delivery service connects only to 5.0, and no doctor flow initiates or retries a delivery (D-40).
+- The cashier has no flow to stores D6 or D7 or to processes 3.0 and 4.0 (D-04); reception's account flows reach only 1.0 (D-35); reception has no flow from D8 (D-33); the technician connects only to 8.0 (D-33); the e-mail delivery service connects only to 5.0, and no doctor flow initiates or retries a delivery (D-40); the Walk-in customer entity connects only to 6.0, and a walk-in service customer's record enters through the Receptionist (D-45); reception receives no result, clinical content, or refund, and the administrator's refund review carries administrative case data only, while the in-person conversation with the doctor is not a flow and is not drawn (D-42); free follow-up and replacement appointments never reach 3.3 or the online payment service (D-42, D-43).
 - Fictional system; nothing is presented as implemented.
 
 ## Instructions for Claude Design
@@ -393,3 +407,5 @@ Input: only the Spanish brief `espanol/docs/briefs/context-dfd.md` (this file's 
 2026-10-19, verification without changes (live 1792388176-8288): no decision recorded since the last update changes this diagram's content, so no artboard was edited. Checked: the live files equal the published sources; the canonical flow tables of `../diagrams/context-dfd.md` equal this brief's (168 rows); every flow label appears once with one arrow on each board (18, 87, 41, 22); no cashier flow touches consultation payments or refunds; reception's cashier-account flows reach only 1.0 and D1; the e-mail delivery service and the D-30 doctor flows are present. Legibility, checked geometrically from the board sources because the browser extension was not connected: no text overlaps another label or box, no label line is likely to overflow its box, and the smallest font is 13 px. Known limitation: the boards are 2128 × 1380 px (context) up to 3728 × 3360 px (level 0); placed on a single portrait page, their text would shrink to roughly 2–4 pt, so the report needs a landscape or multi-page layout or exported detail crops. Not visually inspected. Status: updated, pending the project owner's visual review; not accepted; no export imported.
 
 2026-10-21, out of date (not re-commissioned): the text tables above were updated for D-32–D-41 (context 18 flows relabeled; level 0 now 109 flows with process 9.0 and store D13; level 1 now 44 flows; level 2 now 23 flows; the doctor's delivery-retry flow removed). The artifact https://claude.ai/artifact/AmpFXj7CsyhaYv2js4MpUA (version 1792388176-8288) predates D-32–D-41 and no longer matches this brief. Re-commissioning from the updated Spanish brief is pending and was not done in this update; no artifact was created or edited. Status: out of date; not accepted; no export imported.
+
+2026-10-22, updated in place (version 16, version id 1792693057-966f): before this update the live canvas was version 1792691716-ee2a (the coordinator had read 1792651053-b60b earlier the same day; neither is recorded above, the last recorded being 1792388176-8288), and its boards still showed content older than D-32–D-41 (processes 1.0–8.0, stores D1–D12, shortened labels). The four DFD artboards of https://claude.ai/artifact/AmpFXj7CsyhaYv2js4MpUA were rebuilt in place from the tables of the Spanish brief by a layout script kept outside the repository (Claude laid them out through the Design artifact type; no separate designer), and the index board and the board frames in the canvas index were updated; no new canvas was created and no image was rendered in the repository. Boards: `dfd-context-es` 2528 × 1228 px (process 0, 9 entities, 18 flows, no stores); `dfd-level-0-es` 4608 × 3096 px (processes 1.0–9.0 as bands in two columns, stores D1–D13, 9 entities, 111 flows, every repeated entity and store marked as a copy); `dfd-level-1-p3-scheduling-es` 2528 × 3430 px (3.1–3.8, 8 stores, 3 entities, 54 flows); `dfd-level-2-p3-2-reservation-es` 2988 × 2274 px (3.2.1–3.2.6 with the dashed siblings 3.1 and 3.3, 6 stores, 2 entities, 23 flows); index board 1400 × 1040 px with the new counts and notes. Every flow is one straight arrow with its exact label; flow labels are 13 px, entity, store, and process names 15–16 px, and titles 30 px. Checked by script on the live files after publishing: the live files equal the files sent; each board has exactly one arrow and one label per flow row of this brief (18, 111, 54, 23), each label equal to the brief's text; each arrow starts on an edge of its source element and stops 1 px short of its target as the table states; every process, entity, and store of the tables is present and nothing else; repeated entities and stores carry the copy mark on every copy and single ones do not; balancing taken from the drawn endpoints holds (18 entity-direction pairs between the context and level 0, 17 boundary pairs at 3.0, 11 at 3.2); no element box overlaps another, no arrow crosses a box, a label, or another arrow, everything stays 64 px inside its board, and no text exceeds its box by a conservative character-width estimate. These checks are geometric, from the sources, not a rendering. Visual inspection was not possible: the Claude in Chrome extension was not connected after three attempts, so the boards have not been looked at in a browser. Editable draw.io XML sources are kept separately in `espanol/diagramas/` (produced by another agent and not checked here); this brief and `../diagrams/context-dfd.md` prevail. The live version later moved to 1792694678-bd9e with identical `project/` board files (only the Design type's runtime files changed), so 1792693057-966f remains the content version. Status: updated in place; team visual and semantic review pending; not accepted; no export imported; not yet included in any submitted PDF.

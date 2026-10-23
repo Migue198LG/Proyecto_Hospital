@@ -1,12 +1,12 @@
 # Hospital management system — revised project plan
 
-Status: proposed revision for review, 2026-10-16, updated after the user authorized the review corrections recorded as D-24 in `docs/00-context.md`. D-04 preserves online consultation payments and cashier-only medication/additional-service collection. D-10–D-23 remain proposals except for the explicit D-24 corrections; D-25–D-31 are separate confirmed decisions recorded later in `docs/00-context.md`. Use `plans/2026-10-16-m1-execution.md` for the current M1 execution order. **Note of 2026-10-21:** the project owner's decisions D-32–D-41 in `docs/00-context.md` override the conflicting parts of proposals D-13, D-17, D-18, D-19, and D-20 below; each affected section carries a note, and the proposals are otherwise unchanged.
+Status: proposed revision for review, 2026-10-16, updated after the user authorized the review corrections recorded as D-24 in `docs/00-context.md`. D-04 preserves online consultation payments and cashier-only medication/additional-service collection. D-10–D-23 remain proposals except for the explicit D-24 corrections; D-25–D-31 are separate confirmed decisions recorded later in `docs/00-context.md`. Use `plans/2026-10-16-m1-execution.md` for the current M1 execution order. **Note of 2026-10-21:** the project owner's decisions D-32–D-41 in `docs/00-context.md` override the conflicting parts of proposals D-13, D-17, D-18, D-19, and D-20 below; each affected section carries a note, and the proposals are otherwise unchanged. **Note of 2026-10-22:** the project owner's decisions D-42–D-49 in `docs/00-context.md` supersede further parts of this plan, including the no-show timing proposed in D-16 (D-43) and the receptionist account operations in D-17 (D-47); those sections carry a note, and where any other statement below conflicts with D-42–D-49, the decisions prevail.
 
 ## Basis and priorities
 
 Preserve D-01–D-09 and all existing RF/RNF/RN/UI/SPEC/CA identifiers. The original PDFs remain the academic authority; [source extraction](../docs/06-source-requirements.md) is the working reference, and [context](../docs/00-context.md) records later team decisions. Record any departure from a source requirement and the instructor validation needed. A plan review is not evidence that the system works.
 
-The first submission is planned for **2026-10-20**, as supplied by the user. Prioritize the rubric: problem statement, business rules, RF/RNF, the context diagram plus DFD levels 0, 1, and 2 under D-29, ER diagram, and Excel data dictionary. SQL Server, consultations, prescriptions, inventory, services, sales, and audits remain project scope even where the second rubric specifically demonstrates appointment insertion. They are not optional stretch work.
+The first submission was planned for 2026-10-20, as supplied by the user; on 2026-10-22 the project owner moved it to **2026-10-26**. Prioritize the rubric: problem statement, business rules, RF/RNF, the context diagram plus DFD levels 0, 1, and 2 under D-29, ER diagram, and Excel data dictionary. SQL Server, consultations, prescriptions, inventory, services, sales, and audits remain project scope even where the second rubric specifically demonstrates appointment insertion. They are not optional stretch work.
 
 Existing working-tree edits must be preserved. Agent files and skills are currently ignored by Git; `.agents/skills` resolves to `../.claude/skills`. Keep that arrangement. Shared engineering procedures needed by teammates must also appear in tracked documentation and scripts.
 
@@ -64,6 +64,8 @@ No patient prescription portal in v1 is a scope proposal, not a consequence of D
 
 ### D-16 — Cancellation, outcomes, and refunds
 
+*Superseded in part (2026-10-22):* D-43 sets the consultation no-show: reception records No-show (status 7) once 15 minutes have passed after the scheduled start without a recorded check-in and with no consultation started (`now > start + 15 min`; RN-63), as a recorded reception action that is never inferred automatically and gives no refund. The proposal below to record no-show only at or after the scheduled end no longer applies to consultations; whether a window and a no-show apply to scheduled services stays open (P-33).
+
 Retain proposed patient refund bands: at least 48 hours → 100%; at least 24 and less than 48 → 50%; less than 24 but before start → 0%. Patient cancellation is before start. Under D-24, reception may exceptionally cancel a still-paid appointment after start as doctor cancellation if no care was provided and no consultation began, with reason/evidence and 100% online refund. Recheck state and conditions at approval; do not change terminal outcomes. Interrupted care and wrongly recorded terminal outcomes remain P-06; validate the exception with the instructor.
 
 Allowed transitions remain: 1→2 verified online payment system; 1→3 expiration system; 1/2→4 patient or reception online; 1/2→5 reception online by approval or direct cancellation; 2→6 assigned doctor; 2→7 reception. Resolve expiration/payment races under P-05 before applying a transition. A rejected cancellation request leaves the appointment unchanged. Reception’s direct doctor cancellation records reason and acting user. The cashier has no consultation transition permissions.
@@ -75,6 +77,8 @@ Cancellation calculates entitlement from the actual confirmed payment; doctor ca
 ### D-17 — Permissions and accounts
 
 *Superseded in part (2026-10-21):* D-35 sets the account operations: reception registers patients, doctors, receptionists, technicians, and cashiers and deactivates and reactivates patients, doctors, cashiers, and technicians; the administrator creates and deactivates receptionist accounts only and reads all hospital data except consultations in progress. The statements below that only the administrator creates cashier accounts and that the administrator has no clinical access no longer apply; administrator-account provisioning and role changes stay open (P-02/P-27).
+
+*Superseded in part (2026-10-22):* D-47 adds the reactivation of receptionist accounts by the administrator and resolves P-27; the statement in the note above that the administrator creates and deactivates receptionist accounts only, and its listing of P-27 as open, no longer apply. Every other account permission of D-35 stands, and administrator-account provisioning and role changes stay open (P-02).
 
 Keep the supplied role allocation with corrected D-04: reception registers doctors/receptionists, reads both audit logs, shares schedule management with admin, and handles authorized online cancellations/doctor approvals. Cashier monetary operations cover only medications and additional services; no consultation payments, cancellations, or refunds. Reception, cashier, and administrator have no clinical content. Reception retains read access to administrative catalog/inventory information shown in S1; catalog editing belongs to administration.
 
@@ -186,7 +190,8 @@ Use one exclusion list for agent-file mirror exclusions in the skill, hook, and 
 | M1a | October 16–17 | Review decisions, model skeleton, problem/RF/RNF/RN drafts, and rubric coverage; unresolved instructor questions logged. |
 | M1b | October 18 | Complete DFD 0/1/2, conceptual/logical ER, dictionary, and generated workbook; reconcile entities, flows, and fields. |
 | M1c | October 19 | Spanish mirrors, visual review, structural checks, reproducible artifact export, and team review; reserve time for corrections. |
-| M1 | October 20 | First submission package with every S2 item and readable final exports; submission owner records delivery evidence. |
+| M1d | October 22–25 | Bring documents, diagrams, editable XML sources (`espanol/diagramas/`), and the existing Claude Design artifacts up to D-32–D-49; team review; Spanish PDF. |
+| M1 | October 26 (moved from October 20 on 2026-10-22) | First submission package with every S2 item and readable final exports; submission owner records delivery evidence. |
 | M2 | By November 1, provisional | Mockups, use cases, sequences, and specs for auth/network, booking, payments/expiration, cancellation/refunds; concrete DB-host readiness check. |
 | M3 | After M2; date follows P-14 | Schema/migrations, fixtures, constraints/procs, four views/functions, backup/restore, integration checks, and complete SQL script. |
 | M4 | Before second submission | Working login, role/network boundaries, appointment insertion with validations, payment/expiration/cancellation; evidence against acceptance criteria. |

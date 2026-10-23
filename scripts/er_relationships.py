@@ -32,18 +32,20 @@ PANELS = [
     ("er-logical-scheduling-payments", ["schedule_block", "doctor_unavailability", "appointment_status", "cancellation_policy",
                                         "appointment", "cancellation_request", "service_booking", "payment_reference",
                                         "payment_reference_item", "payment_provider_event", "online_payment", "refund_request",
-                                        "guardian_access_grant", "consultation_follow_up_case"]),  # D-36 case xd
-    ("er-logical-people-clinical", ["role", "user_account", "employee", "doctor", "patient", "medical_record", "patient_allergy",
+                                        "guardian_access_grant", "consultation_follow_up_case",
+                                        "appointment_replacement"]),  # D-36 case; D-42/D-43 free replacements xd
+    ("er-logical-people-clinical", ["role", "user_account", "employee", "doctor", "patient", "self_reported_health_entry",
+                                    "medical_record", "patient_allergy",
                                     "patient_condition", "consultation", "consultation_addendum", "consultation_prescription_entry",
                                     "prescription", "prescription_item", "prescription_email_delivery",
                                     "prescription_email_attempt", "technician", "technician_qualification", "guardian",
-                                    "patient_guardian"]),  # D-33/D-34/D-40 additions xd
+                                    "patient_guardian"]),  # D-33/D-34/D-40 additions; D-46 self-reported entries xd
     ("er-logical-catalogs-audit", ["hospital_shift", "specialty", "consultation_room", "service", "specialty_service",
                                    "medication", "appointment_status_log", "consultation_history_log",
                                    "account_event_log"]),  # hospital_shift per D-32 xd
     ("er-logical-service-fulfillment", ["service_order", "service_request", "service_request_log",
-                                        "service_payment_incident", "check_in",
-                                        "service_result"]),  # D-26 fulfillment chain; D-33 check-in and results xd
+                                        "service_payment_incident", "check_in", "service_result",
+                                        "walk_in_customer"]),  # D-26 fulfillment chain; D-33 check-in and results; D-45 walk-in records xd
     ("er-logical-orders-sales", ["payment_order", "payment_order_item", "sale", "sale_line", "stock_movement",
                                  "sale_incident", "sale_void_request"]),  # D-25 order and sales; D-38 voids xd
 ]

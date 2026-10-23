@@ -15,7 +15,7 @@ Alcance de pagos (D-04, aclarada el 2026-10-16): las consultas se pagan por anti
 3. [Requerimientos funcionales y no funcionales](docs/02-requirements.md).
 4. [Reglas de negocio](docs/03-business-rules.md).
 5. [Mapa de vistas y acuerdos de diseño](docs/04-view-design.md); su encargo de diseño es el [brief del mapa de navegación por rol](docs/briefs/role-navigation-map.md), uno de los briefs de `docs/briefs/`.
-6. [Modelo de datos y diccionario de datos](docs/07-data-model.md), [diagrama de contexto y diagramas de flujo de datos](docs/diagrams/context-dfd.md) y [hoja de ruta, cobertura de la rúbrica y preguntas para la profesora](docs/09-roadmap.md). Los libros del diccionario generados viven en `exports/`; los diagramas son artefactos de Claude Design listados en sus briefs.
+6. [Modelo de datos y diccionario de datos](docs/07-data-model.md), [diagrama de contexto y diagramas de flujo de datos](docs/diagrams/context-dfd.md) y [hoja de ruta, cobertura de la rúbrica y preguntas para la profesora](docs/09-roadmap.md). Los libros del diccionario generados viven en `exports/`; los diagramas son artefactos de Claude Design listados en sus briefs, y sus fuentes XML editables de draw.io (solicitud del propietario del 2026-10-22) viven en `espanol/diagramas/`.
 7. [Guía práctica para desarrollar con especificaciones](docs/05-spec-driven-development.md) y [primer ejemplo de funcionalidad](specs/001-schedule-appointment.md).
 8. [Estructura del repositorio](docs/10-repository-structure.md): qué pertenece a cada carpeta y cómo se nombran los archivos.
 9. Notas de investigación del 2026-10-21, que informan decisiones sin tomarlas: [opciones de acceso desde la red del hospital](docs/11-hospital-network-access.md) (D-41, P-10) y [medicamentos que requieren receta en México](docs/12-prescription-medicines-mexico.md) (D-38, P-08). La [propuesta de arquitectura de la aplicación](docs/13-architecture-proposal.md) (P-10) espera la decisión del dueño.
@@ -33,7 +33,7 @@ Trabajar por funcionalidades pequeñas. Para cada una: **necesidad → especific
 | Contexto y alcance | Acuerdos, responsables y dudas registradas | Base creada; falta revisar |
 | Documentación básica | Problemática, RF, RNF y reglas de negocio | Borradores creados |
 | Exploración de interfaz | Mapa general de cinco roles y bocetos | Brief preparado; bocetos pendientes |
-| Primera entrega académica | Diagrama de contexto y diagramas de flujo de datos de niveles 0, 1 y 2 (D-29), entidad-relación y diccionario de datos, además de la documentación básica | En curso (2026-10-17): borradores escritos, libros generados en `exports/`, artefactos DFD y ER en español creados en Claude Design como candidatos a revisión (enlaces en los briefs en español), propuestas etiquetadas; PDF en español y paquete de entrega pendientes |
+| Primera entrega académica | Diagrama de contexto y diagramas de flujo de datos de niveles 0, 1 y 2 (D-29), entidad-relación y diccionario de datos, además de la documentación básica | En curso (2026-10-22): entrega el 2026-10-26 (cambiada desde el 2026-10-20); borradores actualizados hasta D-49, libros generados en `exports/`, artefactos DFD y ER en español en Claude Design como candidatos a revisión (enlaces y estado de actualización en los briefs en español), fuentes XML editables en `espanol/diagramas/`, propuestas etiquetadas; revisión del equipo, PDF en español y paquete de entrega pendientes |
 | Diseño funcional y de datos | Casos de uso, secuencias y modelo relacional normalizado | Pendiente |
 | Diseño técnico | Arquitectura, autenticación, acceso desde la red del hospital (nota de investigación en `docs/11-hospital-network-access.md`), contratos y scripts SQL | Pendiente; stack sin elegir |
 | Implementación por flujo | Primero login y agendamiento con validaciones | Pendiente |
@@ -68,11 +68,11 @@ Formas de entregar un brief a Claude Design, comprobadas el 2026-10-17:
 - Desde la aplicación de Claude: abrir Claude Design, adjuntar los archivos que enumera el brief y pegar su prompt.
 - No existe un comando de terminal que envíe un brief: la CLI `claude` no tiene subcomando de diseño y la skill `/design-sync` solo sincroniza una biblioteca de componentes con un proyecto de sistema de diseño.
 
-Después, registrar el resultado en el brief, incorporar al proyecto las decisiones y pendientes, y vincular los nombres de pantallas con sus identificadores `UI-*` antes de encargar su implementación. Todavía no se ha producido ningún diseño.
+Después, registrar el resultado en el brief, incorporar al proyecto las decisiones y pendientes, y vincular los nombres de pantallas con sus identificadores `UI-*` antes de encargar su implementación. Aparte de los artefactos de los diagramas DFD y ER registrados en sus briefs, todavía no se ha producido ningún diseño.
 
-## 20 de octubre
+## 26 de octubre
 
-Entregables de la primera evaluación (cobertura, evidencia y pendientes en [docs/09-roadmap.md](docs/09-roadmap.md)):
+Entrega de la primera evaluación, planeada para el 2026-10-26 (cambiada desde la fecha anterior del 2026-10-20). Entregables (cobertura, evidencia y pendientes en [docs/09-roadmap.md](docs/09-roadmap.md)):
 
 - [Problemática](docs/01-problem-statement.md)
 - [Requerimientos funcionales y no funcionales](docs/02-requirements.md)

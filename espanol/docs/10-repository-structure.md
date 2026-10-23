@@ -1,6 +1,6 @@
 # Estructura del repositorio
 
-Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué pertenece a ella y las reglas de nombres, para que un archivo nuevo quede en el lugar correcto. Los archivos locales de los agentes se listan porque las instrucciones los mencionan, aunque Git los ignora.
+Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML editables de los diagramas y fecha de M1 del 2026-10-26). Este documento describe cada carpeta, qué pertenece a ella y las reglas de nombres, para que un archivo nuevo quede en el lugar correcto. Los archivos locales de los agentes se listan porque las instrucciones los mencionan, aunque Git los ignora.
 
 ## Árbol
 
@@ -17,10 +17,11 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 ├── scripts/                       Herramientas versionadas (Python 3, Bash) y su configuración
 ├── exports/                       Archivos generados por scripts/; nunca se editan a mano
 │   ├── en/, es/                   data-dictionary.xlsx, MANIFEST.txt (sin imágenes de diagramas)
-│   └── m1-2026-10-20/             Paquete de entrega, creado el día de la entrega (planeado)
+│   └── m1-2026-10-26/             Paquete de entrega, creado el día de la entrega (planeado; la fecha cambió desde el 2026-10-20)
 ├── design/                        Exportaciones traídas de Claude Design, una carpeta por slug de brief (planeado)
 ├── teammates/                     Trabajo del equipo: submissions/ (originales, ignorados por Git) y reviews/ (informes versionados)
 ├── espanol/                       Espejo en español de todo Markdown fuera de la lista de exclusión, mismas rutas
+│   └── diagramas/                 Fuentes XML editables de draw.io de los DFD y los diagramas ER (solicitud del propietario, 2026-10-22); sin contraparte en inglés
 ├── .claude/, .agents/             Configuración local de agentes: skills y hooks; ignorada por Git
 └── AGENTS.md, CLAUDE.md, SKILLS.md  Instrucciones locales de agentes; ignoradas por Git
 ```
@@ -32,17 +33,18 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 | `README.md` | Orientación, orden de lectura, tabla de situación, enlaces de entrega | Reglas, requisitos o decisiones (viven en `docs/`) |
 | `contexto/` | Los tres PDFs originales | Cualquier otra cosa; los PDFs nunca se editan |
 | `docs/NN-*.md` | Documentos de nivel de proyecto: contexto y decisiones (00), problemática (01), requerimientos (02), reglas de negocio (03), mapa de vistas (04), método de trabajo (05), extracción de fuentes (06), modelo y diccionario de datos (07), arquitectura (08, pendiente del stack), hoja de ruta y cobertura de la rúbrica (09), esta estructura (10) y notas de investigación fechadas que informan decisiones sin tomarlas: acceso desde la red del hospital (11), medicamentos que requieren receta (12) y la propuesta de arquitectura de la aplicación (13) | Comportamiento de funcionalidades (`specs/`), planeación con fecha (`plans/`), archivos generados |
-| `docs/briefs/` | Un brief en Markdown por activo visual: propósito, contenido, estilo, formato, restricciones, instrucciones para Claude Design, lista de aceptación y el resultado realmente obtenido | Imágenes o fuentes de diagramas; el brief apunta al artefacto de Claude Design y a las tablas textuales |
+| `docs/briefs/` | Un brief en Markdown por activo visual: propósito, contenido, estilo, formato, restricciones, instrucciones para Claude Design, lista de aceptación y el resultado realmente obtenido | Imágenes o fuentes de diagramas (las fuentes XML editables van en `espanol/diagramas/`); el brief apunta al artefacto de Claude Design y a las tablas textuales |
 | `docs/diagrams/` | Definiciones textuales de diagramas (tablas de procesos, entidades, almacenes y flujos) que usan los briefs | Fuentes de diagramas en DOT o Mermaid e imágenes generadas; las tablas de relaciones ER viven en `docs/07-data-model.md` |
 | `specs/` | Especificaciones `SPEC-NNN` creadas con `scripts/new_spec.sh`, más `template.md` | Reglas o decisiones globales; una spec las cita |
 | `plans/` | Planes nombrados `YYYY-MM-DD-<slug>.md` | Definiciones de identificadores; un identificador definido solo aquí es una propuesta |
 | `scripts/` | Scripts, su configuración (`mirror-exclusions.txt`) y configuración local opcional de herramientas; ningún script de renderizado de diagramas | Salida generada; documentación más allá de un comentario de uso |
 | `exports/<lang>/` | Libros del diccionario y manifiestos regenerados por los scripts; sin imágenes de diagramas | Ediciones a mano; cualquier cambio empieza en el documento fuente |
-| `exports/m1-2026-10-20/` | Los archivos realmente entregados, con sus checksums y el commit del que provienen | Borradores |
+| `exports/m1-2026-10-26/` | Los archivos realmente entregados, con sus checksums y el commit del que provienen | Borradores |
 | `design/<slug>/` | Exportaciones traídas de Claude Design para el brief `<slug>`; las notas van en la sección Resultado del brief | Documentos Markdown (necesitarían espejo) |
 | `teammates/submissions/` | Originales exactamente como los entregó un integrante del equipo, una carpeta por entrega con su `request.md`; ignorados por Git hasta que el autor acepte compartirlos | Ediciones de cualquiera que no sea el autor; documentos del proyecto |
 | `teammates/reviews/` | Un informe de revisión por entrega, a partir de `template.md`, con espejo en `espanol/teammates/reviews/` | Cambios a la entrega; decisiones (van a los documentos propietarios) |
-| `espanol/` | Espejos escritos solo mediante `spanish-sync`; rutas relativas y nombres de archivo idénticos | Contenido sin fuente en inglés |
+| `espanol/` | Espejos escritos solo mediante `spanish-sync`; rutas relativas y nombres de archivo idénticos | Contenido sin fuente en inglés, salvo `espanol/diagramas/` |
+| `espanol/diagramas/` | Fuentes XML editables y sin comprimir de draw.io (diagrams.net) de los diagramas de M1, un archivo por nombre de artefacto (`dfd-context-es.xml`, `dfd-level-0-es.xml`, `dfd-level-1-p3-scheduling-es.xml`, `dfd-level-2-p3-2-reservation-es.xml`, `er-logical-model-es.xml`, `er-conceptual-chen-es.xml`), conservadas por solicitud del propietario del proyecto del 2026-10-22 como apoyo para editar y para los artefactos de Claude Design; su contenido proviene de las tablas de texto y de los briefs en español, que prevalecen | Imágenes o exportaciones renderizadas, imágenes incrustadas, contenido comprimido, Markdown o contenido que no esté en las tablas de texto y los briefs |
 | `.claude/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`, `SKILLS.md` | Instrucciones, skills y hooks de agentes; `.agents/skills` enlaza a `.claude/skills/` | Cualquier cosa que el equipo necesite: eso va en documentos versionados o en `scripts/` |
 
 ## Reglas de nombres
@@ -51,7 +53,7 @@ Estado: referencia v0.1, 2026-10-17. Este documento describe cada carpeta, qué 
 - Especificaciones: `specs/NNN-<slug>.md`, asignadas por `scripts/new_spec.sh`; el primer encabezado empieza con `SPEC-NNN`.
 - Planes: `plans/YYYY-MM-DD-<slug>.md`.
 - Briefs: `docs/briefs/<slug-del-activo>.md`, en minúsculas y con guiones. El slug nombra el artefacto de Claude Design (con el sufijo `-es` para los diagramas de M1) y la futura carpeta `design/<slug>/`.
-- Diagramas: nunca se renderizan en el repositorio. Se encargan a Claude Design a partir de `docs/briefs/<slug>.md` (para M1, solo desde el brief en español) y los nombres de sus artefactos llevan el sufijo `-es`; una exportación entra al repositorio en `design/<slug>/` solo cuando se importa y se registra como aceptada en el brief.
+- Diagramas: nunca se renderizan en el repositorio. Se encargan a Claude Design a partir de `docs/briefs/<slug>.md` (para M1, solo desde el brief en español) y los nombres de sus artefactos llevan el sufijo `-es`; una exportación entra al repositorio en `design/<slug>/` solo cuando se importa y se registra como aceptada en el brief. Las fuentes XML editables solicitadas por el propietario el 2026-10-22 llevan el nombre del artefacto (`espanol/diagramas/<nombre-del-artefacto>.xml`); son una excepción de esta tarea solo para archivos fuente editables, y el repositorio nunca renderiza ni exporta imágenes a partir de ellas.
 - Entregas del equipo: `teammates/submissions/AAAA-MM-DD-<autor>-<tema>/`; la revisión toma el mismo nombre base en `teammates/reviews/`, con `-r2` para una segunda ronda (detalles en `teammates/README.md`).
 - Los nombres de archivo están en inglés en todas partes, incluso dentro de `espanol/`; el texto de la interfaz y el PDF de entrega están en español.
 
