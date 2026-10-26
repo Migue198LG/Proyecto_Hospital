@@ -1,0 +1,357 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false">
+    <diagram id="er-logical-model-es" name="er-logical-model-es">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2880" pageHeight="1530" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="L0-capa-entidades" value="Entidades" parent="0" />
+        <mxCell id="L0-capa-notas" value="Notas" parent="0" />
+        <mxCell id="L0-titulo" value="Diagrama entidad-relación lógico: índice" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L0-capa-notas" connectable="0">
+          <mxGeometry x="40" y="20" width="2400" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-subtitulo" value="Mapa de paneles (qué entidades muestra cada panel), simbología y correspondencia de atributos compuestos y multivaluados." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L0-capa-notas" connectable="0">
+          <mxGeometry x="40" y="70" width="2400" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-simbologia" value="Simbología" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L0-capa-notas" connectable="0">
+          <mxGeometry x="40" y="120" width="520" height="256" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-a0" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="20" y="49" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-b0" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="120" y="49" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=none;endArrow=ERmandOne;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="L0-simbologia" source="L0-sim-a0" target="L0-sim-b0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-t0" value="exactamente uno (||)" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="140" y="40" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-a1" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="20" y="79" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-b1" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="120" y="79" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=none;endArrow=ERzeroToOne;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="L0-simbologia" source="L0-sim-a1" target="L0-sim-b1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-t1" value="cero o uno (|o)" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="140" y="70" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-a2" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="20" y="109" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-b2" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="120" y="109" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=none;endArrow=ERzeroToOne;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="L0-simbologia" source="L0-sim-a2" target="L0-sim-b2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-t2" value="cero o uno (o|)" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="140" y="100" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-a3" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="20" y="139" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-b3" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="120" y="139" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=none;endArrow=ERzeroToMany;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="L0-simbologia" source="L0-sim-a3" target="L0-sim-b3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-t3" value="cero o más (o{)" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="140" y="130" width="360" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-claves" value="PK: llave primaria · FK: llave foránea · UK: restricción de unicidad" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="20" y="160" width="480" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-ctx" value="Tabla de contexto" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="20" y="192" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-ctx-id" value="identificador" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L0-sim-ctx" connectable="0">
+          <mxGeometry x="0" y="26" width="190" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-sim-ctx-t" value="repetida junto a cada tabla propia que la referencia; solo nombre" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-simbologia" connectable="0">
+          <mxGeometry x="220" y="194" width="280" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-1" value="Panel 1: agenda y pagos en línea (er-logical-scheduling-payments-es)" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L0-capa-entidades" connectable="0">
+          <mxGeometry x="620" y="120" width="420" height="590" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-1-lista" value="Tablas propias:&#10;Bloque de horario (schedule_block)&#10;Ausencia del doctor (doctor_unavailability)&#10;Estado de cita (appointment_status)&#10;Política de cancelación (cancellation_policy)&#10;Cita (appointment)&#10;Solicitud de cancelación (cancellation_request)&#10;Reserva de servicios (service_booking)&#10;Línea de captura (payment_reference)&#10;Concepto de línea de captura (payment_reference_item)&#10;Evento del proveedor de pago (payment_provider_event)&#10;Pago en línea (online_payment)&#10;Solicitud de reembolso (refund_request)&#10;Acceso temporal del tutor (guardian_access_grant)&#10;Caso de seguimiento de consulta (consultation_follow_up_case)&#10;Cita de reposición o seguimiento (appointment_replacement)&#10;&#10;Tablas de contexto:&#10;Doctor (doctor)&#10;Consultorio (consultation_room)&#10;Cuenta de usuario (user_account)&#10;Paciente (patient)&#10;Especialidad (specialty)&#10;Turno hospitalario (hospital_shift)&#10;Consulta (consultation)&#10;Solicitud de servicio (service_request)&#10;Tutor (guardian)&#10;Cliente sin cuenta (walk_in_customer)&#10;&#10;Relaciones: 48" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-panel-1" connectable="0">
+          <mxGeometry x="6" y="34" width="408" height="550" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-2" value="Panel 2: personas y registros clínicos (er-logical-people-clinical-es)" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L0-capa-entidades" connectable="0">
+          <mxGeometry x="1070" y="120" width="420" height="570" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-2-lista" value="Tablas propias:&#10;Rol (role)&#10;Cuenta de usuario (user_account)&#10;Empleado (employee)&#10;Doctor (doctor)&#10;Paciente (patient)&#10;Medida reportada por el paciente (self_reported_health_entry)&#10;Expediente clínico (medical_record)&#10;Alergia del paciente (patient_allergy)&#10;Padecimiento previo (patient_condition)&#10;Consulta (consultation)&#10;Adenda de consulta (consultation_addendum)&#10;Entrada de receta en consulta (consultation_prescription_entry)&#10;Receta (prescription)&#10;Partida de receta (prescription_item)&#10;Entrega de receta por correo (prescription_email_delivery)&#10;Intento de envío de receta (prescription_email_attempt)&#10;Técnico (technician)&#10;Habilitación de técnico (technician_qualification)&#10;Tutor (guardian)&#10;Vínculo de tutela (patient_guardian)&#10;&#10;Tablas de contexto:&#10;Especialidad (specialty)&#10;Servicio (service)&#10;Cita (appointment)&#10;Medicamento (medication)&#10;&#10;Relaciones: 43" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-panel-2" connectable="0">
+          <mxGeometry x="6" y="34" width="408" height="530" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-3" value="Panel 3: catálogos y bitácoras (er-logical-catalogs-audit-es)" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L0-capa-entidades" connectable="0">
+          <mxGeometry x="1520" y="120" width="420" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-3-lista" value="Tablas propias:&#10;Turno hospitalario (hospital_shift)&#10;Especialidad (specialty)&#10;Consultorio (consultation_room)&#10;Servicio (service)&#10;Servicio por especialidad (specialty_service)&#10;Medicamento (medication)&#10;Bitácora de estados de cita (appointment_status_log)&#10;Bitácora de historial de consultas (consultation_history_log)&#10;Bitácora de eventos de cuenta (account_event_log)&#10;&#10;Tablas de contexto:&#10;Cita (appointment)&#10;Estado de cita (appointment_status)&#10;Política de cancelación (cancellation_policy)&#10;Cuenta de usuario (user_account)&#10;Paciente (patient)&#10;Doctor (doctor)&#10;Empleado (employee)&#10;&#10;Relaciones: 18" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-panel-3" connectable="0">
+          <mxGeometry x="6" y="34" width="408" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-4" value="Panel 4: solicitudes de servicios y realización (er-logical-service-fulfillment-es)" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L0-capa-entidades" connectable="0">
+          <mxGeometry x="1970" y="120" width="420" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-4-lista" value="Tablas propias:&#10;Orden de servicio (service_order)&#10;Solicitud de servicio (service_request)&#10;Historial de solicitud de servicio (service_request_log)&#10;Incidencia de pago de servicio (service_payment_incident)&#10;Registro de llegada (check_in)&#10;Resultado de servicio (service_result)&#10;Cliente sin cuenta (walk_in_customer)&#10;&#10;Tablas de contexto:&#10;Tutor (guardian)&#10;Cuenta de usuario (user_account)&#10;Consulta (consultation)&#10;Servicio (service)&#10;Cita (appointment)&#10;Reserva de servicios (service_booking)&#10;Paciente (patient)&#10;Turno hospitalario (hospital_shift)&#10;Consultorio (consultation_room)&#10;Doctor (doctor)&#10;Técnico (technician)&#10;Orden de pago (payment_order)&#10;Venta (sale)&#10;&#10;Relaciones: 31" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-panel-4" connectable="0">
+          <mxGeometry x="6" y="34" width="408" height="460" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-5" value="Panel 5: órdenes de pago y ventas (er-logical-orders-sales-es)" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L0-capa-entidades" connectable="0">
+          <mxGeometry x="2420" y="120" width="420" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-panel-5-lista" value="Tablas propias:&#10;Orden de pago (payment_order)&#10;Partida de orden de pago (payment_order_item)&#10;Venta (sale)&#10;Línea de venta (sale_line)&#10;Movimiento de inventario (stock_movement)&#10;Incidencia de venta (sale_incident)&#10;Solicitud de anulación de venta (sale_void_request)&#10;&#10;Tablas de contexto:&#10;Consulta (consultation)&#10;Paciente (patient)&#10;Servicio (service)&#10;Medicamento (medication)&#10;Solicitud de servicio (service_request)&#10;Partida de receta (prescription_item)&#10;Cuenta de usuario (user_account)&#10;Cliente sin cuenta (walk_in_customer)&#10;Receta (prescription)&#10;&#10;Relaciones: 26" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-panel-5" connectable="0">
+          <mxGeometry x="6" y="34" width="408" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-titulo" value="Correspondencia de atributos compuestos y multivaluados" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L0-capa-notas" connectable="0">
+          <mxGeometry x="40" y="770" width="1600" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp" value="" style="shape=table;startSize=0;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=0;strokeColor=#808080;fillColor=#FFFFFF;html=1;whiteSpace=wrap;" vertex="1" parent="L0-capa-notas" connectable="0">
+          <mxGeometry x="40" y="810" width="1580" height="680" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f0" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="0" width="1580" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f0-c0" value="Atributo conceptual" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;fontStyle=1;fillColor=#EDEDED;" vertex="1" parent="L0-corresp-f0" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f0-c1" value="Entidad" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;fontStyle=1;fillColor=#EDEDED;" vertex="1" parent="L0-corresp-f0" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f0-c2" value="Representación en el modelo lógico" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;fontStyle=1;fillColor=#EDEDED;" vertex="1" parent="L0-corresp-f0" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f0-c3" value="Motivo" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;fontStyle=1;fillColor=#EDEDED;" vertex="1" parent="L0-corresp-f0" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f1" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="30" width="1580" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f1-c0" value="Nombre completo (compuesto: nombres, apellido paterno, apellido materno)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f1" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f1-c1" value="Paciente, empleado, tutor, cliente sin cuenta" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f1" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f1-c2" value="Columnas `first_name`, `last_name_paternal`, `last_name_maternal`" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f1" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f1-c3" value="Valores atómicos (1FN); nomenclatura mexicana" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f1" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f2" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="80" width="1580" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f2-c0" value="Tutores (multivaluado; cada uno con nombre, fecha de nacimiento y parentesco con el menor)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f2" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f2-c1" value="Paciente (menor)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f2" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f2-c2" value="Entidad `guardian` con su nombre compuesto y tabla de vínculo `patient_guardian`, cuyo `relationship` pertenece al vínculo; un menor sin cuenta nombra a un tutor acompañante en `walk_in_customer`, con el parentesco ahí" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f2" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f2-c3" value="D-34; D-45; la forma permite varios tutores por menor, lo que decide P-31" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f2" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f3" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="140" width="1580" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f3-c0" value="Alergias (multivaluado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f3" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f3-c1" value="Expediente clínico" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f3" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f3-c2" value="Tabla hija `patient_allergy`, con `source` para separar las entradas clínicas de las reportadas por el paciente, que este captura en el alta o actualiza después" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f3" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f3-c3" value="PRN-14; versiones vinculadas, nunca se borran (D-24); D-34; D-46; etiquetado P-32" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f3" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f4" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="190" width="1580" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f4-c0" value="Padecimientos previos (multivaluado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f4" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f4-c1" value="Expediente clínico" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f4" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f4-c2" value="Tabla hija `patient_condition`" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f4" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f4-c3" value="PRN-14; versiones vinculadas (D-24)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f4" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f5" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="220" width="1580" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f5-c0" value="Medicamentos y tratamientos (multivaluado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f5" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f5-c1" value="Receta" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f5" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f5-c2" value="Tabla hija `prescription_item`" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f5" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f5-c3" value="Campos de la receta en S1" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f5" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f6" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="250" width="1580" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f6-c0" value="Edad del paciente (derivado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f6" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f6-c1" value="Paciente, receta" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f6" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f6-c2" value="No se guarda en `patient`; se calcula a partir de `birth_date` en la fecha pertinente; se congela como `patient_age_years` en la receta al emitirla" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f6" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f6-c3" value="Los documentos históricos no deben cambiar con el paso del tiempo" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f6" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f7" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="300" width="1580" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f7-c0" value="Peso y estatura (por episodio de atención)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f7" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f7-c1" value="Consulta" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f7" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f7-c2" value="Columnas `weight_kg`, `height_cm` en `consultation`; el historial muestra los últimos valores" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f7" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f7-c3" value="Reubicación propuesta (IQ-04)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f7" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f8" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="350" width="1580" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f8-c0" value="Peso y estatura (reportados por el paciente; multivaluado: valores sucesivos)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f8" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f8-c1" value="Paciente" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f8" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f8-c2" value="Tabla hija `self_reported_health_entry`, una fila de solo inserción por entrada, separada de los valores medidos; el valor vigente reportado por el paciente es la fila más reciente" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f8" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f8-c3" value="D-34; D-46; qué valor se muestra junto a un valor clínico es P-32" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f8" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f9" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="410" width="1580" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f9-c0" value="Medio de contacto (exactamente uno: teléfono o correo)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f9" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f9-c1" value="Cliente sin cuenta, tutor registrado en el servicio en persona de un menor" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f9" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f9-c2" value="Columnas `phone` y `contact_email`, exactamente una presente" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f9" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f9-c3" value="D-45" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f9" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f10" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="460" width="1580" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f10-c0" value="Habilitaciones del técnico (multivaluado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f10" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f10-c1" value="Técnico" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f10" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f10-c2" value="Tabla hija `technician_qualification`, un servicio o una especialidad por fila" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f10" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f10-c3" value="D-33; forma propuesta (P-21)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f10" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f11" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="490" width="1580" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f11-c0" value="Resultados del servicio (multivaluado: versiones)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f11" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f11-c1" value="Solicitud de servicio" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f11" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f11-c2" value="Tabla hija `service_result`, una fila por versión" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f11" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f11-c3" value="D-33; correcciones y plantillas P-30" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f11" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f12" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="520" width="1580" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f12-c0" value="Intentos de entrega (multivaluado, como máximo tres)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f12" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f12-c1" value="Entrega de receta por correo" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f12" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f12-c2" value="Tabla hija `prescription_email_attempt`" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f12" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f12-c3" value="D-40" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f12" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f13" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="550" width="1580" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f13-c0" value="Servicios solicitados o realizados (multivaluado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f13" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f13-c1" value="Consulta, reserva de cita, reserva de solo servicios" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f13" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f13-c2" value="Filas de `service_request` con su origen; las filas de la consulta cuelgan del encabezado `service_order`" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f13" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f13-c3" value="D-25; D-26; un registro por servicio sea cual sea su origen" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f13" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f14" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="600" width="1580" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f14-c0" value="Artículos por pagar (multivaluado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f14" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f14-c1" value="Orden de pago pendiente" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f14" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f14-c2" value="Tabla hija `payment_order_item`, cada línea apunta a la línea de receta o de orden de servicios de la que proviene" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f14" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f14-c3" value="D-25; el cajero lee solo esta tabla y su encabezado (RN-31)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f14" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f15" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
+          <mxGeometry x="0" y="650" width="1580" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f15-c0" value="Partidas cobradas en línea (multivaluado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f15" connectable="0">
+          <mxGeometry x="0" y="0" width="380" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f15-c1" value="Línea de captura" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f15" connectable="0">
+          <mxGeometry x="380" y="0" width="260" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f15-c2" value="Tabla hija `payment_reference_item` (costo de la consulta y servicios)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f15" connectable="0">
+          <mxGeometry x="640" y="0" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="L0-corresp-f15-c3" value="D-26; un servicio se cobra a lo sumo en una referencia (RN-33)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f15" connectable="0">
+          <mxGeometry x="1160" y="0" width="420" height="30" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
