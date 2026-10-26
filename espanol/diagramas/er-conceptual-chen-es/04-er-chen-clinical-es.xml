@@ -1,0 +1,1208 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false">
+    <diagram id="er-chen-clinical-es" name="er-chen-clinical-es">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2480" pageHeight="3510" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="C4-capa-entidades" value="Entidades" parent="0" />
+        <mxCell id="C4-capa-atributos" value="Atributos" parent="0" />
+        <mxCell id="C4-capa-relaciones" value="Relaciones" parent="0" />
+        <mxCell id="C4-capa-notas" value="Notas" parent="0" />
+        <mxCell id="C4-titulo" value="Panel 4. Expediente, consulta y receta" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="40" y="20" width="2400" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-subtitulo" value="Notación de Chen. Entidades propias con sus atributos; referencias de contexto en gris con su panel propio; cada rombo con su número, la cardinalidad en el extremo de cada entidad y la participación total en línea doble." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="40" y="70" width="2400" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-simbologia" value="Simbología" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="40" y="120" width="1170" height="374" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-ent" value="Entidad" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="45" y="40" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-ent-txt" value="Entidad" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="15" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-weak" value="Entidad débil" style="shape=ext;double=1;margin=3;rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="275" y="40" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-weak-txt" value="Entidad débil" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="245" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-rel" value="relación" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="515" y="36" width="140" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-rel-txt" value="Relación" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="475" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-rel2" value="relación" style="shape=rhombus;double=1;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="745" y="36" width="140" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-rel2-txt" value="Relación identificadora" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="705" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-ref" value="Entidad" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="965" y="40" width="160" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-ref-ref" value="ref. panel N" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-sim-ref" connectable="0">
+          <mxGeometry x="0" y="36" width="160" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-ref-txt" value="Referencia de contexto" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="935" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-att" value="atributo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="55" y="156" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-att-txt" value="Atributo" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="15" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-key" value="identificador" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="285" y="156" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-key-txt" value="Identificador (subrayado)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="245" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-pk" value="&lt;span style=&quot;border-bottom: 1px dotted&quot;&gt;clave parcial&lt;/span&gt;" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="515" y="156" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-pk-txt" value="Clave parcial (subrayado punteado)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="475" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-comp" value="compuesto" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="765" y="184" width="100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-comp-c0" value="parte" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="740" y="148" width="50" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-comp-l0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.35;entryY=0;entryDy=0.691;entryPerimeter=0;" edge="1" parent="C4-simbologia" source="C4-sim-comp-c0" target="C4-sim-comp">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="805" y="298" />
+              <mxPoint x="840" y="298" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-sim-comp-c1" value="parte" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="850" y="148" width="50" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-comp-l1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.65;entryY=0;entryDy=0.691;entryPerimeter=0;" edge="1" parent="C4-simbologia" source="C4-sim-comp-c1" target="C4-sim-comp">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="915" y="298" />
+              <mxPoint x="870" y="298" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-sim-comp-txt" value="Atributo compuesto" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="705" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-multi" value="multivaluado" style="ellipse;shape=doubleEllipse;margin=3;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="975" y="156" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-multi-txt" value="Atributo multivaluado" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="935" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-der" value="derivado" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;dashed=1;dashPattern=4 3;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="55" y="266" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-der-txt" value="Atributo derivado" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="15" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-total-a" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="275" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-total-b" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="433" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-total" value="" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="C4-simbologia" source="C4-sim-total-a" target="C4-sim-total-b">
+          <mxGeometry relative="1" width="80" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-sim-total-txt" value="Participación total (línea doble)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="245" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-partial-a" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="505" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-partial-b" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="663" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-partial" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="C4-simbologia" source="C4-sim-partial-a" target="C4-sim-partial-b">
+          <mxGeometry relative="1" width="80" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-sim-partial-txt" value="Participación parcial (línea sencilla)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="475" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-card-a" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="735" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-card-b" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="893" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-card" value="1      N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="C4-simbologia" source="C4-sim-card-a" target="C4-sim-card-b">
+          <mxGeometry relative="1" width="80" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-sim-card-txt" value="Cardinalidad: 1, N o M en el extremo de la entidad" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="705" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-note" value="texto gris junto al elemento" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="965" y="268" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-sim-note-txt" value="Anotación del brief" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C4-simbologia" connectable="0">
+          <mxGeometry x="935" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-medical_record" value="Expediente clínico" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="490" y="1860" width="220" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-medical_record-tabla" value="medical_record" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-medical_record" connectable="0">
+          <mxGeometry x="10" y="66" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-id" value="número de expediente" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="46" y="1784" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-id" target="C4-e-medical_record">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="136" y="1842" />
+              <mxPoint x="512" y="1842" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-nota-rep" value="Tabla hija `patient_allergy`; cada valor conserva además su autor (`recorded_by_doctor_id`, o `reported_by_account_id` para una entrada reportada por el paciente) y el valor que corrige (`supersedes_patient_allergy_id`): anotación, no relaciones (T3); un valor reportado por el paciente nunca sustituye una entrada clínica" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="489" y="1564" width="420" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-description" value="descripción" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="244" y="1688" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-source-nota" value="D-46; etiquetado P-32" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="380" y="1652" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-source" value="origen" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="395" y="1688" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-recorded_at" value="registrada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="546" y="1688" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-is_active" value="vigente" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="692" y="1688" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-inactivated_at" value="inactivada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="828" y="1688" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-inactivation_reason" value="motivo de inactivación" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="974" y="1688" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias" value="Alergias" style="ellipse;shape=doubleEllipse;margin=3;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="639" y="1784" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-description-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.280000;entryY=0;entryDx=0;entryDy=2.040;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-description" target="C4-a-medical_record-m-alergias">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="304" y="1770" />
+              <mxPoint x="672.6" y="1770" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-source-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.368000;entryY=0;entryDx=0;entryDy=0.710;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-source" target="C4-a-medical_record-m-alergias">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="455" y="1758" />
+              <mxPoint x="683.16" y="1758" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-recorded_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.456000;entryY=0;entryDx=0;entryDy=0.078;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-recorded_at" target="C4-a-medical_record-m-alergias">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="611" y="1746" />
+              <mxPoint x="693.72" y="1746" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.544000;entryY=0;entryDx=0;entryDy=0.078;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-is_active" target="C4-a-medical_record-m-alergias">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="752" y="1746" />
+              <mxPoint x="704.28" y="1746" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-inactivated_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.632000;entryY=0;entryDx=0;entryDy=0.710;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-inactivated_at" target="C4-a-medical_record-m-alergias">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="893" y="1758" />
+              <mxPoint x="714.84" y="1758" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-inactivation_reason-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.720000;entryY=0;entryDx=0;entryDy=2.040;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-inactivation_reason" target="C4-a-medical_record-m-alergias">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1064" y="1770" />
+              <mxPoint x="725.4" y="1770" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-alergias-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias" target="C4-e-medical_record">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="699" y="1842" />
+              <mxPoint x="688" y="1842" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-blood_type" value="tipo de sangre" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="65" y="2028" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-blood_type-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-blood_type" target="C4-e-medical_record">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="130" y="1998" />
+              <mxPoint x="512" y="1998" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-allergy_status" value="estado de alergias" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="213" y="2028" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-allergy_status-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-allergy_status" target="C4-e-medical_record">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="293" y="2010" />
+              <mxPoint x="528" y="2010" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-nota-rep" value="Tabla hija `patient_condition`, misma anotación que Alergias salvo el autor reportado por el paciente; no tiene componente origen porque `patient_condition` no tiene columna `source` (D-46 abarca solo alergias, estatura y peso)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="553" y="2172" width="420" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-description" value="descripción" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="391" y="2124" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-recorded_at" value="registrada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="527" y="2124" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-is_active" value="vigente" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="673" y="2124" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-inactivated_at" value="inactivada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="809" y="2124" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-inactivation_reason" value="motivo de inactivación" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="955" y="2124" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos" value="Padecimientos previos" style="ellipse;shape=doubleEllipse;margin=3;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="668" y="2028" width="190" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-description-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.280000;entryY=1;entryDx=0;entryDy=-2.040;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-description" target="C4-a-medical_record-m-padecimientos-previos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="451" y="2082" />
+              <mxPoint x="721.2" y="2082" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-recorded_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.343158;entryY=1;entryDx=0;entryDy=-1.009;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-recorded_at" target="C4-a-medical_record-m-padecimientos-previos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="592" y="2094" />
+              <mxPoint x="733.2" y="2094" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.406316;entryY=1;entryDx=0;entryDy=-0.354;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-is_active" target="C4-a-medical_record-m-padecimientos-previos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="733" y="2106" />
+              <mxPoint x="745.2" y="2106" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-inactivated_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.656842;entryY=1;entryDx=0;entryDy=-1.009;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-inactivated_at" target="C4-a-medical_record-m-padecimientos-previos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="874" y="2094" />
+              <mxPoint x="792.8" y="2094" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-inactivation_reason-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.720000;entryY=1;entryDx=0;entryDy=-2.040;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-inactivation_reason" target="C4-a-medical_record-m-padecimientos-previos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1045" y="2082" />
+              <mxPoint x="804.8" y="2082" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-medical_record-m-padecimientos-previos-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos" target="C4-e-medical_record">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="763" y="1998" />
+              <mxPoint x="688" y="1998" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R43" value="posee" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="250" y="1870" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R43-num" value="R43" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R43" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-patient-1" value="Paciente" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="40" y="1882" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-patient-1-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-x-patient-1" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R43-b" value="1" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.416667;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R43" target="C4-e-medical_record">
+          <mxGeometry relative="1" width="20" x="0.35" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R43-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R43" target="C4-x-patient-1">
+          <mxGeometry relative="1" width="20" x="0.1333" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-e-consultation" value="Consulta" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="560" y="760" width="220" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-consultation-tabla" value="consultation" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-consultation" connectable="0">
+          <mxGeometry x="10" y="166" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-id" value="id de consulta" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="225" y="660" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-id" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="290" y="742" />
+              <mxPoint x="582" y="742" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-last_saved_at" value="último guardado" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="373" y="660" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-last_saved_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-last_saved_at" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="443" y="730" />
+              <mxPoint x="598" y="730" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-closed_at" value="cerrada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="531" y="660" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-closed_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.245455;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-closed_at" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="591" y="718" />
+              <mxPoint x="614" y="718" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-height_cm-nota" value="IQ-04" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="669" y="624" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-height_cm" value="estatura" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="684" y="660" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-height_cm-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.754545;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-height_cm" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="744" y="718" />
+              <mxPoint x="726" y="718" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-diagnosis" value="diagnóstico" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="837" y="660" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-diagnosis-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.827273;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-diagnosis" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="897" y="730" />
+              <mxPoint x="742" y="730" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-observations" value="observaciones" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="975" y="660" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-observations-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-observations" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1045" y="742" />
+              <mxPoint x="758" y="742" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-started_at" value="iniciada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="220" y="1140" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-started_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-started_at" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="280" y="1098" />
+              <mxPoint x="582" y="1098" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-identity_verified_at" value="identidad verificada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="358" y="1140" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-identity_verified_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-identity_verified_at" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="448" y="1110" />
+              <mxPoint x="598" y="1110" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-weight_kg-nota" value="IQ-04" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="556" y="1186" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-weight_kg" value="peso" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="571" y="1140" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-weight_kg-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.322727;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-weight_kg" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-findings" value="hallazgos" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="724" y="1140" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-findings-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.754545;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-findings" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="784" y="1122" />
+              <mxPoint x="726" y="1122" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-treatment" value="tratamiento" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="862" y="1140" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-treatment-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.827273;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-treatment" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="922" y="1110" />
+              <mxPoint x="742" y="1110" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-consultation-outcome" value="resultado" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1000" y="1140" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation-outcome-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation-outcome" target="C4-e-consultation">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1060" y="1098" />
+              <mxPoint x="758" y="1098" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R44" value="se atiende en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="275" y="770" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R44-num" value="R44" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R44" connectable="0">
+          <mxGeometry x="60" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R44-nota" value="RF-11" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="265" y="856" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-appointment-1" value="Cita" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="40" y="782" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-appointment-1-ref" value="ref. panel 1" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-x-appointment-1" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R44-b" value="1" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.156250;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R44" target="C4-e-consultation">
+          <mxGeometry relative="1" width="20" x="0.5048" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R44-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R44" target="C4-x-appointment-1">
+          <mxGeometry relative="1" width="20" x="0.3882" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R45" value="conduce" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="285" y="930" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R45-num" value="R45" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R45" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R45-nota" value="Debe ser el doctor de la cita: anotación" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="250" y="1016" width="230" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-doctor-1" value="Doctor" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="40" y="942" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-doctor-1-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-x-doctor-1" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R45-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.656250;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R45" target="C4-e-consultation">
+          <mxGeometry relative="1" width="30" x="0.5478" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R45-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R45" target="C4-x-doctor-1">
+          <mxGeometry relative="1" width="20" x="0.4526" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R46" value="se registra en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="860" y="830" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R46-num" value="R46" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R46" connectable="0">
+          <mxGeometry x="60" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R46-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.343750;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R46" target="C4-e-consultation">
+          <mxGeometry relative="1" width="30" x="0.35" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-e-consultation_addendum" value="Adenda de consulta" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="1820" y="1640" width="220" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-consultation_addendum-tabla" value="consultation_addendum" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-consultation_addendum" connectable="0">
+          <mxGeometry x="10" y="86" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_addendum-id" value="id de adenda" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1796" y="1566" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_addendum-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.186364;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation_addendum-id" target="C4-e-consultation_addendum">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_addendum-created_at" value="creada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1944" y="1566" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_addendum-created_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.836364;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation_addendum-created_at" target="C4-e-consultation_addendum">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_addendum-addendum_text" value="texto" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1801" y="1834" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_addendum-addendum_text-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.186364;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation_addendum-addendum_text" target="C4-e-consultation_addendum">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_addendum-reason" value="motivo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1939" y="1834" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_addendum-reason-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.813636;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation_addendum-reason" target="C4-e-consultation_addendum">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R48" value="redacta" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="1580" y="1650" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R48-num" value="R48" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R48" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-doctor-2" value="Doctor" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="1370" y="1662" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-doctor-2-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-x-doctor-2" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R48-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.312500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R48" target="C4-e-consultation_addendum">
+          <mxGeometry relative="1" width="30" x="0.35" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R48-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R48" target="C4-x-doctor-2">
+          <mxGeometry relative="1" width="20" x="0.1333" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R47" value="se corrige con" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="2130" y="1650" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R47-num" value="R47" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R47" connectable="0">
+          <mxGeometry x="60" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R47-nota" value="PRN-14 (P-12)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="2120" y="1736" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R47-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.312500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R47" target="C4-e-consultation_addendum">
+          <mxGeometry relative="1" width="30" x="0.4222" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-e-consultation_prescription_entry" value="Entrada de receta en consulta" style="shape=ext;double=1;margin=3;rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="530" y="2540" width="300" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-consultation_prescription_entry-tabla" value="consultation_prescription_entry" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-consultation_prescription_entry" connectable="0">
+          <mxGeometry x="10" y="86" width="280" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_prescription_entry-id" value="&lt;span style=&quot;border-bottom: 1px dotted&quot;&gt;número de línea&lt;/span&gt;" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="531" y="2466" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_prescription_entry-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.253333;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation_prescription_entry-id" target="C4-e-consultation_prescription_entry">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_prescription_entry-instructions" value="indicaciones" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="699" y="2466" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_prescription_entry-instructions-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.780000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation_prescription_entry-instructions" target="C4-e-consultation_prescription_entry">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_prescription_entry-medication_text" value="texto del medicamento" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="521" y="2734" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_prescription_entry-medication_text-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.270000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation_prescription_entry-medication_text" target="C4-e-consultation_prescription_entry">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_prescription_entry-updated_at" value="guardada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="719" y="2734" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-consultation_prescription_entry-updated_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.830000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-consultation_prescription_entry-updated_at" target="C4-e-consultation_prescription_entry">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R50" value="menciona" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="270" y="2550" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R50-num" value="R50" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R50" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R50-nota" value="Referencia opcional al catálogo" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="250" y="2636" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-medication-1" value="Medicamento" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="40" y="2562" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-medication-1-ref" value="ref. panel 5" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-x-medication-1" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R50-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.312500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R50" target="C4-e-consultation_prescription_entry">
+          <mxGeometry relative="1" width="30" x="0.48" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R50-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R50" target="C4-x-medication-1">
+          <mxGeometry relative="1" width="20" x="0.35" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R49" value="captura" style="shape=rhombus;double=1;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="970" y="2550" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R49-num" value="R49" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R49" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R49-nota" value="Rombo doble; entradas de trabajo, nunca una receta (D-30)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="910" y="2636" width="280" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R49-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.312500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R49" target="C4-e-consultation_prescription_entry">
+          <mxGeometry relative="1" width="30" x="0.6286" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-e-prescription" value="Receta" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="1690" y="760" width="220" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-prescription-tabla" value="prescription" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-prescription" connectable="0">
+          <mxGeometry x="10" y="256" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-id" value="id de receta" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1340" y="660" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-id" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1400" y="742" />
+              <mxPoint x="1712" y="742" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription-issued_at" value="emitida en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1478" y="660" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-issued_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-issued_at" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1538" y="730" />
+              <mxPoint x="1728" y="730" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription-doctor_license_snapshot" value="cédula impresa" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1616" y="660" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-doctor_license_snapshot-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.245455;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-doctor_license_snapshot" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1686" y="718" />
+              <mxPoint x="1744" y="718" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription-patient_age_years-nota" value="guardada, no derivada" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="1804" y="624" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-patient_age_years" value="edad del paciente al emitir" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1774" y="660" width="210" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-patient_age_years-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.754545;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-patient_age_years" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1879" y="718" />
+              <mxPoint x="1856" y="718" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription-treatment" value="tratamiento" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="2002" y="660" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-treatment-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.827273;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-treatment" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2062" y="730" />
+              <mxPoint x="1872" y="730" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription-is_superseded" value="sustituida" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="2140" y="660" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-is_superseded-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-is_superseded" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2200" y="742" />
+              <mxPoint x="1888" y="742" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription-folio" value="folio" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1359" y="1308" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-folio-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-folio" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1419" y="1278" />
+              <mxPoint x="1712" y="1278" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription-doctor_name_snapshot" value="nombre del doctor impreso" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1497" y="1308" width="210" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-doctor_name_snapshot-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-doctor_name_snapshot" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1602" y="1290" />
+              <mxPoint x="1728" y="1290" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription-patient_name_snapshot" value="nombre del paciente impreso" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1725" y="1308" width="220" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-patient_name_snapshot-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.659091;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-patient_name_snapshot" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-diagnosis" value="diagnóstico" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1963" y="1308" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-diagnosis-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.827273;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-diagnosis" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2023" y="1290" />
+              <mxPoint x="1872" y="1290" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription-observations" value="observaciones" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="2101" y="1308" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription-observations-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription-observations" target="C4-e-prescription">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2171" y="1278" />
+              <mxPoint x="1888" y="1278" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R51" value="emite" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="2050" y="830" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R51-num" value="R51" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R51" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R51-nota" value="A lo sumo una receta original por consulta; las correcciones pueden referir a la misma: anotación" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="1990" y="916" width="280" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R51-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.220000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R51" target="C4-e-prescription">
+          <mxGeometry relative="1" width="30" x="0.6286" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R52" value="corrige" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="2050" y="1050" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R52-num" value="R52" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R52" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R52-nota" value="Etiqueta de propuesta PRN-14; ver inconsistencia I-2" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="1990" y="1136" width="280" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R52-b" value="1 · es corregida por" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.660000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R52" target="C4-e-prescription">
+          <mxGeometry relative="1" width="130" x="0.6286" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-e-prescription_item" value="Partida de receta" style="shape=ext;double=1;margin=3;rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="530" y="3190" width="220" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-prescription_item-tabla" value="prescription_item" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-prescription_item" connectable="0">
+          <mxGeometry x="10" y="86" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_item-id" value="&lt;span style=&quot;border-bottom: 1px dotted&quot;&gt;número de línea&lt;/span&gt;" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="491" y="3116" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_item-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.163636;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_item-id" target="C4-e-prescription_item">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_item-instructions" value="indicaciones" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="659" y="3116" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_item-instructions-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.881818;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_item-instructions" target="C4-e-prescription_item">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_item-medication_text" value="texto del medicamento" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="550" y="3384" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_item-medication_text-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_item-medication_text" target="C4-e-prescription_item">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R54" value="se prescribe en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="260" y="3200" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R54-num" value="R54" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R54" connectable="0">
+          <mxGeometry x="60" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R54-nota" value="Referencia opcional al catálogo" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="250" y="3286" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-medication-2" value="Medicamento" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="40" y="3212" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-medication-2-ref" value="ref. panel 5" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-x-medication-2" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R54-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.312500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R54" target="C4-e-prescription_item">
+          <mxGeometry relative="1" width="30" x="0.4222" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R54-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R54" target="C4-x-medication-2">
+          <mxGeometry relative="1" width="20" x="0.2571" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R53" value="contiene" style="shape=rhombus;double=1;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="880" y="3200" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R53-num" value="R53" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R53" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R53-nota" value="Rombo doble; clave parcial número de línea" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="830" y="3286" width="260" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R53-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.312500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R53" target="C4-e-prescription_item">
+          <mxGeometry relative="1" width="30" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-e-prescription_email_delivery" value="Entrega de receta por correo" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="1720" y="2550" width="300" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-prescription_email_delivery-tabla" value="prescription_email_delivery" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-prescription_email_delivery" connectable="0">
+          <mxGeometry x="10" y="116" width="280" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-id" value="id de entrega" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1489" y="2462" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.073333;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-id" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1554" y="2532" />
+              <mxPoint x="1742" y="2532" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-idempotency_key" value="clave de idempotencia" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1637" y="2462" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-idempotency_key-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.126667;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-idempotency_key" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1727" y="2520" />
+              <mxPoint x="1758" y="2520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-queued_at" value="en cola desde" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1835" y="2462" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-queued_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.600000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-queued_at" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-first_attempt_at" value="primer intento" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1983" y="2462" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-first_attempt_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.873333;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-first_attempt_at" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2048" y="2520" />
+              <mxPoint x="1982" y="2520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-sent_at" value="enviada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="2131" y="2462" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-sent_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.926667;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-sent_at" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2191" y="2532" />
+              <mxPoint x="1998" y="2532" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-recipient_email_snapshot" value="correo del destinatario" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1474" y="2818" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-recipient_email_snapshot-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.073333;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-recipient_email_snapshot" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1564" y="2788" />
+              <mxPoint x="1742" y="2788" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-state" value="estado" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1672" y="2818" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-state-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.126667;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-state" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1732" y="2800" />
+              <mxPoint x="1758" y="2800" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-d-intentos-nota" value="se guarda congelado" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="1810" y="2864" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-d-intentos" value="Intentos" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;dashed=1;dashPattern=4 3;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1825" y="2818" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-d-intentos-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.550000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-d-intentos" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-next_attempt_at" value="siguiente intento" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1978" y="2818" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-next_attempt_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.873333;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-next_attempt_at" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2053" y="2800" />
+              <mxPoint x="1982" y="2800" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-failed_at" value="fallida en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="2146" y="2818" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_delivery-failed_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.926667;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_delivery-failed_at" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2206" y="2788" />
+              <mxPoint x="1998" y="2788" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R55" value="se envía por" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="2120" y="2620" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R55-num" value="R55" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R55" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R55-nota" value="Solo con correo registrado (D-31)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="2100" y="2706" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R55-b" value="1" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.500000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R55" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" width="20" x="0.48" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-e-prescription_email_attempt" value="Intento de envío de receta" style="shape=ext;double=1;margin=3;rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="1470" y="3190" width="280" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-prescription_email_attempt-tabla" value="prescription_email_attempt" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-prescription_email_attempt" connectable="0">
+          <mxGeometry x="10" y="86" width="260" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-id" value="&lt;span style=&quot;border-bottom: 1px dotted&quot;&gt;número de intento&lt;/span&gt;" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1382" y="3114" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.078571;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_attempt-id" target="C4-e-prescription_email_attempt">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1462" y="3172" />
+              <mxPoint x="1492" y="3172" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-outcome" value="resultado" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1560" y="3114" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-outcome-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.535714;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_attempt-outcome" target="C4-e-prescription_email_attempt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-error_code" value="código de error" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1698" y="3114" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-error_code-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.921429;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_attempt-error_code" target="C4-e-prescription_email_attempt">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1768" y="3172" />
+              <mxPoint x="1728" y="3172" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-scheduled_for" value="planeado para" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1377" y="3386" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-scheduled_for-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.078571;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_attempt-scheduled_for" target="C4-e-prescription_email_attempt">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1442" y="3368" />
+              <mxPoint x="1492" y="3368" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-attempted_at" value="intentado en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1525" y="3386" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-attempted_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.410714;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_attempt-attempted_at" target="C4-e-prescription_email_attempt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-provider_message_id-nota" value="P-25" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="1678" y="3432" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-provider_message_id" value="mensaje del proveedor" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="1663" y="3386" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-prescription_email_attempt-provider_message_id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.921429;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-prescription_email_attempt-provider_message_id" target="C4-e-prescription_email_attempt">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1753" y="3368" />
+              <mxPoint x="1728" y="3368" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R133" value="intenta" style="shape=rhombus;double=1;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="1890" y="3200" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R133-num" value="R133" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R133" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R133-nota" value="Rombo doble; clave parcial número de intento; como máximo tres (D-40)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="1830" y="3286" width="280" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R133-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.312500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R133" target="C4-e-prescription_email_attempt">
+          <mxGeometry relative="1" width="30" x="0.6286" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R46-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.250000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R46" target="C4-e-medical_record">
+          <mxGeometry relative="1" width="20" x="0.9681" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="1180" y="870" />
+              <mxPoint x="1180" y="1890" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R47-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.093750;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R47" target="C4-e-consultation">
+          <mxGeometry relative="1" width="20" x="0.9791" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="2340" y="1690" />
+              <mxPoint x="2340" y="1370" />
+              <mxPoint x="1200" y="1370" />
+              <mxPoint x="1200" y="790" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R49-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.656250;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R49" target="C4-e-consultation">
+          <mxGeometry relative="1" width="20" x="0.9754" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="1200" y="2590" />
+              <mxPoint x="1200" y="1380" />
+              <mxPoint x="1140" y="1380" />
+              <mxPoint x="1140" y="970" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R51-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.843750;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R51" target="C4-e-consultation">
+          <mxGeometry relative="1" width="20" x="0.9771" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="2280" y="870" />
+              <mxPoint x="2280" y="600" />
+              <mxPoint x="1160" y="600" />
+              <mxPoint x="1160" y="1030" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R52-a" value="1 · corrige" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.060000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R52" target="C4-e-prescription">
+          <mxGeometry relative="1" width="80" x="0.9395" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="2340" y="1090" />
+              <mxPoint x="2340" y="790" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R53-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.500000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R53" target="C4-e-prescription">
+          <mxGeometry relative="1" width="20" x="0.987" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="1360" y="3240" />
+              <mxPoint x="1360" y="1900" />
+              <mxPoint x="2360" y="1900" />
+              <mxPoint x="2360" y="1010" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R55-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.940000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R55" target="C4-e-prescription">
+          <mxGeometry relative="1" width="20" x="0.974" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="2380" y="2660" />
+              <mxPoint x="2380" y="1230" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R133-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.136364;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R133" target="C4-e-prescription_email_delivery">
+          <mxGeometry relative="1" width="20" x="0.9626" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="2400" y="3240" />
+              <mxPoint x="2400" y="2580" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

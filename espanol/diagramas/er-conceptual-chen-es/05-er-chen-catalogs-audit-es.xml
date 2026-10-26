@@ -1,0 +1,1285 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false">
+    <diagram id="er-chen-catalogs-audit-es" name="er-chen-catalogs-audit-es">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3120" pageHeight="3580" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="C5-capa-entidades" value="Entidades" parent="0" />
+        <mxCell id="C5-capa-atributos" value="Atributos" parent="0" />
+        <mxCell id="C5-capa-relaciones" value="Relaciones" parent="0" />
+        <mxCell id="C5-capa-notas" value="Notas" parent="0" />
+        <mxCell id="C5-titulo" value="Panel 5. Catálogos y bitácoras" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="40" y="20" width="2400" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-subtitulo" value="Notación de Chen. Entidades propias con sus atributos; referencias de contexto en gris con su panel propio; cada rombo con su número, la cardinalidad en el extremo de cada entidad y la participación total en línea doble." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="40" y="70" width="2400" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-simbologia" value="Simbología" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="40" y="120" width="1170" height="374" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-ent" value="Entidad" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="45" y="40" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-ent-txt" value="Entidad" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="15" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-weak" value="Entidad débil" style="shape=ext;double=1;margin=3;rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="275" y="40" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-weak-txt" value="Entidad débil" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="245" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-rel" value="relación" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="515" y="36" width="140" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-rel-txt" value="Relación" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="475" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-rel2" value="relación" style="shape=rhombus;double=1;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="745" y="36" width="140" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-rel2-txt" value="Relación identificadora" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="705" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-ref" value="Entidad" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="965" y="40" width="160" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-ref-ref" value="ref. panel N" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-sim-ref" connectable="0">
+          <mxGeometry x="0" y="36" width="160" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-ref-txt" value="Referencia de contexto" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="935" y="104" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-att" value="atributo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="55" y="156" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-att-txt" value="Atributo" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="15" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-key" value="identificador" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="285" y="156" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-key-txt" value="Identificador (subrayado)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="245" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-pk" value="&lt;span style=&quot;border-bottom: 1px dotted&quot;&gt;clave parcial&lt;/span&gt;" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="515" y="156" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-pk-txt" value="Clave parcial (subrayado punteado)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="475" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-comp" value="compuesto" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="765" y="184" width="100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-comp-c0" value="parte" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="740" y="148" width="50" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-comp-l0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.35;entryY=0;entryDy=0.691;entryPerimeter=0;" edge="1" parent="C5-simbologia" source="C5-sim-comp-c0" target="C5-sim-comp">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="805" y="298" />
+              <mxPoint x="840" y="298" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-sim-comp-c1" value="parte" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="850" y="148" width="50" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-comp-l1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.65;entryY=0;entryDy=0.691;entryPerimeter=0;" edge="1" parent="C5-simbologia" source="C5-sim-comp-c1" target="C5-sim-comp">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="915" y="298" />
+              <mxPoint x="870" y="298" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-sim-comp-txt" value="Atributo compuesto" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="705" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-multi" value="multivaluado" style="ellipse;shape=doubleEllipse;margin=3;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="975" y="156" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-multi-txt" value="Atributo multivaluado" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="935" y="214" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-der" value="derivado" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;dashed=1;dashPattern=4 3;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="55" y="266" width="140" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-der-txt" value="Atributo derivado" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="15" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-total-a" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="275" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-total-b" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="433" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-total" value="" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="C5-simbologia" source="C5-sim-total-a" target="C5-sim-total-b">
+          <mxGeometry relative="1" width="80" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-sim-total-txt" value="Participación total (línea doble)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="245" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-partial-a" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="505" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-partial-b" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="663" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-partial" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="C5-simbologia" source="C5-sim-partial-a" target="C5-sim-partial-b">
+          <mxGeometry relative="1" width="80" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-sim-partial-txt" value="Participación parcial (línea sencilla)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="475" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-card-a" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="735" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-card-b" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="893" y="286" width="2" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-card" value="1      N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;" edge="1" parent="C5-simbologia" source="C5-sim-card-a" target="C5-sim-card-b">
+          <mxGeometry relative="1" width="80" as="geometry">
+            <mxPoint x="0" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-sim-card-txt" value="Cardinalidad: 1, N o M en el extremo de la entidad" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="705" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-note" value="texto gris junto al elemento" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="965" y="268" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-sim-note-txt" value="Anotación del brief" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C5-simbologia" connectable="0">
+          <mxGeometry x="935" y="324" width="220" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-e-specialty" value="Especialidad" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="160" y="700" width="220" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-e-specialty-tabla" value="specialty" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-e-specialty" connectable="0">
+          <mxGeometry x="10" y="96" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-specialty-id" value="id de especialidad" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="101" y="624" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-specialty-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-specialty-id" target="C5-e-specialty">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="181" y="682" />
+              <mxPoint x="182" y="682" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-specialty-consultation_price" value="precio de consulta" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="279" y="624" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-specialty-consultation_price-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-specialty-consultation_price" target="C5-e-specialty">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="359" y="682" />
+              <mxPoint x="358" y="682" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-specialty-name" value="nombre" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="47" y="916" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-specialty-name-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-specialty-name" target="C5-e-specialty">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="107" y="898" />
+              <mxPoint x="182" y="898" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-specialty-institutional_code" value="código institucional" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="185" y="916" width="170" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-specialty-institutional_code-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-specialty-institutional_code" target="C5-e-specialty">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-specialty-is_active" value="activa" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="373" y="916" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-specialty-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-specialty-is_active" target="C5-e-specialty">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="433" y="898" />
+              <mxPoint x="358" y="898" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-e-consultation_room" value="Consultorio" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="1540" y="1640" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-e-consultation_room-tabla" value="consultation_room" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-e-consultation_room" connectable="0">
+          <mxGeometry x="10" y="46" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-id" value="id de consultorio" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1491" y="1566" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.118182;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_room-id" target="C5-e-consultation_room">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-floor-nota" value="propuesto" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="1659" y="1530" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-floor" value="piso" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1674" y="1566" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-floor-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.881818;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_room-floor" target="C5-e-consultation_room">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-code" value="código" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1452" y="1756" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-code-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_room-code" target="C5-e-consultation_room">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1512" y="1738" />
+              <mxPoint x="1562" y="1738" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-name" value="nombre" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1590" y="1756" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-name-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_room-name" target="C5-e-consultation_room">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-is_active" value="activo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1728" y="1756" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_room-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_room-is_active" target="C5-e-consultation_room">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1788" y="1738" />
+              <mxPoint x="1738" y="1738" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-e-service" value="Servicio" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="2500" y="710" width="220" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-e-service-tabla" value="service" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-e-service" connectable="0">
+          <mxGeometry x="10" y="166" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-id" value="id de servicio" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2204" y="622" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-id" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2269" y="692" />
+              <mxPoint x="2522" y="692" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-service-scope" value="alcance" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2352" y="622" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-scope-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-scope" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2412" y="680" />
+              <mxPoint x="2538" y="680" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-service-is_online_bookable" value="reservable en línea" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2490" y="622" width="170" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-is_online_bookable-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.340909;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-is_online_bookable" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-payment_before_fulfillment" value="pago antes de realizarse" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2678" y="622" width="190" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-payment_before_fulfillment-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.827273;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-payment_before_fulfillment" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2773" y="680" />
+              <mxPoint x="2682" y="680" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-service-is_custom" value="personalizado" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2886" y="622" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-is_custom-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-is_custom" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2951" y="692" />
+              <mxPoint x="2698" y="692" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-service-name" value="nombre" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2165" y="1090" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-name-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-name" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2225" y="1048" />
+              <mxPoint x="2522" y="1048" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-service-price" value="precio" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2303" y="1090" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-price-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-price" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2363" y="1060" />
+              <mxPoint x="2538" y="1060" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-service-description" value="descripción" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2441" y="1090" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-description-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.245455;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-description" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2501" y="1072" />
+              <mxPoint x="2554" y="1072" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-service-requires_scheduling-nota" value="P-24" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="2594" y="1136" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-requires_scheduling" value="requiere programación" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2579" y="1090" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-requires_scheduling-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.754545;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-requires_scheduling" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2669" y="1072" />
+              <mxPoint x="2666" y="1072" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-service-requires_prescription" value="requiere receta" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2777" y="1090" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-requires_prescription-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.827273;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-requires_prescription" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2847" y="1060" />
+              <mxPoint x="2682" y="1060" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-service-is_active" value="activo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2935" y="1090" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-service-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-service-is_active" target="C5-e-service">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2995" y="1048" />
+              <mxPoint x="2698" y="1048" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R56" value="ofrece" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="2860" y="790" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R56-num" value="R56" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R56" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-ra-R56-specialty_service-is_active" value="activo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2880" y="720" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-ra-R56-specialty_service-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-ra-R56-specialty_service-is_active" target="C5-r-R56">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-ra-R56-specialty_service-created_at" value="dado de alta en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2870" y="900" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-ra-R56-specialty_service-created_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-ra-R56-specialty_service-created_at" target="C5-r-R56">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R56-nota" value="Atributos de relación activo y dado de alta en; solo servicios con alcance = especialidad (anotación); ver inconsistencia I-3 (resuelta el 2026-10-21)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="2800" y="946" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R56-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.375000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R56" target="C5-e-service">
+          <mxGeometry relative="1" width="30" x="0.6286" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-e-medication" value="Medicamento" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="2420" y="1650" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-e-medication-tabla" value="medication" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-e-medication" connectable="0">
+          <mxGeometry x="10" y="46" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-id" value="id de medicamento" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2124" y="1562" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-id" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2204" y="1632" />
+              <mxPoint x="2442" y="1632" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-medication-sellable_unit" value="unidad de venta" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2302" y="1562" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-sellable_unit-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-sellable_unit" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2372" y="1620" />
+              <mxPoint x="2458" y="1620" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-medication-d-existencia-nota" value="se guarda congelado" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="2460" y="1526" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-d-existencia" value="Existencia" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;dashed=1;dashPattern=4 3;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2475" y="1562" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-d-existencia-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.522727;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-d-existencia" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-d-requiere-receta-nota" value="D-49 · se guarda congelado" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="2628" y="1526" width="170" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-d-requiere-receta" value="Requiere receta" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;dashed=1;dashPattern=4 3;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2643" y="1562" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-d-requiere-receta-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.827273;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-d-requiere-receta" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2713" y="1620" />
+              <mxPoint x="2602" y="1620" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-medication-is_active" value="activo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2816" y="1562" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-is_active" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2876" y="1632" />
+              <mxPoint x="2618" y="1632" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-medication-name" value="nombre" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2139" y="1778" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-name-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-name" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2199" y="1748" />
+              <mxPoint x="2442" y="1748" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-medication-presentation" value="presentación" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2277" y="1778" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-presentation-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-presentation" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2342" y="1760" />
+              <mxPoint x="2458" y="1760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-medication-unit_price" value="precio unitario" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2425" y="1778" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-unit_price-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.318182;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-unit_price" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-dispensing_class-nota" value="D-49" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="2588" y="1824" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-dispensing_class" value="clase de dispensación" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2573" y="1778" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-dispensing_class-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.827273;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-dispensing_class" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2663" y="1760" />
+              <mxPoint x="2602" y="1760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-medication-is_antibiotic-nota" value="D-49" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="2771" y="1824" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-is_antibiotic" value="antibiótico" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2786" y="1778" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-medication-is_antibiotic-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-medication-is_antibiotic" target="C5-e-medication">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2846" y="1748" />
+              <mxPoint x="2618" y="1748" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-e-hospital_shift" value="Turno hospitalario" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="310" y="2800" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-e-hospital_shift-tabla" value="hospital_shift" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-e-hospital_shift" connectable="0">
+          <mxGeometry x="10" y="46" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-id" value="id de turno" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="44" y="2712" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-hospital_shift-id" target="C5-e-hospital_shift">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="104" y="2782" />
+              <mxPoint x="332" y="2782" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-name_es" value="nombre" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="182" y="2712" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-name_es-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-hospital_shift-name_es" target="C5-e-hospital_shift">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="242" y="2770" />
+              <mxPoint x="348" y="2770" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-end_local" value="hora de fin" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="320" y="2712" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-end_local-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.318182;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-hospital_shift-end_local" target="C5-e-hospital_shift">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-allows_consultations" value="admite consultas" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="458" y="2712" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-allows_consultations-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.827273;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-hospital_shift-allows_consultations" target="C5-e-hospital_shift">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="533" y="2770" />
+              <mxPoint x="492" y="2770" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-cash_desk_sells_services" value="caja vende servicios" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="626" y="2712" width="170" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-cash_desk_sells_services-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-hospital_shift-cash_desk_sells_services" target="C5-e-hospital_shift">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="711" y="2782" />
+              <mxPoint x="508" y="2782" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-code" value="código" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="113" y="2928" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-code-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-hospital_shift-code" target="C5-e-hospital_shift">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="173" y="2898" />
+              <mxPoint x="332" y="2898" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-start_local" value="hora de inicio" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="251" y="2928" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-start_local-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.172727;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-hospital_shift-start_local" target="C5-e-hospital_shift">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="316" y="2910" />
+              <mxPoint x="348" y="2910" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-d-cruza-medianoche-nota" value="se guarda congelado" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="404" y="2974" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-d-cruza-medianoche" value="Cruza medianoche" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;dashed=1;dashPattern=4 3;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="399" y="2928" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-d-cruza-medianoche-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.768182;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-hospital_shift-d-cruza-medianoche" target="C5-e-hospital_shift">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-allows_services" value="admite servicios" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="577" y="2928" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-hospital_shift-allows_services-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-hospital_shift-allows_services" target="C5-e-hospital_shift">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="652" y="2898" />
+              <mxPoint x="508" y="2898" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-e-appointment_status_log" value="Bitácora de estados de cita" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="610" y="1600" width="280" height="820" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-e-appointment_status_log-tabla" value="appointment_status_log" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-e-appointment_status_log" connectable="0">
+          <mxGeometry x="10" y="416" width="260" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-id" value="id de registro" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="473" y="1524" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.078571;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-appointment_status_log-id" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="538" y="1582" />
+              <mxPoint x="632" y="1582" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-logged_at" value="registrado en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="621" y="1524" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-logged_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.271429;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-appointment_status_log-logged_at" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-price" value="precio" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="769" y="1524" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-price-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.782143;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-appointment_status_log-price" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-actor_kind" value="tipo de actor" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="907" y="1524" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-actor_kind-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.921429;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-appointment_status_log-actor_kind" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="967" y="1582" />
+              <mxPoint x="868" y="1582" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-appointment_folio" value="folio de la cita" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="438" y="2456" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-appointment_folio-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.078571;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-appointment_status_log-appointment_folio" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="508" y="2438" />
+              <mxPoint x="632" y="2438" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-appointment_start_at" value="inicio de la cita" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="596" y="2456" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-appointment_start_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.200000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-appointment_status_log-appointment_start_at" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-refunded_amount" value="monto reembolsado" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="754" y="2456" width="170" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-refunded_amount-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.817857;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-appointment_status_log-refunded_amount" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-reason" value="motivo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="942" y="2456" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-appointment_status_log-reason-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.921429;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-appointment_status_log-reason" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1002" y="2438" />
+              <mxPoint x="868" y="2438" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R57" value="cambia de estado en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="310" y="1610" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R57-num" value="R57" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R57" connectable="0">
+          <mxGeometry x="80" y="66" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R57-nota" value="Solo inserción (RN-17)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="320" y="1716" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-appointment-1" value="Cita" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="100" y="1632" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-appointment-1-ref" value="ref. panel 1" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-appointment-1" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R57-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.073171;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R57" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" width="30" x="0.35" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R57-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R57" target="C5-x-appointment-1">
+          <mxGeometry relative="1" width="20" x="0.1333" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R58" value="es estado anterior en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="310" y="1790" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R58-num" value="R58" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R58" connectable="0">
+          <mxGeometry x="80" y="66" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R58-nota" value="Nulo en la creación" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="320" y="1896" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-appointment_status-1" value="Estado de cita" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="100" y="1812" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-appointment_status-1-ref" value="ref. panel 1" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-appointment_status-1" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R58-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.292683;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R58" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" width="30" x="0.35" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R58-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R58" target="C5-x-appointment_status-1">
+          <mxGeometry relative="1" width="20" x="0.1333" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R59" value="es estado nuevo en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="320" y="1970" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R59-num" value="R59" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R59" connectable="0">
+          <mxGeometry x="70" y="66" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-appointment_status-2" value="Estado de cita" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="100" y="1992" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-appointment_status-2-ref" value="ref. panel 1" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-appointment_status-2" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R59-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.512195;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R59" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" width="30" x="0.4222" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R59-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R59" target="C5-x-appointment_status-2">
+          <mxGeometry relative="1" width="20" x="0.2571" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R61" value="se aplica en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="340" y="2110" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R61-num" value="R61" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R61" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R61-nota" value="Copia" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="320" y="2196" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-cancellation_policy-1" value="Política de cancelación" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="40" y="2122" width="210" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-cancellation_policy-1-ref" value="ref. panel 1" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-cancellation_policy-1" connectable="0">
+          <mxGeometry x="0" y="36" width="210" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R61-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.670732;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R61" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" width="30" x="0.5273" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R61-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R61" target="C5-x-cancellation_policy-1">
+          <mxGeometry relative="1" width="20" x="0.4222" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R62" value="efectúa" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="340" y="2270" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R62-num" value="R62" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R62" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R62-nota" value="Nulo cuando el actor es el sistema" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="315" y="2356" width="210" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-user_account-1" value="Cuenta de usuario" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="80" y="2282" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-user_account-1-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-user_account-1" connectable="0">
+          <mxGeometry x="0" y="36" width="170" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R62-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.865854;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R62" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" width="30" x="0.5273" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R62-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R62" target="C5-x-user_account-1">
+          <mxGeometry relative="1" width="20" x="0.4222" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R60" value="se anota en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="990" y="1610" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R60-num" value="R60" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R60" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R60-nota" value="Copia" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="970" y="1696" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R60-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.060976;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R60" target="C5-e-appointment_status_log">
+          <mxGeometry relative="1" width="30" x="0.48" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-e-consultation_history_log" value="Bitácora de historial de consultas" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="1260" y="700" width="340" height="520" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-e-consultation_history_log-tabla" value="consultation_history_log" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-e-consultation_history_log" connectable="0">
+          <mxGeometry x="10" y="266" width="320" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-id" value="id de historial" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1108" y="624" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.064706;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_history_log-id" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1173" y="682" />
+              <mxPoint x="1282" y="682" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-appointment_folio" value="folio de la cita" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1256" y="624" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-appointment_folio-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.194118;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_history_log-appointment_folio" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-appointment_time" value="hora de la cita" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1414" y="624" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-appointment_time-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.644118;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_history_log-appointment_time" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-consultation_outcome" value="resultado de la consulta" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1562" y="624" width="190" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-consultation_outcome-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.935294;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_history_log-consultation_outcome" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1657" y="682" />
+              <mxPoint x="1578" y="682" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-actor_kind" value="tipo de actor" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1059" y="1268" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-actor_kind-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.064706;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_history_log-actor_kind" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1119" y="1238" />
+              <mxPoint x="1282" y="1238" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-client_ip" value="IP del cliente" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1197" y="1268" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-client_ip-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.111765;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_history_log-client_ip" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1262" y="1250" />
+              <mxPoint x="1298" y="1250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-appointment_date" value="fecha de la cita" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1345" y="1268" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-appointment_date-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.455882;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_history_log-appointment_date" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-prescription_folio" value="folio de la receta" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1503" y="1268" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-prescription_folio-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.888235;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_history_log-prescription_folio" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1578" y="1250" />
+              <mxPoint x="1562" y="1250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-logged_at" value="registrado en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1671" y="1268" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-consultation_history_log-logged_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.935294;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-consultation_history_log-logged_at" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1736" y="1238" />
+              <mxPoint x="1578" y="1238" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R63" value="actúa en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="995" y="710" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R63-num" value="R63" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R63" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R63-nota" value="Nulo cuando el actor es el sistema" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="970" y="796" width="210" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-user_account-2" value="Cuenta de usuario" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="740" y="722" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-user_account-2-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-user_account-2" connectable="0">
+          <mxGeometry x="0" y="36" width="170" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R63-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.096154;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R63" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" width="30" x="0.5048" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R63-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R63" target="C5-x-user_account-2">
+          <mxGeometry relative="1" width="20" x="0.3882" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R64" value="se resume en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="985" y="870" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R64-num" value="R64" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R64" connectable="0">
+          <mxGeometry x="60" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-appointment-2" value="Cita" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="760" y="882" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-appointment-2-ref" value="ref. panel 1" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-appointment-2" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R64-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.403846;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R64" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" width="30" x="0.4526" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R64-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R64" target="C5-x-appointment-2">
+          <mxGeometry relative="1" width="20" x="0.3067" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R65" value="figura en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="995" y="990" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R65-num" value="R65" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R65" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-patient-1" value="Paciente" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="760" y="1002" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-patient-1-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-patient-1" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R65-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.634615;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R65" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" width="30" x="0.5048" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R65-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R65" target="C5-x-patient-1">
+          <mxGeometry relative="1" width="20" x="0.3882" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R66" value="aparece en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="995" y="1110" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R66-num" value="R66" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R66" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-doctor-1" value="Doctor" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="760" y="1122" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-doctor-1-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-doctor-1" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R66-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.865385;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R66" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" width="30" x="0.5048" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R66-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R66" target="C5-x-doctor-1">
+          <mxGeometry relative="1" width="20" x="0.3882" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R67" value="se consigna en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="1690" y="710" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R67-num" value="R67" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R67" connectable="0">
+          <mxGeometry x="60" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R67-nota" value="Copia" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="1680" y="796" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R67-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.096154;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R67" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" width="30" x="0.4222" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R68" value="se reporta en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="1700" y="870" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R68-num" value="R68" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R68" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R68-nota" value="Copia" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="1680" y="956" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R68-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.403846;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R68" target="C5-e-consultation_history_log">
+          <mxGeometry relative="1" width="30" x="0.48" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-e-account_event_log" value="Bitácora de eventos de cuenta" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="1610" y="2790" width="320" height="660" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-e-account_event_log-tabla" value="account_event_log" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-e-account_event_log" connectable="0">
+          <mxGeometry x="10" y="336" width="300" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-id" value="id de evento de cuenta" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;fontStyle=4;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1468" y="2714" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.068750;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-account_event_log-id" target="C5-e-account_event_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1558" y="2772" />
+              <mxPoint x="1632" y="2772" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-old_value" value="valor anterior" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1666" y="2714" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-old_value-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.378125;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-account_event_log-old_value" target="C5-e-account_event_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-actor_kind" value="tipo de actor" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1814" y="2714" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-actor_kind-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.825000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-account_event_log-actor_kind" target="C5-e-account_event_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-reason" value="motivo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1952" y="2714" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-reason-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.931250;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-account_event_log-reason" target="C5-e-account_event_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2012" y="2772" />
+              <mxPoint x="1908" y="2772" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-event_type" value="tipo de evento" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1404" y="3498" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-event_type-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.068750;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-account_event_log-event_type" target="C5-e-account_event_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1469" y="3468" />
+              <mxPoint x="1632" y="3468" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-attempted_login" value="acceso intentado" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1552" y="3498" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-attempted_login-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.118750;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-account_event_log-attempted_login" target="C5-e-account_event_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1627" y="3480" />
+              <mxPoint x="1648" y="3480" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-new_value" value="valor nuevo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1720" y="3498" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-new_value-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.531250;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-account_event_log-new_value" target="C5-e-account_event_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-client_ip" value="IP del cliente" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="1858" y="3498" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-client_ip-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.881250;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-account_event_log-client_ip" target="C5-e-account_event_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1923" y="3480" />
+              <mxPoint x="1892" y="3480" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-logged_at" value="registrado en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C5-capa-atributos">
+          <mxGeometry x="2006" y="3498" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-a-account_event_log-logged_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.931250;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-atributos" source="C5-a-account_event_log-logged_at" target="C5-e-account_event_log">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2071" y="3468" />
+              <mxPoint x="1908" y="3468" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R69" value="es sujeto de" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="1310" y="2800" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R69-num" value="R69" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R69" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R69-nota" value="Nulo solo en un inicio de sesión fallido sin cuenta coincidente" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="1250" y="2886" width="280" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-user_account-3" value="Cuenta de usuario" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="1020" y="2812" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-user_account-3-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-user_account-3" connectable="0">
+          <mxGeometry x="0" y="36" width="170" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R69-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.075758;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R69" target="C5-e-account_event_log">
+          <mxGeometry relative="1" width="30" x="0.6286" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R69-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R69" target="C5-x-user_account-3">
+          <mxGeometry relative="1" width="20" x="0.5667" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R70" value="provoca" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="1310" y="2960" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R70-num" value="R70" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R70" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R70-nota" value="Nulo cuando el actor es el sistema" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="1285" y="3046" width="210" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-user_account-4" value="Cuenta de usuario" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="1020" y="2972" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-user_account-4-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-user_account-4" connectable="0">
+          <mxGeometry x="0" y="36" width="170" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R70-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.318182;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R70" target="C5-e-account_event_log">
+          <mxGeometry relative="1" width="30" x="0.6286" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R70-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R70" target="C5-x-user_account-4">
+          <mxGeometry relative="1" width="20" x="0.5667" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R134" value="figura como registro en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="1270" y="3120" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R134-num" value="R134" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R134" connectable="0">
+          <mxGeometry x="90" y="66" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R134-nota" value="Registros de técnicos sin cuenta (D-33; D-35)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="1255" y="3226" width="270" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-employee-1" value="Empleado" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="1040" y="3142" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-employee-1-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-employee-1" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R134-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.575758;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R134" target="C5-e-account_event_log">
+          <mxGeometry relative="1" width="30" x="0.48" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R134-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R134" target="C5-x-employee-1">
+          <mxGeometry relative="1" width="20" x="0.35" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-r-R135" value="consta en" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-relaciones">
+          <mxGeometry x="1310" y="3300" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R135-num" value="R135" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-r-R135" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-r-R135-nota" value="Registros sin cuenta y vinculación automática de la cuenta adulta (D-34; D-35; D-45)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C5-capa-notas" connectable="0">
+          <mxGeometry x="1250" y="3386" width="280" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-patient-2" value="Paciente" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C5-capa-entidades">
+          <mxGeometry x="1040" y="3312" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-x-patient-2-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C5-x-patient-2" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C5-rl-R135-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.833333;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R135" target="C5-e-account_event_log">
+          <mxGeometry relative="1" width="30" x="0.6286" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R135-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R135" target="C5-x-patient-2">
+          <mxGeometry relative="1" width="20" x="0.5667" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R56-a" value="M" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.166667;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R56" target="C5-e-specialty">
+          <mxGeometry relative="1" width="30" x="0.983" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="3050" y="830" />
+              <mxPoint x="3050" y="600" />
+              <mxPoint x="540" y="600" />
+              <mxPoint x="540" y="730" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R60-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.500000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R60" target="C5-e-specialty">
+          <mxGeometry relative="1" width="20" x="0.9692" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="1180" y="1650" />
+              <mxPoint x="1180" y="1330" />
+              <mxPoint x="540" y="1330" />
+              <mxPoint x="540" y="790" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R67-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.833333;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R67" target="C5-e-specialty">
+          <mxGeometry relative="1" width="20" x="0.9739" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="1900" y="750" />
+              <mxPoint x="1900" y="580" />
+              <mxPoint x="560" y="580" />
+              <mxPoint x="560" y="850" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C5-rl-R68-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.375000;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C5-capa-relaciones" source="C5-r-R68" target="C5-e-consultation_room">
+          <mxGeometry relative="1" width="20" x="0.9458" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="1910" y="910" />
+              <mxPoint x="1910" y="1670" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
