@@ -8,6 +8,8 @@ contexto/
 .codex/
 AGENTS.md
 CLAUDE.md
+# Personal Claude Code instructions, ignored by Git. xd
+CLAUDE.local.md
 SKILLS.md
 # Teammates' originals: never mirrored or edited; scripts/trace_check.py also skips them entirely. xd
 teammates/submissions/
