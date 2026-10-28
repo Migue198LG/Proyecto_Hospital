@@ -49,7 +49,7 @@ Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fue
 | Agenda | `service_booking` | Reserva de solo servicios, en línea o el mismo día por recepción: folio, paciente o cliente sin cuenta, canal de reserva, estado, plazo de pago `created_at` + 8 horas para una reserva en línea, política de servicios congelada, datos de cancelación | D-26; D-37; D-44; RF-21 (P-22/P-24) |
 | Pagos | `payment_reference` | Línea de captura por cita, con o sin servicios agregados, o por reserva de solo servicios: referencia, suma de sus partidas, instantes de emisión y vencimiento, estado | Pago de S1\*; D-04; D-26; PRN-09 (P-01) |
 | Pagos | `payment_reference_item` | Partidas de una referencia: el costo de la consulta y cada servicio cobrado en línea, con montos congelados; un servicio aparece a lo sumo en una referencia | D-26; RN-33/RN-35 |
-| Pagos | `payment_provider_event` | Notificaciones crudas del proveedor con clave de deduplicación, hora de pago del proveedor, horas de recepción y verificación del sistema, resultado de conciliación y quién o qué la resolvió, cuándo y con qué resultado financiero | P; D-24; PRN-04/PRN-09 (P-01/P-05) |
+| Pagos | `payment_provider_event` | Notificaciones crudas del proveedor con clave de deduplicación, hora de pago del proveedor, horas de recepción y verificación del sistema, resultado de conciliación y quién o qué la resolvió, cuándo y con qué resultado financiero; en la versión académica, los eventos del botón de pago simulado | P; D-24; D-38; D-50; PRN-04/PRN-09 (P-01/P-05) |
 | Pagos | `online_payment` | Pago en línea verificado de una referencia: monto, identificador de transacción del proveedor, horas del proveedor y de verificación; marca la cita o la reserva como pagada y sus servicios como prepagados | S1\*; D-26; PRN-04 |
 | Pagos | `refund_request` | Monto del derecho, clave de operación, estado de procesamiento, evidencia, para una cita, una reserva de solo servicios o un caso de consulta incompleta aprobado | P; RN-07/RN-08; D-36/D-37/D-42; simulado D-38 (P-07) |
 | Pagos | `guardian_access_grant` | Acceso con límite de tiempo para el tutor de un menor a la línea de captura y al estado de pago/reembolso de una cita, con vencimiento y reemisión tras verificar el contacto | D-24; conservado pendiente de P-31 desde que D-34 sustituyó a PRN-12 |
@@ -803,21 +803,21 @@ Partidas cubiertas por una línea de captura (D-26): el costo de la consulta de 
 
 ### payment_provider_event
 
-Toda notificación recibida del simulador de pago en línea de la versión académica (D-38), o de un proveedor en un diseño de producción (P-01), guardada en crudo antes de cualquier decisión, con clave de deduplicación, la hora de pago del proveedor separada de las horas de recepción y verificación del sistema, el resultado de conciliación y quién o qué la resolvió, cuándo y con qué resultado financiero (D-24; PRN-04/PRN-09).
+Toda notificación recibida del simulador de pago en línea de la versión académica (D-38), o de un proveedor en un diseño de producción (P-01), guardada en crudo antes de cualquier decisión, con clave de deduplicación, la hora de pago del proveedor separada de las horas de recepción y verificación del sistema, el resultado de conciliación y quién o qué la resolvió, cuándo y con qué resultado financiero (D-24; PRN-04/PRN-09). En la versión académica cada uso del botón de pago simulado inserta un evento, de modo que el plazo de 8 horas se comprueba contra una hora de verificación registrada; ningún evento afirma un proveedor real (D-38; D-50).
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
 | payment_provider_event_id | bigint | no | identity | PK |  | Llave sustituta |
 | payment_reference_id | int | sí |  | FK → payment_reference.payment_reference_id |  | Referencia con la que se concilió el evento; nulo mientras no tenga correspondencia |
-| dedup_key | varchar(100) | no |  |  | UQ uq_payment_provider_event_dedup | Identificador del evento del proveedor o clave de idempotencia; una clave repetida es un duplicado, nunca un segundo pago |
-| provider_transaction_id | varchar(60) | sí |  |  |  | Identificador de transacción reportado por el proveedor |
+| dedup_key | varchar(100) | no |  |  | UQ uq_payment_provider_event_dedup | Identificador del evento del proveedor o del simulador, o clave de idempotencia; una clave repetida es un duplicado, nunca un segundo pago |
+| provider_transaction_id | varchar(60) | sí |  |  |  | Identificador de transacción reportado por el proveedor o el simulador (D-50) |
 | reference_code | varchar(30) | sí |  |  |  | Línea de captura según la reporta el proveedor |
 | amount | decimal(12,2) | sí |  |  | CK amount is null or amount > 0 | Monto reportado por el proveedor |
 | currency | char(3) | sí |  |  |  | Moneda reportada por el proveedor |
-| provider_paid_at | datetime2(3) | sí |  |  |  | Hora de pago afirmada por el proveedor; nulo cuando falta o no es confiable, nunca se inventa (D-24) |
+| provider_paid_at | datetime2(3) | sí |  |  |  | Hora de pago afirmada por el proveedor o el simulador; nulo cuando falta o no es confiable, nunca se inventa (D-24) |
 | received_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante en que el sistema recibió la notificación, en UTC |
 | verified_at | datetime2(3) | sí |  |  | CK verified_at is null or verified_at >= received_at | Instante en que la evidencia se verificó en el servidor; se compara con el plazo (D-24) |
-| raw_payload | nvarchar(max) | no |  |  |  | Notificación tal como se recibió, para auditoría y conciliación |
+| raw_payload | nvarchar(max) | no |  |  |  | Notificación tal como se recibió del proveedor o del simulador, para auditoría y conciliación |
 | match_result | varchar(12) | no | pending |  | CK match_result in (pending, matched, duplicate, late, unmatched, untrusted) | Resultado de conciliar el evento contra referencias y plazos |
 | resolved_by_kind | varchar(10) | sí |  |  | CK resolved_by_kind in (system, account) | Si el sistema o una persona resolvió el evento |
 | resolved_by_account_id | int | sí |  | FK → user_account.user_account_id | CK present when resolved_by_kind = account | Persona que resolvió un evento apartado (responsable de excepciones, P-07) |
@@ -826,7 +826,7 @@ Toda notificación recibida del simulador de pago en línea de la versión acad�
 
 ### online_payment
 
-Pago en línea verificado de una línea de captura (D-26 generaliza el pago de consulta de D-04): marca la cita como pagada (estado 2) o la reserva de servicios como pagada, y todas las partidas de servicio de la referencia como prepagadas (RN-33). Exactamente uno por referencia y uno por transacción del proveedor (PRN-04); el monto y las horas se copian del evento verificado.
+Pago en línea verificado de una línea de captura (D-26 generaliza el pago de consulta de D-04): marca la cita como pagada (estado 2) o la reserva de servicios como pagada, y todas las partidas de servicio de la referencia como prepagadas (RN-33). Exactamente uno por referencia y uno por transacción del proveedor (PRN-04); el monto y las horas se copian del evento verificado, que en la versión académica es un evento del simulador (D-50).
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |

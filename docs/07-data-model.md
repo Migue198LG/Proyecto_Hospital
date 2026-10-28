@@ -49,7 +49,7 @@ Basis legend: S1 = entity required by the source; S1\* = source entity whose sha
 | Scheduling | `service_booking` | Service-only booking, online or same-day by reception: folio, patient or walk-in customer, booking channel, state, payment deadline `created_at` + 8 hours for an online booking, frozen service policy, cancellation data | D-26; D-37; D-44; RF-21 (P-22/P-24) |
 | Payments | `payment_reference` | Línea de captura per appointment, with or without added services, or per service-only booking: reference, sum of its items, issue and expiry instants, state | S1\* payment; D-04; D-26; PRN-09 (P-01) |
 | Payments | `payment_reference_item` | Items of one reference: the consultation fee and each service charged online, with frozen amounts; a service appears in at most one reference | D-26; RN-33/RN-35 |
-| Payments | `payment_provider_event` | Raw provider notifications with deduplication key, provider payment time, system receipt and verification times, match result, and who or what resolved it, when, and with which financial outcome | P; D-24; PRN-04/PRN-09 (P-01/P-05) |
+| Payments | `payment_provider_event` | Raw provider notifications with deduplication key, provider payment time, system receipt and verification times, match result, and who or what resolved it, when, and with which financial outcome; in the academic version, the events of the simulated payment button | P; D-24; D-38; D-50; PRN-04/PRN-09 (P-01/P-05) |
 | Payments | `online_payment` | Verified online payment of one reference: amount, provider transaction id, provider and verification times; marks the appointment or booking paid and its services prepaid | S1\*; D-26; PRN-04 |
 | Payments | `refund_request` | Entitlement amount, operation key, processing state, evidence, for an appointment, a service-only booking, or an approved incomplete-consultation case | P; RN-07/RN-08; D-36/D-37/D-42; simulated D-38 (P-07) |
 | Payments | `guardian_access_grant` | Time-limited access for a minor's guardian to one appointment's payment reference and payment/refund status, with expiry and reissue after contact verification | D-24; retained pending P-31 since D-34 replaced PRN-12 |
@@ -803,21 +803,21 @@ Items covered by one payment reference (D-26): the consultation fee of the appoi
 
 ### payment_provider_event
 
-Every notification received from the online payment simulator of the academic version (D-38), or from a provider in a production design (P-01), stored raw before any decision, with a deduplication key, the provider's payment time kept apart from the system's receipt and verification times, the match result, and who or what resolved it, when, and with which financial outcome (D-24; PRN-04/PRN-09).
+Every notification received from the online payment simulator of the academic version (D-38), or from a provider in a production design (P-01), stored raw before any decision, with a deduplication key, the provider's payment time kept apart from the system's receipt and verification times, the match result, and who or what resolved it, when, and with which financial outcome (D-24; PRN-04/PRN-09). In the academic version every use of the simulated payment button inserts one event, so the 8-hour deadline is checked against a recorded verification time; no event claims a live provider (D-38; D-50).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | payment_provider_event_id | bigint | no | identity | PK | | Surrogate key |
 | payment_reference_id | int | yes | | FK → payment_reference.payment_reference_id | | Reference the event was matched to; null while unmatched |
-| dedup_key | varchar(100) | no | | | UQ uq_payment_provider_event_dedup | Provider event identifier or idempotency key; a repeated key is a duplicate, never a second payment |
-| provider_transaction_id | varchar(60) | yes | | | | Transaction identifier reported by the provider |
+| dedup_key | varchar(100) | no | | | UQ uq_payment_provider_event_dedup | Provider or simulator event identifier, or idempotency key; a repeated key is a duplicate, never a second payment |
+| provider_transaction_id | varchar(60) | yes | | | | Transaction identifier reported by the provider or the simulator (D-50) |
 | reference_code | varchar(30) | yes | | | | Línea de captura as reported by the provider |
 | amount | decimal(12,2) | yes | | | CK amount is null or amount > 0 | Amount reported by the provider |
 | currency | char(3) | yes | | | | Currency reported by the provider |
-| provider_paid_at | datetime2(3) | yes | | | | Payment time asserted by the provider; null when missing or untrusted, never invented (D-24) |
+| provider_paid_at | datetime2(3) | yes | | | | Payment time asserted by the provider or the simulator; null when missing or untrusted, never invented (D-24) |
 | received_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instant the system received the notification, in UTC |
 | verified_at | datetime2(3) | yes | | | CK verified_at is null or verified_at >= received_at | Instant the evidence was verified server-side; compared with the deadline (D-24) |
-| raw_payload | nvarchar(max) | no | | | | Notification as received, for audit and reconciliation |
+| raw_payload | nvarchar(max) | no | | | | Notification as received from the provider or the simulator, for audit and reconciliation |
 | match_result | varchar(12) | no | pending | | CK match_result in (pending, matched, duplicate, late, unmatched, untrusted) | Outcome of matching the event against references and deadlines |
 | resolved_by_kind | varchar(10) | yes | | | CK resolved_by_kind in (system, account) | Whether the system or a person resolved the event |
 | resolved_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when resolved_by_kind = account | Person who resolved a parked event (exception owner, P-07) |
@@ -826,7 +826,7 @@ Every notification received from the online payment simulator of the academic ve
 
 ### online_payment
 
-Verified online payment of one payment reference (D-26 generalizes the consultation payment of D-04): it marks the appointment paid (status 2) or the service booking paid, and every service item of the reference prepaid (RN-33). Exactly one per reference and one per provider transaction (PRN-04); the amount and times are copied from the verified event.
+Verified online payment of one payment reference (D-26 generalizes the consultation payment of D-04): it marks the appointment paid (status 2) or the service booking paid, and every service item of the reference prepaid (RN-33). Exactly one per reference and one per provider transaction (PRN-04); the amount and times are copied from the verified event, which in the academic version is a simulator event (D-50).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
