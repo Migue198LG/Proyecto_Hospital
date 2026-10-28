@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false">
     <diagram id="er-logical-orders-sales-es" name="er-logical-orders-sales-es">
-    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2480" pageHeight="2300" math="0" shadow="0">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2480" pageHeight="2762" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="L5-capa-entidades" value="Entidades" parent="0" />
@@ -14,7 +14,7 @@
           <mxGeometry x="40" y="70" width="2400" height="30" as="geometry" />
         </mxCell>
         <mxCell id="L5-simbologia" value="Simbología" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L5-capa-notas" connectable="0">
-          <mxGeometry x="40" y="120" width="520" height="256" as="geometry" />
+          <mxGeometry x="40" y="120" width="520" height="272" as="geometry" />
         </mxCell>
         <mxCell id="L5-sim-a0" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L5-simbologia" connectable="0">
           <mxGeometry x="20" y="49" width="2" height="2" as="geometry" />
@@ -64,17 +64,17 @@
         <mxCell id="L5-sim-t3" value="cero o más (o{)" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L5-simbologia" connectable="0">
           <mxGeometry x="140" y="130" width="360" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="L5-sim-claves" value="PK: llave primaria · FK: llave foránea · UK: restricción de unicidad" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L5-simbologia" connectable="0">
-          <mxGeometry x="20" y="160" width="480" height="24" as="geometry" />
+        <mxCell id="L5-sim-claves" value="PK: llave primaria · FK: llave foránea&lt;br&gt;UK: unicidad incondicional de una sola columna" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L5-simbologia" connectable="0">
+          <mxGeometry x="20" y="160" width="480" height="40" as="geometry" />
         </mxCell>
         <mxCell id="L5-sim-ctx" value="Tabla de contexto" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L5-simbologia" connectable="0">
-          <mxGeometry x="20" y="192" width="190" height="50" as="geometry" />
+          <mxGeometry x="20" y="208" width="190" height="50" as="geometry" />
         </mxCell>
         <mxCell id="L5-sim-ctx-id" value="identificador" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L5-sim-ctx" connectable="0">
           <mxGeometry x="0" y="26" width="190" height="24" as="geometry" />
         </mxCell>
         <mxCell id="L5-sim-ctx-t" value="repetida junto a cada tabla propia que la referencia; solo nombre" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L5-simbologia" connectable="0">
-          <mxGeometry x="220" y="194" width="280" height="46" as="geometry" />
+          <mxGeometry x="220" y="210" width="280" height="46" as="geometry" />
         </mxCell>
         <mxCell id="L5-t-payment_order" value="Orden de pago" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L5-capa-entidades">
           <mxGeometry x="1290" y="460" width="320" height="300" as="geometry" />
@@ -142,7 +142,7 @@
         <mxCell id="L5-t-payment_order_item-c-payment_order_id" value="payment_order_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-payment_order_item" connectable="0">
           <mxGeometry x="0" y="76" width="320" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L5-t-payment_order_item-c-payment_order_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-payment_order_item-c-payment_order_id" connectable="0">
+        <mxCell id="L5-t-payment_order_item-c-payment_order_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-payment_order_item-c-payment_order_id" connectable="0">
           <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L5-t-payment_order_item-c-line_number" value="line_number smallint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-payment_order_item" connectable="0">
@@ -163,7 +163,7 @@
         <mxCell id="L5-t-payment_order_item-c-service_request_id" value="service_request_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-payment_order_item" connectable="0">
           <mxGeometry x="0" y="164" width="320" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L5-t-payment_order_item-c-service_request_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-payment_order_item-c-service_request_id" connectable="0">
+        <mxCell id="L5-t-payment_order_item-c-service_request_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-payment_order_item-c-service_request_id" connectable="0">
           <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L5-t-payment_order_item-c-prescription_item_id" value="prescription_item_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-payment_order_item" connectable="0">
@@ -202,9 +202,6 @@
         <mxCell id="L5-t-sale-c-receipt_folio" value="receipt_folio varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale" connectable="0">
           <mxGeometry x="0" y="76" width="260" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L5-t-sale-c-receipt_folio-k" value="UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-sale-c-receipt_folio" connectable="0">
-          <mxGeometry x="190" y="0" width="64" height="22" as="geometry" />
-        </mxCell>
         <mxCell id="L5-t-sale-c-cashier_account_id" value="cashier_account_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale" connectable="0">
           <mxGeometry x="0" y="98" width="260" height="22" as="geometry" />
         </mxCell>
@@ -229,7 +226,7 @@
         <mxCell id="L5-t-sale-c-payment_order_id" value="payment_order_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale" connectable="0">
           <mxGeometry x="0" y="186" width="260" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L5-t-sale-c-payment_order_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-sale-c-payment_order_id" connectable="0">
+        <mxCell id="L5-t-sale-c-payment_order_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-sale-c-payment_order_id" connectable="0">
           <mxGeometry x="190" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L5-t-sale-c-state" value="state varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale" connectable="0">
@@ -259,7 +256,7 @@
         <mxCell id="L5-t-sale_line-c-sale_id" value="sale_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale_line" connectable="0">
           <mxGeometry x="0" y="76" width="380" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L5-t-sale_line-c-sale_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-sale_line-c-sale_id" connectable="0">
+        <mxCell id="L5-t-sale_line-c-sale_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-sale_line-c-sale_id" connectable="0">
           <mxGeometry x="310" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L5-t-sale_line-c-line_number" value="line_number smallint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale_line" connectable="0">
@@ -280,7 +277,7 @@
         <mxCell id="L5-t-sale_line-c-service_request_id" value="service_request_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale_line" connectable="0">
           <mxGeometry x="0" y="164" width="380" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L5-t-sale_line-c-service_request_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-sale_line-c-service_request_id" connectable="0">
+        <mxCell id="L5-t-sale_line-c-service_request_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-sale_line-c-service_request_id" connectable="0">
           <mxGeometry x="310" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L5-t-sale_line-c-quantity" value="quantity int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale_line" connectable="0">
@@ -424,7 +421,7 @@
         <mxCell id="L5-t-sale_void_request-c-sale_id" value="sale_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale_void_request" connectable="0">
           <mxGeometry x="0" y="76" width="290" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L5-t-sale_void_request-c-sale_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-sale_void_request-c-sale_id" connectable="0">
+        <mxCell id="L5-t-sale_void_request-c-sale_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L5-t-sale_void_request-c-sale_id" connectable="0">
           <mxGeometry x="220" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L5-t-sale_void_request-c-requested_by_account_id" value="requested_by_account_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L5-t-sale_void_request" connectable="0">
@@ -728,6 +725,24 @@
               <mxPoint x="1640" y="890" />
             </Array>
           </mxGeometry>
+        </mxCell>
+        <mxCell id="L5-uq-titulo" value="Índices únicos compuestos y filtrados" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=22;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L5-capa-notas" connectable="0">
+          <mxGeometry x="40" y="2330" width="2400" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="L5-uq-intro" value="A nivel de tabla: nombre del índice, columnas en orden y cláusula WHERE. Sus columnas no llevan marca UK; una llave foránea que es única solo así conserva el extremo cero o más (G-1)." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L5-capa-notas" connectable="0">
+          <mxGeometry x="40" y="2366" width="2400" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="L5-uq-payment_order_item" value="&lt;b&gt;Partida de orden de pago&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(payment_order_item)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_payment_order_item_line (payment_order_id, line_number)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_payment_order_item_service_request (service_request_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE service_request_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L5-capa-notas" connectable="0">
+          <mxGeometry x="40" y="2402" width="1185" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="L5-uq-sale" value="&lt;b&gt;Venta&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(sale)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_sale_receipt_folio (receipt_folio)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE receipt_folio IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_sale_payment_order (payment_order_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE payment_order_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L5-capa-notas" connectable="0">
+          <mxGeometry x="1255" y="2402" width="1185" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="L5-uq-sale_line" value="&lt;b&gt;Línea de venta&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(sale_line)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_sale_line_number (sale_id, line_number)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_sale_line_service_request (service_request_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE service_request_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L5-capa-notas" connectable="0">
+          <mxGeometry x="40" y="2572" width="1185" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="L5-uq-sale_void_request" value="&lt;b&gt;Solicitud de anulación de venta&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(sale_void_request)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_sale_void_request_pending (sale_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE state = 'pending'&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L5-capa-notas" connectable="0">
+          <mxGeometry x="1255" y="2582" width="1185" height="100" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

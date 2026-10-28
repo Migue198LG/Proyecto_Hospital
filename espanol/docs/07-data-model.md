@@ -13,7 +13,7 @@ Estado: borrador v0.6, 2026-10-22 (actualización por D-42–D-49; la v0.5 del 2
 - Hora del pago: la hora de pago verificada por el proveedor y las horas de recepción y verificación del sistema son columnas separadas; la verificación del plazo es inclusiva (D-24).
 - Congelación: una cita guarda la especialidad, el consultorio, el precio, la política, el inicio y el fin que aplicaban al agendarla (PRN-05); una receta emitida guarda los datos del doctor y del paciente tal como se imprimieron (PRN-14).
 - Datos de personas (D-45/D-46): `gender` es una sola columna con la misma lista de valores en `patient`, `guardian` y `walk_in_customer`; la lista sigue abierta (P-09), y S1 no nombra ningún campo de sexo ni de género. La estatura, el peso y las alergias reportados por el paciente se agregan como filas nuevas que nunca sobrescriben un valor anterior ni una entrada clínica.
-- Formato del diccionario: un encabezado `### table_name` por tabla, un párrafo con su propósito y después una tabla con exactamente las columnas Columna, Tipo, Nulo, Predeterminado, Clave, Restricciones y Descripción. `Nulo` es `sí` o `no`; `Clave` es `PK`, `FK → tabla.columna` o vacío. El exportador rechaza cualquier desviación.
+- Formato del diccionario: un encabezado `### table_name` por tabla, un párrafo con su propósito y después una tabla con exactamente las columnas Columna, Tipo, Nulo, Predeterminado, Clave, Restricciones y Descripción. `Nulo` es `sí` o `no`; `Clave` es `PK`, `FK → tabla.columna` o vacío. El exportador rechaza cualquier desviación. Cada índice único se escribe `UQ uq_<nombre>` en la fila de su primera columna, seguido, cuando es compuesto o filtrado, de `filtered`, su tupla ordenada de columnas y su cláusula where; `scripts/er_relationships.py` rechaza un índice único sin nombre o cuya tupla omite la columna de la fila (convención de nombres propuesta).
 
 ## 2. Inventario de entidades
 
@@ -83,7 +83,7 @@ Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fue
 ## 3. Modelo lógico entidad-relación
 
 <!-- er-relationships:start -->
-Generado por `../scripts/er_relationships.py` a partir del diccionario de abajo; editar el diccionario, no estas tablas. Es el contenido semántico del diagrama entidad-relación en pata de gallo, que se encarga a Claude Design a partir del brief en español y que el repositorio no dibuja. Extremos de pata de gallo: `||` exactamente uno, `|o`/`o|` cero o uno, `o{` cero o más. El extremo del padre es opcional (`|o`) cuando la llave foránea acepta nulos; el extremo de la hija es cero o uno cuando la columna de llave foránea es la llave primaria o tiene una restricción de unicidad de una sola columna que aplica a todas las filas; una columna que es única solo junto con otras columnas, o solo para algunas filas (filtrada), da cero o más, igual que cualquier otra llave foránea (decisión G-1, 2026-10-19). Cada relación aparece una sola vez, en el panel cuyas tablas propias incluyen a la hija; las tablas propias muestran sus atributos (columnas, PK, FK y UK como en el diccionario) y las tablas de contexto se repiten sin atributos. Los atributos compuestos y multivaluados aparecen como columnas y tablas hijas; ver la correspondencia en la sección 4.
+Generado por `../scripts/er_relationships.py` a partir del diccionario de abajo; editar el diccionario, no estas tablas. Es el contenido semántico del diagrama entidad-relación en pata de gallo, que se encarga a Claude Design a partir del brief en español y que el repositorio no dibuja. Extremos de pata de gallo: `||` exactamente uno, `|o`/`o|` cero o uno, `o{` cero o más. El extremo del padre es opcional (`|o`) cuando la llave foránea acepta nulos; el extremo de la hija es cero o uno cuando la columna de llave foránea es la llave primaria o tiene una restricción de unicidad de una sola columna que aplica a todas las filas; una columna que es única solo junto con otras columnas, o solo para algunas filas (filtrada), da cero o más, igual que cualquier otra llave foránea (decisión G-1, 2026-10-19). Cada relación aparece una sola vez, en el panel cuyas tablas propias incluyen a la hija; las tablas propias muestran sus atributos (columnas con marcas PK y FK, y marca UK solo en una columna con restricción de unicidad incondicional de una sola columna) y las tablas de contexto se repiten sin atributos. Cualquier otro índice único del diccionario, sea compuesto, filtrado a algunas filas o filtrado a valores no nulos, se muestra a nivel de tabla con su nombre, sus columnas en orden y su cláusula where, y no da marca UK a ninguna de sus columnas. Los atributos compuestos y multivaluados aparecen como columnas y tablas hijas; ver la correspondencia en la sección 4.
 
 ### Panel 1: agenda y pagos en línea
 
@@ -587,7 +587,7 @@ Servicio adicional del hospital vendido por caja, distinto de consultas y medica
 | requires_scheduling | bit | no | 0 |  |  | 1 cuando el servicio necesita fecha y hora antes de la realización; la duración es de una hora en la rejilla de 30 minutos (D-32); consultorios y equipo siguen en P-24 |
 | payment_before_fulfillment | bit | no | 1 |  |  | 1 cuando el pago precede a la realización; 0 cuando puede realizarse en el consultorio y cobrarse después (D-26) |
 | requires_prescription | bit | no | 0 |  |  | 1 cuando el servicio administra o suministra un medicamento que requiere receta; se verifica una receta válida antes de la realización (RN-36) |
-| is_custom | bit | no | 0 |  | UQ filtered where is_custom = 1 | 1 solo para la fila mostrada como Servicio personalizado; exactamente una fila así; su precio fijo configurado centralmente es MXN 100.00 (D-39; RN-37), congelado en cada uso; quién puede cambiarlo después es P-02 |
+| is_custom | bit | no | 0 |  | UQ uq_service_custom filtered (is_custom) where is_custom = 1 | 1 solo para la fila mostrada como Servicio personalizado; exactamente una fila así; su precio fijo configurado centralmente es MXN 100.00 (D-39; RN-37), congelado en cada uso; quién puede cambiarlo después es P-02 |
 | is_active | bit | no | 1 |  |  | Los servicios inactivos no pueden solicitarse, reservarse ni venderse |
 
 ### specialty_service
@@ -701,10 +701,10 @@ Cita de consulta con los datos congelados al agendar (PRN-05), su estado (RN-09)
 | --- | --- | --- | --- | --- | --- | --- |
 | appointment_id | int | no | identity | PK |  | Llave sustituta |
 | folio | varchar(20) | no |  |  | UQ uq_appointment_folio | Folio de la cita impreso en el comprobante; único, se permiten huecos |
-| patient_id | int | no |  | FK → patient.patient_id | UQ filtered (patient_id, doctor_id) where status in (1, 2); UQ filtered (patient_id, start_at) where status in (1, 2), PRN-13 proposed | Paciente que asiste |
-| doctor_id | int | no |  | FK → doctor.doctor_id | UQ filtered (doctor_id, start_at) where status in (1, 2) | Doctor que atiende; una cita activa por espacio (RN-02) |
+| patient_id | int | no |  | FK → patient.patient_id | UQ uq_appointment_patient_doctor_active filtered (patient_id, doctor_id) where appointment_status_id in (1, 2); UQ uq_appointment_patient_start_active filtered (patient_id, start_at) where appointment_status_id in (1, 2), PRN-13 proposed | Paciente que asiste |
+| doctor_id | int | no |  | FK → doctor.doctor_id | UQ uq_appointment_doctor_start_active filtered (doctor_id, start_at) where appointment_status_id in (1, 2) | Doctor que atiende; una cita activa por espacio (RN-02) |
 | specialty_id | smallint | no |  | FK → specialty.specialty_id |  | Especialidad congelada al agendar |
-| consultation_room_id | smallint | no |  | FK → consultation_room.consultation_room_id | UQ filtered (consultation_room_id, start_at) where status in (1, 2), PRN-01 | Consultorio congelado al agendar |
+| consultation_room_id | smallint | no |  | FK → consultation_room.consultation_room_id | UQ uq_appointment_room_start_active filtered (consultation_room_id, start_at) where appointment_status_id in (1, 2), PRN-01 proposed | Consultorio congelado al agendar |
 | hospital_shift_id | tinyint | no | | FK → hospital_shift.hospital_shift_id | Cross-table rule: the shift allows consultations and contains the whole interval in local time, enforced by the booking procedure | Turno que contiene la consulta, congelado al agendar como hecho validado (propuesto; D-32) |
 | cancellation_policy_id | smallint | no |  | FK → cancellation_policy.cancellation_policy_id | Cross-table rule: applies_to = consultation | Versión de la política de consultas congelada al agendar |
 | appointment_status_id | tinyint | no | 1 | FK → appointment_status.appointment_status_id |  | Estado actual 1–7; las transiciones siguen la tabla de guardas de `03-business-rules.md` |
@@ -727,7 +727,7 @@ Solicitud del doctor para cancelar una cita, decidida por recepción (RN-08); el
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
 | cancellation_request_id | int | no | identity | PK |  | Llave sustituta |
-| appointment_id | int | no |  | FK → appointment.appointment_id | UQ filtered (appointment_id) where state = pending | Cita que el doctor pide cancelar |
+| appointment_id | int | no |  | FK → appointment.appointment_id | UQ uq_cancellation_request_pending filtered (appointment_id) where state = pending | Cita que el doctor pide cancelar |
 | requested_by_doctor_id | int | no |  | FK → doctor.doctor_id |  | Doctor que solicita; debe ser el doctor asignado |
 | reason | nvarchar(300) | no |  |  |  | Motivo dado por el doctor |
 | requested_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de la solicitud en UTC |
@@ -796,8 +796,8 @@ Partidas cubiertas por una línea de captura (D-26): el costo de la consulta de 
 | payment_reference_id | int | no |  | FK → payment_reference.payment_reference_id | UQ uq_payment_reference_item_line (payment_reference_id, line_number) | Referencia a la que pertenece la partida |
 | line_number | smallint | no |  |  | CK line_number > 0 | Orden en el documento |
 | item_kind | varchar(12) | no |  |  | CK item_kind in (consultation, service) | Costo de consulta o servicio adicional |
-| appointment_id | int | sí | | FK → appointment.appointment_id | CK present when item_kind = consultation; UQ filtered where not null; cross-table rule: never a free replacement appointment (D-42/D-43) | Cita cuyo costo se cobra; una partida de costo por cita, y ninguna para una cita de reposición o de seguimiento sin costo |
-| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when item_kind = service; UQ filtered where not null | Servicio cobrado en línea; a lo sumo una referencia por solicitud (RN-33) |
+| appointment_id | int | sí | | FK → appointment.appointment_id | CK present when item_kind = consultation; UQ uq_payment_reference_item_appointment filtered where not null; cross-table rule: never a free replacement appointment (D-42/D-43) | Cita cuyo costo se cobra; una partida de costo por cita, y ninguna para una cita de reposición o de seguimiento sin costo |
+| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when item_kind = service; UQ uq_payment_reference_item_service_request filtered where not null | Servicio cobrado en línea; a lo sumo una referencia por solicitud (RN-33) |
 | description_snapshot | nvarchar(120) | no |  |  |  | Nombre de la partida tal como se imprimió en la referencia |
 | amount | decimal(12,2) | no |  |  | CK amount >= 0 | Monto congelado en MXN |
 
@@ -1005,7 +1005,7 @@ Receta definitiva creada únicamente mediante el cierre explícito de la consult
 | --- | --- | --- | --- | --- | --- | --- |
 | prescription_id | int | no | identity | PK |  | Llave sustituta |
 | folio | varchar(20) | no |  |  | UQ uq_prescription_folio | Folio asignado al cerrar; el único valor que recepción puede ver, como referencia opaca (RN-14) |
-| consultation_id | int | no |  | FK → consultation.consultation_id | UX ux_prescription_original_consultation filtered where supersedes_prescription_id is null | Consulta cerrada que creó la receta definitiva; máximo una receta original por consulta, mientras una corrección puede referir la misma consulta |
+| consultation_id | int | no |  | FK → consultation.consultation_id | UQ uq_prescription_original_consultation filtered (consultation_id) where supersedes_prescription_id is null | Consulta cerrada que creó la receta definitiva; máximo una receta original por consulta, mientras una corrección puede referir la misma consulta |
 | issued_at | datetime2(3) | no |  |  |  | Instante de emisión en UTC, asignado por el cierre explícito |
 | doctor_name_snapshot | nvarchar(180) | no |  |  |  | Nombre del doctor tal como se imprime, congelado al emitir |
 | doctor_license_snapshot | varchar(20) | no |  |  |  | Cédula profesional tal como se imprime, congelada al emitir |
@@ -1221,7 +1221,7 @@ Líneas de una orden de pago pendiente en el hospital: exactamente un servicio, 
 | line_number | smallint | no |  |  | CK line_number > 0 | Orden en el documento |
 | service_id | smallint | sí |  | FK → service.service_id | CK exactly one of service_id, medication_id is present | Servicio por pagar, cuando aplica |
 | medication_id | int | sí |  | FK → medication.medication_id |  | Medicamento por comprar, cuando aplica |
-| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when service_id is present; UQ filtered where not null | Solicitud de servicio que cobra la línea; una línea de orden por solicitud, y nunca una ya prepagada en línea |
+| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when service_id is present; UQ uq_payment_order_item_service_request filtered where not null | Solicitud de servicio que cobra la línea; una línea de orden por solicitud, y nunca una ya prepagada en línea |
 | prescription_item_id | int | sí |  | FK → prescription_item.prescription_item_id | CK present when medication_id is present | Renglón de la receta que originó la línea; el cajero ve medicamento y cantidad, nunca las indicaciones |
 | description_snapshot | nvarchar(200) | no |  |  |  | Nombre del artículo tal como se imprimió: nombre del servicio, o nombre y presentación del medicamento; sin dosis ni indicación clínica (RN-31) |
 | sellable_unit_snapshot | nvarchar(30) | sí |  |  | CK present when medication_id is present | Unidad vendible del medicamento tal como se imprimió (RN-31) |
@@ -1258,7 +1258,7 @@ Línea de una venta: exactamente un medicamento o un servicio, la cantidad en la
 | line_number | smallint | no |  |  | CK line_number > 0 | Orden en el ticket |
 | medication_id | int | sí |  | FK → medication.medication_id | CK exactly one of medication_id, service_id is present | Medicamento vendido, cuando aplica |
 | service_id | smallint | sí |  | FK → service.service_id |  | Servicio vendido, cuando aplica |
-| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when service_id is present; UQ filtered where not null | Solicitud de servicio que esta línea paga por el canal de caja; una venta de servicio a cliente ocasional crea la solicitud; una solicitud prepagada en línea nunca se vuelve a vender (RN-33) |
+| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when service_id is present; UQ uq_sale_line_service_request filtered where not null | Solicitud de servicio que esta línea paga por el canal de caja; una venta de servicio a cliente ocasional crea la solicitud; una solicitud prepagada en línea nunca se vuelve a vender (RN-33) |
 | quantity | int | no |  |  | CK quantity > 0 | Cantidad en la unidad vendible del medicamento, o número de servicios (D-24) |
 | unit_price | decimal(12,2) | no |  |  | CK unit_price >= 0 | Precio por unidad congelado al momento de la venta |
 | prescription_source | varchar(10) | sí | | | CK prescription_source in (hospital, external); CK present when the medication requires a prescription (fractions I–IV, D-49), enforced by the sale procedure (cross-table); CK null when medication_id is null | Si la receta presentada la emitió este hospital o es externa (propuesto; docs/12; P-08; IQ-12) |

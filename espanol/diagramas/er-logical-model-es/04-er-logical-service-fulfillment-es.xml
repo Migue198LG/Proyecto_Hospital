@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false">
     <diagram id="er-logical-service-fulfillment-es" name="er-logical-service-fulfillment-es">
-    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2600" pageHeight="2330" math="0" shadow="0">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2600" pageHeight="2632" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="L4-capa-entidades" value="Entidades" parent="0" />
@@ -14,7 +14,7 @@
           <mxGeometry x="40" y="70" width="2400" height="30" as="geometry" />
         </mxCell>
         <mxCell id="L4-simbologia" value="Simbología" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L4-capa-notas" connectable="0">
-          <mxGeometry x="40" y="120" width="520" height="256" as="geometry" />
+          <mxGeometry x="40" y="120" width="520" height="272" as="geometry" />
         </mxCell>
         <mxCell id="L4-sim-a0" value="" style="ellipse;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="L4-simbologia" connectable="0">
           <mxGeometry x="20" y="49" width="2" height="2" as="geometry" />
@@ -64,17 +64,17 @@
         <mxCell id="L4-sim-t3" value="cero o más (o{)" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L4-simbologia" connectable="0">
           <mxGeometry x="140" y="130" width="360" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="L4-sim-claves" value="PK: llave primaria · FK: llave foránea · UK: restricción de unicidad" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L4-simbologia" connectable="0">
-          <mxGeometry x="20" y="160" width="480" height="24" as="geometry" />
+        <mxCell id="L4-sim-claves" value="PK: llave primaria · FK: llave foránea&lt;br&gt;UK: unicidad incondicional de una sola columna" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L4-simbologia" connectable="0">
+          <mxGeometry x="20" y="160" width="480" height="40" as="geometry" />
         </mxCell>
         <mxCell id="L4-sim-ctx" value="Tabla de contexto" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L4-simbologia" connectable="0">
-          <mxGeometry x="20" y="192" width="190" height="50" as="geometry" />
+          <mxGeometry x="20" y="208" width="190" height="50" as="geometry" />
         </mxCell>
         <mxCell id="L4-sim-ctx-id" value="identificador" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-sim-ctx" connectable="0">
           <mxGeometry x="0" y="26" width="190" height="24" as="geometry" />
         </mxCell>
         <mxCell id="L4-sim-ctx-t" value="repetida junto a cada tabla propia que la referencia; solo nombre" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L4-simbologia" connectable="0">
-          <mxGeometry x="220" y="194" width="280" height="46" as="geometry" />
+          <mxGeometry x="220" y="210" width="280" height="46" as="geometry" />
         </mxCell>
         <mxCell id="L4-t-service_order" value="Orden de servicio" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
           <mxGeometry x="1390" y="1500" width="260" height="190" as="geometry" />
@@ -403,13 +403,13 @@
         <mxCell id="L4-t-check_in-c-appointment_id" value="appointment_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-check_in" connectable="0">
           <mxGeometry x="0" y="76" width="300" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L4-t-check_in-c-appointment_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-check_in-c-appointment_id" connectable="0">
+        <mxCell id="L4-t-check_in-c-appointment_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-check_in-c-appointment_id" connectable="0">
           <mxGeometry x="230" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L4-t-check_in-c-service_request_id" value="service_request_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-check_in" connectable="0">
           <mxGeometry x="0" y="98" width="300" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L4-t-check_in-c-service_request_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-check_in-c-service_request_id" connectable="0">
+        <mxCell id="L4-t-check_in-c-service_request_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-check_in-c-service_request_id" connectable="0">
           <mxGeometry x="230" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L4-t-check_in-c-checked_in_by_account_id" value="checked_in_by_account_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-check_in" connectable="0">
@@ -445,7 +445,7 @@
         <mxCell id="L4-t-service_result-c-service_request_id" value="service_request_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_result" connectable="0">
           <mxGeometry x="0" y="76" width="300" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L4-t-service_result-c-service_request_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_result-c-service_request_id" connectable="0">
+        <mxCell id="L4-t-service_result-c-service_request_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_result-c-service_request_id" connectable="0">
           <mxGeometry x="230" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L4-t-service_result-c-version_number" value="version_number smallint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_result" connectable="0">
@@ -848,6 +848,18 @@
               <mxPoint x="2280" y="1280" />
             </Array>
           </mxGeometry>
+        </mxCell>
+        <mxCell id="L4-uq-titulo" value="Índices únicos compuestos y filtrados" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=22;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L4-capa-notas" connectable="0">
+          <mxGeometry x="40" y="2360" width="2520" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="L4-uq-intro" value="A nivel de tabla: nombre del índice, columnas en orden y cláusula WHERE. Sus columnas no llevan marca UK; una llave foránea que es única solo así conserva el extremo cero o más (G-1)." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L4-capa-notas" connectable="0">
+          <mxGeometry x="40" y="2396" width="2520" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="L4-uq-check_in" value="&lt;b&gt;Registro de llegada&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(check_in)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_check_in_appointment (appointment_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE appointment_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_check_in_service_request (service_request_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE service_request_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L4-capa-notas" connectable="0">
+          <mxGeometry x="40" y="2432" width="1245" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="L4-uq-service_result" value="&lt;b&gt;Resultado de servicio&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(service_result)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_service_result_version (service_request_id, version_number)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L4-capa-notas" connectable="0">
+          <mxGeometry x="1315" y="2432" width="1245" height="90" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

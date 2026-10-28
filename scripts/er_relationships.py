@@ -13,7 +13,10 @@ column, and the crow's-foot end on each side. Every foreign key is listed once,
 so the panels cover all relationships exactly once. This is the semantic source
 the ER brief hands to Claude Design; the script draws nothing. --check only
 verifies that the file content equals what would be generated.
-Exit status: 0 ok, 1 markers missing, assignment out of date, or --check mismatch. xd
+Every UQ must carry an explicit uq_ name and include its own column; a UQ
+gives a zero-or-one child end only when it has one column and no row filter
+other than not null (decision G-1).
+Exit status: 0 ok, 1 markers missing, assignment out of date, malformed UQ, or --check mismatch. xd
 """
 
 import argparse
@@ -27,6 +30,9 @@ from data_dictionary_xlsx import LANG, ParseError, parse  # noqa: E402 xd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START, END = "<!-- er-relationships:start -->", "<!-- er-relationships:end -->"
 FK_RE = re.compile(r"FK → ([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)")
+# A UQ entry: explicit name, optional ordered column tuple, optional where-clause xd
+UQ_RE = re.compile(r"\bUQ\s+(?P<name>uq_[a-z0-9_]+)(?:\s+filtered)?(?:\s*\((?P<cols>[a-z0-9_,\s]+)\))?"
+                   r"(?:\s+where\s+(?P<where>.*))?")
 # Home tables per panel; every dictionary table must appear exactly once. xd
 PANELS = [
     ("er-logical-scheduling-payments", ["schedule_block", "doctor_unavailability", "appointment_status", "cancellation_policy",
@@ -64,7 +70,10 @@ TEXT = {
                  "to every row; a column that is unique only together with other columns, or only for some rows (filtered), gives "
                  "zero or more, and so does any other foreign key (decision G-1, 2026-10-19). "
                  "Each relationship is listed once, in the panel whose home tables include the child; home tables show their "
-                 "attributes (columns, PK, FK, and UK as in the dictionary), context tables are repeated without attributes. "
+                 "attributes (columns with PK and FK markers, and a UK marker only on a column with an unconditional single-column unique "
+                 "constraint), context tables are repeated without attributes. Every other unique index of the dictionary, whether "
+                 "composite, filtered to some rows, or filtered to non-null values, is shown at table level with its name, ordered "
+                 "columns, and where-clause, and gives none of its columns a UK marker. "
                  "Composite and multivalued attributes appear as columns and child tables; see the mapping in section 4."),
         "panels": {"er-logical-scheduling-payments": "### Panel 1: scheduling and online payments",
                    "er-logical-people-clinical": "### Panel 2: people and clinical records",
@@ -84,7 +93,10 @@ TEXT = {
                  "que aplica a todas las filas; una columna que es única solo junto con otras columnas, o solo para algunas filas (filtrada), "
                  "da cero o más, igual que cualquier otra llave foránea (decisión G-1, 2026-10-19). "
                  "Cada relación aparece una sola vez, en el panel cuyas tablas propias incluyen a la hija; las tablas propias muestran sus "
-                 "atributos (columnas, PK, FK y UK como en el diccionario) y las tablas de contexto se repiten sin atributos. "
+                 "atributos (columnas con marcas PK y FK, y marca UK solo en una columna con restricción de unicidad incondicional de "
+                 "una sola columna) y las tablas de contexto se repiten sin atributos. Cualquier otro índice único del diccionario, sea "
+                 "compuesto, filtrado a algunas filas o filtrado a valores no nulos, se muestra a nivel de tabla con su nombre, sus "
+                 "columnas en orden y su cláusula where, y no da marca UK a ninguna de sus columnas. "
                  "Los atributos compuestos y multivaluados aparecen como columnas y tablas hijas; ver la correspondencia en la sección 4."),
         "panels": {"er-logical-scheduling-payments": "### Panel 1: agenda y pagos en línea",
                    "er-logical-people-clinical": "### Panel 2: personas y registros clínicos",
@@ -108,35 +120,43 @@ def foreign_keys(tables):
     return result
 
 
+def unique_parts(column):
+    """(name, columns, where) for each UQ of a column; columns default to the column itself. xd"""
+    result = []
+    for part in column.constraints.split(";"):
+        if not re.search(r"\bUQ\b", part):
+            continue
+        m = UQ_RE.search(part)
+        if not m:
+            raise SystemExit(f"error: UQ without an explicit uq_ name: {column.name}: {part.strip()}")
+        cols = [c.strip() for c in m.group("cols").split(",")] if m.group("cols") else [column.name]
+        if column.name not in cols:
+            raise SystemExit(f"error: {m.group('name')} is listed on {column.name} but its columns are {cols}")
+        result.append((m.group("name"), cols, (m.group("where") or "").strip()))
+    return result
+
+
 def cardinality(child, parent, column, optional, tables):
     """Parent end || or |o by nullability; child end o| only for a PK or a single-column unfiltered UQ, else o{ (G-1). xd"""
     table = next(t for t in tables if t.name == child)
     col = next(c for c in table.columns if c.name == column)
-    has_uq = re.search(r"\bUQ\b", col.constraints) is not None
-    one_to_one = ("PK" in col.key) or (has_uq and not composite_unique(child, column, tables))
+    one_to_one = ("PK" in col.key) or any(len(cols) == 1 and not _filters_rows(where)
+                                           for _, cols, where in unique_parts(col))
     if child == parent:
         return "|o", "o|"
     return ("|o" if optional else "||"), ("o|" if one_to_one else "o{")
 
 
-def composite_unique(child, column, tables):
-    """True when the column's only uniqueness comes from a multi-column or filtered UQ, which does not make it one-to-one. xd"""
-    table = next(t for t in tables if t.name == child)
-    col = next(c for c in table.columns if c.name == column)
-    if "PK" in col.key or not re.search(r"\bUQ\b", col.constraints):
-        return False
-    parts = [p for p in col.constraints.split(";") if re.search(r"\bUQ\b", p)]
-    return all(("," in p and "(" in p) or "activ" in p or _filters_rows(p) for p in parts)
-
-
-def _filters_rows(part):
+def _filters_rows(where):
     """True when a UQ applies only to some rows: any where-clause except a plain not-null filter (G-1). xd"""
-    m = re.search(r"\bwhere\b(.*)", part)
-    return bool(m) and not re.fullmatch(r"\s*([a-z_]+\s+is\s+)?not null\s*", m.group(1))
+    return bool(where) and not re.fullmatch(r"([a-z_]+\s+is\s+)?not null", where)
 
 
 def generate(tables, lang):
     voc = TEXT[lang]
+    for t in tables:
+        for c in t.columns:
+            unique_parts(c)  # validates every UQ, not only those on foreign keys xd
     fks = foreign_keys(tables)
     by_name = {t.name: t for t in tables}
     home = {name: slug for slug, names in PANELS for name in names}
