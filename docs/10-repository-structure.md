@@ -1,6 +1,6 @@
 # Repository structure
 
-Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sources and the M1 date of 2026-10-26) and 2026-10-26 (single-page copies of the Chen and logical ER XML). This document describes every folder, what belongs in it, and the naming rules, so a new file lands in the right place. Local agent files are listed because the instructions mention them, although Git ignores them.
+Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sources and the M1 date of 2026-10-26) 2026-10-26 (single-page copies of the Chen and logical ER XML), and 2026-10-27 (agent files tracked in Git). This document describes every folder, what belongs in it, and the naming rules, so a new file lands in the right place.
 
 ## Tree
 
@@ -22,8 +22,8 @@ Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sou
 ├── teammates/                     Teammates' work: submissions/ (originals, ignored by Git) and reviews/ (tracked reports)
 ├── espanol/                       Spanish mirror of every Markdown outside the exclusion list, same paths
 │   └── diagramas/                 Editable draw.io XML sources of the DFDs and ER diagrams (owner request, 2026-10-22); no English counterpart
-├── .claude/, .agents/             Local agent configuration: skills and hooks; ignored by Git
-└── AGENTS.md, CLAUDE.md, SKILLS.md  Local agent instructions; ignored by Git
+├── .claude/, .agents/             Shared agent configuration: skills, settings, and hook (worktrees/ and settings.local.json stay local)
+└── AGENTS.md, CLAUDE.md, SKILLS.md  Shared agent instructions
 ```
 
 ## What belongs where
@@ -45,7 +45,7 @@ Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sou
 | `teammates/reviews/` | One review report per submission, from `template.md`, mirrored in `espanol/teammates/reviews/` | Changes to the submission; decisions (they go to the owner documents) |
 | `espanol/` | Mirrors written only through `spanish-sync`; identical relative paths and file names | Content with no English source, except `espanol/diagramas/` |
 | `espanol/diagramas/` | Uncompressed, editable draw.io (diagrams.net) XML sources of the M1 diagrams, one file per artifact name (`dfd-context-es.xml`, `dfd-level-0-es.xml`, `dfd-level-1-p3-scheduling-es.xml`, `dfd-level-2-p3-2-reservation-es.xml`, `er-logical-model-es.xml`, `er-conceptual-chen-es.xml`), kept at the project owner's request of 2026-10-22 as support for editing and for the Claude Design artifacts; their content comes from the text tables and the Spanish briefs, which prevail. The subfolder `er-conceptual-chen-es/` holds one single-page copy of each of the eight pages of `er-conceptual-chen-es.xml` (`00-er-conceptual-chen-es.xml` for the index, then `01-`…`07-` for panels 1–7), split verbatim on 2026-10-26 at the owner's request so each panel opens on its own in draw.io; the multi-page file stays the source and any change is made there and split again. Likewise, `er-logical-model-es/` holds the six pages of `er-logical-model-es.xml` (`00-er-logical-model-es.xml` for the index, then `01-`…`05-` for panels 1–5) | Rendered images or exports, embedded images, compressed payloads, Markdown, or content that is not in the text tables and briefs |
-| `.claude/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`, `SKILLS.md` | Agent instructions, skills, and hooks; `.agents/skills` links to `.claude/skills/` | Anything teammates need: that goes in tracked documents or `scripts/` |
+| `.claude/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`, `SKILLS.md` | Agent instructions, skills, and hooks shared with teammates; `.agents/skills` links to `.claude/skills/` | Personal settings (`.claude/settings.local.json`, `CLAUDE.local.md`, ignored); procedures teammates without an agent need, which also go in tracked documents or `scripts/` |
 
 ## Naming rules
 
@@ -60,7 +60,7 @@ Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sou
 ## Where a new file goes
 
 1. Markdown about the project: a numbered document in `docs/` when it is project-level; `docs/briefs/` when it specifies a visual asset; `docs/diagrams/` when it carries the textual definition of a diagram; `specs/` for a feature; `plans/` for a dated plan.
-2. A script: `scripts/`, with comments ending in ` xd` and a row in the shared-scripts table of `docs/05-spec-driven-development.md`.
+2. A script: `scripts/`, with comments ending in the author's mark, if any ("comment-xd" in `SKILLS.md`), and a row in the shared-scripts table of `docs/05-spec-driven-development.md`.
 3. Generated output: `exports/`, produced only by a script whose command is recorded in the documentation.
 4. A design export: `design/<slug>/`, referenced from the brief's Result section.
 5. A teammate's file for review: `teammates/submissions/`, following `teammates/README.md`; its review goes to `teammates/reviews/`. Markdown under `submissions/` is neither mirrored nor checked.

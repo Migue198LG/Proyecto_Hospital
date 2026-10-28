@@ -98,7 +98,7 @@ A diagram, mockup, prototype, or any other visual asset starts with a brief copi
 
 ## Shared scripts and checks
 
-Agent configuration files (`AGENTS.md`, `CLAUDE.md`, `SKILLS.md`, `.claude/`, `.agents/`) are local and not versioned, so the procedures teammates need live here and in `scripts/`. The scripts need only Python 3 and Bash; run them from the repository root.
+Agent configuration files (`AGENTS.md`, `CLAUDE.md`, `SKILLS.md`, `.claude/`, `.agents/`) are versioned since 2026-10-27 so teammates using Claude Code or Codex share them (the Claude Code hook needs `jq`); personal settings stay in the ignored `.claude/settings.local.json` and `CLAUDE.local.md`. The procedures teammates need without an agent still live here and in `scripts/`. The scripts need only Python 3 and Bash; run them from the repository root.
 
 | Command | Purpose | What it does not prove |
 | --- | --- | --- |

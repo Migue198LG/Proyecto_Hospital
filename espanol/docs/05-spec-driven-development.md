@@ -98,7 +98,7 @@ Un diagrama, boceto, prototipo o cualquier otro activo visual empieza con un bri
 
 ## Scripts y verificaciones compartidos
 
-Los archivos de configuración de agentes (`AGENTS.md`, `CLAUDE.md`, `SKILLS.md`, `.claude/`, `.agents/`) son locales y no se versionan, así que los procedimientos que el equipo necesita viven aquí y en `scripts/`. Los scripts solo requieren Python 3 y Bash; se ejecutan desde la raíz del repositorio.
+Los archivos de configuración de agentes (`AGENTS.md`, `CLAUDE.md`, `SKILLS.md`, `.claude/`, `.agents/`) se versionan desde el 2026-10-27 para que los integrantes del equipo que usan Claude Code o Codex los compartan (el hook de Claude Code requiere `jq`); la configuración personal queda en los archivos ignorados `.claude/settings.local.json` y `CLAUDE.local.md`. Los procedimientos que el equipo necesita sin agente siguen viviendo aquí y en `scripts/`. Los scripts solo requieren Python 3 y Bash; se ejecutan desde la raíz del repositorio.
 
 | Comando | Propósito | Lo que no demuestra |
 | --- | --- | --- |

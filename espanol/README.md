@@ -43,7 +43,7 @@ Las entregas académicas se obtuvieron de las rúbricas originales; no basta con
 
 ## Contexto para agentes
 
-`AGENTS.md`, `CLAUDE.md` y `SKILLS.md` son archivos locales ignorados por Git; los comandos compartidos y la definición de terminado están en la sección de scripts compartidos de `docs/05-spec-driven-development.md`.
+Desde el 2026-10-27 `AGENTS.md`, `CLAUDE.md`, `SKILLS.md`, `.claude/` (skills, configuración y hook) y `.agents/skills` se versionan, así que un integrante del equipo con Claude Code o Codex obtiene la misma configuración; la configuración personal (`.claude/settings.local.json`, `CLAUDE.local.md`) sigue siendo local, y cada colaborador define su propia marca de comentarios y commits en la sección "comment-xd" de `SKILLS.md`. Los comandos compartidos y la definición de terminado están en la sección de scripts compartidos de `docs/05-spec-driven-development.md` para quien trabaje sin agente.
 
 - `AGENTS.md`: instrucciones comunes del proyecto y entrada para Codex.
 - `CLAUDE.md`: importa las mismas instrucciones para Claude Code.

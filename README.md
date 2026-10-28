@@ -41,7 +41,7 @@ The academic deliverables were taken from the original rubrics; preparing mockup
 
 ## Context for agents
 
-`AGENTS.md`, `CLAUDE.md`, and `SKILLS.md` are local files ignored by Git; the shared commands and definition of done are in the shared scripts section of `docs/05-spec-driven-development.md`.
+Since 2026-10-27 `AGENTS.md`, `CLAUDE.md`, `SKILLS.md`, `.claude/` (skills, settings, and hook), and `.agents/skills` are tracked, so a teammate with Claude Code or Codex gets the same setup; personal settings (`.claude/settings.local.json`, `CLAUDE.local.md`) stay local, and each collaborator sets their own comment and commit mark in the "comment-xd" section of `SKILLS.md`. The shared commands and definition of done are in the shared scripts section of `docs/05-spec-driven-development.md` for anyone working without an agent.
 
 - `AGENTS.md`: shared project instructions and entry point for Codex.
 - `CLAUDE.md`: imports the same instructions for Claude Code.

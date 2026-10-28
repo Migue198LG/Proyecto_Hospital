@@ -1,6 +1,6 @@
 # Estructura del repositorio
 
-Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML editables de los diagramas y fecha de M1 del 2026-10-26) y el 2026-10-26 (copias de una sola página de los XML del ER de Chen y del ER lógico). Este documento describe cada carpeta, qué pertenece a ella y las reglas de nombres, para que un archivo nuevo quede en el lugar correcto. Los archivos locales de los agentes se listan porque las instrucciones los mencionan, aunque Git los ignora.
+Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML editables de los diagramas y fecha de M1 del 2026-10-26) el 2026-10-26 (copias de una sola página de los XML del ER de Chen y del ER lógico) y el 2026-10-27 (archivos de agentes versionados en Git). Este documento describe cada carpeta, qué pertenece a ella y las reglas de nombres, para que un archivo nuevo quede en el lugar correcto.
 
 ## Árbol
 
@@ -22,8 +22,8 @@ Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML edit
 ├── teammates/                     Trabajo del equipo: submissions/ (originales, ignorados por Git) y reviews/ (informes versionados)
 ├── espanol/                       Espejo en español de todo Markdown fuera de la lista de exclusión, mismas rutas
 │   └── diagramas/                 Fuentes XML editables de draw.io de los DFD y los diagramas ER (solicitud del propietario, 2026-10-22); sin contraparte en inglés
-├── .claude/, .agents/             Configuración local de agentes: skills y hooks; ignorada por Git
-└── AGENTS.md, CLAUDE.md, SKILLS.md  Instrucciones locales de agentes; ignoradas por Git
+├── .claude/, .agents/             Configuración compartida de agentes: skills, configuración y hook (worktrees/ y settings.local.json siguen locales)
+└── AGENTS.md, CLAUDE.md, SKILLS.md  Instrucciones compartidas de agentes
 ```
 
 ## Qué pertenece a cada lugar
@@ -45,7 +45,7 @@ Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML edit
 | `teammates/reviews/` | Un informe de revisión por entrega, a partir de `template.md`, con espejo en `espanol/teammates/reviews/` | Cambios a la entrega; decisiones (van a los documentos propietarios) |
 | `espanol/` | Espejos escritos solo mediante `spanish-sync`; rutas relativas y nombres de archivo idénticos | Contenido sin fuente en inglés, salvo `espanol/diagramas/` |
 | `espanol/diagramas/` | Fuentes XML editables y sin comprimir de draw.io (diagrams.net) de los diagramas de M1, un archivo por nombre de artefacto (`dfd-context-es.xml`, `dfd-level-0-es.xml`, `dfd-level-1-p3-scheduling-es.xml`, `dfd-level-2-p3-2-reservation-es.xml`, `er-logical-model-es.xml`, `er-conceptual-chen-es.xml`), conservadas por solicitud del propietario del proyecto del 2026-10-22 como apoyo para editar y para los artefactos de Claude Design; su contenido proviene de las tablas de texto y de los briefs en español, que prevalecen. La subcarpeta `er-conceptual-chen-es/` contiene una copia de una sola página de cada una de las ocho páginas de `er-conceptual-chen-es.xml` (`00-er-conceptual-chen-es.xml` para el índice y luego `01-`…`07-` para los paneles 1–7), separadas sin cambios el 2026-10-26 por solicitud del propietario para que cada panel se abra por sí solo en draw.io; el archivo de varias páginas sigue siendo la fuente y cualquier cambio se hace ahí y se vuelve a separar. Del mismo modo, `er-logical-model-es/` contiene las seis páginas de `er-logical-model-es.xml` (`00-er-logical-model-es.xml` para el índice y luego `01-`…`05-` para los paneles 1–5) | Imágenes o exportaciones renderizadas, imágenes incrustadas, contenido comprimido, Markdown o contenido que no esté en las tablas de texto y los briefs |
-| `.claude/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`, `SKILLS.md` | Instrucciones, skills y hooks de agentes; `.agents/skills` enlaza a `.claude/skills/` | Cualquier cosa que el equipo necesite: eso va en documentos versionados o en `scripts/` |
+| `.claude/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`, `SKILLS.md` | Instrucciones, skills y hooks de agentes compartidos con el equipo; `.agents/skills` enlaza a `.claude/skills/` | Configuración personal (`.claude/settings.local.json`, `CLAUDE.local.md`, ignorados); procedimientos que el equipo necesita sin agente, que también van en documentos versionados o en `scripts/` |
 
 ## Reglas de nombres
 
@@ -60,7 +60,7 @@ Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML edit
 ## Dónde va un archivo nuevo
 
 1. Markdown sobre el proyecto: un documento numerado en `docs/` cuando es de nivel de proyecto; `docs/briefs/` cuando especifica un activo visual; `docs/diagrams/` cuando contiene la definición textual de un diagrama; `specs/` para una funcionalidad; `plans/` para un plan con fecha.
-2. Un script: `scripts/`, con comentarios que terminan en ` xd` y una fila en la tabla de scripts compartidos de `docs/05-spec-driven-development.md`.
+2. Un script: `scripts/`, con comentarios que terminan en la marca del autor, si tiene una ("comment-xd" en `SKILLS.md`), y una fila en la tabla de scripts compartidos de `docs/05-spec-driven-development.md`.
 3. Salida generada: `exports/`, producida solo por un script cuyo comando está registrado en la documentación.
 4. Una exportación de diseño: `design/<slug>/`, referenciada desde la sección Resultado del brief.
 5. Un archivo de un integrante del equipo para revisión: `teammates/submissions/`, siguiendo `teammates/README.md`; su revisión va a `teammates/reviews/`. El Markdown dentro de `submissions/` no se espeja ni se verifica.
