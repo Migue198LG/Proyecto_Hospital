@@ -142,7 +142,7 @@ Each collaborator may have a personal mark. The agent applies the mark only of t
 5. Write `teammates/reviews/<same stem>.md` from `teammates/reviews/template.md` and its Spanish mirror `espanol/teammates/reviews/<same stem>.md` from the Spanish template. Name the submission in the header table; do not link to it (it may not be in the repository). Quote only what is needed to locate an issue. Every finding has a location, basis with identifiers, severity, and suggested change.
 6. Record in the report any gap or inconsistency the submission reveals in the owner documents. Do not change the owner documents as part of the review; the user decides afterwards through the usual procedure.
 7. Run `python3 scripts/trace_check.py` (reviews are scanned and mirrored; `submissions/` is skipped). If the submission uses an identifier that does not exist in the project, write it in the report without the hyphen (for example `RN 30`, marked "not defined") so the checker does not treat it as a citation.
-8. Report to the user: verdict, blocking findings, and whether the author agreed to share the originals. Sharing happens only through `/commit-push` with `git add -f`, when the user asks.
+8. Report to the user: verdict, blocking findings, and whether the author agreed to share the originals. Sharing happens only through a commit the user asks for (`commit-push`) with `git add -f`.
 
 ### Rules
 

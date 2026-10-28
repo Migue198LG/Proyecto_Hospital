@@ -40,7 +40,7 @@ Team agreements: five roles (patient, doctor, receptionist, cashier, and adminis
 - When a missing business decision would change the outcome, identify the open question and continue with independent work. Do not silently fill in that rule.
 - Mockups use fictional data. Document visual decisions, empty states, errors, and permissions for each screen. The prototype does not demonstrate that permissions, hospital-network access, or the rules are implemented.
 - Every diagram, mockup, prototype, or other visual asset starts with a brief in `docs/briefs/` (skill `visual-brief`, template `docs/briefs/template.md`): purpose, content, style, format, constraints, the instructions Claude Design needs, and the result actually obtained. Every diagram, chart, mockup, and prototype, including the DFDs and the ER diagram, is commissioned through Claude Design from its brief; the repository holds only the exact semantic content (tables in the documents) and never renders a visual with Mermaid, Graphviz, DOT, SVG, drawing libraries, or scripts. For M1, Claude Design receives only the Spanish DFD and ER briefs and produces the artifacts in Spanish. Never say Claude Design was used when only the brief exists.
-- Teammates' work is reviewed, never edited: read it from `teammates/submissions/`, write the report from `teammates/reviews/template.md` (skill `review-submission`), compare it with D-01–D-09 and D-24–D-49, RF/RNF, RN, UI, the data model, and `docs/06-source-requirements.md`, cite identifiers, and label PRN-* and plan items as proposals and P-*/IQ-* as open. Gaps the review finds in the owner documents go into the report, not into silent fixes.
+- Teammates edit the repository like the owner, with or without an agent, under these same rules. Only a submission handed over for review is never edited: read it from `teammates/submissions/`, write the report from `teammates/reviews/template.md` (skill `review-submission`), compare it with D-01–D-09 and D-24–D-49, RF/RNF, RN, UI, the data model, and `docs/06-source-requirements.md`, cite identifiers, and label PRN-* and plan items as proposals and P-*/IQ-* as open. Gaps the review finds in the owner documents go into the report, not into silent fixes.
 - Before writing production code, define the task's behavior and acceptance criteria. Verify relevant rules and boundaries, not just the happy path.
 - Keep the PDFs in `contexto/` as original sources. Update the derived documentation without modifying those PDFs.
 - Do not choose tools, frameworks, or infrastructure as part of a mockup task unless the user asks for it.
@@ -58,7 +58,7 @@ Team agreements: five roles (patient, doctor, receptionist, cashier, and adminis
 
 ## Git
 
-- Do not commit or push unless the user explicitly asks; in Claude Code, only through `/commit-push`. Commit messages are in Spanish. Never add `Co-Authored-By` or other AI attribution trailers.
+- Do not commit or push unless the user explicitly asks, in words or with `/commit-push`; when they do, follow the `commit-push` procedure, and push only if they asked to push or used `/commit-push`. Commit messages are in Spanish. Never add `Co-Authored-By` or other AI attribution trailers.
 - Never force-push, amend, or rewrite history. Do not stage secrets, credentials, or local-only files.
 - `teammates/submissions/` is ignored by Git. Stage a submission with `git add -f` only when its author agreed to share it (in its `request.md` or in writing) and the user asks for it.
 
