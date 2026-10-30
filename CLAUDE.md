@@ -25,3 +25,4 @@ Claude must never create or render a diagram, chart, graph, mockup, or other vis
 - Claude must not commission unrelated briefs unless the user requests them.
 - The visual brief's Result section is the record of what actually happened.
 - Owner-requested exception (2026-10-22): editable, uncompressed draw.io XML sources of the M1 DFD and ER diagrams live in `espanol/diagramas/`; any collaborator's Claude may create new ones and edit existing ones, keeping them derived from the text tables and Spanish briefs (which prevail); the repository never renders or exports them to images.
+- Owner-requested exception (2026-10-29): the Gate Boards of the the-foreman plugin may be rendered and published as private status pages. They show workflow progress only, never diagrams, mockups, or deliverable content, and they never enter the repository.
