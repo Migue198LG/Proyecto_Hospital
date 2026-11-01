@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false">
     <diagram id="er-logical-people-clinical-es" name="er-logical-people-clinical-es">
-    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2820" pageHeight="3772" math="0" shadow="0">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2820" pageHeight="3882" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="L2-capa-entidades" value="Entidades" parent="0" />
@@ -359,7 +359,7 @@
           <mxGeometry x="0" y="142" width="260" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_allergy" value="Alergia del paciente" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L2-capa-entidades">
-          <mxGeometry x="1650" y="460" width="340" height="300" as="geometry" />
+          <mxGeometry x="1650" y="460" width="340" height="322" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_allergy-id" value="patient_allergy" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
           <mxGeometry x="0" y="30" width="340" height="24" as="geometry" />
@@ -376,44 +376,47 @@
         <mxCell id="L2-t-patient_allergy-c-medical_record_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L2-t-patient_allergy-c-medical_record_id" connectable="0">
           <mxGeometry x="270" y="0" width="64" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_allergy-c-description" value="description nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
+        <mxCell id="L2-t-patient_allergy-c-line_number" value="line_number smallint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
           <mxGeometry x="0" y="98" width="340" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_allergy-c-source" value="source varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
+        <mxCell id="L2-t-patient_allergy-c-description" value="description nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
           <mxGeometry x="0" y="120" width="340" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_allergy-c-recorded_by_doctor_id" value="recorded_by_doctor_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
+        <mxCell id="L2-t-patient_allergy-c-source" value="source varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
           <mxGeometry x="0" y="142" width="340" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="L2-t-patient_allergy-c-recorded_by_doctor_id" value="recorded_by_doctor_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
+          <mxGeometry x="0" y="164" width="340" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_allergy-c-recorded_by_doctor_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L2-t-patient_allergy-c-recorded_by_doctor_id" connectable="0">
           <mxGeometry x="270" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_allergy-c-reported_by_account_id" value="reported_by_account_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
-          <mxGeometry x="0" y="164" width="340" height="22" as="geometry" />
+          <mxGeometry x="0" y="186" width="340" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_allergy-c-reported_by_account_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L2-t-patient_allergy-c-reported_by_account_id" connectable="0">
           <mxGeometry x="270" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_allergy-c-recorded_at" value="recorded_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
-          <mxGeometry x="0" y="186" width="340" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L2-t-patient_allergy-c-is_active" value="is_active bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
           <mxGeometry x="0" y="208" width="340" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_allergy-c-inactivated_at" value="inactivated_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
+        <mxCell id="L2-t-patient_allergy-c-is_active" value="is_active bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
           <mxGeometry x="0" y="230" width="340" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_allergy-c-inactivation_reason" value="inactivation_reason nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
+        <mxCell id="L2-t-patient_allergy-c-inactivated_at" value="inactivated_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
           <mxGeometry x="0" y="252" width="340" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_allergy-c-supersedes_patient_allergy_id" value="supersedes_patient_allergy_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
+        <mxCell id="L2-t-patient_allergy-c-inactivation_reason" value="inactivation_reason nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
           <mxGeometry x="0" y="274" width="340" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="L2-t-patient_allergy-c-supersedes_patient_allergy_id" value="supersedes_patient_allergy_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_allergy" connectable="0">
+          <mxGeometry x="0" y="296" width="340" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_allergy-c-supersedes_patient_allergy_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L2-t-patient_allergy-c-supersedes_patient_allergy_id" connectable="0">
           <mxGeometry x="270" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_condition" value="Padecimiento previo" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L2-capa-entidades">
-          <mxGeometry x="2430" y="1470" width="350" height="260" as="geometry" />
+          <mxGeometry x="2430" y="1470" width="350" height="282" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_condition-id" value="patient_condition" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L2-t-patient_condition" connectable="0">
           <mxGeometry x="0" y="30" width="350" height="24" as="geometry" />
@@ -430,29 +433,32 @@
         <mxCell id="L2-t-patient_condition-c-medical_record_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L2-t-patient_condition-c-medical_record_id" connectable="0">
           <mxGeometry x="280" y="0" width="64" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_condition-c-description" value="description nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
+        <mxCell id="L2-t-patient_condition-c-line_number" value="line_number smallint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
           <mxGeometry x="0" y="98" width="350" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_condition-c-recorded_by_doctor_id" value="recorded_by_doctor_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
+        <mxCell id="L2-t-patient_condition-c-description" value="description nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
           <mxGeometry x="0" y="120" width="350" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="L2-t-patient_condition-c-recorded_by_doctor_id" value="recorded_by_doctor_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
+          <mxGeometry x="0" y="142" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_condition-c-recorded_by_doctor_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L2-t-patient_condition-c-recorded_by_doctor_id" connectable="0">
           <mxGeometry x="280" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_condition-c-recorded_at" value="recorded_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
-          <mxGeometry x="0" y="142" width="350" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L2-t-patient_condition-c-is_active" value="is_active bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
           <mxGeometry x="0" y="164" width="350" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_condition-c-inactivated_at" value="inactivated_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
+        <mxCell id="L2-t-patient_condition-c-is_active" value="is_active bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
           <mxGeometry x="0" y="186" width="350" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_condition-c-inactivation_reason" value="inactivation_reason nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
+        <mxCell id="L2-t-patient_condition-c-inactivated_at" value="inactivated_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
           <mxGeometry x="0" y="208" width="350" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-patient_condition-c-supersedes_patient_condition_id" value="supersedes_patient_condition_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
+        <mxCell id="L2-t-patient_condition-c-inactivation_reason" value="inactivation_reason nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
           <mxGeometry x="0" y="230" width="350" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="L2-t-patient_condition-c-supersedes_patient_condition_id" value="supersedes_patient_condition_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-patient_condition" connectable="0">
+          <mxGeometry x="0" y="252" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-patient_condition-c-supersedes_patient_condition_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L2-t-patient_condition-c-supersedes_patient_condition_id" connectable="0">
           <mxGeometry x="280" y="0" width="64" height="22" as="geometry" />
@@ -1367,6 +1373,12 @@
         </mxCell>
         <mxCell id="L2-uq-patient_guardian" value="&lt;b&gt;Vínculo de tutela&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(patient_guardian)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_patient_guardian_active (patient_id, guardian_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE is_active = 1&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto y filtrado&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L2-capa-notas" connectable="0">
           <mxGeometry x="40" y="3632" width="1355" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="L2-uq-patient_condition" value="&lt;b&gt;Padecimiento previo&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(patient_condition)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_patient_condition_line (medical_record_id, line_number)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L2-capa-notas" connectable="0">
+          <mxGeometry x="40" y="3752" width="1355" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="L2-uq-patient_allergy" value="&lt;b&gt;Alergia del paciente&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(patient_allergy)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_patient_allergy_line (medical_record_id, line_number)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L2-capa-notas" connectable="0">
+          <mxGeometry x="1425" y="3702" width="1355" height="90" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

@@ -154,7 +154,7 @@
         <mxCell id="C0-sim-note-txt" value="Anotación del brief" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="C0-simbologia" connectable="0">
           <mxGeometry x="935" y="324" width="220" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="C0-totales" value="Totales: 53 tipos de entidad (46 regulares y 7 débiles), 155 relaciones (7 identificadoras), 3 atributos multivaluados, 21 atributos compuestos y 15 atributos derivados." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="C0-capa-notas" connectable="0">
+        <mxCell id="C0-totales" value="Totales: 55 tipos de entidad (46 regulares y 9 débiles), 162 relaciones (9 identificadoras), 1 atributo multivaluado, 21 atributos compuestos y 15 atributos derivados." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="C0-capa-notas" connectable="0">
           <mxGeometry x="40" y="534" width="2200" height="30" as="geometry" />
         </mxCell>
         <mxCell id="C0-mapa-titulo" value="Mapa de paneles" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="C0-capa-notas" connectable="0">
@@ -232,10 +232,10 @@
         <mxCell id="C0-mapa-f4-c1" value="er-chen-clinical-es" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-mapa-f4" connectable="0">
           <mxGeometry x="360" y="0" width="300" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="C0-mapa-f4-c2" value="Expediente clínico; Consulta; Adenda de consulta; Entrada de receta en consulta; Receta; Partida de receta; Entrega de receta por correo; Intento de envío de receta" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-mapa-f4" connectable="0">
+        <mxCell id="C0-mapa-f4-c2" value="Expediente clínico; Alergia; Padecimiento previo; Consulta; Adenda de consulta; Entrada de receta en consulta; Receta; Partida de receta; Entrega de receta por correo; Intento de envío de receta" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-mapa-f4" connectable="0">
           <mxGeometry x="660" y="0" width="1000" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="C0-mapa-f4-c3" value="R43–R55, R133" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-mapa-f4" connectable="0">
+        <mxCell id="C0-mapa-f4-c3" value="R43–R55, R133, R156–R162" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-mapa-f4" connectable="0">
           <mxGeometry x="1660" y="0" width="420" height="30" as="geometry" />
         </mxCell>
         <mxCell id="C0-mapa-f5" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="C0-mapa" connectable="0">
@@ -310,7 +310,7 @@
         <mxCell id="C0-refs-f1-c1" value="3" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-refs-f1" connectable="0">
           <mxGeometry x="420" y="0" width="160" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="C0-refs-f1-c2" value="1, 2, 5, 6, 7" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-refs-f1" connectable="0">
+        <mxCell id="C0-refs-f1-c2" value="1, 2, 4, 5, 6, 7" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-refs-f1" connectable="0">
           <mxGeometry x="580" y="0" width="320" height="30" as="geometry" />
         </mxCell>
         <mxCell id="C0-refs-f2" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="C0-refs" connectable="0">
@@ -634,13 +634,13 @@
         <mxCell id="C0-trans-f3-c0" value="T3" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f3" connectable="0">
           <mxGeometry x="0" y="0" width="80" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="C0-trans-f3-c1" value="`patient_allergy`, `patient_condition` (filas hijas de `medical_record`); `self_reported_health_entry` (filas hijas de solo inserción de `patient`)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f3" connectable="0">
+        <mxCell id="C0-trans-f3-c1" value="`self_reported_health_entry` (filas hijas de solo inserción de `patient`)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f3" connectable="0">
           <mxGeometry x="80" y="0" width="620" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="C0-trans-f3-c2" value="Atributos multivaluados compuestos &quot;Alergias&quot; y &quot;Padecimientos previos&quot; de Expediente clínico y &quot;Medidas reportadas por el paciente&quot; de Paciente; cada valor conserva su autor y, en alergias y padecimientos, el valor que corrige en las filas lógicas (D-24; D-46; PRN-14), mostrado como anotación" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f3" connectable="0">
+        <mxCell id="C0-trans-f3-c2" value="Atributo multivaluado compuesto &quot;Medidas reportadas por el paciente&quot; de Paciente; cada valor conserva en las filas lógicas la cuenta que lo capturó (D-46), mostrada como anotación" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f3" connectable="0">
           <mxGeometry x="700" y="0" width="760" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="C0-trans-f3-c3" value="Se absorben 3 tablas y sus 9 relaciones (expediente, doctor autor y vínculo de corrección de cada alergia y padecimiento, la cuenta que capturó una alergia reportada por el paciente, y el paciente y la cuenta que reporta de cada medida reportada por el paciente)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f3" connectable="0">
+        <mxCell id="C0-trans-f3-c3" value="Se absorben 1 tabla y sus 2 relaciones (el paciente y la cuenta que reporta de cada medida); hasta el 2026-10-31 T3 también absorbía `patient_allergy` y `patient_condition`, ahora entidades débiles según T5 (U-1)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f3" connectable="0">
           <mxGeometry x="1460" y="0" width="520" height="80" as="geometry" />
         </mxCell>
         <mxCell id="C0-trans-f4" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="C0-trans" connectable="0">
@@ -664,13 +664,13 @@
         <mxCell id="C0-trans-f5-c0" value="T5" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f5" connectable="0">
           <mxGeometry x="0" y="0" width="80" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="C0-trans-f5-c1" value="Tablas cuya unicidad en el diccionario es (dueña, número de secuencia): `payment_reference_item`, `consultation_prescription_entry`, `prescription_item`, `payment_order_item`, `sale_line` (`line_number`), `prescription_email_attempt` (`attempt_number`), `service_result` (`version_number`)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f5" connectable="0">
+        <mxCell id="C0-trans-f5-c1" value="Tablas cuya unicidad en el diccionario es (dueña, número de secuencia): `payment_reference_item`, `consultation_prescription_entry`, `prescription_item`, `payment_order_item`, `sale_line`, `patient_allergy`, `patient_condition` (`line_number`), `prescription_email_attempt` (`attempt_number`), `service_result` (`version_number`)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f5" connectable="0">
           <mxGeometry x="80" y="0" width="620" height="60" as="geometry" />
         </mxCell>
         <mxCell id="C0-trans-f5-c2" value="Entidades débiles identificadas por su dueña mediante una relación identificadora (rombo doble), con el número de secuencia como clave parcial" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f5" connectable="0">
           <mxGeometry x="700" y="0" width="760" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="C0-trans-f5-c3" value="7 entidades débiles, 7 relaciones identificadoras" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f5" connectable="0">
+        <mxCell id="C0-trans-f5-c3" value="9 entidades débiles, 9 relaciones identificadoras" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-trans-f5" connectable="0">
           <mxGeometry x="1460" y="0" width="520" height="60" as="geometry" />
         </mxCell>
         <mxCell id="C0-trans-f6" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="C0-trans" connectable="0">
@@ -919,13 +919,13 @@
         <mxCell id="C0-dep-f11" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="C0-dep" connectable="0">
           <mxGeometry x="0" y="330" width="1840" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="C0-dep-f11-c0" value="Alergias y Padecimientos previos como versiones vinculadas" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-dep-f11" connectable="0">
+        <mxCell id="C0-dep-f11-c0" value="Alergia y Padecimiento previo como versiones vinculadas (R159, R162)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-dep-f11" connectable="0">
           <mxGeometry x="0" y="0" width="900" height="30" as="geometry" />
         </mxCell>
         <mxCell id="C0-dep-f11-c1" value="D-24 (confirmado) con PRN-14" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-dep-f11" connectable="0">
           <mxGeometry x="900" y="0" width="520" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="C0-dep-f11-c2" value="propuesta · PRN-14 solo en la anotación de corrección" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-dep-f11" connectable="0">
+        <mxCell id="C0-dep-f11-c2" value="propuesta · PRN-14 solo en R159 y R162" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-dep-f11" connectable="0">
           <mxGeometry x="1420" y="0" width="420" height="30" as="geometry" />
         </mxCell>
         <mxCell id="C0-dep-f12" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="C0-dep" connectable="0">
@@ -1099,7 +1099,7 @@
         <mxCell id="C0-dep-f26" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="C0-dep" connectable="0">
           <mxGeometry x="0" y="780" width="1840" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="C0-dep-f26-c0" value="Etiquetado y presentación de Medidas reportadas por el paciente (Paciente) y del origen de Alergias" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-dep-f26" connectable="0">
+        <mxCell id="C0-dep-f26-c0" value="Etiquetado y presentación de Medidas reportadas por el paciente (Paciente) y del origen de Alergia; R158 para el tutor de un menor vinculado" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-dep-f26" connectable="0">
           <mxGeometry x="0" y="0" width="900" height="30" as="geometry" />
         </mxCell>
         <mxCell id="C0-dep-f26-c1" value="P-32" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="C0-dep-f26" connectable="0">
@@ -5502,89 +5502,6 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-nota-rep" value="Tabla hija `patient_allergy`; cada valor conserva además su autor (`recorded_by_doctor_id`, o `reported_by_account_id` para una entrada reportada por el paciente) y el valor que corrige (`supersedes_patient_allergy_id`): anotación, no relaciones (T3); un valor reportado por el paciente nunca sustituye una entrada clínica" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
-          <mxGeometry x="489" y="1564" width="420" height="80" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-description" value="descripción" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="244" y="1688" width="120" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-source-nota" value="D-46; etiquetado P-32" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
-          <mxGeometry x="380" y="1652" width="150" height="30" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-source" value="origen" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="395" y="1688" width="120" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-recorded_at" value="registrada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="546" y="1688" width="130" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-is_active" value="vigente" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="692" y="1688" width="120" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-inactivated_at" value="inactivada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="828" y="1688" width="130" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-inactivation_reason" value="motivo de inactivación" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="974" y="1688" width="180" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias" value="Alergias" style="ellipse;shape=doubleEllipse;margin=3;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="639" y="1784" width="120" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-description-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.280000;entryY=0;entryDx=0;entryDy=2.040;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-description" target="C4-a-medical_record-m-alergias">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="304" y="1770" />
-              <mxPoint x="672.6" y="1770" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-source-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.368000;entryY=0;entryDx=0;entryDy=0.710;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-source" target="C4-a-medical_record-m-alergias">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="455" y="1758" />
-              <mxPoint x="683.16" y="1758" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-recorded_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.456000;entryY=0;entryDx=0;entryDy=0.078;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-recorded_at" target="C4-a-medical_record-m-alergias">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="611" y="1746" />
-              <mxPoint x="693.72" y="1746" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.544000;entryY=0;entryDx=0;entryDy=0.078;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-is_active" target="C4-a-medical_record-m-alergias">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="752" y="1746" />
-              <mxPoint x="704.28" y="1746" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-inactivated_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.632000;entryY=0;entryDx=0;entryDy=0.710;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-inactivated_at" target="C4-a-medical_record-m-alergias">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="893" y="1758" />
-              <mxPoint x="714.84" y="1758" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-inactivation_reason-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.720000;entryY=0;entryDx=0;entryDy=2.040;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias-inactivation_reason" target="C4-a-medical_record-m-alergias">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1064" y="1770" />
-              <mxPoint x="725.4" y="1770" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-alergias-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-alergias" target="C4-e-medical_record">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="699" y="1842" />
-              <mxPoint x="688" y="1842" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
         <mxCell id="C4-a-medical_record-blood_type" value="tipo de sangre" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
           <mxGeometry x="65" y="2028" width="130" height="40" as="geometry" />
         </mxCell>
@@ -5604,75 +5521,6 @@
             <Array as="points">
               <mxPoint x="293" y="2010" />
               <mxPoint x="528" y="2010" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-nota-rep" value="Tabla hija `patient_condition`, misma anotación que Alergias salvo el autor reportado por el paciente; no tiene componente origen porque `patient_condition` no tiene columna `source` (D-46 abarca solo alergias, estatura y peso)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
-          <mxGeometry x="553" y="2172" width="420" height="70" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-description" value="descripción" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="391" y="2124" width="120" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-recorded_at" value="registrada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="527" y="2124" width="130" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-is_active" value="vigente" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="673" y="2124" width="120" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-inactivated_at" value="inactivada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="809" y="2124" width="130" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-inactivation_reason" value="motivo de inactivación" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="955" y="2124" width="180" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos" value="Padecimientos previos" style="ellipse;shape=doubleEllipse;margin=3;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
-          <mxGeometry x="668" y="2028" width="190" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-description-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.280000;entryY=1;entryDx=0;entryDy=-2.040;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-description" target="C4-a-medical_record-m-padecimientos-previos">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="451" y="2082" />
-              <mxPoint x="721.2" y="2082" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-recorded_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.343158;entryY=1;entryDx=0;entryDy=-1.009;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-recorded_at" target="C4-a-medical_record-m-padecimientos-previos">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="592" y="2094" />
-              <mxPoint x="733.2" y="2094" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.406316;entryY=1;entryDx=0;entryDy=-0.354;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-is_active" target="C4-a-medical_record-m-padecimientos-previos">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="733" y="2106" />
-              <mxPoint x="745.2" y="2106" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-inactivated_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.656842;entryY=1;entryDx=0;entryDy=-1.009;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-inactivated_at" target="C4-a-medical_record-m-padecimientos-previos">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="874" y="2094" />
-              <mxPoint x="792.8" y="2094" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-inactivation_reason-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.720000;entryY=1;entryDx=0;entryDy=-2.040;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos-inactivation_reason" target="C4-a-medical_record-m-padecimientos-previos">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1045" y="2082" />
-              <mxPoint x="804.8" y="2082" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="C4-a-medical_record-m-padecimientos-previos-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-medical_record-m-padecimientos-previos" target="C4-e-medical_record">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="763" y="1998" />
-              <mxPoint x="688" y="1998" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -6528,6 +6376,259 @@
             <Array as="points">
               <mxPoint x="2400" y="3240" />
               <mxPoint x="2400" y="2580" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-e-patient_allergy" value="Alergia" style="shape=ext;double=1;margin=3;rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="490" y="1420" width="220" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-patient_allergy-tabla" value="patient_allergy" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-patient_allergy" connectable="0">
+          <mxGeometry x="10" y="66" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-id" value="&lt;span style=&quot;border-bottom: 1px dotted&quot;&gt;número de línea&lt;/span&gt;" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="50" y="1330" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_allergy-id" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-description" value="descripción" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="218" y="1330" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-description-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.233333;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_allergy-description" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-source" value="origen" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="356" y="1330" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-source-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.366667;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_allergy-source" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-recorded_at" value="registrada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="494" y="1330" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-recorded_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_allergy-recorded_at" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-is_active" value="vigente" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="642" y="1330" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.633333;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_allergy-is_active" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-inactivated_at" value="inactivada en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="780" y="1330" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-inactivated_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.766667;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_allergy-inactivated_at" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-inactivation_reason" value="motivo de inactivación" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="928" y="1330" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-inactivation_reason-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_allergy-inactivation_reason" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_allergy-source-nota" value="D-46; etiquetado P-32" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="341" y="1294" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R156" value="documenta" style="shape=rhombus;double=1;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="520" y="1640" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R156-num" value="R156" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R156" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R156-nota" value="Rombo doble; clave parcial número de línea; versiones vinculadas (D-24)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="690" y="1662" width="250" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R156-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R156" target="C4-e-medical_record">
+          <mxGeometry relative="1" width="20" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R156-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R156" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" width="30" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-x-doctor-3" value="Doctor" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="40" y="1452" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-doctor-3-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-x-doctor-3" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R157" value="consigna" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="250" y="1440" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R157-num" value="R157" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R157" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R157-nota" value="Exactamente uno de Doctor (R157, origen clínico) o Cuenta de usuario (R158): anotación (D-46)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="205" y="1524" width="240" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R157-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R157" target="C4-x-doctor-3">
+          <mxGeometry relative="1" width="20" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R157-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R157" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" width="30" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-x-user_account-1" value="Cuenta de usuario" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="40" y="1612" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-user_account-1-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-x-user_account-1" connectable="0">
+          <mxGeometry x="0" y="36" width="170" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R158" value="reporta" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="250" y="1600" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R158-num" value="R158" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R158" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R158-nota" value="Reportada por el paciente (D-34; D-46); tutor de un menor vinculado: P-32" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="205" y="1686" width="240" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R158-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R158" target="C4-x-user_account-1">
+          <mxGeometry relative="1" width="20" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R158-b" value="N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.9;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R158" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" width="30" x="0.8" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="450" y="1640" />
+              <mxPoint x="450" y="1528" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R159" value="sustituye a" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="790" y="1440" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R159-num" value="R159" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R159" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R159-nota" value="Mismo expediente y mismo origen; una versión reportada por el paciente nunca sustituye una entrada clínica (D-46): anotación. propuesta · PRN-14; uno a uno como R52 (I-2)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="960" y="1430" width="170" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R159-a" value="1 · sustituye" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R159" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" width="100" x="0.2" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R159-b" value="1 · es sustituida por" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.9;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R159" target="C4-e-patient_allergy">
+          <mxGeometry relative="1" width="150" x="0.1" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="870" y="1570" />
+              <mxPoint x="688" y="1570" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-e-patient_condition" value="Padecimiento previo" style="shape=ext;double=1;margin=3;rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=16;fontStyle=1;fontColor=#1A1A1A;verticalAlign=middle;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="490" y="2200" width="220" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-e-patient_condition-tabla" value="patient_condition" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontFamily=Courier New;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-e-patient_condition" connectable="0">
+          <mxGeometry x="10" y="66" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-id" value="&lt;span style=&quot;border-bottom: 1px dotted&quot;&gt;número de línea&lt;/span&gt;" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="140" y="2380" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-id-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.100000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_condition-id" target="C4-e-patient_condition">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-description" value="descripción" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="308" y="2380" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-description-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.260000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_condition-description" target="C4-e-patient_condition">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-recorded_at" value="registrado en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="446" y="2380" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-recorded_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.420000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_condition-recorded_at" target="C4-e-patient_condition">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-is_active" value="vigente" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="594" y="2380" width="120" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-is_active-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.580000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_condition-is_active" target="C4-e-patient_condition">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-inactivated_at" value="inactivado en" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="732" y="2380" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-inactivated_at-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.740000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_condition-inactivated_at" target="C4-e-patient_condition">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-inactivation_reason" value="motivo de inactivación" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="C4-capa-atributos">
+          <mxGeometry x="880" y="2380" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-a-patient_condition-inactivation_reason-l" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.900000;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-atributos" source="C4-a-patient_condition-inactivation_reason" target="C4-e-patient_condition">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R160" value="documenta" style="shape=rhombus;double=1;perimeter=rhombusPerimeter;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="520" y="2040" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R160-num" value="R160" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R160" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R160-nota" value="Rombo doble; clave parcial número de línea; versiones vinculadas (D-24)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="690" y="2062" width="250" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R160-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R160" target="C4-e-medical_record">
+          <mxGeometry relative="1" width="20" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R160-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R160" target="C4-e-patient_condition">
+          <mxGeometry relative="1" width="30" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-x-doctor-4" value="Doctor" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=14;fontStyle=1;fontColor=#1A1A1A;verticalAlign=top;spacingTop=6;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-entidades">
+          <mxGeometry x="40" y="2232" width="150" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-x-doctor-4-ref" value="ref. panel 3" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-x-doctor-4" connectable="0">
+          <mxGeometry x="0" y="36" width="150" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R161" value="consigna" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="250" y="2220" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R161-num" value="R161" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R161" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R161-a" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R161" target="C4-x-doctor-4">
+          <mxGeometry relative="1" width="20" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R161-b" value="N" style="shape=link;edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R161" target="C4-e-patient_condition">
+          <mxGeometry relative="1" width="30" x="0.6" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-r-R162" value="sustituye a" style="rhombus;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;fillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;spacingBottom=14;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="C4-capa-relaciones">
+          <mxGeometry x="790" y="2220" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R162-num" value="R162" style="text;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#595959;strokeColor=none;fillColor=none;" vertex="1" parent="C4-r-R162" connectable="0">
+          <mxGeometry x="50" y="52.8" width="60" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-r-R162-nota" value="Mismo expediente: anotación. propuesta · PRN-14; uno a uno como R52 (I-2)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#666666;strokeColor=none;fillColor=none;" vertex="1" parent="C4-capa-notas" connectable="0">
+          <mxGeometry x="960" y="2230" width="170" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="C4-rl-R162-a" value="1 · sustituye" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R162" target="C4-e-patient_condition">
+          <mxGeometry relative="1" width="100" x="0.2" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="C4-rl-R162-b" value="1 · es sustituido por" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=13;fontStyle=1;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.9;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="C4-capa-relaciones" source="C4-r-R162" target="C4-e-patient_condition">
+          <mxGeometry relative="1" width="150" x="0.1" as="geometry">
+            <mxPoint x="0" y="-11" as="offset" />
+            <Array as="points">
+              <mxPoint x="870" y="2180" />
+              <mxPoint x="688" y="2180" />
             </Array>
           </mxGeometry>
         </mxCell>
