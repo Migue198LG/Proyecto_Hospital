@@ -1836,7 +1836,7 @@
           <mxGeometry x="0" y="120" width="240" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-user_account" value="Cuenta de usuario" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L2-capa-entidades">
-          <mxGeometry x="40" y="460" width="380" height="280" as="geometry" />
+          <mxGeometry x="40" y="460" width="380" height="258" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-user_account-id" value="user_account" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L2-t-user_account" connectable="0">
           <mxGeometry x="0" y="30" width="380" height="24" as="geometry" />
@@ -1859,23 +1859,20 @@
         <mxCell id="L2-t-user_account-c-institutional_login_id" value="institutional_login_id varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
           <mxGeometry x="0" y="120" width="380" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-user_account-c-institutional_login_issued_at" value="institutional_login_issued_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
+        <mxCell id="L2-t-user_account-c-password_hash" value="password_hash varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
           <mxGeometry x="0" y="142" width="380" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-user_account-c-password_hash" value="password_hash varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
+        <mxCell id="L2-t-user_account-c-is_active" value="is_active bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
           <mxGeometry x="0" y="164" width="380" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-user_account-c-is_active" value="is_active bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
+        <mxCell id="L2-t-user_account-c-created_at" value="created_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
           <mxGeometry x="0" y="186" width="380" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-user_account-c-created_at" value="created_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
+        <mxCell id="L2-t-user_account-c-deactivated_at" value="deactivated_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
           <mxGeometry x="0" y="208" width="380" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L2-t-user_account-c-deactivated_at" value="deactivated_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
-          <mxGeometry x="0" y="230" width="380" height="22" as="geometry" />
-        </mxCell>
         <mxCell id="L2-t-user_account-c-reactivated_at" value="reactivated_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L2-t-user_account" connectable="0">
-          <mxGeometry x="0" y="252" width="380" height="22" as="geometry" />
+          <mxGeometry x="0" y="230" width="380" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L2-t-employee" value="Empleado" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L2-capa-entidades">
           <mxGeometry x="1140" y="460" width="300" height="340" as="geometry" />
@@ -2779,7 +2776,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="L2-r-16" value="reported_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=0.052632;exitY=1;entryX=0.055556;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-self_reported_health_entry">
-          <mxGeometry relative="1" width="180" as="geometry">
+          <mxGeometry relative="1" width="180" x="0.0780" as="geometry">
             <mxPoint x="96" y="0" as="offset" />
           </mxGeometry>
         </mxCell>
@@ -2846,7 +2843,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="L2-r-2" value="user_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=0.947368;exitY=1;entryX=0.066667;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-employee">
-          <mxGeometry relative="1" width="130" x="0.0652" as="geometry">
+          <mxGeometry relative="1" width="130" x="0.0870" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
               <mxPoint x="400" y="850" />
@@ -2855,7 +2852,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="L2-r-3" value="registered_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=0.894737;exitY=1;entryX=0.133333;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-employee">
-          <mxGeometry relative="1" width="190" x="0.06" as="geometry">
+          <mxGeometry relative="1" width="190" x="0.0802" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
               <mxPoint x="380" y="870" />
@@ -2882,7 +2879,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="L2-r-11" value="granted_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=0.842105;exitY=1;entryX=0.062500;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-technician_qualification">
-          <mxGeometry relative="1" width="170" x="0.3705" as="geometry">
+          <mxGeometry relative="1" width="170" x="0.3859" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
               <mxPoint x="360" y="940" />
@@ -2891,7 +2888,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="L2-r-12" value="revoked_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=0.789474;exitY=1;entryX=0.125000;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-technician_qualification">
-          <mxGeometry relative="1" width="170" x="-0.1065" as="geometry">
+          <mxGeometry relative="1" width="170" x="-0.0807" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
               <mxPoint x="340" y="920" />
@@ -2927,7 +2924,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="L2-r-26" value="reported_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.071429;entryX=0.088235;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-patient_allergy">
+        <mxCell id="L2-r-26" value="reported_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.07752;entryX=0.088235;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-patient_allergy">
           <mxGeometry relative="1" width="180" x="0.1479" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
@@ -2973,18 +2970,18 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="L2-r-17" value="user_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=1;exitY=0.928571;entryX=0.100000;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-guardian">
-          <mxGeometry relative="1" width="130" x="0.1956" as="geometry">
+        <mxCell id="L2-r-17" value="user_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=1;exitY=0.930233;entryX=0.100000;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-guardian">
+          <mxGeometry relative="1" width="130" x="0.2071" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
-              <mxPoint x="610" y="720" />
+              <mxPoint x="610" y="700" />
               <mxPoint x="610" y="900" />
               <mxPoint x="1520" y="900" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="L2-r-18" value="registered_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=0.736842;exitY=1;entryX=0.166667;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-guardian">
-          <mxGeometry relative="1" width="190" x="-0.1293" as="geometry">
+          <mxGeometry relative="1" width="190" x="-0.1130" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
               <mxPoint x="320" y="980" />
@@ -3032,7 +3029,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="L2-r-1" value="role_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=0.083333;exitY=0;entryX=1;entryY=0.142857;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-role" target="L2-t-user_account">
+        <mxCell id="L2-r-1" value="role_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=0.083333;exitY=0;entryX=1;entryY=0.155039;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-role" target="L2-t-user_account">
           <mxGeometry relative="1" width="70" x="0.3814" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
@@ -3044,7 +3041,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="L2-r-21" value="linked_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=1;exitY=0.214286;entryX=0.186207;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-patient_guardian">
+        <mxCell id="L2-r-21" value="linked_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=1;exitY=0.232558;entryX=0.186207;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-patient_guardian">
           <mxGeometry relative="1" width="160" x="0.1" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
@@ -3054,7 +3051,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="L2-r-22" value="unlinked_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.285714;entryX=0.255172;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-patient_guardian">
+        <mxCell id="L2-r-22" value="unlinked_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.310077;entryX=0.255172;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L2-capa-relaciones" source="L2-t-user_account" target="L2-t-patient_guardian">
           <mxGeometry relative="1" width="180" x="0.1008" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">

@@ -22,6 +22,8 @@ Before application work, verify a real connection, rollback, persistence across 
 
 ### D-11 — Transactions, migrations, and retries
 
+*Adopted in part (2026-10-30):* D-51 confirms the strict SQL-first data-access policy: version-controlled SQL migrations, critical operations in stored procedures, SQL views and functions where appropriate, application database identities limited to the `EXECUTE` and `SELECT` permissions they require, and session-related operations through stored procedures. The rest of this proposal stays a proposal.
+
 Keep critical operations in stored procedures with `SET XACT_ABORT ON`, explicit transaction ownership, error handling/rollback, and audit insertion in the same transaction. Use database constraints plus server authorization and parameterized calls. The runtime identity receives only necessary procedure/view permissions; it must not be `sa`, database owner, schema owner, or a schema migration identity.
 
 Use ordered, versioned migrations with an applied-version ledger. Use `CREATE OR ALTER` for programmable objects where appropriate; do not hide schema drift behind blanket “idempotent” existence checks. Generate the rubric's complete SQL build script from a deterministic apply order. Separate runtime, migration, and fixture privileges.

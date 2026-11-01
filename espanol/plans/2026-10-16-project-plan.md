@@ -22,6 +22,8 @@ Antes de desarrollar la aplicación, verificar conexión real, reversión de tra
 
 ### D-11 — Transacciones, migraciones y reintentos
 
+*Adoptada en parte (2026-10-30):* D-51 confirma la política estricta de acceso a datos SQL primero: migraciones SQL bajo control de versiones, operaciones críticas en procedimientos almacenados, vistas y funciones SQL donde corresponda, identidades de base de datos de la aplicación limitadas a los permisos `EXECUTE` y `SELECT` que requieren, y operaciones relacionadas con sesiones mediante procedimientos almacenados. El resto de esta propuesta sigue siendo propuesta.
+
 Conservar las operaciones críticas en procedimientos almacenados con `SET XACT_ABORT ON`, responsabilidad explícita sobre la transacción, manejo de errores/reversión e inserción de auditoría dentro de la misma transacción. Usar restricciones en la base de datos, autorización en el servidor y llamadas parametrizadas. La identidad de ejecución recibe únicamente los permisos necesarios sobre procedimientos/vistas; no debe ser `sa`, propietaria de la base, propietaria del esquema ni la identidad de migración.
 
 Usar migraciones ordenadas y versionadas con un registro de versiones aplicadas. Utilizar `CREATE OR ALTER` para objetos programables cuando corresponda; no ocultar diferencias del esquema con comprobaciones generales de existencia llamadas “idempotentes”. Generar el script SQL completo de la rúbrica a partir de un orden de aplicación determinista. Separar privilegios de ejecución, migración y carga de datos de prueba.
