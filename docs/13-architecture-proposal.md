@@ -102,7 +102,7 @@ The portal is never a trusted proxy for `hospital-web`, and the public zone neve
 | Booking | One command with an operation key: appointment, payment reference with its items, and audit in one transaction (RN-02, RN-03, RN-47; RF-05, RF-06); the reply carries the folio and the reference. Reception books the same use case through `hospital-web` |
 | Simulated payment | The patient is sent to the simulator, which sends a signed event through the relay to the core's inbox. The core verifies the signature and applies status 1 → 2 within the D-24 deadline. The portal only polls the status (RF-07; D-38) |
 | Own results and services | The core takes the patient from the session, checks ownership or the guardian link, and streams the PDF without caching. Under D-45 (2026-10-22) the guardian sees a linked minor's results until the former minor's adult account exists, and none afterwards |
-| Prescription status | The portal shows pending, sent, or failed (D-40; UI-P05) and never the prescription content while P-04 is open |
+| Prescription status | The portal shows pending, sent, or failed (D-40; UI-P05) and lets the patient open and download the prescription as a PDF (D-52; RN-67) |
 | Cancellation and refunds | The core computes the entitlement (RN-07, RN-49, RN-59); the portal shows it. Refund execution goes through the outbox, simulated (D-38) |
 | Incomplete-consultation choice | The patient's choice is a `patient-api` command; the administrator validates in `hospital-web` (D-36) |
 
@@ -270,4 +270,4 @@ Leaning: the hospital-hosted core when the hospital has or will contract round-t
 
 ## Repository sources
 
-`00-context.md` (D-03, D-09, D-24, D-27, D-30, D-31, D-33, D-34, D-35, D-36, D-38, D-40, D-41; P-02, P-04, P-10, P-12, P-25, P-30, P-31), `02-requirements.md` (RF-05, RF-06, RF-07; RNF-01–RNF-04, RNF-07, RNF-09, RNF-10), `03-business-rules.md` (RN-02, RN-03, RN-06, RN-07, RN-14, RN-17, RN-21, RN-31, RN-32, RN-44, RN-45, RN-46, RN-47, RN-48, RN-49, RN-53, RN-55, RN-58, RN-59), `04-view-design.md` (UI-C01, UI-C03, UI-P05), `07-data-model.md`, `11-hospital-network-access.md`, `06-source-requirements.md`, the specifications SPEC-001, SPEC-002, and SPEC-004, and `../plans/2026-10-16-project-plan.md` for the proposals it cites as proposals.
+`00-context.md` (D-03, D-09, D-24, D-27, D-30, D-31, D-33, D-34, D-35, D-36, D-38, D-40, D-41, D-52; P-02, P-10, P-12, P-25, P-30, P-31), `02-requirements.md` (RF-05, RF-06, RF-07; RNF-01–RNF-04, RNF-07, RNF-09, RNF-10), `03-business-rules.md` (RN-02, RN-03, RN-06, RN-07, RN-14, RN-17, RN-21, RN-31, RN-32, RN-44, RN-45, RN-46, RN-47, RN-48, RN-49, RN-53, RN-55, RN-58, RN-59, RN-67), `04-view-design.md` (UI-C01, UI-C03, UI-P05), `07-data-model.md`, `11-hospital-network-access.md`, `06-source-requirements.md`, the specifications SPEC-001, SPEC-002, and SPEC-004, and `../plans/2026-10-16-project-plan.md` for the proposals it cites as proposals.

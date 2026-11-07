@@ -1,7 +1,7 @@
-<?xml version='1.0' encoding='utf-8'?>
-<mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false">
+<?xml version="1.0" encoding="utf-8"?>
+<mxfile host="app.diagrams.net" agent="dfd-gen" version="24.7.17" type="device" compressed="false">
   <diagram id="dfd-level-2-p3-2-reservation-es" name="dfd-level-2-p3-2-reservation-es">
-    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2480" pageHeight="1900" math="0" shadow="0">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2368" pageHeight="2288" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="capa-entidades" value="Entidades externas" parent="0" />
@@ -9,257 +9,10 @@
         <mxCell id="capa-almacenes" value="Almacenes de datos" parent="0" />
         <mxCell id="capa-flujos" value="Flujos de datos" parent="0" />
         <mxCell id="capa-notas" value="Notas" parent="0" />
-        <mxCell id="p-3.1" value="3.1" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;dashed=1;dashPattern=6 4;strokeColor=#808080;fontColor=#595959;" vertex="1" parent="capa-procesos">
-          <mxGeometry x="1406" y="250" width="270" height="141" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.1-nombre" value="Seleccionar especialidad, doctor, fecha, horario y servicios (proceso hermano del nivel 1, solo referencia)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.1" connectable="0">
-          <mxGeometry x="10" y="40" width="250" height="95" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.1" value="3.2.1" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
-          <mxGeometry x="1406" y="463.9" width="270" height="103.5" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.1-nombre" value="Validar ventana de reserva (RN-01)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.1" connectable="0">
-          <mxGeometry x="10" y="40" width="250" height="57.5" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.2" value="3.2.2" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
-          <mxGeometry x="1406" y="640.3" width="270" height="206" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.2-nombre" value="Validar ajuste al turno y disponibilidad del doctor (RN-47, RN-02, RN-04)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.2" connectable="0">
-          <mxGeometry x="10" y="40" width="250" height="160" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.3" value="3.2.3" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
-          <mxGeometry x="1406" y="919.2" width="270" height="130" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.3-nombre" value="Validar restricciones del paciente (RN-03; PRN-13 propuesta)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.3" connectable="0">
-          <mxGeometry x="10" y="40" width="250" height="84" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.4" value="3.2.4" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
-          <mxGeometry x="1406" y="1122.1" width="270" height="301.4" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.4-nombre" value="Reservar horario y congelar datos (PRN-02, PRN-05)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.4" connectable="0">
-          <mxGeometry x="10" y="40" width="250" height="255.4" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.5" value="3.2.5" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
-          <mxGeometry x="1406" y="1496.4" width="270" height="143.8" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.5-nombre" value="Agregar servicios elegidos a precio congelado (D-26)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.5" connectable="0">
-          <mxGeometry x="10" y="40" width="250" height="97.8" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.3" value="3.3" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;dashed=1;dashPattern=6 4;strokeColor=#808080;fontColor=#595959;" vertex="1" parent="capa-procesos">
-          <mxGeometry x="1406" y="1713.1" width="270" height="141" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.3-nombre" value="Emitir comprobante de cita y línea de captura (proceso hermano del nivel 1, solo referencia)" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.3" connectable="0">
-          <mxGeometry x="10" y="40" width="250" height="95" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.6" value="3.2.6" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
-          <mxGeometry x="708" y="463.9" width="270" height="959.6" as="geometry" />
-        </mxCell>
-        <mxCell id="p-3.2.6-nombre" value="Informar motivos de rechazo" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.6" connectable="0">
-          <mxGeometry x="10" y="40" width="250" height="913.6" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D3-1" value="Catálogos" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="640.3" width="330" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D3-1-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D3-1" connectable="0">
-          <mxGeometry x="0" y="0" width="8" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D3-1-id" value="D3" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D3-1" connectable="0">
-          <mxGeometry x="8" y="0" width="54" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D4-1" value="Jornadas" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=66;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="716.3" width="330" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D4-1-id" value="D4" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D4-1" connectable="0">
-          <mxGeometry x="0" y="0" width="54" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D5-1" value="Citas" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="792.3" width="330" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D5-1-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D5-1" connectable="0">
-          <mxGeometry x="0" y="0" width="8" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D5-1-id" value="D5" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D5-1" connectable="0">
-          <mxGeometry x="8" y="0" width="54" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D2-1" value="Pacientes, tutores y clientes sin cuenta" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=66;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="919.2" width="330" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D2-1-id" value="D2" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D2-1" connectable="0">
-          <mxGeometry x="0" y="0" width="54" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D5-2" value="Citas" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="995.2" width="330" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D5-2-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D5-2" connectable="0">
-          <mxGeometry x="0" y="0" width="8" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D5-2-id" value="D5" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D5-2" connectable="0">
-          <mxGeometry x="8" y="0" width="54" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D3-2" value="Catálogos" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="1122.1" width="330" height="67.8" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D3-2-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D3-2" connectable="0">
-          <mxGeometry x="0" y="0" width="8" height="67.8" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D3-2-id" value="D3" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D3-2" connectable="0">
-          <mxGeometry x="8" y="0" width="54" height="67.8" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D5-3" value="Citas" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="1211.9" width="330" height="135.6" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D5-3-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D5-3" connectable="0">
-          <mxGeometry x="0" y="0" width="8" height="135.6" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D5-3-id" value="D5" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D5-3" connectable="0">
-          <mxGeometry x="8" y="0" width="54" height="135.6" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D11-1" value="Bitácoras de auditoría" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=66;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="1369.5" width="330" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D11-1-id" value="D11" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D11-1" connectable="0">
-          <mxGeometry x="0" y="0" width="54" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D3-3" value="Catálogos" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="1496.4" width="330" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D3-3-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D3-3" connectable="0">
-          <mxGeometry x="0" y="0" width="8" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D3-3-id" value="D3" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D3-3" connectable="0">
-          <mxGeometry x="8" y="0" width="54" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D12-1" value="Solicitudes de servicios e historial de realización" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=66;spacingRight=8;" vertex="1" parent="capa-almacenes">
-          <mxGeometry x="2104" y="1572.4" width="330" height="67.8" as="geometry" />
-        </mxCell>
-        <mxCell id="s-D12-1-id" value="D12" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D12-1" connectable="0">
-          <mxGeometry x="0" y="0" width="54" height="67.8" as="geometry" />
-        </mxCell>
-        <mxCell id="e-paciente-1" value="Paciente" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="capa-entidades">
-          <mxGeometry x="40" y="463.9" width="240" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="e-recepcionista-1" value="Recepcionista" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="capa-entidades">
-          <mxGeometry x="40" y="539.9" width="240" height="54" as="geometry" />
-        </mxCell>
-        <mxCell id="f-L2-17" value="fecha fuera de 48 h a tres meses, o pasada" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.356522;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.038454;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.1" target="p-3.2.6">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-18" value="horario ocupado, fuera del horario laboral, o sin cuatro espacios consecutivos dentro de un turno matutino o vespertino" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.343204;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.257503;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.2" target="p-3.2.6">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-34.35" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-23" value="turnos y rejilla de 30 minutos (D-32)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.712037;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.186650;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D3-1" target="p-3.2.2">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-7" value="horarios laborales, ausencias (revalidación)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.712037;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.555583;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D4-1" target="p-3.2.2">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-8" value="reservaciones del doctor (traslape en cuatro espacios)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.712037;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.924515;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D5-1" target="p-3.2.2">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-19" value="cita pendiente con el mismo doctor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.283846;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.512922;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.3" target="p-3.2.6">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-9" value="registro del paciente" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.712037;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.295769;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D2-1" target="p-3.2.3">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-10" value="citas pendientes del paciente" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.712037;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.880385;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D5-2" target="p-3.2.3">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-20" value="horario tomado durante la confirmación" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.122429;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.724364;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.4" target="p-3.2.6">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-11" value="precio de consulta, política de cancelación de consultas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.793510;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.178500;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D3-2" target="p-3.2.4">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-25.9" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-12" value="reverificación del horario con bloqueo (los cuatro espacios)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.396755;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.476443;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D5-3" target="p-3.2.4">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-25.9" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-13" value="reservación: estado 1, datos y turno congelados, intervalo de dos horas, plazo de pago = created_at + 8 h" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=1;exitY=0.701393;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.896755;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.4" target="s-D5-3">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-25.9" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-14" value="evento de estado: creada" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=1;exitY=0.948407;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.712037;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.4" target="s-D11-1">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-15" value="precios de servicios" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.712037;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.267385;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D3-3" target="p-3.2.5">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-16" value="solicitudes de servicio agregadas a la reserva (precios congelados, D-26)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=1;exitY=0.902643;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.793510;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.5" target="s-D12-1">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-25.9" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-21" value="motivos de rechazo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.040069;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.712037;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.6" target="e-paciente-1">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-22" value="motivos de rechazo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.119268;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.712037;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.6" target="e-recepcionista-1">
-          <mxGeometry relative="1" width="360" as="geometry">
-            <mxPoint x="0" y="-17.45" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-1" value="horario y servicios elegidos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.500000;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.1" target="p-3.2.1">
-          <mxGeometry relative="1" width="300" as="geometry">
-            <mxPoint x="160" y="0" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-2" value="solicitud dentro de la ventana" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.500000;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.1" target="p-3.2.2">
-          <mxGeometry relative="1" width="300" as="geometry">
-            <mxPoint x="160" y="0" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-3" value="horario disponible" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.500000;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.2" target="p-3.2.3">
-          <mxGeometry relative="1" width="300" as="geometry">
-            <mxPoint x="160" y="0" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-4" value="solicitud elegible" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.500000;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.3" target="p-3.2.4">
-          <mxGeometry relative="1" width="300" as="geometry">
-            <mxPoint x="160" y="0" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-5" value="cita reservada, servicios elegidos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.500000;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.4" target="p-3.2.5">
-          <mxGeometry relative="1" width="300" as="geometry">
-            <mxPoint x="160" y="0" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f-L2-6" value="cita reservada con servicios" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.500000;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.500000;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.5" target="p-3.3">
-          <mxGeometry relative="1" width="300" as="geometry">
-            <mxPoint x="160" y="0" as="offset" />
-          </mxGeometry>
-        </mxCell>
         <mxCell id="n-titulo" value="DFD de nivel 2: descomposición del proceso 3.2" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
           <mxGeometry x="40" y="20" width="1500" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="n-subtitulo" value="Notación Gane y Sarson (D-29) · Padre: proceso 3.2 del nivel 1, &quot;Validar reglas y reservar horario&quot;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
+        <mxCell id="n-subtitulo" value="Notación Gane y Sarson · Padre: proceso 3.2 del nivel 1, &quot;Validar reglas y reservar horario&quot;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
           <mxGeometry x="40" y="70" width="1500" height="30" as="geometry" />
         </mxCell>
         <mxCell id="n-simbologia" value="Simbología" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="capa-notas" connectable="0">
@@ -323,6 +76,201 @@
         </mxCell>
         <mxCell id="n-sim-flow-txt" value="Flujo de datos; la etiqueta nombra los datos" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="n-simbologia" connectable="0">
           <mxGeometry x="1065" y="86" width="200" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.1" value="3.1" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;dashed=1;dashPattern=6 4;strokeColor=#808080;fontColor=#595959;" vertex="1" parent="capa-procesos">
+          <mxGeometry x="1178" y="300" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.1-nombre" value="Seleccionar especialidad, doctor, fecha y horario" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;fontColor=#595959;" vertex="1" parent="p-3.1" connectable="0">
+          <mxGeometry x="10" y="40" width="250" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.1" value="3.2.1" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
+          <mxGeometry x="1178" y="480" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.1-nombre" value="Validar ventana de reserva" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.1" connectable="0">
+          <mxGeometry x="10" y="40" width="250" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.2" value="3.2.2" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
+          <mxGeometry x="1178" y="660" width="270" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.2-nombre" value="Validar turno y disponibilidad del doctor" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.2" connectable="0">
+          <mxGeometry x="10" y="40" width="250" height="214" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D3-1" value="Catálogos" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
+          <mxGeometry x="1878" y="700" width="330" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D3-1-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D3-1" connectable="0">
+          <mxGeometry x="0" y="0" width="8" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D3-1-id" value="D3" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D3-1" connectable="0">
+          <mxGeometry x="8" y="0" width="54" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-8" value="turnos y rejilla de 30 minutos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.392857;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.238462;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D3-1" target="p-3.2.2">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D4-1" value="Jornadas y ausencias" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
+          <mxGeometry x="1878" y="782" width="330" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D4-1-id" value="D4" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D4-1" connectable="0">
+          <mxGeometry x="0" y="0" width="54" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-6" value="horarios laborales y ausencias" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.392857;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.553846;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D4-1" target="p-3.2.2">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D5-1" value="Citas" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
+          <mxGeometry x="1878" y="864" width="330" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D5-1-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D5-1" connectable="0">
+          <mxGeometry x="0" y="0" width="8" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D5-1-id" value="D5" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D5-1" connectable="0">
+          <mxGeometry x="8" y="0" width="54" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-7" value="citas del doctor que se traslapan con el horario" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.392857;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.869231;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D5-1" target="p-3.2.2">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.3" value="3.2.3" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
+          <mxGeometry x="1178" y="990" width="270" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.3-nombre" value="Validar restricciones del paciente" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.3" connectable="0">
+          <mxGeometry x="10" y="40" width="250" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D2-1" value="Pacientes, tutores y clientes sin cuenta" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
+          <mxGeometry x="1878" y="1030" width="330" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D2-1-id" value="D2" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D2-1" connectable="0">
+          <mxGeometry x="0" y="0" width="54" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-9" value="registro del paciente" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.392857;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.348315;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D2-1" target="p-3.2.3">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D5-2" value="Citas" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
+          <mxGeometry x="1878" y="1112" width="330" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D5-2-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D5-2" connectable="0">
+          <mxGeometry x="0" y="0" width="8" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D5-2-id" value="D5" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D5-2" connectable="0">
+          <mxGeometry x="8" y="0" width="54" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-10" value="citas pendientes del paciente" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.392857;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.808989;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D5-2" target="p-3.2.3">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.4" value="3.2.4" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
+          <mxGeometry x="1178" y="1238" width="270" height="292" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.4-nombre" value="Reservar horario y congelar datos" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.4" connectable="0">
+          <mxGeometry x="10" y="40" width="250" height="246" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D3-2" value="Catálogos" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
+          <mxGeometry x="1878" y="1278" width="330" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D3-2-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D3-2" connectable="0">
+          <mxGeometry x="0" y="0" width="8" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D3-2-id" value="D3" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D3-2" connectable="0">
+          <mxGeometry x="8" y="0" width="54" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-11" value="precio de consulta y política de cancelación" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.392857;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.212329;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D3-2" target="p-3.2.4">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D5-3" value="Citas" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
+          <mxGeometry x="1878" y="1360" width="330" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D5-3-dup" value="" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;" vertex="1" parent="s-D5-3" connectable="0">
+          <mxGeometry x="0" y="0" width="8" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D5-3-id" value="D5" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D5-3" connectable="0">
+          <mxGeometry x="8" y="0" width="54" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-12" value="confirmación de que el horario sigue libre" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.25;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.493151;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="s-D5-3" target="p-3.2.4">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-13" value="cita reservada con datos congelados y plazo de pago" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=1;exitY=0.643836;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.4" target="s-D5-3">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D11-1" value="Bitácoras de auditoría" style="shape=partialRectangle;right=0;top=1;bottom=1;left=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;spacingLeft=74;spacingRight=8;" vertex="1" parent="capa-almacenes">
+          <mxGeometry x="1878" y="1474" width="330" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="s-D11-1-id" value="D11" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;html=1;whiteSpace=wrap;fillColor=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontStyle=1;fontSize=15;align=center;verticalAlign=middle;fontColor=#1A1A1A;" vertex="1" parent="s-D11-1" connectable="0">
+          <mxGeometry x="0" y="0" width="54" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-14" value="evento de estado: creada" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=1;exitY=0.883562;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.392857;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.4" target="s-D11-1">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.3" value="3.3" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;dashed=1;dashPattern=6 4;strokeColor=#808080;fontColor=#595959;" vertex="1" parent="capa-procesos">
+          <mxGeometry x="1178" y="1600" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.3-nombre" value="Emitir comprobante de cita" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;fontColor=#595959;" vertex="1" parent="p-3.3" connectable="0">
+          <mxGeometry x="10" y="40" width="250" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.5" value="3.2.5" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
+          <mxGeometry x="1178" y="1780" width="270" height="348" as="geometry" />
+        </mxCell>
+        <mxCell id="p-3.2.5-nombre" value="Informar motivos de rechazo" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-3.2.5" connectable="0">
+          <mxGeometry x="10" y="40" width="250" height="302" as="geometry" />
+        </mxCell>
+        <mxCell id="e-paciente-1" value="Paciente" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="capa-entidades">
+          <mxGeometry x="508" y="1990" width="240" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-19" value="motivos de rechazo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.666667;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.392857;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.5" target="e-paciente-1">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="e-recepcionista-1" value="Recepcionista" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="capa-entidades">
+          <mxGeometry x="508" y="2072" width="240" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-20" value="motivos de rechazo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.902299;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1;entryY=0.392857;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.5" target="e-recepcionista-1">
+          <mxGeometry relative="1" width="380" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-1" value="horario elegido" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.1" target="p-3.2.1">
+          <mxGeometry relative="1" width="220" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-2" value="solicitud dentro de la ventana" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.1" target="p-3.2.2">
+          <mxGeometry relative="1" width="220" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-3" value="horario disponible" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.2" target="p-3.2.3">
+          <mxGeometry relative="1" width="220" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-4" value="solicitud elegible" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.3" target="p-3.2.4">
+          <mxGeometry relative="1" width="220" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-5" value="cita reservada" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0.5;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.4" target="p-3.3">
+          <mxGeometry relative="1" width="220" as="geometry" />
+        </mxCell>
+        <mxCell id="f-L2-15" value="fecha de consulta fuera de 48 h a tres meses, o pasada" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.75;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.517241;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.1" target="p-3.2.5">
+          <mxGeometry relative="1" width="230" as="geometry" x="-0.85">
+            <Array as="points">
+              <mxPoint x="862" y="562.5" />
+              <mxPoint x="862" y="1960" />
+            </Array>
+            <mxPoint x="0" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f-L2-16" value="horario ocupado, fuera de jornada o sin dos horas libres en el turno" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.75;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.402299;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.2" target="p-3.2.5">
+          <mxGeometry relative="1" width="230" as="geometry" x="-0.85">
+            <Array as="points">
+              <mxPoint x="884" y="855" />
+              <mxPoint x="884" y="1920" />
+            </Array>
+            <mxPoint x="0" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f-L2-17" value="cita pendiente con el mismo doctor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.75;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.287356;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.3" target="p-3.2.5">
+          <mxGeometry relative="1" width="230" as="geometry" x="-0.85">
+            <Array as="points">
+              <mxPoint x="906" y="1123.5" />
+              <mxPoint x="906" y="1880" />
+            </Array>
+            <mxPoint x="0" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f-L2-18" value="horario tomado durante la confirmación" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;whiteSpace=wrap;endArrow=block;endFill=1;endSize=8;startArrow=none;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=13;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;align=center;verticalAlign=middle;exitX=0;exitY=0.75;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.172414;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="capa-flujos" source="p-3.2.4" target="p-3.2.5">
+          <mxGeometry relative="1" width="230" as="geometry" x="-0.85">
+            <Array as="points">
+              <mxPoint x="928" y="1457" />
+              <mxPoint x="928" y="1840" />
+            </Array>
+            <mxPoint x="0" y="-22" as="offset" />
+          </mxGeometry>
         </mxCell>
       </root>
     </mxGraphModel>
