@@ -16,7 +16,7 @@ Microservices are rejected for this version. A single deployable that checks the
 | --- | --- | --- |
 | Staff functions are reachable only on site, inside the hospital network, never through remote access or a remote-access VPN; patient functions stay on the Internet | D-03, D-09, D-41; RNF-03; RN-21 | Two entry points in different trust zones; the staff application is not routable from the Internet or from the public zone |
 | Authentication and authorization are enforced on the server for every request, even with a known identifier | RNF-04 | The core authorizes every patient request itself; the portal is an untrusted client |
-| Consultation closure is one atomic transaction across clinical records, scheduling, services, the payment order, e-mail delivery, and history | D-30; RN-45; SPEC-002/CA-15, SPEC-002/CA-16 | One database and one transactional core; no saga for closure |
+| Consultation closure is one atomic transaction across the prescription, scheduling, the service order, e-mail delivery, and history (D-55; D-56) | D-30; RN-45; SPEC-002/CA-15, SPEC-002/CA-16 | One database and one transactional core; no saga for closure |
 | Sales, payment verification against expiration, booking, and staff account creation also cross modules | SPEC-002 step 7; D-24; RN-02/RN-03; D-27 | Same: single-transaction use cases inside the core |
 | The prescription e-mail is sent after commit, with three automatic attempts | D-31, D-40; RN-46 | Outbox table plus a worker process; no doctor retry path |
 | A payment counts only with evidence verified on the server; the academic payment is simulated | RF-07; D-24; D-38 | Payment verification lives in the core; the simulator behaves as an external party |

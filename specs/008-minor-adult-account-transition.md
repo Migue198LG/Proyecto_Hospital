@@ -36,7 +36,7 @@ In scope: the guardian's view of a linked minor before the transition (UI-P12, U
 5. **After the transition.** The person leaves the guardian's minors list and the notice disappears. Every guardian request about that person (viewing data, appointments, services, results, or history; booking; canceling; unlinking) is refused without content. The adult sees the inherited history as their own.
 6. **Unlinking.** A guardian who unlinks a minor only ends the relationship (reason unlinked): the patient record and medical history are never deleted, and the guardian's access ends (D-34; RN-55). Who besides the guardian may unlink is open (P-31). How the owner of a record whose guardian link ended before the 18th birthday later obtains an account is open (P-31).
 7. **Outside the flow.** If the person registers through the ordinary adult registration instead of the linked-minor flow, this specification links or merges nothing and ends no guardian link; how such an account is matched to the existing record is open (P-31).
-8. **Verification caveat.** The academic simulation relies on trust and defines no identity or relationship verification; whether a production system would need one is an instructor and production caveat (IQ-02), not part of this rule.
+8. **Verification caveat.** The academic simulation relies on trust and defines no identity or relationship verification beyond the official identification reception checks at check-in (D-55); whether a production system would need one is an instructor and production caveat (IQ-02), not part of this rule.
 
 ## Acceptance criteria
 

@@ -79,4 +79,6 @@ Pending as of 2026-10-17: no artifact or export exists. When it does, record the
 
 2026-10-22: brief brought up to D-42–D-49, including the new views UI-R07 and UI-R08. No Claude Design artifact exists for this brief, and nothing was commissioned or updated; a future commission must use this version. Status: brief ready; artifact pending a commission by the project owner.
 
+2026-11-07, out of date (not updated): D-54–D-57 change what this brief describes. Services are never added to a consultation booking or performed in the consultation, reception verifies identity at check-in, the doctor starts with "Iniciar consulta" and the consultation is recorded in the prescription, the optional service order only prefills a service booking, there is no in-hospital payment order (UI-P09 withdrawn; the cashier looks up a prescription by folio in UI-K01), and incomplete consultations are declared by the doctor, reception, or the system. The current content is in `../04-view-design.md`; no Claude Design artifact exists for this brief, and nothing was commissioned or updated.
+
 Reference on workflows, prototypes, and design handoff: [official Claude Design guide](https://academy.claude.com/tutorials/using-claude-design-for-prototypes-and-ux).

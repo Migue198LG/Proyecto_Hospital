@@ -1,6 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
-<mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false">
-    <diagram id="er-logical-catalogs-audit-es" name="er-logical-catalogs-audit-es">
+<?xml version="1.0" encoding="utf-8"?><mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false"><diagram id="er-logical-catalogs-audit-es" name="er-logical-catalogs-audit-es">
     <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2480" pageHeight="2252" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -660,21 +658,20 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="L3-uq-titulo" value="Índices únicos compuestos y filtrados" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=22;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L3-capa-notas" connectable="0">
-          <mxGeometry x="40" y="1940" width="2400" height="32" as="geometry" />
+          <mxGeometry x="40" y="1950" width="2400" height="32" as="geometry" />
         </mxCell>
         <mxCell id="L3-uq-intro" value="A nivel de tabla: nombre del índice, columnas en orden y cláusula WHERE. Sus columnas no llevan marca UK; una llave foránea que es única solo así conserva el extremo cero o más (G-1)." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L3-capa-notas" connectable="0">
-          <mxGeometry x="40" y="1976" width="2400" height="24" as="geometry" />
+          <mxGeometry x="40" y="1986" width="2400" height="24" as="geometry" />
         </mxCell>
         <mxCell id="L3-uq-service" value="&lt;b&gt;Servicio&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(service)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_service_custom (is_custom)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE is_custom = 1&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L3-capa-notas" connectable="0">
-          <mxGeometry x="40" y="2012" width="1185" height="100" as="geometry" />
+          <mxGeometry x="40" y="2022" width="1185" height="100" as="geometry" />
         </mxCell>
         <mxCell id="L3-uq-specialty_service" value="&lt;b&gt;Servicio por especialidad&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(specialty_service)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_specialty_service (specialty_id, service_id)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L3-capa-notas" connectable="0">
-          <mxGeometry x="1255" y="2012" width="1185" height="90" as="geometry" />
+          <mxGeometry x="1425" y="2022" width="1185" height="90" as="geometry" />
         </mxCell>
         <mxCell id="L3-uq-medication" value="&lt;b&gt;Medicamento&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(medication)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_medication_name_presentation (name, presentation)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L3-capa-notas" connectable="0">
-          <mxGeometry x="1255" y="2122" width="1185" height="90" as="geometry" />
+          <mxGeometry x="1425" y="2132" width="1185" height="90" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
-  </diagram>
-</mxfile>
+  </diagram></mxfile>

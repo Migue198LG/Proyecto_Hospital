@@ -42,18 +42,18 @@ PANELS = [
                                         "appointment_replacement"]),  # D-36 case; D-42/D-43 free replacements xd
     ("er-logical-people-clinical", ["role", "user_account", "employee", "doctor", "patient", "self_reported_health_entry",
                                     "medical_record", "patient_allergy",
-                                    "patient_condition", "consultation", "consultation_addendum", "consultation_prescription_entry",
-                                    "prescription", "prescription_item", "prescription_email_delivery",
+                                    "patient_condition", "prescription", "prescription_addendum",
+                                    "prescription_item", "prescription_email_delivery",
                                     "prescription_email_attempt", "technician", "technician_qualification", "guardian",
-                                    "patient_guardian"]),  # D-33/D-34/D-40 additions; D-46 self-reported entries xd
+                                    "patient_guardian"]),  # D-33/D-34/D-40 additions; D-46 self-reported entries; D-55 prescription as consultation record xd
     ("er-logical-catalogs-audit", ["hospital_shift", "specialty", "consultation_room", "service", "specialty_service",
                                    "medication", "appointment_status_log", "consultation_history_log",
                                    "account_event_log"]),  # hospital_shift per D-32 xd
     ("er-logical-service-fulfillment", ["service_order", "service_request", "service_request_log",
                                         "service_payment_incident", "check_in", "service_result",
                                         "walk_in_customer"]),  # D-26 fulfillment chain; D-33 check-in and results; D-45 walk-in records xd
-    ("er-logical-orders-sales", ["payment_order", "payment_order_item", "sale", "sale_line", "stock_movement",
-                                 "sale_incident", "sale_void_request"]),  # D-25 order and sales; D-38 voids xd
+    ("er-logical-orders-sales", ["sale", "sale_line", "stock_movement",
+                                 "sale_incident", "sale_void_request"]),  # sales; D-38 voids; payment order removed by D-56 xd
 ]
 END_WORDS = {
     # Pipes are escaped because the words go inside Markdown table cells xd
@@ -79,7 +79,7 @@ TEXT = {
                    "er-logical-people-clinical": "### Panel 2: people and clinical records",
                    "er-logical-catalogs-audit": "### Panel 3: catalogs and audit logs",
                    "er-logical-service-fulfillment": "### Panel 4: service requests and fulfillment",
-                   "er-logical-orders-sales": "### Panel 5: payment orders and sales"},
+                   "er-logical-orders-sales": "### Panel 5: sales and stock"},
         "home": "Home tables (shown with attributes)", "context": "Context tables (shown without attributes)", "none": "none",
         "head": "| # | Parent | Child | Foreign-key column | Parent end | Child end |",
         "coverage": "Coverage: {total} foreign keys in the dictionary, {drawn} relationships listed across the five panels ({per}).",
@@ -102,7 +102,7 @@ TEXT = {
                    "er-logical-people-clinical": "### Panel 2: personas y registros clínicos",
                    "er-logical-catalogs-audit": "### Panel 3: catálogos y bitácoras",
                    "er-logical-service-fulfillment": "### Panel 4: solicitudes de servicios y realización",
-                   "er-logical-orders-sales": "### Panel 5: órdenes de pago y ventas"},
+                   "er-logical-orders-sales": "### Panel 5: ventas e inventario"},
         "home": "Tablas propias (con atributos)", "context": "Tablas de contexto (sin atributos)", "none": "ninguna",
         "head": "| # | Padre | Hija | Columna de llave foránea | Extremo del padre | Extremo de la hija |",
         "coverage": "Cobertura: {total} llaves foráneas en el diccionario, {drawn} relaciones listadas en los cinco paneles ({per}).",

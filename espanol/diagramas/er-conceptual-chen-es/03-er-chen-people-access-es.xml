@@ -1,6 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
-<mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false">
-    <diagram id="er-chen-people-access-es" name="er-chen-people-access-es">
+<?xml version="1.0" encoding="utf-8"?><mxfile host="app.diagrams.net" agent="xml-gen (python stdlib)" version="24.7.17" type="device" compressed="false"><diagram id="er-chen-people-access-es" name="er-chen-people-access-es">
     <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="4140" pageHeight="3490" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -1507,5 +1505,4 @@
         </mxCell>
       </root>
     </mxGraphModel>
-  </diagram>
-</mxfile>
+  </diagram></mxfile>

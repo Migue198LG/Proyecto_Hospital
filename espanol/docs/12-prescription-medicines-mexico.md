@@ -69,12 +69,12 @@ D-38 decide, y RN-60 enuncia, que el cajero verifica los medicamentos que requie
 
 ### Recetas emitidas por el hospital y recetas externas (propuesta)
 
-- Emitidas por el hospital (D-30, D-40): la línea de venta hace referencia a la receta final mediante su folio. El servidor confirma que el medicamento figura en una receta no sustituida de ese paciente, calcula la vigencia y la cantidad restante, y muestra al cajero solo el folio, el nombre y la cédula de quien prescribe, la fecha de emisión, el nombre del paciente, el medicamento, la presentación y la cantidad. Nunca se muestran el diagnóstico, el tratamiento, las observaciones ni las indicaciones.
+- Emitidas por el hospital (D-30, D-40): la línea de venta hace referencia a la receta final mediante su folio. El servidor confirma que el medicamento figura en una receta emitida de ese paciente (las recetas nunca se sustituyen, D-55), calcula la vigencia y la cantidad restante, y muestra al cajero solo el folio, el nombre y la cédula de quien prescribe, la fecha de emisión, el nombre del paciente, el medicamento, la presentación y la cantidad. Nunca se muestran el diagnóstico, el tratamiento, las observaciones ni las indicaciones.
 - Externas (por ejemplo, un cliente sin registro conforme a RN-16): el cajero lee la receta en papel y registra solo los campos de evidencia de la sección 5. No se almacena ninguna imagen ni copia de la receta, porque una imagen introduciría en el sistema la dosificación y posiblemente el diagnóstico.
 
 ### Compatibilidad con RN-31
 
-- RN-31 enumera lo que el cajero puede ver de una orden de pago. El nombre y la cédula de quien prescribe y la fecha de la receta no figuran en esa lista, por lo que RN-60 tendría que agregarlos expresamente; decide el responsable de las reglas.
+- RN-31 enumera lo que el cajero puede ver de una receta del hospital: su folio y los nombres de los medicamentos (D-56). El nombre y la cédula de quien prescribe y la fecha de la receta no figuran en esa lista, por lo que RN-60 tendría que agregarlos expresamente; decide el responsable de las reglas.
 - La vigencia y la cantidad restante para los antibióticos y para las fracciones II–III dependen de la duración del tratamiento y de la cantidad prescrita, que forman parte de las indicaciones (artículo 30 del RIS). **Propuesta:** registrar de forma estructurada la duración y la cantidad en la partida de la receta, para que el servidor derive la fecha "vigente hasta" y la cantidad restante y muestre solo esos resultados.
 - RN-31 puede limitar lo que el sistema muestra y almacena. No puede limitar lo que está impreso en una receta en papel que entrega un cliente; la receta especial de la fracción I incluso contiene el diagnóstico (artículo 52 del RIS).
 

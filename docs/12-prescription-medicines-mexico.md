@@ -69,12 +69,12 @@ D-38 decides, and RN-60 states, that the cashier verifies prescription-required 
 
 ### Hospital-issued and external prescriptions (proposal)
 
-- Hospital-issued (D-30, D-40): the sale line references the final prescription by folio. The server confirms that the medication appears on a non-superseded prescription of that patient, computes validity and remaining quantity, and shows the cashier only the folio, prescriber name and cédula, issue date, patient name, medication, presentation, and quantity. Diagnosis, treatment, observations, and instructions are never shown.
+- Hospital-issued (D-30, D-40): the sale line references the final prescription by folio. The server confirms that the medication appears on an issued prescription of that patient (prescriptions are never superseded, D-55), computes validity and remaining quantity, and shows the cashier only the folio, prescriber name and cédula, issue date, patient name, medication, presentation, and quantity. Diagnosis, treatment, observations, and instructions are never shown.
 - External (for example, a walk-in customer under RN-16): the cashier reads the paper prescription and records only the evidence fields of section 5. No image or copy of the prescription is stored, because an image would bring dosage and possibly diagnosis into the system.
 
 ### Fit with RN-31
 
-- RN-31 lists what the cashier may see of a payment order. Prescriber name, cédula, and prescription date are not on that list, so RN-60 would have to add them explicitly; the rules owner decides.
+- RN-31 lists what the cashier may see of a hospital prescription: its folio and medication names (D-56). Prescriber name, cédula, and prescription date are not on that list, so RN-60 would have to add them explicitly; the rules owner decides.
 - Validity and remaining quantity for antibiotics and for fractions II–III depend on treatment duration and prescribed quantity, which are part of the instructions (RIS art. 30). **Proposal:** structured duration and quantity on the prescription item, from which the server derives "valid until" and the remaining quantity, showing only those results.
 - RN-31 can limit what the system shows and stores. It cannot limit what is printed on a paper prescription that a customer hands over; a fraction I special prescription even carries the diagnosis (RIS art. 52).
 
