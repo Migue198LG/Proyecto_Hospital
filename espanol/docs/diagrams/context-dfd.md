@@ -1,34 +1,32 @@
-# Diagrama de contexto y diagramas de flujo de datos (contexto, niveles 0, 1 y 2)
+# Diagrama de contexto y diagramas de flujo de datos (contexto o nivel 0, niveles 1 y 2)
 
-Estado: borrador v2.0, 2026-11-07 (corrección tras la revisión de la profesora: el nivel 0 pasa a ocho procesos que separan citas, servicios adicionales y pagos; el nivel 1 descompone ahora 3.0 Gestionar citas y el nivel 2 tiene cinco subprocesos; el cliente sin cuenta deja de ser entidad externa y sus flujos 5 y 6 se retiran; las etiquetas se acortan y ya no llevan referencias D-, P- ni RN-; D4 pasa a llamarse Jornadas y ausencias y D6 Pagos en línea);borrador v1.1, 2026-11-02 (los flujos 2 y 60 agregan la receta definitiva y su PDF según D-52); v1.0, 2026-10-22 (actualización por D-42–D-49); las fuentes Graphviz se sustituyeron por estas tablas el 2026-10-18, con elementos y etiquetas idénticos, y el conjunto se reestructuró según D-29 en cuatro diagramas separados en notación Gane y Sarson. La actualización del 2026-10-22 agrega el proceso 3.8 del nivel 1 para las citas de consulta de seguimiento y de reposición sin costo (D-42, D-43) y reetiqueta flujos para la ventana de registro de llegada a una consulta y la inasistencia (D-43), la validación del reembolso por el administrador solo con datos administrativos (D-42), las reservas diurnas de servicio el mismo día de recepción (D-44) y los registros del cliente sin cuenta y del tutor (D-45), los servicios nocturnos reservados y pagados solo en línea (D-44), la vinculación automática de la cuenta adulta a los 18 años (D-45), los datos de salud reportados por el paciente (D-46), la reactivación de recepcionistas por el administrador (D-47), la generación de resultados (D-48) y la verificación de receta según la clase de dispensación (D-49); el almacén D2 ahora también guarda registros de clientes sin cuenta y la entidad `Cliente sin registro` pasa a llamarse `Cliente sin cuenta`, se agregan dos flujos al nivel 0 y diez al nivel 1, y los flujos del nivel 2 no cambian. Las fuentes XML editables de draw.io derivadas de estas tablas se guardan en `espanol/diagramas/` a petición del propietario del proyecto del 2026-10-22; estas tablas prevalecen. La actualización del 2026-10-21 agregó el proceso 9.0 (registro de llegada y asignación de técnico, D-33) y el almacén D13, sustituyó a quien realiza el servicio genérico por el técnico como entidad externa (D-33) y agregó los flujos de tutores y menores (D-34), la asignación de cuentas de D-35, el seguimiento de consultas incompletas y la revisión del administrador (D-36), la cancelación de servicios y el vencimiento de reservas (D-37), la verificación de recetas y las solicitudes de anulación de venta (D-38), el servicio de pago simulado (D-38), los intentos automáticos de correo sin reintento del doctor (D-40) y los turnos y la rejilla de espacios en los niveles 1 y 2 (D-32). Versiones anteriores agregaron los flujos de recepción sobre cuentas de cajero (D-28), la entrega por correo de la receta definitiva (D-31), la consulta en progreso con autoguardado y el cierre explícito (D-30), las reservas de servicios, el proceso de realización 8.0 y el almacén D12 (D-26), y el flujo de eventos de cuenta (D-27). Definición textual canónica del entregable de flujo de datos de la primera evaluación (S2): cada proceso, entidad externa, almacén de datos y flujo etiquetado de los cuatro diagramas, en tablas. Las imágenes se encargan a Claude Design a partir del brief en español [`../briefs/context-dfd.md`](../briefs/context-dfd.md) y el repositorio no las genera; el resultado se registra en el brief. El sistema descrito es el caso ficticio de `../01-problem-statement.md`; los flujos marcados (D-24) siguen las correcciones de revisión adoptadas, los marcados (propuesto) o con una referencia P-* o PRN-* dependen de preguntas abiertas o propuestas, y nada aquí está implementado.
+Estado: borrador v2.1, 2026-11-07 (la profesora fija tres diagramas, D-53: el diagrama de contexto es el nivel 0, los ocho procesos principales pasan a ser el nivel 1 y la descomposición de 3.0 Gestionar citas pasa a ser el nivel 2; el antiguo nivel 2 del proceso 3.2 se sustituye por la tabla de reglas de validación de la reserva; 2.0 pasa a llamarse Mantener catálogos y horarios y 8.0 Gestionar bitácoras y registros; las fuentes XML se renombran `dfd-level-1-es.xml` y `dfd-level-2-citas-es.xml`; los flujos no cambian); borrador v2.0, 2026-11-07 (corrección tras la revisión de la profesora: el nivel 0 pasa a ocho procesos que separan citas, servicios adicionales y pagos; el nivel 1 descompone ahora 3.0 Gestionar citas y el nivel 2 tiene cinco subprocesos; el cliente sin cuenta deja de ser entidad externa y sus flujos 5 y 6 se retiran; las etiquetas se acortan y ya no llevan referencias D-, P- ni RN-; D4 pasa a llamarse Jornadas y ausencias y D6 Pagos en línea);borrador v1.1, 2026-11-02 (los flujos 2 y 60 agregan la receta definitiva y su PDF según D-52); v1.0, 2026-10-22 (actualización por D-42–D-49); las fuentes Graphviz se sustituyeron por estas tablas el 2026-10-18, con elementos y etiquetas idénticos, y el conjunto se reestructuró según D-29 en cuatro diagramas separados en notación Gane y Sarson. La actualización del 2026-10-22 agrega el proceso 3.8 del nivel 1 para las citas de consulta de seguimiento y de reposición sin costo (D-42, D-43) y reetiqueta flujos para la ventana de registro de llegada a una consulta y la inasistencia (D-43), la validación del reembolso por el administrador solo con datos administrativos (D-42), las reservas diurnas de servicio el mismo día de recepción (D-44) y los registros del cliente sin cuenta y del tutor (D-45), los servicios nocturnos reservados y pagados solo en línea (D-44), la vinculación automática de la cuenta adulta a los 18 años (D-45), los datos de salud reportados por el paciente (D-46), la reactivación de recepcionistas por el administrador (D-47), la generación de resultados (D-48) y la verificación de receta según la clase de dispensación (D-49); el almacén D2 ahora también guarda registros de clientes sin cuenta y la entidad `Cliente sin registro` pasa a llamarse `Cliente sin cuenta`, se agregan dos flujos al nivel 0 y diez al nivel 1, y los flujos del nivel 2 no cambian. Las fuentes XML editables de draw.io derivadas de estas tablas se guardan en `espanol/diagramas/` a petición del propietario del proyecto del 2026-10-22; estas tablas prevalecen. La actualización del 2026-10-21 agregó el proceso 9.0 (registro de llegada y asignación de técnico, D-33) y el almacén D13, sustituyó a quien realiza el servicio genérico por el técnico como entidad externa (D-33) y agregó los flujos de tutores y menores (D-34), la asignación de cuentas de D-35, el seguimiento de consultas incompletas y la revisión del administrador (D-36), la cancelación de servicios y el vencimiento de reservas (D-37), la verificación de recetas y las solicitudes de anulación de venta (D-38), el servicio de pago simulado (D-38), los intentos automáticos de correo sin reintento del doctor (D-40) y los turnos y la rejilla de espacios en los niveles 1 y 2 (D-32). Versiones anteriores agregaron los flujos de recepción sobre cuentas de cajero (D-28), la entrega por correo de la receta definitiva (D-31), la consulta en progreso con autoguardado y el cierre explícito (D-30), las reservas de servicios, el proceso de realización 8.0 y el almacén D12 (D-26), y el flujo de eventos de cuenta (D-27). Definición textual canónica del entregable de flujo de datos de la primera evaluación (S2): cada proceso, entidad externa, almacén de datos y flujo etiquetado de los cuatro diagramas, en tablas. Las imágenes se encargan a Claude Design a partir del brief en español [`../briefs/context-dfd.md`](../briefs/context-dfd.md) y el repositorio no las genera; el resultado se registra en el brief. El sistema descrito es el caso ficticio de `../01-problem-statement.md`; los flujos marcados (D-24) siguen las correcciones de revisión adoptadas, los marcados (propuesto) o con una referencia P-* o PRN-* dependen de preguntas abiertas o propuestas, y nada aquí está implementado.
 
 ## Convenciones
 
-Los cuatro diagramas usan la notación Gane y Sarson (D-29).
+Los tres diagramas usan la notación Gane y Sarson (D-29; D-53).
 
 | Símbolo | Significado | Identificación |
 | --- | --- | --- |
-| Rectángulo redondeado dividido en dos compartimentos | Proceso que transforma datos: el compartimento superior lleva el número del proceso y el inferior su nombre | `0` para todo el sistema en el diagrama de contexto; `1.0`–`8.0` en el nivel 0; `3.1`–`3.8` en el nivel 1; `3.2.1`–`3.2.5` en el nivel 2 |
+| Rectángulo redondeado dividido en dos compartimentos | Proceso que transforma datos: el compartimento superior lleva el número del proceso y el inferior su nombre | `0` para todo el sistema en el diagrama de contexto (nivel 0); `1.0`–`8.0` en el nivel 1; `3.1`–`3.8` en el nivel 2 |
 | Rectángulo | Entidad externa (persona o sistema fuera del límite) | Solo el nombre |
 | Rectángulo abierto con compartimento de identificador | Almacén de datos, cerrado a la izquierda y abierto a la derecha | `D1`–`D13`, relacionados con tablas más abajo |
 | Rectángulo abierto con una línea vertical adicional a la izquierda | El mismo almacén dibujado más de una vez en un diagrama para evitar cruces de flujos; cada copia es el mismo almacén | Mismo identificador del almacén |
 | Flecha dirigida con etiqueta | Flujo de datos; la etiqueta nombra los datos, no la acción | — |
-| Rectángulo redondeado punteado (solo nivel 2) | Proceso hermano del diagrama de nivel 1, mostrado solo como origen o destino de un flujo que cruza el límite del proceso descompuesto; no forma parte de la descomposición | Número del proceso hermano |
 
-El servicio de pago en línea es una entidad externa (D-04); en la versión académica es un simulador con una línea de captura ficticia y un botón de pago simulado, y no se integra ningún proveedor real (D-38); un proveedor de producción sigue en P-01 (IQ-03). Los cobros, la verificación de pagos y los reembolsos en línea de citas y servicios se concentran en el proceso 6.0, que nunca se conecta con el cajero; el cajero solo opera el proceso 7.0, ventas de medicamentos y servicios adicionales, con solo ventas de medicamentos de noche (D-04; D-32; D-44), y verifica la receta según la clase de dispensación leída de D3 (D-49). El servicio de entrega de correo es una entidad externa (D-31): el proceso 5.0 le envía la receta definitiva en PDF con su destinatario y la clave de idempotencia, en como máximo tres intentos automáticos a los 0 minutos, 5 minutos y 1 hora (D-40), sin reintento del doctor; el doctor y el paciente ven el estado de envío y la selección del proveedor sigue en P-25. El doctor envía la consulta en progreso, que 5.0 autoguarda en D8, y solo el cierre explícito escribe la receta definitiva, las órdenes, el estado Atendida y el historial (D-30; RN-45/RN-46); el paciente consulta y descarga sus recetas definitivas (D-52). El cliente sin cuenta no es una entidad externa porque nunca opera el sistema: el cajero captura su compra (RN-16) y la recepcionista su registro para un servicio presencial (D-45; RN-66), que se guarda en D2. La entidad Paciente también representa a un tutor con cuenta que actúa por sus menores vinculados (D-34); un tutor sin cuenta participa solo en persona (D-45). El técnico es un registro de personal sin cuenta y no un sexto rol (D-33); aporta en 4.0 los datos de la realización del servicio, y cómo se capturan sigue pendiente (P-21). Los procesos del nivel 0 se comunican mediante los almacenes: 3.0 deja la cita reservada en D5 y 6.0 la lee para emitir el cobro y registrar el pago verificado; 4.0 deja las reservas y solicitudes de servicio en D12 y las cobran 6.0 (en línea) o 7.0 (en el hospital, D-26); 3.0 y 4.0 registran las cancelaciones y 6.0 calcula y tramita el reembolso (D-37; D-42). Recepción registra la llegada de todo paciente antes de una consulta (3.0) o de un servicio (4.0), donde también asigna al técnico (D-33); la llegada a una consulta se acepta desde 15 minutos antes hasta 15 minutos después del inicio, y después recepción registra la inasistencia, sin reembolso (D-43). La cita de seguimiento de una consulta incompleta y la de reposición tras una inasistencia son sin costo y nunca generan cobro (D-42; D-43; P-34). La edición de catálogos e inventario por el administrador y de jornadas y ausencias por recepción sigue la matriz de permisos propuesta (P-02/P-03). El administrador lee los registros del hospital en 8.0, nunca una consulta en progreso (D-35), valida en 6.0 los reembolsos por consulta incompleta solo con datos administrativos (D-36; D-42) y decide en 7.0 las anulaciones de venta (D-38). Las etiquetas de los diagramas no llevan referencias D-, P- ni RN-: las decisiones y reglas que respaldan cada flujo se citan en esta prosa y en los documentos de requerimientos y reglas de negocio.
+El servicio de pago en línea es una entidad externa (D-04); en la versión académica es un simulador con una línea de captura ficticia y un botón de pago simulado, y no se integra ningún proveedor real (D-38); un proveedor de producción sigue en P-01 (IQ-03). Los cobros, la verificación de pagos y los reembolsos en línea de citas y servicios se concentran en el proceso 6.0, que nunca se conecta con el cajero; el cajero solo opera el proceso 7.0, ventas de medicamentos y servicios adicionales, con solo ventas de medicamentos de noche (D-04; D-32; D-44), y verifica la receta según la clase de dispensación leída de D3 (D-49). El servicio de entrega de correo es una entidad externa (D-31): el proceso 5.0 le envía la receta definitiva en PDF con su destinatario y la clave de idempotencia, en como máximo tres intentos automáticos a los 0 minutos, 5 minutos y 1 hora (D-40), sin reintento del doctor; el doctor y el paciente ven el estado de envío y la selección del proveedor sigue en P-25. El doctor envía la consulta en progreso, que 5.0 autoguarda en D8, y solo el cierre explícito escribe la receta definitiva, las órdenes, el estado Atendida y el historial (D-30; RN-45/RN-46); el paciente consulta y descarga sus recetas definitivas (D-52). El cliente sin cuenta no es una entidad externa porque nunca opera el sistema: el cajero captura su compra (RN-16) y la recepcionista su registro para un servicio presencial (D-45; RN-66), que se guarda en D2. La entidad Paciente también representa a un tutor con cuenta que actúa por sus menores vinculados (D-34); un tutor sin cuenta participa solo en persona (D-45). El técnico es un registro de personal sin cuenta y no un sexto rol (D-33); aporta en 4.0 los datos de la realización del servicio, y cómo se capturan sigue pendiente (P-21). Los procesos del nivel 1 se comunican mediante los almacenes: 3.0 deja la cita reservada en D5 y 6.0 la lee para emitir el cobro y registrar el pago verificado; 4.0 deja las reservas y solicitudes de servicio en D12 y las cobran 6.0 (en línea) o 7.0 (en el hospital, D-26); 3.0 y 4.0 registran las cancelaciones y 6.0 calcula y tramita el reembolso (D-37; D-42). Recepción registra la llegada de todo paciente antes de una consulta (3.0) o de un servicio (4.0), donde también asigna al técnico (D-33); la llegada a una consulta se acepta desde 15 minutos antes hasta 15 minutos después del inicio, y después recepción registra la inasistencia, sin reembolso (D-43). La cita de seguimiento de una consulta incompleta y la de reposición tras una inasistencia son sin costo y nunca generan cobro (D-42; D-43; P-34). La edición de catálogos e inventario por el administrador y de jornadas y ausencias por recepción sigue la matriz de permisos propuesta (P-02/P-03). El administrador lee los registros del hospital en 8.0, nunca una consulta en progreso (D-35), valida en 6.0 los reembolsos por consulta incompleta solo con datos administrativos (D-36; D-42) y decide en 7.0 las anulaciones de venta (D-38). Las etiquetas de los diagramas no llevan referencias D-, P- ni RN-: las decisiones y reglas que respaldan cada flujo se citan en esta prosa y en los documentos de requerimientos y reglas de negocio.
 
 ## Conjunto de diagramas y procesos padre
 
 | Diagrama | Nombre del artefacto (español) | Descompone | Contenido |
 | --- | --- | --- | --- |
-| Diagrama de contexto | `dfd-context-es` | — | Todo el sistema de gestión hospitalaria como proceso 0 con sus ocho entidades externas y flujos principales |
-| DFD de nivel 0 | `dfd-level-0-es` | Proceso 0 del diagrama de contexto | Procesos principales 1.0–8.0 y almacenes D1–D13 |
-| DFD de nivel 1 | `dfd-level-1-p3-scheduling-es` | Proceso 3.0 del nivel 0, "Gestionar citas" | Subprocesos 3.1–3.8 |
-| DFD de nivel 2 | `dfd-level-2-p3-2-reservation-es` | Proceso 3.2 del nivel 1, "Validar reglas y reservar horario" | Subprocesos 3.2.1–3.2.5 |
+| Diagrama de contexto (nivel 0) | `dfd-context-es` | — | Todo el sistema de gestión hospitalaria como proceso 0 con sus ocho entidades externas y flujos principales |
+| DFD de nivel 1 | `dfd-level-1-es` | Proceso 0 del diagrama de contexto | Procesos principales 1.0–8.0 y almacenes D1–D13 |
+| DFD de nivel 2 | `dfd-level-2-citas-es` | Proceso 3.0 del nivel 1, "Gestionar citas" | Subprocesos 3.1–3.8 |
 
-Si este conjunto cumple la redacción de S2 "tres diagramas de contexto, niveles 0, 1 y 2" se confirma con el profesor (IQ-01); la lectura del equipo es D-29.
+La profesora fijó este conjunto de tres diagramas el 2026-11-07 (D-53), lo que responde IQ-01: el diagrama de contexto cuenta como nivel 0 y no hay un cuarto diagrama. Las validaciones del proceso 3.2 se describen en la tabla de reglas de validación de la reserva, no en un diagrama.
 
-## Diagrama de contexto
+## Diagrama de contexto (nivel 0)
 
 Todo el sistema de gestión hospitalaria es un proceso (0); solo aparecen las entidades externas y los flujos principales entre ellas y el sistema. En este nivel no se dibujan almacenes. Los flujos 5 y 6 del cliente sin cuenta se retiraron el 2026-11-07 y sus números no se reutilizan.
 
@@ -63,22 +61,22 @@ Todo el sistema de gestión hospitalaria es un proceso (0); solo aparecen las en
 | 17 | 0 | Servicio de entrega de correo | receta definitiva en PDF y destinatario |
 | 18 | Servicio de entrega de correo | 0 | resultado de cada envío |
 
-## DFD de nivel 0: procesos principales y almacenes de datos
+## DFD de nivel 1: procesos principales y almacenes de datos
 
-Descompone el proceso 0 del diagrama de contexto en ocho procesos que separan citas, servicios adicionales y pagos. Cada flujo externo del diagrama de contexto reaparece aquí dividido por proceso (primera tabla de balanceo más abajo). Los procesos no se conectan directamente entre sí: intercambian datos mediante los almacenes. Las entidades y los almacenes se dibujan junto a cada proceso que los usa; una figura dibujada más de una vez lleva la marca de copia.
+Descompone el proceso 0 del diagrama de contexto (nivel 0) en ocho procesos que separan citas, servicios adicionales y pagos. Cada flujo externo del diagrama de contexto reaparece aquí dividido por proceso (primera tabla de balanceo más abajo). Los procesos no se conectan directamente entre sí: intercambian datos mediante los almacenes. Las entidades y los almacenes se dibujan junto a cada proceso que los usa; una figura dibujada más de una vez lleva la marca de copia.
 
 **Procesos**
 
 | Número | Nombre |
 | --- | --- |
 | 1.0 | Gestionar acceso y cuentas |
-| 2.0 | Gestionar catálogos y horarios |
+| 2.0 | Mantener catálogos y horarios |
 | 3.0 | Gestionar citas |
 | 4.0 | Gestionar servicios adicionales |
 | 5.0 | Gestionar consultas y recetas |
 | 6.0 | Gestionar pagos y reembolsos |
 | 7.0 | Gestionar ventas |
-| 8.0 | Consultar bitácoras y registros |
+| 8.0 | Gestionar bitácoras y registros |
 
 **Entidades externas:** Paciente, Doctor, Recepcionista, Cajero, Administrador, Técnico, Servicio de pago en línea, Servicio de entrega de correo.
 
@@ -207,9 +205,9 @@ Descompone el proceso 0 del diagrama de contexto en ocho procesos que separan ci
 | 101 | D8 Registros clínicos | 8.0 | registros clínicos, recetas y resultados |
 | 102 | D12 Solicitudes de servicios e historial de realización | 8.0 | historial de servicios |
 
-## DFD de nivel 1: descomposición del proceso 3.0
+## DFD de nivel 2: descomposición del proceso 3.0
 
-Padre: proceso 3.0 del nivel 0, "Gestionar citas". Conserva todas las entradas y salidas de 3.0 (segunda tabla de balanceo más abajo) y no introduce entidades ni almacenes ausentes del padre. El cobro, la verificación del pago y el reembolso pertenecen a 6.0, y los servicios elegidos con la cita a 4.0; ambos leen la cita en D5, así que este diagrama no tiene procesos hermanos.
+Padre: proceso 3.0 del nivel 1, "Gestionar citas". Conserva todas las entradas y salidas de 3.0 (segunda tabla de balanceo más abajo) y no introduce entidades ni almacenes ausentes del padre. El cobro, la verificación del pago y el reembolso pertenecen a 6.0, y los servicios elegidos con la cita a 4.0; ambos leen la cita en D5, así que este diagrama no tiene procesos hermanos.
 
 **Procesos**
 
@@ -293,66 +291,24 @@ Padre: proceso 3.0 del nivel 0, "Gestionar citas". Conserva todas las entradas y
 | 50 | 3.8 | Paciente | estado del caso de seguimiento |
 | 51 | 3.8 | Recepcionista | cola de seguimiento |
 
-## DFD de nivel 2: descomposición del proceso 3.2
+## Reglas de validación de la reserva (proceso 3.2)
 
-Padre: proceso 3.2 del nivel 1, "Validar reglas y reservar horario". Los procesos hermanos 3.1 y 3.3 aparecen punteados solo como origen y destino de los flujos que cruzan el límite de 3.2. Las validaciones se ejecutan en orden; cada una que falla envía la regla incumplida a 3.2.5, que devuelve los motivos de rechazo a quien reservó. 3.2.1 aplica la ventana de la consulta (RN-01); 3.2.2, el ajuste al turno, la jornada y el traslape con otras citas del doctor (RN-47, RN-02, RN-04); 3.2.3, las restricciones del paciente (RN-03; PRN-13 propuesta); y 3.2.4 vuelve a verificar el horario con bloqueo, congela los datos y fija el plazo de pago (PRN-02, PRN-05).
+El proceso 3.2 del nivel 2, "Validar reglas y reservar horario", no se descompone en un diagrama propio (D-53): sus validaciones se aplican en este orden, y la primera que falla devuelve su motivo de rechazo a quien reservó (flujos 16 y 17 del nivel 2) sin escribir en D5. Si todas se cumplen, 3.2 escribe en D5 la cita reservada con datos congelados y plazo de pago, en D11 el evento de estado creada, y entrega la cita reservada a 3.3 (flujos 14, 15 y 18). Los datos leídos son partes de los flujos 9 a 13 del nivel 2.
 
-**Procesos**
-
-| Número | Nombre |
-| --- | --- |
-| 3.1 | Seleccionar especialidad, doctor, fecha y horario (proceso hermano del nivel 1, solo referencia) |
-| 3.2.1 | Validar ventana de reserva |
-| 3.2.2 | Validar turno y disponibilidad del doctor |
-| 3.2.3 | Validar restricciones del paciente |
-| 3.2.4 | Reservar horario y congelar datos |
-| 3.2.5 | Informar motivos de rechazo |
-| 3.3 | Emitir comprobante de cita (proceso hermano del nivel 1, solo referencia) |
-
-**Entidades externas:** Paciente, Recepcionista.
-
-**Almacenes de datos**
-
-| Identificador | Nombre | Usado por |
-| --- | --- | --- |
-| D2 | Pacientes, tutores y clientes sin cuenta | 3.2.3 |
-| D3 | Catálogos | 3.2.2, 3.2.4 |
-| D4 | Jornadas y ausencias | 3.2.2 |
-| D5 | Citas | 3.2.2, 3.2.3, 3.2.4 |
-| D11 | Bitácoras de auditoría | 3.2.4 |
-
-**Flujos de datos**
-
-| # | Origen | Destino | Datos (etiqueta exacta) |
-| --- | --- | --- | --- |
-| 1 | 3.1 | 3.2.1 | horario elegido |
-| 2 | 3.2.1 | 3.2.2 | solicitud dentro de la ventana |
-| 3 | 3.2.2 | 3.2.3 | horario disponible |
-| 4 | 3.2.3 | 3.2.4 | solicitud elegible |
-| 5 | 3.2.4 | 3.3 | cita reservada |
-| 6 | D4 Jornadas y ausencias | 3.2.2 | horarios laborales y ausencias |
-| 7 | D5 Citas | 3.2.2 | citas del doctor que se traslapan con el horario |
-| 8 | D3 Catálogos | 3.2.2 | turnos y rejilla de 30 minutos |
-| 9 | D2 Pacientes, tutores y clientes sin cuenta | 3.2.3 | registro del paciente |
-| 10 | D5 Citas | 3.2.3 | citas pendientes del paciente |
-| 11 | D3 Catálogos | 3.2.4 | precio de consulta y política de cancelación |
-| 12 | D5 Citas | 3.2.4 | confirmación de que el horario sigue libre |
-| 13 | 3.2.4 | D5 Citas | cita reservada con datos congelados y plazo de pago |
-| 14 | 3.2.4 | D11 Bitácoras de auditoría | evento de estado: creada |
-| 15 | 3.2.1 | 3.2.5 | fecha de consulta fuera de 48 h a tres meses, o pasada |
-| 16 | 3.2.2 | 3.2.5 | horario ocupado, fuera de jornada o sin dos horas libres en el turno |
-| 17 | 3.2.3 | 3.2.5 | cita pendiente con el mismo doctor |
-| 18 | 3.2.4 | 3.2.5 | horario tomado durante la confirmación |
-| 19 | 3.2.5 | Paciente | motivos de rechazo |
-| 20 | 3.2.5 | Recepcionista | motivos de rechazo |
+| Orden | Validación | Regla | Datos que lee | Motivo de rechazo si falla |
+| --- | --- | --- | --- | --- |
+| 1 | Ventana de reserva | RN-01 | horario elegido en 3.1 | fecha de consulta fuera de 48 h a tres meses, o pasada |
+| 2 | Turno y disponibilidad del doctor | RN-47, RN-02, RN-04 | D3 turnos y rejilla de 30 minutos; D4 horarios laborales y ausencias; D5 citas del doctor que se traslapan con el horario | horario ocupado, fuera de jornada o sin dos horas libres en el turno |
+| 3 | Restricciones del paciente | RN-03; PRN-13 (propuesta) | D2 registro del paciente; D5 citas pendientes del paciente | cita pendiente con el mismo doctor |
+| 4 | Reservar horario y congelar datos | PRN-02, PRN-05 (propuestas) | D3 precio de consulta y política de cancelación; D5 confirmación, con bloqueo, de que el horario sigue libre | horario tomado durante la confirmación |
 
 ## Balanceo entre diagramas
 
 Cada diagrama hijo conserva las entradas y salidas de su padre: la misma entidad o almacén y los mismos datos, con la misma etiqueta o divididos en partes con nombre. Los flujos entre subprocesos del mismo padre son internos y no aparecen en el diagrama padre. Estas tablas se comprobaron con un script: ningún flujo del padre queda sin flujos hijos y ningún flujo hijo que cruza el límite queda sin flujo padre.
 
-### Diagrama de contexto y nivel 0
+### Diagrama de contexto (nivel 0) y nivel 1
 
-| Flujo del contexto | Flujos del nivel 0 |
+| Flujo del contexto | Flujos del nivel 1 |
 | --- | --- |
 | Paciente → 0: datos de registro y de salud, menores vinculados, solicitudes de cita y de servicios, cancelaciones, elección de seguimiento o reembolso | → 1.0 datos de registro, credenciales, cuenta adulta de quien fue menor, menores vinculados, datos de salud reportados; → 3.0 solicitud de cita, cancelación de cita, elección de seguimiento o reembolso; → 4.0 servicios elegidos con la cita o solos, cancelación de servicio |
 | 0 → Paciente: acceso, horarios disponibles, comprobantes, estado de citas, servicios, pagos y reembolsos, resultados de servicios, recetas | 1.0 → acceso por rol, menores vinculados, aviso de mayoría de edad, datos de salud reportados; 3.0 → horarios disponibles, motivos de rechazo, comprobante de cita, confirmación de cita sin costo, estado de la cancelación y del caso de seguimiento; 4.0 → folio de reserva, motivos de rechazo, estado del servicio, resultados simulados; 5.0 → receta definitiva y su PDF, estado de envío de la receta, orden de pago pendiente; 6.0 → referencia de pago, estado de pago y de reembolso, resultado de la revisión del reembolso |
@@ -371,7 +327,7 @@ Cada diagrama hijo conserva las entradas y salidas de su padre: la misma entidad
 | 0 → Servicio de entrega de correo: receta definitiva en PDF y destinatario | 5.0 → receta definitiva en PDF y destinatario |
 | Servicio de entrega de correo → 0: resultado de cada envío | → 5.0 resultado de cada envío |
 
-### Proceso 3.0 del nivel 0 y nivel 1
+### Proceso 3.0 del nivel 1 y nivel 2
 
 | Flujo del padre | Flujos del hijo |
 | --- | --- |
@@ -390,23 +346,6 @@ Cada diagrama hijo conserva las entradas y salidas de su padre: la misma entidad
 | 3.0 → D11 Bitácoras de auditoría: eventos de estado de cita | 3.2 → evento de estado: creada; 3.4 → evento de estado: cita sin costo creada; 3.5 → evento de estado: vencida; 3.6 → evento de estado: cancelada; 3.7 → evento de estado: no acudió |
 
 Internos a 3.0: 3.1 → 3.2, 3.2 → 3.3.
-
-### Proceso 3.2 del nivel 1 y nivel 2
-
-| Flujo del padre | Flujos del hijo |
-| --- | --- |
-| 3.1 → 3.2: horario elegido | → 3.2.1 horario elegido |
-| D2 Pacientes, tutores y clientes sin cuenta → 3.2: registro del paciente | → 3.2.3 registro del paciente |
-| D3 Catálogos → 3.2: precio de consulta, política de cancelación, turnos y rejilla | → 3.2.2 turnos y rejilla de 30 minutos; → 3.2.4 precio de consulta y política de cancelación |
-| D4 Jornadas y ausencias → 3.2: horarios laborales y ausencias | → 3.2.2 horarios laborales y ausencias |
-| D5 Citas → 3.2: citas del doctor y del paciente | → 3.2.2 citas del doctor que se traslapan con el horario; → 3.2.3 citas pendientes del paciente; → 3.2.4 confirmación de que el horario sigue libre |
-| 3.2 → D5 Citas: cita reservada con datos congelados y plazo de pago | 3.2.4 → cita reservada con datos congelados y plazo de pago |
-| 3.2 → D11 Bitácoras de auditoría: evento de estado: creada | 3.2.4 → evento de estado: creada |
-| 3.2 → Paciente: motivos de rechazo | 3.2.5 → motivos de rechazo |
-| 3.2 → Recepcionista: motivos de rechazo | 3.2.5 → motivos de rechazo |
-| 3.2 → 3.3: cita reservada | 3.2.4 → cita reservada |
-
-Internos a 3.2: 3.2.1 → 3.2.2, 3.2.2 → 3.2.3, 3.2.3 → 3.2.4, 3.2.1 → 3.2.5, 3.2.2 → 3.2.5, 3.2.3 → 3.2.5, 3.2.4 → 3.2.5.
 
 ## Almacenes de datos y tablas del modelo
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <mxfile host="app.diagrams.net" agent="dfd-gen" version="24.7.17" type="device" compressed="false">
-  <diagram id="dfd-level-1-p3-scheduling-es" name="dfd-level-1-p3-scheduling-es">
+  <diagram id="dfd-level-2-citas-es" name="dfd-level-2-citas-es">
     <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3940" pageHeight="1955" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -9,10 +9,10 @@
         <mxCell id="capa-almacenes" value="Almacenes de datos" parent="0" />
         <mxCell id="capa-flujos" value="Flujos de datos" parent="0" />
         <mxCell id="capa-notas" value="Notas" parent="0" />
-        <mxCell id="n-titulo" value="DFD de nivel 1: descomposición del proceso 3.0" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
+        <mxCell id="n-titulo" value="DFD de nivel 2: descomposición del proceso 3.0, Gestionar citas" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
           <mxGeometry x="40" y="20" width="1500" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="n-subtitulo" value="Notación Gane y Sarson · Padre: proceso 3.0 del nivel 0, &quot;Gestionar citas&quot;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
+        <mxCell id="n-subtitulo" value="Notación Gane y Sarson · Padre: proceso 3.0 del nivel 1, &quot;Gestionar citas&quot;" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
           <mxGeometry x="40" y="70" width="1500" height="30" as="geometry" />
         </mxCell>
         <mxCell id="n-simbologia" value="Simbología" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="capa-notas" connectable="0">

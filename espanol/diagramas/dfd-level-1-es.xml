@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <mxfile host="app.diagrams.net" agent="dfd-gen" version="24.7.17" type="device" compressed="false">
-  <diagram id="dfd-level-0-es" name="dfd-level-0-es">
+  <diagram id="dfd-level-1-es" name="dfd-level-1-es">
     <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3940" pageHeight="2948" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -9,10 +9,10 @@
         <mxCell id="capa-almacenes" value="Almacenes de datos" parent="0" />
         <mxCell id="capa-flujos" value="Flujos de datos" parent="0" />
         <mxCell id="capa-notas" value="Notas" parent="0" />
-        <mxCell id="n-titulo" value="DFD de nivel 0: procesos principales y almacenes de datos" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
+        <mxCell id="n-titulo" value="DFD de nivel 1: procesos principales y almacenes de datos" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
           <mxGeometry x="40" y="20" width="1500" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="n-subtitulo" value="Notación Gane y Sarson · Padre: proceso 0 del diagrama de contexto" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
+        <mxCell id="n-subtitulo" value="Notación Gane y Sarson · Padre: proceso 0 del diagrama de contexto (nivel 0)" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
           <mxGeometry x="40" y="70" width="1500" height="30" as="geometry" />
         </mxCell>
         <mxCell id="n-simbologia" value="Simbología" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="capa-notas" connectable="0">
@@ -203,7 +203,7 @@
         <mxCell id="p-2.0" value="2.0" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
           <mxGeometry x="830" y="1028" width="270" height="342" as="geometry" />
         </mxCell>
-        <mxCell id="p-2.0-nombre" value="Gestionar catálogos y horarios" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-2.0" connectable="0">
+        <mxCell id="p-2.0-nombre" value="Mantener catálogos y horarios" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-2.0" connectable="0">
           <mxGeometry x="10" y="40" width="250" height="296" as="geometry" />
         </mxCell>
         <mxCell id="e-administrador-2" value="Administrador" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="capa-entidades">
@@ -872,7 +872,7 @@
         <mxCell id="p-8.0" value="8.0" style="swimlane;rounded=1;arcSize=10;startSize=34;horizontal=1;html=1;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=17;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#1A1A1A;" vertex="1" parent="capa-procesos">
           <mxGeometry x="2750" y="2348" width="270" height="342" as="geometry" />
         </mxCell>
-        <mxCell id="p-8.0-nombre" value="Consultar bitácoras y registros" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-8.0" connectable="0">
+        <mxCell id="p-8.0-nombre" value="Gestionar bitácoras y registros" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontSize=15;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="p-8.0" connectable="0">
           <mxGeometry x="10" y="40" width="250" height="296" as="geometry" />
         </mxCell>
         <mxCell id="e-recepcionista-5" value="Recepcionista" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E6E6E6;strokeColor=#1A1A1A;strokeWidth=1.5;fontSize=15;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="capa-entidades">

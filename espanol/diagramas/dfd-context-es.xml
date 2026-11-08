@@ -9,7 +9,7 @@
         <mxCell id="capa-almacenes" value="Almacenes de datos" parent="0" />
         <mxCell id="capa-flujos" value="Flujos de datos" parent="0" />
         <mxCell id="capa-notas" value="Notas" parent="0" />
-        <mxCell id="n-titulo" value="Diagrama de contexto" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
+        <mxCell id="n-titulo" value="Diagrama de contexto (nivel 0)" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=30;fontStyle=1;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
           <mxGeometry x="40" y="20" width="1500" height="44" as="geometry" />
         </mxCell>
         <mxCell id="n-subtitulo" value="Notación Gane y Sarson" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="capa-notas" connectable="0">
