@@ -1,6 +1,6 @@
 # Repository structure
 
-Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sources and the M1 date of 2026-10-26) 2026-10-26 (single-page copies of the Chen and logical ER XML), and 2026-10-27 (agent files tracked in Git). This document describes every folder, what belongs in it, and the naming rules, so a new file lands in the right place.
+Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sources and the M1 date of 2026-10-26) 2026-10-26 (single-page copies of the Chen and logical ER XML), and 2026-10-27 (agent files tracked in Git), and 2026-11-22 (`espanol/DB/`, D-59). This document describes every folder, what belongs in it, and the naming rules, so a new file lands in the right place.
 
 ## Tree
 
@@ -21,6 +21,7 @@ Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sou
 ├── design/                        Exports brought back from Claude Design, one folder per brief slug (planned)
 ├── teammates/                     Teammates' work: submissions/ (originals, ignored by Git) and reviews/ (tracked reports)
 ├── espanol/                       Spanish mirror of every Markdown outside the exclusion list, same paths
+│   ├── DB/                        SQL Server database of the second assessment in Spanish: migrations, generated deliverable script, test data (D-59); no English counterpart yet
 │   └── diagramas/                 Editable draw.io XML sources of the DFDs and ER diagrams (owner request, 2026-10-22) and of the use-case and sequence diagrams (2026-11-22); no English counterpart
 ├── .claude/, .agents/             Shared agent configuration: skills, settings, and hook (worktrees/ and settings.local.json stay local)
 └── AGENTS.md, CLAUDE.md, SKILLS.md  Shared agent instructions
@@ -43,7 +44,8 @@ Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sou
 | `design/<slug>/` | Exports brought back from Claude Design for the brief `<slug>`; notes go in the brief's Result section | Markdown documents (they would need a mirror) |
 | `teammates/submissions/` | Originals exactly as a teammate delivered them, one folder per submission with its `request.md`; ignored by Git until the author agrees to share them | Edits by anyone but the author; project documents |
 | `teammates/reviews/` | One review report per submission, from `template.md`, mirrored in `espanol/teammates/reviews/` | Changes to the submission; decisions (they go to the owner documents) |
-| `espanol/` | Mirrors written only through `spanish-sync`; identical relative paths and file names | Content with no English source, except `espanol/diagramas/` |
+| `espanol/` | Mirrors written only through `spanish-sync`; identical relative paths and file names | Content with no English source, except `espanol/diagramas/` and `espanol/DB/` |
+| `espanol/DB/` | The second assessment's SQL Server database built first in Spanish (D-59): numbered SQL migrations (tables, fixed catalogs, functions, views, stored procedures, permissions, test data) with the Spanish table and column names of the delivered data dictionary and Spanish file names, and the single `.sql` script generated from them for the deliverable; the English version comes later at the owner's request | Tables or columns absent from `docs/07-data-model.md`, hand edits to the generated script, real personal data, credentials |
 | `espanol/diagramas/` | Uncompressed, editable draw.io (diagrams.net) XML sources of the M1 diagrams, one file per artifact name (`dfd-context-es.xml`, `dfd-level-1-es.xml`, `dfd-level-2-citas-es.xml`, `er-logical-model-es.xml`, `er-conceptual-chen-es.xml`), kept at the project owner's request of 2026-10-22 as support for editing and for the Claude Design artifacts; their content comes from the text tables and the Spanish briefs, which prevail. The subfolder `er-conceptual-chen-es/` holds one single-page copy of each of the eight pages of `er-conceptual-chen-es.xml` (`00-er-conceptual-chen-es.xml` for the index, then `01-`…`07-` for panels 1–7), split verbatim on 2026-10-26 at the owner's request so each panel opens on its own in draw.io; the multi-page file stays the source and any change is made there and split again. Likewise, `er-logical-model-es/` holds the six pages of `er-logical-model-es.xml` (`00-er-logical-model-es.xml` for the index, then `01-`…`05-` for panels 1–5). Since 2026-11-22 (owner request), `casos-de-uso-es/` and `secuencia-es/` hold the second submission's use-case and sequence diagrams, drawn in draw.io from their brief and the text tables in `docs/diagrams/`, with Claude Design optional | Rendered images or exports, embedded images, compressed payloads, Markdown, or content that is not in the text tables and briefs |
 | `.claude/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`, `SKILLS.md` | Agent instructions, skills, and hooks shared with teammates; `.agents/skills` links to `.claude/skills/` | Personal settings (`.claude/settings.local.json`, `CLAUDE.local.md`, ignored); procedures teammates without an agent need, which also go in tracked documents or `scripts/` |
 
