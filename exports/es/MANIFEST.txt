@@ -1,2 +1,2 @@
-# SHA-256 of every file in es/; source revision 1d4cabf with uncommitted changes. xd
-9182f98fbb7d953377400c37ab58bae24bcc2d343832dd7535c327cdbad2af65  data-dictionary.xlsx
+# SHA-256 of every file in es/; source revision 6bb7482 with uncommitted changes. xd
+c2474c3cde16a776276afa5b9fccdb9faeb5cd46ac982e67ed54c7105a0cdff3  data-dictionary.xlsx

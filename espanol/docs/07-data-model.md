@@ -447,7 +447,7 @@ Persona que recibe atención, adulta o menor (D-34). Contiene el nombre compuest
 | last_name_paternal | nvarchar(60) | no | | | | Apellido paterno; parte del nombre compuesto |
 | last_name_maternal | nvarchar(60) | sí | | | | Apellido materno; parte del nombre compuesto |
 | birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Fecha de nacimiento, obligatoria (D-34); la edad y la minoría de edad se derivan en la fecha pertinente y nunca se guardan aquí |
-| gender | varchar(20) | sí | | | CK gender is null or in the value list to be fixed in P-09 | Género registrado, el mismo atributo que D-45 nombra para clientes sin cuenta y tutores; D-34 no lo exige; lista de valores y longitud abiertas (P-09); sustituye la columna sex propuesta antes, ya que S1 no nombra ninguno de los dos |
+| gender | varchar(20) | sí | | | CK gender is null or gender in ('female', 'male', 'other', 'undisclosed') | Género registrado, el mismo atributo que D-45 nombra para clientes sin cuenta y tutores; D-34 no lo exige; se muestra en español como Femenino, Masculino, Otro, Prefiero no decir (D-63); editable por el paciente (D-64); sustituye la columna sex propuesta antes, ya que S1 no nombra ninguno de los dos |
 | curp | char(18) | sí | | | UQ uq_patient_curp filtered where not null; CK format pattern; CK ck_patient_curp_account: user_account_id is null or curp is not null | CURP, en mayúsculas; obligatoria y única para todo paciente con cuenta, para que cada paciente tenga una sola cuenta; el registro la verifica antes del correo (D-60); se admite null solo en registros sin cuenta, cuya regla de CURP sigue abierta (P-31); solo validación de formato, no verificación de identidad |
 | contact_email | nvarchar(254) | sí | | | | Correo de contacto; distinto de user_account.login_email, que es el identificador de inicio de sesión del paciente (D-27); el registro de un menor no tiene uno, y si un tutor recibe los documentos de un menor es P-31 |
 | phone | varchar(20) | sí | | | | Teléfono de contacto; opcional (D-34) |
@@ -482,7 +482,7 @@ Tutor de uno o más menores (D-34): nombre y fecha de nacimiento tal como se reg
 | last_name_paternal | nvarchar(60) | no | | | | Apellido paterno |
 | last_name_maternal | nvarchar(60) | sí | | | | Apellido materno |
 | birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Fecha de nacimiento del tutor (D-34) |
-| gender | varchar(20) | sí | | | CK gender is null or in the value list to be fixed in P-09; cross-table rule: present for a guardian recorded at a minor's in-person service, enforced by the walk-in record procedure (D-45) | Género del tutor tal como se registró (D-45); lista de valores abierta (P-09) |
+| gender | varchar(20) | sí | | | CK gender is null or gender in ('female', 'male', 'other', 'undisclosed'); cross-table rule: present for a guardian recorded at a minor's in-person service, enforced by the walk-in record procedure (D-45) | Género del tutor tal como se registró (D-45); valores según D-63 |
 | contact_email | nvarchar(254) | sí | | | Cross-table rule: exactly one of phone, contact_email is present for a guardian recorded at a minor's in-person service, enforced by the walk-in record procedure (D-45) | Correo de contacto; solo dato de contacto, nunca un identificador de inicio de sesión; un tutor con cuenta inicia sesión con user_account.login_email |
 | phone | varchar(20) | sí | | | | Teléfono de contacto (D-45) |
 | registered_by_account_id | int | sí | | FK → user_account.user_account_id | | Cuenta que registró al tutor: una recepcionista para un tutor presente en el servicio en persona de un menor (D-45), o la cuenta propia del tutor; quién puede hacerlo en otros casos es P-31 |
@@ -515,7 +515,7 @@ Registro básico de un cliente de un servicio en persona que no tiene cuenta de 
 | first_name | nvarchar(60) | no | | | | Nombres; parte del nombre compuesto (D-45) |
 | last_name_paternal | nvarchar(60) | no | | | | Apellido paterno |
 | last_name_maternal | nvarchar(60) | sí | | | | Apellido materno |
-| gender | varchar(20) | no | | | CK gender in the value list to be fixed in P-09 | Género tal como se registró (D-45); lista de valores abierta (P-09) |
+| gender | varchar(20) | no | | | CK gender in ('female', 'male', 'other', 'undisclosed') | Género tal como se registró (D-45); valores según D-63 |
 | birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Fecha de nacimiento (D-45); la minoría de edad se deriva de ella en la fecha del servicio |
 | phone | varchar(20) | sí | | | CK exactly one of phone, contact_email is present | Teléfono de contacto, cuando es el medio de contacto proporcionado (D-45) |
 | contact_email | nvarchar(254) | sí | | | | Correo de contacto, cuando es el medio de contacto proporcionado (D-45); nunca un identificador de inicio de sesión |
@@ -534,7 +534,7 @@ Especialidad médica con su precio de consulta vigente (RN-19); se requieren al 
 | name | nvarchar(80) | no |  |  | UQ uq_specialty_name | Nombre de la especialidad mostrado en español |
 | institutional_code | char(3) | no |  |  | UQ uq_specialty_institutional_code; CK institutional_code LIKE '[A-Z][A-Z][A-Z]' | Código de tres letras mayúsculas usado en los identificadores de inicio de sesión de doctores al emitirlos, por ejemplo MGE, CAR, DER, GIN, NEF, NUT, OFT, ONC, ORT, PED (D-27; RN-41); obligatorio para toda especialidad porque cualquiera puede asignarse a un doctor; la especialidad actual del doctor sigue viniendo de doctor.specialty_id |
 | consultation_price | decimal(12,2) | no |  |  | CK consultation_price > 0 | Precio de consulta vigente en MXN; estrictamente positivo (propuesto, §1) |
-| is_active | bit | no | 1 |  |  | Las especialidades inactivas se ocultan al agendar pero conservan su historial |
+| is_active | bit | no | 1 |  |  | Las especialidades inactivas se ocultan al agendar pero conservan su historial; el administrador las desactiva y reactiva, nunca las elimina, y una desactivación se rechaza mientras doctores activos o citas futuras usen la especialidad o cuando quedarían activas menos de diez (D-62; RN-18) |
 
 ### consultation_room
 
@@ -1279,7 +1279,7 @@ Bitácora de solo inserción de eventos de cuentas y registros (D-27; RN-44), co
 | user_account_id | int | sí | | FK → user_account.user_account_id | CK present unless event_type = login_failed or the event concerns a record without an account (employee_id or patient_id present) | Cuenta afectada, por llave interna; nula para un inicio de sesión fallido que no coincidió con ninguna cuenta y para eventos de registros sin cuenta |
 | employee_id | int | sí | | FK → employee.employee_id | CK present when event_type in (record_registered, record_deactivated, record_reactivated) and patient_id is null | Registro de técnico afectado, que no tiene cuenta (D-33; D-35) |
 | patient_id | int | sí | | FK → patient.patient_id | CK present when event_type = adult_account_linked | Registro de paciente afectado cuando no tiene cuenta, o el registro al que se vinculó la cuenta adulta propia de quien dejó de ser menor (D-34; D-35; D-45) |
-| event_type | varchar(32) | no | | | CK event_type in (account_created, identifier_issued, deactivated, reactivated, role_changed, specialty_changed, identifier_change_rejected, login_succeeded, login_failed, record_registered, record_deactivated, record_reactivated, adult_account_linked) | Qué ocurrió |
+| event_type | varchar(32) | no | | | CK event_type in (account_created, identifier_issued, deactivated, reactivated, role_changed, specialty_changed, identifier_change_rejected, login_succeeded, login_failed, record_registered, record_deactivated, record_reactivated, adult_account_linked, login_email_changed, password_changed) | Qué ocurrió; el cambio de correo o de contraseña que hace un paciente se registra sin los valores anteriores ni nuevos (D-64) |
 | attempted_login | nvarchar(254) | sí |  |  | CK present when event_type = login_failed and user_account_id is null | Valor de inicio de sesión capturado en un intento fallido que no coincidió con ninguna cuenta, normalizado; nunca una contraseña |
 | old_value | nvarchar(100) | sí |  |  |  | Valor anterior en cambios de rol y especialidad, o el identificador que una edición intentó cambiar |
 | new_value | nvarchar(100) | sí |  |  |  | Valor nuevo en cambios de rol y especialidad, el identificador emitido o el reemplazo rechazado |

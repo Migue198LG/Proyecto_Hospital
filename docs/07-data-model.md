@@ -447,7 +447,7 @@ Person who receives care, adult or minor (D-34). Holds the composite name, birth
 | last_name_paternal | nvarchar(60) | no | | | | Paternal surname; part of the composite name |
 | last_name_maternal | nvarchar(60) | yes | | | | Maternal surname; part of the composite name |
 | birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Birth date, required (D-34); age and minority are derived at the relevant date and never stored here |
-| gender | varchar(20) | yes | | | CK gender is null or in the value list to be fixed in P-09 | Gender as recorded, the same attribute that D-45 names for walk-in customers and guardians; not required by D-34; value list and length open (P-09); replaces the earlier proposed sex column, since S1 names neither |
+| gender | varchar(20) | yes | | | CK gender is null or gender in ('female', 'male', 'other', 'undisclosed') | Gender as recorded, the same attribute that D-45 names for walk-in customers and guardians; not required by D-34; shown in Spanish as Femenino, Masculino, Otro, Prefiero no decir (D-63); editable by the patient (D-64); replaces the earlier proposed sex column, since S1 names neither |
 | curp | char(18) | yes | | | UQ uq_patient_curp filtered where not null; CK format pattern; CK ck_patient_curp_account: user_account_id is null or curp is not null | CURP, uppercase; required and unique for every patient with an account, so each patient has a single account; registration checks it before the e-mail (D-60); null allowed only for records without an account, whose CURP rule is open (P-31); format validation only, not identity verification |
 | contact_email | nvarchar(254) | yes | | | | Contact email; distinct from user_account.login_email, which is the patient's login identifier (D-27); a minor's record has none, and whether a guardian receives a minor's documents is P-31 |
 | phone | varchar(20) | yes | | | | Contact phone; optional (D-34) |
@@ -482,7 +482,7 @@ Guardian of one or more minors (D-34): name and date of birth as recorded for th
 | last_name_paternal | nvarchar(60) | no | | | | Paternal surname |
 | last_name_maternal | nvarchar(60) | yes | | | | Maternal surname |
 | birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Guardian's date of birth (D-34) |
-| gender | varchar(20) | yes | | | CK gender is null or in the value list to be fixed in P-09; cross-table rule: present for a guardian recorded at a minor's in-person service, enforced by the walk-in record procedure (D-45) | Guardian's gender as recorded (D-45); value list open (P-09) |
+| gender | varchar(20) | yes | | | CK gender is null or gender in ('female', 'male', 'other', 'undisclosed'); cross-table rule: present for a guardian recorded at a minor's in-person service, enforced by the walk-in record procedure (D-45) | Guardian's gender as recorded (D-45); values per D-63 |
 | contact_email | nvarchar(254) | yes | | | Cross-table rule: exactly one of phone, contact_email is present for a guardian recorded at a minor's in-person service, enforced by the walk-in record procedure (D-45) | Contact e-mail; contact data only, never a login identifier; a guardian with an account signs in with user_account.login_email |
 | phone | varchar(20) | yes | | | | Contact telephone (D-45) |
 | registered_by_account_id | int | yes | | FK → user_account.user_account_id | | Account that recorded the guardian: a receptionist for a guardian present at a minor's in-person service (D-45), or the guardian's own account; who may do it in other cases is P-31 |
@@ -515,7 +515,7 @@ Basic record of an in-person service customer who has no patient account (D-45):
 | first_name | nvarchar(60) | no | | | | Given names; part of the composite name (D-45) |
 | last_name_paternal | nvarchar(60) | no | | | | Paternal surname |
 | last_name_maternal | nvarchar(60) | yes | | | | Maternal surname |
-| gender | varchar(20) | no | | | CK gender in the value list to be fixed in P-09 | Gender as recorded (D-45); value list open (P-09) |
+| gender | varchar(20) | no | | | CK gender in ('female', 'male', 'other', 'undisclosed') | Gender as recorded (D-45); values per D-63 |
 | birth_date | date | no | | | CK birth_date <= cast(SYSUTCDATETIME() as date) | Date of birth (D-45); minority is derived from it at the service date |
 | phone | varchar(20) | yes | | | CK exactly one of phone, contact_email is present | Contact telephone, when that is the contact method given (D-45) |
 | contact_email | nvarchar(254) | yes | | | | Contact e-mail, when that is the contact method given (D-45); never a login identifier |
@@ -534,7 +534,7 @@ Medical specialty with its current consultation price (RN-19); at least ten rows
 | name | nvarchar(80) | no | | | UQ uq_specialty_name | Specialty name shown in Spanish |
 | institutional_code | char(3) | no | | | UQ uq_specialty_institutional_code; CK institutional_code LIKE '[A-Z][A-Z][A-Z]' | Three-letter uppercase code used in doctor login identifiers at issuance, for example MGE, CAR, DER, GIN, NEF, NUT, OFT, ONC, ORT, PED (D-27; RN-41); required for every specialty because any of them can be assigned to a doctor; the doctor's current specialty still comes from doctor.specialty_id |
 | consultation_price | decimal(12,2) | no | | | CK consultation_price > 0 | Current consultation price in MXN; strictly positive (proposed, §1) |
-| is_active | bit | no | 1 | | | Inactive specialties are hidden from booking but keep their history |
+| is_active | bit | no | 1 | | | Inactive specialties are hidden from booking but keep their history; the administrator deactivates and reactivates them, never deletes them, and a deactivation is rejected while active doctors or future appointments use the specialty or when fewer than ten would stay active (D-62; RN-18) |
 
 ### consultation_room
 
@@ -1279,7 +1279,7 @@ Insert-only log of account and record events (D-27; RN-44), keyed by internal ke
 | user_account_id | int | yes | | FK → user_account.user_account_id | CK present unless event_type = login_failed or the event concerns a record without an account (employee_id or patient_id present) | Account concerned, by internal key; null for a failed login that matched no account and for events on records without an account |
 | employee_id | int | yes | | FK → employee.employee_id | CK present when event_type in (record_registered, record_deactivated, record_reactivated) and patient_id is null | Technician record concerned, which has no account (D-33; D-35) |
 | patient_id | int | yes | | FK → patient.patient_id | CK present when event_type = adult_account_linked | Patient record concerned when it has no account, or the record a former minor's own adult account was linked to (D-34; D-35; D-45) |
-| event_type | varchar(32) | no | | | CK event_type in (account_created, identifier_issued, deactivated, reactivated, role_changed, specialty_changed, identifier_change_rejected, login_succeeded, login_failed, record_registered, record_deactivated, record_reactivated, adult_account_linked) | What happened |
+| event_type | varchar(32) | no | | | CK event_type in (account_created, identifier_issued, deactivated, reactivated, role_changed, specialty_changed, identifier_change_rejected, login_succeeded, login_failed, record_registered, record_deactivated, record_reactivated, adult_account_linked, login_email_changed, password_changed) | What happened; a patient's own e-mail or password change is logged without old or new values (D-64) |
 | attempted_login | nvarchar(254) | yes | | | CK present when event_type = login_failed and user_account_id is null | Login value typed in a failed attempt that matched no account, normalized; never a password |
 | old_value | nvarchar(100) | yes | | | | Previous value for role and specialty changes, or the identifier an edit tried to change |
 | new_value | nvarchar(100) | yes | | | | New value for role and specialty changes, the issued identifier, or the rejected replacement |
