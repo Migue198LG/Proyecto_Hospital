@@ -69,7 +69,7 @@ D-38 decide, y RN-60 enuncia, que el cajero verifica los medicamentos que requie
 
 ### Recetas emitidas por el hospital y recetas externas (propuesta)
 
-- Emitidas por el hospital (D-30, D-40): la línea de venta hace referencia a la receta final mediante su folio. El servidor confirma que el medicamento figura en una receta emitida de ese paciente (las recetas nunca se sustituyen, D-55), calcula la vigencia y la cantidad restante, y muestra al cajero solo el folio, el nombre y la cédula de quien prescribe, la fecha de emisión, el nombre del paciente, el medicamento, la presentación y la cantidad. Nunca se muestran el diagnóstico, el tratamiento, las observaciones ni las indicaciones.
+- Emitidas por el hospital (D-30, D-52): la línea de venta hace referencia a la receta final mediante su folio. El servidor confirma que el medicamento figura en una receta emitida de ese paciente (las recetas nunca se sustituyen, D-55), calcula la vigencia y la cantidad restante, y muestra al cajero solo el folio, el nombre y la cédula de quien prescribe, la fecha de emisión, el nombre del paciente, el medicamento, la presentación y la cantidad. Nunca se muestran el diagnóstico, el tratamiento, las observaciones ni las indicaciones.
 - Externas (por ejemplo, un cliente sin registro conforme a RN-16): el cajero lee la receta en papel y registra solo los campos de evidencia de la sección 5. No se almacena ninguna imagen ni copia de la receta, porque una imagen introduciría en el sistema la dosificación y posiblemente el diagnóstico.
 
 ### Compatibilidad con RN-31
@@ -126,7 +126,7 @@ Para resurtidos y surtidos parciales de recetas del hospital, una columna anulab
 4. El texto del RIS utilizado es la copia del Orden Jurídico Nacional, con última reforma del 2021-05-31. La reforma del 2026-04-24 solo se verificó mediante la síntesis del DOF de la Suprema Corte, que no enumera los artículos aquí citados. No se verificaron otras reformas.
 5. La NOM-072-SSA1-2012 figura como vigente, pero su revisión sistemática de 2022 concluyó "Modificación". Esta investigación no verificó si se publicó una norma revisada.
 6. Si el cajero puede actuar como personal de farmacia y si la caja del hospital contaría como farmacia son supuestos de modelado por validar, nunca afirmaciones.
-7. Esta nota no resuelve si una receta en PDF emitida por el hospital (D-30, D-40) sin firma autógrafa ni domicilio impreso de quien prescribe cumple con el artículo 29 del RIS.
+7. Esta nota no resuelve si una receta en PDF emitida por el hospital (D-30, D-52) sin firma autógrafa ni domicilio impreso de quien prescribe cumple con el artículo 29 del RIS.
 8. Quién puede comprar con una receta: las fuentes revisadas no indican si el comprador debe ser el paciente (tutores conforme a D-34; clientes sin registro conforme a RN-16).
 9. Recetas electrónicas: el único mecanismo electrónico oficial encontrado abarca los permisos de recetarios especiales de la fracción I y el portal de validación para farmacias. El texto vigente de la LGS no contiene una regla general de receta electrónica para las fracciones II–IV, y no se verificaron otros instrumentos.
 10. El registro de antibióticos pide la fecha de adquisición, lo que requiere vincular cada venta con una entrada de inventario; los lotes siguen abiertos en P-08.

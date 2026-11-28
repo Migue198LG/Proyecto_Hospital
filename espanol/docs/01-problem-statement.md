@@ -20,7 +20,7 @@ Desarrollar un sistema web que gestione citas y operaciones asociadas de un hosp
 
 - Facilitar el registro de pacientes y la solicitud de citas con disponibilidad válida (RF-02, RF-05, RF-06).
 - Mantener sincronizados estados de cita, pagos, cancelaciones, devoluciones y resultados, incluidos el no acudió y las citas de reposición y de seguimiento sin costo (RF-07, RF-09, RF-10, RF-16, RF-28, RF-31).
-- Apoyar al doctor en la consulta de antecedentes, el registro de consultas con autoguardado y la emisión y entrega de recetas definitivas (RF-11, RF-12; D-30/D-31).
+- Apoyar al doctor en la consulta de antecedentes, el registro de consultas con autoguardado y la emisión de recetas definitivas que el paciente consulta y descarga en PDF en el portal (RF-11, RF-12, RF-35; D-30; D-52; D-76).
 - Facilitar ventas de medicamentos y servicios con tickets y control de existencias (RF-13, RF-14, RF-19).
 - Separar responsabilidades de paciente, doctor, recepción, caja y administración (RF-01, RF-03, RNF-03, RNF-04).
 - Registrar movimientos de citas y consultas en bitácoras que no puedan editarse ni borrarse (RF-15, RNF-08).
@@ -29,7 +29,7 @@ Cada objetivo se mide con los criterios de aceptación de los requerimientos que
 
 ## Evidencia de éxito propuesta
 
-Los criterios detallados se encuentran en `02-requirements.md`. La demostración debe permitir agendar una cita válida, rechazar una que incumpla las reglas, confirmar un pago simulado en línea, registrar la llegada del paciente dentro de la ventana de registro de llegada de la consulta (D-43), cancelar aplicando su política, realizar una consulta con autoguardado, crear su receta definitiva y mostrar al paciente el resultado de entrega por correo, y generar un ticket por una venta.
+Los criterios detallados se encuentran en `02-requirements.md`. La demostración debe permitir agendar una cita válida, rechazar una que incumpla las reglas, confirmar un pago simulado en línea, registrar la llegada del paciente dentro de la ventana de registro de llegada de la consulta (D-43), cancelar aplicando su política, realizar una consulta con autoguardado, crear su receta definitiva y permitir al paciente consultarla y descargarla en PDF, y generar un ticket por una venta.
 
 También se verificará que recepción no pueda cobrar ni consultar contenido clínico, y que las operaciones de recepción, administración y caja, y las funciones de consultorio del doctor, rechacen el acceso desde fuera de la red del hospital, incluso mediante una VPN de acceso remoto. La autenticación y los permisos del rol deben seguir aplicándose dentro de la red del hospital. Son criterios del proyecto, no resultados ya obtenidos.
 

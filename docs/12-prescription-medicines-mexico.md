@@ -69,7 +69,7 @@ D-38 decides, and RN-60 states, that the cashier verifies prescription-required 
 
 ### Hospital-issued and external prescriptions (proposal)
 
-- Hospital-issued (D-30, D-40): the sale line references the final prescription by folio. The server confirms that the medication appears on an issued prescription of that patient (prescriptions are never superseded, D-55), computes validity and remaining quantity, and shows the cashier only the folio, prescriber name and cédula, issue date, patient name, medication, presentation, and quantity. Diagnosis, treatment, observations, and instructions are never shown.
+- Hospital-issued (D-30, D-52): the sale line references the final prescription by folio. The server confirms that the medication appears on an issued prescription of that patient (prescriptions are never superseded, D-55), computes validity and remaining quantity, and shows the cashier only the folio, prescriber name and cédula, issue date, patient name, medication, presentation, and quantity. Diagnosis, treatment, observations, and instructions are never shown.
 - External (for example, a walk-in customer under RN-16): the cashier reads the paper prescription and records only the evidence fields of section 5. No image or copy of the prescription is stored, because an image would bring dosage and possibly diagnosis into the system.
 
 ### Fit with RN-31
@@ -126,7 +126,7 @@ For refills and partial fills of hospital prescriptions, a nullable `sale_line.p
 4. The RIS text used is the Orden Jurídico Nacional copy, last amended 2021-05-31. The 2026-04-24 amendment was checked only through the Supreme Court's DOF summary, which does not list the articles cited here. Other amendments were not checked.
 5. NOM-072-SSA1-2012 is listed as in force, but its 2022 systematic review concluded "Modificación". This research did not check whether a revised standard was published.
 6. Whether the cashier may stand in for pharmacy staff, and whether the hospital cash desk would count as a pharmacy, are modeling assumptions to validate, never claims.
-7. Whether a hospital-issued PDF prescription (D-30, D-40) without a handwritten signature or a printed prescriber address meets RIS art. 29 is not answered here.
+7. Whether a hospital-issued PDF prescription (D-30, D-52) without a handwritten signature or a printed prescriber address meets RIS art. 29 is not answered here.
 8. Who may buy on a prescription: the sources reviewed do not say whether the buyer must be the patient (guardians under D-34; walk-in customers under RN-16).
 9. Electronic prescriptions: the only official electronic mechanism found covers fraction I special-prescription permits and the pharmacy validation portal. The consolidated LGS text has no general electronic-prescription rule for fractions II–IV, and other instruments were not verified.
 10. The antibiotic register asks for the acquisition date, which needs a link from each sale to a stock entry; batches remain open in P-08.

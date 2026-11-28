@@ -82,7 +82,7 @@
         <mxCell id="L0-panel-2" value="Panel 2: personas y registros clínicos (er-logical-people-clinical-es)" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L0-capa-entidades" connectable="0">
           <mxGeometry x="1070" y="120" width="420" height="570" as="geometry" />
         </mxCell>
-        <mxCell id="L0-panel-2-lista" value="Tablas propias:&#xA;Rol (role)&#xA;Cuenta de usuario (user_account)&#xA;Empleado (employee)&#xA;Doctor (doctor)&#xA;Paciente (patient)&#xA;Medida reportada por el paciente (self_reported_health_entry)&#xA;Expediente clínico (medical_record)&#xA;Alergia del paciente (patient_allergy)&#xA;Padecimiento previo (patient_condition)&#xA;Receta (prescription)&#xA;Adenda de receta (prescription_addendum)&#xA;Partida de receta (prescription_item)&#xA;Entrega de receta por correo (prescription_email_delivery)&#xA;Intento de envío de receta (prescription_email_attempt)&#xA;Técnico (technician)&#xA;Habilitación de técnico (technician_qualification)&#xA;Tutor (guardian)&#xA;Vínculo de tutela (patient_guardian)&#xA;&#xA;Tablas de contexto:&#xA;Especialidad (specialty)&#xA;Servicio (service)&#xA;Cita (appointment)&#xA;&#xA;Relaciones: 38" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-panel-2" connectable="0">
+        <mxCell id="L0-panel-2-lista" value="Tablas propias:&#xA;Rol (role)&#xA;Cuenta de usuario (user_account)&#xA;Empleado (employee)&#xA;Doctor (doctor)&#xA;Paciente (patient)&#xA;Medida reportada por el paciente (self_reported_health_entry)&#xA;Expediente clínico (medical_record)&#xA;Alergia del paciente (patient_allergy)&#xA;Padecimiento previo (patient_condition)&#xA;Receta (prescription)&#xA;Adenda de receta (prescription_addendum)&#xA;Partida de receta (prescription_item)&#xA;Técnico (technician)&#xA;Habilitación de técnico (technician_qualification)&#xA;Tutor (guardian)&#xA;Vínculo de tutela (patient_guardian)&#xA;&#xA;Tablas de contexto:&#xA;Especialidad (specialty)&#xA;Servicio (service)&#xA;Cita (appointment)&#xA;&#xA;Relaciones: 38" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;" vertex="1" parent="L0-panel-2" connectable="0">
           <mxGeometry x="6" y="34" width="408" height="530" as="geometry" />
         </mxCell>
         <mxCell id="L0-panel-3" value="Panel 3: catálogos y bitácoras (er-logical-catalogs-audit-es)" style="swimlane;html=1;whiteSpace=wrap;startSize=28;collapsible=0;container=1;recursiveResize=0;fontStyle=1;fontSize=15;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#808080;fontColor=#1A1A1A;align=left;spacingLeft=8;" vertex="1" parent="L0-capa-entidades" connectable="0">
@@ -107,7 +107,7 @@
           <mxGeometry x="40" y="770" width="1600" height="30" as="geometry" />
         </mxCell>
         <mxCell id="L0-corresp" value="" style="shape=table;startSize=0;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=1;fontStyle=0;strokeColor=#808080;fillColor=#FFFFFF;html=1;whiteSpace=wrap;" vertex="1" parent="L0-capa-notas" connectable="0">
-          <mxGeometry x="40" y="810" width="1580" height="630" as="geometry" />
+          <mxGeometry x="40" y="810" width="1580" height="600" as="geometry" />
         </mxCell>
         <mxCell id="L0-corresp-f0" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
           <mxGeometry x="0" y="0" width="1580" height="30" as="geometry" />
@@ -289,23 +289,8 @@
         <mxCell id="L0-corresp-f11-c3" value="D-33; correcciones y plantillas P-30" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f11" connectable="0">
           <mxGeometry x="1160" y="0" width="420" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="L0-corresp-f12" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
-          <mxGeometry x="0" y="520" width="1580" height="30" as="geometry" />
-        </mxCell>
-        <mxCell id="L0-corresp-f12-c0" value="Intentos de entrega (multivaluado, como máximo tres)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f12" connectable="0">
-          <mxGeometry x="0" y="0" width="380" height="30" as="geometry" />
-        </mxCell>
-        <mxCell id="L0-corresp-f12-c1" value="Entrega de receta por correo" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f12" connectable="0">
-          <mxGeometry x="380" y="0" width="260" height="30" as="geometry" />
-        </mxCell>
-        <mxCell id="L0-corresp-f12-c2" value="Tabla hija `prescription_email_attempt`" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f12" connectable="0">
-          <mxGeometry x="640" y="0" width="520" height="30" as="geometry" />
-        </mxCell>
-        <mxCell id="L0-corresp-f12-c3" value="D-40" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f12" connectable="0">
-          <mxGeometry x="1160" y="0" width="420" height="30" as="geometry" />
-        </mxCell>
         <mxCell id="L0-corresp-f13" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
-          <mxGeometry x="0" y="550" width="1580" height="50" as="geometry" />
+          <mxGeometry x="0" y="520" width="1580" height="50" as="geometry" />
         </mxCell>
         <mxCell id="L0-corresp-f13-c0" value="Servicios solicitados (multivaluado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f13" connectable="0">
           <mxGeometry x="0" y="0" width="380" height="50" as="geometry" />
@@ -325,7 +310,7 @@
         
         
         <mxCell id="L0-corresp-f15" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;" vertex="1" parent="L0-corresp" connectable="0">
-          <mxGeometry x="0" y="600" width="1580" height="30" as="geometry" />
+          <mxGeometry x="0" y="570" width="1580" height="30" as="geometry" />
         </mxCell>
         <mxCell id="L0-corresp-f15-c0" value="Partidas cobradas en línea (multivaluado)" style="shape=partialRectangle;html=1;whiteSpace=wrap;connectable=0;overflow=hidden;fillColor=none;top=0;left=0;bottom=0;right=0;pointerEvents=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;fontSize=12;fontColor=#1A1A1A;" vertex="1" parent="L0-corresp-f15" connectable="0">
           <mxGeometry x="0" y="0" width="380" height="30" as="geometry" />
