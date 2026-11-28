@@ -45,7 +45,7 @@ La pantalla ayuda a evitar un error; la regla debe cumplirse también cuando la 
 
 ## Ejercicio con el proyecto actual
 
-1. Leer [la especificación de ejemplo de agendamiento](../specs/001-schedule-appointment.md). Separar lo confirmado de P-03/P-04/P-05/P-11.
+1. Leer [la especificación de ejemplo de agendamiento](../specs/001-schedule-appointment.md). Separar lo confirmado de P-03/P-04/P-05 (P-11 quedó resuelta por D-73 y la lectura de los tres meses de P-05 por D-74).
 2. Comparar sus criterios con el boceto UI-P03/UI-P04 de Claude Design. Anotar campos o estados que falten.
 3. Resolver con el equipo las preguntas que afecten la cita antes del plan técnico: duración, qué significa cita pendiente, bordes de tiempo y asignación de consultorio.
 4. Elaborar la primera spec implementable del flujo acordado. Después decidir arquitectura y esquema para ese flujo, no para todo el hospital de una vez.

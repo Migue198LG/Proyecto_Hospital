@@ -82,7 +82,7 @@ El portal nunca es un proxy de confianza para `hospital-web`, y la zona pública
 - **El personal** inicia sesión solo en `hospital-web`, con identificador institucional y contraseña, desde un segmento del personal (D-27; D-41). El portal no tiene inicio de sesión del personal. Eso divide UI-C01 en dos pantallas y vuelve innecesaria la pregunta de P-10 sobre probar contraseñas del personal desde fuera.
 - **Administrador**: lee todos los datos del hospital salvo la consulta en curso (D-35; RN-58), así que es la cuenta de mayor valor. Se propone un segundo factor obligatorio para él; el registro de sus lecturas es P-12.
 - **Doctores, recepción y caja**: se propone evaluar un segundo factor frente a la usabilidad en equipos compartidos. Tiempos de inactividad cortos con reautenticación rápida protegen tanto la seguridad como el flujo clínico; los valores de sesión del plan del proyecto son propuestas.
-- **Sin inicio de sesión único entre zonas**: cookies, almacenes de sesión y audiencias separados. Una persona que es personal y también paciente conserva dos cuentas; si una cuenta puede tener varios roles es P-02.
+- **Sin inicio de sesión único entre zonas**: cookies, almacenes de sesión y audiencias separados. Una persona que es personal y también paciente conserva dos cuentas, porque cada cuenta tiene exactamente un rol (D-71).
 - **La autorización vive solo en el núcleo**: rol más alcance de datos (la ventana clínica de D-24, el doctor asignado, RN-14, RN-31, RN-55, RN-58), aplicada en `patient-api` y `hospital-web` y respaldada por los permisos de la base de datos.
 
 ### Datos y transacciones

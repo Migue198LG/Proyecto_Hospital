@@ -82,7 +82,7 @@ The portal is never a trusted proxy for `hospital-web`, and the public zone neve
 - **Staff** sign in only in `hospital-web` with the institutional identifier and password, from a staff segment (D-27; D-41). The portal has no staff sign-in. That splits UI-C01 into two screens and makes the P-10 question about testing staff passwords from outside moot.
 - **Administrator**: reads all hospital data except a consultation in progress (D-35; RN-58), so it is the highest-value account. A mandatory second factor is proposed for it, and logging of its reads is P-12.
 - **Doctors, reception, cashier**: a second factor is proposed for evaluation against usability on shared workstations. Short idle timeouts with fast re-authentication preserve both security and clinical flow; the session values in the project plan are proposals.
-- **No single sign-on across zones**: separate cookies, session stores, and audiences. A person who is both staff and patient keeps two accounts; whether one account may hold several roles is P-02.
+- **No single sign-on across zones**: separate cookies, session stores, and audiences. A person who is both staff and patient keeps two accounts, since each account has exactly one role (D-71).
 - **Authorization lives only in the core**: role plus data scope (the D-24 clinical window, the assigned doctor, RN-14, RN-31, RN-55, RN-58), applied in `patient-api` and `hospital-web` and backed by database permissions.
 
 ### Data and transactions
