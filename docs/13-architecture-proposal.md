@@ -16,7 +16,7 @@ Microservices are rejected for this version. A single deployable that checks the
 | --- | --- | --- |
 | Staff functions are reachable only on site, inside the hospital network, never through remote access or a remote-access VPN; patient functions stay on the Internet | D-03, D-09, D-41; RNF-03; RN-21 | Two entry points in different trust zones; the staff application is not routable from the Internet or from the public zone |
 | Authentication and authorization are enforced on the server for every request, even with a known identifier | RNF-04 | The core authorizes every patient request itself; the portal is an untrusted client |
-| Consultation closure is one atomic transaction across the prescription, scheduling, the service order, and history (D-55; D-56) | D-30; RN-45; SPEC-002/CA-15, SPEC-002/CA-16 | One database and one transactional core; no saga for closure |
+| Consultation closure is one atomic transaction across the prescription with its medication and service lines, scheduling, and history (D-55; D-56; D-77) | D-30; RN-45; SPEC-002/CA-15, SPEC-002/CA-16 | One database and one transactional core; no saga for closure |
 | Sales, payment verification against expiration, booking, and staff account creation also cross modules | SPEC-002 step 7; D-24; RN-02/RN-03; D-27 | Same: single-transaction use cases inside the core |
 | The system sends no e-mail; the final prescription and the appointment receipt are PDFs viewed and downloaded in the portal | D-52; D-76; RN-67 | No e-mail outbox or provider; the PDF is rendered on request from the data frozen at closure |
 | A payment counts only with evidence verified on the server; the academic payment is simulated | RF-07; D-24; D-38 | Payment verification lives in the core; the simulator behaves as an external party |
@@ -102,8 +102,8 @@ The portal is never a trusted proxy for `hospital-web`, and the public zone neve
 | Simulated payment | The patient is sent to the simulator, which sends a signed event through the relay to the core's inbox. The core verifies the signature and applies status 1 → 2 within the D-24 deadline. The portal only polls the status (RF-07; D-38) |
 | Own results and services | The core takes the patient from the session, checks ownership or the guardian link, and streams the PDF without caching. Under D-45 (2026-10-22) the guardian sees a linked minor's results until the former minor's adult account exists, and none afterwards |
 | Prescriptions and receipts | The portal lets the patient open and download the final prescription and the appointment receipt as PDFs (D-52; D-76; RN-67; UI-P04; UI-P05); no delivery status exists |
-| Cancellation and refunds | The core computes the entitlement (RN-07, RN-49, RN-59); the portal shows it. Refund execution goes through the outbox, simulated (D-38) |
-| Incomplete-consultation choice | The patient's choice is a `patient-api` command; the administrator validates in `hospital-web` (D-36) |
+| Cancellation and refunds | The core computes the entitlement (RN-07, RN-59; services are not cancelable, D-78); the portal shows it. Refund execution goes through the outbox, simulated (D-38) |
+| Incomplete-consultation choice | The patient's choice is a `patient-api` command: the refund choice creates the refund in the same operation, with no administrator validation (D-79), and the follow-up choice is the booking of the free appointment, which reception may also make in `hospital-web` on the patient's behalf (D-80) |
 
 ### Security controls by layer
 

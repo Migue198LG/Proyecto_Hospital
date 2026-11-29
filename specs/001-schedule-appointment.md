@@ -1,6 +1,6 @@
 # SPEC-001 — Schedule an appointment and generate a confirmation document
 
-Status: **draft specification example**. Owner: team, to be assigned. Date: 2026-10-12, revised 2026-10-21 (shifts and grid under D-32, guardian bookings under D-34, simulated payment under D-38, hospital-network wording under D-41) and 2026-10-22 (age-18 notice on the consultation booking and adult self-registration under D-45, consultation check-in window under D-43, and a pointer to SPEC-005 and SPEC-006 for free replacement and follow-up appointments under D-42/D-43) and 2026-11-26 (no guardian booking for a person who turned 18 under D-67, and pediatric attention under D-69). This is not yet an instruction to implement.
+Status: **draft specification example**. Owner: team, to be assigned. Date: 2026-10-12, revised 2026-10-21 (shifts and grid under D-32, guardian bookings under D-34, simulated payment under D-38, hospital-network wording under D-41) and 2026-10-22 (age-18 notice on the consultation booking and adult self-registration under D-45, consultation check-in window under D-43, and a pointer to SPEC-005 and SPEC-006 for free replacement and follow-up appointments under D-42/D-43) and 2026-11-26 (no guardian booking for a person who turned 18 under D-67, and pediatric attention under D-69) and 2026-11-29 (the follow-up mode of UI-P03 for free appointments under D-80, and status 8 under D-81). This is not yet an instruction to implement.
 
 ## Need and scope
 
@@ -13,9 +13,9 @@ This spec covers creation and the confirmation document. Online consultation pre
 - Source: `contexto/ESPECIFICACIONES PROYECTO FINAL BASES DE DATOS 26-2.pdf`, pp. 1-3.
 - Requirements: RF-01, RF-02, RF-04, RF-05, RF-06, RF-27; RNF-02, RNF-04, and RNF-05; RF-31 only as the boundary with SPEC-005/SPEC-006.
 - Rules: RN-01, RN-02, RN-03, RN-04, RN-05, RN-06, RN-13, RN-18, RN-19, RN-47, RN-51, RN-55, RN-56, RN-63.
-- Screens: UI-C02 for adult self-registration, UI-P03 and UI-P04; UI-P12 for a guardian's linked minors; UI-R02 for reception's operation; UI-R08 holds the free replacement and follow-up appointments outside this journey.
+- Screens: UI-C02 for adult self-registration, UI-P03 and UI-P04; UI-P12 for a guardian's linked minors; UI-R02 for reception's operation; the free replacement and follow-up appointments use the follow-up mode of UI-P03 or UI-R08 (SPEC-005; SPEC-006).
 - Decisions: D-01, D-02, D-03 for internal access with its on-site mechanism D-41, D-04 for online consultation payments and cashier scope, D-32 for shifts and the scheduling grid, D-34 and D-45 for guardians, the age-18 notice, and adult self-registration, D-38 for the simulated payment, D-43 for the check-in window announced on the confirmation, D-42/D-43 for the boundary with free appointments, D-67 for the guardian's bookings and their end at 18, D-69 for the specialties and doctors a minor or an adult may book, D-73 for the room named by the schedule block, and D-74 for the end of the three-month window.
-- Open questions affecting implementation: P-01, P-02, P-03, P-04, P-05, P-28, and P-34 (P-11 resolved by D-73).
+- Open questions affecting implementation: P-01, P-02, P-03, P-04, and P-05 (P-11 resolved by D-73, and P-34 by D-80 except a doctor's cancellation of a free appointment).
 - Proposals to review: PRN-01, PRN-02, and PRN-05.
 
 ## Actors, data, and permissions
@@ -50,7 +50,7 @@ Revalidation at confirmation and atomic reservation are implementation proposals
 - Specialty or doctor not allowed for the patient's age on the appointment date (an adult with Pediatría, or a minor with a doctor outside Pediatría who does not attend minors): reject it on the server and create nothing (D-69).
 - Person who turned 18 without an own account: the persistent age-18 notice appears on the consultation booking (D-45; RN-56); the guardian cannot book for that person, and the server rejects the attempt and creates nothing (D-67).
 - Adult without an account: the journey asks them to register on the website (UI-C02) or sign in before booking (D-45).
-- Free replacement or follow-up appointment: not created through this journey (SPEC-005, SPEC-006); its booking limits are open (P-34), and whether a pending incomplete-consultation case counts toward RN-03 is open (P-28).
+- Free replacement or follow-up appointment: booked in the follow-up mode of UI-P03 within 48 hours, with the person and the specialty fixed, no charge, no línea de captura, and created in status 2 (SPEC-005; SPEC-006; D-80); an appointment in status 8 Incomplete care is not pending and does not count toward RN-03 (D-81).
 - Request without a valid session or permission: reject it on the server.
 
 ## Draft acceptance criteria
@@ -84,7 +84,7 @@ Revalidation at confirmation and atomic reservation are implementation proposals
 6. Resolved by D-67/D-68 (2026-11-26): a guardian books nothing for a person who turned 18, and a former linked minor's account is matched to the existing record by CURP through "Active su cuenta". (The notice on the consultation booking and the automatic linking through the linked-minor flow are decided by D-45.)
 7. PRN-05: Is the cost shown at booking frozen in the appointment?
 8. P-02: Is reception's patient registration still used for an adult who wants a consultation, given that D-45 routes that adult to self-registration?
-9. P-28/P-34: Does a pending incomplete-consultation case count toward RN-03, and which limits apply to free replacement and follow-up appointments (SPEC-005, SPEC-006)?
+9. *Answered by D-80 and D-81 (2026-11-29):* an appointment in status 8 Incomplete care does not count toward RN-03, and free replacement and follow-up appointments follow RN-01 and RN-03, are booked within 48 hours, and keep the specialty (SPEC-005, SPEC-006).
 
 ## Technical plan and tasks
 

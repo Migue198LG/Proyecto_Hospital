@@ -1,6 +1,6 @@
 # SPEC-001 — Agendar cita y generar comprobante
 
-Estado: **ejemplo de especificación en borrador**. Responsable: equipo, por asignar. Fecha: 2026-10-12, revisada el 2026-10-21 (turnos y cuadrícula según D-32, reservas de tutores según D-34, pago simulado según D-38, redacción de red del hospital según D-41) y el 2026-10-22 (aviso de los 18 años en la reserva de consulta y registro propio de adultos según D-45, ventana de registro de llegada de la consulta según D-43, y remisión a SPEC-005 y SPEC-006 para las citas de reposición y de seguimiento sin costo según D-42/D-43) y el 2026-11-26 (ninguna reserva del tutor para una persona que cumplió 18 años según D-67, y atención pediátrica según D-69). No es una instrucción para implementar aún.
+Estado: **ejemplo de especificación en borrador**. Responsable: equipo, por asignar. Fecha: 2026-10-12, revisada el 2026-10-21 (turnos y cuadrícula según D-32, reservas de tutores según D-34, pago simulado según D-38, redacción de red del hospital según D-41) y el 2026-10-22 (aviso de los 18 años en la reserva de consulta y registro propio de adultos según D-45, ventana de registro de llegada de la consulta según D-43, y remisión a SPEC-005 y SPEC-006 para las citas de reposición y de seguimiento sin costo según D-42/D-43) y el 2026-11-26 (ninguna reserva del tutor para una persona que cumplió 18 años según D-67, y atención pediátrica según D-69) y el 2026-11-29 (el modo de seguimiento de UI-P03 para citas sin costo según D-80, y el estado 8 según D-81). No es una instrucción para implementar aún.
 
 ## Necesidad y alcance
 
@@ -13,9 +13,9 @@ Esta spec cubre creación y comprobante. El prepago de consultas en línea media
 - Fuente: `contexto/ESPECIFICACIONES PROYECTO FINAL BASES DE DATOS 26-2.pdf`, pp. 1-3.
 - Requerimientos: RF-01, RF-02, RF-04, RF-05, RF-06, RF-27; RNF-02, RNF-04 y RNF-05; RF-31 solo como límite con SPEC-005/SPEC-006.
 - Reglas: RN-01, RN-02, RN-03, RN-04, RN-05, RN-06, RN-13, RN-18, RN-19, RN-47, RN-51, RN-55, RN-56, RN-63.
-- Pantallas: UI-C02 para el registro propio de adultos, UI-P03 y UI-P04; UI-P12 para los menores vinculados de un tutor; UI-R02 para la operación de recepción; UI-R08 contiene las citas de reposición y de seguimiento sin costo fuera de este recorrido.
+- Pantallas: UI-C02 para el registro propio de adultos, UI-P03 y UI-P04; UI-P12 para los menores vinculados de un tutor; UI-R02 para la operación de recepción; las citas de reposición y de seguimiento sin costo usan el modo de seguimiento de UI-P03 o UI-R08 (SPEC-005; SPEC-006).
 - Decisiones: D-01, D-02, D-03 para acceso interno con su mecanismo presencial D-41, D-04 para pagos de consultas en línea y alcance del cajero, D-32 para turnos y cuadrícula de programación, D-34 y D-45 para tutores, el aviso de los 18 años y el registro propio de adultos, D-38 para el pago simulado, D-43 para la ventana de registro de llegada anunciada en el comprobante, D-42/D-43 para el límite con las citas sin costo, D-67 para las reservas del tutor y su fin a los 18 años, D-69 para las especialidades y los doctores que puede reservar un menor o un adulto, D-73 para el consultorio que indica el bloque de horario y D-74 para el fin de la ventana de tres meses.
-- Pendientes que afectan implementación: P-01, P-02, P-03, P-04, P-05, P-28 y P-34 (P-11 resuelta por D-73).
+- Pendientes que afectan implementación: P-01, P-02, P-03, P-04 y P-05 (P-11 resuelta por D-73, y P-34 por D-80 salvo la cancelación por el doctor de una cita sin costo).
 - Propuestas a revisar: PRN-01, PRN-02 y PRN-05.
 
 ## Actores, datos y permisos
@@ -50,7 +50,7 @@ La revalidación al confirmar y la atomicidad de la reserva son propuestas de im
 - Especialidad o doctor no permitidos para la edad del paciente en la fecha de la cita (un adulto con Pediatría, o un menor con un doctor fuera de Pediatría que no atiende a menores): rechazarla en servidor y no crear nada (D-69).
 - Persona que cumplió 18 años sin cuenta propia: el aviso persistente de los 18 años aparece en la reserva de consulta (D-45; RN-56); el tutor no puede reservar para esa persona, y el servidor rechaza el intento y no crea nada (D-67).
 - Adulto sin cuenta: el recorrido le pide registrarse en el sitio web (UI-C02) o iniciar sesión antes de reservar (D-45).
-- Cita de reposición o de seguimiento sin costo: no se crea en este recorrido (SPEC-005, SPEC-006); sus límites de reserva están pendientes (P-34), y si un caso pendiente de consulta incompleta cuenta para RN-03 está pendiente (P-28).
+- Cita de reposición o de seguimiento sin costo: se reserva en el modo de seguimiento de UI-P03 dentro de 48 horas, con la persona y la especialidad fijas, sin cargo, sin línea de captura y creada en el estado 2 (SPEC-005; SPEC-006; D-80); una cita en el estado 8 Atención incompleta no está pendiente y no cuenta para RN-03 (D-81).
 - Solicitud sin sesión válida o sin permiso: rechazarla en servidor.
 
 ## Criterios de aceptación del borrador
@@ -84,7 +84,7 @@ La revalidación al confirmar y la atomicidad de la reserva son propuestas de im
 6. Resuelta por D-67/D-68 (2026-11-26): un tutor no reserva nada para una persona que cumplió 18 años, y la cuenta de quien fue menor vinculado se hace corresponder con el expediente existente por CURP mediante "Active su cuenta". (El aviso en la reserva de consulta y la vinculación automática mediante el flujo del menor vinculado están decididos por D-45.)
 7. PRN-05: ¿Se congela en la cita el costo visto al agendar?
 8. P-02: ¿Se sigue usando el registro de pacientes de recepción para un adulto que quiere una consulta, dado que D-45 dirige a ese adulto al registro propio?
-9. P-28/P-34: ¿Un caso pendiente de consulta incompleta cuenta para RN-03, y qué límites aplican a las citas de reposición y de seguimiento sin costo (SPEC-005, SPEC-006)?
+9. *Respondida por D-80 y D-81 (2026-11-29):* una cita en el estado 8 Atención incompleta no cuenta para RN-03, y las citas de reposición y de seguimiento sin costo siguen RN-01 y RN-03, se reservan dentro de 48 horas y conservan la especialidad (SPEC-005, SPEC-006).
 
 ## Plan técnico y tareas
 

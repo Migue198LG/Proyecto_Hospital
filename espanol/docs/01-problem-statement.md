@@ -21,7 +21,7 @@ Desarrollar un sistema web que gestione citas y operaciones asociadas de un hosp
 - Facilitar el registro de pacientes y la solicitud de citas con disponibilidad válida (RF-02, RF-05, RF-06).
 - Mantener sincronizados estados de cita, pagos, cancelaciones, devoluciones y resultados, incluidos el no acudió y las citas de reposición y de seguimiento sin costo (RF-07, RF-09, RF-10, RF-16, RF-28, RF-31).
 - Apoyar al doctor en la consulta de antecedentes, el registro de consultas con autoguardado y la emisión de recetas definitivas que el paciente consulta y descarga en PDF en el portal (RF-11, RF-12, RF-35; D-30; D-52; D-76).
-- Facilitar ventas de medicamentos y servicios con tickets y control de existencias (RF-13, RF-14, RF-19).
+- Facilitar ventas de medicamentos y servicios con tickets y control de existencias (RF-13, RF-14).
 - Separar responsabilidades de paciente, doctor, recepción, caja y administración (RF-01, RF-03, RNF-03, RNF-04).
 - Registrar movimientos de citas y consultas en bitácoras que no puedan editarse ni borrarse (RF-15, RNF-08).
 
