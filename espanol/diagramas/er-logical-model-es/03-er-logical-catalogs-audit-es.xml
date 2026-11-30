@@ -63,7 +63,7 @@
           <mxGeometry x="220" y="180" width="280" height="46" as="geometry" />
         </mxCell>
         <mxCell id="L3-t-hospital_shift" value="Turno hospitalario" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L3-capa-entidades">
-          <mxGeometry x="40" y="1530" width="300" height="260" as="geometry" />
+          <mxGeometry x="40" y="1530" width="300" height="238" as="geometry" />
         </mxCell>
         <mxCell id="L3-t-hospital_shift-id" value="hospital_shift" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L3-t-hospital_shift" connectable="0">
           <mxGeometry x="0" y="30" width="300" height="24" as="geometry" />
@@ -97,9 +97,6 @@
         </mxCell>
         <mxCell id="L3-t-hospital_shift-c-allows_services" value="allows_services bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-hospital_shift" connectable="0">
           <mxGeometry x="0" y="208" width="300" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L3-t-hospital_shift-c-cash_desk_sells_services" value="cash_desk_sells_services bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-hospital_shift" connectable="0">
-          <mxGeometry x="0" y="230" width="300" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L3-t-specialty" value="Especialidad" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L3-capa-entidades">
           <mxGeometry x="40" y="430" width="290" height="170" as="geometry" />
@@ -159,7 +156,7 @@
           <mxGeometry x="0" y="142" width="310" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L3-t-service" value="Servicio" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L3-capa-entidades">
-          <mxGeometry x="1060" y="990" width="320" height="300" as="geometry" />
+          <mxGeometry x="1060" y="990" width="320" height="256" as="geometry" />
         </mxCell>
         <mxCell id="L3-t-service-id" value="service" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L3-t-service" connectable="0">
           <mxGeometry x="0" y="30" width="320" height="24" as="geometry" />
@@ -188,20 +185,14 @@
         <mxCell id="L3-t-service-c-is_online_bookable" value="is_online_bookable bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
           <mxGeometry x="0" y="164" width="320" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L3-t-service-c-requires_scheduling" value="requires_scheduling bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
+        <mxCell id="L3-t-service-c-requires_prescription" value="requires_prescription bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
           <mxGeometry x="0" y="186" width="320" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L3-t-service-c-payment_before_fulfillment" value="payment_before_fulfillment bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
+        <mxCell id="L3-t-service-c-is_custom" value="is_custom bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
           <mxGeometry x="0" y="208" width="320" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L3-t-service-c-requires_prescription" value="requires_prescription bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
-          <mxGeometry x="0" y="230" width="320" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L3-t-service-c-is_custom" value="is_custom bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
-          <mxGeometry x="0" y="252" width="320" height="22" as="geometry" />
-        </mxCell>
         <mxCell id="L3-t-service-c-is_active" value="is_active bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
-          <mxGeometry x="0" y="274" width="320" height="22" as="geometry" />
+          <mxGeometry x="0" y="230" width="320" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L3-t-specialty_service" value="Servicio por especialidad" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L3-capa-entidades">
           <mxGeometry x="540" y="430" width="270" height="170" as="geometry" />

@@ -83,7 +83,7 @@
         
         
         <mxCell id="L4-t-service_request" value="Solicitud de servicio" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
-          <mxGeometry x="570" y="460" width="370" height="738" as="geometry" />
+          <mxGeometry x="570" y="460" width="370" height="452" as="geometry" />
         </mxCell>
         <mxCell id="L4-t-service_request-id" value="service_request" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_request" connectable="0">
           <mxGeometry x="0" y="30" width="370" height="24" as="geometry" />
@@ -97,78 +97,44 @@
           <mxGeometry x="300" y="0" width="64" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-service_name_snapshot" value="service_name_snapshot nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
           <mxGeometry x="0" y="98" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-origin" value="origin varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="120" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-service_booking_id" value="service_booking_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="142" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="120" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-service_booking_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_request-c-service_booking_id" connectable="0">
           <mxGeometry x="300" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-patient_id" value="patient_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="164" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-patient_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_request-c-patient_id" connectable="0">
-          <mxGeometry x="300" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-walk_in_customer_id" value="walk_in_customer_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="186" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-walk_in_customer_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_request-c-walk_in_customer_id" connectable="0">
-          <mxGeometry x="300" y="0" width="64" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-quantity" value="quantity smallint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="208" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="142" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-unit_price" value="unit_price decimal" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="230" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="164" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-custom_description" value="custom_description nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="252" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="186" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-custom_reason" value="custom_reason nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="274" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-payment_timing" value="payment_timing varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="296" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-payment_state" value="payment_state varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="318" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-payment_channel" value="payment_channel varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="340" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-paid_at" value="paid_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="362" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-requested_by_kind" value="requested_by_kind varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="384" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-requested_by_account_id" value="requested_by_account_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="406" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-requested_by_account_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_request-c-requested_by_account_id" connectable="0">
-          <mxGeometry x="300" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-requested_at" value="requested_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="428" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="208" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-scheduled_at" value="scheduled_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="450" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="230" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-scheduled_end_at" value="scheduled_end_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="472" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="252" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-scheduled_shift_id" value="scheduled_shift_id tinyint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="494" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="274" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-scheduled_shift_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_request-c-scheduled_shift_id" connectable="0">
           <mxGeometry x="300" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-scheduled_room_id" value="scheduled_room_id smallint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="516" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-scheduled_room_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_request-c-scheduled_room_id" connectable="0">
-          <mxGeometry x="300" y="0" width="64" height="22" as="geometry" />
+        </mxCell><mxCell id="L4-t-service_request-c-laboratory_name_snapshot" value="laboratory_name_snapshot nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
+          <mxGeometry x="0" y="296" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-fulfillment_state" value="fulfillment_state varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="538" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="318" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-performed_by_technician_id" value="performed_by_technician_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="560" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="340" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-performed_by_technician_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_request-c-performed_by_technician_id" connectable="0">
           <mxGeometry x="300" y="0" width="64" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-technician_assigned_at" value="technician_assigned_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="582" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="362" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-technician_assigned_by_account_id" value="technician_assigned_by_account_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="604" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="384" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-technician_assigned_by_account_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_request-c-technician_assigned_by_account_id" connectable="0">
           <mxGeometry x="300" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-started_at" value="started_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="626" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-completed_at" value="completed_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="648" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-location" value="location nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="670" width="370" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_request-c-outcome_reason" value="outcome_reason nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="692" width="370" height="22" as="geometry" />
+        </mxCell><mxCell id="L4-t-service_request-c-outcome_at" value="outcome_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
+          <mxGeometry x="0" y="406" width="370" height="22" as="geometry" />
         </mxCell><mxCell id="L4-t-service_request-c-created_at" value="created_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request" connectable="0">
-          <mxGeometry x="0" y="714" width="370" height="22" as="geometry" />
+          <mxGeometry x="0" y="428" width="370" height="22" as="geometry" />
         </mxCell>
         
         
@@ -265,56 +231,6 @@
         </mxCell>
         <mxCell id="L4-t-service_request_log-c-logged_at" value="logged_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_request_log" connectable="0">
           <mxGeometry x="0" y="252" width="310" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-t-service_payment_incident" value="Incidencia de pago de servicio" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
-          <mxGeometry x="1580" y="460" width="320" height="388" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-t-service_payment_incident-id" value="service_payment_incident" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="30" width="320" height="24" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-service_payment_incident_id" value="service_payment_incident_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="54" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-service_payment_incident_id-k" value="PK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_payment_incident-c-service_payment_incident_id" connectable="0">
-          <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-service_request_id" value="service_request_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="76" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-service_request_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_payment_incident-c-service_request_id" connectable="0">
-          <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-patient_id" value="patient_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="98" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-patient_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_payment_incident-c-patient_id" connectable="0">
-          <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-walk_in_customer_id" value="walk_in_customer_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="120" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-walk_in_customer_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_payment_incident-c-walk_in_customer_id" connectable="0">
-          <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-amount_due" value="amount_due decimal" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="142" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-recorded_by_kind" value="recorded_by_kind varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="164" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-recorded_by_account_id" value="recorded_by_account_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="186" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-recorded_by_account_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_payment_incident-c-recorded_by_account_id" connectable="0">
-          <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-recorded_at" value="recorded_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="208" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-reason" value="reason nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="230" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-state" value="state varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="252" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-review_state" value="review_state varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="274" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-reviewed_by_account_id" value="reviewed_by_account_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="296" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-reviewed_by_account_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_payment_incident-c-reviewed_by_account_id" connectable="0">
-          <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-reviewed_at" value="reviewed_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="318" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-review_outcome" value="review_outcome nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="340" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-settled_sale_id" value="settled_sale_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L4-t-service_payment_incident" connectable="0">
-          <mxGeometry x="0" y="362" width="320" height="22" as="geometry" />
-        </mxCell><mxCell id="L4-t-service_payment_incident-c-settled_sale_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L4-t-service_payment_incident-c-settled_sale_id" connectable="0">
-          <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         
         
@@ -506,30 +422,8 @@
         <mxCell id="L4-x-service_booking-1-id" value="service_booking" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-x-service_booking-1" connectable="0">
           <mxGeometry x="0" y="26" width="180" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="L4-r-8" value="service_booking_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.241379;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-service_booking-1" target="L4-t-service_request">
+        <mxCell id="L4-r-8" value="service_booking_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.241379;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-service_booking-1" target="L4-t-service_request">
           <mxGeometry relative="1" width="150" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L4-x-patient-1" value="Paciente" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
-          <mxGeometry x="70" y="705" width="150" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-x-patient-1-id" value="patient" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-x-patient-1" connectable="0">
-          <mxGeometry x="0" y="26" width="150" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-r-9" value="patient_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.310345;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-patient-1" target="L4-t-service_request">
-          <mxGeometry relative="1" width="90" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L4-x-user_account-1" value="Cuenta de usuario" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
-          <mxGeometry x="60" y="765" width="160" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-x-user_account-1-id" value="user_account" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-x-user_account-1" connectable="0">
-          <mxGeometry x="0" y="26" width="160" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-r-11" value="requested_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.379310;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-user_account-1" target="L4-t-service_request">
-          <mxGeometry relative="1" width="190" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
           </mxGeometry>
         </mxCell>
@@ -539,19 +433,8 @@
         <mxCell id="L4-x-hospital_shift-1-id" value="hospital_shift" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-x-hospital_shift-1" connectable="0">
           <mxGeometry x="0" y="26" width="160" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="L4-r-12" value="scheduled_shift_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.448276;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-hospital_shift-1" target="L4-t-service_request">
+        <mxCell id="L4-r-12" value="scheduled_shift_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.448276;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-hospital_shift-1" target="L4-t-service_request">
           <mxGeometry relative="1" width="150" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L4-x-consultation_room-1" value="Consultorio" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
-          <mxGeometry x="60" y="885" width="160" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-x-consultation_room-1-id" value="consultation_room" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-x-consultation_room-1" connectable="0">
-          <mxGeometry x="0" y="26" width="160" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-r-13" value="scheduled_room_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.517241;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-consultation_room-1" target="L4-t-service_request">
-          <mxGeometry relative="1" width="140" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
           </mxGeometry>
         </mxCell>
@@ -594,50 +477,6 @@
         
         
         
-        <mxCell id="L4-x-patient-2" value="Paciente" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
-          <mxGeometry x="1160" y="525" width="150" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-x-patient-2-id" value="patient" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-x-patient-2" connectable="0">
-          <mxGeometry x="0" y="26" width="150" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-r-27" value="patient_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.219512;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-patient-2" target="L4-t-service_payment_incident">
-          <mxGeometry relative="1" width="90" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L4-x-user_account-4" value="Cuenta de usuario" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
-          <mxGeometry x="1150" y="585" width="160" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-x-user_account-4-id" value="user_account" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-x-user_account-4" connectable="0">
-          <mxGeometry x="0" y="26" width="160" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-r-29" value="recorded_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.365854;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-user_account-4" target="L4-t-service_payment_incident">
-          <mxGeometry relative="1" width="180" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L4-x-user_account-5" value="Cuenta de usuario" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
-          <mxGeometry x="1150" y="645" width="160" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-x-user_account-5-id" value="user_account" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-x-user_account-5" connectable="0">
-          <mxGeometry x="0" y="26" width="160" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-r-30" value="reviewed_by_account_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.512195;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-user_account-5" target="L4-t-service_payment_incident">
-          <mxGeometry relative="1" width="180" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L4-x-sale-1" value="Venta" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
-          <mxGeometry x="1160" y="705" width="150" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-x-sale-1-id" value="sale" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L4-x-sale-1" connectable="0">
-          <mxGeometry x="0" y="26" width="150" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="L4-r-31" value="settled_sale_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.5;entryX=0;entryY=0.658537;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-x-sale-1" target="L4-t-service_payment_incident">
-          <mxGeometry relative="1" width="130" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-          </mxGeometry>
-        </mxCell>
         <mxCell id="L4-x-appointment-2" value="Cita" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L4-capa-entidades">
           <mxGeometry x="50" y="1995" width="150" height="50" as="geometry" />
         </mxCell>
@@ -704,17 +543,6 @@
             <mxPoint x="0" y="-11.1" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="L4-r-10" value="walk_in_customer_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=0.343750;exitY=0;entryX=0.081081;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-t-walk_in_customer" target="L4-t-service_request">
-          <mxGeometry relative="1" width="160" as="geometry">
-            <mxPoint x="86" y="0" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L4-r-25" value="service_request_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToOne;exitX=1;exitY=0.505747;entryX=0.062500;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-t-service_request" target="L4-t-service_payment_incident">
-          <mxGeometry relative="1" width="150" x="-0.0435" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-            
-          </mxGeometry>
-        </mxCell>
         <mxCell id="L4-r-18" value="service_request_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=0.729730;exitY=1;entryX=1;entryY=0.142857;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-t-service_request" target="L4-t-check_in">
           <mxGeometry relative="1" width="150" x="-0.627" as="geometry">
             <mxPoint x="-81" y="0" as="offset" />
@@ -724,12 +552,6 @@
         <mxCell id="L4-r-21" value="service_request_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=0.945946;exitY=1;entryX=0.066667;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-t-service_request" target="L4-t-service_result">
           <mxGeometry relative="1" width="150" x="-0.4833" as="geometry">
             <mxPoint x="81" y="0" as="offset" />
-            
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L4-r-28" value="walk_in_customer_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.062500;entryX=0.125000;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L4-capa-relaciones" source="L4-t-walk_in_customer" target="L4-t-service_payment_incident">
-          <mxGeometry relative="1" width="160" x="0.5069" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
             
           </mxGeometry>
         </mxCell>

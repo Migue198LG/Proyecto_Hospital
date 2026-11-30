@@ -37,20 +37,20 @@ UQ_RE = re.compile(r"\bUQ\s+(?P<name>uq_[a-z0-9_]+)(?:\s+filtered)?(?:\s*\((?P<c
 PANELS = [
     ("er-logical-scheduling-payments", ["schedule_block", "doctor_unavailability", "appointment_status", "cancellation_policy",
                                         "appointment", "cancellation_request", "service_booking", "payment_reference",
-                                        "payment_reference_item", "payment_provider_event", "online_payment", "refund_request",
+                                        "payment_provider_event", "online_payment", "refund_request",
                                         "guardian_access_grant", "consultation_follow_up_case",
                                         "appointment_replacement"]),  # D-36 case; D-42/D-43 free replacements xd
     ("er-logical-people-clinical", ["role", "user_account", "employee", "doctor", "patient", "self_reported_health_entry",
                                     "medical_record", "patient_allergy",
                                     "patient_condition", "prescription", "prescription_addendum",
                                     "prescription_item", "prescription_service_item", "technician",
-                                    "technician_qualification", "guardian",
+                                    "guardian",
                                     "patient_guardian"]),  # D-33/D-34 additions; D-46 self-reported entries; D-55 prescription as consultation record; D-76 removed the e-mail tables; D-77 service lines xd
     ("er-logical-catalogs-audit", ["hospital_shift", "specialty", "consultation_room", "service", "specialty_service",
                                    "medication", "appointment_status_log", "consultation_history_log",
                                    "account_event_log"]),  # hospital_shift per D-32 xd
     ("er-logical-service-fulfillment", ["service_request", "service_request_log",
-                                        "service_payment_incident", "check_in", "service_result",
+                                        "check_in", "service_result",
                                         "walk_in_customer"]),  # D-26 fulfillment chain; D-33 check-in and results; D-45 walk-in records; D-77 removed the service order xd
     ("er-logical-orders-sales", ["sale", "sale_line", "stock_movement",
                                  "sale_incident", "sale_void_request"]),  # sales; D-38 voids; payment order removed by D-56 xd

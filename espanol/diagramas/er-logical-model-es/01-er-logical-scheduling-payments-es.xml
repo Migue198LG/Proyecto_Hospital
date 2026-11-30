@@ -363,7 +363,7 @@
           <mxGeometry x="0" y="230" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-service_booking" value="Reserva de servicios" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L1-capa-entidades">
-          <mxGeometry x="2860" y="1690" width="320" height="252" as="geometry" />
+          <mxGeometry x="2860" y="1690" width="320" height="208" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-service_booking-id" value="service_booking" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L1-t-service_booking" connectable="0">
           <mxGeometry x="0" y="30" width="320" height="24" as="geometry" />
@@ -401,17 +401,11 @@
         <mxCell id="L1-t-service_booking-c-booked_by_account_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-service_booking-c-booked_by_account_id" connectable="0">
           <mxGeometry x="250" y="0" width="64" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L1-t-service_booking-c-state" value="state varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-service_booking" connectable="0">
+        <mxCell id="L1-t-service_booking-c-created_at" value="created_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-service_booking" connectable="0">
           <mxGeometry x="0" y="186" width="320" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L1-t-service_booking-c-payment_deadline_at" value="payment_deadline_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-service_booking" connectable="0">
-          <mxGeometry x="0" y="208" width="320" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-service_booking-c-created_at" value="created_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-service_booking" connectable="0">
-          <mxGeometry x="0" y="230" width="320" height="22" as="geometry" />
-        </mxCell>
         <mxCell id="L1-t-payment_reference" value="Línea de captura" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L1-capa-entidades">
-          <mxGeometry x="1000" y="460" width="290" height="280" as="geometry" />
+          <mxGeometry x="1000" y="460" width="290" height="258" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_reference-id" value="payment_reference" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference" connectable="0">
           <mxGeometry x="0" y="30" width="290" height="24" as="geometry" />
@@ -425,80 +419,32 @@
         <mxCell id="L1-t-payment_reference-c-appointment_id" value="appointment_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference" connectable="0">
           <mxGeometry x="0" y="76" width="290" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L1-t-payment_reference-c-appointment_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference-c-appointment_id" connectable="0">
-          <mxGeometry x="220" y="0" width="64" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference-c-service_booking_id" value="service_booking_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference" connectable="0">
-          <mxGeometry x="0" y="98" width="290" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference-c-service_booking_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference-c-service_booking_id" connectable="0">
+        <mxCell id="L1-t-payment_reference-c-appointment_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference-c-appointment_id" connectable="0">
           <mxGeometry x="220" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_reference-c-reference_code" value="reference_code varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference" connectable="0">
-          <mxGeometry x="0" y="120" width="290" height="22" as="geometry" />
+          <mxGeometry x="0" y="98" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_reference-c-reference_code-k" value="UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference-c-reference_code" connectable="0">
           <mxGeometry x="220" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_reference-c-amount" value="amount decimal" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference" connectable="0">
-          <mxGeometry x="0" y="142" width="290" height="22" as="geometry" />
+          <mxGeometry x="0" y="120" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_reference-c-currency" value="currency char" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference" connectable="0">
-          <mxGeometry x="0" y="164" width="290" height="22" as="geometry" />
+          <mxGeometry x="0" y="142" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_reference-c-issued_at" value="issued_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference" connectable="0">
-          <mxGeometry x="0" y="186" width="290" height="22" as="geometry" />
+          <mxGeometry x="0" y="164" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_reference-c-expires_at" value="expires_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference" connectable="0">
-          <mxGeometry x="0" y="208" width="290" height="22" as="geometry" />
+          <mxGeometry x="0" y="186" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_reference-c-state" value="state varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference" connectable="0">
-          <mxGeometry x="0" y="230" width="290" height="22" as="geometry" />
+          <mxGeometry x="0" y="208" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_reference-c-provider_reference" value="provider_reference varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference" connectable="0">
-          <mxGeometry x="0" y="252" width="290" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item" value="Concepto de línea de captura" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L1-capa-entidades">
-          <mxGeometry x="2030" y="1130" width="310" height="230" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-id" value="payment_reference_item" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference_item" connectable="0">
-          <mxGeometry x="0" y="30" width="310" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-payment_reference_item_id" value="payment_reference_item_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference_item" connectable="0">
-          <mxGeometry x="0" y="54" width="310" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-payment_reference_item_id-k" value="PK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference_item-c-payment_reference_item_id" connectable="0">
-          <mxGeometry x="240" y="0" width="64" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-payment_reference_id" value="payment_reference_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference_item" connectable="0">
-          <mxGeometry x="0" y="76" width="310" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-payment_reference_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference_item-c-payment_reference_id" connectable="0">
-          <mxGeometry x="240" y="0" width="64" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-line_number" value="line_number smallint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference_item" connectable="0">
-          <mxGeometry x="0" y="98" width="310" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-item_kind" value="item_kind varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference_item" connectable="0">
-          <mxGeometry x="0" y="120" width="310" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-appointment_id" value="appointment_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference_item" connectable="0">
-          <mxGeometry x="0" y="142" width="310" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-appointment_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference_item-c-appointment_id" connectable="0">
-          <mxGeometry x="240" y="0" width="64" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-service_request_id" value="service_request_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference_item" connectable="0">
-          <mxGeometry x="0" y="164" width="310" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-service_request_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-payment_reference_item-c-service_request_id" connectable="0">
-          <mxGeometry x="240" y="0" width="64" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-description_snapshot" value="description_snapshot nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference_item" connectable="0">
-          <mxGeometry x="0" y="186" width="310" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-payment_reference_item-c-amount" value="amount decimal" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-payment_reference_item" connectable="0">
-          <mxGeometry x="0" y="208" width="310" height="22" as="geometry" />
+          <mxGeometry x="0" y="230" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-payment_provider_event" value="Evento del proveedor de pago" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L1-capa-entidades">
           <mxGeometry x="1010" y="2200" width="330" height="410" as="geometry" />
@@ -567,7 +513,7 @@
           <mxGeometry x="0" y="384" width="330" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-online_payment" value="Pago en línea" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L1-capa-entidades">
-          <mxGeometry x="40" y="2200" width="330" height="260" as="geometry" />
+          <mxGeometry x="40" y="2200" width="330" height="282" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-online_payment-id" value="online_payment" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L1-t-online_payment" connectable="0">
           <mxGeometry x="0" y="30" width="330" height="24" as="geometry" />
@@ -581,38 +527,42 @@
         <mxCell id="L1-t-online_payment-c-payment_reference_id" value="payment_reference_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
           <mxGeometry x="0" y="76" width="330" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L1-t-online_payment-c-payment_reference_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-online_payment-c-payment_reference_id" connectable="0">
+        <mxCell id="L1-t-online_payment-c-payment_reference_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-online_payment-c-payment_reference_id" connectable="0">
+          <mxGeometry x="260" y="0" width="64" height="22" as="geometry" />
+        </mxCell><mxCell id="L1-t-online_payment-c-service_booking_id" value="service_booking_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
+          <mxGeometry x="0" y="98" width="330" height="22" as="geometry" />
+        </mxCell><mxCell id="L1-t-online_payment-c-service_booking_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-online_payment-c-service_booking_id" connectable="0">
           <mxGeometry x="260" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-online_payment-c-payment_provider_event_id" value="payment_provider_event_id bigint" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
-          <mxGeometry x="0" y="98" width="330" height="22" as="geometry" />
+          <mxGeometry x="0" y="120" width="330" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-online_payment-c-payment_provider_event_id-k" value="FK, UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-online_payment-c-payment_provider_event_id" connectable="0">
           <mxGeometry x="260" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-online_payment-c-provider_transaction_id" value="provider_transaction_id varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
-          <mxGeometry x="0" y="120" width="330" height="22" as="geometry" />
+          <mxGeometry x="0" y="142" width="330" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-online_payment-c-provider_transaction_id-k" value="UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-online_payment-c-provider_transaction_id" connectable="0">
           <mxGeometry x="260" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-online_payment-c-amount" value="amount decimal" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
-          <mxGeometry x="0" y="142" width="330" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-online_payment-c-currency" value="currency char" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
           <mxGeometry x="0" y="164" width="330" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L1-t-online_payment-c-provider_paid_at" value="provider_paid_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
+        <mxCell id="L1-t-online_payment-c-currency" value="currency char" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
           <mxGeometry x="0" y="186" width="330" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L1-t-online_payment-c-verified_at" value="verified_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
+        <mxCell id="L1-t-online_payment-c-provider_paid_at" value="provider_paid_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
           <mxGeometry x="0" y="208" width="330" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L1-t-online_payment-c-created_at" value="created_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
+        <mxCell id="L1-t-online_payment-c-verified_at" value="verified_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
           <mxGeometry x="0" y="230" width="330" height="22" as="geometry" />
         </mxCell>
+        <mxCell id="L1-t-online_payment-c-created_at" value="created_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-online_payment" connectable="0">
+          <mxGeometry x="0" y="252" width="330" height="22" as="geometry" />
+        </mxCell>
         <mxCell id="L1-t-refund_request" value="Solicitud de reembolso" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L1-capa-entidades">
-          <mxGeometry x="1930" y="460" width="350" height="410" as="geometry" />
+          <mxGeometry x="1930" y="460" width="350" height="388" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-id" value="refund_request" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L1-t-refund_request" connectable="0">
           <mxGeometry x="0" y="30" width="350" height="24" as="geometry" />
@@ -629,59 +579,53 @@
         <mxCell id="L1-t-refund_request-c-appointment_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-refund_request-c-appointment_id" connectable="0">
           <mxGeometry x="280" y="0" width="64" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L1-t-refund_request-c-service_booking_id" value="service_booking_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="98" width="350" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-t-refund_request-c-service_booking_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-refund_request-c-service_booking_id" connectable="0">
-          <mxGeometry x="280" y="0" width="64" height="22" as="geometry" />
-        </mxCell>
         <mxCell id="L1-t-refund_request-c-consultation_follow_up_case_id" value="consultation_follow_up_case_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="120" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="98" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-consultation_follow_up_case_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-refund_request-c-consultation_follow_up_case_id" connectable="0">
           <mxGeometry x="280" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-online_payment_id" value="online_payment_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="142" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="120" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-online_payment_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-refund_request-c-online_payment_id" connectable="0">
           <mxGeometry x="280" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-operation_key" value="operation_key uniqueidentifier" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="164" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="142" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-operation_key-k" value="UK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-refund_request-c-operation_key" connectable="0">
           <mxGeometry x="280" y="0" width="64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-amount" value="amount decimal" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="186" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="164" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-origin" value="origin varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="208" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="186" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-state" value="state varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="230" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="208" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-requested_at" value="requested_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="252" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="230" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-executed_at" value="executed_at datetime2" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="274" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="252" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-provider_refund_id" value="provider_refund_id varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="296" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="274" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-evidence_reference" value="evidence_reference nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="318" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="296" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-failure_reason" value="failure_reason nvarchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="340" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="318" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-created_by_kind" value="created_by_kind varchar" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="362" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="340" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-created_by_account_id" value="created_by_account_id int" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L1-t-refund_request" connectable="0">
-          <mxGeometry x="0" y="384" width="350" height="22" as="geometry" />
+          <mxGeometry x="0" y="362" width="350" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L1-t-refund_request-c-created_by_account_id-k" value="FK" style="text;html=1;align=right;verticalAlign=middle;spacingRight=8;fontSize=12;fontStyle=1;strokeColor=none;fillColor=none;fontColor=#1A1A1A;" vertex="1" parent="L1-t-refund_request-c-created_by_account_id" connectable="0">
           <mxGeometry x="280" y="0" width="64" height="22" as="geometry" />
@@ -1018,17 +962,6 @@
             <mxPoint x="0" y="-11.1" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="L1-x-service_request-1" value="Solicitud de servicio" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L1-capa-entidades">
-          <mxGeometry x="1610" y="1135" width="180" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-x-service_request-1-id" value="service_request" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L1-x-service_request-1" connectable="0">
-          <mxGeometry x="0" y="26" width="180" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-r-30" value="service_request_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=1;exitY=0.5;entryX=0;entryY=0.130435;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-x-service_request-1" target="L1-t-payment_reference_item">
-          <mxGeometry relative="1" width="150" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-          </mxGeometry>
-        </mxCell>
         <mxCell id="L1-x-user_account-8" value="Cuenta de usuario" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=14;dashed=1;dashPattern=5 4;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#595959;fontColor=#1A1A1A;" vertex="1" parent="L1-capa-entidades">
           <mxGeometry x="580" y="2205" width="160" height="50" as="geometry" />
         </mxCell>
@@ -1117,7 +1050,7 @@
             <mxPoint x="0" y="-11.1" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="L1-r-26" value="appointment_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=1;exitY=0.640000;entryX=0.068966;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-appointment" target="L1-t-payment_reference">
+        <mxCell id="L1-r-26" value="appointment_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToOne;exitX=1;exitY=0.640000;entryX=0.068966;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-appointment" target="L1-t-payment_reference">
           <mxGeometry relative="1" width="120" x="-0.1482" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
@@ -1158,7 +1091,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="L1-r-35" value="appointment_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=1;exitY=0.880000;entryX=0.085714;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-appointment" target="L1-t-refund_request">
+        <mxCell id="L1-r-35" value="appointment_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=1;exitY=0.880000;entryX=0.085714;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-appointment" target="L1-t-refund_request">
           <mxGeometry relative="1" width="120" x="-0.025" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
@@ -1175,15 +1108,6 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="L1-r-28" value="payment_reference_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToMany;exitX=0.896552;exitY=1;entryX=0.096774;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-payment_reference" target="L1-t-payment_reference_item">
-          <mxGeometry relative="1" width="160" x="0.2605" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-            <Array as="points">
-              <mxPoint x="1260" y="1090" />
-              <mxPoint x="2060" y="1090" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
         <mxCell id="L1-r-31" value="payment_reference_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=0.206897;exitY=1;entryX=0.878788;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-payment_reference" target="L1-t-payment_provider_event">
           <mxGeometry relative="1" width="160" x="-0.1247" as="geometry">
             <mxPoint x="86" y="0" as="offset" />
@@ -1197,24 +1121,6 @@
           <mxGeometry relative="1" width="240" x="0.6029" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L1-r-29" value="appointment_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=1;exitY=0.840000;entryX=0.161290;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-appointment" target="L1-t-payment_reference_item">
-          <mxGeometry relative="1" width="120" x="-0.552" as="geometry">
-            <mxPoint x="0" y="-11.1" as="offset" />
-            <Array as="points">
-              <mxPoint x="1480" y="880" />
-              <mxPoint x="1480" y="1070" />
-              <mxPoint x="2080" y="1070" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="L1-r-36" value="service_booking_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToMany;exitX=0.187500;exitY=0;entryX=1;entryY=0.926829;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-service_booking" target="L1-t-refund_request">
-          <mxGeometry relative="1" width="150" x="-0.4295" as="geometry">
-            <mxPoint x="81" y="0" as="offset" />
-            <Array as="points">
-              <mxPoint x="2920" y="840" />
-            </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="L1-r-25" value="consultation_follow_up_case_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=1;exitY=0.953416;entryX=0.085714;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-consultation_follow_up_case" target="L1-t-appointment_replacement">
@@ -1252,7 +1158,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="L1-r-33" value="payment_reference_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERmandOne;endArrow=ERzeroToOne;exitX=0.137931;exitY=1;entryX=0.848485;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-payment_reference" target="L1-t-online_payment">
+        <mxCell id="L1-r-33" value="payment_reference_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=0.137931;exitY=1;entryX=0.848485;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-payment_reference" target="L1-t-online_payment">
           <mxGeometry relative="1" width="160" x="-0.1193" as="geometry">
             <mxPoint x="-86" y="0" as="offset" />
             <Array as="points">
@@ -1265,14 +1171,12 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="L1-r-27" value="service_booking_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=0.125000;exitY=0;entryX=0.827586;entryY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-service_booking" target="L1-t-payment_reference">
-          <mxGeometry relative="1" width="150" x="-0.1954" as="geometry">
+        <mxCell id="L1-r-27" value="service_booking_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startFill=0;endFill=0;startSize=10;endSize=10;strokeColor=#1A1A1A;strokeWidth=1.2;fontSize=12;fontFamily=Courier New;fontColor=#1A1A1A;labelBackgroundColor=#FFFFFF;startArrow=ERzeroToOne;endArrow=ERzeroToOne;exitX=0.125000;exitY=1;entryX=0.500000;entryY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="L1-capa-relaciones" source="L1-t-service_booking" target="L1-t-online_payment">
+          <mxGeometry relative="1" width="150" x="-0.85" as="geometry">
             <mxPoint x="0" y="-11.1" as="offset" />
             <Array as="points">
-              <mxPoint x="2900" y="1380" />
-              <mxPoint x="1420" y="1380" />
-              <mxPoint x="1420" y="1110" />
-              <mxPoint x="1240" y="1110" />
+              <mxPoint x="2900" y="2160" />
+              <mxPoint x="205" y="2160" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -1302,11 +1206,8 @@
         <mxCell id="L1-uq-cancellation_request" value="&lt;b&gt;Solicitud de cancelación&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(cancellation_request)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_cancellation_request_pending (appointment_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE state = 'pending'&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L1-capa-notas" connectable="0">
           <mxGeometry x="40" y="2882" width="1043" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="L1-uq-payment_reference" value="&lt;b&gt;Línea de captura&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(payment_reference)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_payment_reference_appointment (appointment_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE appointment_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_payment_reference_booking (service_booking_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE service_booking_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L1-capa-notas" connectable="0">
+        <mxCell id="L1-uq-online_payment" value="&lt;b&gt;Pago en línea&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(online_payment)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_online_payment_reference (payment_reference_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE payment_reference_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_online_payment_booking (service_booking_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE service_booking_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos; la reserva se crea con su pago (D-83)&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L1-capa-notas" connectable="0">
           <mxGeometry x="40" y="3002" width="1043" height="160" as="geometry" />
-        </mxCell>
-        <mxCell id="L1-uq-payment_reference_item" value="&lt;b&gt;Concepto de línea de captura&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(payment_reference_item)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_payment_reference_item_line (payment_reference_id, line_number)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_payment_reference_item_appointment (appointment_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE appointment_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_payment_reference_item_service_request (service_request_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE service_request_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L1-capa-notas" connectable="0">
-          <mxGeometry x="1425" y="3132" width="1043" height="200" as="geometry" />
         </mxCell>
         <mxCell id="L1-uq-refund_request" value="&lt;b&gt;Solicitud de reembolso&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(refund_request)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_refund_request_follow_up_case (consultation_follow_up_case_id)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE consultation_follow_up_case_id IS NOT NULL&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado a valores no nulos&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L1-capa-notas" connectable="0">
           <mxGeometry x="40" y="3182" width="1043" height="100" as="geometry" />
