@@ -154,7 +154,7 @@ The 9 validations (messages come from `app/server/errors.ts`):
 | Pending appointment with the same doctor | Ya existe una cita pendiente con este médico. | Book the same doctor twice with the same patient. |
 | Age vs specialty | La especialidad no corresponde a la edad del paciente. | Adult picks Pediatría via a direct request, or minor with a doctor who does not attend minors. |
 | Inactive patient | El paciente no está activo. | Pick Rodrigo Paredes Luna, or send `patientId` 15. |
-| Inactive doctor or specialty | El médico o la especialidad no está disponible. | Direct request with the inactive doctor `doctorId` 13 (DOC-DER-00013) and `specialtyId` 2; there is no inactive specialty in the test data. |
+| Inactive doctor or specialty | El médico o la especialidad no está disponible. | Direct request with the inactive doctor `doctorId` 20 (DOC-DER-00013) and `specialtyId` 2; there is no inactive specialty in the test data. |
 | Invalid data | Los datos enviados no son válidos. | Direct request with a missing or malformed field. |
 
 "Direct request" means sending the request without using the screen; the next subsection gives the exact commands.
@@ -198,7 +198,7 @@ To trigger each validation, repeat step 5 with the changes below (the validation
 | --- | --- | --- |
 | `PENDING_WITH_SAME_DOCTOR` | Send the same request again after step 5. | 409 |
 | `PATIENT_INACTIVE` | `patientId` 15 (Rodrigo). | 403 |
-| `DOCTOR_OR_SPECIALTY_INACTIVE` | `doctorId` 13 and `specialtyId` 2: the inactive doctor DOC-DER-00013 (Dermatología). The test data has no inactive specialty. | 422 |
+| `DOCTOR_OR_SPECIALTY_INACTIVE` | `doctorId` 20 and `specialtyId` 2: the inactive doctor DOC-DER-00013 (Dermatología). The test data has no inactive specialty. | 422 |
 | `AGE_SPECIALTY_MISMATCH` | `patientId` 13 (Mateo, a minor) with `doctorId` 8, who does not attend minors. | 422 |
 | `OUTSIDE_DOCTOR_SCHEDULE` | `startAt` at `06:00` on a weekday. | 422 |
 | `TOO_SOON_48H` | A `startAt` on tomorrow's date at `08:00` (tomorrow must be a weekday). | 422 |
