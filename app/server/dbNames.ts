@@ -41,3 +41,10 @@ export const PROC_CANCEL_APPOINTMENT_RECEPTION = 'usp_cancelar_cita_recepcion'; 
 export const PROC_RUN_SWEEPS = 'usp_ejecutar_barridos'; // @retraso_reembolso_minutos int (1-1440) -> expiredCount, completedRefunds xd
 export const VIEW_PATIENT_REFUNDS = 'vw_reembolsos_paciente'; // id_paciente, refundId, folio, specialty, doctor, paidAmount, percent, amount, origin, state, requestedAt, executedAt xd
 export const VIEW_RECENT_CANCELLATIONS = 'vw_cancelaciones_recientes'; // folio, status, patient, doctor, startAt, canceledAt, canceledBy, refundAmount xd
+
+// Doctor cancellation requests (SPEC-014) xd
+export const PROC_REQUEST_DOCTOR_CANCELLATION = 'usp_solicitar_cancelacion_doctor'; // @folio varchar(20), @motivo nvarchar(4000), @identificador_doctor varchar(20) -> requestId, folio, state, requestedAt (UTC) xd
+export const PROC_DECIDE_CANCELLATION_REQUEST = 'usp_resolver_solicitud_cancelacion'; // @id_solicitud int, @decision varchar(10), @motivo nvarchar(4000) NULL, @identificador_recepcion varchar(20) -> requestId, state, folio, appointmentStatus, refundAmount, refundState xd
+export const VIEW_DOCTOR_CANCELLATION_REQUESTS = 'vw_solicitudes_cancelacion_doctor'; // id_doctor, requestId, folio, patient, startAt, reason, state, requestedAt, decidedAt, rejectionReason, identificador_doctor xd
+export const VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN = 'identificador_doctor'; // filter column of the view above xd
+export const VIEW_RECEPTION_CANCELLATION_REQUESTS = 'vw_solicitudes_cancelacion_recepcion'; // requestId, folio, patient, doctor, startAt, reason, state, requestedAt, decidedAt, decidedBy, rejectionReason, canDecide xd

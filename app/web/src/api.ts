@@ -7,6 +7,12 @@ import type {
   BookAppointmentResponse,
   CancelAppointmentResponse,
   CancellationPreview,
+  CreateCancellationRequest,
+  CreateCancellationResponse,
+  DecideCancellationRequest,
+  DecideCancellationResponse,
+  DoctorCancellationRequestItem,
+  ReceptionCancellationRequestItem,
   DemoPatient,
   Doctor,
   DoctorAgendaItem,
@@ -133,5 +139,24 @@ export const api = {
       { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
       false,
       'No se pudo confirmar la cita. Revisa "Mis citas" antes de intentar de nuevo.',
+    ),
+  // Doctor cancellation requests (SPEC-014): the doctor asks, reception decides xd
+  doctorCancellationRequests: () => request<DoctorCancellationRequestItem[]>('/api/staff/doctor/cancellation-requests'),
+  createCancellationRequest: (body: CreateCancellationRequest) =>
+    // No timeout: the request may already be recorded, so on a network failure the front must reload the list before offering a retry xd
+    request<CreateCancellationResponse>(
+      '/api/staff/doctor/cancellation-requests',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+      false,
+      'No se pudo confirmar la solicitud. Revisa tus solicitudes antes de intentar de nuevo.',
+    ),
+  receptionCancellationRequests: () => request<ReceptionCancellationRequestItem[]>('/api/staff/reception/cancellation-requests'),
+  decideCancellationRequest: (id: number, body: DecideCancellationRequest) =>
+    // No timeout: the decision may already be committed, so on a network failure the front must reload the list before offering a retry xd
+    request<DecideCancellationResponse>(
+      `/api/staff/reception/cancellation-requests/${enc(id)}/decision`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+      false,
+      'No se pudo confirmar la decisión. Revisa la lista de solicitudes antes de intentar de nuevo.',
     ),
 };

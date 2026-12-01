@@ -27,6 +27,11 @@ const TITLES: Record<ErrorCode, string> = {
   APPOINTMENT_NOT_FOUND: 'La cita no existe.',
   REFUND_ALREADY_EXISTS: 'Ya existe un reembolso para este pago.',
   CANCEL_ACCOUNT_UNAUTHORIZED: 'No hay una cuenta autorizada para cancelar esta cita.',
+  CANCEL_REQUEST_NOT_ALLOWED: 'No se pudo completar la operación.',
+  CANCEL_REQUEST_ALREADY_PENDING: 'No se pudo completar la operación.',
+  CANCEL_REQUEST_NOT_PENDING: 'No se pudo completar la operación.',
+  CANCEL_REQUEST_APPOINTMENT_CHANGED: 'No se pudo completar la operación.',
+  CANCEL_REQUEST_TOO_LATE: 'No se pudo completar la operación.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };
 

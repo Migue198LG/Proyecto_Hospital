@@ -133,5 +133,13 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51019 | `APPOINTMENT_NOT_FOUND` (404) | La cita no existe para este paciente (una ajena y una inexistente dan lo mismo) |
 | 51020 | `REFUND_ALREADY_EXISTS` (409) | Ya existe un reembolso para ese pago (D-82) |
 | 51021 | `CANCEL_ACCOUNT_UNAUTHORIZED` (403) | No hay una cuenta activa autorizada para cancelar la cita del paciente (la propia o la del tutor activo de un menor) |
+| 51022 | `INTERNAL_ERROR` (500) | La cuenta de médico de demostración configurada (`DEMO_DOCTOR_LOGIN`) no está disponible (D-87); error del servidor, `010_solicitudes_cancelacion.sql` |
+| 51023 | `CANCEL_REQUEST_NOT_ALLOWED` (422) | Solo se puede solicitar la cancelación de una cita pagada, sin receta y que no ha comenzado (MED-19) |
+| 51024 | `CANCEL_REQUEST_ALREADY_PENDING` (409) | Ya hay una solicitud de cancelación pendiente para la cita |
+| 51025 | `CANCEL_REQUEST_NOT_PENDING` (409) | La solicitud ya no está pendiente (otra decisión llegó primero) |
+| 51026 | `CANCEL_REQUEST_APPOINTMENT_CHANGED` (409) | La cita ya no está en estado 2 o ya tiene receta (la consulta empezó): la decisión no procede |
+| 51027 | `CANCEL_REQUEST_TOO_LATE` (422) | La cita ya comenzó: la solicitud no puede decidirse (pregunta abierta de SPEC-014) |
+
+`51019` también lo usa `010_solicitudes_cancelacion.sql` para una cita que no es del médico o no existe y para una solicitud inexistente; las rutas del personal (`POST /api/staff/doctor/cancellation-requests` y `POST /api/staff/reception/cancellation-requests/:id/decision`) lo responden con su propio texto («La cita no existe para este doctor.», «La solicitud no existe.») en lugar del texto para pacientes.
 
 Números internos que no llegan a la aplicación: 50002 (el ayudante de reembolsos se llamó sin una transacción con el candado `agenda_citas`, error de programación) y 50003 (la mejora de `009_cancelaciones.sql` se detiene porque hay pagos con más de un reembolso).

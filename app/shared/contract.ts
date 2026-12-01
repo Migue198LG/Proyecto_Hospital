@@ -25,6 +25,11 @@ export type ErrorCode =
   | 'APPOINTMENT_NOT_FOUND'
   | 'REFUND_ALREADY_EXISTS'
   | 'CANCEL_ACCOUNT_UNAUTHORIZED'
+  | 'CANCEL_REQUEST_NOT_ALLOWED'
+  | 'CANCEL_REQUEST_ALREADY_PENDING'
+  | 'CANCEL_REQUEST_NOT_PENDING'
+  | 'CANCEL_REQUEST_APPOINTMENT_CHANGED'
+  | 'CANCEL_REQUEST_TOO_LATE'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -220,4 +225,58 @@ export interface RecentCancellationItem {
   canceledAt: string;
   canceledBy: string;
   refundAmount: number;
+}
+
+/** GET /api/staff/doctor/cancellation-requests (doctor, hospital network; backed by vw_solicitudes_cancelacion_doctor). A row in state 'pending' is the "Cancelación solicitada" marker of the agenda (UI-D01). No payment or refund fields (SPEC-014/CA-13). Instants ISO 8601 with offset -06:00 */
+export interface DoctorCancellationRequestItem {
+  requestId: number;
+  folio: string;
+  patient: string;
+  startAt: string;
+  reason: string;
+  state: 'pending' | 'approved' | 'rejected';
+  requestedAt: string;
+  decidedAt: string | null;
+  /** Reception's reason; only present for a rejected request */
+  rejectionReason: string | null;
+  /** True while the request is pending and the appointment is still paid, without a prescription and before its start; the agenda marker follows this, not the state alone (a pending request of an appointment the patient canceled stays pending but is not open) */
+  isOpen: boolean;
+}
+
+/** GET /api/staff/reception/cancellation-requests (receptionist, hospital network; backed by vw_solicitudes_cancelacion_recepcion), pending first. No payment, refund or clinical fields */
+export interface ReceptionCancellationRequestItem extends Omit<DoctorCancellationRequestItem, 'isOpen'> {
+  doctor: string;
+  decidedBy: string | null;
+  /** True while the request is pending, the appointment is still paid without a prescription and the start has not come (the same conditions as the decision procedure) */
+  canDecide: boolean;
+}
+
+/** POST /api/staff/doctor/cancellation-requests body (201 answers a DoctorCancellationRequestItem-like row: requestId, folio, state, requestedAt). Reason trimmed, 1-300 chars (MED-18) */
+export interface CreateCancellationRequest {
+  folio: string;
+  reason: string;
+}
+
+/** POST /api/staff/doctor/cancellation-requests 201 response */
+export interface CreateCancellationResponse {
+  requestId: number;
+  folio: string;
+  state: 'pending';
+  requestedAt: string;
+}
+
+/** POST /api/staff/reception/cancellation-requests/:id/decision body; a rejection needs a reason of 1-300 chars (REC-31) */
+export interface DecideCancellationRequest {
+  decision: 'approve' | 'reject';
+  reason?: string;
+}
+
+/** POST /api/staff/reception/cancellation-requests/:id/decision 200 response; refundAmount and refundState are the patient's money, shown to reception only as the outcome of the decision */
+export interface DecideCancellationResponse {
+  requestId: number;
+  state: 'approved' | 'rejected';
+  folio: string;
+  appointmentStatus: string;
+  refundAmount: number;
+  refundState: 'processing' | null;
 }

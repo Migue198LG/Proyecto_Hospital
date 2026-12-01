@@ -27,6 +27,11 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   APPOINTMENT_NOT_FOUND: 'No se pudo cargar la revisión.',
   REFUND_ALREADY_EXISTS: 'No se pudo cargar la revisión.',
   CANCEL_ACCOUNT_UNAUTHORIZED: 'No se pudo cargar la revisión.',
+  CANCEL_REQUEST_NOT_ALLOWED: 'No se pudo cargar la revisión.',
+  CANCEL_REQUEST_ALREADY_PENDING: 'No se pudo cargar la revisión.',
+  CANCEL_REQUEST_NOT_PENDING: 'No se pudo cargar la revisión.',
+  CANCEL_REQUEST_APPOINTMENT_CHANGED: 'No se pudo cargar la revisión.',
+  CANCEL_REQUEST_TOO_LATE: 'No se pudo cargar la revisión.',
   INTERNAL_ERROR: 'No se pudo cargar la revisión.',
 };
 
