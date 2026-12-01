@@ -51,9 +51,39 @@ Do not run the files in `espanol/DB/pruebas/` on this database. They change the 
 5. Open http://localhost:3000/api/health. It must show `"db":"up"`.
 6. Open http://localhost:3000 and select a test patient.
 
-To edit code, use `npm run dev` instead of `npm run build` and `npm start`, and open http://localhost:5173. Changes appear automatically, without a restart.
+There are two ways to start. Both need `npm install` first.
 
-## 7. If something fails
+| Way | Commands | Port | Use |
+| --- | --- | --- | --- |
+| Demo | `npm run build` and then `npm start` | 3000 | The presentation. It is the only way that demonstrates hospital-network-only access. |
+| Development | `npm run dev` | 5173 | Editing code. Changes appear automatically, without a restart. |
+
+In development, Vite sends the requests to the server from the same laptop. So the server always sees them as coming from the hospital network, and another computer cannot open port 5173. For the presentation, always use the demo way.
+
+## 7. Demonstrate hospital-network-only access
+
+The Médico, Recepción, and Administración screens use staff routes (`/api/staff/...`). The server compares the requester's address with the `HOSPITAL_NETWORK_CIDRS` list in `app/.env`. If the address is not in the list, it answers 403 "Disponible solo desde la red del hospital" and reads no data. The patient screens have no such restriction.
+
+**Way A: with two laptops (recommended).**
+
+1. On the presenting laptop, keep in `app/.env`: `HOSPITAL_NETWORK_CIDRS=127.0.0.1/32,::1/128`. This way, only this laptop is "the hospital network".
+2. Start the demo way: `npm run build` and then `npm start`.
+3. If Windows asks about the firewall for Node.js, allow access on private networks.
+4. Find this laptop's IP: type `ipconfig` and copy "IPv4 Address" (for example `192.168.1.20`).
+5. On this laptop, open http://localhost:3000/medico.html. The agenda works.
+6. On ANOTHER laptop on the same Wi-Fi, open `http://<IP from step 4>:3000/medico.html`. It must say "Disponible solo desde la red del hospital".
+7. On that other laptop, open `http://<IP from step 4>:3000/`. The patient screens work.
+
+**Way B: with one laptop.**
+
+1. Stop the server (Ctrl+C).
+2. In `app/.env`, change the line to `HOSPITAL_NETWORK_CIDRS=10.99.99.0/24` (a network that is not yours).
+3. Type `npm start` again and open http://localhost:3000/medico.html. It must say "Disponible solo desde la red del hospital".
+4. Set the line back to `HOSPITAL_NETWORK_CIDRS=127.0.0.1/32,::1/128` and start again.
+
+What to say: "Staff functions only answer from the hospital network. The server checks the requester's address before reading any data. A VPN does not count as being in the hospital (decision D-41)."
+
+## 8. If something fails
 
 | Problem | Solution |
 | --- | --- |

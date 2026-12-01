@@ -1,5 +1,7 @@
 # Tarea 4: API y conexión a la base de datos
 
+> **Actualización 2026-12-01 (para la presentación):** esta tarea ya está fusionada en main (PR #2). Para correr la demo y demostrar el acceso solo desde la red del hospital, sigue [setup-demo.md](setup-demo.md), secciones 6 y 7. Usa `npm run build` y `npm start` (puerto 3000), no `npm run dev`: a través de Vite en el puerto 5173 cada petición llega al servidor desde la misma laptop, así que la revisión de red siempre la deja pasar. La nota para quien presenta está en la descripción del PR #2.
+
 ## 1. Resumen
 
 - Qué: haces que las rutas de la API sean seguras y estén probadas, y conectas la app con la base de datos real de SQL Server cuando esté lista.
