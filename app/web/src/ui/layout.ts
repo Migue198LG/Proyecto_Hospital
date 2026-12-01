@@ -47,7 +47,14 @@ function navGroup(label: string, links: NavLink[], here: string): HTMLElement {
 export function renderHeader(root: HTMLElement): void {
   const here = currentPath();
   const title = el('a', { class: 'text-xl font-semibold text-ink', text: 'Hospital Callejas', attrs: { href: '/' } });
+  // Visible on every page: this front end is a provisional demo, not the final one xd
+  const demoNotice = el('p', {
+    class: 'border-b-2 border-line bg-mint-bg px-4 py-2 text-center text-base font-semibold text-ink',
+    text: 'Versión de demostración provisional para la segunda entrega. No es el front final del sistema.',
+    attrs: { role: 'note' },
+  });
   const header = el('header', { class: 'border-b-2 border-line' }, [
+    demoNotice,
     el('div', { class: 'mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-4' }, [
       title,
       el('div', { class: 'flex flex-col gap-1' }, [navGroup('Paciente', PATIENT_LINKS, here), navGroup('Personal', STAFF_LINKS, here)]),
