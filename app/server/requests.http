@@ -10,7 +10,7 @@
 #    the "Database mode" column of the table below, then run the list the same way. xd
 #    Write only the value, without the text in parentheses. The database-mode ids come from a build xd
 #    from zero of espanol/DB/hospital_completo.sql (checked on 2026-11-30); rebuild before each full run. xd
-# 4. okStart, secondStart, takenStart and outsideStart were chosen on 2026-11-30 and work until xd
+# 4. okStart, secondStart, takenStart, outsideStart and halfStart were chosen on 2026-11-30 and work until xd
 #    2026-12-05 (each start must stay at least 48 hours ahead); after that move them to a later day xd
 #    with the same weekday, less than 3 months ahead. soonStart must stay less than 48 hours ahead xd
 #    (a past date works if it is on farDoctor's weekday, shift and 30-minute grid) and farStart more than 3 months ahead. xd
@@ -25,18 +25,20 @@
 # | doctor             | active doctor of that specialty                      | 2                          | 8 (Dra. Marisol Treviño, Matutino, Lun-Vie)     | xd
 # | okStart            | free start of doctor in its schedule                 | 2026-12-09T14:00:00-06:00  | 2026-12-09T08:00:00-06:00     | xd
 # | secondStart        | another free start of the same doctor                | 2026-12-11T16:00:00-06:00  | 2026-12-10T08:00:00-06:00     | xd
-# | takenDoctor        | doctor whose start is already booked                 | 1 (09:00 always taken)     | same as doctor | xd
-# | takenStart         | that booked start                                    | 2026-12-08T09:00:00-06:00  | same as okStart | xd
+# | takenDoctor        | doctor whose start is already booked                 | 1 (09:00 always taken)     | 8 (same as doctor) | xd
+# | takenStart         | that booked start                                    | 2026-12-08T09:00:00-06:00  | 2026-12-09T08:00:00-06:00 (same as okStart) | xd
 # | outsideStart       | start on the 30-minute grid but outside the schedule | 2026-12-09T09:00:00-06:00  | 2026-12-09T15:00:00-06:00 (afternoon)     | xd
 # | soonStart          | start less than 48 hours ahead                       | 2026-12-01T07:00:00-06:00  | 2026-11-30T08:00:00-06:00 (past Monday)     | xd
 # | farStart           | start more than 3 months ahead                        | 2027-03-10T07:00:00-06:00  | 2027-03-10T08:00:00-06:00     | xd
 # | farDoctor          | active doctor of specialty that works at soonStart and farStart | 1               | 8     | xd
 # | minorSpecialty     | specialty a minor may not book                       | 3 (Ginecología)            | 3 (Ginecología)     | xd
-# | minorSpecialtyOk   | specialty (not Pediatría) a minor may book that has doctors who attend minors and doctors who do not | 4 (Cardiología; mock ignores patientId) | 1 (Cardiología: only Dra. Elena Prieto, id 10) | xd
+# | minorSpecialtyOk   | specialty (not Pediatría) a minor may book that has doctors who attend minors and doctors who do not | 1 (mock: no doctor attends minors, so []) | 1 (Cardiología: only Dra. Elena Prieto, id 10) | xd
 # | minorDoctor        | doctor of minorSpecialty                             | 4                          | 16 (Dra. Patricia Robles)     | xd
 # | inactiveDoctor     | inactive doctor                                      | 99                         | 20 (DOC-DER-00013)     | xd
 # | inactiveDoctorSpecialty | specialty of inactiveDoctor                     | 1                          | 2 (Dermatología) | xd
 # | slotsDate          | day YYYY-MM-DD on which doctor works, under 3 months | 2026-12-09                 | 2026-12-09     | xd
+# | halfDoctor         | another active doctor of specialty, with no pending appointment of adultPatient | 1 | 9 (Dr. Joaquín Ibarra, Vespertino) | xd
+# | halfStart          | free start of halfDoctor at minute 30                | 2026-12-08T07:30:00-06:00  | 2026-12-09T14:30:00-06:00 | xd
 # | base               | API address                                          | http://localhost:3000/api  | http://localhost:3000/api | xd
 # Rules for the database-mode values (the procedure checks in this order, the first failure wins): xd
 # - inactiveDoctor must belong to inactiveDoctorSpecialty (else 400 VALIDATION_ERROR comes first). xd
@@ -65,11 +67,13 @@
 @farStart = 2027-03-10T07:00:00-06:00
 @farDoctor = 1
 @minorSpecialty = 3
-@minorSpecialtyOk = 4
+@minorSpecialtyOk = 1
 @minorDoctor = 4
 @inactiveDoctor = 99
 @inactiveDoctorSpecialty = 1
 @slotsDate = 2026-12-09
+@halfDoctor = 1
+@halfStart = 2026-12-08T07:30:00-06:00
 
 ###############################################################################
 # 1. Every GET endpoint (happy path) xd
@@ -93,7 +97,7 @@ GET {{base}}/specialties?patientId={{minorPatient}}
 ### Doctors of a specialty. Expected: 200 list of {id, name, shift, days}
 GET {{base}}/doctors?specialtyId={{specialty}}
 
-# Mock mode ignores patientId and lists every doctor of the specialty; database mode lists only doctors who may attend the minor (D-69). xd
+# Mock and database mode both list only the doctors who may attend the minor (D-69). xd
 ### Doctors of minorSpecialtyOk for the minor patient: only doctors who attend minors. Expected: 200
 GET {{base}}/doctors?specialtyId={{minorSpecialtyOk}}&patientId={{minorPatient}}
 
@@ -176,6 +180,12 @@ POST {{base}}/appointments
 Content-Type: application/json
 
 {"patientId":{{adultPatient}},"doctorId":{{minorDoctor}},"specialtyId":{{specialty}},"startAt":"{{secondStart}}"}
+
+### Booking at a :30 start (starts every 30 minutes). Expected: 201
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{halfDoctor}},"specialtyId":{{specialty}},"startAt":"{{halfStart}}"}
 
 ###############################################################################
 # 3. Bad input: every one answers 400 VALIDATION_ERROR before touching the data xd
@@ -325,13 +335,16 @@ Content-Type: application/json
 GET {{base}}/does-not-exist
 
 ###############################################################################
-# 5. INTERNAL_ERROR (database mode only) xd
+# 5. Database down, and the two codes that cannot be forced with one request xd
 ###############################################################################
 
 # Stop SQL Server (or put a wrong DB_PASSWORD in app/.env and restart the server), then: xd
 # - GET {{base}}/health answers 503 {"ok":false,"db":"down"}; xd
-# - this request answers 500 INTERNAL_ERROR with a safe Spanish message; the real error is only in the server log. xd
+# - this request answers 503 DB_UNAVAILABLE with a safe Spanish message; the real error is only in the server log. xd
+# - every bad-input request of section 3 still answers 400, because the API checks it before calling SQL Server. xd
 # Mock mode never touches the database, so there it answers 200. xd
+# AGENDA_BUSY (503, THROW 51010) appears only when another booking holds the agenda lock for more than 5 seconds. xd
+# INTERNAL_ERROR (500) is the answer to any unexpected error; the detail is written only in the server log. xd
 
-### Database down. Expected: 500 INTERNAL_ERROR (database mode with SQL Server stopped)
+### Database down. Expected: 503 DB_UNAVAILABLE (database mode with SQL Server stopped)
 GET {{base}}/specialties
