@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 # Prueba de concurrencia de la agenda: dos reservas simultaneas con candados cruzados no deben dar interbloqueo (1205). xd
 # Doctor D1 con paciente P1 y doctor D2 con paciente P2 tienen retenciones vencidas; luego P2 reserva con D1 y P1 con D2 al mismo tiempo. xd
-# Uso: bash espanol/DB/pruebas/prueba_concurrencia.sh (lee ~/.hospital-dev/mssql.env y nunca imprime la contrasena) xd
+# Uso: bash espanol/DB/pruebas/prueba_concurrencia.sh <copia de prueba> (lee ~/.hospital-dev/mssql.env y nunca imprime la contrasena) xd
+# Solo en una copia de prueba: deja filas de prueba; nunca en la base que se presenta. xd
 set -u
+
+DB="${1:-}"
+case "$DB" in
+    ""|Hospital|Hospital_tarea4|HospRevLleg|master|model|msdb|tempdb)
+        echo "FALLA: indique una copia de prueba como primer argumento (nunca Hospital)."; exit 2 ;;
+esac
 
 ENV_FILE="${HOME}/.hospital-dev/mssql.env"
 [ -f "$ENV_FILE" ] || { echo "FALLA: no existe $ENV_FILE"; exit 2; }
@@ -10,7 +17,7 @@ set -a; . "$ENV_FILE"; set +a
 
 # Ejecuta SQL por la entrada estandar en el contenedor de desarrollo xd
 sql() {
-    docker exec -i hospital-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -d Hospital "$@"
+    docker exec -i hospital-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -d "$DB" "$@"
 }
 
 TMP="$(mktemp -d)"
