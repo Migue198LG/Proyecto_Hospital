@@ -7,32 +7,54 @@ import { PROC_BOOK_APPOINTMENT } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { toOffsetIso } from '../time.js';
+import { MAX_SQL_SMALLINT, isId, isRealDate } from './catalog.js';
 
 export const appointmentsRouter = Router();
 
-const START_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-06:00$/;
-const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+// startAt must look like 2026-12-09T13:00:00-06:00: local hospital time with the fixed -06:00 offset. xd
+// "Z", other offsets, missing seconds and fractions of a second are rejected. xd
+const START_AT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})-06:00$/;
 
+function isStartAt(value: unknown): value is string {
+  const m = typeof value === 'string' ? START_AT.exec(value) : null;
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = Number(m[6]);
+  return isRealDate(year, month, day) && hour <= 23 && minute <= 59 && second <= 59;
+}
+
+// Checks the JSON body: the four fields must be present and of the right type. xd
 function parseBody(body: unknown): BookAppointmentRequest {
-  const b = (body ?? {}) as Record<string, unknown>;
-  if (!isId(b.patientId) || !isId(b.doctorId) || !isId(b.specialtyId)) throw new AppError('VALIDATION_ERROR');
-  if (typeof b.startAt !== 'string' || !START_AT.test(b.startAt) || Number.isNaN(Date.parse(b.startAt))) {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new AppError('VALIDATION_ERROR');
+  const b = body as Record<string, unknown>;
+  if (!isId(b.patientId) || !isId(b.doctorId) || !isId(b.specialtyId, MAX_SQL_SMALLINT) || !isStartAt(b.startAt)) {
     throw new AppError('VALIDATION_ERROR');
   }
   return { patientId: b.patientId, doctorId: b.doctorId, specialtyId: b.specialtyId, startAt: b.startAt };
 }
 
+// POST /api/appointments: books an appointment; the business rules are checked by the stored procedure. xd
 appointmentsRouter.post('/appointments', async (req, res) => {
   const input = parseBody(req.body);
   if (config.useMocks) return res.status(201).json(mocks.bookAppointment(input));
   const [rows] = await execProc<Omit<BookAppointmentResponse, 'paymentDeadline'> & { paymentDeadline: Date }>(PROC_BOOK_APPOINTMENT, {
-    patient_id: { type: sql.Int, value: input.patientId },
-    doctor_id: { type: sql.Int, value: input.doctorId },
-    specialty_id: { type: sql.Int, value: input.specialtyId },
-    start_at: { type: sql.DateTimeOffset, value: new Date(input.startAt) },
+    id_paciente: { type: sql.Int, value: input.patientId },
+    id_doctor: { type: sql.Int, value: input.doctorId },
+    id_especialidad: { type: sql.SmallInt, value: input.specialtyId },
+    fecha_inicio: { type: sql.DateTimeOffset(3), value: new Date(input.startAt) },
   });
   const row = rows?.[0];
   if (!row) throw new AppError('INTERNAL_ERROR');
-  const body: BookAppointmentResponse = { ...row, paymentDeadline: toOffsetIso(row.paymentDeadline) };
+  const body: BookAppointmentResponse = {
+    folio: row.folio,
+    status: row.status,
+    paymentReference: row.paymentReference,
+    paymentDeadline: toOffsetIso(row.paymentDeadline),
+    price: row.price,
+  };
   res.status(201).json(body);
 });
