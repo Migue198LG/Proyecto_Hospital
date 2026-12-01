@@ -1795,12 +1795,17 @@ SELECT p.id_paciente AS id,
        p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS name,
        CONVERT(char(10), p.fecha_nacimiento, 23) AS birthDate
 FROM dbo.paciente AS p
-WHERE p.id_cuenta_usuario IS NOT NULL
-   OR (dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date)) < 18
+CROSS APPLY (SELECT CASE WHEN dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date)) < 18 THEN 1 ELSE 0 END AS es_menor) AS m
+-- Misma regla que usp_agendar_cita_con_referencia sin cuenta explícita: solo aparece quien tiene una cuenta para agendar, así ningún paciente del selector da 51009 xd
+WHERE EXISTS (SELECT 1 FROM dbo.cuenta_usuario AS cu
+              WHERE cu.id_cuenta_usuario = p.id_cuenta_usuario AND (cu.activo = 1 OR p.activo = 0))
+   OR (m.es_menor = 1
        AND EXISTS (SELECT 1
                    FROM dbo.paciente_tutor AS pt
                    JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor
-                   WHERE pt.id_paciente = p.id_paciente AND pt.activo = 1 AND t.id_cuenta_usuario IS NOT NULL));
+                   JOIN dbo.cuenta_usuario AS ct ON ct.id_cuenta_usuario = t.id_cuenta_usuario
+                   WHERE pt.id_paciente = p.id_paciente AND pt.activo = 1 AND (ct.activo = 1 OR p.activo = 0)));
+-- Los pacientes inactivos siguen apareciendo a propósito, para mostrar el error 51007 en la demostración xd
 GO
 
 -- Agenda del doctor con la hora local del hospital y el estado efectivo xd
