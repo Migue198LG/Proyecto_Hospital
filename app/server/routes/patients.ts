@@ -3,7 +3,7 @@ import { Router } from 'express';
 import type { PatientAppointment } from '../../shared/contract.js';
 import { config } from '../config.js';
 import { getPool, sql } from '../db.js';
-import { VIEW_PATIENT_APPOINTMENTS } from '../dbNames.js';
+import { PARAMS, VIEW_PATIENT_APPOINTMENTS, VIEW_PATIENT_APPOINTMENTS_PATIENT_COLUMN } from '../dbNames.js';
 import * as mocks from '../mocks.js';
 import { toOffsetIso } from '../time.js';
 import { onBadPathEncoding, parseIdText } from './catalog.js';
@@ -20,12 +20,12 @@ type Row = Omit<PatientAppointment, 'startAt' | 'endAt' | 'paymentDeadline'> & {
 patientsRouter.get('/patients/:id/appointments', async (req, res) => {
   const id = parseIdText(req.params.id);
   if (config.useMocks) return res.json(mocks.listPatientAppointments(id));
-  // The view filters by id_paciente; the columns are listed so that id_paciente never reaches the JSON. xd
+  // The view is filtered by its patient column; the columns are listed so that column never reaches the JSON. xd
   const result = await (await getPool())
     .request()
-    .input('id_paciente', sql.Int, id)
+    .input(PARAMS.patientId, sql.Int, id)
     .query<Row>(
-      `SELECT folio, specialty, doctor, startAt, endAt, room, status, paymentReference, paymentDeadline, price FROM ${VIEW_PATIENT_APPOINTMENTS} WHERE id_paciente = @id_paciente ORDER BY startAt DESC`,
+      `SELECT folio, specialty, doctor, startAt, endAt, room, status, paymentReference, paymentDeadline, price FROM ${VIEW_PATIENT_APPOINTMENTS} WHERE ${VIEW_PATIENT_APPOINTMENTS_PATIENT_COLUMN} = @${PARAMS.patientId} ORDER BY startAt DESC`,
     );
   const body: PatientAppointment[] = result.recordset.map((r) => ({
     folio: r.folio,

@@ -11,7 +11,7 @@
 # 4. okStart, secondStart, takenStart and outsideStart were chosen on 2026-11-30 and work until xd
 #    2026-12-05 (each start must stay at least 48 hours ahead); after that move them to a later day xd
 #    with the same weekday, less than 3 months ahead. soonStart must stay less than 48 hours ahead xd
-#    (any past date works) and farStart more than 3 months ahead. xd
+#    (a past date works if it is on farDoctor's weekday, shift and 30-minute grid) and farStart more than 3 months ahead. xd
 # | Variable           | Meaning                                              | Mock mode                  | Database mode | xd
 # | ------------------ | ---------------------------------------------------- | -------------------------- | ------------- | xd
 # | adultPatient       | active adult patient                                 | 1                          | (to fill)     | xd
@@ -21,27 +21,28 @@
 # | unknownPatient     | id that does not exist                               | 999999                     | 999999        | xd
 # | specialty          | specialty that the adult may book                    | 1                          | (to fill)     | xd
 # | doctor             | active doctor of that specialty                      | 2                          | (to fill)     | xd
-# | okStart            | free start of doctor in its schedule                 | 2026-12-09T13:00:00-06:00  | (to fill)     | xd
-# | secondStart        | another free start of the same doctor                | 2026-12-11T15:00:00-06:00  | (to fill)     | xd
+# | okStart            | free start of doctor in its schedule                 | 2026-12-09T14:00:00-06:00  | (to fill)     | xd
+# | secondStart        | another free start of the same doctor                | 2026-12-11T16:00:00-06:00  | (to fill)     | xd
 # | takenDoctor        | doctor whose start is already booked                 | 1 (09:00 always taken)     | same as doctor | xd
 # | takenStart         | that booked start                                    | 2026-12-08T09:00:00-06:00  | same as okStart | xd
 # | outsideStart       | start on the 30-minute grid but outside the schedule | 2026-12-09T09:00:00-06:00  | (to fill)     | xd
 # | soonStart          | start less than 48 hours ahead                       | 2026-12-01T07:00:00-06:00  | (to fill)     | xd
 # | farStart           | start more than 3 months ahead                        | 2027-03-10T07:00:00-06:00  | (to fill)     | xd
-# | farDoctor          | doctor that works at soonStart and farStart          | 1                          | (to fill)     | xd
+# | farDoctor          | active doctor of specialty that works at soonStart and farStart | 1               | (to fill)     | xd
 # | minorSpecialty     | specialty a minor may not book                       | 3 (Ginecología)            | (to fill)     | xd
-# | minorSpecialtyOk   | specialty a minor may book that has doctors who attend minors and doctors who do not (database mode) | 2 (Pediatría) | (to fill)     | xd
+# | minorSpecialtyOk   | specialty (not Pediatría) a minor may book that has doctors who attend minors and doctors who do not | 4 (Cardiología; mock ignores patientId) | (to fill) | xd
 # | minorDoctor        | doctor of minorSpecialty                             | 4                          | (to fill)     | xd
 # | inactiveDoctor     | inactive doctor                                      | 99                         | (to fill)     | xd
 # | slotsDate          | day YYYY-MM-DD on which doctor works, under 3 months | 2026-12-09                 | (to fill)     | xd
 # | base               | API address                                          | http://localhost:3000/api  | http://localhost:3000/api | xd
 # Rules for the database-mode values (the procedure checks in this order, the first failure wins): xd
 # - inactiveDoctor must belong to {{specialty}} (else 400 VALIDATION_ERROR comes first). xd
-# - soonStart and farStart must be on farDoctor's weekday, inside its shift, on the 30-minute grid xd
-#   (minutes 00 or 30, seconds 00), else 422 OUTSIDE_DOCTOR_SCHEDULE comes first. xd
+# - soonStart and farStart must be on the 30-minute grid (minutes 00 or 30, seconds 00), else 400 VALIDATION_ERROR comes first. xd
+# - They must also be on farDoctor's weekday and inside its shift, else 422 OUTSIDE_DOCTOR_SCHEDULE comes first. xd
+# - farDoctor must be an active doctor of {{specialty}}. xd
 # - outsideStart must be on the 30-minute grid but outside doctor's shift or weekday. xd
 # - otherAdultPatient must have no pending appointment with doctor (else 409 PENDING_WITH_SAME_DOCTOR comes first). xd
-# - minorDoctor must belong to minorSpecialty. xd
+# - minorDoctor must be an active doctor of minorSpecialty only (not of {{specialty}}), and minorSpecialty must be active. xd
 # - Get the ids from GET /demo/patients, /specialties and /doctors, and the inactive rows from the owner's guide. xd
 
 @base = http://localhost:3000/api
@@ -52,8 +53,8 @@
 @unknownPatient = 999999
 @specialty = 1
 @doctor = 2
-@okStart = 2026-12-09T13:00:00-06:00
-@secondStart = 2026-12-11T15:00:00-06:00
+@okStart = 2026-12-09T14:00:00-06:00
+@secondStart = 2026-12-11T16:00:00-06:00
 @takenDoctor = 1
 @takenStart = 2026-12-08T09:00:00-06:00
 @outsideStart = 2026-12-09T09:00:00-06:00
@@ -61,7 +62,7 @@
 @farStart = 2027-03-10T07:00:00-06:00
 @farDoctor = 1
 @minorSpecialty = 3
-@minorSpecialtyOk = 2
+@minorSpecialtyOk = 4
 @minorDoctor = 4
 @inactiveDoctor = 99
 @slotsDate = 2026-12-09
@@ -313,7 +314,14 @@ Content-Type: application/json
 {"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"9999-12-31T23:00:00-06:00"}
 
 ###############################################################################
-# 4. INTERNAL_ERROR (database mode only) xd
+# 4. Unknown API path xd
+###############################################################################
+
+### Path that does not exist. Expected: 404 NOT_FOUND
+GET {{base}}/does-not-exist
+
+###############################################################################
+# 5. INTERNAL_ERROR (database mode only) xd
 ###############################################################################
 
 # Stop SQL Server (or put a wrong DB_PASSWORD in app/.env and restart the server), then: xd

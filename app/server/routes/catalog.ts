@@ -3,7 +3,7 @@ import { Router, type ErrorRequestHandler } from 'express';
 import type { DemoPatient, Doctor, Slot, Specialty } from '../../shared/contract.js';
 import { execProc, query, sql } from '../db.js';
 import { config } from '../config.js';
-import { PROC_DOCTOR_SLOTS, PROC_LIST_DOCTORS, PROC_LIST_SPECIALTIES, VIEW_DEMO_PATIENTS } from '../dbNames.js';
+import { PARAMS, PROC_DOCTOR_SLOTS, PROC_LIST_DOCTORS, PROC_LIST_SPECIALTIES, VIEW_DEMO_PATIENTS } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { toOffsetIso } from '../time.js';
@@ -55,7 +55,7 @@ export function parseDateText(value: unknown): string {
 catalogRouter.get('/specialties', async (req, res) => {
   const patientId = req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId);
   if (config.useMocks) return res.json(mocks.listSpecialties(patientId));
-  const [rows] = await execProc<Specialty>(PROC_LIST_SPECIALTIES, { id_paciente: { type: sql.Int, value: patientId ?? null } });
+  const [rows] = await execProc<Specialty>(PROC_LIST_SPECIALTIES, { [PARAMS.patientId]: { type: sql.Int, value: patientId ?? null } });
   // Map explicitly to the contract so no extra column reaches the JSON. xd
   res.json((rows ?? []).map((r) => ({ id: r.id, code: r.code, name: r.name, price: r.price })));
 });
@@ -64,11 +64,11 @@ catalogRouter.get('/specialties', async (req, res) => {
 catalogRouter.get('/doctors', async (req, res) => {
   const specialtyId = parseIdText(req.query.specialtyId, MAX_SQL_SMALLINT);
   const patientId = req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId);
-  // The mock ignores patientId; only the database filters doctors for a minor. xd
-  if (config.useMocks) return res.json(mocks.listDoctors(specialtyId));
+  // With patientId of a minor, only doctors who may attend minors are listed (D-69). xd
+  if (config.useMocks) return res.json(mocks.listDoctors(specialtyId, patientId));
   const [rows] = await execProc<{ id: number; name: string; shift: Doctor['shift']; days: string | null }>(PROC_LIST_DOCTORS, {
-    id_especialidad: { type: sql.SmallInt, value: specialtyId },
-    id_paciente: { type: sql.Int, value: patientId ?? null },
+    [PARAMS.specialtyId]: { type: sql.SmallInt, value: specialtyId },
+    [PARAMS.patientId]: { type: sql.Int, value: patientId ?? null },
   });
   // The database sends days as one text "Lunes,Miércoles"; the contract wants a list. xd
   const doctors: Doctor[] = (rows ?? []).map((d) => ({ id: d.id, name: d.name, shift: d.shift, days: (d.days ?? '').split(',').map((s) => s.trim()).filter(Boolean) }));
@@ -81,8 +81,8 @@ catalogRouter.get('/doctors/:id/slots', async (req, res) => {
   const date = parseDateText(req.query.date);
   if (config.useMocks) return res.json(mocks.listSlots(doctorId, date));
   const [rows] = await execProc<{ startAt: Date; endAt: Date }>(PROC_DOCTOR_SLOTS, {
-    id_doctor: { type: sql.Int, value: doctorId },
-    fecha: { type: sql.Date, value: new Date(date + 'T00:00:00Z') }, // UTC midnight: the server's time zone cannot shift the day xd
+    [PARAMS.doctorId]: { type: sql.Int, value: doctorId },
+    [PARAMS.date]: { type: sql.Date, value: new Date(date + 'T00:00:00Z') }, // UTC midnight: the server's time zone cannot shift the day xd
   });
   const slots: Slot[] = (rows ?? []).map((r) => ({ startAt: toOffsetIso(r.startAt), endAt: toOffsetIso(r.endAt) }));
   res.json(slots);
