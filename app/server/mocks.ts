@@ -218,7 +218,7 @@ export function listAdminReview(): AdminReviewItem[] {
 }
 
 // Fictional arrivals for today (reception). Ids 1-6 each reproduce one outcome of registerArrival: 1 ok, 2 not paid, 3 already done, 4 wrong status, 5 outside window, 6 minor without guardian xd
-const arrivedMock = new Set<number>([3]);
+const arrivedMock = new Map<number, string>([[3, toOffsetIso(new Date())]]);
 const MIN = 60_000;
 
 function arrivalRow(id: number, folio: string, patient: string, offsetMin: number, over: Partial<ArrivalItem>): ArrivalItem {
@@ -239,7 +239,7 @@ export function listArrivals(): ArrivalItem[] {
     arrivalRow(5, 'CIT-DEMO-0105', 'Paciente Demo Temprano', 90, {}),
     arrivalRow(6, 'CIT-DEMO-0106', 'Paciente Demo Menor', 0, { isMinor: true, guardianId: 1, guardianName: 'Tutor Demo Uno', doctor: 'Dra. Demo Tres', room: 'Consultorio 103' }),
   ];
-  return rows.map((r) => (arrivedMock.has(r.appointmentId) ? { ...r, arrivedAt: toOffsetIso(new Date()) } : r));
+  return rows.map((r) => (arrivedMock.has(r.appointmentId) ? { ...r, arrivedAt: arrivedMock.get(r.appointmentId)! } : r));
 }
 
 export function registerArrival(req: RegisterArrivalRequest): RegisterArrivalResponse {
@@ -253,6 +253,7 @@ export function registerArrival(req: RegisterArrivalRequest): RegisterArrivalRes
   if (row.status !== 'Pagada pendiente por atender') throw new AppError('CHECKIN_WRONG_STATUS');
   if (!row.windowOpen) throw new AppError('CHECKIN_OUTSIDE_WINDOW');
   if (row.isMinor && req.guardianId !== row.guardianId) throw new AppError('CHECKIN_GUARDIAN_REQUIRED');
-  arrivedMock.add(row.appointmentId);
-  return { folio: row.folio, patient: row.patient, doctor: row.doctor, room: row.room, arrivedAt: toOffsetIso(new Date()) };
+  const arrivedAt = toOffsetIso(new Date()); // stored once at registration and returned unchanged by every list xd
+  arrivedMock.set(row.appointmentId, arrivedAt);
+  return { folio: row.folio, patient: row.patient, doctor: row.doctor, room: row.room, arrivedAt };
 }
