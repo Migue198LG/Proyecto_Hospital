@@ -1,0 +1,33 @@
+// Owner: team front-staff (Recepción). Other teams change this file only through a reviewed PR. xd
+// Spanish title of each server error for the follow-up panel; the Record makes the compiler require every code. xd
+import type { ErrorCode } from '../../../shared/contract.js';
+import { ApiClientError } from '../api.js';
+
+const ERROR_TITLES: Record<ErrorCode, string> = {
+  SLOT_TAKEN: 'No se pudo cargar el seguimiento.',
+  OUTSIDE_DOCTOR_SCHEDULE: 'No se pudo cargar el seguimiento.',
+  TOO_SOON_48H: 'No se pudo cargar el seguimiento.',
+  TOO_FAR_3_MONTHS: 'No se pudo cargar el seguimiento.',
+  PENDING_WITH_SAME_DOCTOR: 'No se pudo cargar el seguimiento.',
+  AGE_SPECIALTY_MISMATCH: 'No se pudo cargar el seguimiento.',
+  PATIENT_INACTIVE: 'No se pudo cargar el seguimiento.',
+  DOCTOR_OR_SPECIALTY_INACTIVE: 'El médico o la especialidad no está disponible.',
+  VALIDATION_ERROR: 'Faltan datos o no son válidos.',
+  NOT_FOUND: 'No se encontró la información.',
+  OUTSIDE_HOSPITAL_NETWORK: 'Disponible solo desde la red del hospital',
+  DB_UNAVAILABLE: 'La base de datos no está disponible.',
+  AGENDA_BUSY: 'El servidor está ocupado. Intenta de nuevo.',
+  INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
+};
+
+export interface ViewError {
+  code: ErrorCode;
+  title: string;
+  message: string;
+}
+
+// Any thrown value becomes a typed error; api.ts already maps network failures to INTERNAL_ERROR. xd
+export function toViewError(error: unknown): ViewError {
+  if (error instanceof ApiClientError) return { code: error.code, title: ERROR_TITLES[error.code], message: error.message };
+  return { code: 'INTERNAL_ERROR', title: ERROR_TITLES.INTERNAL_ERROR, message: 'Ocurrió un error inesperado.' };
+}

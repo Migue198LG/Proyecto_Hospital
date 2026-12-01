@@ -1,12 +1,15 @@
 // Owner: team api. Other teams change this file only through a reviewed PR. xd
 import type {
+  AdminReviewItem,
   ApiError,
   BookAppointmentRequest,
   BookAppointmentResponse,
   DemoPatient,
   Doctor,
+  DoctorAgendaItem,
   Health,
   PatientAppointment,
+  ReceptionFollowUpItem,
   Slot,
   Specialty,
 } from '../../shared/contract.js';
@@ -83,6 +86,11 @@ export const api = {
   slots: (doctorId: number, date: string) => request<Slot[]>(`/api/doctors/${enc(doctorId)}/slots?date=${enc(date)}`),
   demoPatients: () => request<DemoPatient[]>('/api/demo/patients'),
   patientAppointments: (patientId: number) => request<PatientAppointment[]>(`/api/patients/${enc(patientId)}/appointments`),
+  // Staff routes: the server answers 403 OUTSIDE_HOSPITAL_NETWORK outside the hospital network xd
+  doctorAgenda: (doctorId: number, date: string) =>
+    request<DoctorAgendaItem[]>(`/api/staff/doctor-agenda?doctorId=${enc(doctorId)}&date=${enc(date)}`),
+  receptionFollowUp: () => request<ReceptionFollowUpItem[]>('/api/staff/reception-follow-up'),
+  adminReview: () => request<AdminReviewItem[]>('/api/staff/admin-review'),
   bookAppointment: (body: BookAppointmentRequest) =>
     // No timeout: the booking may already be committed, so on a network failure the front must reload "Mis citas" before offering a retry xd
     request<BookAppointmentResponse>(

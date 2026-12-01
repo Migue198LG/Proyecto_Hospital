@@ -108,3 +108,13 @@ export interface ReceptionFollowUpItem {
   startAt: string;
   minutesElapsed: number;
 }
+
+/** GET /api/staff/admin-review (hospital network only; backed by the view vw_revision_administrador) */
+export interface AdminReviewItem {
+  kind: string;
+  referenceId: number;
+  date: string;
+  description: string;
+  occurrences: number;
+  status: string;
+}

@@ -1,0 +1,29 @@
+// Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
+// Panel title for each server error; Record<ErrorCode, string> makes the compiler require every code. xd
+import type { ErrorCode } from '../../../shared/contract.js';
+import { ApiClientError } from '../api.js';
+
+const TITLES: Record<ErrorCode, string> = {
+  SLOT_TAKEN: 'Ese horario ya no está disponible.',
+  PENDING_WITH_SAME_DOCTOR: 'No se pudo agendar esta cita.',
+  OUTSIDE_DOCTOR_SCHEDULE: 'Ese horario está fuera del horario del médico.',
+  TOO_SOON_48H: 'La cita debe agendarse con al menos 48 horas de anticipación.',
+  TOO_FAR_3_MONTHS: 'La cita no puede agendarse con más de 3 meses de anticipación.',
+  AGE_SPECIALTY_MISMATCH: 'Esta especialidad no corresponde a la edad de la persona.',
+  DOCTOR_OR_SPECIALTY_INACTIVE: 'El médico o la especialidad ya no está disponible.',
+  PATIENT_INACTIVE: 'Esta cuenta está inactiva y no puede agendar citas.',
+  VALIDATION_ERROR: 'Faltan datos o no son válidos.',
+  NOT_FOUND: 'No encontramos lo que buscaba.',
+  OUTSIDE_HOSPITAL_NETWORK: 'Esta función solo está disponible dentro de la red del hospital.',
+  DB_UNAVAILABLE: 'El sistema no está disponible en este momento.',
+  AGENDA_BUSY: 'La agenda está ocupada en este momento.',
+  INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
+};
+
+export function getErrorCode(error: unknown): ErrorCode {
+  return error instanceof ApiClientError ? error.code : 'INTERNAL_ERROR';
+}
+export function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
+}
+export function errorTitle(code: ErrorCode): string { return TITLES[code]; }

@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-import type { BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
+import type { AdminReviewItem, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
 
@@ -207,5 +207,12 @@ export function listDoctorAgenda(_doctorId: number, date: string): DoctorAgendaI
 export function listReceptionFollowUp(): ReceptionFollowUpItem[] {
   return [
     { kind: 'Sin llegada a 15 minutos', folio: 'CIT-DEMO-0003', patient: 'Paciente Demo Adulto', doctor: 'Dra. Demo Uno', room: 'Consultorio 102', startAt: '2026-12-07T09:00:00-06:00', minutesElapsed: 20 },
+  ];
+}
+
+export function listAdminReview(): AdminReviewItem[] {
+  return [
+    { kind: 'Anulación de venta', referenceId: 1, date: '2026-11-30T10:15:00-06:00', description: 'Medicamento cobrado dos veces', occurrences: 1, status: 'pending' },
+    { kind: 'Servicio personalizado repetido', referenceId: 4, date: '2026-11-30T12:40:00-06:00', description: 'curación de herida', occurrences: 2, status: 'repetido' },
   ];
 }
