@@ -1,0 +1,77 @@
+# SPEC-013 — Patient cancellation and refund tracking
+
+Status: **draft**. Owner: project owner with Claude/Codex. Date: 2026-12-01. Part of milestone M3 of `plans/2026-12-01-post-entrega-plan.md`. Nothing here is implemented or tested; it describes the work to build on the existing database objects (`espanol/DB/001`–`007`) and `app/server`. Proposals are labeled as such and decide nothing.
+
+## Need and scope
+
+A patient, or the guardian of a linked minor, must be able to cancel a consultation appointment online before it starts, see beforehand how much will be refunded, and then follow each refund from entitlement to realized execution. Reception may cancel on the patient's behalf. The observable results are an appointment in status 4 "Cancelada por el paciente", a recorded entitlement (including an explicit zero), a refund request in `processing` when the entitlement is above zero, an audit row, and the refund visible in UI-P08.
+
+In scope: the cancellation preview (UI-P06), the cancellation transaction, the refund bands (RN-07; D-75), the single internal refund helper that every refund origin reuses (patient cancellation here, doctor cancellation in SPEC-014, the incomplete-consultation choice in SPEC-006, a late payment in SPEC-012), the refund processing states (PAC-15), the simulated completion, and the patient refund tracking views (UI-P08, "Seguimiento de reembolsos").
+
+Out of scope: the doctor's request and reception's decision (SPEC-014); the payment button and expiration (SPEC-012); the incomplete-consultation case itself (SPEC-006); services, which are never canceled or refunded (D-78); the exceptional post-start cancellation by reception (RN-07 "Exact boundaries"; IQ-08, not built); real refund execution in production (P-07).
+
+## References
+
+- Requirements: RF-09, RF-10, RF-28; RNF-* as applicable to transport and authorization (no new RNF).
+- Rules: RN-03, RN-05, RN-07 (and its "Exact boundaries" table), RN-08, RN-09, RN-17, RN-21, RN-55, RN-59, RN-63.
+- Decisions: D-04, D-24, D-38, D-51, D-75, D-78, D-79, D-80, D-81, D-82, D-85, D-86; open: P-07 (production refund mechanism and timing), P-28 (what D-79–D-81 leave open), P-10 (session and network policy).
+- Alignment items (`plans/2026-11-30-artifact-alignment.md`): PAC-15 (refund steps and default state), PAC-40 (no reason asked of the patient), REC-32 and REC-33 (reception cancels only before the start and has no button for a free follow-up).
+- Screens: UI-P05, UI-P06, UI-P08, UI-P13, UI-R05 (patient cancellations read-only list and cancel on the patient's behalf), UI-K05 (retired). Canvases "Paciente" P06 and P08 and "Recepción" R05 prevail over the documents (D-86).
+- Related specifications: SPEC-004 and SPEC-009 (session and actor), SPEC-006, SPEC-012, SPEC-014.
+
+## Actors, permissions, and data
+
+- **Patient, or guardian with an account for a linked minor (Internet, authenticated, RN-55; D-41):** previews and cancels their own appointments and the minor's; lists and opens their own refunds. The actor always comes from the session, never from the request body or a caller-supplied patient id.
+- **Receptionist (hospital network, on site, RN-21; D-41):** cancels on the patient's behalf through a separate staff route with the same procedure, only before the start and following the patient bands (RN-08 note in "Exact boundaries"); never executes or approves a refund (D-04); has no button for a free follow-up (REC-33).
+- **Doctor, cashier, administrator:** no cancellation or refund action. The cashier never sees consultation payments or refunds (D-04). The administrator reads appointment status history and refunds read-only through the administration views.
+- Inputs: appointment folio; optional reason, which the patient is never asked for (PAC-40: stored as NULL or the fixed text "Cancelada en línea por el paciente"). Outputs: bands with local cutoff instants, current band, estimated amount, resulting status, entitlement, refund state.
+- Never exposed: another patient's appointments or refunds, diagnosis, prescription content, or payment-provider internals. The refund list shows folio, specialty, doctor, paid amount, percentage, amount, origin tag, and the three steps.
+
+## Behavior
+
+**Preview (UI-P06).** For an appointment in status 1 or 2 with `now` before the frozen start and an authorized actor, return the three bands (`t ≥ 48 h` 100%, `24 h ≤ t < 48 h` 50%, `0 < t < 24 h` 0%), their cutoff instants in local time, the current band, and the estimate from the verified payment (0 for status 1 or a free appointment). Otherwise return the reason it cannot be canceled. The text states that the cancellation cannot be undone and that appointments are not rescheduled (RN-05).
+
+**Cancellation.** One transaction, after the global applock `agenda_citas`: re-read the status, require status 1 or 2 and `t > 0` using the database clock at commit, authorize the actor, compute the percentage with `fn_porcentaje_reembolso` from the policy frozen on the appointment, and compute the entitlement as the verified payment times the percentage, rounded to two decimals with ties away from zero (D-24). Set status 4, cancellation date and account, release the doctor, patient, and slot (RN-03), cancel the línea de captura when the status was 1, and insert the status-log row with actor type, policy, and refunded amount, recording a zero explicitly (RN-07; RN-17). When the entitlement is above zero, call the refund helper with origin `patient_cancellation`. Status 1 and free follow-up or replacement appointments give zero entitlement and no refund; canceling a free appointment forfeits its benefit (D-80).
+
+**Refund helper (internal, not granted to the application).** The only place that inserts a refund request: one refund per verified online payment (D-82: a chain refunds the original payment once), amount rounded as above, state `processing`, request time stamped, creator recorded. SPEC-006 (D-79: 100%, no administrator validation), SPEC-014 (100% on approval), and SPEC-012 (late payment) call it, so every origin follows the same states.
+
+**Processing states (PAC-15).** A refund is created in `processing`. A simulated runner moves requests older than a configured delay to `completed`, setting execution date, provider refund id, and evidence reference (D-38). The patient sees three steps: Derecho a reembolso, En proceso, Reembolso realizado. `pending` and `failed` are never shown to the patient; whether they stay in the check constraint is open. Production timing and execution remain P-07.
+
+**Tracking (UI-P08).** List "Sus reembolsos" for the patient and linked minors, with the filter "Origen" (Todos, Cancelada por usted, Cancelada por el médico, Consulta incompleta) and "Ver detalle". A no-show has no entry (RN-63).
+
+**Errors.** Not cancelable status (terminal or already canceled), cancellation at or after the start, appointment not owned by the actor, refund already created, unknown folio.
+
+## Acceptance criteria
+
+- CA-01: Given a paid appointment 72 h before its start, when its patient cancels, then status becomes 4, the entitlement is 100% of the verified payment, one refund exists in `processing`, and the log row records the percentage and amount.
+- CA-02: Given the cancellation committed exactly 48 h before the start, then 100%; 47 h 59 min 59 s before, then 50%; exactly 24 h before, then 50%; 1 s before the start, then 0% and the cancellation is accepted with no refund request and an explicit zero in the log.
+- CA-03: Given a cancellation at or after the start, when the patient tries, then it is rejected with CANCEL_AFTER_START and nothing changes; reception on the patient's behalf is rejected equally (REC-32).
+- CA-04: Given a payment of an odd amount canceled in the 50% band, then the entitlement is rounded to two decimals with ties away from zero.
+- CA-05: Given an appointment in status 1, when canceled, then status 4, the línea is canceled, entitlement is 0, and no refund is created.
+- CA-06: Given a free follow-up or replacement appointment (status 2, no payment), when the patient cancels, then status 4, entitlement 0, no refund, and the benefit is forfeited (D-80).
+- CA-07: Given an appointment in status 3, 4, 5, 6, 7, or 8, when a cancellation is attempted, then it is rejected with NOT_CANCELABLE (RN-09).
+- CA-08: Given a patient who is not the owner and not the linked guardian, when previewing, canceling, or opening a refund, then the request is rejected and no data of the appointment is returned; the patient id is never taken from the body.
+- CA-09: Given a request to the staff cancel route from outside the hospital network, or by a non-receptionist, then it is rejected before any procedure runs; the patient route stays reachable from the Internet with authentication (RN-21; D-41).
+- CA-10: Given two concurrent cancellations of the same appointment, then exactly one succeeds, one refund exists, and the other receives NOT_CANCELABLE; the same holds for a cancellation racing a doctor-request approval and a payment racing a cancellation, all serialized by the same lock.
+- CA-11: Given a refund in `processing` older than the configured delay, when the runner executes, then it becomes `completed` with execution date, provider id, and evidence; running it twice changes nothing more; `failed` never appears in the patient list.
+- CA-12: Given the refund helper called twice for the same payment, then the second call is rejected and a single refund exists.
+- CA-13: Given a refund created by the incomplete-consultation choice, then it appears in UI-P08 with the tag "Consulta incompleta" and the same three steps.
+- CA-14: Given a guardian, then the refunds of the linked minor are listed; given an unlinked minor's refund, then it is not returned.
+- CA-15: The application login can execute the wrappers and select the views but cannot run the internal helper, the reference-instant variants, or any direct write; audit rows cannot be updated or deleted (D-51; RN-17).
+
+## Technical plan and tasks
+
+Stack: Node.js, TypeScript, Express, and `mssql` over SQL Server (D-85); SQL-first access (D-51). Existing objects: tables `cita`, `solicitud_reembolso`, `pago_en_linea`, `bitacora_estado_cita`, `politica_cancelacion`, `linea_captura`; function `fn_porcentaje_reembolso` (003); view `vw_citas_paciente` (004); procedures and fixtures with refunds in every state (005, 007); grants (006); routes, `errors.ts`, `network.ts`, and `mocks.ts` in `app/server`. All names below are planned, not existing.
+
+1. Schema (new migration after 007, in `espanol/DB/`): default of `solicitud_reembolso.estado` becomes `processing` (PAC-15) and fixtures align; a unique constraint so one verified payment is refunded at most once (to confirm against D-82); optional index on `(id_cita)`.
+2. Functions: `fn_monto_reembolso`, `fn_bandas_cancelacion` (inline, no clock read).
+3. Procedures: `usp_vista_previa_cancelacion`, `usp_cancelar_cita` plus `usp_cancelar_cita_con_referencia` (reference instant for tests), `usp_crear_reembolso` (internal), `usp_procesar_reembolsos` plus a parameterless wrapper. Each takes the applock `agenda_citas` and re-checks the actor's role and active state, because the application uses one login.
+4. Views: `vw_reembolsos_paciente`, `vw_cancelaciones_recientes`; extend `vw_citas_paciente` with `puedeCancelar`, estimate, band, and cancellation data.
+5. Endpoints: `GET /api/appointments/:folio/cancellation`, `POST /api/appointments/:folio/cancel`, `GET /api/me/refunds` (own patient plus actively linked minors, taken from the session), `GET /api/refunds/:id`, `POST /api/staff/appointments/:folio/cancel` (hospital network), `GET /api/staff/cancellations/recent` (hospital network). Error codes continue after 51010 and map in `errors.ts`; contract types in `shared/contract.ts`; matching behavior in `mocks.ts`. Route prefixes follow the single scheme chosen in M0. The refund runner is called through the M0 scheduler (mechanism open, plan Q-5), not exposed over HTTP.
+6. Tests: `espanol/DB/pruebas/prueba_pago_cancelacion.sql` (every band boundary, rounding, statuses 1 and free, helper idempotency) and concurrency cases added to `prueba_concurrencia.sh`.
+
+## Verification and result
+
+Not executed. Record here each acceptance criterion with its evidence, distinguishing database tests, route tests, and manual use of UI-P06/UI-P08, and mark nothing verified while a criterion is unmet.
+
+Open questions for the owner (none decided here): (1) keep `pending` and `failed` as internal values of the refund state or drop them (PAC-15 leaves it open); (2) simulated refund delay and who triggers completion, with production timing in P-07; (3) whether the patient or reception may record the refund choice on the patient's behalf (P-28); (4) the exact uniqueness rule for one refund per payment against D-82; (5) confirmation of the planned error-code numbers.

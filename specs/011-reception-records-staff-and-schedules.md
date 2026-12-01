@@ -1,0 +1,104 @@
+# SPEC-011 — Reception records, staff, and schedules
+
+Status: draft. Owner: to be assigned (module M2 of `plans/2026-12-01-post-entrega-plan.md`; reception front team with the project owner for SQL and `contract.ts`). Date: 2026-12-01. Nothing here is built; criteria are targets, not results.
+
+## Need and scope
+
+Reception is the only role that creates the people the rest of the system reads: patients with or without an account, staff, technicians, doctor schedules, and walk-in customers. Today the fixtures (`espanol/DB/007_datos_prueba.sql`) hold these records and the application has no route that creates or corrects them. This spec delivers the server side of the reception canvases R03 (patients, booking for a patient) and R04 (staff, technicians, schedule), the walk-in record of R07, and the administrator's absences (ADM-10).
+
+In scope:
+
+- Reception registers an adult or a minor patient without an online account, and corrects name, birth date, and CURP with a reason (REC-03, REC-20, REC-21).
+- Reception deactivates and reactivates patients (REC-34).
+- Reception registers doctors, receptionists, and cashiers (account creation itself is specified in SPEC-004, which owns `usp_crear_cuenta_personal`; this spec adds the staff record and its corrections) and technician records, each with the one laboratory it belongs to (D-33, D-35, D-84; REC-38; REC-36).
+- Reception creates and changes a doctor's schedule blocks by whole shift, one room per block (PAC-08/REC-02; D-73), and a doctor reads the own schedule read-only through `vw_horario_doctor` (MED-24).
+- The administrator adds a doctor's absence by whole days (ADM-10), gated.
+- Reception records and reuses walk-in customers and a walk-in minor's guardian (D-45, D-58, D-72; REC-22).
+- Reception books a consultation for a patient and gets the conflicting folio on a rejection (REC-03, REC-44).
+
+Out of scope: sign-in and sessions (SPEC-009, M1; the account-creation procedure is SPEC-004); the patient's own profile and minors in the portal (SPEC-010); payment, cancellation, and refunds (SPEC-012 to SPEC-014); check-in and technician assignment to a service (SPEC-005); service purchase and collection (SPEC-007, parked behind owner gates); administrator catalogs and ending a schedule block (SPEC-017). Reception never collects or refunds money (D-04, D-56).
+
+## References
+
+- Requirements: RF-02, RF-03, RF-25, RF-27; RNF-03, RNF-08.
+- Rules: RN-03, RN-04, RN-12, RN-13, RN-14, RN-15, RN-17, RN-21, RN-44, RN-52, RN-55, RN-56, RN-66. PRN-07 (absence against existing appointments) is a proposal, not accepted here.
+- Decisions: D-27, D-33, D-35, D-41, D-45, D-47, D-51, D-58, D-60, D-64, D-67, D-68, D-71, D-72, D-73, D-84, D-85, D-86. Open questions: P-02 (absences, who edits what), P-03 (breaks and shifts), P-10 (sessions), P-31, P-35.
+- Canvas readings of `plans/2026-11-30-artifact-alignment.md` (D-86): REC-02/PAC-08, REC-03, REC-17, REC-20, REC-21, REC-22, REC-34, REC-35, REC-36, REC-38, REC-44, MED-24, ADM-10, ADM-14, ACC-06 to ACC-09.
+- Screens: UI-R03, UI-R04, UI-R07 (walk-in record), UI-A03 (absences); canvases R03-Registro-Paciente, R03-Pacientes, R03-Expediente-Paciente, R03-Agendar-Cita, R04-Personal, R04-Registro-Personal, R04-Ficha-Personal, A03-Catalogos.
+- Related specs: SPEC-001, SPEC-004, SPEC-005, SPEC-008, SPEC-009, SPEC-010.
+
+## Actors, permissions, and data
+
+| Actor | Allowed here | Never |
+| --- | --- | --- |
+| Receptionist | Registers patients, doctors, receptionists, cashiers, technicians; corrects patient name, birth date, CURP and doctor name, CURP, license, employee number, specialty, "Atiende a menores" (only no to yes, RF-03); deactivates and reactivates patients, doctors, cashiers, technicians; creates and changes schedule blocks; records walk-in customers; books for a patient | Deactivates or reactivates a receptionist or administrator, creates an administrator, changes a role (D-35, D-47, D-71); reads prescriptions or clinical content (RN-14); collects or refunds money |
+| Administrator | Creates, deactivates, reactivates receptionist accounts (SPEC-004, D-47); adds a doctor absence (ADM-10, gated) | Registers patients or doctors; creates schedule blocks (reception only, REC-02) |
+| Doctor, cashier, patient | Nothing here | Any route of this spec |
+
+- Every route sits behind the hospital-network check and then the role check (D-41, RN-21, RNF-03); a request from outside the network is rejected without content. The actor always comes from the session (SPEC-009); a procedure re-checks the actor's role through `@id_cuenta_actor`.
+- Patient data: CURP (unique among patients, uppercase, D-60), three name parts, birth date, gender, optional phone and e-mail, and for a minor the guardian (D-67). Reception sees no health record content.
+- Staff data: names, CURP, employee number, hire date, contact e-mail and phone, and for a doctor specialty, license, and "Atiende a menores". Technician: no account, no identifier, one laboratory (a specialty other than Medicina general, or Servicios generales; REC-38).
+- Walk-in customer: name, gender, birth date, one contact method (RN-66); a minor's record borrows the guardian's contact (D-72).
+- Every correction and every status change records actor, time, fields changed, and a reason (RN-17, RNF-08; REC-21); logs are insert-only.
+
+## Behavior
+
+1. **Register a patient without an account (REC-03).** Reception enters the data with the patient's ID present. CURP is checked first, then the rest (D-60); a CURP already registered rejects, pointing to the existing record. The row has no `id_cuenta_usuario`. If the CURP belongs to a former linked minor, the answer names that record instead of creating one (ACC-07). The patient later attaches an account by registering; the procedure of SPEC-009/SPEC-010 attaches it to this row or sends the person to reception, never a second row (ACC-08, P-31 is open on the exact flow).
+2. **Register a minor.** Reception registers a minor (D-67) and the guardian: chosen from existing patients, with or without an account (REC-17, RN-55 relaxed). A CURP of someone 18 or older is not a minor. One active guardian per minor.
+3. **Correct a patient (REC-20, REC-21, D-64).** Reception changes name, birth date, or CURP only with a reason; the CURP must stay unique and well-formed. The change and its audit row are one transaction. Phone and gender are the patient's to edit (SPEC-010). Reception can read, not change, the login e-mail (ACC-09).
+4. **Deactivate and reactivate a patient (REC-34, D-35, D-71).** Deactivation needs a reason and is rejected while the patient has appointments in status 1 or 2, a service request `to_perform` or `arrival_registered`, or is an active guardian. An inactive patient cannot book or sign in. A patient never deactivates their own account.
+5. **Register staff.** A doctor needs specialty, license, and employee number; reception sets "Atiende a menores". The identifier is issued by the account procedure of SPEC-004 and never typed. Doctor deactivation is rejected while the doctor has future appointments in status 1 or 2, a consultation in progress, or a pending cancellation request (REC-35); it is enforced by the account-state procedure (SPEC-004 revision), which reads pending requests from `solicitud_cancelacion` of SPEC-014.
+6. **Register a technician (D-33, D-84).** The record has no account and no sequence value. The laboratory is required; Medicina general is rejected (REC-38). Changing the laboratory is audited and does not touch past assignments. Deactivation is rejected while the technician holds an `arrival_registered` service whose hour has not ended (REC-36); a technician is never assigned if inactive (RN-52).
+7. **Schedule blocks (PAC-08/REC-02, D-73).** A block is a whole shift (morning 7:00 to 14:00 or afternoon 14:00 to 21:00), one weekday, one room, with an effective-from date; a doctor may have both shifts. Creating or changing checks that no other doctor holds the room in an overlapping interval (RN-13). A change closes the open block (`fecha_vigencia_fin`) and inserts the new one; nothing is deleted. It writes a `schedule_changed` event with a reason and does not move existing appointments: if an appointment in status 1 or 2 would fall outside the new block, the change is rejected naming the folios (RN-04; the rule for absences against appointments stays PRN-07, a proposal). Breaks stay open (P-03).
+8. **Absences (ADM-10, gated).** The administrator adds a doctor absence by whole local days, "Desde" and "Hasta" inclusive, optional reason; it cannot start in the past nor end before it starts. Availability excludes those days. Existing appointments in the range: PRN-07 is a proposal, so the build rejects the absence and names the folios only if the owner accepts it. Gate: P-02 and the canvas label "propuesta".
+9. **Walk-in customer (D-45, D-58, D-72, REC-22).** Reception types name or contact; after 3 name characters or 4 contact characters the system suggests existing records with the last purchase; hovering changes nothing; choosing one reuses it and updates its contact if it changed; a match is never automatic. No suggestions for minors. A minor's record needs the guardian's walk-in record and uses its contact (D-72). No account is created.
+10. **Book for a patient (REC-03, REC-44).** Reception books a consultation for a patient present, adult or minor, through the existing booking procedure with a receptionist actor. A patient without an account pays the línea de captura online (how that works without an account is open; see open questions). On the RN-03 rejection the answer returns the conflicting appointment's folio, doctor, and start so the screen can show it. Grid and window rules stay those of SPEC-001; the 30-minute grid vs R03's fixed blocks is the owner's C-03 confirmation.
+
+Errors use stable codes from the shared registry (M0, from 51011 on, plan section 1); texts are Spanish and generic where RNF-11 applies. The registration messages for an existing CURP or e-mail are the ones D-60 accepts.
+
+## Acceptance criteria
+
+- CA-01: Given a receptionist inside the hospital network, when it registers an adult with a new CURP, then the patient exists with no account and one audit event, and a second registration with the same CURP (any case) is rejected naming the existing record without creating a row.
+- CA-02: Given a CURP that belongs to a former linked minor, when reception registers it, then it is rejected with the distinct code of ACC-07 and no second row is created.
+- CA-03: Given a patient, when reception corrects name, birth date, or CURP with a reason, then the record and a `data_corrected` event (old and new values, reason, actor) commit together; without a reason, or with a CURP already used, nothing changes.
+- CA-04: Given a patient with an appointment in status 2, a service `to_perform`, or an active guardian link, when reception deactivates it, then the request is rejected; with none of these and a reason it succeeds, and the patient can no longer book.
+- CA-05: Given a receptionist, when it deactivates or reactivates a receptionist or administrator account, or tries to create an administrator or change a role, then it is rejected (D-35, D-47, D-71); the same actions on a doctor, cashier, or technician succeed with a reason.
+- CA-06: Given the administrator, when it registers a patient, a doctor, or a schedule block, then it is rejected for its role; given a doctor, cashier, or patient session, every route of this spec answers forbidden.
+- CA-07: Given a request from outside the hospital network (remote-access VPN pool, forged `X-Forwarded-For`), when it calls any staff route of this spec with valid credentials, then it is rejected without content (RNF-03).
+- CA-08: Given a technician registration with Medicina general as laboratory, then it is rejected; with a valid laboratory it succeeds with no account, identifier, or session; changing the laboratory writes `technician_laboratory_changed`.
+- CA-09: Given a technician with an `arrival_registered` service whose hour has not ended, when reception deactivates it, then it is rejected; after the hour ends it succeeds.
+- CA-10: Given a doctor with a morning block in room 104 on Monday, when reception creates an afternoon block for another doctor in room 104 on Monday, then it succeeds; when it creates a morning block there, then it is rejected for the room overlap (D-73).
+- CA-11: Given a block change that would leave an appointment in status 2 outside the new hours, then it is rejected naming the folio and the old block stays open; a valid change closes the old block and opens the new one with a `schedule_changed` event.
+- CA-12: Given two receptionists changing the same doctor's schedule at once, then exactly one succeeds and the other gets the busy or conflict code, never two open blocks for the same doctor, weekday, and shift.
+- CA-13: Given an absence whose start is yesterday, or whose end is before its start, then it is rejected; a valid absence makes those whole days unavailable in the next availability query, and the last day is included.
+- CA-14: Given walk-in suggestions, when reception types 2 name characters, then none are offered; with 3 they appear; choosing one with a changed phone updates the record; a minor gets none and borrows the guardian's contact.
+- CA-15: Given a receptionist booking for a patient who already has a pending appointment with that doctor, then the rejection includes the conflicting folio, doctor, and start (REC-44, RN-03); the existing appointment is unchanged.
+- CA-16: Given any rejection above, then no partial data remains and no clinical content appears in any answer (RN-14).
+
+## Technical plan and tasks
+
+Stack of the academic version (D-85): Node.js, TypeScript, Express, and `mssql`; the SQL Server database is built first in Spanish in `espanol/DB/` (objects 001 to 007 exist: `empleado`, `paciente`, `tutor`, `paciente_tutor`, `cliente_sin_cuenta`, `tecnico`, `doctor`, `bloque_horario`, `indisponibilidad_doctor`, `bitacora_evento_cuenta`, and `usp_agendar_cita`, which already accepts a receptionist account). The server is `app/server`: `routes/staff.ts` has the network check and a `requireStaffRole` placeholder (a TODO until SPEC-009). Everything below is planned, not built; this task does not touch `app/` or `espanol/DB/`.
+
+Planned SQL (new numbered migration after 007; names are Spanish):
+
+- Procedures (all `SET XACT_ABORT ON`, applock where concurrent, audit insert in the same transaction, `EXECUTE` only for the application identity, D-51): `usp_registrar_paciente_recepcion`, `usp_corregir_paciente`, `usp_cambiar_estado_paciente`, `usp_registrar_empleado` (shares the account logic of `usp_crear_cuenta_personal` of SPEC-004), `usp_corregir_empleado`, `usp_registrar_tecnico`, `usp_cambiar_laboratorio_tecnico`, `usp_cambiar_estado_tecnico`, `usp_crear_bloque_horario`, `usp_cambiar_horario_doctor`, `usp_agregar_ausencia_doctor` (gated), `usp_registrar_cliente_sin_cuenta`, `usp_agendar_cita` extended to return the conflicting folio.
+- Views: `vw_pacientes_recepcion` (lookup, reads the login e-mail but no clinical data), `vw_personal_recepcion`, `vw_horario_doctor`, `vw_sugerencias_cliente_sin_cuenta`.
+- Schema changes proposed by the alignment plan, each needing the owner's sign-off before it is built: `bitacora_evento_cuenta` new event type `data_corrected` (`schedule_changed` already exists), with a required reason for `data_corrected` and `schedule_changed` (REC-21); `tutor.id_paciente` nullable and RN-55 relaxed (REC-17, P-31); `bloque_horario` tied to a shift with a unique open block per doctor, weekday, and shift (PAC-08); the CURP CHECK allows `[HMX]` where ACC-05 says `[HM]` (owner call, plan question Q-10).
+- Routes under one staff prefix (the single scheme is decided in M0): patients, staff, technicians, schedule blocks, walk-in suggestions, and booking for a patient; the admin absence route behind the administrator role. Contracts in `app/shared/contract.ts` and `mocks.ts` (owned by the project owner).
+
+Tasks (each verifiable, in order): 1) error codes and folio/lock foundation from M0; 2) patient registration, correction, and status procedures with tests of CA-01 to CA-04; 3) staff and technician procedures, CA-05, CA-08, CA-09; 4) schedule procedures, CA-10 to CA-12; 5) walk-in procedures and view, CA-14; 6) booking conflict folio, CA-15; 7) routes and role/network checks, CA-06, CA-07; 8) absence procedure after the owner's answer, CA-13. Tests go in `espanol/DB/pruebas/` plus an end-to-end run as the application identity. Files with one owner: `006_permisos.sql`, `007_datos_prueba.sql`, `contract.ts`, `mocks.ts`, `mapa-nombres.csv`.
+
+## Verification and result
+
+Not started: nothing is implemented, so nothing is verified. Record here the cases run against the real server and database, separated from mocked ones.
+
+Open questions for the owner:
+
+- P-02: who may add absences and change a block (reception only per REC-02, or also the administrator's "Quitar bloque" of SPEC-017); ADM-10 stays gated until answered.
+- P-03: breaks and how blocks align with shifts; PRN-07 (absences against existing appointments) is a proposal and needs acceptance.
+- P-31 and ACC-08: how an account-less adult registered by reception later attaches an account; the tutor table change (REC-17) and the relaxation of RN-55.
+- P-35 and D-72: how a walk-in customer without an account receives a service result.
+- How a patient without an account pays the línea de captura online when reception books for them (REC-03), since D-04 keeps payment online.
+- C-03: 30-minute grid or R03's fixed two-hour blocks.
+- The first password of a new staff account and how it reaches the person with no e-mail (D-76; plan question Q-11).
+- The CURP CHECK `[HMX]` against ACC-05 `[HM]` (plan question Q-10); the schema changes above; whether doctor-deactivation rules wait for SPEC-014.
