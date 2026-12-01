@@ -91,3 +91,21 @@ What to say: "Staff functions only answer from the hospital network. The server 
 | The page says "base de datos: mock" | Set `USE_MOCKS` to `false` in `app/.env`. |
 | `npm` does not work in PowerShell | Use "Command Prompt" (cmd) instead of PowerShell. |
 | A booking gives an error | Create the database again (step 4). Use a date from 48 hours to 3 months in the future. |
+
+## 9. What works and what is missing (2026-12-01)
+
+**Works (on main, with the real database):**
+- Complete database: 49 tables, functions, views, the booking and listing procedures, `app_hospital` permissions, and test data (10 or more per table, except fixed catalogs).
+- Agendar consulta (**Final** screen), with all its validations.
+- Connected **Provisional** screens: Inicio (test patients), Comprobante, Mis citas, Médico (agenda), Recepción (follow-up), Administración (review).
+- Hospital-network-only access on staff routes (section 7).
+
+**Missing (final submission):**
+- Sign-in and patient registration.
+- Simulated online payment, cancellations, and refunds.
+- Reception check-in (under construction, not on main yet).
+- The doctor's consultation, prescription, and medical record.
+- Services, the cashier sale, and the administrator's catalogs.
+- Final security and the final front end of every screen.
+
+In the demo, Caja and the functions marked "Vista provisional" are not connected to the database. Say so if the instructor asks.

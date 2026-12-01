@@ -1,6 +1,6 @@
 # Task 4: API and database connection
 
-> **Update 2026-12-01 (for the presentation):** this task is merged into main (PR #2). To run the demo and to demonstrate hospital-network-only access, follow [setup-demo.md](setup-demo.md), sections 6 and 7. Use `npm run build` and `npm start` (port 3000), not `npm run dev`: through Vite on port 5173 every request reaches the server from the same laptop, so the network check always allows it. The presenter note is in the description of PR #2.
+> **Update 2026-12-01 (for the presentation):** this task is merged into main (PR #2). To run the demo and to demonstrate hospital-network-only access, follow [setup-demo.md](setup-demo.md), sections 6 and 7. Use `npm run build` and `npm start` (port 3000), not `npm run dev`: through Vite on port 5173 every request reaches the server from the same laptop, so the network check always allows it. The presenter note is in the description of PR #2. What works and what is missing: [setup-demo.md](setup-demo.md), section 9.
 
 ## 1. Summary
 

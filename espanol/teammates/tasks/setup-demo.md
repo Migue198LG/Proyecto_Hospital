@@ -91,3 +91,21 @@ Qué decir: "Las funciones del personal solo responden desde la red del hospital
 | La página dice "base de datos: mock" | Cambia `USE_MOCKS` a `false` en `app/.env`. |
 | `npm` no funciona en PowerShell | Usa "Símbolo del sistema" (cmd) en lugar de PowerShell. |
 | Una cita da error | Crea la base otra vez (paso 4). Usa una fecha de 48 horas a 3 meses en el futuro. |
+
+## 9. Qué funciona y qué falta (2026-12-01)
+
+**Funciona (en main, con la base real):**
+- Base de datos completa: 49 tablas, funciones, vistas, procedimientos de la cita y de las listas, permisos de `app_hospital` y datos de prueba (10 o más por tabla, salvo catálogos fijos).
+- Agendar consulta (pantalla **Final**), con todas sus validaciones.
+- Pantallas **Provisionales** conectadas: Inicio (pacientes de prueba), Comprobante, Mis citas, Médico (agenda), Recepción (seguimiento), Administración (revisión).
+- Acceso solo desde la red del hospital en las rutas del personal (sección 7).
+
+**Falta (entrega final):**
+- Inicio de sesión y registro de pacientes.
+- Pago en línea simulado, cancelaciones y reembolsos.
+- Registrar llegada en recepción (en construcción, todavía no está en main).
+- Consulta, receta y expediente del médico.
+- Servicios, venta en caja y catálogos del administrador.
+- Seguridad final y el front final de todas las pantallas.
+
+En la demo, Caja y las funciones marcadas "Vista provisional" no están conectadas a la base. Dígalo así si la profesora pregunta.
