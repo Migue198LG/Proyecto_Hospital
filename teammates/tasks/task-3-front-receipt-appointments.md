@@ -1,5 +1,7 @@
 # Task 3: visual base, receipt and My appointments
 
+> **Mandatory: before writing code, read [front-quality.md](front-quality.md).** The HTML is only a shell and the whole UI is built in typed TypeScript modules. A PR that breaks that guide is not merged. Task 3 also creates `ui/dom.ts` and `ui/format.ts` for everyone.
+
 ## 1. Summary
 
 - What you do: the visual base of the whole app (Tailwind theme, header, home page with a test patient selector), the appointment receipt (UI-P04) and the My appointments list (UI-P05).
@@ -21,8 +23,9 @@ PR 1 (small, first hour):
 
 - [ ] `app/web/src/style.css` has an `@theme` block with the colors and font from the design rules (section 4 and step 7).
 - [ ] The Rubik font is loaded with an `@import` at the top of `style.css`, and the pages render in Rubik.
-- [ ] `app/web/src/ui/layout.ts` draws the header and navigation as in the canvas (Hospital Callejas, Inicio, Agendar consulta, Citas) and marks the current page in mint. It still exports `renderHeader()` and still fills `<header id="app-header">`, because `agendar.html` (task 2) uses both.
-- [ ] `app/web/src/ui/format.ts` (new) has the shared date, time and money helpers.
+- [ ] `app/web/src/ui/layout.ts` draws the header and navigation as in the canvas (Hospital Callejas, Inicio, Agendar consulta, Citas) and marks the current page in mint. It is rewritten with `el()` (no `innerHTML`) with the signature `renderHeader(root: HTMLElement): void`, which appends the header to `root`, as in [front-quality.md](front-quality.md) section 1; the shells no longer have `<header id="app-header">`.
+- [ ] `app/web/src/ui/dom.ts` (`el()` helper) and `app/web/src/ui/format.ts` (`formatTime`, `formatDate`, `formatBirthDate`, `formatMoney`) are created exactly as in sections 4.1 and 4.2 of [front-quality.md](front-quality.md), so task 2 can import them.
+- [ ] Your 3 HTML pages (`index.html`, `comprobante.html`, `mis-citas.html`) are bare shells: `<div id="app"></div>` plus one `<script type="module" src="/src/<page>/main.ts">`, with no inline script, `style=` or `on*` attributes. `agendar.html` belongs to task 2, which converts its own to the same shell.
 - [ ] `app/web/src/inicio/main.ts`: the home page calls `GET /api/demo/patients`, shows the test patients as rows, stores the choice with `setDemoPatientId`, and clearly shows who is selected. The server status line ("Servidor conectado…") stays.
 - [ ] `npm run typecheck` and `npm run build` pass.
 
@@ -38,6 +41,9 @@ PR 2 (receipt and My appointments):
 - [ ] If no test patient is selected, My appointments says so and links to Inicio. (The receipt does not need a patient: it only depends on `getLastBooking()`.)
 - [ ] The pages look right from 320 px wide, have visible focus, and every input has a label.
 - [ ] `npm run typecheck` and `npm run build` pass.
+- [ ] The HTML is a shell only; the UI of Home, receipt and My appointments is built in TypeScript modules following the layout of [front-quality.md](front-quality.md) (`main.ts`, `state.ts`, `view.ts`, `components/` in each page folder).
+- [ ] No `innerHTML` (or `outerHTML`, `insertAdjacentHTML`, `document.write`), no `any`, no `@ts-ignore`, and no `fetch` outside `api.ts`.
+- [ ] Checked with the keyboard only and at 320 px.
 - [ ] Screenshots (desktop and 320 px) are in the PR description.
 
 ## 3. Resource map
@@ -52,19 +58,20 @@ Proyecto_Hospital/
 ├── app/
 │   ├── shared/contract.ts                         LEES  (API types; NOT edited)
 │   ├── web/
-│   │   ├── index.html                             EDITAS
-│   │   ├── comprobante.html                       EDITAS
-│   │   ├── mis-citas.html                         EDITAS
+│   │   ├── index.html                             EDITAS (bare shell only)
+│   │   ├── comprobante.html                       EDITAS (bare shell only)
+│   │   ├── mis-citas.html                         EDITAS (bare shell only)
 │   │   └── src/
 │   │       ├── style.css                          EDITAS (Tailwind theme with @theme)
 │   │       ├── api.ts                             LEES  (task 4 client; NOT edited)
 │   │       ├── shared/session.ts                  EDITAS (only if needed)
-│   │       ├── ui/layout.ts                       EDITAS
-│   │       ├── ui/format.ts                       CREAS (date, time and money helpers)
-│   │       ├── inicio/main.ts                     EDITAS
-│   │       ├── comprobante/main.ts                EDITAS
-│   │       ├── mis-citas/main.ts                  EDITAS
-│   │       └── inicio/*, comprobante/*, mis-citas/*   CREAS (only if you want extra files inside your folders)
+│   │       ├── ui/dom.ts                          CREAS (el() helper; early PR; task 2 imports it)
+│   │       ├── ui/format.ts                       CREAS (time, money and date formatters; early PR)
+│   │       ├── ui/layout.ts                       EDITAS (rewrite with el(), no innerHTML; receives the root)
+│   │       ├── inicio/main.ts                     EDITAS (entry: mounts and wires only)
+│   │       ├── comprobante/main.ts                EDITAS (same)
+│   │       ├── mis-citas/main.ts                  EDITAS (same)
+│   │       └── inicio/, comprobante/, mis-citas/  CREAS in each: state.ts (typed state), view.ts (render(state)), components/ (one file per UI piece)
 └── teammates/tasks/task-3-front-receipt-appointments.md   LEES (this document)
 ```
 
@@ -208,7 +215,7 @@ Part B: PR 1, visual base (first hour)
 ```
 
    Each `--color-NAME` becomes Tailwind classes such as `text-NAME`, `bg-NAME` and `border-NAME` (for example `text-ink`, `bg-mint-bg`, `border-line`, `text-amber`, `text-error`). Help text uses `text-[15px] text-ink-soft`. The values come from the "Sistema de diseño" page; do not change them.
-8. In your three HTML files (`app/web/index.html`, `app/web/comprobante.html`, `app/web/mis-citas.html`): on `<body>`, replace `text-slate-800` with `text-ink`; remove the placeholder paragraph "Pendiente: lo construye el equipo front-base…"; keep `<html lang="es">`, `<header id="app-header"></header>` and the `<script type="module" …>` line. In `index.html` keep `<p id="status">` (the server status line used in the connection demo). After PR 1 is merged, tell task 2 to make the same `text-slate-800` → `text-ink` change in `agendar.html` (their file).
+8. Replace your three HTML files (`app/web/index.html`, `app/web/comprobante.html`, `app/web/mis-citas.html`) with the bare shell of [front-quality.md](front-quality.md) section 3, changing only `<title>` and the script path. That removes the body classes, `<header id="app-header">`, `<main>` and the placeholder paragraphs: `style.css` (step 7) now sets the body colors, and everything else is created in TypeScript inside `#app`, including the server status line of `index.html` (used in the connection demo). `agendar.html` is task 2's file: it converts its own.
 9. Rewrite `renderHeader()` in `app/web/src/ui/layout.ts` so the header resembles the one in the canvas page "UI-P01 · Inicio del paciente":
    - On the left, "Hospital Callejas" as a link to `/`.
    - Three links: "Inicio" (`/`), "Agendar consulta" (`/agendar.html`) and "Citas" (`/mis-citas.html`; the canvas calls it "Citas").
@@ -216,15 +223,14 @@ Part B: PR 1, visual base (first hour)
    - A 2 px bottom line (`border-b-2 border-line`). No shadows or cards.
    - Do not add the other canvas links (Servicios, Mis menores, Mis datos, Cerrar sesión): those screens are not built and there is no login. Where the canvas shows the patient's name, you may show the selected test patient's name.
    - At 320 px the links may wrap onto a second line; the canvas "Menú" button is optional.
-   - Keep the name `renderHeader()` and keep filling `<header id="app-header">`: `agendar.html` (task 2) calls it.
-10. Create `app/web/src/ui/format.ts` with these exported functions (task 2 may import them too once PR 1 is merged):
-    - `formatMoney(price: number): string` → `$850.00 MXN`. You can use `new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(price) + ' MXN'`.
-    - `formatTime(iso: string): string` → `9:00 a. m.` / `2:00 p. m.` / `12:00 p. m.`. Build the text yourself (`Intl` writes `a.m.` without the space, which breaks the rule): hour = hours % 12, or 12 when that gives 0; minutes with two digits; then ` a. m.` before noon and ` p. m.` from noon on.
-    - `formatDate(iso: string): string` → `Jueves 5 de noviembre de 2026` (weekday with a capital letter, no comma). Use arrays of Spanish weekday and month names.
-    - Times from the API come with offset `-06:00` (hospital time). So the result does not depend on the laptop's time zone, convert like this: `const d = new Date(Date.parse(iso) - 6 * 3600 * 1000);` and then read `d.getUTCHours()`, `d.getUTCMinutes()`, `d.getUTCDay()`, `d.getUTCDate()`, `d.getUTCMonth()`, `d.getUTCFullYear()`.
-    - `formatBirthDate(date: string): string` for `birthDate` (`'1990-05-15'`, no time): split the text by `-` and build `15 de mayo de 1990`. Do not use `new Date('1990-05-15')` with local methods: in Mexico it shows the day before.
+   - Build it with `el()` with exactly the signature `renderHeader(root: HTMLElement): void` (it appends the header to `root`); `innerHTML` is forbidden. Task 2 already codes against that signature, so do not change it.
+10. Create `app/web/src/ui/dom.ts` and `app/web/src/ui/format.ts` by copying sections 4.1 and 4.2 of [front-quality.md](front-quality.md) as they are (tested on 2026-11-30: `9:00 a. m.`, `12:00 p. m.`, `$850.00 MXN`, `Jueves 5 de noviembre de 2026`, `15 de mayo de 1990`, the same on laptops in any time zone). `format.ts` exports:
+    - `formatTime(iso)` → `9:00 a. m.` / `2:00 p. m.` / `12:00 p. m.`, in hospital time.
+    - `formatDate(iso)` → `Jueves 5 de noviembre de 2026` (weekday with a capital letter, no comma).
+    - `formatBirthDate(date)` for `birthDate` (`'1990-05-15'`, no time) → `15 de mayo de 1990`. Do not use `new Date('1990-05-15')` with local methods: in Mexico it shows the day before.
+    - `formatMoney(price)` → `$850.00 MXN`.
 11. In `app/web/src/inicio/main.ts`:
-    - Keep the current `api.health()` call that fills `#status`.
+    - Keep the current `api.health()` call; its status line is now an element you create in TypeScript (no `#status` in the HTML).
     - Add the heading "Paciente de prueba" and one sentence: "Esta versión no tiene inicio de sesión: elija un paciente de prueba."
     - Call `api.demoPatients()` (that is `GET /api/demo/patients` in `app/web/src/api.ts`). Draw a `<fieldset>` with the `<legend>` "Paciente de prueba" and one row per patient: a radio button `<input type="radio" name="patient">` inside a `<label>` with the name and the birth date (`formatBirthDate`). Rows separated by 1 px `border-line-soft` lines; the selected row with `bg-mint-bg`.
     - When a patient is chosen, call `setDemoPatientId(id)` and update a line that is always visible above the list: "Paciente de prueba seleccionado: NAME". If none is selected yet, that line says "Aún no ha elegido un paciente de prueba."
@@ -245,7 +251,7 @@ Part C: PR 2, receipt (UI-P04)
     - "Pagar en línea" button (optional) and the "Ir a mis citas" button.
     - "Cómo pagar" section, only if you build "Pagar en línea": three steps "Revise que el importe y la cita sean correctos.", "Pulse «Pagar en línea».", "Espere el aviso «Pago verificado» sin cerrar esta página." and the note "Pago de demostración académica: no se realiza ningún cargo real."
     - Canvas parts you do NOT build: the step indicator at the top, "Ver ficha de pago", the arrival reminder, the cancellation policy, the right-hand "Comprobante de cita" summary (specialty, doctor, date: the booking response does not carry them, and they appear in Citas), and the paid, no-cost, cancelled-for-non-payment and "Descargar comprobante (PDF)" states.
-14. In `app/web/src/comprobante/main.ts`: call `renderHeader()` and read `getLastBooking()`. If it returns `undefined`, show the empty state: the text "No hay una cita reciente." and a link "Agendar consulta" to `/agendar.html`. If it exists, draw the screen with the fields `folio`, `status`, `paymentReference`, `paymentDeadline` and `price` (exact names in `BookAppointmentResponse` in [contract.ts](../../app/shared/contract.ts)).
+14. In `app/web/src/comprobante/main.ts`: call `renderHeader(root)` and read `getLastBooking()`. If it returns `undefined`, show the empty state: the text "No hay una cita reciente." and a link "Agendar consulta" to `/agendar.html`. If it exists, draw the screen with the fields `folio`, `status`, `paymentReference`, `paymentDeadline` and `price` (exact names in `BookAppointmentResponse` in [contract.ts](../../app/shared/contract.ts)).
 15. "Copiar" button: call `navigator.clipboard.writeText(paymentReference)` (the 20 digits without spaces). When it succeeds, change the button text to "Copiada" and show "Línea de captura copiada."; if it fails (for example, no permission), show "No se pudo copiar. Anote los 20 números de arriba." The digits stay on screen as normal text so they can be selected by hand.
 16. If you build the simulated payment, do not call any payment service and do not call the API: on click the button says "Verificando su pago…" and then the screen shows "Pago simulado: no se realizó ningún cargo." Keep "Pago de demostración académica: no se realiza ningún cargo real." visible the whole time. Nothing is stored: there is no endpoint for payments, so after reloading the page the appointment shows as pending again.
 17. "Ir a mis citas" is a link to `/mis-citas.html`.
@@ -265,7 +271,7 @@ Part D: PR 2, My appointments (UI-P05)
       - When `paymentReference` is not `null`: the línea de captura in groups of 4 and, in amber text, "Pague hoy antes de las 6:24 p. m.; si no, la cita se cancela." (same rule as step 13 when the deadline is not today; time from `paymentDeadline`).
     - Optional: split the list into "Próximas" (start later than now) and "Anteriores", keeping the API order inside each group. The canvas filters (person, status, dates) are also optional.
     - NOT built: "Ver detalle", "Pagar en línea", "Cancelar cita", "Ver receta", "Descargar PDF", "Ver caso", "Seguimiento del reembolso", the "Seguimiento de reembolsos" link and the "Su sesión venció" state (there is no login).
-19. In `app/web/src/mis-citas/main.ts`: call `renderHeader()` and read `getDemoPatientId()`. If it returns `undefined`, show "No ha elegido un paciente de prueba." with a link "Ir a Inicio" to `/`. If there is an id, show the loading state, call `api.patientAppointments(id)` (that is `GET /api/patients/:id/appointments`), then show the list, or the empty state when the list is empty; if the call fails, show the error state.
+19. In `app/web/src/mis-citas/main.ts`: call `renderHeader(root)` and read `getDemoPatientId()`. If it returns `undefined`, show "No ha elegido un paciente de prueba." with a link "Ir a Inicio" to `/`. If there is an id, show the loading state, call `api.patientAppointments(id)` (that is `GET /api/patients/:id/appointments`), then show the list, or the empty state when the list is empty; if the call fails, show the error state.
 20. Status text: show `status` exactly as the API sends it and do not invent other states. A new appointment comes back as "Agendada pendiente de pago"; with fake data you will also see "Programada, pagada", "Completada" and "Cancelada". The canvas writes "Agendada pendiente de pago": that wording is decided in the database, not in the front end.
 21. The API already returns the appointments ordered by date, latest first: do not reorder them in the front end.
 22. Test with the three test patients (section 6), open PR 2 and ask for a review.
@@ -368,11 +374,13 @@ Ready-to-paste prompt:
 ```text
 You are my assistant for task 3 of the Proyecto_Hospital project (Hospital Callejas web system). I work on the branch tarea-3-front-comprobante.
 
-First read, in full: app/shared/contract.ts, app/web/src/api.ts, app/web/src/shared/session.ts, app/web/src/ui/layout.ts, app/web/src/style.css, app/web/index.html, app/web/comprobante.html, app/web/mis-citas.html, app/web/src/inicio/main.ts, app/web/src/comprobante/main.ts, app/web/src/mis-citas/main.ts and teammates/tasks/task-3-front-receipt-appointments.md.
+First read, in full: teammates/tasks/front-quality.md (mandatory: follow all 14 rules and its prompt), app/shared/contract.ts, app/web/src/api.ts, app/web/src/shared/session.ts, app/web/src/ui/layout.ts, app/web/src/style.css, app/web/index.html, app/web/comprobante.html, app/web/mis-citas.html, app/web/src/inicio/main.ts, app/web/src/comprobante/main.ts, app/web/src/mis-citas/main.ts and teammates/tasks/task-3-front-receipt-appointments.md.
 
 Stack: plain HTML + Tailwind CSS v4 + TypeScript. UI text is in Spanish; code, identifiers and code comments are in English.
 
-Task: (1) Tailwind theme with @theme and the Rubik font exactly as in step 7 of the task file, header in ui/layout.ts (keep the exported renderHeader() and the <header id="app-header"> element, because agendar.html uses them), helpers in ui/format.ts, and the test patient selector on the home page; (2) appointment receipt (comprobante.html) that reads getLastBooking() (it returns undefined when there is no booking); (3) My appointments list (mis-citas.html) that calls api.patientAppointments(id). Show the status text exactly as the API returns it and keep the API order. Clínica blanca design rules: white background, ink #102A26, secondary text #4B5F5B, mint #156B63 only for actions/selection/current location, amber #7A4200 only for urgency text, dark red #8A1F17 only for errors, no cards, shadows, gradients, emoji or uppercase, Rubik font 17 px, times like "9:00 a. m.", money like "$850.00 MXN", full dates like "Jueves 5 de noviembre de 2026", responsive down to 320 px, a label on every input, visible focus.
+Task: (1) Tailwind theme with @theme and the Rubik font exactly as in step 7 of the task file, header in ui/layout.ts (rewrite it with el() with exactly the signature renderHeader(root: HTMLElement): void, which appends the header to root; no innerHTML), helpers in ui/dom.ts and ui/format.ts exactly as in the guide, and the test patient selector on the home page; (2) appointment receipt (comprobante.html) that reads getLastBooking() (it returns undefined when there is no booking); (3) My appointments list (mis-citas.html) that calls api.patientAppointments(id). Show the status text exactly as the API returns it and keep the API order. Clínica blanca design rules: white background, ink #102A26, secondary text #4B5F5B, mint #156B63 only for actions/selection/current location, amber #7A4200 only for urgency text, dark red #8A1F17 only for errors, no cards, shadows, gradients, emoji or uppercase, Rubik font 17 px, times like "9:00 a. m.", money like "$850.00 MXN", full dates like "Jueves 5 de noviembre de 2026", responsive down to 320 px, a label on every input, visible focus. Those hex values live only in style.css: in TypeScript use the theme classes (text-ink, text-ink-soft, bg-mint, bg-mint-bg, border-line, border-line-soft, text-error, text-amber).
+
+Build the whole UI in TypeScript modules with el() (never innerHTML), strict types (no any), no fetch outside api.ts, in the folder layout of front-quality.md (main.ts, state.ts, view.ts, components/ in each page folder). The .html files must stay bare shells: do not edit them beyond the shell (<div id="app"></div> and one <script type="module">); never add markup, inline script, style= or on* attributes. Before answering, check your code against the 14 rules.
 
 You may only modify these files: app/web/index.html, app/web/comprobante.html, app/web/mis-citas.html, app/web/src/style.css, app/web/src/shared/session.ts, and everything inside app/web/src/ui/, app/web/src/inicio/, app/web/src/comprobante/ and app/web/src/mis-citas/.
 
@@ -390,7 +398,7 @@ Claude Code tools (only if you use Claude Code with a paid plan; they may not be
 ## 9. Common mistakes
 
 - Editing `app/web/src/api.ts` or `app/shared/contract.ts` because "a field is missing": do not. Ask task 4 or the project owner for the change.
-- Renaming `renderHeader()` or removing `<header id="app-header">`: task 2's page stops showing the header.
+- Giving `renderHeader` a signature other than `renderHeader(root: HTMLElement): void`: task 2 codes against it, and its page stops compiling.
 - Using mint to decorate. It only goes on actions, the selected option and the current location.
 - Showing time in 24-hour format (`14:00`) or money as `850`. Always `2:00 p. m.` and `$850.00 MXN`.
 - Formatting `birthDate` with `new Date('1990-05-15')` and local methods: in Mexico it shows 14 de mayo. Use `formatBirthDate` from step 10.

@@ -2,6 +2,8 @@
 
 Read this whole file before you start. If something is not here, do not invent it: ask the project owner.
 
+> **Mandatory: before writing code, read [front-quality.md](front-quality.md).** The HTML is only a shell and the whole UI is built in typed TypeScript modules. A PR that breaks that guide is not merged.
+
 ## 1) Summary
 
 - What you build: the page `agendar.html`, the wizard for booking a consultation. Step 1: person, specialty, doctor, day, and 2-hour time slot. Step 2: review and confirmation.
@@ -9,7 +11,7 @@ Read this whole file before you start. If something is not here, do not invent i
 - Branch: `tarea-2-front-agendar`.
 - You depend on:
   - Task 4 (API): `app/web/src/api.ts` and the server routes. They already work with fake data when `USE_MOCKS=true`.
-  - Task 3 (visual base): the Tailwind theme in `app/web/src/style.css` and `app/web/src/ui/layout.ts`. Until it is merged, use plain Tailwind utilities with the hex colors (section 5.2).
+  - Task 3 (visual base): the Tailwind theme in `app/web/src/style.css`, `app/web/src/ui/layout.ts` (`renderHeader(root)`), `ui/dom.ts` and `ui/format.ts`. Until it is merged, use the theme class names anyway (section 5.2) and temporary copies of `dom.ts` and `format.ts` (section 3).
 - Who depends on you: Task 3 (the receipt reads what you store with `saveLastBooking`) and the final rehearsal.
 - Delivery: before the final rehearsal the team agrees on.
 
@@ -29,6 +31,9 @@ Tick each item only after you tested it yourself in the browser.
 - [ ] All 10 error codes of the contract appear with their Spanish text (section 5.5, error table).
 - [ ] There are loading, empty (no doctors, no slots), and network-failure states.
 - [ ] It works down to 320 px wide, with the keyboard, and with labels on every field.
+- [ ] The HTML is a bare shell: `agendar.html` has only `<div id="app"></div>` and one `<script type="module">`, with no inline script, `style=` or `on*` attributes. The whole UI is built in TypeScript modules inside `app/web/src/agendar/` (`main.ts`, `state.ts`, `view.ts`, `components/`) as in [front-quality.md](front-quality.md).
+- [ ] No `innerHTML` (or `outerHTML`, `insertAdjacentHTML`, `document.write`), no `any`, no `@ts-ignore`, and no `fetch` outside `api.ts`.
+- [ ] Checked with the keyboard only and at 320 px, with screenshots (desktop and 320 px) in the PR.
 - [ ] `npm run typecheck` and `npm run build` pass without errors.
 - [ ] Pull Request opened into `main`, with screenshots (desktop and 320 px) and reviewed by at least one other teammate.
 
@@ -45,16 +50,21 @@ Proyecto_Hospital/
     ├── shared/contract.ts                      READ (API types; NOT edited)
     ├── .env.example                            READ (copied to .env)
     └── web/
-        ├── agendar.html                        EDIT
+        ├── agendar.html                        EDIT (bare shell only: #app and the script)
         └── src/
             ├── agendar/
-            │   ├── main.ts                     EDIT
-            │   └── (other .ts files you need)  CREATE (only inside this folder)
+            │   ├── main.ts                     EDIT (entry: finds #app, loads data, calls render)
+            │   ├── state.ts                    CREATE (typed state + functions that change it)
+            │   ├── view.ts                     CREATE (render(state))
+            │   └── components/                 CREATE (one file per UI piece: specialty-list.ts, doctor-list.ts, day-picker.ts, ...)
             ├── api.ts                          READ (API client; NOT edited)
             ├── shared/session.ts               READ (NOT edited)
-            ├── ui/layout.ts                    READ (renderHeader; NOT edited)
+            ├── ui/dom.ts, ui/format.ts         READ (el() and formatters; task 3 creates them; NOT edited)
+            ├── ui/layout.ts                    READ (header; NOT edited)
             └── style.css                       READ (task 3 theme; NOT edited)
 ```
+
+Shared helpers: use `ui/dom.ts` (`el()`) and `ui/format.ts` once task 3's early PR is merged (first hour). Until then, keep temporary local copies inside `src/agendar/` (for example `src/agendar/dom.ts` and `src/agendar/format.ts`, copied from the guide), and delete them and switch the imports to `../ui/` as soon as that PR is merged. Add the `renderHeader(root)` call at the same time (front-quality.md, section 4.6); before that, leave it out.
 
 Design canvases (Claude Design). Anyone with the link can open them.
 
@@ -118,7 +128,7 @@ These rules are mandatory. See them in the "Paciente" canvas, page "Sistema de d
 - Doctors and time slots as tiles; people and specialties as rows.
 - Responsive down to 320 px. A label on every field, visible focus, error text linked with `aria-describedby`.
 
-When task 3 merges `style.css`, use its theme classes and colors. Until then use Tailwind utilities with bracket values, for example `text-[#102A26]`, `bg-[#E9F4F1]`, `border-[#7A918B]`. When the theme arrives, replace the hex values with the theme classes.
+Use the theme classes of task 3 from the start, never hex values in TypeScript: `text-ink` (`#102A26`), `text-ink-soft` (`#4B5F5B`), `bg-mint` and `text-mint` (`#156B63`), `bg-mint-bg` (`#E9F4F1`), `border-line` (`#7A918B`), `border-line-soft` (`#C9D6D2`), `text-error`, `text-amber`. Until task 3's PR 1 is merged the page shows default colors; the colors appear on their own when it is merged.
 
 ### 5.3 Step 1: "Persona, médico y horario"
 
@@ -128,7 +138,7 @@ Layout (the same in steps 1 and 2): on the left, the questions followed by the f
 
 **Question 1: "¿Para quién es la consulta?"**
 
-- List of rows (radio-style buttons, single choice) with the patients from `api.demoPatients()`.
+- List of rows (native radio inputs in a `fieldset` with a `legend`, styled as rows as in front-quality.md section 4.4) with the patients from `api.demoPatients()`.
 - Each row: name and, below, the age computed from `birthDate` (`34 años`). There is no login: whoever runs the demo picks the test person.
 - Initial value: `getDemoPatientId()`. If it exists, that row is selected. When another is chosen, call `setDemoPatientId(id)` and request the specialties again.
 - Error if nothing is chosen: `Elija para quién es la consulta.`
@@ -156,7 +166,7 @@ Layout (the same in steps 1 and 2): on the left, the questions followed by the f
 - Help: `Elija el día de su consulta.` and `Puede agendar con al menos 48 horas y hasta 3 meses de anticipación.` Under "Leer más": `Los días apagados no tienen horarios: faltan menos de 48 horas, el médico no atiende ese día o ya no hay lugar.`
 - Month selector: a list (`<select>`) with the label `Mes` whose options are only the months that contain bookable days, written like `Diciembre de 2026`. Below it, the title `Días de <month> de <year>` and a grid with one visible month at a time and the headers `Lun Mar Mié Jue Vie Sáb Dom` (the week starts on Monday).
 - A day is enabled only if: (a) its date is today + 2 days or later (if today is Monday, the first possible day is Wednesday), (b) its date is today + 3 months or earlier, (c) its weekday name is in the doctor's `days`. The others look dimmed and cannot be chosen.
-- Choosing a day shows `Día elegido: <full date>.` and requests `api.slots(doctorId, 'YYYY-MM-DD')`.
+- Choosing a day shows `Día elegido: <full date>.` (`formatDate('YYYY-MM-DDT12:00:00-06:00')`, front-quality.md section 4.2) and requests `api.slots(doctorId, 'YYYY-MM-DD')`.
 - Before a doctor is chosen: `Elija primero un médico en la pregunta 3. Aquí aparecerán sus días con horarios libres.`
 - Error if nothing is chosen: `Elija un día para continuar.`
 - The minimal version does not compute the free slots of each day (the canvas counts them under each day). That is optional; do it only after everything else is finished.
@@ -166,7 +176,7 @@ Layout (the same in steps 1 and 2): on the left, the questions followed by the f
 
 - Help: `Cada consulta dura 2 horas.`
 - Tiles with the range of each block from `api.slots(...)`, for example `9:00 a. m. a 11:00 a. m.`. The selected tile has the `#E9F4F1` background and the text `Su elección`.
-- Important tip: `startAt` arrives as `2026-12-10T09:00:00-06:00`. To show the time, read it from the text (take `09:00`) instead of using `new Date(...)`. That way a browser in another time zone does not change the hour.
+- Important tip: `startAt` arrives as `2026-12-10T09:00:00-06:00`. Show it with `formatTime(startAt)` from `ui/format.ts`, which always uses hospital time; never `new Date(startAt).getHours()`, which changes the hour on a laptop in another time zone.
 - Before a day is chosen: `Elija primero un día en la pregunta 4. Aquí aparecerán sus horarios libres.`
 - Empty state (empty list): `Ese día ya no tiene horarios libres. Elija otro día.`
 - Error if nothing is chosen: `Elija un horario para continuar.`
@@ -240,7 +250,7 @@ Two server messages repeat the title word for word (`TOO_SOON_48H` and `TOO_FAR_
 
 | Where | State | What is shown |
 | --- | --- | --- |
-| Questions 1, 2, 3, and 5 (the ones that call the API) | Loading | Text `Cargando...` with `aria-live="polite"` inside the question |
+| Questions 1, 2, 3, and 5 (the ones that call the API) | Loading | Text `Cargando...` inside the question, and the same text in the page's single `aria-live` element (front-quality.md, rule 9) |
 | Question 1 | Network failure | `No se pudieron cargar las personas de prueba. Intente de nuevo.` and a `Reintentar` button |
 | Question 2 | Failure or empty list | `No se pudieron cargar las especialidades. Intente de nuevo.` with `Reintentar` |
 | Question 3 | Network failure | `No se pudieron cargar los médicos. Intente de nuevo.` with `Reintentar` |
@@ -368,6 +378,7 @@ Ready-to-paste prompt:
 ```text
 You are my assistant for building the "Agendar consulta" screen of a school project (Hospital Callejas).
 First read these files completely, in this order:
+0. teammates/tasks/front-quality.md (mandatory: follow all of its rules and its prompt, no exceptions)
 1. teammates/tasks/task-2-front-booking.md (or its Spanish version, espanol/teammates/tasks/task-2-front-booking.md)
 2. app/shared/contract.ts
 3. app/web/src/api.ts
@@ -378,16 +389,17 @@ First read these files completely, in this order:
 Stack: HTML + Tailwind CSS v4 + TypeScript. Forbidden: React, Vue, Angular, Bootstrap, jQuery, and any new npm dependency.
 
 You may only modify or create these files:
-- app/web/agendar.html
-- app/web/src/agendar/** (new files only inside that folder)
+- app/web/agendar.html (only as the bare shell from front-quality.md: head, <div id="app"></div> and one <script type="module">; never add markup, inline script, style= or on* attributes to the HTML)
+- app/web/src/agendar/** (new files only inside that folder: main.ts, state.ts, view.ts, components/)
 
 Modifying any other file is forbidden. If you think a change outside that list is needed, tell me and do not do it.
 
 Rules:
+- Build the whole UI in TypeScript with el() (never innerHTML), strict types (no any), and follow the 14 rules of front-quality.md. Before answering, check your code against them.
 - Use only the client app/web/src/api.ts and the helpers in app/web/src/shared/session.ts. Do not call fetch directly.
 - Text the person sees is in Spanish; code, names, and comments are in English.
 - Do not invent business rules, endpoints, error codes, or texts: use only what the task file and the contract say.
-- Show the hours of startAt by taking the time from the text, without using new Date to convert time zones.
+- Show times, dates and money only with formatTime, formatDate and formatMoney from ui/format.ts; never getHours() or toLocaleString() on a Date.
 - Follow the "Clínica blanca" design described in the task file (no cards, shadows, gradients, or emoji).
 - First line of every new .ts file: // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
 
@@ -407,7 +419,7 @@ Claude Code tools (only if you use Claude Code on a paid plan; they may not be a
 ## 9) Common mistakes
 
 - Testing on `localhost:3000` during development. The live-reload page is at `http://localhost:5173/agendar.html`; during `npm run dev`, port 3000 only answers the `/api/...` addresses, and it serves pages only with `npm start` (the built version, without your latest changes until you run `npm run build` again).
-- Showing the time with `new Date(startAt)`. On a computer in another time zone it changes the hour. Take the time text from `startAt`.
+- Showing the time with `new Date(startAt).getHours()`. On a computer in another time zone it changes the hour. Use `formatTime(startAt)` from `ui/format.ts`.
 - Disabling `Continuar a revisión` until everything is chosen. The design wants it always enabled, with a red error next to the missing question.
 - Not clearing later answers when an earlier one changes (for example changing the doctor and keeping the old slot). It causes `SLOT_TAKEN` and `OUTSIDE_DOCTOR_SCHEDULE` for no reason.
 - Sending a hand-built `startAt`. Use the exact value returned by `api.slots(...)`.
