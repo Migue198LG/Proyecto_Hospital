@@ -20,8 +20,10 @@ DB="${1:-}"
 if [ -z "$DB" ]; then
     echo "FALLA: falta el nombre de la base de prueba (primer argumento)"; exit 2
 fi
-case "$DB" in
-    Hospital|Hospital_tarea4|HospRevLleg|master|model|msdb|tempdb)
+# Comparacion sin distinguir mayusculas: en un servidor insensible a mayusculas hospital es Hospital. xd
+DB_MIN="$(printf '%s' "$DB" | tr '[:upper:]' '[:lower:]')"
+case "$DB_MIN" in
+    hospital|hospital_tarea4|hosprevlleg|master|model|msdb|tempdb)
         echo "FALLA: $DB no es una base de prueba permitida"; exit 2 ;;
 esac
 case "$DB" in
@@ -36,6 +38,12 @@ set -a; . "$ENV_FILE"; set +a
 sql() {
     docker exec -i hospital-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -d "$DB" "$@"
 }
+
+# Segunda guarda por la conexion real, antes de cualquier escritura: el nombre que el servidor resuelve no debe estar protegido. xd
+NOMBRE_REAL="$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT CASE WHEN DB_NAME() COLLATE Latin1_General_CI_AS IN (N'Hospital', N'Hospital_tarea4', N'HospRevLleg', N'master', N'model', N'msdb', N'tempdb') THEN 'PROTEGIDA' ELSE 'OK' END" 2>&1 | head -1 | tr -d '\r')"
+if [ "$NOMBRE_REAL" != "OK" ]; then
+    echo "FALLA: la conexion resuelve una base protegida o no se pudo verificar ($NOMBRE_REAL)."; exit 2
+fi
 
 TMP="$(mktemp -d)"
 
