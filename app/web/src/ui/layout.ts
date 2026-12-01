@@ -20,9 +20,17 @@ const STAFF_LINKS: NavLink[] = [
   { href: '/admin.html', label: 'Administración' },
 ];
 
-// Which version of the front this is: 'Provisional' for the second-assessment demo, 'Final' later xd
-const FRONT_STAGE: 'Provisional' | 'Final' = 'Provisional';
-const FRONT_STAGE_HINT = 'Versión de demostración para la segunda entrega; no es el front final.';
+// Stage of each screen: the booking wizard is the teammates' final deliverable (task 2); the rest is a provisional demo xd
+type FrontStage = 'Provisional' | 'Final';
+const FINAL_PAGES = new Set<string>(['/agendar.html']);
+const STAGE_HINTS: Record<FrontStage, string> = {
+  Provisional: 'Pantalla provisional para la demostración de la segunda entrega; no es la versión final.',
+  Final: 'Pantalla final, entregada por el equipo.',
+};
+
+function pageStage(path: string): FrontStage {
+  return FINAL_PAGES.has(path) ? 'Final' : 'Provisional';
+}
 
 // '/' and '/index.html' are both Inicio xd
 function currentPath(): string {
@@ -51,11 +59,14 @@ function navGroup(label: string, links: NavLink[], here: string): HTMLElement {
 export function renderHeader(root: HTMLElement): void {
   const here = currentPath();
   const title = el('a', { class: 'text-xl font-semibold text-ink', text: 'Hospital Callejas', attrs: { href: '/' } });
-  // Stage label next to the hospital name; change FRONT_STAGE to 'Final' when the final front ships xd
+  // Stage label next to the hospital name; add a page to FINAL_PAGES when its final version ships xd
+  const stageName = pageStage(here);
   const stage = el('span', {
-    class: 'rounded border border-line px-2 py-0.5 text-sm font-medium text-ink-soft',
-    text: FRONT_STAGE,
-    attrs: { title: FRONT_STAGE_HINT },
+    class: stageName === 'Final'
+      ? 'rounded border border-mint bg-mint-bg px-2 py-0.5 text-sm font-medium text-mint'
+      : 'rounded border border-line px-2 py-0.5 text-sm font-medium text-ink-soft',
+    text: stageName,
+    attrs: { title: STAGE_HINTS[stageName] },
   });
   const brand = el('div', { class: 'flex flex-wrap items-center gap-x-3 gap-y-1' }, [title, stage]);
   const header = el('header', { class: 'border-b-2 border-line' }, [
