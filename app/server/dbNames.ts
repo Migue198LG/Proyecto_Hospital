@@ -21,3 +21,4 @@ export const VIEW_RECEPTION_FOLLOW_UP = 'vw_seguimiento_recepcion'; // tipo_segu
 export const VIEW_DEMO_PATIENTS = 'vw_pacientes_demo'; // id, name, birthDate ('YYYY-MM-DD') xd
 export const VIEW_PATIENT_APPOINTMENTS = 'vw_citas_paciente'; // PatientAppointment columns plus id_paciente xd
 export const VIEW_PATIENT_APPOINTMENTS_PATIENT_COLUMN = 'id_paciente'; // filter column of the view above xd
+export const VIEW_ADMIN_REVIEW = 'vw_revision_administrador'; // tipo_revision, id_referencia, fecha datetime2, descripcion, ocurrencias, estado xd

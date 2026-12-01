@@ -1,6 +1,6 @@
 // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
 import type { Doctor } from '../../../../shared/contract.js';
-import { el } from '../dom.js';
+import { el } from '../../ui/dom.js';
 
 interface Props { items: Doctor[]; selectedId: number | undefined; error?: string; specialtyName: string; onSelect: (id: number) => void; }
 
@@ -19,7 +19,7 @@ export function renderDoctorList(props: Props): HTMLElement {
     input.addEventListener('change', () => props.onSelect(doctor.id));
     const details = el('span', { class: 'block text-sm text-ink-soft', text: `${doctor.shift} · ${doctor.days.join(', ')}` });
     const chosen = doctor.id === props.selectedId ? el('span', { class: 'text-sm font-semibold text-mint', text: 'Su elección' }) : el('span');
-    nodes.push(el('label', { class: 'flex cursor-pointer items-center justify-between gap-3 border-b border-line-soft px-3 py-4 has-checked:bg-mint-bg has-focus-visible:outline-3 has-focus-visible:outline-mint' }, [
+    nodes.push(el('label', { class: 'relative flex cursor-pointer items-center justify-between gap-3 border-b border-line-soft px-3 py-4 has-checked:bg-mint-bg has-focus-visible:outline-3 has-focus-visible:outline-mint' }, [
       input, el('span', {}, [el('span', { class: 'block font-medium', text: doctor.name }), details]), chosen,
     ]));
   }

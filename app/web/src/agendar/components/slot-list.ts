@@ -1,7 +1,7 @@
 // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
 import type { Slot } from '../../../../shared/contract.js';
-import { el } from '../dom.js';
-import { formatTime } from '../format.js';
+import { el } from '../../ui/dom.js';
+import { formatTime } from '../../ui/format.js';
 
 interface Props { items: Slot[]; selected: Slot | undefined; error?: string; onSelect: (slot: Slot) => void; }
 
@@ -15,7 +15,7 @@ export function renderSlotList(props: Props): HTMLElement {
     if (props.error) input.setAttribute('aria-describedby', 'question-5-error');
     input.addEventListener('change', () => props.onSelect(slot));
     const selected = input.checked ? el('span', { class: 'text-sm font-semibold text-mint', text: 'Su elección' }) : el('span');
-    nodes.push(el('label', { class: 'flex cursor-pointer items-center justify-between gap-3 border-b border-line-soft px-3 py-4 has-checked:bg-mint-bg has-focus-visible:outline-3 has-focus-visible:outline-mint' }, [
+    nodes.push(el('label', { class: 'relative flex cursor-pointer items-center justify-between gap-3 border-b border-line-soft px-3 py-4 has-checked:bg-mint-bg has-focus-visible:outline-3 has-focus-visible:outline-mint' }, [
       input, el('span', { class: 'font-medium', text: `${formatTime(slot.startAt)} a ${formatTime(slot.endAt)}` }), selected,
     ]));
   }

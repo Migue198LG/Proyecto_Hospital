@@ -1,8 +1,9 @@
 // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
 import type { ErrorCode } from '../../../../shared/contract.js';
-import { button, el } from '../dom.js';
-import { errorStatus, errorTitle } from '../errors.js';
-import { formatDate, formatTime } from '../format.js';
+import { el } from '../../ui/dom.js';
+import { button } from '../dom.js';
+import { errorTitle } from '../errors.js';
+import { formatDate, formatTime } from '../../ui/format.js';
 import { selectedDoctor, state } from '../state.js';
 
 interface Props { onAction: (action: string) => void; }
@@ -24,7 +25,7 @@ export function renderErrorPanel(props: Props): HTMLElement | undefined {
   const panel = el('div', { class: 'mt-5 border border-line bg-white p-4 text-sm text-error', attrs: { role: 'alert', tabindex: '-1' } }, [
     el('p', {}, [
       el('strong', { text: errorTitle(error.code) }),
-      el('span', { text: ` (${errorStatus(error.code)}) ${bodyFor(error.code, error.message)}` }),
+      el('span', { text: ` ${bodyFor(error.code, error.message)}` }),
     ]),
   ]);
   if (error.code === 'PENDING_WITH_SAME_DOCTOR') {

@@ -2,16 +2,16 @@
 import '../style.css';
 import { api } from '../api.js';
 import { getDemoPatientId, saveLastBooking, setDemoPatientId } from '../shared/session.js';
-import { el } from './dom.js';
+import { el } from '../ui/dom.js';
+import { renderPage } from '../ui/layout.js';
 import { getErrorCode, getErrorMessage } from './errors.js';
 import { clearAfterDay, clearAfterDoctor, clearAfterPatient, clearAfterSpecialty, selectedPatient, selectedSpecialty, state } from './state.js';
 import { render } from './view.js';
 
-const root = document.querySelector<HTMLElement>('#app');
-if (!root) throw new Error('agendar.html has no #app element');
+// Header and <main> come from the shared frame; view.ts redraws everything inside <main> xd
+const main = renderPage('Agendar consulta');
 const live = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite', 'aria-atomic': 'true' } });
-const main = el('main', { class: 'mx-auto max-w-6xl px-4 py-8 text-ink' });
-root.append(live, main);
+main.before(live);
 state.patientId = getDemoPatientId();
 
 function update(): void {

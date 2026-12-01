@@ -1,19 +1,19 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 import { Router } from 'express';
-import type { DoctorAgendaItem, ReceptionFollowUpItem } from '../../shared/contract.js';
+import type { AdminReviewItem, DoctorAgendaItem, ReceptionFollowUpItem } from '../../shared/contract.js';
 import { config } from '../config.js';
 import { getPool, sql } from '../db.js';
-import { VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
+import { VIEW_ADMIN_REVIEW, VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { requireHospitalNetwork, requireStaffRole } from '../network.js';
+import { toOffsetIso } from '../time.js';
 import { parseDateText, parseIdText } from './catalog.js';
 
 export const staffRouter = Router();
 
-// Network check first, then the role hook, before any handler reads data xd
+// Network check first for every staff route; each route then runs its own role hook before reading data xd
 staffRouter.use(requireHospitalNetwork);
-staffRouter.use(requireStaffRole('doctor', 'receptionist'));
 
 // time(0) columns arrive as Date (UTC fields) or as text; returns hh:mm:ss xd
 function hhmmss(v: unknown): string {
@@ -29,7 +29,7 @@ function room(code: unknown): string | null {
   return code ? `Consultorio ${code}` : null;
 }
 
-staffRouter.get('/doctor-agenda', async (req, res) => {
+staffRouter.get('/doctor-agenda', requireStaffRole('doctor', 'receptionist'), async (req, res) => {
   const doctorId = parseIdText(req.query.doctorId); // canonical positive int32 or VALIDATION_ERROR xd
   const date = parseDateText(req.query.date); // real calendar date or VALIDATION_ERROR xd
   if (config.useMocks) return res.json(mocks.listDoctorAgenda(doctorId, date));
@@ -51,7 +51,7 @@ staffRouter.get('/doctor-agenda', async (req, res) => {
   res.json(items);
 });
 
-staffRouter.get('/reception-follow-up', async (_req, res) => {
+staffRouter.get('/reception-follow-up', requireStaffRole('doctor', 'receptionist'), async (_req, res) => {
   if (config.useMocks) return res.json(mocks.listReceptionFollowUp());
   const result = await (await getPool())
     .request()
@@ -66,6 +66,23 @@ staffRouter.get('/reception-follow-up', async (_req, res) => {
     room: room(r.consultorio),
     startAt: `${isoDate(r.fecha_local)}T${hhmmss(r.hora_inicio_local)}-06:00`,
     minutesElapsed: Number(r.minutos_transcurridos),
+  }));
+  res.json(items);
+});
+
+// Items waiting for the administrator: sale cancellations, sale incidents, repeated custom services xd
+staffRouter.get('/admin-review', requireStaffRole('administrator'), async (_req, res) => {
+  if (config.useMocks) return res.json(mocks.listAdminReview());
+  const result = await (await getPool())
+    .request()
+    .query(`SELECT tipo_revision, id_referencia, fecha, descripcion, ocurrencias, estado FROM ${VIEW_ADMIN_REVIEW} ORDER BY fecha DESC`);
+  const items: AdminReviewItem[] = result.recordset.map((r) => ({
+    kind: r.tipo_revision,
+    referenceId: Number(r.id_referencia),
+    date: r.fecha instanceof Date ? toOffsetIso(r.fecha) : String(r.fecha),
+    description: r.descripcion,
+    occurrences: Number(r.ocurrencias),
+    status: r.estado,
   }));
   res.json(items);
 });

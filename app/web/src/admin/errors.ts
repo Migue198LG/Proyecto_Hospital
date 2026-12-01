@@ -1,0 +1,30 @@
+// Owner: team admin-caja (UI-A08). Other teams change this file only through a reviewed PR. xd
+// Panel title for each server error; Record<ErrorCode, string> makes the compiler require every code. xd
+import type { ErrorCode } from '../../../shared/contract.js';
+import { ApiClientError } from '../api.js';
+
+const ERROR_TITLES: Record<ErrorCode, string> = {
+  SLOT_TAKEN: 'No se pudo cargar la revisión.',
+  OUTSIDE_DOCTOR_SCHEDULE: 'No se pudo cargar la revisión.',
+  TOO_SOON_48H: 'No se pudo cargar la revisión.',
+  TOO_FAR_3_MONTHS: 'No se pudo cargar la revisión.',
+  PENDING_WITH_SAME_DOCTOR: 'No se pudo cargar la revisión.',
+  AGE_SPECIALTY_MISMATCH: 'No se pudo cargar la revisión.',
+  PATIENT_INACTIVE: 'No se pudo cargar la revisión.',
+  DOCTOR_OR_SPECIALTY_INACTIVE: 'No se pudo cargar la revisión.',
+  VALIDATION_ERROR: 'No se pudo cargar la revisión.',
+  NOT_FOUND: 'No se encontró la revisión.',
+  OUTSIDE_HOSPITAL_NETWORK: 'Acceso solo desde la red del hospital.',
+  DB_UNAVAILABLE: 'La base de datos no está disponible.',
+  AGENDA_BUSY: 'No se pudo cargar la revisión.',
+  INTERNAL_ERROR: 'No se pudo cargar la revisión.',
+};
+
+// api.ts turns network failures into INTERNAL_ERROR; anything else unexpected is shown the same way. xd
+export function errorCode(error: unknown): ErrorCode {
+  return error instanceof ApiClientError ? error.code : 'INTERNAL_ERROR';
+}
+
+export function errorTitle(code: ErrorCode): string {
+  return ERROR_TITLES[code];
+}

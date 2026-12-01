@@ -1,6 +1,6 @@
 // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
-import { el } from '../dom.js';
-import { formatDate, formatMoney, formatTime } from '../format.js';
+import { el } from '../../ui/dom.js';
+import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
 import { selectedDoctor, selectedPatient, selectedSpecialty, state } from '../state.js';
 
 interface Props { unavailable?: boolean; }

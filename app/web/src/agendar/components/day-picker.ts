@@ -1,7 +1,8 @@
 // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
 import type { Doctor } from '../../../../shared/contract.js';
-import { el } from '../dom.js';
-import { addDays, addMonths, dateParts, formatDate, formatMonth, hospitalToday, weekdayName } from '../format.js';
+import { el } from '../../ui/dom.js';
+import { formatDate } from '../../ui/format.js';
+import { addDays, addMonths, dateParts, formatMonth, hospitalToday, weekdayName } from '../format.js';
 
 interface Props { doctor: Doctor; selectedDay: string | undefined; month: string | undefined; error?: string; onSelect: (day: string) => void; onMonthChange: (month: string) => void; }
 

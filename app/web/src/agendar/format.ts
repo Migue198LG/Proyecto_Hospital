@@ -1,38 +1,11 @@
 // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
+// Calendar helpers of the wizard; time, date and money text come from the shared ui/format.ts. xd
 const TIME_ZONE = 'America/Mexico_City';
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
-interface Parts { year: number; month: number; day: number; hour: number; minute: number; }
-
-function parts(iso: string): Parts {
-  const values = new Intl.DateTimeFormat('en-US', {
-    timeZone: TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric',
-    hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
-  }).formatToParts(new Date(iso));
-  const value = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number(values.find((part) => part.type === type)?.value);
-  return { year: value('year'), month: value('month'), day: value('day'), hour: value('hour'), minute: value('minute') };
-}
-
-export function formatTime(iso: string): string {
-  const { hour, minute } = parts(iso);
-  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'a. m.' : 'p. m.'}`;
-}
-
-export function formatDate(iso: string): string {
-  const { year, month, day } = parts(iso);
-  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  return `${WEEKDAYS[weekday]} ${day} de ${MONTHS[month - 1]} de ${year}`;
-}
-
-
 export function formatMonth(year: number, month: number): string {
   return `${MONTHS[month - 1][0].toUpperCase()}${MONTHS[month - 1].slice(1)} de ${year}`;
-}
-
-export function formatMoney(amount: number): string {
-  return `${new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(amount)} MXN`;
 }
 
 export function ageOn(birthDate: string, today = hospitalToday()): number {

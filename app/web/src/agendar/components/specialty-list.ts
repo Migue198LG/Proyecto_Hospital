@@ -1,7 +1,7 @@
 // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
 import type { Specialty } from '../../../../shared/contract.js';
-import { el } from '../dom.js';
-import { formatMoney } from '../format.js';
+import { el } from '../../ui/dom.js';
+import { formatMoney } from '../../ui/format.js';
 
 interface Props { items: Specialty[]; selectedId: number | undefined; error?: string; minorNotice?: string; onSelect: (id: number) => void; }
 
@@ -20,7 +20,7 @@ export function renderSpecialtyList(props: Props): HTMLElement {
     input.checked = item.id === props.selectedId;
     if (props.error) input.setAttribute('aria-describedby', 'question-2-error');
     input.addEventListener('change', () => props.onSelect(item.id));
-    nodes.push(el('label', { class: 'flex cursor-pointer items-center justify-between gap-3 border-b border-line-soft px-3 py-4 has-checked:bg-mint-bg has-focus-visible:outline-3 has-focus-visible:outline-mint' }, [
+    nodes.push(el('label', { class: 'relative flex cursor-pointer items-center justify-between gap-3 border-b border-line-soft px-3 py-4 has-checked:bg-mint-bg has-focus-visible:outline-3 has-focus-visible:outline-mint' }, [
       input, el('span', { class: 'font-medium', text: item.name }), el('span', { class: 'text-sm text-ink-soft', text: formatMoney(item.price) }),
     ]));
   }

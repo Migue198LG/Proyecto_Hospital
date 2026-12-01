@@ -1,6 +1,7 @@
 // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
-import { button, el } from '../dom.js';
-import { formatMoney } from '../format.js';
+import { el } from '../../ui/dom.js';
+import { button } from '../dom.js';
+import { formatMoney } from '../../ui/format.js';
 import { selectedSpecialty, state } from '../state.js';
 
 interface Props { onContinue: () => void; onBack: () => void; onConfirm: () => void; onErrorAction: (action: string) => void; }
@@ -26,7 +27,7 @@ export function renderFooter(props: Props): HTMLElement {
       : code === 'PATIENT_INACTIVE' ? 'Volver al inicio'
       : code === 'PENDING_WITH_SAME_DOCTOR' ? 'Ver mis citas'
       : code === 'VALIDATION_ERROR' ? 'Volver al paso 1' : 'Intentar de nuevo';
-    const action = code === 'INTERNAL_ERROR' ? 'retry' : code === 'PATIENT_INACTIVE' ? 'home'
+    const action = code === 'INTERNAL_ERROR' || code === 'AGENDA_BUSY' || code === 'DB_UNAVAILABLE' ? 'retry' : code === 'PATIENT_INACTIVE' ? 'home'
       : code === 'PENDING_WITH_SAME_DOCTOR' ? 'appointments' : code;
     controls.push(button(label, () => props.onErrorAction(action), 'bg-mint text-white'));
   } else {

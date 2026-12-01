@@ -1,6 +1,7 @@
 // Owner: team front-agendar (UI-P03). Other teams change this file only through a reviewed PR.
 import type { Slot } from '../../../shared/contract.js';
-import { button, el } from './dom.js';
+import { el } from '../ui/dom.js';
+import { button } from './dom.js';
 import { renderFooter } from './components/booking-footer.js';
 import { renderErrorPanel } from './components/error-panel.js';
 import { renderPatientList } from './components/patient-list.js';
