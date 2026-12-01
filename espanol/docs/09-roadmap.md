@@ -20,19 +20,19 @@ Estado: borrador v0.7, 2026-11-29 (D-84: se agregó una nota sobre D-84 y se act
 | Diagrama entidad-relación | 30% | `07-data-model.md`: diccionario, tablas de relaciones de cinco paneles de pata de gallo generadas por `scripts/er_relationships.py` y la correspondencia de atributos compuestos/multivaluados; imágenes encargadas a Claude Design a partir del brief en español `briefs/er-logical-model.md` (índice `er-logical-model-es` más cinco paneles) y, como segunda vista conceptual, a partir de `briefs/er-conceptual-chen.md` (notación de Chen, siete paneles) | Diccionario de datos | `er_relationships.py --check` confirma 166 relaciones listadas una sola vez en los cinco paneles (48 + 43 + 18 + 31 + 26, 2026-10-22); G-1 también da cero o más a las llaves foráneas únicas filtradas como `cancellation_request.appointment_id` (2026-10-21); el brief de Chen cubre cada llave foránea (155 relaciones después de sus transformaciones) | Texto al día (modelo de datos v0.6, brief lógico v0.7, brief de Chen v0.4, 2026-10-22); ambos artefactos en español de Claude Design se actualizaron en el mismo lugar el 2026-10-22 a partir de los briefs en español actualizados y pasaron comprobaciones por script contra ellos: ER lógico versión 1792694229-32ac (índice y cinco paneles) y ER de Chen versión 1792719594-3ce1 (índice, simbología y 30 tableros de panel); inspección visual no realizada (extensión del navegador no conectada); revisión visual y semántica del equipo pendiente; no aceptados; sin exportación; fuentes XML editables en `../espanol/diagramas/` |
 | Diccionario de datos en Excel | 15% | Sección de diccionario de `07-data-model.md` (58 tablas, 605 columnas, 166 llaves foráneas) generada en `exports/<lang>/data-dictionary.xlsx` por `scripts/data_dictionary_xlsx.py` | IQ-05 | `--check` pasa en ambos idiomas (coinciden 58 tablas y 605 columnas, 2026-10-31, tras integrar la eliminación de la columna de emisión del identificador con las dos columnas `line_number`); abrir el libro en una aplicación de hoja de cálculo sigue pendiente | Borrador v0.3, regenerado (2026-10-31) |
 
-### Segunda evaluación (S3, fecha abierta: IQ-07)
+### Segunda evaluación (S3, entrega el 2026-12-01 según el dueño del proyecto; alcance aún en IQ-07)
 
 | Entregable | Peso | Artefacto planeado | Depende de | Estatus |
 | --- | --- | --- | --- | --- |
 | Diagrama de casos de uso | 10% | Documento nuevo por rol, después de las specs de funcionalidad | Specs; M2 | Planeado |
 | Diagramas de secuencia | 10% | Uno por flujo especificado | Specs; M2 | Planeado |
 | Modelo relacional normalizado | 10% | Notas de normalización de `07-data-model.md` y el esquema SQL | M1b; M3 | Planeado |
-| Script de estructura de la base de datos (`.sql`) | 10% | Script de construcción generado a partir de migraciones ordenadas | Stack y servidor de base de datos (P-10); M3 | Planeado |
-| Demostración de conexión a la base de datos | 10% | Aplicación conectada a SQL Server | Stack y servidor de base de datos; M3/M4 | Planeado |
+| Script de estructura de la base de datos (`.sql`) | 10% | Script de construcción generado a partir de migraciones ordenadas | Stack y servidor de base de datos (D-85); M3 | Planeado |
+| Demostración de conexión a la base de datos | 10% | Aplicación conectada a SQL Server | Stack y servidor de base de datos (D-85); M3/M4 | Planeado |
 | Al menos diez registros por tabla donde aplique | 5% | Datos de prueba ficticios y deterministas; exenciones listadas (IQ-06) | Esquema; M3 | Planeado |
 | Cuatro vistas | 7.5% | Nombradas en `07-data-model.md` (propuesto); SQL en M3 | Esquema | Planeado |
 | Cuatro funciones | 7.5% | Nombradas en `07-data-model.md` (propuesto); SQL en M3 | Esquema | Planeado |
-| Inserción de una cita desde la aplicación con validaciones | 30% | [SPEC-001](../specs/001-schedule-appointment.md) implementada en M4 | Stack; P-01/P-03/P-05 | Planeado |
+| Inserción de una cita desde la aplicación con validaciones | 30% | [SPEC-001](../specs/001-schedule-appointment.md) implementada en M4 | Stack (D-85); P-01/P-03/P-05 | Planeado |
 
 ### Registro de evidencia
 

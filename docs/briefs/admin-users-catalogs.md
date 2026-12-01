@@ -1,0 +1,95 @@
+# Brief: administrator users and catalogs (mid-fidelity screens)
+
+Status: draft v0.1, 2026-11-18. Producer: Claude Design (Design artifact type; the repository never renders visuals). Result: see the Result section.
+
+## Purpose
+
+Part of the owner's series of Claude Design canvases, one per process a role performs, requested on 2026-11-01 (see the [patient consultation booking brief](patient-consultation-booking.md)): one screen per canvas page, light and dark mode, responsive. This canvas covers the administrator's account and catalog maintenance from the hospital network: UI-A02 (users and employees), UI-A03 (catalogs), UI-A04 (pharmacy), UI-A05 (services), and UI-A07 (service catalog, incidents, and custom-service review), as listed in the [view inventory](../04-view-design.md). It traces to RF-03, RF-04, RF-13, RF-14, RF-22, RF-23; RN-15, RN-18, RN-32, RN-37, RN-38, RN-41–RN-44, RN-60, RN-61; and D-24, D-26, D-27, D-32, D-33, D-35, D-38, D-39, D-41, D-44, D-47, D-49, D-54, D-56, with the account behavior of [SPEC-004](../../specs/004-authentication-and-staff-identifiers.md). Readers: the team, to review the administrator's screens and their permission limits before any implementation. Not a deliverable of the first academic submission.
+
+## Content
+
+One canvas page per screen. Every page uses the staff shell: hospital name "por definir (P-09)", role "Administración", the signed-in administrator Beatriz Olvera Sandoval with ADM-00001, "Cerrar sesión" marked "por definir (P-10)", and the proposed side menu (Inicio, Sección de revisión, Expedientes del hospital, Usuarios, Catálogos, Farmacia, Servicios, Incidencias de servicios, Bitácoras) labeled "Menú propuesto". Every page has the example state "fuera de la red del hospital", which replaces the menu and content with "Disponible solo desde la red del hospital" and the session-moved-off-site text, without patient data or network details (D-41).
+
+1. **UI-A02 · Usuarios y empleados.** Staff accounts with name, institutional identifier (read-only, never editable), role, and active or inactive state (D-27; RN-43). Only the receptionist rows (Carmen Aguilar Ponce REC-00001, Jorge Medina Rivas REC-00002, Rosa Elvira Castañeda Núñez REC-00003, inactive) carry "Desactivar" or "Reactivar"; each opens a confirmation that requires a reason and states that the identifier stays reserved, and a reactivated account keeps the same identifier (D-35; D-47; SPEC-004/CA-29). Doctor and cashier rows show "Alta, baja y reactivación: recepción"; the administrator row shows no account action and "por definir (P-02)". No role field and no role change anywhere (P-02). "Crear cuenta de recepción" opens a form with the employee data of the dictionary (names, CURP, employee number, hire date, contact e-mail and telephone), the role shown as fixed text "Recepción", the identifier "se genera al guardar", and a required reason; the success view shows the issued REC-00004, read-only. "Historial de la cuenta" lists the account events with actor, time, and reason, read-only (RN-44). Example states: normal, creating an account, missing required data, account created, deactivation confirmation, reactivation confirmation, request rejected by the server, no search results, and off network.
+2. **UI-A03 · Catálogos.** The three hospital shifts as a fixed, non-editable reference with consultation and service rules and the cash-desk night rule (D-32; D-44). Specialties with institutional code, consultation cost, and state; Dermatología shows "Sin médicos activos". Consultation rooms with the doctors whose schedules use them. Working schedules as weekly blocks per doctor, with a doctor selector. A warning notice marks the screen as proposed and the maintenance owner "por definir (P-02)"; actions read "Cambiar costo (propuesta)" and "Editar bloque (propuesta)"; breaks and schedule-shift alignment read "por definir (P-03)". Example states: normal, cost change dialog (costs already frozen on appointments do not change), invalid cost, schedule change rejected because it would leave out a future appointment (labeled "regla propuesta", from the proposed rule of RF-04), and off network.
+3. **UI-A04 · Farmacia.** Medications with sellable unit, LGS article 226 fraction, prescription mark (fractions I–IV), antibiotic flag with the additional simulated verification, price, and stock in the sellable unit (D-24; D-49; RN-60). Stock movements per medication: sales recorded by the system, proposed entries by the administrator, never edited, no expiration dates or batches (RN-61); the stock effect of an approved void reads "por definir (P-07)" and initial stock "por definir (P-08)". The screen is labeled proposed (P-02); "Registrar entrada (propuesta)" and "Agregar medicamento (propuesta)" are the proposed actions; in the new-medication form the prescription mark follows the fraction and the antibiotic flag applies only to fraction IV. A notice states the academic classification, says it is not a claim of legal compliance, and marks whether fractions I–III are sold as "por definir (P-08)". Example states: normal, stock entry dialog, invalid quantity, new medication, no search results (a medicine not stocked, which may still appear on a prescription as free text, D-56), and off network.
+4. **UI-A05 · Servicios.** The service catalog grouped by scope (general services, then each specialty), each service with its price, online availability, scheduling and payment-before flags, state, and an "Editar" link to page 5; `Servicio personalizado` shows $100.00 MXN as its configured price, never offered online and never labeled simulated (D-39; RN-37). Example states: normal, no search results, and off network.
+5. **UI-A07 · Catálogo de servicios: editar servicio.** The maintenance form of RN-38: name, description, price, scope (general or specialty) with specialty mappings, online availability, scheduling required, payment before fulfillment, and active. Doctors only read the catalog. Example states: editing Ecocardiograma; a new service prefilled from the repeated description "Retiro de puntos de sutura"; missing data; `Servicio personalizado` with its fixed price, its "Cambiar precio" control marked "por definir (P-02)", online selection disabled, and its exclusions (RN-37); change rejected by the server; and off network.
+6. **UI-A07 · Incidencias de servicios.** Performed services left unpaid, with service, person, amount, performer, times, who recorded it, reason, and review state; a performed service is never removed or expired (RN-32). Repeated `Servicio personalizado` descriptions for promotion to the catalog ("Retiro de puntos de sutura", three uses this week). The decision is recorded in the review section (UI-A08, D-47); this page links to it and to page 5. No clinical content. Example states: with pending items, none pending, and off network.
+
+Fictional data, used consistently: the shared dataset of the "Clínica blanca" canvases ("today" is Thursday 5 November 2026; staff accounts, doctors, specialties and costs, rooms, service catalog, medication catalog, sales VTA-2026-010245, VTA-2026-010238, VTA-2026-010198, and REV-2026-000005). Added for this canvas, all fictional: the new receptionist Natalia Ibarra Cordero with REC-00004; account history dates and reasons; the walk-in customer Samuel Ortega Ríos with the unpaid service SRV-2026-000752; the settled unpaid service SRV-2026-000741 of Guadalupe Torres Lemus paid by VTA-2026-010120; a Losartán stock entry on 2 November; the Ecocardiograma description; and the per-service flags. Folio formats are mockup formats only. Amounts with two decimals; times in the 12-hour format with "a. m." and "p. m.".
+
+Deliberately left out: the loading state and the expired-session and access-denied-by-role states on pages 2 to 6 (page 1 shows the last two; see question 15), the review section (UI-A08), audit logs (UI-A06), hospital records (UI-A09), the home summary, reception's staff screens (UI-R04), technician management (reception's, D-33), passwords, and any clinical field.
+
+## Style and notation
+
+"Clínica blanca" v0.1, as recorded in the [patient consultation booking brief](patient-consultation-booking.md): mid-fidelity screens in Spanish; white as the main color; Rubik 400/500/600 with a 17 px base; accent #156B63 (dark mode #6BCABB) only on actions, selection, and the current location; sections separated by space and a 2 px line, never framed card boxes (only option rows, notices, and the dialog carry borders); statuses always with text and a distinct shape, never color alone; no gradients, decorative shadows, emoji, stock photos, eyebrow labels, or middle-dot meta strings; light, dark, and system themes on every page; responsive down to phone width, with wide tables scrolling inside their own box and the side menu moving into "Menú"; real buttons, links, inputs, and labels; targets of at least 44 px; WCAG 2.1 AA contrast in both themes. Pending project items use the purple dashed-underline marker "por definir (P-XX)"; proposals carry the word "propuesta".
+
+## Format
+
+One Claude Design canvas (Design artifact type), private, named "Administración · Usuarios y catálogos", with one canvas page per screen, a light/dark/system theme switch and an example-state switch on every page, and a purple help note per page that explains the switches. An accepted export, if ever brought into the repository, goes to `design/admin-users-catalogs/`.
+
+## Constraints
+
+Confirmed: D-27 and RN-41–RN-44 (system-issued, immutable identifiers kept through deactivation; account events insert-only), D-32 (fixed shifts and grid), D-33 (technicians are records without account), D-35 and D-47 (the administrator creates, deactivates, and reactivates receptionist accounts only, with a reason and an audit event; no other account action; no role change), D-38 and D-49 (prescription classification and inventory without expiration dates; not a claim of legal compliance), D-39 and RN-37 (`Servicio personalizado` at MXN 100.00, never online, never labeled simulated), D-26 and RN-38 (the administrator maintains the service catalog), RN-32 (performed services are mandatory charges), D-41 (hospital-network-only access), D-54 and D-56 (no services inside consultations, no payment order, prescription lines without catalog link). Proposals: the specialty, room, schedule, cost, pharmacy, and inventory maintenance functions (P-02), the RF-04 rule that rejects schedule changes affecting future appointments, the menu placement, and stock entries. Open: P-02, P-03, P-07, P-08, P-09, P-10, P-24. Nothing presented as implemented.
+
+## Instructions for Claude Design
+
+Created from a Claude Code session: Claude reads `docs/04-view-design.md`, `specs/004-authentication-and-staff-identifiers.md`, `docs/03-business-rules.md`, and this brief directly, and builds the canvas from the shared "Clínica blanca" base. Prompt:
+
+```text
+Create a private Design canvas in Spanish named "Administración · Usuarios y catálogos" with one canvas page per screen: UI-A02 usuarios y empleados; UI-A03 catálogos; UI-A04 farmacia; UI-A05 servicios; UI-A07 editar servicio; UI-A07 incidencias de servicios. Use the staff shell and the "Clínica blanca" v0.1 look of the existing canvases exactly. Follow the brief's content, fictional data, and constraints; keep the UI identifiers; label proposals "propuesta" and write "por definir (P-XX)" for open questions instead of inventing values. Account actions only on receptionist accounts, each with a required reason; identifiers read-only. Every page has light/dark/system and example-state switches, an off-network state, and works at phone width with WCAG 2.1 AA contrast. Do not add, remove, rename, or reinterpret project elements.
+```
+
+## Acceptance checklist
+
+- [ ] Each screen is its own canvas page, and its artboard title carries its UI identifier.
+- [ ] Only receptionist accounts offer create, deactivate, and reactivate; each asks for a reason; the identifier is read-only everywhere and kept on reactivation; no role field or role change appears.
+- [ ] Doctor, cashier, and administrator accounts show no administrator action; the administrator row reads "por definir (P-02)".
+- [ ] The three shifts appear as a fixed reference with the 12:00 p. m. and 7:00 p. m. latest consultation starts and the night medication-only rule.
+- [ ] Catalog, pharmacy, and inventory edit actions read "propuesta"; breaks read "por definir (P-03)", fractions I–III "por definir (P-08)", and the void stock effect "por definir (P-07)".
+- [ ] No expiration date or batch appears; the classification notice makes no legal-compliance claim.
+- [ ] `Servicio personalizado` shows $100.00 MXN, is never online, is never labeled simulated, and its price control reads "por definir (P-02)".
+- [ ] Incidents show no clinical content and send the decision to the review section.
+- [ ] Every page has the off-network state without patient data or network details, and statuses carry text and shape.
+- [ ] Light and dark themes meet WCAG 2.1 AA; pages work at phone width with 44 px targets.
+
+## Result
+
+Pending as of 2026-11-18: canvas files prepared from a Claude Code session; not yet published (superseded by the entry below).
+
+Questions found while preparing the canvas (not decisions; to be taken to their owner documents):
+
+1. Amount format: the task asked for "MXN $1,234.00", while every existing canvas shows "$1,234.00 MXN"; the canvas follows the existing canvases.
+2. UI-A05 and UI-A07 both cover the service catalog and its prices; the canvas uses UI-A05 for the catalog list and UI-A07 for the edit form and the incidents page. To be confirmed in `../04-view-design.md`.
+3. UI-A07 says the administrator reviews service-payment incidents and repeated descriptions, while D-47 places their decisions in the review section (UI-A08); the canvas records decisions in UI-A08 and only lists and links them in UI-A07 (see question 12 for the loop with the sibling canvas).
+4. Whether creating a receptionist account requires a reason: the UI-A02 row asks for one on each change, while SPEC-004/CA-31 says "reason where required"; the canvas asks for one on the form and shows a confirmation dialog before the identifier is issued.
+5. How a new staff account receives its initial password is not defined anywhere; the canvas shows no password field.
+6. The staff shift shown beside receptionists and cashiers comes from the shared dataset; the data model records no shift for employees.
+7. Whether the administrator sees technician records in UI-A02 (read access to all data, D-35) or only reception does (UI-R04); the canvas shows only a note.
+8. RN-18 requires four doctors per specialty; the shared dataset has fewer, so the canvas shows no doctor counts.
+9. The per-service flags (online, scheduling, payment before fulfillment) are example values; the project defines none per service.
+10. The agreement on `Servicio personalizado` in `../04-view-design.md` still lists "consultation" and "order" among the places it appears, and the `service.scope` description in `../07-data-model.md` still says "offered in every consultation"; after D-54 and D-56 the canvas describes general scope as offered in every specialty and to walk-in customers.
+11. A service-payment incident has no folio format of its own; the canvas identifies it by the service folio.
+
+2026-11-18: produced with Claude Design (Design artifact type) from a Claude Code session. Private canvas: https://claude.ai/artifact/8JNTLNGdFXUVWwYN9NUNVu
+
+Pages: Main (UI-A02 Usuarios y empleados, with creation confirmation, session-expired, and access-denied states), A03-Catalogos (UI-A03), A04-Farmacia (UI-A04), A05-Servicios (UI-A05), A07-Editar-Servicio (UI-A07, with the added "agregar servicio" state), A07-Incidencias (UI-A07).
+
+Status: review candidate; not accepted by the team.
+
+Independent review (applied the same day): the decision on an incident now points to the review section only, with one pending label ("Pendiente"); the "Cambiar precio" control looks disabled; the schedule-conflict alert no longer sends the administrator to cancel (the doctor requests and reception approves, D-36; RN-08); creating a receptionist account asks for confirmation; "Inactiva" uses the same status shape as the reception canvas; expired-session and access-denied states added to page 1; online services lock "Se paga antes de realizarse"; a blank "agregar servicio" state added; the doctor picker no longer is a search landmark; row actions carry the person or medication for screen readers; employee shift sub-lines removed and the new REC-00004 account appears in the list after creation; the invented support channel and the invented "closing the visit" recorder were removed.
+
+2026-11-18, consistency pass: the staff list gains the inactive cashier account CAJ-00003 (Gerardo Paz Montiel, as in UI-R04) and corrects two history times (Ferrer's deactivation 9:15 a. m.; REC-00003 issued after REC-00002); the service catalog marks all services except Inyección, Curación de heridas, Nebulización and the custom service as offered online, and those three as online with payment after performance allowed, as in UI-P10 and UI-K03.
+
+Not verified: reviewed from source; not viewed in a browser.
+
+Questions and proposals found (not decisions):
+
+12. Loop between canvases: the incident decision is placed in UI-A08 (D-47), and this canvas lists and links it. The sibling canvas for the review section (admin-review-records, A08) still says incidents are reviewed in "Incidencias de servicios", does not list SRV-2026-000752, and labels pending items "Pendiente"; it was not edited here and needs the same routing, the item, and its approve and reject actions.
+13. Who records an unpaid-after-performance service incident and with which event is not defined (RN-32 and RF-22 name only the state and the data kept); the canvas shows the incident as registered at the cashier at the end of the visit, as the cashier home (UI-K01) does (2026-11-18, consistency pass).
+14. Whether a service offered online must be paid before it is performed: the canvas locks "Se paga antes de realizarse" when "Se ofrece en línea" is checked, following D-44; to confirm.
+15. The loading state and, outside page 1, the expired-session and access-denied states of the "Common" row of "States to explore" are not drawn; page 1 shows the last two without saying which role is allowed.
+16. The canvas confirms the creation of a receptionist account with a dialog that repeats the reason typed in the form; whether the form's required reason alone counts as the confirmation is open.
+
+**2026-11-30 update:** the canvas of this brief was consolidated into the role canvas [Administración](https://claude.ai/artifact/EG3eq7m97wTZwZd4n4pmAL), edited after 2026-11-18 outside this brief. Under D-86 that canvas is the source of the second assessment. The Content, Constraints, and checklist above predate D-58–D-84 and were not updated; the differences are listed in [the artifact alignment plan](../../plans/2026-11-30-artifact-alignment.md).

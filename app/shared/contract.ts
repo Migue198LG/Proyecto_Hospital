@@ -1,0 +1,85 @@
+// Owner: server/DB team (project owner). Changes through a reviewed PR. xd
+// API contract shared by the server and the web client. Types only. xd
+
+export type ErrorCode =
+  | 'SLOT_TAKEN'
+  | 'OUTSIDE_DOCTOR_SCHEDULE'
+  | 'TOO_SOON_48H'
+  | 'TOO_FAR_3_MONTHS'
+  | 'PENDING_WITH_SAME_DOCTOR'
+  | 'AGE_SPECIALTY_MISMATCH'
+  | 'PATIENT_INACTIVE'
+  | 'DOCTOR_OR_SPECIALTY_INACTIVE'
+  | 'VALIDATION_ERROR'
+  | 'INTERNAL_ERROR';
+
+export interface ApiError {
+  code: ErrorCode;
+  message: string;
+}
+
+/** GET /api/health */
+export interface Health {
+  ok: boolean;
+  db: 'up' | 'down' | 'mock';
+}
+
+/** GET /api/specialties?patientId= */
+export interface Specialty {
+  id: number;
+  code: string;
+  name: string;
+  price: number;
+}
+
+/** GET /api/doctors?specialtyId= */
+export interface Doctor {
+  id: number;
+  name: string;
+  shift: string;
+  days: string[];
+}
+
+/** GET /api/doctors/:id/slots?date=YYYY-MM-DD (2-hour blocks, ISO 8601 with offset -06:00) */
+export interface Slot {
+  startAt: string;
+  endAt: string;
+}
+
+/** GET /api/demo/patients (demo only: there is no login yet) */
+export interface DemoPatient {
+  id: number;
+  name: string;
+  birthDate: string;
+}
+
+/** POST /api/appointments body */
+export interface BookAppointmentRequest {
+  patientId: number;
+  doctorId: number;
+  specialtyId: number;
+  startAt: string;
+}
+
+/** POST /api/appointments 201 response */
+export interface BookAppointmentResponse {
+  folio: string;
+  status: 'Programada, pendiente de pago';
+  paymentReference: string;
+  paymentDeadline: string;
+  price: number;
+}
+
+/** GET /api/patients/:id/appointments — appointments of the patient, newest first (backed by the view vw_citas_paciente) */
+export interface PatientAppointment {
+  folio: string;
+  specialty: string;
+  doctor: string;
+  startAt: string;
+  endAt: string;
+  room: string | null;
+  status: string;
+  paymentReference: string | null;
+  paymentDeadline: string | null;
+  price: number;
+}

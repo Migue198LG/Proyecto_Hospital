@@ -1,0 +1,39 @@
+// Owner: server/DB team (project owner). Changes through a reviewed PR. xd
+import type { ApiError, ErrorCode } from '../shared/contract.js';
+
+interface ErrorInfo {
+  sqlNumber?: number; // THROW number raised by our stored procedures xd
+  status: number;
+  message: string;
+}
+
+export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
+  SLOT_TAKEN: { sqlNumber: 51001, status: 409, message: 'El horario ya fue ocupado. Elige otro horario.' },
+  OUTSIDE_DOCTOR_SCHEDULE: { sqlNumber: 51002, status: 422, message: 'El horario está fuera de la agenda del médico.' },
+  TOO_SOON_48H: { sqlNumber: 51003, status: 422, message: 'La cita debe agendarse con al menos 48 horas de anticipación.' },
+  TOO_FAR_3_MONTHS: { sqlNumber: 51004, status: 422, message: 'La cita no puede agendarse con más de 3 meses de anticipación.' },
+  PENDING_WITH_SAME_DOCTOR: { sqlNumber: 51005, status: 409, message: 'Ya existe una cita pendiente con este médico.' },
+  AGE_SPECIALTY_MISMATCH: { sqlNumber: 51006, status: 422, message: 'La especialidad no corresponde a la edad del paciente.' },
+  PATIENT_INACTIVE: { sqlNumber: 51007, status: 403, message: 'El paciente no está activo.' },
+  DOCTOR_OR_SPECIALTY_INACTIVE: { sqlNumber: 51008, status: 422, message: 'El médico o la especialidad no está disponible.' },
+  VALIDATION_ERROR: { sqlNumber: 51009, status: 400, message: 'Los datos enviados no son válidos.' },
+  INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error interno. Intenta de nuevo más tarde.' },
+};
+
+export class AppError extends Error {
+  constructor(public code: ErrorCode, message?: string) {
+    super(message ?? ERROR_TABLE[code].message);
+  }
+}
+
+// Maps any thrown value to an API error without leaking SQL details xd
+export function toApiError(err: unknown): { status: number; body: ApiError } {
+  if (err instanceof AppError) {
+    return { status: ERROR_TABLE[err.code].status, body: { code: err.code, message: err.message } };
+  }
+  if ((err as { type?: string } | null)?.type === 'entity.parse.failed') return toApiError(new AppError('VALIDATION_ERROR')); // malformed JSON body xd
+  const num = (err as { number?: number } | null)?.number;
+  const hit = (Object.keys(ERROR_TABLE) as ErrorCode[]).find((c) => num !== undefined && ERROR_TABLE[c].sqlNumber === num);
+  const code: ErrorCode = hit ?? 'INTERNAL_ERROR';
+  return { status: ERROR_TABLE[code].status, body: { code, message: ERROR_TABLE[code].message } };
+}
