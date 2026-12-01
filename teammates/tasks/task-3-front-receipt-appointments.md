@@ -266,7 +266,7 @@ Part D: PR 2, My appointments (UI-P05)
     - Optional: split the list into "Próximas" (start later than now) and "Anteriores", keeping the API order inside each group. The canvas filters (person, status, dates) are also optional.
     - NOT built: "Ver detalle", "Pagar en línea", "Cancelar cita", "Ver receta", "Descargar PDF", "Ver caso", "Seguimiento del reembolso", the "Seguimiento de reembolsos" link and the "Su sesión venció" state (there is no login).
 19. In `app/web/src/mis-citas/main.ts`: call `renderHeader()` and read `getDemoPatientId()`. If it returns `undefined`, show "No ha elegido un paciente de prueba." with a link "Ir a Inicio" to `/`. If there is an id, show the loading state, call `api.patientAppointments(id)` (that is `GET /api/patients/:id/appointments`), then show the list, or the empty state when the list is empty; if the call fails, show the error state.
-20. Status text: show `status` exactly as the API sends it and do not invent other states. A new appointment comes back as "Programada, pendiente de pago"; with fake data you will also see "Programada, pagada", "Completada" and "Cancelada". The canvas writes "Agendada pendiente de pago": that wording is decided in the database, not in the front end.
+20. Status text: show `status` exactly as the API sends it and do not invent other states. A new appointment comes back as "Agendada pendiente de pago"; with fake data you will also see "Programada, pagada", "Completada" and "Cancelada". The canvas writes "Agendada pendiente de pago": that wording is decided in the database, not in the front end.
 21. The API already returns the appointments ordered by date, latest first: do not reorder them in the front end.
 22. Test with the three test patients (section 6), open PR 2 and ask for a review.
 
@@ -305,7 +305,7 @@ If task 2 is not merged yet, you can simulate a recent booking: open http://loca
 ```javascript
 sessionStorage.setItem('lastBooking', JSON.stringify({
   folio: 'CIT-2026-000123',
-  status: 'Programada, pendiente de pago',
+  status: 'Agendada pendiente de pago',
   paymentReference: '04826120330177459921',
   // 8 hours from now, written with offset -06:00 like the API
   paymentDeadline: new Date(Date.now() + 2 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, '-06:00'),

@@ -266,7 +266,7 @@ Parte D: PR 2, Mis citas (UI-P05)
     - Opcional: dividir la lista en "Próximas" (empiezan después de ahora) y "Anteriores", conservando el orden del API dentro de cada grupo. Los filtros del lienzo (persona, estado, fechas) también son opcionales.
     - NO se construyen: "Ver detalle", "Pagar en línea", "Cancelar cita", "Ver receta", "Descargar PDF", "Ver caso", "Seguimiento del reembolso", el enlace "Seguimiento de reembolsos" ni el estado "Su sesión venció" (no hay inicio de sesión).
 19. En `app/web/src/mis-citas/main.ts`: llama a `renderHeader()` y lee `getDemoPatientId()`. Si devuelve `undefined`, muestra "No ha elegido un paciente de prueba." con un enlace "Ir a Inicio" a `/`. Si hay un id, muestra el estado de carga, llama a `api.patientAppointments(id)` (es `GET /api/patients/:id/appointments`) y luego muestra la lista, o el estado vacío si la lista viene vacía; si la llamada falla, muestra el estado de error.
-20. Texto del estado: muestra `status` exactamente como lo manda el API y no inventes otros estados. Una cita nueva regresa como "Programada, pendiente de pago"; con datos falsos también verás "Programada, pagada", "Completada" y "Cancelada". El lienzo escribe "Agendada pendiente de pago": esa redacción se decide en la base de datos, no en el front.
+20. Texto del estado: muestra `status` exactamente como lo manda el API y no inventes otros estados. Una cita nueva regresa como "Agendada pendiente de pago"; con datos falsos también verás "Programada, pagada", "Completada" y "Cancelada". El lienzo escribe "Agendada pendiente de pago": esa redacción se decide en la base de datos, no en el front.
 21. El API ya devuelve las citas ordenadas por fecha, la más reciente primero: no las reordenes en el front.
 22. Prueba con los tres pacientes de prueba (sección 6), abre el PR 2 y pide revisión.
 
@@ -305,7 +305,7 @@ Si la tarea 2 todavía no está mezclada, puedes simular una cita reciente: abre
 ```javascript
 sessionStorage.setItem('lastBooking', JSON.stringify({
   folio: 'CIT-2026-000123',
-  status: 'Programada, pendiente de pago',
+  status: 'Agendada pendiente de pago',
   paymentReference: '04826120330177459921',
   // 8 hours from now, written with offset -06:00 like the API
   paymentDeadline: new Date(Date.now() + 2 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, '-06:00'),
