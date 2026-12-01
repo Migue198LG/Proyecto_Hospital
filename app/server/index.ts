@@ -7,8 +7,10 @@ import { closePool, getPool } from './db.js';
 import { AppError, toApiError } from './errors.js';
 import { requireHospitalNetwork } from './network.js';
 import { appointmentsRouter } from './routes/appointments.js';
+import { cancellationsRouter, staffCancellationsRouter } from './routes/cancellations.js';
 import { catalogRouter } from './routes/catalog.js';
 import { patientsRouter } from './routes/patients.js';
+import { startScheduler, stopScheduler } from './scheduler.js';
 import { staffRouter } from './routes/staff.js';
 
 const app = express();
@@ -47,8 +49,8 @@ app.get('/api/health', async (_req, res) => {
 });
 
 // Staff routes are mounted first and guarded by the hospital-network check (D-03/D-09/D-41) xd
-app.use('/api/staff', staffRouter);
-app.use('/api', catalogRouter, appointmentsRouter, patientsRouter);
+app.use('/api/staff', staffRouter, staffCancellationsRouter);
+app.use('/api', catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter);
 // Unknown API paths answer JSON instead of falling through to the static files xd
 app.use('/api', (_req, _res, next) => next(new AppError('NOT_FOUND')));
 
@@ -79,7 +81,10 @@ const server = app.listen(config.port, (err?: Error) => {
   console.log(`Hospital network CIDRs: ${hospitalCidrs.length}; trusted proxies: ${trustedProxies.length}`);
   if (hospitalCidrs.length === 0) console.warn('WARNING: HOSPITAL_NETWORK_CIDRS is empty; staff routes deny every request (fail closed).');
   console.log(`Server on http://localhost:${config.port} (${config.useMocks ? 'mocks' : 'database'})`);
-  if (!config.useMocks) void checkPrivileges();
+  if (!config.useMocks) {
+    void checkPrivileges();
+    startScheduler();
+  }
 });
 server.requestTimeout = 30000;
 server.headersTimeout = 31000;
@@ -109,7 +114,7 @@ function shutdown(): void {
   setTimeout(() => process.exit(1), 10000).unref();
   // Stop accepting; exit only after in-flight requests finish, then close the pool. xd
   server.close(() => {
-    void closePool().then(() => process.exit(0));
+    void stopScheduler().then(closePool).then(() => process.exit(0));
   });
   server.closeIdleConnections?.(); // idle keep-alive sockets must not hold the shutdown xd
 }

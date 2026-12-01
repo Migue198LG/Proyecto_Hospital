@@ -1,12 +1,12 @@
 # Hospital app: run it with the real database
 
-> **Status (2026-11-30):** the database scripts `001`–`008` are complete; build them with `hospital_completo.sql`.
+> **Status (2026-11-30):** the database scripts `001`–`009` are complete; build them with `hospital_completo.sql`.
 >
 > **Front-end screens:** the patient screens (patient selector, booking wizard, confirmation and "Mis citas") belong to the front-end teams. If they are not merged yet when you rehearse, demonstrate the same flow with direct requests (section 8, "Demo without the screens").
 
 ## 1. What this is
 
-The hospital web app (D-85): Node.js + TypeScript + Express + `mssql` on the server; HTML + Tailwind CSS + TypeScript in the browser. It runs in two modes: with fake data (`USE_MOCKS=true`, no database needed) or with the real SQL Server database (`USE_MOCKS=false`). The database is built by `espanol/DB/hospital_completo.sql`, which is generated from `001`–`007` with `python3 scripts/db_build_script.py`. Never edit `hospital_completo.sql` by hand.
+The hospital web app (D-85): Node.js + TypeScript + Express + `mssql` on the server; HTML + Tailwind CSS + TypeScript in the browser. It runs in two modes: with fake data (`USE_MOCKS=true`, no database needed) or with the real SQL Server database (`USE_MOCKS=false`). The database is built by `espanol/DB/hospital_completo.sql`, which is generated from `001`–`009` with `python3 scripts/db_build_script.py`. Never edit `hospital_completo.sql` by hand.
 
 ## 2. Prepare SQL Server on Windows (once)
 
@@ -32,7 +32,7 @@ sqlcmd -S localhost -E -C -I -i espanol\DB\hospital_completo.sql
 
 ### Upgrade an existing database
 
-If `Hospital` was built with `001`–`007` and you want to keep it, run `espanol/DB/008_llegadas.sql` alone, in SSMS or with `sqlcmd -I -i espanol\DB\008_llegadas.sql` (add `-S`, `-E`, `-C` as above). Running it again changes nothing. The single script `hospital_completo.sql` refuses to touch an existing database, so it is not the way to upgrade. The other way is to rebuild: run `000_reiniciar_base.sql` (it deletes the database) and then `hospital_completo.sql`.
+If `Hospital` was built with `001`–`007` and you want to keep it, run `espanol/DB/008_llegadas.sql` and then `espanol/DB/009_cancelaciones.sql`, in that order and each one alone, in SSMS or with `sqlcmd -I -i espanol\DB\008_llegadas.sql` and `sqlcmd -I -i espanol\DB\009_cancelaciones.sql` (add `-S`, `-E`, `-C` as above). If the database already has `008`, run only `009`. Running either again changes nothing. The single script `hospital_completo.sql` refuses to touch an existing database, so it is not the way to upgrade. The other way is to rebuild: run `000_reiniciar_base.sql` (it deletes the database) and then `hospital_completo.sql`.
 
 ### Demo data for arrivals
 
@@ -80,6 +80,8 @@ npm start
 ```
 
 Open http://localhost:3000. Check http://localhost:3000/api/health: it must show `{"ok":true,"db":"up"}`.
+
+In database mode the server also runs a sweep every 60 seconds (D-89): it expires unpaid appointments past their 8-hour deadline and completes simulated refunds after `REFUND_SIMULATED_DELAY_MINUTES` (default 5; the delay is an open question in SPEC-013). So the database changes on its own while the server runs: a refund shown as "processing" becomes "completed" a few minutes later.
 
 ## 7. Show that staff screens work only from the hospital network
 
@@ -264,8 +266,10 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 - Error codes (`app/server/errors.ts`): `51001`–`51009` come from the stored procedures (the 9 validations of section 8), plus `NOT_FOUND` (404, unknown `/api` route), `OUTSIDE_HOSPITAL_NETWORK` (403), `DB_UNAVAILABLE` (503, database down), `AGENDA_BUSY` (503, booking lock busy, SQL 51010) and `INTERNAL_ERROR` (500).
 - Staff endpoints (hospital network only, section 7): `GET /api/staff/doctor-agenda?doctorId=&date=` (view `vw_agenda_doctor`) and `GET /api/staff/reception-follow-up` (view `vw_seguimiento_recepcion`).
 - Arrivals (module M4, database script `008_llegadas.sql`): `GET /api/staff/arrivals` and `POST /api/staff/arrivals`, receptionist only and from the hospital network. Until login exists the actor is the demonstration receptionist `REC-00001` from `DEMO_RECEPTIONIST_LOGIN` (D-87). Codes: `CHECKIN_NOT_PAID` (51011, 422), `CHECKIN_ALREADY_DONE` (51012, 409), `CHECKIN_WRONG_STATUS` (51013, 422), `CHECKIN_OUTSIDE_WINDOW` (51014, 422), `CHECKIN_GUARDIAN_REQUIRED` (51015, 422); a form error is 51009 (400) and a busy agenda 51010 (503). A misconfigured demonstration receptionist raises 51016, which the server answers as 500 `INTERNAL_ERROR`, never as a client error. The Recepción screens are built by block 3.
+- Cancellations (database script `009_cancelaciones.sql`, SPEC-013). Patient routes, with no network check; until login exists the patient comes from the demo selector (SPEC-009): `GET /api/appointments/:folio/cancellation?patientId=` (refund preview: `CancellationPreview`), `POST /api/appointments/:folio/cancel` with body `{"patientId":12}` (`CancelAppointmentResponse`) and `GET /api/patients/:id/refunds` (`RefundItem[]`, newest first). Staff routes, receptionist only and from the hospital network: `POST /api/staff/appointments/:folio/cancel` (no body; the actor is the demonstration receptionist) and `GET /api/staff/cancellations/recent` (`RecentCancellationItem[]`). Refund bands (RN-07): 48 hours or more before the start, 100%; from 24 to less than 48 hours, 50%; less than 24 hours, 0%; at or after the start the appointment cannot be canceled. Free follow-ups and replacements (D-80) give no refund, and reception cannot cancel them. Codes: `CANCEL_NOT_ALLOWED` (51017, 409), `CANCEL_AFTER_START` (51018, 422), `APPOINTMENT_NOT_FOUND` (51019, 404), `REFUND_ALREADY_EXISTS` (51020, 409) and `CANCEL_ACCOUNT_UNAUTHORIZED` (51021, 403).
 - At startup the server refuses to start when `USE_MOCKS` is not exactly `true` or `false`, and it warns if the database login is `sysadmin` or `db_owner`.
 - Booking tests: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Run it only on a database rebuilt for the rehearsal: it adds rows with the prefix "Prueba".
+- Every file in `espanol/DB/pruebas/` except `preparar_demo_llegadas.sql` must run on a scratch copy of the database, with `-d <copy>`, and refuses to run on `Hospital`. The two concurrency scripts, `prueba_concurrencia.sh` and `prueba_concurrencia_cancelacion.sh`, take the scratch database name as their first argument.
 
 ## 11. Rehearsal checklist
 

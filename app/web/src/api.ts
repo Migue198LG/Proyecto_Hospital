@@ -5,11 +5,15 @@ import type {
   ArrivalItem,
   BookAppointmentRequest,
   BookAppointmentResponse,
+  CancelAppointmentResponse,
+  CancellationPreview,
   DemoPatient,
   Doctor,
   DoctorAgendaItem,
   Health,
   PatientAppointment,
+  RecentCancellationItem,
+  RefundItem,
   ReceptionFollowUpItem,
   RegisterArrivalRequest,
   RegisterArrivalResponse,
@@ -103,6 +107,25 @@ export const api = {
       false,
       'No se pudo confirmar la llegada. Revisa la lista de llegadas antes de intentar de nuevo.',
     ),
+  cancellationPreview: (folio: string, patientId: number) =>
+    request<CancellationPreview>(`/api/appointments/${enc(folio)}/cancellation?patientId=${enc(patientId)}`),
+  cancelAppointment: (folio: string, patientId: number) =>
+    // No timeout: the cancellation may already be committed, so on a network failure the front must reload before offering a retry xd
+    request<CancelAppointmentResponse>(
+      `/api/appointments/${enc(folio)}/cancel`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patientId }) },
+      false,
+      'No se pudo confirmar la cancelación. Revisa "Mis citas" antes de intentar de nuevo.',
+    ),
+  refunds: (patientId: number) => request<RefundItem[]>(`/api/patients/${enc(patientId)}/refunds`),
+  staffCancelAppointment: (folio: string) =>
+    request<CancelAppointmentResponse>(
+      `/api/staff/appointments/${enc(folio)}/cancel`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' },
+      false,
+      'No se pudo confirmar la cancelación. Revisa las cancelaciones recientes antes de intentar de nuevo.',
+    ),
+  recentCancellations: () => request<RecentCancellationItem[]>('/api/staff/cancellations/recent'),
   bookAppointment: (body: BookAppointmentRequest) =>
     // No timeout: the booking may already be committed, so on a network failure the front must reload "Mis citas" before offering a retry xd
     request<BookAppointmentResponse>(

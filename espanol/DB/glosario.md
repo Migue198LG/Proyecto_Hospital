@@ -128,3 +128,10 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51014 | `CHECKIN_OUTSIDE_WINDOW` (422) | Fuera de la ventana de llegada (D-43) |
 | 51015 | `CHECKIN_GUARDIAN_REQUIRED` (422) | Un menor solo llega con su tutor presente (D-70) |
 | 51016 | `INTERNAL_ERROR` (500) | La recepcionista de demostración configurada no está disponible (D-87); error del servidor |
+| 51017 | `CANCEL_NOT_ALLOWED` (409) | La cita no se puede cancelar en su estado actual (también: recepción no cancela un seguimiento ni una reposición gratuitos, REC-33) |
+| 51018 | `CANCEL_AFTER_START` (422) | La cita ya comenzó; no se cancela |
+| 51019 | `APPOINTMENT_NOT_FOUND` (404) | La cita no existe para este paciente (una ajena y una inexistente dan lo mismo) |
+| 51020 | `REFUND_ALREADY_EXISTS` (409) | Ya existe un reembolso para ese pago (D-82) |
+| 51021 | `CANCEL_ACCOUNT_UNAUTHORIZED` (403) | No hay una cuenta activa autorizada para cancelar la cita del paciente (la propia o la del tutor activo de un menor) |
+
+Números internos que no llegan a la aplicación: 50002 (el ayudante de reembolsos se llamó sin una transacción con el candado `agenda_citas`, error de programación) y 50003 (la mejora de `009_cancelaciones.sql` se detiene porque hay pagos con más de un reembolso).

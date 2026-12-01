@@ -22,6 +22,11 @@ const TITLES: Record<ErrorCode, string> = {
   CHECKIN_WRONG_STATUS: 'La cita no está en estado para registrar la llegada.',
   CHECKIN_OUTSIDE_WINDOW: 'Fuera de la ventana de llegada.',
   CHECKIN_GUARDIAN_REQUIRED: 'Un menor necesita a su tutor presente.',
+  CANCEL_NOT_ALLOWED: 'Esta cita no se puede cancelar en su estado actual.',
+  CANCEL_AFTER_START: 'La cita ya comenzó y no se puede cancelar.',
+  APPOINTMENT_NOT_FOUND: 'La cita no existe.',
+  REFUND_ALREADY_EXISTS: 'Ya existe un reembolso para este pago.',
+  CANCEL_ACCOUNT_UNAUTHORIZED: 'No hay una cuenta autorizada para cancelar esta cita.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };
 

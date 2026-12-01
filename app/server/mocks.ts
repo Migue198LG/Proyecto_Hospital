@@ -1,5 +1,6 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-import type { AdminReviewItem, ArrivalItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
+import type { AdminReviewItem, ArrivalItem, CancelAppointmentResponse, CancellationPreview, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
+import { config } from './config.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
 
@@ -152,6 +153,8 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
   };
   booked.push({
     patientId: patient.id,
+    doctorId: doctor.id,
+    startMs: start.getTime(),
     appointment: {
       folio: result.folio,
       specialty: specialty.name,
@@ -187,7 +190,18 @@ const history: { patientId: number; appointment: PatientAppointment }[] = [
     appointment: { folio: 'CIT-2026-000105', specialty: 'Pediatría', doctor: 'Dra. Demo Tres', startAt: '2026-10-06T09:00:00-06:00', endAt: '2026-10-06T11:00:00-06:00', room: 'Consultorio 3', status: 'Atendida', paymentReference: null, paymentDeadline: null, price: 600 },
   },
 ];
-const booked: { patientId: number; appointment: PatientAppointment }[] = [];
+const booked: { patientId: number; doctorId: number; startMs: number; appointment: PatientAppointment }[] = [];
+// Paid appointments of patient 1 relative to now, so each refund band and the "already started" error can be tried (RN-07) xd
+const HALF_HOUR = 30 * 60_000;
+function relativePaid(folio: string, hoursAhead: number, status = 'Pagada pendiente por atender'): { patientId: number; appointment: PatientAppointment } {
+  const start = new Date(Math.round((Date.now() + hoursAhead * 3_600_000) / HALF_HOUR) * HALF_HOUR);
+  return {
+    patientId: 1,
+    appointment: { folio, specialty: 'Medicina general', doctor: 'Dr. Demo Uno', startAt: toOffsetIso(start), endAt: toOffsetIso(new Date(start.getTime() + DURATION_MIN * 60_000)), room: null, status, paymentReference: null, paymentDeadline: null, price: 500 },
+  };
+}
+history.push(relativePaid('CIT-2026-000111', 60), relativePaid('CIT-2026-000112', 36), relativePaid('CIT-2026-000113', 12), relativePaid('CIT-2026-000114', -1));
+
 
 export function listPatientAppointments(patientId: number): PatientAppointment[] {
   return [...history, ...booked]
@@ -255,4 +269,118 @@ export function registerArrival(req: RegisterArrivalRequest): RegisterArrivalRes
   if (row.isMinor && req.guardianId !== row.guardianId) throw new AppError('CHECKIN_GUARDIAN_REQUIRED');
   arrivedMock.add(row.appointmentId);
   return { folio: row.folio, patient: row.patient, doctor: row.doctor, room: row.room, arrivedAt: toOffsetIso(new Date()) };
+}
+
+// ---- Cancellation and refunds (SPEC-013), same bands, rounding and errors as the stored procedures xd
+const REFUND_BANDS_H = { full: 48, partial: 24 }; // RN-07: >= 48 h 100%, 24 h <= t < 48 h 50%, 0 < t < 24 h 0% xd
+const refunds: (RefundItem & { patientId: number })[] = [];
+const canceledLog: (RecentCancellationItem & { appointment: PatientAppointment })[] = [];
+let lastRefundId = 0;
+const CANCELED_STATUS = 'Cancelada por el paciente';
+
+const bandPercent = (msToStart: number) => (msToStart <= 0 ? 0 : msToStart >= REFUND_BANDS_H.full * 3_600_000 ? 100 : msToStart >= REFUND_BANDS_H.partial * 3_600_000 ? 50 : 0);
+// D-24: round half away from zero on whole cents; amounts are positive here xd
+const refundOf = (paid: number, percent: number) => Math.round(Math.round(paid * 100) * percent / 100) / 100;
+
+type OwnEntry = { patientId: number; appointment: PatientAppointment; doctorId?: number; startMs?: number };
+
+function findOwn(folio: string, patientId: number | null): OwnEntry {
+  const e: OwnEntry | undefined = [...history, ...booked].find((x) => x.appointment.folio === folio && (patientId === null || x.patientId === patientId));
+  if (!e) throw new AppError('APPOINTMENT_NOT_FOUND'); // foreign and unknown folios look the same, as in the database xd
+  return e;
+}
+
+const NOT_CANCELABLE_REASON: Record<string, string> = {
+  'Cancelada por falta de pago': 'La cita venció por falta de pago.',
+  'Cancelada por el paciente': 'La cita ya fue cancelada.',
+  'Cancelada por el doctor': 'La cita fue cancelada por el doctor.',
+  Atendida: 'La cita ya fue atendida.',
+  'No acudió': 'La cita ya pasó y el paciente no acudió.',
+  'Atención incompleta': 'La atención de la cita quedó incompleta.',
+};
+
+// Effective status: an unpaid hold past its deadline is already expired (D-24, D-89) xd
+function effectiveStatus(a: PatientAppointment): string {
+  return a.status === 'Agendada pendiente de pago' && a.paymentDeadline !== null && Date.parse(a.paymentDeadline) < Date.now() ? 'Cancelada por falta de pago' : a.status;
+}
+
+export function cancellationPreview(folio: string, patientId: number): CancellationPreview {
+  const a = findOwn(folio, patientId).appointment;
+  const status = effectiveStatus(a);
+  const startMs = Date.parse(a.startAt);
+  const cancelable = (status === 'Agendada pendiente de pago' || status === 'Pagada pendiente por atender') && Date.now() < startMs;
+  const paidAmount = status === 'Pagada pendiente por atender' ? a.price : 0;
+  const refundable = paidAmount > 0; // no verified payment (unpaid hold) means nothing to refund xd
+  const ms = startMs - Date.now();
+  const percent = bandPercent(ms);
+  const at = (h: number) => toOffsetIso(new Date(startMs - h * 3_600_000));
+  return {
+    folio,
+    status,
+    cancelable,
+    reason: cancelable ? null : NOT_CANCELABLE_REASON[status] ?? 'La cita ya comenzó',
+    startAt: a.startAt,
+    paidAmount,
+    refundable,
+    currentPercent: cancelable && refundable ? percent : 0,
+    estimatedRefund: cancelable && refundable ? refundOf(paidAmount, percent) : 0,
+    bands: cancelable && refundable
+      ? [
+          { percent: 100, fromAt: null, toAt: at(REFUND_BANDS_H.full), isCurrent: ms >= REFUND_BANDS_H.full * 3_600_000 },
+          { percent: 50, fromAt: at(REFUND_BANDS_H.full), toAt: at(REFUND_BANDS_H.partial), isCurrent: ms < REFUND_BANDS_H.full * 3_600_000 && ms >= REFUND_BANDS_H.partial * 3_600_000 },
+          { percent: 0, fromAt: at(REFUND_BANDS_H.partial), toAt: a.startAt, isCurrent: ms < REFUND_BANDS_H.partial * 3_600_000 && ms > 0 },
+        ]
+      : [],
+  };
+}
+
+function doCancel(e: OwnEntry, by: string): CancelAppointmentResponse {
+  const a = e.appointment;
+  const status = effectiveStatus(a);
+  if (status !== 'Agendada pendiente de pago' && status !== 'Pagada pendiente por atender') throw new AppError('CANCEL_NOT_ALLOWED');
+  const startMs = Date.parse(a.startAt);
+  if (Date.now() >= startMs) throw new AppError('CANCEL_AFTER_START');
+  const paid = status === 'Pagada pendiente por atender';
+  const percent = paid ? bandPercent(startMs - Date.now()) : 0;
+  const amount = paid ? refundOf(a.price, percent) : 0;
+  a.status = CANCELED_STATUS;
+  // A canceled booking frees the doctor's slot and the patient's pending mark, as in the database (RN-03) xd
+  if (e.doctorId !== undefined && e.startMs !== undefined) {
+    pending.delete(`${e.patientId}:${e.doctorId}`);
+    const left = (bookedStarts.get(e.doctorId) ?? []).filter((s) => s !== e.startMs);
+    bookedStarts.set(e.doctorId, left);
+  }
+  a.paymentReference = null;
+  a.paymentDeadline = null;
+  const now = toOffsetIso(new Date());
+  if (amount > 0) {
+    refunds.push({ patientId: e.patientId, refundId: ++lastRefundId, folio: a.folio, specialty: a.specialty, doctor: a.doctor, paidAmount: a.price, percent, amount, origin: 'patient_cancellation', state: 'processing', requestedAt: now, executedAt: null });
+  }
+  canceledLog.push({ folio: a.folio, status: CANCELED_STATUS, patient: patients.find((p) => p.id === e.patientId)?.name ?? '', doctor: a.doctor, startAt: a.startAt, canceledAt: now, canceledBy: by, refundAmount: amount, appointment: a });
+  return { folio: a.folio, status: CANCELED_STATUS, refundPercent: percent, refundAmount: amount, refundState: amount > 0 ? 'processing' : null };
+}
+
+export function cancelAppointment(folio: string, patientId: number): CancelAppointmentResponse {
+  return doCancel(findOwn(folio, patientId), 'patient');
+}
+
+export function staffCancel(folio: string): CancelAppointmentResponse {
+  return doCancel(findOwn(folio, null), 'receptionist');
+}
+
+// A simulated refund completes after the configured delay (D-38), computed on read xd
+export function listRefunds(patientId: number): RefundItem[] {
+  const delayMs = config.refundSimulatedDelayMinutes * 60_000;
+  return refunds
+    .filter((r) => r.patientId === patientId)
+    .map(({ patientId: _p, ...r }): RefundItem => {
+      const due = Date.parse(r.requestedAt) + delayMs;
+      return Date.now() >= due ? { ...r, state: 'completed', executedAt: toOffsetIso(new Date(due)) } : r;
+    })
+    .sort((a, b) => b.refundId - a.refundId);
+}
+
+export function recentCancellations(): RecentCancellationItem[] {
+  const fixed: RecentCancellationItem = { folio: 'CIT-2026-000098', status: CANCELED_STATUS, patient: 'Paciente Demo Adulto', doctor: 'Dra. Demo Dos', startAt: '2026-08-03T14:00:00-06:00', canceledAt: toOffsetIso(new Date(Date.now() - 2 * 86_400_000)), canceledBy: 'patient', refundAmount: 500 }; // within the 30 days of the view xd
+  return [...canceledLog.map(({ appointment: _a, ...r }) => r).reverse(), fixed];
 }

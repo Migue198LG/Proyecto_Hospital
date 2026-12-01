@@ -22,6 +22,11 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   CHECKIN_WRONG_STATUS: 'La cita no está en estado para registrar la llegada.',
   CHECKIN_OUTSIDE_WINDOW: 'Fuera de la ventana de llegada.',
   CHECKIN_GUARDIAN_REQUIRED: 'Un menor necesita a su tutor presente.',
+  CANCEL_NOT_ALLOWED: 'No se pudo cargar la revisión.',
+  CANCEL_AFTER_START: 'No se pudo cargar la revisión.',
+  APPOINTMENT_NOT_FOUND: 'No se pudo cargar la revisión.',
+  REFUND_ALREADY_EXISTS: 'No se pudo cargar la revisión.',
+  CANCEL_ACCOUNT_UNAUTHORIZED: 'No se pudo cargar la revisión.',
   INTERNAL_ERROR: 'No se pudo cargar la revisión.',
 };
 
