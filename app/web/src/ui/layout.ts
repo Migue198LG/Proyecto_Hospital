@@ -20,6 +20,10 @@ const STAFF_LINKS: NavLink[] = [
   { href: '/admin.html', label: 'Administración' },
 ];
 
+// Which version of the front this is: 'Provisional' for the second-assessment demo, 'Final' later xd
+const FRONT_STAGE: 'Provisional' | 'Final' = 'Provisional';
+const FRONT_STAGE_HINT = 'Versión de demostración para la segunda entrega; no es el front final.';
+
 // '/' and '/index.html' are both Inicio xd
 function currentPath(): string {
   return location.pathname === '/index.html' ? '/' : location.pathname;
@@ -47,16 +51,16 @@ function navGroup(label: string, links: NavLink[], here: string): HTMLElement {
 export function renderHeader(root: HTMLElement): void {
   const here = currentPath();
   const title = el('a', { class: 'text-xl font-semibold text-ink', text: 'Hospital Callejas', attrs: { href: '/' } });
-  // Visible on every page: this front end is a provisional demo, not the final one xd
-  const demoNotice = el('p', {
-    class: 'border-b-2 border-line bg-mint-bg px-4 py-2 text-center text-base font-semibold text-ink',
-    text: 'Versión de demostración provisional para la segunda entrega. No es el front final del sistema.',
-    attrs: { role: 'note' },
+  // Stage label next to the hospital name; change FRONT_STAGE to 'Final' when the final front ships xd
+  const stage = el('span', {
+    class: 'rounded border border-line px-2 py-0.5 text-sm font-medium text-ink-soft',
+    text: FRONT_STAGE,
+    attrs: { title: FRONT_STAGE_HINT },
   });
+  const brand = el('div', { class: 'flex flex-wrap items-center gap-x-3 gap-y-1' }, [title, stage]);
   const header = el('header', { class: 'border-b-2 border-line' }, [
-    demoNotice,
     el('div', { class: 'mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-4' }, [
-      title,
+      brand,
       el('div', { class: 'flex flex-col gap-1' }, [navGroup('Paciente', PATIENT_LINKS, here), navGroup('Personal', STAFF_LINKS, here)]),
     ]),
   ]);
