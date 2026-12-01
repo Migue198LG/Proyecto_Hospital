@@ -1,15 +1,15 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-import type { BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
+import type { BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
 
 // All names below are fictional. Used only when USE_MOCKS=true. xd
 
 const specialties: Specialty[] = [
-  { id: 1, code: 'MG', name: 'Medicina General', price: 450 },
-  { id: 2, code: 'PED', name: 'Pediatría', price: 550 },
-  { id: 3, code: 'GIN', name: 'Ginecología', price: 650 },
-  { id: 4, code: 'CAR', name: 'Cardiología', price: 800 },
+  { id: 1, code: 'MGE', name: 'Medicina general', price: 500 },
+  { id: 2, code: 'PED', name: 'Pediatría', price: 600 },
+  { id: 3, code: 'GIN', name: 'Ginecología', price: 750 },
+  { id: 4, code: 'CAR', name: 'Cardiología', price: 850 },
 ];
 
 const patients: DemoPatient[] = [
@@ -24,19 +24,20 @@ const TAKEN_HOUR = 9;
 
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const MORNING = { name: 'Matutino', hours: [7, 9, 11] };
-const AFTERNOON = { name: 'Vespertino', hours: [13, 15, 17] };
+const AFTERNOON = { name: 'Vespertino', hours: [14, 16, 18] };
 const WORKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 
 interface MockDoctor extends Doctor {
   specialtyId: number;
   hours: number[];
+  attendsMinors: boolean; // D-69: doctor also attends minors outside Pediatría xd
 }
 const doctors: MockDoctor[] = [
-  { id: 1, name: 'Dr. Demo Uno', specialtyId: 1, shift: MORNING.name, hours: MORNING.hours, days: WORKDAYS },
-  { id: 2, name: 'Dra. Demo Dos', specialtyId: 1, shift: AFTERNOON.name, hours: AFTERNOON.hours, days: ['Lunes', 'Miércoles', 'Viernes'] },
-  { id: 3, name: 'Dra. Demo Tres', specialtyId: 2, shift: MORNING.name, hours: MORNING.hours, days: WORKDAYS },
-  { id: 4, name: 'Dr. Demo Cuatro', specialtyId: 3, shift: AFTERNOON.name, hours: AFTERNOON.hours, days: WORKDAYS },
-  { id: 5, name: 'Dra. Demo Cinco', specialtyId: 4, shift: MORNING.name, hours: MORNING.hours, days: ['Martes', 'Jueves'] },
+  { id: 1, name: 'Dr. Demo Uno', specialtyId: 1, shift: MORNING.name, hours: MORNING.hours, days: WORKDAYS, attendsMinors: false },
+  { id: 2, name: 'Dra. Demo Dos', specialtyId: 1, shift: AFTERNOON.name, hours: AFTERNOON.hours, days: ['Lunes', 'Miércoles', 'Viernes'], attendsMinors: false },
+  { id: 3, name: 'Dra. Demo Tres', specialtyId: 2, shift: MORNING.name, hours: MORNING.hours, days: WORKDAYS, attendsMinors: true },
+  { id: 4, name: 'Dr. Demo Cuatro', specialtyId: 3, shift: AFTERNOON.name, hours: AFTERNOON.hours, days: WORKDAYS, attendsMinors: false },
+  { id: 5, name: 'Dra. Demo Cinco', specialtyId: 4, shift: MORNING.name, hours: MORNING.hours, days: ['Martes', 'Jueves'], attendsMinors: true },
 ];
 
 const pending = new Set<string>(); // "patientId:doctorId" of appointments booked in this process xd
@@ -49,10 +50,20 @@ function ageOn(birthDate: string, now = new Date()): number {
   return age;
 }
 
+const isMinor = (patient: DemoPatient) => ageOn(patient.birthDate) < 18;
+
+// D-69: a minor sees Pediatría and any other specialty with a doctor who attends minors; an adult sees all but Pediatría. xd
 function specialtyAllowed(s: Specialty, patient: DemoPatient): boolean {
-  const minor = ageOn(patient.birthDate) < 18;
-  if (s.code === 'MG') return true;
-  return s.code === 'PED' ? minor : !minor;
+  if (!isMinor(patient)) return s.code !== 'PED';
+  return s.code === 'PED' || doctors.some((d) => d.specialtyId === s.id && d.attendsMinors);
+}
+
+// Last bookable local date: local today + 3 months, clamped to the month end, whole day inclusive. xd
+function lastBookableDate(now: Date): string {
+  const [y, m, d] = toOffsetIso(now).slice(0, 10).split('-').map(Number) as [number, number, number];
+  const monthEnd = new Date(Date.UTC(y, m - 1 + 3 + 1, 0)).getUTCDate();
+  const last = new Date(Date.UTC(y, m - 1 + 3, Math.min(d, monthEnd)));
+  return last.toISOString().slice(0, 10);
 }
 
 const weekdayOf = (date: string) => WEEKDAYS[new Date(`${date}T12:00:00-06:00`).getUTCDay()]!;
@@ -66,9 +77,12 @@ export function listSpecialties(patientId?: number): Specialty[] {
   return patient ? specialties.filter((s) => specialtyAllowed(s, patient)) : specialties;
 }
 
-export function listDoctors(specialtyId: number): Doctor[] {
+export function listDoctors(specialtyId: number, patientId?: number): Doctor[] {
+  const patient = patients.find((p) => p.id === patientId);
+  const specialty = specialties.find((s) => s.id === specialtyId);
+  const minorOutsidePediatrics = patient !== undefined && isMinor(patient) && specialty?.code !== 'PED';
   return doctors
-    .filter((d) => d.specialtyId === specialtyId)
+    .filter((d) => d.specialtyId === specialtyId && (!minorOutsidePediatrics || d.attendsMinors))
     .map(({ id, name, shift, days }) => ({ id, name, shift, days }));
 }
 
@@ -91,18 +105,18 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
   if (req.doctorId === INACTIVE_DOCTOR_ID) throw new AppError('DOCTOR_OR_SPECIALTY_INACTIVE');
   const doctor = doctors.find((d) => d.id === req.doctorId);
   if (!doctor || doctor.specialtyId !== specialty.id) throw new AppError('VALIDATION_ERROR');
-  if (!specialtyAllowed(specialty, patient)) throw new AppError('AGE_SPECIALTY_MISMATCH');
+  if (!specialtyAllowed(specialty, patient) || (isMinor(patient) && specialty.code !== 'PED' && !doctor.attendsMinors)) throw new AppError('AGE_SPECIALTY_MISMATCH');
 
   const start = new Date(req.startAt);
-  const hour = Number(req.startAt.slice(11, 13));
-  const inSchedule = doctor.days.includes(weekdayOf(req.startAt.slice(0, 10))) && doctor.hours.includes(hour) && req.startAt.slice(14, 16) === '00';
+  if (Number.isNaN(start.getTime())) throw new AppError('VALIDATION_ERROR');
+  const local = toOffsetIso(start); // hospital-local wall clock xd
+  const hour = Number(local.slice(11, 13));
+  const inSchedule = doctor.days.includes(weekdayOf(local.slice(0, 10))) && doctor.hours.includes(hour) && local.slice(14, 16) === '00';
   if (!inSchedule) throw new AppError('OUTSIDE_DOCTOR_SCHEDULE');
 
   const now = new Date();
-  if (start.getTime() < now.getTime() + 48 * 3600 * 1000) throw new AppError('TOO_SOON_48H');
-  const limit = new Date(now);
-  limit.setMonth(limit.getMonth() + 3);
-  if (start > limit) throw new AppError('TOO_FAR_3_MONTHS');
+  if (start.getTime() < now.getTime() + 48 * 3600 * 1000) throw new AppError('TOO_SOON_48H'); // exactly 48 h is allowed xd
+  if (local.slice(0, 10) > lastBookableDate(now)) throw new AppError('TOO_FAR_3_MONTHS');
 
   if (pending.has(`${patient.id}:${doctor.id}`)) throw new AppError('PENDING_WITH_SAME_DOCTOR');
   if (doctor.id === TAKEN_DOCTOR_ID && hour === TAKEN_HOUR) throw new AppError('SLOT_TAKEN');
@@ -111,8 +125,8 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
   const n = ++lastFolio;
   const result: BookAppointmentResponse = {
     folio: `CIT-2026-${String(n).padStart(6, '0')}`,
-    status: 'Programada, pendiente de pago',
-    paymentReference: `9000${String(n).padStart(16, '0')}`,
+    status: 'Agendada pendiente de pago',
+    paymentReference: `048261203301${String(n).padStart(8, '0')}`,
     paymentDeadline: toOffsetIso(new Date(now.getTime() + 8 * 3600 * 1000)), // 8-hour payment window shown in the Paciente canvas (UI-P04) xd
     price: specialty.price,
   };
@@ -122,8 +136,8 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
       folio: result.folio,
       specialty: specialty.name,
       doctor: doctor.name,
-      startAt: req.startAt,
-      endAt: `${req.startAt.slice(0, 11)}${String(hour + 2).padStart(2, '0')}:00:00-06:00`,
+      startAt: local,
+      endAt: `${local.slice(0, 11)}${String(hour + 2).padStart(2, '0')}:00:00-06:00`,
       room: null,
       status: result.status,
       paymentReference: result.paymentReference,
@@ -138,19 +152,19 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
 const history: { patientId: number; appointment: PatientAppointment }[] = [
   {
     patientId: 1,
-    appointment: { folio: 'CIT-2026-000101', specialty: 'Medicina General', doctor: 'Dr. Demo Uno', startAt: '2026-09-14T09:00:00-06:00', endAt: '2026-09-14T11:00:00-06:00', room: 'Consultorio 2', status: 'Completada', paymentReference: null, paymentDeadline: null, price: 450 },
+    appointment: { folio: 'CIT-2026-000101', specialty: 'Medicina general', doctor: 'Dr. Demo Uno', startAt: '2026-09-14T09:00:00-06:00', endAt: '2026-09-14T11:00:00-06:00', room: 'Consultorio 2', status: 'Atendida', paymentReference: null, paymentDeadline: null, price: 500 },
   },
   {
     patientId: 1,
-    appointment: { folio: 'CIT-2026-000110', specialty: 'Cardiología', doctor: 'Dra. Demo Cinco', startAt: '2026-12-15T07:00:00-06:00', endAt: '2026-12-15T09:00:00-06:00', room: 'Consultorio 5', status: 'Programada, pagada', paymentReference: null, paymentDeadline: null, price: 800 },
+    appointment: { folio: 'CIT-2026-000110', specialty: 'Cardiología', doctor: 'Dra. Demo Cinco', startAt: '2026-12-15T07:00:00-06:00', endAt: '2026-12-15T09:00:00-06:00', room: 'Consultorio 5', status: 'Pagada pendiente por atender', paymentReference: null, paymentDeadline: null, price: 850 },
   },
   {
     patientId: 1,
-    appointment: { folio: 'CIT-2026-000098', specialty: 'Medicina General', doctor: 'Dra. Demo Dos', startAt: '2026-08-03T13:00:00-06:00', endAt: '2026-08-03T15:00:00-06:00', room: null, status: 'Cancelada', paymentReference: null, paymentDeadline: null, price: 450 },
+    appointment: { folio: 'CIT-2026-000098', specialty: 'Medicina general', doctor: 'Dra. Demo Dos', startAt: '2026-08-03T14:00:00-06:00', endAt: '2026-08-03T16:00:00-06:00', room: null, status: 'Cancelada por el paciente', paymentReference: null, paymentDeadline: null, price: 500 },
   },
   {
     patientId: 2,
-    appointment: { folio: 'CIT-2026-000105', specialty: 'Pediatría', doctor: 'Dra. Demo Tres', startAt: '2026-10-06T09:00:00-06:00', endAt: '2026-10-06T11:00:00-06:00', room: 'Consultorio 3', status: 'Completada', paymentReference: null, paymentDeadline: null, price: 550 },
+    appointment: { folio: 'CIT-2026-000105', specialty: 'Pediatría', doctor: 'Dra. Demo Tres', startAt: '2026-10-06T09:00:00-06:00', endAt: '2026-10-06T11:00:00-06:00', room: 'Consultorio 3', status: 'Atendida', paymentReference: null, paymentDeadline: null, price: 600 },
   },
 ];
 const booked: { patientId: number; appointment: PatientAppointment }[] = [];
@@ -160,4 +174,18 @@ export function listPatientAppointments(patientId: number): PatientAppointment[]
     .filter((e) => e.patientId === patientId)
     .map((e) => e.appointment)
     .sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
+}
+
+// Fictional staff data for the hospital-network routes xd
+export function listDoctorAgenda(_doctorId: number, date: string): DoctorAgendaItem[] {
+  return [
+    { folio: 'CIT-DEMO-0001', patient: 'Paciente Demo Adulto', startAt: `${date}T09:00:00-06:00`, endAt: `${date}T09:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
+    { folio: 'CIT-DEMO-0002', patient: 'Paciente Demo Menor', startAt: `${date}T11:00:00-06:00`, endAt: `${date}T11:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
+  ];
+}
+
+export function listReceptionFollowUp(): ReceptionFollowUpItem[] {
+  return [
+    { kind: 'Sin llegada a 15 minutos', folio: 'CIT-DEMO-0003', patient: 'Paciente Demo Adulto', doctor: 'Dra. Demo Uno', room: 'Consultorio 102', startAt: '2026-12-07T09:00:00-06:00', minutesElapsed: 20 },
+  ];
 }
