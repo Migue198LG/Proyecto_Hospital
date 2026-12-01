@@ -1,6 +1,6 @@
 # Hospital app: run it with the real database
 
-> **Status (checkpoint of 2026-11-30, 21:00):** the database scripts `001`–`005` (tables, catalogs, functions, views, procedures) are finished and tested; `006` (the `app_hospital` permissions) and `007` (test data) are **still pending**. Until they arrive, `hospital_completo.sql` builds the database without the `app_hospital` login and without test data, so sections 4, 7 and 8 below do not work yet: keep `USE_MOCKS=true` and wait for the owner's announcement.
+> **Status (2026-11-30):** the database scripts `001`–`007` are complete; build them with `hospital_completo.sql`.
 
 ## 1. What this is
 
@@ -71,7 +71,43 @@ npm start
 
 Open http://localhost:3000. Check http://localhost:3000/api/health: it must show `{"ok":true,"db":"up"}`.
 
-## 7. Demo data and validations
+## 7. Show that staff screens work only from the hospital network
+
+D-03, D-09 and D-41 say that the receptionist, the cashier, the administrator and the doctor's consultation functions work only from the hospital network, never through remote access or a VPN. The server checks the address of each request on every staff route (`/api/staff/...`) before it reads any data. This check complements the login and role checks and never replaces them; login is not implemented in this academic version. Patient routes are not restricted.
+
+Configure it in `app/.env`:
+
+```text
+HOSPITAL_NETWORK_CIDRS=127.0.0.1/32,::1/128,192.168.50.0/24
+TRUSTED_PROXIES=
+```
+
+- `HOSPITAL_NETWORK_CIDRS` is a comma-separated list of networks that count as "the hospital". `127.0.0.1/32,::1/128` is the laptop itself; add the classroom network (here `192.168.50.0/24`). If the list is empty, every staff route denies everything (fail closed).
+- To find the laptop's network on Windows, run `ipconfig` and look at the Wi-Fi or Ethernet adapter: "IPv4 Address" (for example `192.168.50.23`) and "Subnet Mask". With mask `255.255.255.0` the network is the first three numbers plus `/24`, so `192.168.50.0/24`.
+- Leave `TRUSTED_PROXIES` empty. Never list a proxy you do not control, because the server would believe the `X-Forwarded-For` header it sends.
+- Restart the server (`npm start`) after every change to `app/.env`.
+- The first time other devices connect, the Windows firewall may ask to allow Node.js on private networks: allow it for the demonstration.
+
+Use a `doctorId` that exists (`8` is Dra. Treviño; see the demo ids in section 8) and a `<booked-weekday>` date in `YYYY-MM-DD` format that falls on a weekday you booked (the doctors attend Monday to Friday). A date without appointments returns an empty list, which still proves the 200. Below, `<LAN-IP>` is the laptop's IPv4 address.
+
+| # | From | Request | LAN in the list? | Expected |
+| --- | --- | --- | --- | --- |
+| 1 | The laptop | `http://localhost:3000/api/staff/doctor-agenda?doctorId=8&date=<booked-weekday>` | not needed (loopback is listed) | 200 with JSON |
+| 2 | A phone or another computer on the same Wi-Fi | `http://<LAN-IP>:3000/api/staff/doctor-agenda?doctorId=8&date=<booked-weekday>` | No | 403 `{"code":"OUTSIDE_HOSPITAL_NETWORK","message":"Disponible solo desde la red del hospital."}` |
+| 2b | Same as 2, after adding `192.168.50.0/24` to `HOSPITAL_NETWORK_CIDRS` and restarting | same URL | Yes | 200 with JSON |
+| 3 | The other computer, with a forged header (below) | same URL | No | Still 403: the header is trusted only when it comes from a listed proxy |
+| 4 | The other computer | `http://<LAN-IP>:3000/api/specialties` | No | 200: patient routes are not restricted |
+| 5 | Cases 1 to 2b again | `/api/staff/reception-follow-up` | as in each case | Same results as `doctor-agenda` |
+
+Forged header for case 3, in PowerShell on the other computer:
+
+```bash
+Invoke-WebRequest -Uri "http://<LAN-IP>:3000/api/staff/doctor-agenda?doctorId=8&date=<booked-weekday>" -Headers @{"X-Forwarded-For"="127.0.0.1"}
+```
+
+PowerShell shows a 403 as an error; the response body carries the code above. This shows that the server-side check works in one setting; it does not prove a hospital's real topology (see `docs/11-hospital-network-access.md`).
+
+## 8. Demo data and validations
 
 Patients to pick in the demo selector:
 
@@ -81,9 +117,29 @@ Patients to pick in the demo selector:
 | Mateo Hernández Ortega | 8-year-old minor booked by Lucía, his guardian: sees Pediatría and only doctors who attend minors. |
 | Rodrigo Paredes Luna | Inactive patient: booking fails with "El paciente no está activo." |
 
+Demo ids (database built from zero; identity values are stable for a build from zero):
+
+| Who | Id | Notes |
+| --- | --- | --- |
+| Lucía Hernández Ortega (patient) | 12 | Adult with own account. |
+| Mateo Hernández Ortega (patient) | 13 | 8-year-old minor; guardian Lucía. |
+| Rodrigo Paredes Luna (patient) | 15 | Inactive. |
+| Javier Ramírez Soto (patient) | see lookup | Adult with account. |
+| Dra. Marisol Treviño Cárdenas (doctor) | 8 | Cardiología, Matutino, Monday–Friday, Consultorio 204. |
+| Dr. Ramiro Luna Estrada (doctor) | 45 | Pediatría, Matutino and vespertino, Monday–Friday. |
+
+`vw_pacientes_demo` lists 16 patients. The employee with id 1 is the administrator, so `doctorId=1` does not exist. Dra. Elena Prieto Garza is the Cardiología doctor who attends minors: Mateo sees only her in Cardiología. If the database was not built from zero, the ids may differ; look them up:
+
+```sql
+SELECT id, name FROM dbo.vw_pacientes_demo;
+SELECT d.id_doctor, dbo.fn_nombre_doctor(d.id_doctor) AS doctor FROM dbo.doctor d ORDER BY doctor;
+```
+
+Slots: consultation starts are every 30 minutes (07:00 to 12:00 and 14:00 to 19:00 local time), each consultation lasts 2 hours, and the options overlap. After you book 08:00, the overlapping starts of that doctor disappear from the list.
+
 Valeria Hernández Ortega (18, no own account) is not in the selector because a guardian cannot book for her (D-67).
 
-Suggested booking: Cardiología, Dra. Marisol Treviño Cárdenas, a weekday at least 48 hours ahead. The confirmation shows: folio `CIT-AAAA-NNNNNN`, status "Agendada pendiente de pago", a 20-digit línea de captura (payment reference), the 8-hour payment deadline and the price.
+Suggested booking: Cardiología, Dra. Marisol Treviño Cárdenas (id 8), a weekday at least 48 hours ahead. The confirmation shows: folio `CIT-AAAA-NNNNNN`, status "Agendada pendiente de pago", a 20-digit línea de captura (payment reference), the 8-hour payment deadline and the price.
 
 The 9 validations (messages come from `app/server/errors.ts`):
 
@@ -101,18 +157,20 @@ The 9 validations (messages come from `app/server/errors.ts`):
 
 "Direct request" means sending the booking request without using the screen, for example from the browser console or a REST client; ask the person in charge of the API task (task 4) to show how.
 
-## 8. Show the database parts in SSMS
+## 9. Show the database parts in SSMS
 
 Open a New Query on the `Hospital` database and run each block.
 
-1. The 4 functions:
+1. The 4 functions (times are UTC; local time = UTC − 6 h):
 
 ```sql
 SELECT dbo.fn_edad_paciente('2018-03-15', CAST(SYSUTCDATETIME() AS date)) AS edad;
 SELECT dbo.fn_porcentaje_reembolso(SYSUTCDATETIME(), DATEADD(DAY, 3, SYSUTCDATETIME()), 1) AS porcentaje;
-SELECT * FROM dbo.fn_horarios_doctor(1, SYSUTCDATETIME(), DATEADD(DAY, 7, SYSUTCDATETIME()), SYSUTCDATETIME());
+SELECT TOP 10 * FROM dbo.fn_horarios_doctor(8, SYSUTCDATETIME(), DATEADD(DAY, 7, SYSUTCDATETIME()), SYSUTCDATETIME());
 SELECT dbo.fn_total_venta(1) AS total;
 ```
+
+The canvas also uses three more functions: `fn_horarios_especialidad` (slots by specialty), `fn_proxima_fecha_doctor` (a doctor's next available date) and `fn_horarios_por_dia` (slots by day).
 
 2. The 4 views:
 
@@ -122,6 +180,8 @@ SELECT TOP 10 * FROM dbo.vw_citas_paciente;
 SELECT TOP 10 * FROM dbo.vw_seguimiento_recepcion;
 SELECT TOP 10 * FROM dbo.vw_revision_administrador;
 ```
+
+There is also `vw_bitacora_estado_cita` (the appointment status log) and the demo view `vw_pacientes_demo`.
 
 3. Row counts per table. Every table has 10 or more rows except the fixed catalogs `rol`, `turno`, `estado_cita` and `politica_cancelacion` (IQ-06):
 
@@ -136,15 +196,18 @@ GROUP BY t.name ORDER BY t.name;
 
 If a function example returns an error, check its parameters with `espanol/DB/glosario.md` or in `espanol/DB/003_funciones.sql`.
 
-## 9. For developers (route mapping)
+## 10. For developers (route mapping)
 
 - The procedure parameters are Spanish; the routes pass them through the `PARAMS` constants of `app/server/dbNames.ts`: `patientId` → `@id_paciente`, `doctorId` → `@id_doctor`, `specialtyId` → `@id_especialidad`, `date` → `@fecha`, `startAt` → `@fecha_inicio`.
 - `GET /api/doctors` also forwards an optional `patientId`.
 - Result columns already use the contract names (`id`, `code`, `name`, `price`, `shift`, `days`, `startAt`, `endAt`, `folio`, `status`, `paymentReference`, `paymentDeadline`).
 - Instants come back from SQL Server as UTC `datetime2`; the routes format them with `toOffsetIso` (`-06:00`).
+- Error codes (`app/server/errors.ts`): `51001`–`51009` come from the stored procedures (the 9 validations of section 8), plus `NOT_FOUND` (404, unknown `/api` route), `OUTSIDE_HOSPITAL_NETWORK` (403), `DB_UNAVAILABLE` (503, database down), `AGENDA_BUSY` (503, booking lock busy, SQL 51010) and `INTERNAL_ERROR` (500).
+- Staff endpoints (hospital network only, section 7): `GET /api/staff/doctor-agenda?doctorId=&date=` (view `vw_agenda_doctor`) and `GET /api/staff/reception-follow-up` (view `vw_seguimiento_recepcion`).
+- At startup the server refuses to start when `USE_MOCKS` is not exactly `true` or `false`, and it warns if the database login is `sysadmin` or `db_owner`.
 - Booking tests: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Run it only on a database rebuilt for the rehearsal: it adds rows with the prefix "Prueba".
 
-## 10. Rehearsal checklist
+## 11. Rehearsal checklist
 
 - [ ] SQL Server version is 2019 or later.
 - [ ] TCP/IP on port 1433 and mixed authentication are on, and the service was restarted.
@@ -157,8 +220,18 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 - [ ] At least three validation errors triggered.
 - [ ] Functions, views, row counts and the normalization note shown in SSMS.
 - [ ] Everyone knows how to rebuild: run `000_reiniciar_base.sql`, then `hospital_completo.sql`.
+- [ ] Do not run `espanol/DB/pruebas/` on the database you present from (the tests add "Prueba" rows); rebuild after testing.
 
-## 11. Troubleshooting
+## 12. What this academic version does not implement
+
+- Patient authentication and authorization: the demo selector picks a patient without login, so anyone can pick any listed patient.
+- Protection against abusive or repeated bookings (rate limiting).
+- An authenticated actor in the appointment status log: bookings from the app record the patient's or guardian's account automatically, and `usp_agendar_cita` receives no actor.
+- HTTPS between the browser and the server, and password hashing (there are no passwords yet).
+
+All of this is deferred to the final submission (`docs/09-roadmap.md`, "Deferred to the final submission: security hardening"). `DB_TRUST_SERVER_CERTIFICATE=true` is acceptable only when the database runs on the same laptop as the server.
+
+## 13. Troubleshooting
 
 | Message or symptom | Likely cause and fix |
 | --- | --- |
@@ -168,3 +241,8 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 | Msg 1934 (QUOTED_IDENTIFIER) | Run the script from SSMS, or with `sqlcmd -I`. |
 | "La base Hospital ya existe" | It already exists. Run `000_reiniciar_base.sql` first only if you want to rebuild (it deletes the data). |
 | Accents look wrong | Open the `.sql` file in SSMS: it is UTF-8 with BOM. |
+| "Incorrect syntax near '﻿'" | The `.sql` files start with a UTF-8 BOM so SSMS shows accents. Run them with SSMS or `sqlcmd -i file`, never by piping the file into `sqlcmd`. |
+| Many "SqlState 24000, Invalid cursor state" lines on a second run with `sqlcmd` | Harmless: the database already exists, the script skips its batches and `sqlcmd` prints those lines (SSMS shows no errors). Only the message "La base Hospital ya existe…" matters. |
+| "Port 3000 is already in use" | Another server is running. Close it or set `PORT` in `app/.env`. |
+| 403 `OUTSIDE_HOSPITAL_NETWORK` on a staff URL | Your address is not in `HOSPITAL_NETWORK_CIDRS`. Add the network (section 7) and restart the server. |
+| 503 `DB_UNAVAILABLE` | SQL Server is stopped, TCP/IP is off, or the port or password in `app/.env` is wrong. |
