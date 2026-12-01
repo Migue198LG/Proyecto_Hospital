@@ -93,21 +93,27 @@ BEGIN
 END;
 GO
 
--- Ejecuta una sentencia como el usuario de la aplicacion y compara el error esperado (0 = exito) xd
+-- Ejecuta una sentencia como el usuario de la aplicacion y compara el error esperado (0 = exito).
+-- El usuario se busca como miembro de rol_portal_paciente, porque en una copia de prueba no se llama app_hospital xd
 CREATE PROCEDURE #como_app @caso nvarchar(200), @sql nvarchar(max), @esperado int
 AS
 BEGIN
     SET NOCOUNT ON;
     DECLARE @n int = 0, @msg nvarchar(2048) = N'';
+    DECLARE @u sysname = (SELECT TOP (1) m.name
+                          FROM sys.database_role_members AS rm
+                          JOIN sys.database_principals AS ro ON ro.principal_id = rm.role_principal_id AND ro.name = N'rol_portal_paciente'
+                          JOIN sys.database_principals AS m ON m.principal_id = rm.member_principal_id AND m.type = 'S'
+                          ORDER BY m.name);
     BEGIN TRY
-        EXECUTE AS USER = N'app_hospital';
+        EXECUTE AS USER = @u;
         EXEC sys.sp_executesql @sql;
         REVERT;
     END TRY
     BEGIN CATCH
         SET @n = ERROR_NUMBER();
         SET @msg = ERROR_MESSAGE();
-        IF USER_NAME() = N'app_hospital' REVERT;
+        IF USER_NAME() = @u REVERT;
     END CATCH;
     DECLARE @ok bit = CASE WHEN @n = @esperado THEN 1 ELSE 0 END;
     DECLARE @det nvarchar(300) = CONCAT(N'esperado ', @esperado, N' obtenido ', @n, N' ', LEFT(@msg, 120));
@@ -889,7 +895,10 @@ SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_reembolsos_paciente WHERE id_pa
 EXEC #verificar N'vw_reembolsos_paciente: alias de la API, porcentaje, origen y estado processing; el paciente solo ve los suyos', @ok, N'la vista no coincide';
 
 -- ===== CA-15: la aplicacion ejecuta los puntos de entrada y lee las vistas, pero nada interno ni nada directo xd
-IF DATABASE_PRINCIPAL_ID(N'app_hospital') IS NOT NULL
+IF EXISTS (SELECT 1
+           FROM sys.database_role_members AS rm
+           JOIN sys.database_principals AS ro ON ro.principal_id = rm.role_principal_id AND ro.name = N'rol_portal_paciente'
+           JOIN sys.database_principals AS m ON m.principal_id = rm.member_principal_id AND m.type = 'S')
 BEGIN
     DECLARE @sql nvarchar(max);
     SET @sql = N'EXEC dbo.usp_vista_previa_cancelacion @folio = ''CIT-2027-999999'', @id_paciente = ' + CAST(@p AS nvarchar(12)) + N';';
@@ -922,7 +931,8 @@ BEGIN
     EXEC #como_app N'CA-15: la aplicacion no usa fn_bandas_cancelacion directo (229)', @sql, 229;
 END
 ELSE
-    PRINT N'Sin usuario app_hospital: se omiten las comprobaciones de permisos de CA-15';
+    -- Sin usuario de la aplicacion las comprobaciones de permisos no corren: eso es una falla, no un caso omitido xd
+    EXEC #verificar N'CA-15: hay un usuario de la aplicacion en rol_portal_paciente para comprobar los permisos', 0, N'sin usuario de la aplicacion en rol_portal_paciente; las comprobaciones de permisos no corrieron';
 
 -- ===== Resumen: si algo fallo, termina con error para que sqlcmd -b devuelva un codigo distinto de cero xd
 DECLARE @total int = (SELECT COUNT(*) FROM #res), @fallas int = (SELECT COUNT(*) FROM #res WHERE ok = 0);
