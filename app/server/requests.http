@@ -328,14 +328,44 @@ Content-Type: application/json
 {"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"9999-12-31T23:00:00-06:00"}
 
 ###############################################################################
-# 4. Unknown API path xd
+# 4. Staff routes (hospital network only, D-03/D-09/D-41) xd
+###############################################################################
+
+# The server answers these only when the request comes from HOSPITAL_NETWORK_CIDRS in app/.env. xd
+# The default value 127.0.0.1/32,::1/128 is the laptop itself, so they answer 200 here. xd
+# Login and roles are not implemented in this version; the network check runs first on every staff route. xd
+# If every staff request answers 403, your app/.env has no HOSPITAL_NETWORK_CIDRS line: copy it from app/.env.example. xd
+
+### Doctor agenda for one day (shows the booking of section 2). Expected: 200
+GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}&date={{slotsDate}}
+
+### Reception follow-up list. Expected: 200
+GET {{base}}/staff/reception-follow-up
+
+### Administrator review list. Expected: 200
+GET {{base}}/staff/admin-review
+
+### doctor-agenda: doctorId missing. Expected: 400 VALIDATION_ERROR
+GET {{base}}/staff/doctor-agenda?date={{slotsDate}}
+
+### doctor-agenda: doctorId is text. Expected: 400 VALIDATION_ERROR
+GET {{base}}/staff/doctor-agenda?doctorId=abc&date={{slotsDate}}
+
+### doctor-agenda: date missing. Expected: 400 VALIDATION_ERROR
+GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}
+
+### doctor-agenda: February 30 does not exist. Expected: 400 VALIDATION_ERROR
+GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}&date=2026-02-30
+
+###############################################################################
+# 5. Unknown API path xd
 ###############################################################################
 
 ### Path that does not exist. Expected: 404 NOT_FOUND
 GET {{base}}/does-not-exist
 
 ###############################################################################
-# 5. Database down, and the two codes that cannot be forced with one request xd
+# 6. Database down, and the two codes that cannot be forced with one request xd
 ###############################################################################
 
 # Stop SQL Server (or put a wrong DB_PASSWORD in app/.env and restart the server), then: xd
@@ -348,3 +378,10 @@ GET {{base}}/does-not-exist
 
 ### Database down. Expected: 503 DB_UNAVAILABLE (database mode with SQL Server stopped)
 GET {{base}}/specialties
+
+# Outside the hospital network: stop the server, start it with HOSPITAL_NETWORK_CIDRS=10.0.0.0/8 xd
+# (a network that does not include the laptop), then send this request; put the old value back afterwards. xd
+# From a phone or another computer, use http://<LAN-IP>:3000/api instead (app/README.md, section 7). xd
+
+### Staff route from outside the hospital network. Expected: 403 OUTSIDE_HOSPITAL_NETWORK (server started with HOSPITAL_NETWORK_CIDRS=10.0.0.0/8)
+GET {{base}}/staff/reception-follow-up

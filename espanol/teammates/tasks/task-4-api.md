@@ -286,3 +286,21 @@ Herramientas de Claude Code (solo si usas Claude Code con un plan de pago; algun
 - Olvidar que hay que reiniciar el servidor para limpiar las citas mock: la segunda cita del mismo paciente con el mismo médico da PENDING_WITH_SAME_DOCTOR.
 - En Windows, olvidar reiniciar el servicio de SQL Server después de habilitar TCP/IP o el modo mixto, o usar un puerto equivocado: la comprobación de salud muestra `"db":"down"`.
 - Subir `.env` con la contraseña, o pegar la contraseña en el PR o en un chat con la IA.
+
+## 10. Nota para quien presenta: rutas nuevas
+
+La nota base para quien presenta está en la descripción del PR #2. Esta sección agrega las rutas que llegaron después. Cada ruta tiene peticiones en `app/server/requests.http`; el número de sección va entre paréntesis.
+
+Rutas del personal (sección 4 de `requests.http`). Funcionan solo desde la red del hospital (D-03, D-09, D-41). El servidor revisa primero la red y después los datos. El inicio de sesión y los roles no están implementados en esta versión.
+
+| Ruta | Qué hace | Cómo mostrarla | Respuesta esperada |
+| --- | --- | --- | --- |
+| `GET /api/staff/doctor-agenda?doctorId=8&date=2026-12-09` | Muestra las citas de un médico en un día. | Primero envíe "Booking OK" (sección 2). Después envíe "Doctor agenda for one day". | 200 y una lista. La lista tiene el folio de la cita, la paciente Lucía Hernández Ortega, 08:00, Consultorio 204. |
+| `GET /api/staff/reception-follow-up` | Muestra las citas que recepción debe seguir: pagadas sin desenlace y sin llegada 15 minutos después del inicio. | Envíe "Reception follow-up list". | 200 y una lista. |
+| `GET /api/staff/admin-review` | Muestra lo que espera al administrador: solicitudes de anulación de venta, incidencias de venta y servicios personalizados repetidos. | Envíe "Administrator review list". | 200 y una lista. |
+| Cualquier ruta del personal con datos inválidos | Revisa los datos. | Envíe "doctor-agenda: doctorId is text". | 400 `VALIDATION_ERROR`. |
+| Cualquier ruta del personal desde fuera de la red del hospital | Rechaza la petición antes de leer datos. | Detenga el servidor. Inícielo con `HOSPITAL_NETWORK_CIDRS=10.0.0.0/8`. Envíe "Staff route from outside the hospital network". Ponga otra vez el valor anterior. O use un teléfono en la misma red Wi-Fi (`app/README.md`, sección 7). | 403 `OUTSIDE_HOSPITAL_NETWORK`, "Disponible solo desde la red del hospital." |
+
+Qué decir: "Las rutas del paciente funcionan desde cualquier red. Las rutas del personal funcionan solo desde la red del hospital. El servidor revisa la dirección de cada petición antes de leer datos."
+
+Si en la laptop todas las peticiones del personal responden 403, `app/.env` no tiene la línea `HOSPITAL_NETWORK_CIDRS`. Copie la línea de `app/.env.example` y reinicie el servidor.
