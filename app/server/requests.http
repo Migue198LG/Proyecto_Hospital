@@ -8,35 +8,38 @@
 # 3. The variables below hold the ids and dates. The values written here are for mock mode xd
 #    (USE_MOCKS=true). For database mode (USE_MOCKS=false) replace them with the values of xd
 #    the "Database mode" column of the table below, then run the list the same way. xd
+#    Write only the value, without the text in parentheses. The database-mode ids come from a build xd
+#    from zero of espanol/DB/hospital_completo.sql (checked on 2026-11-30); rebuild before each full run. xd
 # 4. okStart, secondStart, takenStart and outsideStart were chosen on 2026-11-30 and work until xd
 #    2026-12-05 (each start must stay at least 48 hours ahead); after that move them to a later day xd
 #    with the same weekday, less than 3 months ahead. soonStart must stay less than 48 hours ahead xd
 #    (a past date works if it is on farDoctor's weekday, shift and 30-minute grid) and farStart more than 3 months ahead. xd
 # | Variable           | Meaning                                              | Mock mode                  | Database mode | xd
 # | ------------------ | ---------------------------------------------------- | -------------------------- | ------------- | xd
-# | adultPatient       | active adult patient                                 | 1                          | (to fill)     | xd
-# | otherAdultPatient  | a second active adult (used for SLOT_TAKEN)          | 1 (mock SLOT_TAKEN ignores the patient) | (to fill)     | xd
-# | minorPatient       | active minor patient                                 | 2                          | (to fill)     | xd
-# | inactivePatient    | inactive patient                                     | 3                          | (to fill)     | xd
+# | adultPatient       | active adult patient                                 | 1                          | 12 (Lucía Hernández Ortega)     | xd
+# | otherAdultPatient  | a second active adult (used for SLOT_TAKEN)          | 1 (mock SLOT_TAKEN ignores the patient) | 10 (Javier Ramírez Soto)     | xd
+# | minorPatient       | active minor patient                                 | 2                          | 13 (Mateo Hernández Ortega)     | xd
+# | inactivePatient    | inactive patient                                     | 3                          | 15 (Rodrigo Paredes Luna)     | xd
 # | unknownPatient     | id that does not exist                               | 999999                     | 999999        | xd
-# | specialty          | specialty that the adult may book                    | 1                          | (to fill)     | xd
-# | doctor             | active doctor of that specialty                      | 2                          | (to fill)     | xd
-# | okStart            | free start of doctor in its schedule                 | 2026-12-09T14:00:00-06:00  | (to fill)     | xd
-# | secondStart        | another free start of the same doctor                | 2026-12-11T16:00:00-06:00  | (to fill)     | xd
+# | specialty          | specialty that the adult may book                    | 1                          | 1 (Cardiología)     | xd
+# | doctor             | active doctor of that specialty                      | 2                          | 8 (Dra. Marisol Treviño, Matutino, Lun-Vie)     | xd
+# | okStart            | free start of doctor in its schedule                 | 2026-12-09T14:00:00-06:00  | 2026-12-09T08:00:00-06:00     | xd
+# | secondStart        | another free start of the same doctor                | 2026-12-11T16:00:00-06:00  | 2026-12-10T08:00:00-06:00     | xd
 # | takenDoctor        | doctor whose start is already booked                 | 1 (09:00 always taken)     | same as doctor | xd
 # | takenStart         | that booked start                                    | 2026-12-08T09:00:00-06:00  | same as okStart | xd
-# | outsideStart       | start on the 30-minute grid but outside the schedule | 2026-12-09T09:00:00-06:00  | (to fill)     | xd
-# | soonStart          | start less than 48 hours ahead                       | 2026-12-01T07:00:00-06:00  | (to fill)     | xd
-# | farStart           | start more than 3 months ahead                        | 2027-03-10T07:00:00-06:00  | (to fill)     | xd
-# | farDoctor          | active doctor of specialty that works at soonStart and farStart | 1               | (to fill)     | xd
-# | minorSpecialty     | specialty a minor may not book                       | 3 (Ginecología)            | (to fill)     | xd
-# | minorSpecialtyOk   | specialty (not Pediatría) a minor may book that has doctors who attend minors and doctors who do not | 4 (Cardiología; mock ignores patientId) | (to fill) | xd
-# | minorDoctor        | doctor of minorSpecialty                             | 4                          | (to fill)     | xd
-# | inactiveDoctor     | inactive doctor                                      | 99                         | (to fill)     | xd
-# | slotsDate          | day YYYY-MM-DD on which doctor works, under 3 months | 2026-12-09                 | (to fill)     | xd
+# | outsideStart       | start on the 30-minute grid but outside the schedule | 2026-12-09T09:00:00-06:00  | 2026-12-09T15:00:00-06:00 (afternoon)     | xd
+# | soonStart          | start less than 48 hours ahead                       | 2026-12-01T07:00:00-06:00  | 2026-11-30T08:00:00-06:00 (past Monday)     | xd
+# | farStart           | start more than 3 months ahead                        | 2027-03-10T07:00:00-06:00  | 2027-03-10T08:00:00-06:00     | xd
+# | farDoctor          | active doctor of specialty that works at soonStart and farStart | 1               | 8     | xd
+# | minorSpecialty     | specialty a minor may not book                       | 3 (Ginecología)            | 3 (Ginecología)     | xd
+# | minorSpecialtyOk   | specialty (not Pediatría) a minor may book that has doctors who attend minors and doctors who do not | 4 (Cardiología; mock ignores patientId) | 1 (Cardiología: only Dra. Elena Prieto, id 10) | xd
+# | minorDoctor        | doctor of minorSpecialty                             | 4                          | 16 (Dra. Patricia Robles)     | xd
+# | inactiveDoctor     | inactive doctor                                      | 99                         | 20 (DOC-DER-00013)     | xd
+# | inactiveDoctorSpecialty | specialty of inactiveDoctor                     | 1                          | 2 (Dermatología) | xd
+# | slotsDate          | day YYYY-MM-DD on which doctor works, under 3 months | 2026-12-09                 | 2026-12-09     | xd
 # | base               | API address                                          | http://localhost:3000/api  | http://localhost:3000/api | xd
 # Rules for the database-mode values (the procedure checks in this order, the first failure wins): xd
-# - inactiveDoctor must belong to {{specialty}} (else 400 VALIDATION_ERROR comes first). xd
+# - inactiveDoctor must belong to inactiveDoctorSpecialty (else 400 VALIDATION_ERROR comes first). xd
 # - soonStart and farStart must be on the 30-minute grid (minutes 00 or 30, seconds 00), else 400 VALIDATION_ERROR comes first. xd
 # - They must also be on farDoctor's weekday and inside its shift, else 422 OUTSIDE_DOCTOR_SCHEDULE comes first. xd
 # - farDoctor must be an active doctor of {{specialty}}. xd
@@ -65,6 +68,7 @@
 @minorSpecialtyOk = 4
 @minorDoctor = 4
 @inactiveDoctor = 99
+@inactiveDoctorSpecialty = 1
 @slotsDate = 2026-12-09
 
 ###############################################################################
@@ -153,7 +157,7 @@ Content-Type: application/json
 POST {{base}}/appointments
 Content-Type: application/json
 
-{"patientId":{{adultPatient}},"doctorId":{{inactiveDoctor}},"specialtyId":{{specialty}},"startAt":"{{okStart}}"}
+{"patientId":{{adultPatient}},"doctorId":{{inactiveDoctor}},"specialtyId":{{inactiveDoctorSpecialty}},"startAt":"{{okStart}}"}
 
 ### Inactive patient. Expected: 403 PATIENT_INACTIVE
 POST {{base}}/appointments
