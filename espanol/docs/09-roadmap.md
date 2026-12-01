@@ -114,6 +114,19 @@ Los valores por defecto son supuestos para seguir trabajando; no son decisiones.
 - Registro de los pendientes adicionales del plan en `00-context.md`.
 - Verificación de concordancia entre esquema y diccionario contra los metadatos de SQL Server.
 
+## Diferido a la entrega final: endurecimiento de seguridad (dueño, 2026-11-30)
+
+El dueño difirió estos puntos a la entrega final el 2026-11-30, para que la segunda evaluación conserve su alcance. La segunda evaluación construye solo el acceso de mínimo privilegio de D-51, las llamadas tipadas a procedimientos, las bitácoras de solo inserción, la conexión cifrada a la base de datos y la verificación de la red del hospital de D-41 en las rutas del personal. Cada punto de abajo es una tarea pendiente, no una decisión; las elecciones que siguen abiertas se quedan en su P-*.
+
+- Autenticación: inicio de sesión y sesiones mediante procedimientos almacenados (D-51). Requiere la tabla `user_session`, que todavía no está modelada. El algoritmo de hash de contraseñas y dónde se verifica siguen abiertos (P-10). Los mensajes de fallo genéricos y los eventos de inicio de sesión siguen RNF-11. Reemplaza el selector de paciente de prueba de la demostración, para que un paciente no pueda leer las citas de otro paciente.
+- Autorización por rol después de la verificación de red, en cada ruta del personal (D-03, D-09, D-41), y el comportamiento de la sesión cuando un dispositivo cambia de red (P-10).
+- HTTPS entre el navegador y el servidor. Validar el certificado de SQL Server (`DB_TRUST_SERVER_CERTIFICATE=false` con un certificado de confianza).
+- Encabezados de seguridad, límites de tamaño de las peticiones, límite de frecuencia en el inicio de sesión y en la reserva, y sin detalles internos de errores en las respuestas.
+- Cifrado en reposo de los datos sensibles (por ejemplo la CURP y el contenido clínico), con Transparent Data Encryption o Always Encrypted donde la edición de SQL Server lo permita, y la gestión de llaves.
+- Tokenización o delegación de los datos de pago, solo si un proveedor de pagos real reemplaza la simulación (D-38; P-01).
+- Rotación de la contraseña `sa` de desarrollo, que una salida de herramienta expuso el 2026-11-30 (solo el contenedor local), y una política de secretos para los archivos `.env`.
+- Un escaneo completo del repositorio con Claude Security y una auditoría de dependencias antes de la entrega final.
+
 ## Registro de entrega
 
 | Hito | Fecha y hora | Canal | Archivos y SHA-256 | Commit | Quien entrega | Revisores | IQ abiertas |
