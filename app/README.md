@@ -1,6 +1,8 @@
 # Hospital app: run it with the real database
 
 > **Status (2026-11-30):** the database scripts `001`–`007` are complete; build them with `hospital_completo.sql`.
+>
+> **Front-end screens:** the patient screens (patient selector, booking wizard, confirmation and "Mis citas") belong to the front-end teams. If they are not merged yet when you rehearse, demonstrate the same flow with direct requests (section 8, "Demo without the screens").
 
 ## 1. What this is
 
@@ -36,7 +38,7 @@ The script creates the login `app_hospital` with a random password that nobody k
 ALTER LOGIN app_hospital WITH PASSWORD = N'choose-a-password';
 ```
 
-Never commit the password. This login can only run the app's stored procedures and read two views (D-51).
+Never commit the password. This login can only run the app's stored procedures and read four views, `vw_pacientes_demo`, `vw_citas_paciente`, `vw_agenda_doctor` and `vw_seguimiento_recepcion` (D-51).
 
 ## 5. Configure the app
 
@@ -94,12 +96,12 @@ Use a `doctorId` that exists (`8` is Dra. Treviño; see the demo ids in section 
 | --- | --- | --- | --- | --- |
 | 1 | The laptop | `http://localhost:3000/api/staff/doctor-agenda?doctorId=8&date=<booked-weekday>` | not needed (loopback is listed) | 200 with JSON |
 | 2 | A phone or another computer on the same Wi-Fi | `http://<LAN-IP>:3000/api/staff/doctor-agenda?doctorId=8&date=<booked-weekday>` | No | 403 `{"code":"OUTSIDE_HOSPITAL_NETWORK","message":"Disponible solo desde la red del hospital."}` |
-| 2b | Same as 2, after adding `192.168.50.0/24` to `HOSPITAL_NETWORK_CIDRS` and restarting | same URL | Yes | 200 with JSON |
-| 3 | The other computer, with a forged header (below) | same URL | No | Still 403: the header is trusted only when it comes from a listed proxy |
-| 4 | The other computer | `http://<LAN-IP>:3000/api/specialties` | No | 200: patient routes are not restricted |
-| 5 | Cases 1 to 2b again | `/api/staff/reception-follow-up` | as in each case | Same results as `doctor-agenda` |
+| 3 | The other computer, with a forged header (below), with the LAN not yet listed | same URL | No | Still 403: the header is trusted only when it comes from a listed proxy |
+| 4 | Same as 2, after adding `192.168.50.0/24` to `HOSPITAL_NETWORK_CIDRS` and restarting | same URL | Yes | 200 with JSON |
+| 5 | The other computer | `http://<LAN-IP>:3000/api/specialties` | Any | 200: patient routes are not restricted |
+| 6 | Cases 1 to 4 again | `/api/staff/reception-follow-up` | as in each case | Same results as `doctor-agenda` |
 
-Forged header for case 3, in PowerShell on the other computer:
+Run case 3 before case 4. Forged header for case 3, in PowerShell on the other computer:
 
 ```bash
 Invoke-WebRequest -Uri "http://<LAN-IP>:3000/api/staff/doctor-agenda?doctorId=8&date=<booked-weekday>" -Headers @{"X-Forwarded-For"="127.0.0.1"}
@@ -151,11 +153,60 @@ The 9 validations (messages come from `app/server/errors.ts`):
 | More than 3 months | La cita no puede agendarse con más de 3 meses de anticipación. | Direct request with a start more than 3 months ahead. |
 | Pending appointment with the same doctor | Ya existe una cita pendiente con este médico. | Book the same doctor twice with the same patient. |
 | Age vs specialty | La especialidad no corresponde a la edad del paciente. | Adult picks Pediatría via a direct request, or minor with a doctor who does not attend minors. |
-| Inactive patient | El paciente no está activo. | Pick Rodrigo Paredes Luna. |
-| Inactive doctor or specialty | El médico o la especialidad no está disponible. | Direct request with an inactive doctor or specialty id. |
+| Inactive patient | El paciente no está activo. | Pick Rodrigo Paredes Luna, or send `patientId` 15. |
+| Inactive doctor or specialty | El médico o la especialidad no está disponible. | Direct request with the inactive doctor `doctorId` 13 (DOC-DER-00013) and `specialtyId` 2; there is no inactive specialty in the test data. |
 | Invalid data | Los datos enviados no son válidos. | Direct request with a missing or malformed field. |
 
-"Direct request" means sending the booking request without using the screen, for example from the browser console or a REST client; ask the person in charge of the API task (task 4) to show how.
+"Direct request" means sending the request without using the screen; the next subsection gives the exact commands.
+
+### Demo without the screens (direct requests)
+
+Use this when the patient screens are not merged yet, or as a backup. The server must be running (section 6). Replace `2026-12-07` with a weekday at least 2 days ahead (the doctors attend Monday to Friday), and use an exact `startAt` returned by step 4. Specialty `1` is Cardiología on a database built from zero (it is the first one inserted in `espanol/DB/002_catalogos.sql`); Dermatología is `2`.
+
+Windows PowerShell:
+
+```bash
+Invoke-RestMethod http://localhost:3000/api/demo/patients
+Invoke-RestMethod "http://localhost:3000/api/specialties?patientId=12"
+Invoke-RestMethod "http://localhost:3000/api/doctors?specialtyId=1&patientId=12"
+Invoke-RestMethod "http://localhost:3000/api/doctors/8/slots?date=2026-12-07"
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/appointments -ContentType 'application/json' -Body '{"patientId":12,"doctorId":8,"specialtyId":1,"startAt":"2026-12-07T08:00:00-06:00"}'
+Invoke-RestMethod http://localhost:3000/api/patients/12/appointments
+```
+
+macOS or Linux (no `curl`; `node -e` with `fetch`, Node 18 or later). Each command prints the HTTP status and the body:
+
+```bash
+node -e "fetch('http://localhost:3000/api/demo/patients').then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/specialties?patientId=12').then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/doctors?specialtyId=1&patientId=12').then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/doctors/8/slots?date=2026-12-07').then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/appointments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patientId:12,doctorId:8,specialtyId:1,startAt:'2026-12-07T08:00:00-06:00'})}).then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/patients/12/appointments').then(async r=>console.log(r.status,await r.text()))"
+```
+
+1. `GET /api/demo/patients`: the 16 demo patients.
+2. `GET /api/specialties?patientId=12`: the specialties Lucía can book.
+3. `GET /api/doctors?specialtyId=1&patientId=12`: the Cardiología doctors.
+4. `GET /api/doctors/8/slots?date=...`: free slots of Dra. Treviño that day.
+5. `POST /api/appointments`: the booking. Expected: 201 with a `folio`, status "Agendada pendiente de pago", a 20-digit `paymentReference`, a `paymentDeadline` and price 850.
+6. `GET /api/patients/12/appointments`: the new appointment appears.
+
+To trigger each validation, repeat step 5 with the changes below (the validations run in this order). PowerShell shows a non-2xx answer as an error; to read its body, wrap the call: `try { Invoke-RestMethod ... } catch { $_.ErrorDetails.Message }`. With `node -e` the body is printed already.
+
+| Validation | Change to the step 5 request | Expected |
+| --- | --- | --- |
+| `PENDING_WITH_SAME_DOCTOR` | Send the same request again after step 5. | 409 |
+| `PATIENT_INACTIVE` | `patientId` 15 (Rodrigo). | 403 |
+| `DOCTOR_OR_SPECIALTY_INACTIVE` | `doctorId` 13 and `specialtyId` 2: the inactive doctor DOC-DER-00013 (Dermatología). The test data has no inactive specialty. | 422 |
+| `AGE_SPECIALTY_MISMATCH` | `patientId` 13 (Mateo, a minor) with `doctorId` 8, who does not attend minors. | 422 |
+| `OUTSIDE_DOCTOR_SCHEDULE` | `startAt` at `06:00` on a weekday. | 422 |
+| `TOO_SOON_48H` | A `startAt` on tomorrow's date at `08:00` (tomorrow must be a weekday). | 422 |
+| `TOO_FAR_3_MONTHS` | A weekday 4 months ahead at `08:00`. | 422 |
+| `VALIDATION_ERROR` | `startAt` with minutes off the 30-minute grid, such as `T08:15:00-06:00`. | 400 |
+| `SLOT_TAKEN` | After Lucía booked it in step 5, repeat the request with `patientId` 10 (Javier) and the same `startAt`. It works only if Javier has no pending appointment with doctor 8 (otherwise you get `PENDING_WITH_SAME_DOCTOR`); look up his id as in the lookup above. | 409 |
+
+If a result differs, remember that the ids come from a build from zero.
 
 ## 9. Show the database parts in SSMS
 
@@ -216,7 +267,7 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 - [ ] `app/.env` is filled and never committed.
 - [ ] `npm install`, `npm run build` and `npm start` work.
 - [ ] `/api/health` shows `db` up.
-- [ ] One appointment booked and visible in "Mis citas".
+- [ ] One appointment booked (screen, or the direct request) and visible in "Mis citas" or in `GET /api/patients/12/appointments`.
 - [ ] At least three validation errors triggered.
 - [ ] Functions, views, row counts and the normalization note shown in SSMS.
 - [ ] Everyone knows how to rebuild: run `000_reiniciar_base.sql`, then `hospital_completo.sql`.
@@ -237,7 +288,7 @@ All of this is deferred to the final submission (`docs/09-roadmap.md`, "Deferred
 | --- | --- |
 | "Login failed for user app_hospital" | Mixed mode is off, the password is not set, or the service was not restarted. Repeat sections 2 and 4. |
 | "ECONNREFUSED" or "Failed to connect" | TCP/IP is off, the port is not 1433, the SQL Server service is stopped, or the firewall blocks port 1433. |
-| "Cannot open database Hospital" | The script was not run. Run `hospital_completo.sql`. |
+| `/api/health` answers 503 `{"ok":false,"db":"down"}` and the server console logs a "Health check: database down" warning | The database `Hospital` does not exist (the script was not run) or the connection fails. Run `hospital_completo.sql` or check sections 2, 4 and 5. |
 | Msg 1934 (QUOTED_IDENTIFIER) | Run the script from SSMS, or with `sqlcmd -I`. |
 | "La base Hospital ya existe" | It already exists. Run `000_reiniciar_base.sql` first only if you want to rebuild (it deletes the data). |
 | Accents look wrong | Open the `.sql` file in SSMS: it is UTF-8 with BOM. |

@@ -369,6 +369,7 @@ BEGIN
     ) AS x
     WHERE d.id_especialidad = @id_especialidad
       AND d.activo = 1
+      AND EXISTS (SELECT 1 FROM dbo.especialidad AS esp WHERE esp.id_especialidad = d.id_especialidad AND esp.activo = 1) -- especialidad inactiva no lista doctores xd
       AND (@id_paciente IS NULL
            OR (@es_ped = 1 AND @menor_inicio = 1)
            OR (@es_ped = 0 AND (@adulto_fin = 1 OR d.atiende_menores = 1)))

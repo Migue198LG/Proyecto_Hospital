@@ -7,6 +7,7 @@ import { VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { requireHospitalNetwork, requireStaffRole } from '../network.js';
+import { parseDateText, parseIdText } from './catalog.js';
 
 export const staffRouter = Router();
 
@@ -29,15 +30,13 @@ function room(code: unknown): string | null {
 }
 
 staffRouter.get('/doctor-agenda', async (req, res) => {
-  const n = Number(req.query.doctorId);
-  const doctorId = typeof req.query.doctorId === 'string' && Number.isInteger(n) && n > 0 ? n : undefined;
-  const date = String(req.query.date ?? '');
-  if (!doctorId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw new AppError('VALIDATION_ERROR');
+  const doctorId = parseIdText(req.query.doctorId); // canonical positive int32 or VALIDATION_ERROR xd
+  const date = parseDateText(req.query.date); // real calendar date or VALIDATION_ERROR xd
   if (config.useMocks) return res.json(mocks.listDoctorAgenda(doctorId, date));
   const result = await (await getPool())
     .request()
     .input('id_doctor', sql.Int, doctorId)
-    .input('fecha', sql.Date, date)
+    .input('fecha', sql.Date, new Date(date + 'T00:00:00Z')) // UTC midnight: the server's time zone cannot shift the day xd
     .query(
       `SELECT folio, paciente, fecha_local, hora_inicio_local, hora_fin_local, consultorio, estado FROM ${VIEW_DOCTOR_AGENDA} WHERE id_doctor = @id_doctor AND fecha_local = @fecha ORDER BY hora_inicio_local`,
     );
