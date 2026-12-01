@@ -1657,8 +1657,10 @@ RETURN
         FROM d AS d1 CROSS JOIN d AS d2 CROSS JOIN d AS d3 CROSS JOIN d AS d4
     ),
     base AS (
-        -- Primer punto de la rejilla de 30 minutos igual o posterior a desde (2000-01-01 esta en la rejilla) xd
-        SELECT (DATEDIFF_BIG(millisecond, '20000101', @desde_utc) + 1799999) / 1800000 AS ranura0
+        -- Primer punto de la rejilla de 30 minutos igual o posterior al mayor entre desde y referencia + 48 h, para que el tope cubra toda la ventana reservable (2000-01-01 esta en la rejilla) xd
+        SELECT (DATEDIFF_BIG(millisecond, '20000101',
+                    CASE WHEN @desde_utc > DATEADD(hour, 48, @referencia_utc) THEN @desde_utc ELSE DATEADD(hour, 48, @referencia_utc) END)
+                + 1799999) / 1800000 AS ranura0
     ),
     candidatos AS (
         SELECT CAST(DATEADD(minute, CAST((b.ranura0 + n.i) * 30 AS int), CAST('20000101' AS datetime2(3))) AS datetime2(3)) AS inicio
@@ -2303,6 +2305,7 @@ BEGIN
     ) AS x
     WHERE d.id_especialidad = @id_especialidad
       AND d.activo = 1
+      AND EXISTS (SELECT 1 FROM dbo.especialidad AS esp WHERE esp.id_especialidad = d.id_especialidad AND esp.activo = 1) -- especialidad inactiva no lista doctores xd
       AND (@id_paciente IS NULL
            OR (@es_ped = 1 AND @menor_inicio = 1)
            OR (@es_ped = 0 AND (@adulto_fin = 1 OR d.atiende_menores = 1)))

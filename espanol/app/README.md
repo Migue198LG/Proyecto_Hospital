@@ -1,6 +1,8 @@
 # App del hospital: ejecutarla con la base de datos real
 
 > **Estado (2026-11-30):** los scripts de la base `001`–`007` están completos; constrúyelos con `hospital_completo.sql`.
+>
+> **Pantallas del front:** las pantallas del paciente (selector de paciente, asistente de agendado, confirmación y "Mis citas") pertenecen a los equipos del front. Si todavía no están integradas cuando ensayes, demuestra el mismo flujo con solicitudes directas (sección 8, "Demostración sin las pantallas").
 
 ## 1. Qué es
 
@@ -36,7 +38,7 @@ El script crea el login `app_hospital` con una contraseña aleatoria que nadie c
 ALTER LOGIN app_hospital WITH PASSWORD = N'elige-una-contraseña';
 ```
 
-Nunca la subas al repositorio. Este login solo puede ejecutar los procedimientos almacenados de la app y leer dos vistas (D-51).
+Nunca la subas al repositorio. Este login solo puede ejecutar los procedimientos almacenados de la app y leer cuatro vistas, `vw_pacientes_demo`, `vw_citas_paciente`, `vw_agenda_doctor` y `vw_seguimiento_recepcion` (D-51).
 
 ## 5. Configurar la app
 
@@ -94,12 +96,12 @@ Usa un `doctorId` que exista (`8` es la Dra. Treviño; mira los ids de demostrac
 | --- | --- | --- | --- | --- |
 | 1 | La laptop | `http://localhost:3000/api/staff/doctor-agenda?doctorId=8&date=<día-hábil-agendado>` | no hace falta (el loopback está en la lista) | 200 con JSON |
 | 2 | Un teléfono u otra computadora en el mismo Wi-Fi | `http://<IP-LAN>:3000/api/staff/doctor-agenda?doctorId=8&date=<día-hábil-agendado>` | No | 403 `{"code":"OUTSIDE_HOSPITAL_NETWORK","message":"Disponible solo desde la red del hospital."}` |
-| 2b | Igual que 2, después de agregar `192.168.50.0/24` a `HOSPITAL_NETWORK_CIDRS` y reiniciar | la misma URL | Sí | 200 con JSON |
-| 3 | La otra computadora, con un encabezado falsificado (abajo) | la misma URL | No | Sigue el 403: el encabezado solo se cree si viene de un proxy de la lista |
-| 4 | La otra computadora | `http://<IP-LAN>:3000/api/specialties` | No | 200: las rutas de pacientes no tienen restricción |
-| 5 | Los casos 1 a 2b otra vez | `/api/staff/reception-follow-up` | según cada caso | Los mismos resultados que `doctor-agenda` |
+| 3 | La otra computadora, con un encabezado falsificado (abajo), con la LAN todavía sin agregar | la misma URL | No | Sigue el 403: el encabezado solo se cree si viene de un proxy de la lista |
+| 4 | Igual que 2, después de agregar `192.168.50.0/24` a `HOSPITAL_NETWORK_CIDRS` y reiniciar | la misma URL | Sí | 200 con JSON |
+| 5 | La otra computadora | `http://<IP-LAN>:3000/api/specialties` | Cualquiera | 200: las rutas de pacientes no tienen restricción |
+| 6 | Los casos 1 a 4 otra vez | `/api/staff/reception-follow-up` | según cada caso | Los mismos resultados que `doctor-agenda` |
 
-Encabezado falsificado del caso 3, en PowerShell de la otra computadora:
+Ejecuta el caso 3 antes del caso 4. Encabezado falsificado del caso 3, en PowerShell de la otra computadora:
 
 ```bash
 Invoke-WebRequest -Uri "http://<IP-LAN>:3000/api/staff/doctor-agenda?doctorId=8&date=<día-hábil-agendado>" -Headers @{"X-Forwarded-For"="127.0.0.1"}
@@ -151,11 +153,60 @@ Las 9 validaciones (los mensajes vienen de `app/server/errors.ts`):
 | Más de 3 meses | La cita no puede agendarse con más de 3 meses de anticipación. | Solicitud directa con inicio a más de 3 meses. |
 | Cita pendiente con el mismo médico | Ya existe una cita pendiente con este médico. | Agenda dos veces con el mismo médico y el mismo paciente. |
 | Edad frente a especialidad | La especialidad no corresponde a la edad del paciente. | Una adulta elige Pediatría con una solicitud directa, o un menor con un médico que no atiende menores. |
-| Paciente inactivo | El paciente no está activo. | Elige a Rodrigo Paredes Luna. |
-| Médico o especialidad inactivos | El médico o la especialidad no está disponible. | Solicitud directa con el id de un médico o una especialidad inactivos. |
+| Paciente inactivo | El paciente no está activo. | Elige a Rodrigo Paredes Luna, o envía `patientId` 15. |
+| Médico o especialidad inactivos | El médico o la especialidad no está disponible. | Solicitud directa con el médico inactivo `doctorId` 13 (DOC-DER-00013) y `specialtyId` 2; los datos de prueba no tienen una especialidad inactiva. |
 | Datos inválidos | Los datos enviados no son válidos. | Solicitud directa con un campo faltante o mal formado. |
 
-"Solicitud directa" significa enviar la petición de agendado sin usar la pantalla, por ejemplo desde la consola del navegador o un cliente REST; pide a quien lleva la tarea de la API (tarea 4) que lo muestre.
+"Solicitud directa" significa enviar la petición sin usar la pantalla; la subsección siguiente da los comandos exactos.
+
+### Demostración sin las pantallas (solicitudes directas)
+
+Úsala cuando las pantallas del paciente aún no estén integradas, o como respaldo. El servidor debe estar corriendo (sección 6). Cambia `2026-12-07` por un día hábil con al menos 2 días de anticipación (los médicos atienden de lunes a viernes) y usa un `startAt` exacto devuelto por el paso 4. La especialidad `1` es Cardiología en una base construida desde cero (es la primera que inserta `espanol/DB/002_catalogos.sql`); Dermatología es la `2`.
+
+Windows PowerShell:
+
+```bash
+Invoke-RestMethod http://localhost:3000/api/demo/patients
+Invoke-RestMethod "http://localhost:3000/api/specialties?patientId=12"
+Invoke-RestMethod "http://localhost:3000/api/doctors?specialtyId=1&patientId=12"
+Invoke-RestMethod "http://localhost:3000/api/doctors/8/slots?date=2026-12-07"
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/appointments -ContentType 'application/json' -Body '{"patientId":12,"doctorId":8,"specialtyId":1,"startAt":"2026-12-07T08:00:00-06:00"}'
+Invoke-RestMethod http://localhost:3000/api/patients/12/appointments
+```
+
+macOS o Linux (sin `curl`; `node -e` con `fetch`, Node 18 o posterior). Cada comando imprime el estado HTTP y el cuerpo:
+
+```bash
+node -e "fetch('http://localhost:3000/api/demo/patients').then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/specialties?patientId=12').then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/doctors?specialtyId=1&patientId=12').then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/doctors/8/slots?date=2026-12-07').then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/appointments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patientId:12,doctorId:8,specialtyId:1,startAt:'2026-12-07T08:00:00-06:00'})}).then(async r=>console.log(r.status,await r.text()))"
+node -e "fetch('http://localhost:3000/api/patients/12/appointments').then(async r=>console.log(r.status,await r.text()))"
+```
+
+1. `GET /api/demo/patients`: los 16 pacientes de demostración.
+2. `GET /api/specialties?patientId=12`: las especialidades que Lucía puede agendar.
+3. `GET /api/doctors?specialtyId=1&patientId=12`: los médicos de Cardiología.
+4. `GET /api/doctors/8/slots?date=...`: los horarios libres de la Dra. Treviño ese día.
+5. `POST /api/appointments`: el agendado. Esperado: 201 con un `folio`, estado "Agendada pendiente de pago", una `paymentReference` de 20 dígitos, un `paymentDeadline` y precio 850.
+6. `GET /api/patients/12/appointments`: aparece la cita nueva.
+
+Para provocar cada validación, repite el paso 5 con los cambios de abajo (las validaciones se ejecutan en este orden). PowerShell muestra una respuesta no 2xx como error; para leer su cuerpo, envuelve la llamada: `try { Invoke-RestMethod ... } catch { $_.ErrorDetails.Message }`. Con `node -e` el cuerpo ya se imprime.
+
+| Validación | Cambio a la solicitud del paso 5 | Esperado |
+| --- | --- | --- |
+| `PENDING_WITH_SAME_DOCTOR` | Envía la misma solicitud otra vez después del paso 5. | 409 |
+| `PATIENT_INACTIVE` | `patientId` 15 (Rodrigo). | 403 |
+| `DOCTOR_OR_SPECIALTY_INACTIVE` | `doctorId` 13 y `specialtyId` 2: el médico inactivo DOC-DER-00013 (Dermatología). Los datos de prueba no tienen una especialidad inactiva. | 422 |
+| `AGE_SPECIALTY_MISMATCH` | `patientId` 13 (Mateo, menor) con `doctorId` 8, que no atiende menores. | 422 |
+| `OUTSIDE_DOCTOR_SCHEDULE` | `startAt` a las `06:00` de un día hábil. | 422 |
+| `TOO_SOON_48H` | Un `startAt` con la fecha de mañana a las `08:00` (mañana debe ser día hábil). | 422 |
+| `TOO_FAR_3_MONTHS` | Un día hábil dentro de 4 meses a las `08:00`. | 422 |
+| `VALIDATION_ERROR` | `startAt` con minutos fuera de la rejilla de 30 minutos, como `T08:15:00-06:00`. | 400 |
+| `SLOT_TAKEN` | Después de que Lucía lo agendó en el paso 5, repite la solicitud con `patientId` 10 (Javier) y el mismo `startAt`. Funciona solo si Javier no tiene una cita pendiente con el médico 8 (si la tiene, obtienes `PENDING_WITH_SAME_DOCTOR`); busca su id como en la consulta de arriba. | 409 |
+
+Si un resultado difiere, recuerda que los ids corresponden a una base construida desde cero.
 
 ## 9. Mostrar las partes de la base en SSMS
 
@@ -216,7 +267,7 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 - [ ] `app/.env` está lleno y nunca se sube al repositorio.
 - [ ] `npm install`, `npm run build` y `npm start` funcionan.
 - [ ] `/api/health` muestra `db` up.
-- [ ] Una cita agendada y visible en "Mis citas".
+- [ ] Una cita agendada (por la pantalla o con la solicitud directa) y visible en "Mis citas" o en `GET /api/patients/12/appointments`.
 - [ ] Al menos tres errores de validación provocados.
 - [ ] Funciones, vistas, conteo de filas y la nota de normalización mostrados en SSMS.
 - [ ] Todos saben reconstruir: ejecutar `000_reiniciar_base.sql` y luego `hospital_completo.sql`.
@@ -237,7 +288,7 @@ Todo esto queda para la entrega final (`docs/09-roadmap.md`, "Deferred to the fi
 | --- | --- |
 | "Login failed for user app_hospital" | El modo mixto está apagado, la contraseña no está puesta o no se reinició el servicio. Repite las secciones 2 y 4. |
 | "ECONNREFUSED" o "Failed to connect" | TCP/IP está apagado, el puerto no es 1433, el servicio de SQL Server está detenido o el firewall bloquea el puerto 1433. |
-| "Cannot open database Hospital" | No se ejecutó el script. Ejecuta `hospital_completo.sql`. |
+| `/api/health` responde 503 `{"ok":false,"db":"down"}` y la consola del servidor registra una advertencia "Health check: database down" | La base `Hospital` no existe (no se ejecutó el script) o la conexión falla. Ejecuta `hospital_completo.sql` o revisa las secciones 2, 4 y 5. |
 | Msg 1934 (QUOTED_IDENTIFIER) | Ejecuta el script desde SSMS o con `sqlcmd -I`. |
 | "La base Hospital ya existe" | Ya existe. Ejecuta antes `000_reiniciar_base.sql` solo si quieres reconstruir (borra los datos). |
 | Los acentos se ven mal | Abre el `.sql` en SSMS: está en UTF-8 con BOM. |
