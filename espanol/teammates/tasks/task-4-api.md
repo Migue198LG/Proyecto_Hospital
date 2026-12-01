@@ -304,3 +304,32 @@ Rutas del personal (sección 4 de `requests.http`). Funcionan solo desde la red 
 Qué decir: "Las rutas del paciente funcionan desde cualquier red. Las rutas del personal funcionan solo desde la red del hospital. El servidor revisa la dirección de cada petición antes de leer datos."
 
 Si en la laptop todas las peticiones del personal responden 403, `app/.env` no tiene la línea `HOSPITAL_NETWORK_CIDRS`. Copie la línea de `app/.env.example` y reinicie el servidor.
+
+### Llegadas de recepción (sección 5 de `requests.http`)
+
+Rutas del personal: solo desde la red del hospital. Mientras no hay inicio de sesión, la recepcionista es `DEMO_RECEPTIONIST_LOGIN` de `app/.env` (`REC-00001`, D-87).
+
+Prepare: cree la base otra vez. Después ejecute `espanol/DB/pruebas/preparar_demo_llegadas.sql` (`app/README.md`, "Demo data for arrivals"). El script crea cuatro citas pagadas para hoy e imprime la ventana de llegada de cada una.
+
+| Ruta | Qué hace | Cómo mostrarla | Respuesta esperada |
+| --- | --- | --- | --- |
+| `GET /api/staff/arrivals` | Muestra las citas de hoy para el mostrador de llegadas: paciente, tutor de un menor, médico, consultorio, pagada o no, ventana abierta o no. | Envíe "Arrivals of today". Busque "Demo Llegada Menor". Ponga su `appointmentId` en `@arrivalMinor` y su `guardianId` en `@arrivalGuardian`. Revise que su `windowOpen` es `true`; si no, espere (10 minutos como máximo). | 200 y una lista con las cuatro citas "Demo Llegada". |
+| `POST /api/staff/arrivals` | Registra la llegada. El procedimiento revisa el pago, el estado, la ventana (de 15 minutos antes a 15 minutos después del inicio, D-43) y el tutor de un menor (D-70). | Envíe "Minor without the guardian". Después envíe "Arrival OK: minor with the guardian present". Después envíe "Same arrival again". | 422 `CHECKIN_GUARDIAN_REQUIRED`. Después 201 con el folio, el paciente, el médico, el consultorio y la hora de llegada. Después 409 `CHECKIN_ALREADY_DONE`. |
+
+Qué decir: "Recepción registra una llegada solo para una cita pagada y solo dentro de la ventana. Un menor llega solo con el tutor del vínculo. Las reglas están en el procedimiento almacenado."
+
+### Cancelaciones y reembolsos (sección 6 de `requests.http`)
+
+Las rutas del paciente funcionan desde cualquier red. Mientras no hay inicio de sesión, el id del paciente viene en la petición (SPEC-009). Las rutas de recepción son rutas del personal. Los valores de modo base de datos de abajo son correctos durante las primeras 20 horas después de crear la base.
+
+| Ruta | Qué hace | Cómo mostrarla | Respuesta esperada |
+| --- | --- | --- | --- |
+| `GET /api/appointments/:folio/cancellation?patientId=` | Muestra si el paciente puede cancelar, las bandas de reembolso (RN-07) y el reembolso de este momento. No cambia nada. | Envíe "Cancellation preview: refund bands and estimate". | 200. `cancelable` es `true`. Para CIT-2026-000075: `currentPercent` 100, `estimatedRefund` 500. |
+| `POST /api/appointments/:folio/cancel` con `{"patientId":12}` | Cancela la cita y crea el reembolso. | Envíe "Patient cancels the paid appointment". Después envíe "Cancel the same appointment again". | 200: "Cancelada por el paciente", `refundPercent` 100, `refundAmount` 500, `refundState` "processing". Después 409 `CANCEL_NOT_ALLOWED`. |
+| `GET /api/patients/:id/refunds` | Muestra los reembolsos del paciente. El reembolso es simulado (D-38). | Envíe "Refunds of the patient". Envíela otra vez después de 5 minutos. | 200. Primero `state` es "processing". Después de `REFUND_SIMULATED_DELAY_MINUTES` (5 por omisión) es "completed". |
+| `POST /api/staff/appointments/:folio/cancel` | Recepción cancela a nombre del paciente. Recepción no puede cancelar un seguimiento gratuito (D-80). | Envíe "Reception cancels on the patient's behalf". Después envíe "Reception cancels a free follow-up (database) or a canceled appointment (mock)". | 200 con el reembolso (CIT-2026-000064: 700). Después 409 `CANCEL_NOT_ALLOWED`. |
+| `GET /api/staff/cancellations/recent` | Muestra las cancelaciones de los últimos 30 días, sin datos clínicos. | Envíe "Reception: cancellations of the last 30 days". | 200 y una lista. Los dos primeros elementos son las dos cancelaciones de arriba. |
+
+Qué decir: "El reembolso depende del tiempo antes del inicio: 48 horas o más, 100 %; de 24 a 48 horas, 50 %; menos de 24 horas, 0 %. Después del inicio, el paciente no puede cancelar. El procedimiento cancela, escribe la bitácora y crea el reembolso en una sola transacción."
+
+En modo base de datos el servidor ejecuta un barrido cada 60 segundos (D-89). El barrido vence las citas sin pagar después de su plazo de 8 horas y completa los reembolsos simulados. Así, los datos cambian mientras el servidor funciona.
