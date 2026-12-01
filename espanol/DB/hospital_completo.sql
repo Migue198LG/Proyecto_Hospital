@@ -2393,6 +2393,8 @@ GRANT SELECT ON OBJECT::dbo.vw_citas_paciente TO rol_portal_paciente;
 -- Rutas del personal (app/server/routes/staff.ts), protegidas por la verificacion de red del hospital xd
 GRANT SELECT ON OBJECT::dbo.vw_agenda_doctor TO rol_portal_paciente;
 GRANT SELECT ON OBJECT::dbo.vw_seguimiento_recepcion TO rol_portal_paciente;
+-- Vista de la cola de revisión del administrador, leída por la ruta de personal de revisión (solo desde la red del hospital) xd
+GRANT SELECT ON OBJECT::dbo.vw_revision_administrador TO rol_portal_paciente;
 GO
 
 -- Cinturon y tirantes: nadie cambia ni borra bitacoras ni el registro de salud autorreportado xd
