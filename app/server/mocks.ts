@@ -86,7 +86,9 @@ export function listDoctors(specialtyId: number, patientId?: number): Doctor[] {
   const patient = patients.find((p) => p.id === patientId);
   if (patientId !== undefined && !patient) throw new AppError('VALIDATION_ERROR'); // the database raises 51009 xd
   const specialty = specialties.find((s) => s.id === specialtyId);
-  const minorOutsidePediatrics = patient !== undefined && isMinor(patient) && specialty?.code !== 'PED';
+  if (specialty === undefined) return []; // unknown or inactive specialty xd
+  if (patient !== undefined && !isMinor(patient) && specialty.code === 'PED') return []; // adults are not seen in Pediatría xd
+  const minorOutsidePediatrics = patient !== undefined && isMinor(patient) && specialty.code !== 'PED';
   return doctors
     .filter((d) => d.specialtyId === specialtyId && (!minorOutsidePediatrics || d.attendsMinors))
     .map(({ id, name, shift, days }) => ({ id, name, shift, days }));

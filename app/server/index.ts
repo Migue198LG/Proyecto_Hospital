@@ -102,8 +102,11 @@ function shutdown(): void {
   if (shuttingDown) return;
   shuttingDown = true;
   setTimeout(() => process.exit(1), 10000).unref();
-  server.close();
-  void closePool().then(() => process.exit(0));
+  // Stop accepting; exit only after in-flight requests finish, then close the pool. xd
+  server.close(() => {
+    void closePool().then(() => process.exit(0));
+  });
+  server.closeIdleConnections?.(); // idle keep-alive sockets must not hold the shutdown xd
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

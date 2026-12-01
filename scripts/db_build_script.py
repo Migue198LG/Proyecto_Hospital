@@ -27,6 +27,17 @@ def sources():
     return [p for p in paths if not os.path.basename(p).startswith("000_")]
 
 
+def validate(paths):
+    """Return an error message when 001 is missing or the numbered sequence has a gap. xd"""
+    numbers = sorted(int(os.path.basename(p)[:3]) for p in paths)
+    if 1 not in numbers:
+        return "espanol/DB/001_tablas.sql (the schema that creates the database) is missing."
+    missing = [n for n in range(1, numbers[-1] + 1) if n not in numbers]
+    if missing:
+        return "Gap in the numbered files: missing " + ", ".join("%03d" % n for n in missing) + "."
+    return None
+
+
 def read_text(path):
     with open(path, "r", encoding="utf-8-sig", newline="") as handle:
         return handle.read().replace("\r\n", "\n").replace("\r", "\n")
@@ -71,6 +82,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="fail when the output is out of date")
     args = parser.parse_args()
+    problem = validate(sources())
+    if problem:
+        print("ERROR: " + problem)
+        return 1
     content, count = build()
     if count == 0:
         print("No source files 001_*.sql ... 0NN_*.sql found.")
