@@ -164,7 +164,7 @@ DECLARE @pa1 int, @pa2 int, @pa3 int, @pa4 int, @pa5 int, @pa6 int, @pa7 int, @p
 DECLARE @pno int, @pm1 int, @pm2 int, @pt18 int, @pf int, @pinact int, @pdl1 int, @pdl2 int, @pvw1 int, @pvw2 int;
 DECLARE @pinact2 int, @pinacta int, @pr1 int;
 DECLARE @pl_adulto int, @pl_menor int, @pl_18 int;
-DECLARE @tm1 int, @tm2 int, @t18 int, @tf int, @dummy int;
+DECLARE @tm1 int, @tm2 int, @t18 int, @tf int, @dummy int, @pmi int, @tmi int;
 EXEC #mk_pac 'pa1', @run, '1990-05-15', 1, 1, @pa1 OUTPUT;
 EXEC #mk_pac 'pa2', @run, '1988-02-10', 1, 1, @pa2 OUTPUT;
 EXEC #mk_pac 'pa3', @run, '1985-07-01', 1, 1, @pa3 OUTPUT;
@@ -183,6 +183,9 @@ EXEC #mk_pac 'pinact2', @run, '1990-04-04', 1, 0, @pinact2 OUTPUT;
 UPDATE dbo.cuenta_usuario SET activo = 0 WHERE id_cuenta_usuario = (SELECT id_cuenta_usuario FROM dbo.paciente WHERE id_paciente = @pinact2);
 EXEC #mk_pac 'pinacta', @run, '1990-05-05', 1, 1, @pinacta OUTPUT;
 UPDATE dbo.cuenta_usuario SET activo = 0 WHERE id_cuenta_usuario = (SELECT id_cuenta_usuario FROM dbo.paciente WHERE id_paciente = @pinacta);
+EXEC #mk_pac 'pmi', @run, '2016-01-01', 0, 0, @pmi OUTPUT;
+EXEC #mk_tutor 'tmi', @run, @pmi, @rec, @tmi OUTPUT;
+UPDATE dbo.cuenta_usuario SET activo = 0 WHERE id_cuenta_usuario = @tmi;
 EXEC #mk_pac 'pr1', @run, '1974-06-06', 1, 1, @pr1 OUTPUT;
 EXEC #mk_pac 'pdl1', @run, '1978-02-02', 1, 1, @pdl1 OUTPUT;
 EXEC #mk_pac 'pdl2', @run, '1977-03-03', 1, 1, @pdl2 OUTPUT;
@@ -207,7 +210,7 @@ DECLARE @d_mge int, @r_mge smallint, @d_mge2 int, @r_mge2 smallint, @d_mge3 int,
 DECLARE @d_car int, @r_car smallint, @d_car0 int, @r_car0 smallint, @d_ped int, @r_ped smallint;
 DECLARE @d_roominact int, @r_roominact smallint, @d_unav int, @r_unav smallint, @d_docinact int, @r_docinact smallint;
 DECLARE @d_empinact int, @r_empinact smallint, @d_dl int, @r_dl smallint, @d_vw1 int, @r_vw1 smallint, @d_vw2 int, @r_vw2 smallint;
-DECLARE @d_hor int, @r_hor smallint, @rc3 smallint;
+DECLARE @d_hor int, @r_hor smallint, @rc3 smallint, @d_hs int, @r_hs smallint;
 EXEC #mk_doc @run, 1,  'MGE', 0, 1, 1, 1, @rec, NULL, @d_mge OUTPUT, @r_mge OUTPUT;
 EXEC #mk_doc @run, 2,  'MGE', 0, 1, 1, 1, @rec, NULL, @d_mge2 OUTPUT, @r_mge2 OUTPUT;
 EXEC #mk_doc @run, 3,  'MGE', 0, 1, 1, 1, @rec, @r_mge, @d_mge3 OUTPUT, @rc3 OUTPUT;   -- comparte consultorio con el primero xd
@@ -223,6 +226,7 @@ EXEC #mk_doc @run, 12, 'MGE', 0, 1, 1, 1, @rec, NULL, @d_dl OUTPUT, @r_dl OUTPUT
 EXEC #mk_doc @run, 13, 'MGE', 0, 1, 1, 1, @rec, NULL, @d_vw1 OUTPUT, @r_vw1 OUTPUT;
 EXEC #mk_doc @run, 14, 'MGE', 0, 1, 1, 1, @rec, NULL, @d_vw2 OUTPUT, @r_vw2 OUTPUT;
 EXEC #mk_doc @run, 15, 'MGE', 0, 1, 1, 1, @rec, NULL, @d_hor OUTPUT, @r_hor OUTPUT;
+EXEC #mk_doc @run, 16, 'MGE', 0, 1, 1, 1, @rec, NULL, @d_hs OUTPUT, @r_hs OUTPUT;   -- doctor propio del caso de 22 inicios, sin citas de fechas fijas xd
 -- Ausencia del doctor de prueba el jueves 2027-03-04, dia completo xd
 INSERT INTO dbo.indisponibilidad_doctor (id_doctor, fecha_inicio, fecha_fin, motivo, id_cuenta_creacion)
 VALUES (@d_unav, '2027-03-04', '2027-03-04', N'Prueba de ausencia', @rec);
@@ -319,6 +323,7 @@ EXEC #reservar N'51009 falla: especialidad distinta de la del doctor', @pa2, @d_
 -- ===== 51007 PATIENT_INACTIVE xd
 EXEC #reservar N'51007 falla: paciente inactivo', @pinact, @d_mge2, @e_mge, @s1, @r, NULL, 51007;
 EXEC #reservar N'51007 falla: paciente inactivo con su cuenta tambien inactiva', @pinact2, @d_mge2, @e_mge, @s1, @r, NULL, 51007;
+EXEC #reservar N'51007 falla: menor inactivo sin cuenta propia y tutor con cuenta inactiva', @pmi, @d_mge2, @e_mge, @s1, @r, NULL, 51007;
 EXEC #reservar N'51009 falla: paciente activo con su cuenta desactivada', @pinacta, @d_mge2, @e_mge, @s1, @r, NULL, 51009;
 
 -- ===== 51008 DOCTOR_OR_SPECIALTY_INACTIVE xd
@@ -380,7 +385,7 @@ EXEC #verificar N'Doctores de pediatria para un menor: turno y dias en espanol',
 -- ===== Horarios del doctor: 22 inicios en un dia libre (07:00 a 12:00 y 14:00 a 19:00) xd
 DECLARE @dia date = DATEADD(day, 10, CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date));
 DELETE FROM #hor;
-INSERT INTO #hor EXEC dbo.usp_horarios_doctor @id_doctor = @d_hor, @fecha = @dia;
+INSERT INTO #hor EXEC dbo.usp_horarios_doctor @id_doctor = @d_hs, @fecha = @dia;
 SET @c = CASE WHEN (SELECT COUNT(*) FROM #hor) = 22
                AND (SELECT MIN(startAt) FROM #hor) = dbo.fn_utc_desde_local(DATEADD(hour, 7, CAST(@dia AS datetime2(3))))
                AND (SELECT MAX(startAt) FROM #hor) = dbo.fn_utc_desde_local(DATEADD(hour, 19, CAST(@dia AS datetime2(3))))
@@ -390,6 +395,14 @@ DELETE FROM #hor;
 INSERT INTO #hor EXEC dbo.usp_horarios_doctor @id_doctor = 0, @fecha = @dia;
 SET @c = CASE WHEN NOT EXISTS (SELECT 1 FROM #hor) THEN 1 ELSE 0 END;
 EXEC #verificar N'Horarios de un doctor inexistente: conjunto vacio', @c, N'hay horarios para un doctor inexistente';
+
+-- Fechas fuera de la ventana reservable o lejanas: conjunto vacio, sin desbordamiento xd
+DELETE FROM #hor;
+INSERT INTO #hor EXEC dbo.usp_horarios_doctor @id_doctor = @d_hs, @fecha = '9998-12-31';
+INSERT INTO #hor EXEC dbo.usp_horarios_doctor @id_doctor = @d_hs, @fecha = '6090-01-01';
+INSERT INTO #hor EXEC dbo.usp_horarios_doctor @id_doctor = @d_hs, @fecha = '2000-01-01';
+SET @c = CASE WHEN NOT EXISTS (SELECT 1 FROM #hor) THEN 1 ELSE 0 END;
+EXEC #verificar N'Horarios con fechas fuera de la ventana o lejanas: vacio', @c, N'hubo horarios o un error de desbordamiento';
 
 -- ===== Vista del paciente (004_vistas.sql); se omite si la vista aun no existe xd
 IF OBJECT_ID('dbo.vw_citas_paciente', 'V') IS NULL

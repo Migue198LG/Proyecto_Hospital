@@ -101,3 +101,11 @@ Each phase is built by a fresh builder subagent and reviewed by a deep reviewer 
 ## 9. Out of scope
 
 Login, sessions, and the other roles' screens; procedures other than those of §5 (payments, cancellations, check-in, sales); reconciling the documents with the canvases (owned by the parent session through `plans/2026-11-30-artifact-alignment.md`); an English version of the database.
+
+## 10. Changes during execution (2026-11-30)
+
+- Canvas alignment (D-86, `plans/2026-11-30-artifact-alignment.md` section 1): `bloque_horario.id_turno` (whole-shift blocks), `indisponibilidad_doctor` with inclusive local dates, the folio and 20-digit línea de captura CHECKs, `declined` payment events, and the `schedule_changed` account event; recorded in `espanol/DB/ajustes-lienzo.csv` (49 tables, 483 columns). The línea de captura is `048261203301` followed by 8 digits of `seq_linea_captura`, and the three-month cutoff is date-granular: the last bookable local date is the local reference date plus three calendar months (PAC-41), so `fn_limite_tres_meses` returns local midnight of the following day.
+- Doctor names carry the title derived from the CURP sex letter (`fn_titulo_personal`, ACC-03); added `fn_horarios_especialidad` (ACC-01), `fn_proxima_fecha_doctor` and `fn_horarios_por_dia` (PAC-09), and `vw_bitacora_estado_cita` (ADM-25).
+- A booking lock that times out after 5 seconds raises 51010 (AGENDA_BUSY, HTTP 503); `usp_horarios_doctor` returns no rows outside the bookable window.
+- `app_hospital` also reads `vw_agenda_doctor` and `vw_seguimiento_recepcion` for the staff routes, which only answer from the hospital network (D-03/D-09/D-41; `app/server/network.ts`).
+- Section 2 items of the alignment plan that change other flows were left out except test data.

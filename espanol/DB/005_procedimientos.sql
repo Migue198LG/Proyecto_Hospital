@@ -2,7 +2,7 @@
   005_procedimientos.sql xd
   Procedimientos de la base Hospital: vencimiento de citas, agenda de citas y listados de la agenda xd
   Se puede volver a correr: todo se crea con CREATE OR ALTER xd
-  Los errores de negocio se lanzan con THROW 51001 a 51009 (misma tabla que app/server/errors.ts) xd
+  Los errores de negocio se lanzan con THROW 51001 a 51010 (misma tabla que app/server/errors.ts) xd
   El procedimiento interno recibe la referencia de tiempo para poder probarlo con fechas fijas xd
 */
 USE Hospital;
@@ -36,8 +36,8 @@ BEGIN
     BEGIN TRY
         IF @propia = 1 BEGIN TRANSACTION;
         -- Candado global de la agenda; si ya se tiene dentro de la reserva, se vuelve a pedir sin problema xd
-        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
-        IF @rc < 0 THROW 51001, N'No se pudo reservar el horario.', 1;
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
 
         UPDATE c
@@ -102,19 +102,19 @@ BEGIN
         BEGIN TRANSACTION;
 
         -- Candados: primero el global de la agenda, luego doctor y paciente xd
-        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
-        IF @rc < 0 THROW 51001, N'No se pudo reservar el horario.', 1;
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
 
         -- Parametros obligatorios; se revisan antes de armar los nombres de los candados xd
         IF @id_paciente IS NULL OR @id_doctor IS NULL OR @id_especialidad IS NULL OR @fecha_inicio_utc IS NULL
             THROW 51009, N'Faltan datos obligatorios para agendar la cita.', 1;
 
         SET @recurso = N'cita_doctor_' + CAST(@id_doctor AS nvarchar(12));
-        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
-        IF @rc < 0 THROW 51001, N'No se pudo reservar el horario.', 1;
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
         SET @recurso = N'cita_paciente_' + CAST(@id_paciente AS nvarchar(12));
-        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
-        IF @rc < 0 THROW 51001, N'No se pudo reservar el horario.', 1;
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
 
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
         SET @fecha_local_ref = CAST(dbo.fn_hora_local(@ref) AS date);
@@ -163,6 +163,9 @@ BEGIN
             -- Un paciente inactivo conserva su cuenta propia en cualquier estado, para que falle con 51007 y no con 51009 xd
             IF @cuenta IS NULL AND @pac_activo = 0 AND @cta_paciente IS NOT NULL
                 SET @cuenta = @cta_paciente;
+            -- Igual para el menor inactivo sin cuenta propia: queda la del tutor del vinculo activo en cualquier estado xd
+            IF @cuenta IS NULL AND @pac_activo = 0 AND @es_menor_ref = 1 AND @cta_tutor IS NOT NULL
+                SET @cuenta = @cta_tutor;
         END;
         IF @cuenta IS NULL THROW 51009, N'No hay una cuenta autorizada para agendar la cita de este paciente.', 1;
         SELECT @es_recepcion = CASE WHEN r.codigo = 'receptionist' THEN 1 ELSE 0 END
@@ -193,8 +196,8 @@ BEGIN
 
         -- Candado del consultorio y liberacion de retenciones vencidas que lo ocupan xd
         SET @recurso = N'cita_consultorio_' + CAST(@id_consultorio AS nvarchar(12));
-        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
-        IF @rc < 0 THROW 51001, N'No se pudo reservar el horario.', 1;
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
         EXEC dbo.usp_vencer_citas @fecha_referencia = @ref, @id_consultorio = @id_consultorio;
 
         SET @folio_previo = NULL;
@@ -380,6 +383,15 @@ CREATE OR ALTER PROCEDURE dbo.usp_horarios_doctor
 AS
 BEGIN
     SET NOCOUNT ON;
+    DECLARE @ahora datetime2(3) = SYSUTCDATETIME();
+    -- Si el dia local completo no puede contener un inicio reservable (48 horas a 3 meses), devuelve el mismo conjunto de columnas vacio; evita el desbordamiento de fechas lejanas xd
+    IF @fecha IS NULL
+       OR @fecha < CAST(dbo.fn_hora_local(DATEADD(hour, 48, @ahora)) AS date)
+       OR @fecha >= CAST(dbo.fn_hora_local(dbo.fn_limite_tres_meses(@ahora)) AS date)
+    BEGIN
+        SELECT CAST(NULL AS datetime2(3)) AS startAt, CAST(NULL AS datetime2(3)) AS endAt WHERE 1 = 0;
+        RETURN;
+    END;
     SELECT h.fecha_inicio AS startAt, h.fecha_fin AS endAt
     FROM dbo.fn_horarios_doctor(
             @id_doctor,

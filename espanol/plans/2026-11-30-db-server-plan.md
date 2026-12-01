@@ -101,3 +101,11 @@ Cada fase la construye un subagente nuevo y la revisan un revisor profundo y `co
 ## 9. Fuera de alcance
 
 Inicio de sesión, sesiones y las pantallas de los demás roles; procedimientos distintos de los de §5 (pagos, cancelaciones, llegada, ventas); conciliar los documentos con los lienzos (a cargo de la sesión principal mediante `plans/2026-11-30-artifact-alignment.md`); una versión en inglés de la base de datos.
+
+## 10. Cambios durante la ejecución (2026-11-30)
+
+- Alineación con los lienzos (D-86, `plans/2026-11-30-artifact-alignment.md` sección 1): `bloque_horario.id_turno` (bloques de turno completo), `indisponibilidad_doctor` con fechas locales inclusivas, los CHECK del folio y de la línea de captura de 20 dígitos, los eventos de pago `declined` y el evento de cuenta `schedule_changed`; registrados en `espanol/DB/ajustes-lienzo.csv` (49 tablas, 483 columnas). La línea de captura es `048261203301` seguida de 8 dígitos de `seq_linea_captura`, y el límite de tres meses se mide por fecha: la última fecha local agendable es la fecha local de referencia más tres meses de calendario (PAC-41), así que `fn_limite_tres_meses` devuelve la medianoche local del día siguiente.
+- Los nombres de los doctores llevan el título derivado de la letra de sexo de la CURP (`fn_titulo_personal`, ACC-03); se agregaron `fn_horarios_especialidad` (ACC-01), `fn_proxima_fecha_doctor` y `fn_horarios_por_dia` (PAC-09), y `vw_bitacora_estado_cita` (ADM-25).
+- Un bloqueo de agendado que no se obtiene en 5 segundos lanza 51010 (AGENDA_BUSY, HTTP 503); `usp_horarios_doctor` no devuelve filas fuera de la ventana agendable.
+- `app_hospital` también lee `vw_agenda_doctor` y `vw_seguimiento_recepcion` para las rutas de personal, que solo responden desde la red del hospital (D-03/D-09/D-41; `app/server/network.ts`).
+- Los puntos de la sección 2 del plan de alineación que cambian otros flujos quedaron fuera, salvo los datos de prueba.

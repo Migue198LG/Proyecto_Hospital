@@ -203,3 +203,52 @@ BEGIN
     RETURN ISNULL(@total, 0);
 END;
 GO
+
+-- Ajuste de lienzo ACC-01 (D-86): horarios libres de todos los doctores activos de una especialidad activa xd
+-- No devuelve datos del paciente ni filtra por edad; el agendamiento aplica D-69 xd
+CREATE OR ALTER FUNCTION dbo.fn_horarios_especialidad (@id_especialidad smallint, @desde_utc datetime2(3), @hasta_utc datetime2(3), @referencia_utc datetime2(3))
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT h.fecha_inicio AS fecha_inicio,
+           h.fecha_fin AS fecha_fin,
+           doc.id_doctor AS id_doctor,
+           dbo.fn_nombre_doctor(doc.id_doctor) AS doctor
+    FROM dbo.especialidad AS esp
+    JOIN dbo.doctor AS doc ON doc.id_especialidad = esp.id_especialidad AND doc.activo = 1
+    JOIN dbo.empleado AS emp ON emp.id_empleado = doc.id_doctor AND emp.activo = 1
+    CROSS APPLY dbo.fn_horarios_doctor(doc.id_doctor, @desde_utc, @hasta_utc, @referencia_utc) AS h
+    WHERE esp.id_especialidad = @id_especialidad AND esp.activo = 1
+);
+GO
+
+-- Ajuste de lienzo PAC-09: fecha local del primer inicio libre del doctor desde 48 horas despues de la referencia hasta el limite de tres meses; NULL si no hay xd
+CREATE OR ALTER FUNCTION dbo.fn_proxima_fecha_doctor (@id_doctor int, @referencia_utc datetime2(3))
+RETURNS date
+AS
+BEGIN
+    DECLARE @fecha date;
+    SELECT TOP (1) @fecha = CAST(dbo.fn_hora_local(h.fecha_inicio) AS date)
+    FROM dbo.fn_horarios_doctor(@id_doctor, DATEADD(hour, 48, @referencia_utc), dbo.fn_limite_tres_meses(@referencia_utc), @referencia_utc) AS h
+    ORDER BY h.fecha_inicio;
+    RETURN @fecha;
+END;
+GO
+
+-- Ajuste de lienzo PAC-09: por cada dia local del rango con al menos un inicio libre, cuantos inicios libres hay xd
+CREATE OR ALTER FUNCTION dbo.fn_horarios_por_dia (@id_doctor int, @desde date, @hasta date, @referencia_utc datetime2(3))
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT CAST(dbo.fn_hora_local(h.fecha_inicio) AS date) AS fecha_local,
+           COUNT(*) AS horarios_libres
+    FROM dbo.fn_horarios_doctor(
+             @id_doctor,
+             dbo.fn_utc_desde_local(CAST(@desde AS datetime2(3))),
+             dbo.fn_utc_desde_local(CAST(DATEADD(day, 1, @hasta) AS datetime2(3))),
+             @referencia_utc) AS h
+    GROUP BY CAST(dbo.fn_hora_local(h.fecha_inicio) AS date)
+);
+GO

@@ -138,3 +138,37 @@ WHERE sv.es_personalizado = 1
 GROUP BY LOWER(LTRIM(RTRIM(ss.descripcion_personalizada)))
 HAVING COUNT(*) >= 2;
 GO
+
+-- Ajuste de lienzo ADM-25: bitacora de estados de cita con politica, banda aplicada y actor en espanol xd
+CREATE OR ALTER VIEW dbo.vw_bitacora_estado_cita
+AS
+SELECT b.id_bitacora_estado_cita AS id_bitacora_estado_cita,
+       b.folio_cita AS folio_cita,
+       b.fecha_registro AS fecha_registro,
+       CAST(dbo.fn_hora_local(b.fecha_registro) AS datetime2(0)) AS fecha_local,
+       ISNULL(ea.nombre, N'Sin estatus (cita nueva)') AS estado_anterior,
+       en.nombre AS estado_nuevo,
+       pc.nombre AS politica,
+       CASE b.id_estado_cita_nuevo
+            WHEN 4 THEN CASE WHEN pr.porcentaje IS NULL THEN CAST(NULL AS nvarchar(40))
+                             ELSE CASE WHEN pr.porcentaje = FLOOR(pr.porcentaje)
+                                       THEN CAST(CAST(pr.porcentaje AS int) AS nvarchar(10))
+                                       ELSE CAST(pr.porcentaje AS nvarchar(10)) END + N' %' END
+            WHEN 5 THEN N'100 % (cancelación del doctor)'
+            WHEN 7 THEN N'Sin reembolso (no acudió)'
+            WHEN 3 THEN N'Sin pago'
+       END AS banda_aplicada,
+       b.monto_reembolsado AS monto_reembolsado,
+       CASE b.tipo_actor
+            WHEN 'system' THEN CASE WHEN b.id_estado_cita_nuevo = 2 THEN N'Verificación del pago en línea' ELSE N'Proceso automático' END
+            WHEN 'patient' THEN N'Paciente'
+            WHEN 'doctor' THEN N'Médico'
+            WHEN 'receptionist' THEN N'Recepción'
+       END AS actor,
+       b.motivo AS motivo
+FROM dbo.bitacora_estado_cita AS b
+JOIN dbo.estado_cita AS en ON en.id_estado_cita = b.id_estado_cita_nuevo
+LEFT JOIN dbo.estado_cita AS ea ON ea.id_estado_cita = b.id_estado_cita_anterior
+JOIN dbo.politica_cancelacion AS pc ON pc.id_politica_cancelacion = b.id_politica_cancelacion
+CROSS APPLY (SELECT dbo.fn_porcentaje_reembolso(b.fecha_registro, b.fecha_inicio_cita, b.id_politica_cancelacion) AS porcentaje) AS pr;
+GO
