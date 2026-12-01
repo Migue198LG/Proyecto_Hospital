@@ -1,0 +1,108 @@
+# Glosario y mapa de nombres (D-59, segunda evaluación)
+
+Fuente: `docs/07-data-model.md` v0.13 (49 tablas, 482 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 49 tablas, 482 filas y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
+
+## Reglas elegidas
+1. ASCII sin acentos ni enie (`anio`, `contrasena`); `snake_case`; tablas en singular.
+2. PK: `id_<tabla>` (`id_cita`). FK al mismo concepto: `id_<tabla_referida>` (`id_paciente`). FK con papel o varias hacia la misma tabla: `id_<tabla>_<papel>` (`id_cuenta_registro`, `id_cita_reemplazada`, `id_doctor_solicita`).
+3. Fechas e instantes: siempre `fecha_<sustantivo>` (`created_at` -> `fecha_creacion`, `start_at` -> `fecha_inicio`, `birth_date` -> `fecha_nacimiento`, `effective_from` -> `fecha_vigencia_inicio`). Nunca sufijo `_en`. Hora del dia sin fecha: `hora_<x>` (`start_local` -> `hora_inicio`, `appointment_time` -> `hora_cita`).
+4. Booleanos: `is_active` -> `activo` (adjetivo); `is_X` -> `es_X` (`es_terminal`, `es_personalizado`, `es_antibiotico`, `es_simulado`); verbos en tercera persona (`requiere_receta`, `permite_consultas`, `cruza_medianoche`, `atiende_menores`); `is_online_bookable` -> `reservable_en_linea` (adjetivo).
+5. Cuentas que actuan: `<x>_by_account_id` -> `id_cuenta_<verbo>` (`id_cuenta_creacion`, `id_cuenta_decide`, `id_cuenta_reporta`).
+6. Bitacoras con prefijo `bitacora_`; tablas heredadas de terminos de la UI: `linea_captura`, `receta`, `cita`, `folio`, `consultorio`, `turno`, `especialidad`, `tecnico`, `venta`.
+7. Prefijos de objetos intactos: `usp_`, `vw_`, `fn_`, `trg_`; restricciones `pk_`, `fk_`, `uq_`, `ck_`, `df_`, `ix_` con nombres de tabla/columna ya en espanol (ej. `uq_cuenta_usuario_correo_acceso`).
+8. Sufijos: `_snapshot` -> `_congelado`/`_congelada`; `_kind` -> `tipo_`; `_state` -> `estado`.
+
+## Tablas
+| Ingles | Espanol |
+| --- | --- |
+| `role` | `rol` |
+| `user_account` | `cuenta_usuario` |
+| `employee` | `empleado` |
+| `doctor` | `doctor` |
+| `technician` | `tecnico` |
+| `patient` | `paciente` |
+| `self_reported_health_entry` | `registro_salud_autorreportado` |
+| `guardian` | `tutor` |
+| `patient_guardian` | `paciente_tutor` |
+| `walk_in_customer` | `cliente_sin_cuenta` |
+| `specialty` | `especialidad` |
+| `consultation_room` | `consultorio` |
+| `service` | `servicio` |
+| `specialty_service` | `especialidad_servicio` |
+| `medication` | `medicamento` |
+| `hospital_shift` | `turno` |
+| `schedule_block` | `bloque_horario` |
+| `doctor_unavailability` | `indisponibilidad_doctor` |
+| `appointment_status` | `estado_cita` |
+| `cancellation_policy` | `politica_cancelacion` |
+| `appointment` | `cita` |
+| `cancellation_request` | `solicitud_cancelacion` |
+| `consultation_follow_up_case` | `caso_seguimiento_consulta` |
+| `appointment_replacement` | `reemplazo_cita` |
+| `payment_reference` | `linea_captura` |
+| `payment_provider_event` | `evento_proveedor_pago` |
+| `online_payment` | `pago_en_linea` |
+| `refund_request` | `solicitud_reembolso` |
+| `guardian_access_grant` | `acceso_tutor` |
+| `service_booking` | `reserva_servicio` |
+| `medical_record` | `expediente_medico` |
+| `patient_allergy` | `alergia_paciente` |
+| `patient_condition` | `padecimiento_paciente` |
+| `prescription` | `receta` |
+| `prescription_addendum` | `adenda_receta` |
+| `prescription_item` | `partida_receta` |
+| `prescription_service_item` | `partida_servicio_receta` |
+| `service_request` | `solicitud_servicio` |
+| `check_in` | `llegada` |
+| `service_result` | `resultado_servicio` |
+| `service_request_log` | `bitacora_solicitud_servicio` |
+| `sale` | `venta` |
+| `sale_line` | `linea_venta` |
+| `stock_movement` | `movimiento_inventario` |
+| `sale_incident` | `incidencia_venta` |
+| `sale_void_request` | `solicitud_anulacion_venta` |
+| `appointment_status_log` | `bitacora_estado_cita` |
+| `consultation_history_log` | `bitacora_historial_consulta` |
+| `account_event_log` | `bitacora_evento_cuenta` |
+
+## Glosario de palabras frecuentes
+| Ingles | Espanol | Ingles | Espanol |
+| --- | --- | --- | --- |
+| account | cuenta | appointment | cita |
+| patient | paciente | guardian | tutor |
+| walk-in customer | cliente sin cuenta | doctor | doctor |
+| technician | tecnico | specialty | especialidad |
+| prescription | receta | prescription item | partida de receta |
+| service request | solicitud de servicio | check-in | llegada |
+| payment reference | linea de captura | online payment | pago en linea |
+| refund | reembolso | cancellation | cancelacion |
+| sale / sale line | venta / linea de venta | stock | existencia / inventario |
+| log | bitacora | snapshot | congelado |
+| state / status | estado | reason | motivo |
+| amount / price | monto / precio | quantity | cantidad |
+| unit price | precio_unitario | line number | numero_linea |
+| shift | turno | room | consultorio |
+| effective from/to | fecha_vigencia_inicio / fecha_vigencia_fin | actor kind | tipo_actor |
+| old / new value | valor_anterior / valor_nuevo | client ip | ip_cliente |
+
+## Objetos
+| Tipo | Nombres |
+| --- | --- |
+| Funciones | `fn_edad_paciente`, `fn_porcentaje_reembolso`, `fn_horarios_doctor`, `fn_total_venta` |
+| Funciones auxiliares | `fn_hora_local`, `fn_utc_desde_local`, `fn_dia_semana_iso`, `fn_limite_tres_meses` |
+| Vistas | `vw_agenda_doctor`, `vw_citas_paciente`, `vw_seguimiento_recepcion`, `vw_revision_administrador`, `vw_pacientes_demo` |
+| Procedimientos | `usp_agendar_cita`, `usp_agendar_cita_con_referencia`, `usp_vencer_citas`, `usp_listar_especialidades`, `usp_listar_doctores`, `usp_horarios_doctor` |
+| Disparadores | `trg_<tabla>_solo_insercion` (bitácoras de solo inserción) y `trg_cuenta_usuario_identificador_acceso` |
+| Secuencias | `seq_folio_cita`, `seq_linea_captura`, `seq_folio_receta`, `seq_folio_reserva_servicio`, `seq_folio_recibo_venta`, `seq_acceso_doctor`, `seq_acceso_administrador`, `seq_acceso_recepcionista`, `seq_acceso_cajero` |
+| Rol de base de datos | `rol_portal_paciente` |
+| Inicio de sesión y usuario | `app_hospital` |
+
+## Decisiones
+- La tabla `doctor` conserva ese nombre (no `medico`), coherente con `fn_horarios_doctor` y `vw_agenda_doctor`.
+- Los valores codificados de las listas CHECK se mantienen en inglés, igual que en el diccionario (respuesta del propietario, 2026-11-30).
+- Los parámetros de los procedimientos están en español.
+- Las columnas de resultado que lee la aplicación llevan alias con los nombres del contrato de la API.
+- Los textos de estado siguen el lienzo del Paciente (D-86).
+
+## Ajustes de lienzo
+`ajustes-lienzo.csv` (misma carpeta) lista las diferencias deliberadas con `docs/07-data-model.md` que aplica el esquema (D-86): `bloque_horario.id_turno` (PAC-08), `indisponibilidad_doctor.fecha_inicio` y `fecha_fin` como `date` (ADM-10) y `codigo_referencia` de `linea_captura` y `evento_proveedor_pago` como `char(20)` (PAC-04). La fuente es `plans/2026-11-30-artifact-alignment.md`; `scripts/db_check_map.py` usa estos tipos en lugar de los del diccionario para esas columnas.

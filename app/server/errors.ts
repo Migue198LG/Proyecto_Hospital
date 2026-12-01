@@ -17,6 +17,8 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   PATIENT_INACTIVE: { sqlNumber: 51007, status: 403, message: 'El paciente no está activo.' },
   DOCTOR_OR_SPECIALTY_INACTIVE: { sqlNumber: 51008, status: 422, message: 'El médico o la especialidad no está disponible.' },
   VALIDATION_ERROR: { sqlNumber: 51009, status: 400, message: 'Los datos enviados no son válidos.' },
+  OUTSIDE_HOSPITAL_NETWORK: { status: 403, message: 'Disponible solo desde la red del hospital.' },
+  NOT_FOUND: { status: 404, message: 'La ruta solicitada no existe.' },
   INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error interno. Intenta de nuevo más tarde.' },
 };
 
@@ -31,7 +33,11 @@ export function toApiError(err: unknown): { status: number; body: ApiError } {
   if (err instanceof AppError) {
     return { status: ERROR_TABLE[err.code].status, body: { code: err.code, message: err.message } };
   }
-  if ((err as { type?: string } | null)?.type === 'entity.parse.failed') return toApiError(new AppError('VALIDATION_ERROR')); // malformed JSON body xd
+  const bodyErr = err as { type?: string; status?: number } | null;
+  // Body-parser failures: malformed JSON, body too large (413), unsupported encoding or charset (415) xd
+  if (bodyErr?.type === 'entity.parse.failed' || bodyErr?.type === 'entity.too.large' || bodyErr?.type === 'encoding.unsupported' || bodyErr?.type === 'charset.unsupported' || bodyErr?.status === 415) {
+    return toApiError(new AppError('VALIDATION_ERROR'));
+  }
   const num = (err as { number?: number } | null)?.number;
   const hit = (Object.keys(ERROR_TABLE) as ErrorCode[]).find((c) => num !== undefined && ERROR_TABLE[c].sqlNumber === num);
   const code: ErrorCode = hit ?? 'INTERNAL_ERROR';

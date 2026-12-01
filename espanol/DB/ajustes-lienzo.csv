@@ -1,0 +1,6 @@
+tabla_es,columna_es,tipo,nulo,id_lienzo,motivo
+bloque_horario,id_turno,tinyint,no,PAC-08,"Cada bloque es un turno completo"
+indisponibilidad_doctor,fecha_inicio,date,no,ADM-10,"Ausencias por días completos inclusivos"
+indisponibilidad_doctor,fecha_fin,date,no,ADM-10,"Ausencias por días completos inclusivos"
+linea_captura,codigo_referencia,char(20),no,PAC-04,"Línea de captura de 20 dígitos"
+evento_proveedor_pago,codigo_referencia,char(20),yes,PAC-04,"Línea de captura de 20 dígitos"
