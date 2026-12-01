@@ -86,7 +86,8 @@ DECLARE @esp smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codi
 DECLARE @p int = (SELECT id_paciente FROM dbo.paciente WHERE apellido_paterno = N'${PREF}${pac}');
 DECLARE @d int = (SELECT e.id_empleado FROM dbo.empleado AS e WHERE e.apellido_paterno = N'${PREF}${doc}');
 DECLARE @ini datetime2(3) = dbo.fn_utc_desde_local(DATEADD(hour, 10, CAST(DATEADD(day, 5, CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date)) AS datetime2(3))));
-WAITFOR TIME '${BARRERA}';
+IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
+ELSE PRINT 'BARRERA PERDIDA';
 PRINT 'T0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 EXEC dbo.usp_agendar_cita_con_referencia @p, @d, @esp, @ini, NULL, NULL;
 PRINT 'T1 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
@@ -96,6 +97,9 @@ EOF
     ( reservar P1 D2 > "$TMP/b.out" 2>&1; echo $? > "$TMP/b.rc" ) &
     wait
 
+    if grep -q "BARRERA PERDIDA" "$TMP/a.out" "$TMP/b.out"; then
+        echo "FALLA ronda $ronda: una sesion llego tarde a la barrera"; FALLAS=$((FALLAS + 1)); continue
+    fi
     RA=$(cat "$TMP/a.rc"); RB=$(cat "$TMP/b.rc")
     # Segundos del dia de la marca T0 o T1 de un archivo de salida xd
     marca() { grep "^$2 " "$1" | head -1 | awk '{split($3, t, ":"); printf "%.7f", t[1]*3600 + t[2]*60 + t[3]}'; }

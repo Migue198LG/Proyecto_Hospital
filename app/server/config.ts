@@ -18,9 +18,18 @@ export function parseCidrs(name: string, raw: string | undefined): string[] {
   return out;
 }
 
+// USE_MOCKS must be exactly true or false (unset means true); anything else stops startup xd
+export function parseUseMocks(raw: string | undefined): boolean {
+  if (raw === undefined || raw.trim() === '') return true;
+  const v = raw.trim().toLowerCase();
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  throw new Error(`Invalid USE_MOCKS="${raw}": use "true" or "false".`);
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
-  useMocks: process.env.USE_MOCKS !== 'false',
+  useMocks: parseUseMocks(process.env.USE_MOCKS),
   network: {
     hospitalCidrs: parseCidrs('HOSPITAL_NETWORK_CIDRS', process.env.HOSPITAL_NETWORK_CIDRS),
     trustedProxies: parseCidrs('TRUSTED_PROXIES', process.env.TRUSTED_PROXIES),

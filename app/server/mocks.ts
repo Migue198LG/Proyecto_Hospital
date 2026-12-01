@@ -23,23 +23,27 @@ const TAKEN_DOCTOR_ID = 1; // its 09:00 block always answers SLOT_TAKEN xd
 const TAKEN_HOUR = 9;
 
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-const MORNING = { name: 'Matutino', hours: [7, 9, 11] };
-const AFTERNOON = { name: 'Vespertino', hours: [14, 16, 18] };
+// Shifts as [start, end) hours; a start is valid every 30 min while the 120-min consultation fits (fn_horarios_doctor) xd
+const MORNING = { name: 'Matutino', from: 7, to: 14 };
+const AFTERNOON = { name: 'Vespertino', from: 14, to: 21 };
+const DURATION_MIN = 120;
 const WORKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 
 interface MockDoctor extends Doctor {
   specialtyId: number;
-  hours: number[];
+  from: number;
+  to: number;
   attendsMinors: boolean; // D-69: doctor also attends minors outside Pediatría xd
 }
 const doctors: MockDoctor[] = [
-  { id: 1, name: 'Dr. Demo Uno', specialtyId: 1, shift: MORNING.name, hours: MORNING.hours, days: WORKDAYS, attendsMinors: false },
-  { id: 2, name: 'Dra. Demo Dos', specialtyId: 1, shift: AFTERNOON.name, hours: AFTERNOON.hours, days: ['Lunes', 'Miércoles', 'Viernes'], attendsMinors: false },
-  { id: 3, name: 'Dra. Demo Tres', specialtyId: 2, shift: MORNING.name, hours: MORNING.hours, days: WORKDAYS, attendsMinors: true },
-  { id: 4, name: 'Dr. Demo Cuatro', specialtyId: 3, shift: AFTERNOON.name, hours: AFTERNOON.hours, days: WORKDAYS, attendsMinors: false },
-  { id: 5, name: 'Dra. Demo Cinco', specialtyId: 4, shift: MORNING.name, hours: MORNING.hours, days: ['Martes', 'Jueves'], attendsMinors: true },
+  { id: 1, name: 'Dr. Demo Uno', specialtyId: 1, shift: MORNING.name, from: MORNING.from, to: MORNING.to, days: WORKDAYS, attendsMinors: false },
+  { id: 2, name: 'Dra. Demo Dos', specialtyId: 1, shift: AFTERNOON.name, from: AFTERNOON.from, to: AFTERNOON.to, days: ['Lunes', 'Miércoles', 'Viernes'], attendsMinors: false },
+  { id: 3, name: 'Dra. Demo Tres', specialtyId: 2, shift: MORNING.name, from: MORNING.from, to: MORNING.to, days: WORKDAYS, attendsMinors: true },
+  { id: 4, name: 'Dr. Demo Cuatro', specialtyId: 3, shift: AFTERNOON.name, from: AFTERNOON.from, to: AFTERNOON.to, days: WORKDAYS, attendsMinors: false },
+  { id: 5, name: 'Dra. Demo Cinco', specialtyId: 4, shift: MORNING.name, from: MORNING.from, to: MORNING.to, days: ['Martes', 'Jueves'], attendsMinors: true },
 ];
 
+const bookedStarts = new Map<number, number[]>(); // doctorId -> booked start times (ms) xd
 const pending = new Set<string>(); // "patientId:doctorId" of appointments booked in this process xd
 let lastFolio = 122;
 
@@ -74,11 +78,13 @@ export function listDemoPatients(): DemoPatient[] {
 
 export function listSpecialties(patientId?: number): Specialty[] {
   const patient = patients.find((p) => p.id === patientId);
+  if (patientId !== undefined && !patient) throw new AppError('VALIDATION_ERROR'); // the database raises 51009 xd
   return patient ? specialties.filter((s) => specialtyAllowed(s, patient)) : specialties;
 }
 
 export function listDoctors(specialtyId: number, patientId?: number): Doctor[] {
   const patient = patients.find((p) => p.id === patientId);
+  if (patientId !== undefined && !patient) throw new AppError('VALIDATION_ERROR'); // the database raises 51009 xd
   const specialty = specialties.find((s) => s.id === specialtyId);
   const minorOutsidePediatrics = patient !== undefined && isMinor(patient) && specialty?.code !== 'PED';
   return doctors
@@ -86,15 +92,25 @@ export function listDoctors(specialtyId: number, patientId?: number): Doctor[] {
     .map(({ id, name, shift, days }) => ({ id, name, shift, days }));
 }
 
+const overlapsBooked = (doctorId: number, startMs: number) =>
+  (bookedStarts.get(doctorId) ?? []).some((b) => Math.abs(b - startMs) < DURATION_MIN * 60000);
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const localClock = (date: string, minutes: number) => `${date}T${pad2(Math.floor(minutes / 60) % 24)}:${pad2(minutes % 60)}:00-06:00`;
+
 export function listSlots(doctorId: number, date: string): Slot[] {
   const doctor = doctors.find((d) => d.id === doctorId);
   if (!doctor || !doctor.days.includes(weekdayOf(date))) return [];
-  // The taken block stays listed on purpose, so the UI can show a SLOT_TAKEN error. xd
-  return doctor.hours.map((h) => {
-    const hh = String(h).padStart(2, '0');
-    const end = String(h + 2).padStart(2, '0');
-    return { startAt: `${date}T${hh}:00:00-06:00`, endAt: `${date}T${end}:00:00-06:00` };
-  });
+  const out: Slot[] = [];
+  // Starts every 30 min while the whole 120-min block fits in the shift; overlapping starts are allowed (D-32). xd
+  for (let m = doctor.from * 60; m + DURATION_MIN <= doctor.to * 60; m += 30) {
+    const startAt = localClock(date, m);
+    // The demo taken block stays listed on purpose, so the UI can show a SLOT_TAKEN error. xd
+    const demoTaken = doctor.id === TAKEN_DOCTOR_ID && m === TAKEN_HOUR * 60;
+    if (!demoTaken && overlapsBooked(doctor.id, Date.parse(startAt))) continue;
+    out.push({ startAt, endAt: localClock(date, m + DURATION_MIN) });
+  }
+  return out;
 }
 
 export function bookAppointment(req: BookAppointmentRequest): BookAppointmentResponse {
@@ -110,8 +126,9 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
   const start = new Date(req.startAt);
   if (Number.isNaN(start.getTime())) throw new AppError('VALIDATION_ERROR');
   const local = toOffsetIso(start); // hospital-local wall clock xd
-  const hour = Number(local.slice(11, 13));
-  const inSchedule = doctor.days.includes(weekdayOf(local.slice(0, 10))) && doctor.hours.includes(hour) && local.slice(14, 16) === '00';
+  const minuteOfDay = Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
+  if (minuteOfDay % 30 !== 0 || local.slice(17, 19) !== '00') throw new AppError('VALIDATION_ERROR'); // not on the 30-min grid, as in the database xd
+  const inSchedule = doctor.days.includes(weekdayOf(local.slice(0, 10))) && minuteOfDay >= doctor.from * 60 && minuteOfDay + DURATION_MIN <= doctor.to * 60;
   if (!inSchedule) throw new AppError('OUTSIDE_DOCTOR_SCHEDULE');
 
   const now = new Date();
@@ -119,9 +136,10 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
   if (local.slice(0, 10) > lastBookableDate(now)) throw new AppError('TOO_FAR_3_MONTHS');
 
   if (pending.has(`${patient.id}:${doctor.id}`)) throw new AppError('PENDING_WITH_SAME_DOCTOR');
-  if (doctor.id === TAKEN_DOCTOR_ID && hour === TAKEN_HOUR) throw new AppError('SLOT_TAKEN');
+  if ((doctor.id === TAKEN_DOCTOR_ID && minuteOfDay === TAKEN_HOUR * 60) || overlapsBooked(doctor.id, start.getTime())) throw new AppError('SLOT_TAKEN');
 
   pending.add(`${patient.id}:${doctor.id}`);
+  bookedStarts.set(doctor.id, [...(bookedStarts.get(doctor.id) ?? []), start.getTime()]);
   const n = ++lastFolio;
   const result: BookAppointmentResponse = {
     folio: `CIT-2026-${String(n).padStart(6, '0')}`,
@@ -137,7 +155,7 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
       specialty: specialty.name,
       doctor: doctor.name,
       startAt: local,
-      endAt: `${local.slice(0, 11)}${String(hour + 2).padStart(2, '0')}:00:00-06:00`,
+      endAt: localClock(local.slice(0, 10), minuteOfDay + DURATION_MIN),
       room: null,
       status: result.status,
       paymentReference: result.paymentReference,
