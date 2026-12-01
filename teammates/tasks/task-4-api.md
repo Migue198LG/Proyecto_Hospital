@@ -286,3 +286,21 @@ Claude Code tools (only if you use Claude Code with a paid plan; some may not be
 - Forgetting that the server must be restarted to reset mock bookings: the second booking of the same patient and doctor gives PENDING_WITH_SAME_DOCTOR.
 - On Windows, forgetting to restart the SQL Server service after enabling TCP/IP or mixed mode, or using the wrong port: the health check shows `"db":"down"`.
 - Committing `.env` with the password, or pasting the password in the PR or in a chat with the AI.
+
+## 10. Presenter note: new routes
+
+The base presenter note is in the description of PR #2. This section adds the routes that arrived after it. Each route has requests in `app/server/requests.http`; the section number is in parentheses.
+
+Staff routes (section 4 of `requests.http`). They work only from the hospital network (D-03, D-09, D-41). The server checks the network first, then the data. Login and roles are not implemented in this version.
+
+| Route | What it does | How to show it | Expected answer |
+| --- | --- | --- | --- |
+| `GET /api/staff/doctor-agenda?doctorId=8&date=2026-12-09` | Shows the appointments of one doctor on one day. | First send "Booking OK" (section 2). Then send "Doctor agenda for one day". | 200 and a list. The list has the folio of the booking, the patient Lucía Hernández Ortega, 08:00, Consultorio 204. |
+| `GET /api/staff/reception-follow-up` | Shows the appointments that reception must follow: paid with no outcome, and no check-in 15 minutes after the start. | Send "Reception follow-up list". | 200 and a list. |
+| `GET /api/staff/admin-review` | Shows the items that wait for the administrator: sale void requests, sale incidents, repeated custom services. | Send "Administrator review list". | 200 and a list. |
+| Any staff route with bad input | Checks the data. | Send "doctor-agenda: doctorId is text". | 400 `VALIDATION_ERROR`. |
+| Any staff route from outside the hospital network | Refuses the request before it reads data. | Stop the server. Start it with `HOSPITAL_NETWORK_CIDRS=10.0.0.0/8`. Send "Staff route from outside the hospital network". Put the old value back. Or use a phone on the same Wi-Fi (`app/README.md`, section 7). | 403 `OUTSIDE_HOSPITAL_NETWORK`, "Disponible solo desde la red del hospital." |
+
+What to say: "The patient routes work from any network. The staff routes work only from the hospital network. The server checks the address of each request before it reads data."
+
+If every staff request answers 403 on the laptop, `app/.env` has no `HOSPITAL_NETWORK_CIDRS` line. Copy the line from `app/.env.example` and restart the server.
