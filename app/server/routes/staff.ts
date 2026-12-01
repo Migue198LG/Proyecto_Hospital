@@ -1,14 +1,14 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 import { Router } from 'express';
-import type { AdminReviewItem, DoctorAgendaItem, ReceptionFollowUpItem } from '../../shared/contract.js';
+import type { AdminReviewItem, ArrivalItem, DoctorAgendaItem, ReceptionFollowUpItem, RegisterArrivalRequest, RegisterArrivalResponse } from '../../shared/contract.js';
 import { config } from '../config.js';
-import { getPool, sql } from '../db.js';
-import { VIEW_ADMIN_REVIEW, VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
+import { execProc, getPool, sql } from '../db.js';
+import { PARAMS, PROC_REGISTER_ARRIVAL, VIEW_ADMIN_REVIEW, VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_ARRIVALS, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { requireHospitalNetwork, requireStaffRole } from '../network.js';
 import { toOffsetIso } from '../time.js';
-import { parseDateText, parseIdText } from './catalog.js';
+import { isId, parseDateText, parseIdText } from './catalog.js';
 
 export const staffRouter = Router();
 
@@ -85,4 +85,79 @@ staffRouter.get('/admin-review', requireStaffRole('administrator'), async (_req,
     status: r.estado,
   }));
   res.json(items);
+});
+
+// Today's appointments for the reception arrival desk (D-43 window computed by the view) xd
+staffRouter.get('/arrivals', requireStaffRole('receptionist'), async (_req, res) => {
+  if (config.useMocks) return res.json(mocks.listArrivals());
+  const result = await (await getPool())
+    .request()
+    .query(
+      `SELECT appointmentId, folio, patient, isMinor, guardianId, guardianName, doctor, room, startAt, endAt, status, paid, arrivedAt, windowOpen FROM ${VIEW_RECEPTION_ARRIVALS} ORDER BY startAt, appointmentId`,
+    );
+  const iso = (v: unknown) => (v instanceof Date ? toOffsetIso(v) : String(v));
+  const items: ArrivalItem[] = result.recordset.map((r) => ({
+    appointmentId: Number(r.appointmentId),
+    folio: r.folio,
+    patient: r.patient,
+    isMinor: Boolean(r.isMinor),
+    guardianId: r.guardianId === null ? null : Number(r.guardianId),
+    guardianName: r.guardianName ?? null,
+    doctor: r.doctor,
+    room: room(r.room),
+    startAt: iso(r.startAt),
+    endAt: iso(r.endAt),
+    status: r.status,
+    paid: Boolean(r.paid),
+    arrivedAt: r.arrivedAt === null ? null : iso(r.arrivedAt),
+    windowOpen: Boolean(r.windowOpen),
+  }));
+  res.json(items);
+});
+
+const DOCUMENT_TYPES = ['ine', 'passport', 'other'] as const;
+const MAX_NOTES = 300;
+const MAX_DOCUMENT_OTHER = 60;
+
+// Strict body check; unknown fields are ignored xd
+function parseArrivalBody(body: unknown): RegisterArrivalRequest {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new AppError('VALIDATION_ERROR');
+  const b = body as Record<string, unknown>;
+  const documentType = DOCUMENT_TYPES.find((t) => t === b.documentType);
+  if (!isId(b.appointmentId) || !documentType) throw new AppError('VALIDATION_ERROR');
+  if (b.guardianId !== undefined && !isId(b.guardianId)) throw new AppError('VALIDATION_ERROR');
+  if (b.notes !== undefined && (typeof b.notes !== 'string' || b.notes.length > MAX_NOTES)) throw new AppError('VALIDATION_ERROR');
+  // The document name is required with 'other' and not allowed with the other types (REC-14) xd
+  let documentOtherName: string | undefined;
+  if (b.documentOtherName !== undefined && b.documentOtherName !== null) {
+    if (typeof b.documentOtherName !== 'string') throw new AppError('VALIDATION_ERROR');
+    documentOtherName = b.documentOtherName.trim();
+    if (documentOtherName.length > MAX_DOCUMENT_OTHER) throw new AppError('VALIDATION_ERROR');
+    if (documentType !== 'other' || documentOtherName.length === 0) throw new AppError('VALIDATION_ERROR');
+  } else if (documentType === 'other') {
+    throw new AppError('VALIDATION_ERROR');
+  }
+  const out: RegisterArrivalRequest = { appointmentId: b.appointmentId, documentType };
+  if (documentOtherName !== undefined) out.documentOtherName = documentOtherName;
+  if (b.guardianId !== undefined) out.guardianId = b.guardianId;
+  if (b.notes !== undefined) out.notes = b.notes;
+  return out;
+}
+
+// Registers the arrival; the stored procedure checks payment, status, window and guardian (D-43, D-55, D-70) xd
+staffRouter.post('/arrivals', requireStaffRole('receptionist'), async (req, res) => {
+  const input = parseArrivalBody(req.body);
+  if (config.useMocks) return res.status(201).json(mocks.registerArrival(input));
+  const [rows] = await execProc<Omit<RegisterArrivalResponse, 'arrivedAt'> & { arrivedAt: Date }>(PROC_REGISTER_ARRIVAL, {
+    [PARAMS.appointmentId]: { type: sql.Int, value: input.appointmentId },
+    [PARAMS.documentType]: { type: sql.VarChar(10), value: input.documentType },
+    [PARAMS.documentOtherName]: { type: sql.NVarChar(60), value: input.documentOtherName ?? null },
+    [PARAMS.guardianId]: { type: sql.Int, value: input.guardianId ?? null },
+    [PARAMS.notes]: { type: sql.NVarChar(300), value: input.notes ?? null },
+    [PARAMS.receptionId]: { type: sql.VarChar(20), value: config.demoActors.receptionist },
+  });
+  const row = rows?.[0];
+  if (!row) throw new AppError('INTERNAL_ERROR');
+  const body: RegisterArrivalResponse = { folio: row.folio, patient: row.patient, doctor: row.doctor, room: room(row.room), arrivedAt: toOffsetIso(row.arrivedAt) };
+  res.status(201).json(body);
 });

@@ -982,9 +982,9 @@ SELECT c.id_receta, c.id_doctor, N'Se aclara que la indicación del medicamento 
 FROM #b_c AS c WHERE c.estado = 6 AND (c.k % 2 = 0 OR c.k = 1);
 
 -- Llegadas verificadas por recepcion (adultos con INE; menores con su tutor) xd
-INSERT INTO dbo.llegada (id_cita, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, id_tutor, notas)
+INSERT INTO dbo.llegada (id_cita, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, documento_identidad_otro, id_tutor, notas)
 SELECT c.id_cita, (SELECT id_cuenta FROM #b_cta WHERE clave = CASE WHEN c.k % 2 = 0 THEN 'REC-00001' ELSE 'REC-00002' END),
-       c.llegada_en, CASE WHEN pa.es_menor = 1 THEN 'other' ELSE 'ine' END, CASE WHEN pa.es_menor = 1 THEN pa.id_tutor END,
+       c.llegada_en, CASE WHEN pa.es_menor = 1 THEN 'other' ELSE 'ine' END, CASE WHEN pa.es_menor = 1 THEN N'Credencial escolar' END, CASE WHEN pa.es_menor = 1 THEN pa.id_tutor END,
        CASE WHEN c.k % 5 = 0 THEN N'Llegó acompañado de un familiar.' END
 FROM #b_c AS c JOIN #b_pac AS pa ON pa.id_paciente = c.id_paciente
 WHERE c.estado IN (6, 8) ORDER BY c.llegada_en, c.k;
@@ -1389,8 +1389,9 @@ FROM #c_res r WHERE r.canal = 'online' ORDER BY r.rk;
 GO
 
 -- Llegadas de servicio: dentro de 15 minutos del inicio; el menor llega con su tutor y el documento rota entre INE, pasaporte y otro xd
-INSERT INTO dbo.llegada (id_cita, id_solicitud_servicio, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, id_tutor, notas)
+INSERT INTO dbo.llegada (id_cita, id_solicitud_servicio, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, documento_identidad_otro, id_tutor, notas)
 SELECT NULL, s.id_solicitud, s.id_cta_recep, s.llegada_utc, CASE s.k % 3 WHEN 0 THEN 'ine' WHEN 1 THEN 'passport' ELSE 'other' END,
+       CASE WHEN s.k % 3 = 2 THEN N'Licencia de conducir' END,
        CASE WHEN s.pac = 'mateo' THEN (SELECT t.id_tutor FROM dbo.tutor t JOIN #c_pac p ON p.clave = 'lucia' AND t.id_cuenta_usuario = p.id_cuenta) END,
        CASE WHEN s.pac = 'mateo' THEN N'Acude con su madre' END
 FROM #c_sol s WHERE s.estado IN ('arrival_registered', 'performed') ORDER BY s.k;

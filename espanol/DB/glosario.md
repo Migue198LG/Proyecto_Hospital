@@ -1,6 +1,6 @@
 # Glosario y mapa de nombres (D-59, segunda evaluación)
 
-Fuente: `docs/07-data-model.md` v0.13 (49 tablas, 482 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 49 tablas, 482 filas y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
+Fuente: `docs/07-data-model.md` v0.13 (49 tablas, 482 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 49 tablas, 484 filas (las 482 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
 
 ## Reglas elegidas
 1. ASCII sin acentos ni enie (`anio`, `contrasena`); `snake_case`; tablas en singular.
@@ -90,8 +90,8 @@ Fuente: `docs/07-data-model.md` v0.13 (49 tablas, 482 columnas). El archivo `map
 | --- | --- |
 | Funciones | `fn_edad_paciente`, `fn_porcentaje_reembolso`, `fn_horarios_doctor`, `fn_total_venta` |
 | Funciones auxiliares | `fn_hora_local`, `fn_utc_desde_local`, `fn_dia_semana_iso`, `fn_limite_tres_meses` |
-| Vistas | `vw_agenda_doctor`, `vw_citas_paciente`, `vw_seguimiento_recepcion`, `vw_revision_administrador`, `vw_pacientes_demo` |
-| Procedimientos | `usp_agendar_cita`, `usp_agendar_cita_con_referencia`, `usp_vencer_citas`, `usp_listar_especialidades`, `usp_listar_doctores`, `usp_horarios_doctor` |
+| Vistas | `vw_agenda_doctor`, `vw_citas_paciente`, `vw_seguimiento_recepcion`, `vw_revision_administrador`, `vw_pacientes_demo`, `vw_llegadas_recepcion` |
+| Procedimientos | `usp_agendar_cita`, `usp_agendar_cita_con_referencia`, `usp_vencer_citas`, `usp_listar_especialidades`, `usp_listar_doctores`, `usp_horarios_doctor`, `usp_registrar_llegada`, `usp_registrar_llegada_con_referencia` |
 | Disparadores | `trg_<tabla>_solo_insercion` (bitácoras de solo inserción) y `trg_cuenta_usuario_identificador_acceso` |
 | Secuencias | `seq_folio_cita`, `seq_linea_captura`, `seq_folio_receta`, `seq_folio_reserva_servicio`, `seq_folio_recibo_venta`, `seq_acceso_doctor`, `seq_acceso_administrador`, `seq_acceso_recepcionista`, `seq_acceso_cajero` |
 | Rol de base de datos | `rol_portal_paciente` |
@@ -105,4 +105,26 @@ Fuente: `docs/07-data-model.md` v0.13 (49 tablas, 482 columnas). El archivo `map
 - Los textos de estado siguen el lienzo del Paciente (D-86).
 
 ## Ajustes de lienzo
-`ajustes-lienzo.csv` (misma carpeta) lista las diferencias deliberadas con `docs/07-data-model.md` que aplica el esquema (D-86): `bloque_horario.id_turno` (PAC-08), `indisponibilidad_doctor.fecha_inicio` y `fecha_fin` como `date` (ADM-10) y `codigo_referencia` de `linea_captura` y `evento_proveedor_pago` como `char(20)` (PAC-04). La fuente es `plans/2026-11-30-artifact-alignment.md`; `scripts/db_check_map.py` usa estos tipos en lugar de los del diccionario para esas columnas.
+`ajustes-lienzo.csv` (misma carpeta) lista las diferencias deliberadas con `docs/07-data-model.md` que aplica el esquema (D-86): `bloque_horario.id_turno` (PAC-08), `indisponibilidad_doctor.fecha_inicio` y `fecha_fin` como `date` (ADM-10) `codigo_referencia` de `linea_captura` y `evento_proveedor_pago` como `char(20)` (PAC-04) y la columna nueva `llegada.documento_identidad_otro` `nvarchar(60)` (REC-14), el nombre de la identificación cuando el tipo es otro. La fuente es `plans/2026-11-30-artifact-alignment.md`; `scripts/db_check_map.py` usa estos tipos en lugar de los del diccionario para esas columnas.
+
+## Registro de errores
+Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que les da la aplicación (`app/server/errors.ts`).
+
+| Número | ErrorCode | Significado |
+| --- | --- | --- |
+| 51001 | `SLOT_TAKEN` (409) | El horario ya fue ocupado |
+| 51002 | `OUTSIDE_DOCTOR_SCHEDULE` (422) | Fuera de la agenda del médico |
+| 51003 | `TOO_SOON_48H` (422) | Menos de 48 horas de anticipación |
+| 51004 | `TOO_FAR_3_MONTHS` (422) | Más de 3 meses de anticipación |
+| 51005 | `PENDING_WITH_SAME_DOCTOR` (409) | Ya hay una cita pendiente con ese médico |
+| 51006 | `AGE_SPECIALTY_MISMATCH` (422) | La especialidad no corresponde a la edad |
+| 51007 | `PATIENT_INACTIVE` (403) | El paciente no está activo |
+| 51008 | `DOCTOR_OR_SPECIALTY_INACTIVE` (422) | Médico o especialidad inactivos |
+| 51009 | `VALIDATION_ERROR` (400) | Formulario, actor o datos no válidos; en llegadas, también el nombre de la identificación mal enviado |
+| 51010 | `AGENDA_BUSY` (503) | La agenda está ocupada; se reintenta |
+| 51011 | `CHECKIN_NOT_PAID` (422) | La cita no está pagada |
+| 51012 | `CHECKIN_ALREADY_DONE` (409) | La llegada ya fue registrada |
+| 51013 | `CHECKIN_WRONG_STATUS` (422) | La cita no está en estado para registrar la llegada |
+| 51014 | `CHECKIN_OUTSIDE_WINDOW` (422) | Fuera de la ventana de llegada (D-43) |
+| 51015 | `CHECKIN_GUARDIAN_REQUIRED` (422) | Un menor solo llega con su tutor presente (D-70) |
+| 51016 | `INTERNAL_ERROR` (500) | La recepcionista de demostración configurada no está disponible (D-87); error del servidor |

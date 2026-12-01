@@ -1,6 +1,6 @@
 # App del hospital: ejecutarla con la base de datos real
 
-> **Estado (2026-11-30):** los scripts de la base `001`–`007` están completos; constrúyelos con `hospital_completo.sql`.
+> **Estado (2026-11-30):** los scripts de la base `001`–`008` están completos; constrúyelos con `hospital_completo.sql`.
 >
 > **Pantallas del front:** las pantallas del paciente (selector de paciente, asistente de agendado, confirmación y "Mis citas") pertenecen a los equipos del front. Si todavía no están integradas cuando ensayes, demuestra el mismo flujo con solicitudes directas (sección 8, "Demostración sin las pantallas").
 
@@ -29,6 +29,14 @@ Con `sqlcmd` en lugar de SSMS (`-I` es obligatorio: activa QUOTED_IDENTIFIER):
 ```bash
 sqlcmd -S localhost -E -C -I -i espanol\DB\hospital_completo.sql
 ```
+
+### Actualizar una base existente
+
+Si `Hospital` se construyó con `001`–`007` y quieres conservarla, ejecuta `espanol/DB/008_llegadas.sql` solo, en SSMS o con `sqlcmd -I -i espanol\DB\008_llegadas.sql` (agrega `-S`, `-E`, `-C` como arriba). Ejecutarlo de nuevo no cambia nada. El script único `hospital_completo.sql` se niega a tocar una base existente, así que no sirve para actualizar. La otra opción es reconstruir: ejecuta `000_reiniciar_base.sql` (borra la base) y luego `hospital_completo.sql`.
+
+### Datos de demostración de llegadas
+
+Ejecuta `espanol/DB/pruebas/preparar_demo_llegadas.sql` solo en la base desde la que presentas, justo antes de mostrar las llegadas: `sqlcmd -b -I -d Hospital -i espanol\DB\pruebas\preparar_demo_llegadas.sql`. Crea a las personas "Demo Llegada" y cuatro citas pagadas para hoy, e imprime el folio, el inicio y la ventana de llegada de cada una en hora local. Si lo ejecutas de nuevo el mismo día, no hace nada.
 
 ## 4. Poner la contraseña del usuario de la app
 
@@ -255,6 +263,7 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 - Los instantes llegan de SQL Server como `datetime2` en UTC; las rutas los formatean con `toOffsetIso` (`-06:00`).
 - Códigos de error (`app/server/errors.ts`): `51001`–`51009` vienen de los procedimientos almacenados (las 9 validaciones de la sección 8), más `NOT_FOUND` (404, ruta `/api` desconocida), `OUTSIDE_HOSPITAL_NETWORK` (403), `DB_UNAVAILABLE` (503, base de datos caída), `AGENDA_BUSY` (503, bloqueo de agendado ocupado, SQL 51010) e `INTERNAL_ERROR` (500).
 - Endpoints de personal (solo desde la red del hospital, sección 7): `GET /api/staff/doctor-agenda?doctorId=&date=` (vista `vw_agenda_doctor`) y `GET /api/staff/reception-follow-up` (vista `vw_seguimiento_recepcion`).
+- Llegadas (módulo M4, script de la base `008_llegadas.sql`): `GET /api/staff/arrivals` y `POST /api/staff/arrivals`, solo para recepcionista y desde la red del hospital. Mientras no exista el inicio de sesión, el actor es la recepcionista de demostración `REC-00001` de `DEMO_RECEPTIONIST_LOGIN` (D-87). Códigos: `CHECKIN_NOT_PAID` (51011, 422), `CHECKIN_ALREADY_DONE` (51012, 409), `CHECKIN_WRONG_STATUS` (51013, 422), `CHECKIN_OUTSIDE_WINDOW` (51014, 422), `CHECKIN_GUARDIAN_REQUIRED` (51015, 422); un error de formulario es 51009 (400) y una agenda ocupada 51010 (503). Una recepcionista de demostración mal configurada produce 51016, que el servidor responde como 500 `INTERNAL_ERROR`, nunca como error del cliente. Las pantallas de Recepción las construye el bloque 3.
 - Al arrancar, el servidor se niega a iniciar si `USE_MOCKS` no es exactamente `true` o `false`, y avisa si el login de la base es `sysadmin` o `db_owner`.
 - Pruebas de agendado: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Ejecútalo solo en una base reconstruida para el ensayo: agrega filas con el prefijo "Prueba".
 

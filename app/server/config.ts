@@ -27,9 +27,17 @@ export function parseUseMocks(raw: string | undefined): boolean {
   throw new Error(`Invalid USE_MOCKS="${raw}": use "true" or "false".`);
 }
 
+// Provisional until login exists (plan Q-1): the receptionist account that registers arrivals; format REC-00000 xd
+export function parseReceptionistLogin(raw: string | undefined): string {
+  const v = (raw ?? 'REC-00001').trim();
+  if (!/^REC-\d{5}$/.test(v)) throw new Error(`Invalid DEMO_RECEPTIONIST_LOGIN="${v}": expected REC- followed by 5 digits.`);
+  return v;
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   useMocks: parseUseMocks(process.env.USE_MOCKS),
+  demoActors: { receptionist: parseReceptionistLogin(process.env.DEMO_RECEPTIONIST_LOGIN) }, // provisional until login exists (plan Q-1) xd
   network: {
     hospitalCidrs: parseCidrs('HOSPITAL_NETWORK_CIDRS', process.env.HOSPITAL_NETWORK_CIDRS),
     trustedProxies: parseCidrs('TRUSTED_PROXIES', process.env.TRUSTED_PROXIES),

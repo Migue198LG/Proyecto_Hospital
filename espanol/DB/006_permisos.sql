@@ -53,6 +53,7 @@ GRANT SELECT ON OBJECT::dbo.vw_agenda_doctor TO rol_portal_paciente;
 GRANT SELECT ON OBJECT::dbo.vw_seguimiento_recepcion TO rol_portal_paciente;
 -- Vista de la cola de revisión del administrador, leída por la ruta de personal de revisión (solo desde la red del hospital) xd
 GRANT SELECT ON OBJECT::dbo.vw_revision_administrador TO rol_portal_paciente;
+-- Los permisos de las llegadas (usp_registrar_llegada y vw_llegadas_recepcion) van al final de 008_llegadas.sql, porque 008 corre despues xd
 GO
 
 -- Cinturon y tirantes: nadie cambia ni borra bitacoras ni el registro de salud autorreportado xd

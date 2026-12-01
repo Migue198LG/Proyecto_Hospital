@@ -17,6 +17,11 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   OUTSIDE_HOSPITAL_NETWORK: 'Disponible solo desde la red del hospital',
   DB_UNAVAILABLE: 'La base de datos no está disponible.',
   AGENDA_BUSY: 'El servidor está ocupado. Intenta de nuevo.',
+  CHECKIN_NOT_PAID: 'La cita no está pagada.',
+  CHECKIN_ALREADY_DONE: 'La llegada ya fue registrada.',
+  CHECKIN_WRONG_STATUS: 'La cita no está en estado para registrar la llegada.',
+  CHECKIN_OUTSIDE_WINDOW: 'Fuera de la ventana de llegada.',
+  CHECKIN_GUARDIAN_REQUIRED: 'Un menor necesita a su tutor presente.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };
 

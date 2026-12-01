@@ -17,6 +17,11 @@ const TITLES: Record<ErrorCode, string> = {
   OUTSIDE_HOSPITAL_NETWORK: 'Esta función solo está disponible dentro de la red del hospital.',
   DB_UNAVAILABLE: 'El sistema no está disponible en este momento.',
   AGENDA_BUSY: 'La agenda está ocupada en este momento.',
+  CHECKIN_NOT_PAID: 'La cita no está pagada.',
+  CHECKIN_ALREADY_DONE: 'La llegada ya fue registrada.',
+  CHECKIN_WRONG_STATUS: 'La cita no está en estado para registrar la llegada.',
+  CHECKIN_OUTSIDE_WINDOW: 'Fuera de la ventana de llegada.',
+  CHECKIN_GUARDIAN_REQUIRED: 'Un menor necesita a su tutor presente.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };
 
