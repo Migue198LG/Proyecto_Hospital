@@ -27,15 +27,32 @@ function isApiError(data: unknown): data is ApiError {
   return typeof d?.code === 'string' && typeof d.message === 'string';
 }
 
-// Calls the API; any failure arrives as ApiClientError with the server's code and Spanish message xd
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
+const REQUEST_TIMEOUT_MS = 10_000;
+const OFFLINE_MESSAGE = 'No se pudo conectar con el servidor.';
+const TIMEOUT_ERROR: ApiError = { code: 'INTERNAL_ERROR', message: 'El servidor tardó demasiado en responder. Intenta de nuevo.' };
+
+// Sends one request and reads its JSON body; reads give up after 10 s, a booking never does xd
+async function send(path: string, init: RequestInit | undefined, canTimeOut: boolean, offlineMessage: string) {
+  const controller = new AbortController();
+  const timer = canTimeOut ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : undefined;
   try {
-    res = await fetch(path, init);
-  } catch {
-    throw new ApiClientError({ code: 'INTERNAL_ERROR', message: 'No se pudo conectar con el servidor.' });
+    let res: Response;
+    try {
+      res = await fetch(path, canTimeOut ? { ...init, signal: controller.signal } : init);
+    } catch {
+      throw new ApiClientError(controller.signal.aborted ? TIMEOUT_ERROR : { code: 'INTERNAL_ERROR', message: offlineMessage });
+    }
+    const data: unknown = await res.json().catch(() => undefined);
+    if (controller.signal.aborted) throw new ApiClientError(TIMEOUT_ERROR); // the timer fired while reading the body xd
+    return { res, data };
+  } finally {
+    clearTimeout(timer);
   }
-  const data: unknown = await res.json().catch(() => undefined);
+}
+
+// Calls the API; any failure arrives as ApiClientError with the server's code and Spanish message xd
+async function request<T>(path: string, init?: RequestInit, canTimeOut = true, offlineMessage = OFFLINE_MESSAGE): Promise<T> {
+  const { res, data } = await send(path, init, canTimeOut, offlineMessage);
   if (!res.ok) throw new ApiClientError(isApiError(data) ? data : UNEXPECTED);
   if (data === undefined) throw new ApiClientError(UNEXPECTED); // a success must carry JSON xd
   return data as T;
@@ -52,13 +69,7 @@ function isHealth(data: unknown): data is Health {
 
 // The server answers 503 with a Health body when the database is down; that is a valid answer, not an error. xd
 async function healthRequest(): Promise<Health> {
-  let res: Response;
-  try {
-    res = await fetch('/api/health');
-  } catch {
-    throw new ApiClientError({ code: 'INTERNAL_ERROR', message: 'No se pudo conectar con el servidor.' });
-  }
-  const data: unknown = await res.json().catch(() => undefined);
+  const { res, data } = await send('/api/health', undefined, true, OFFLINE_MESSAGE);
   if ((res.ok || res.status === 503) && isHealth(data)) return data;
   throw new ApiClientError(isApiError(data) ? data : UNEXPECTED);
 }
@@ -73,9 +84,11 @@ export const api = {
   demoPatients: () => request<DemoPatient[]>('/api/demo/patients'),
   patientAppointments: (patientId: number) => request<PatientAppointment[]>(`/api/patients/${enc(patientId)}/appointments`),
   bookAppointment: (body: BookAppointmentRequest) =>
-    request<BookAppointmentResponse>('/api/appointments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }),
+    // No timeout: the booking may already be committed, so on a network failure the front must reload "Mis citas" before offering a retry xd
+    request<BookAppointmentResponse>(
+      '/api/appointments',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+      false,
+      'No se pudo confirmar la cita. Revisa "Mis citas" antes de intentar de nuevo.',
+    ),
 };

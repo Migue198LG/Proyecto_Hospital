@@ -3,7 +3,7 @@ import { Router } from 'express';
 import type { BookAppointmentRequest, BookAppointmentResponse } from '../../shared/contract.js';
 import { config } from '../config.js';
 import { execProc, sql } from '../db.js';
-import { PROC_BOOK_APPOINTMENT } from '../dbNames.js';
+import { PARAMS, PROC_BOOK_APPOINTMENT } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { toOffsetIso } from '../time.js';
@@ -42,10 +42,10 @@ appointmentsRouter.post('/appointments', async (req, res) => {
   const input = parseBody(req.body);
   if (config.useMocks) return res.status(201).json(mocks.bookAppointment(input));
   const [rows] = await execProc<Omit<BookAppointmentResponse, 'paymentDeadline'> & { paymentDeadline: Date }>(PROC_BOOK_APPOINTMENT, {
-    id_paciente: { type: sql.Int, value: input.patientId },
-    id_doctor: { type: sql.Int, value: input.doctorId },
-    id_especialidad: { type: sql.SmallInt, value: input.specialtyId },
-    fecha_inicio: { type: sql.DateTimeOffset(3), value: new Date(input.startAt) },
+    [PARAMS.patientId]: { type: sql.Int, value: input.patientId },
+    [PARAMS.doctorId]: { type: sql.Int, value: input.doctorId },
+    [PARAMS.specialtyId]: { type: sql.SmallInt, value: input.specialtyId },
+    [PARAMS.startAt]: { type: sql.DateTimeOffset(3), value: new Date(input.startAt) },
   });
   const row = rows?.[0];
   if (!row) throw new AppError('INTERNAL_ERROR');
