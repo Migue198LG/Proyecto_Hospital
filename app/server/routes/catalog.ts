@@ -1,51 +1,103 @@
 // Owner: team api. Other teams change this file only through a reviewed PR. xd
-import { Router } from 'express';
+import { Router, type ErrorRequestHandler } from 'express';
 import type { DemoPatient, Doctor, Slot, Specialty } from '../../shared/contract.js';
 import { execProc, query, sql } from '../db.js';
 import { config } from '../config.js';
-import { PROC_DOCTOR_SLOTS, PROC_LIST_DOCTORS, PROC_LIST_SPECIALTIES, VIEW_DEMO_PATIENTS } from '../dbNames.js';
+import { PARAMS, PROC_DOCTOR_SLOTS, PROC_LIST_DOCTORS, PROC_LIST_SPECIALTIES, VIEW_DEMO_PATIENTS } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { toOffsetIso } from '../time.js';
 
 export const catalogRouter = Router();
 
-function positiveInt(value: unknown): number | undefined {
-  const n = Number(value);
-  return typeof value === 'string' && Number.isInteger(n) && n > 0 ? n : undefined;
+// ---- Input validation helpers, also used by appointments.ts and patients.ts xd
+
+// Largest value of a SQL Server int column; a bigger id could never exist. xd
+export const MAX_SQL_INT = 2_147_483_647;
+
+// Largest value of a SQL Server smallint column; the database stores specialty ids as smallint. xd
+export const MAX_SQL_SMALLINT = 32_767;
+
+// True for a whole number from 1 to max (used for ids that arrive as JSON numbers). xd
+export function isId(value: unknown, max: number = MAX_SQL_INT): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max;
 }
 
+// Reads an id that arrives as text (URL path or query string): only digits, no sign, no leading zero. xd
+// Anything else (missing, empty, "abc", "0", "-1", "1.5", a repeated parameter) throws VALIDATION_ERROR. xd
+export function parseIdText(value: unknown, max: number = MAX_SQL_INT): number {
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) throw new AppError('VALIDATION_ERROR');
+  const n = Number(value);
+  if (!isId(n, max)) throw new AppError('VALIDATION_ERROR');
+  return n;
+}
+
+// True when year, month and day form a real calendar date (2026-02-30 and 2026-13-01 are false). xd
+// Date.parse is not enough: it rolls 2026-02-30 over to March 2 instead of rejecting it. xd
+export function isRealDate(year: number, month: number, day: number): boolean {
+  // The SQL Server driver (tedious) rejects dates it cannot store (year 0000, 0001-01-01) with a parameter error xd
+  // that would become a 500; 9998 keeps any -06:00 time inside UTC year 9999. xd
+  if (year < 1900 || year > 9998) return false;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+}
+
+// Reads a date written exactly as YYYY-MM-DD that is a real calendar date. xd
+export function parseDateText(value: unknown): string {
+  const m = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+  if (!m || !isRealDate(Number(m[1]), Number(m[2]), Number(m[3]))) throw new AppError('VALIDATION_ERROR');
+  return value as string;
+}
+
+// ---- Routes xd
+
+// GET /api/specialties?patientId=1 (patientId is optional) xd
 catalogRouter.get('/specialties', async (req, res) => {
-  const patientId = req.query.patientId === undefined ? undefined : positiveInt(req.query.patientId);
-  if (req.query.patientId !== undefined && !patientId) throw new AppError('VALIDATION_ERROR');
+  const patientId = req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId);
   if (config.useMocks) return res.json(mocks.listSpecialties(patientId));
-  const [rows] = await execProc<Specialty>(PROC_LIST_SPECIALTIES, { patient_id: { type: sql.Int, value: patientId ?? null } });
-  res.json(rows);
+  const [rows] = await execProc<Specialty>(PROC_LIST_SPECIALTIES, { [PARAMS.patientId]: { type: sql.Int, value: patientId ?? null } });
+  // Map explicitly to the contract so no extra column reaches the JSON. xd
+  res.json((rows ?? []).map((r) => ({ id: r.id, code: r.code, name: r.name, price: r.price })));
 });
 
+// GET /api/doctors?specialtyId=1&patientId=2 (specialtyId is required, patientId is optional) xd
 catalogRouter.get('/doctors', async (req, res) => {
-  const specialtyId = positiveInt(req.query.specialtyId);
-  if (!specialtyId) throw new AppError('VALIDATION_ERROR');
-  if (config.useMocks) return res.json(mocks.listDoctors(specialtyId));
-  const [rows] = await execProc<Omit<Doctor, 'days'> & { days: string }>(PROC_LIST_DOCTORS, { specialty_id: { type: sql.Int, value: specialtyId } });
-  res.json((rows ?? []).map((d) => ({ ...d, days: d.days.split(',') })));
+  const specialtyId = parseIdText(req.query.specialtyId, MAX_SQL_SMALLINT);
+  const patientId = req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId);
+  // With patientId of a minor, only doctors who may attend minors are listed (D-69). xd
+  if (config.useMocks) return res.json(mocks.listDoctors(specialtyId, patientId));
+  const [rows] = await execProc<{ id: number; name: string; shift: Doctor['shift']; days: string | null }>(PROC_LIST_DOCTORS, {
+    [PARAMS.specialtyId]: { type: sql.SmallInt, value: specialtyId },
+    [PARAMS.patientId]: { type: sql.Int, value: patientId ?? null },
+  });
+  // The database sends days as one text "Lunes,Miércoles"; the contract wants a list. xd
+  const doctors: Doctor[] = (rows ?? []).map((d) => ({ id: d.id, name: d.name, shift: d.shift, days: (d.days ?? '').split(',').map((s) => s.trim()).filter(Boolean) }));
+  res.json(doctors);
 });
 
+// GET /api/doctors/2/slots?date=2026-12-09 xd
 catalogRouter.get('/doctors/:id/slots', async (req, res) => {
-  const doctorId = positiveInt(req.params.id);
-  const date = String(req.query.date ?? '');
-  if (!doctorId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw new AppError('VALIDATION_ERROR');
+  const doctorId = parseIdText(req.params.id);
+  const date = parseDateText(req.query.date);
   if (config.useMocks) return res.json(mocks.listSlots(doctorId, date));
   const [rows] = await execProc<{ startAt: Date; endAt: Date }>(PROC_DOCTOR_SLOTS, {
-    doctor_id: { type: sql.Int, value: doctorId },
-    date: { type: sql.Date, value: date },
+    [PARAMS.doctorId]: { type: sql.Int, value: doctorId },
+    [PARAMS.date]: { type: sql.Date, value: new Date(date + 'T00:00:00Z') }, // UTC midnight: the server's time zone cannot shift the day xd
   });
   const slots: Slot[] = (rows ?? []).map((r) => ({ startAt: toOffsetIso(r.startAt), endAt: toOffsetIso(r.endAt) }));
   res.json(slots);
 });
 
+// GET /api/demo/patients (no input; demo only, there is no login yet) xd
 catalogRouter.get('/demo/patients', async (_req, res) => {
   if (config.useMocks) return res.json(mocks.listDemoPatients());
-  const rows = await query<DemoPatient>(`SELECT id, name, birthDate FROM ${VIEW_DEMO_PATIENTS}`);
-  res.json(rows);
+  const rows = await query<DemoPatient>(`SELECT id, name, birthDate FROM ${VIEW_DEMO_PATIENTS} ORDER BY id`); // no user input in this SQL text xd
+  const patients: DemoPatient[] = rows.map((r) => ({ id: r.id, name: r.name, birthDate: r.birthDate }));
+  res.json(patients);
 });
+
+// A broken percent-encoding in a path id (for example %E0) makes Express throw a URIError; answer 400, not 500. xd
+export const onBadPathEncoding: ErrorRequestHandler = (err, _req, _res, next) => {
+  next(err instanceof URIError ? new AppError('VALIDATION_ERROR') : err);
+};
+catalogRouter.use(onBadPathEncoding);

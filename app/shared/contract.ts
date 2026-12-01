@@ -11,6 +11,10 @@ export type ErrorCode =
   | 'PATIENT_INACTIVE'
   | 'DOCTOR_OR_SPECIALTY_INACTIVE'
   | 'VALIDATION_ERROR'
+  | 'NOT_FOUND'
+  | 'OUTSIDE_HOSPITAL_NETWORK'
+  | 'DB_UNAVAILABLE'
+  | 'AGENDA_BUSY'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -24,7 +28,7 @@ export interface Health {
   db: 'up' | 'down' | 'mock';
 }
 
-/** GET /api/specialties?patientId= */
+/** GET /api/specialties?patientId= (unknown patientId → 400 VALIDATION_ERROR) */
 export interface Specialty {
   id: number;
   code: string;
@@ -32,7 +36,7 @@ export interface Specialty {
   price: number;
 }
 
-/** GET /api/doctors?specialtyId= */
+/** GET /api/doctors?specialtyId=&patientId= (patientId optional: filters doctors a minor may see, D-69; unknown patientId → 400 VALIDATION_ERROR). name includes the title, e.g. 'Dra. Marisol Treviño Cárdenas' */
 export interface Doctor {
   id: number;
   name: string;
@@ -40,7 +44,7 @@ export interface Doctor {
   days: string[];
 }
 
-/** GET /api/doctors/:id/slots?date=YYYY-MM-DD (2-hour blocks, ISO 8601 with offset -06:00) */
+/** GET /api/doctors/:id/slots?date=YYYY-MM-DD (starts every 30 min, 120-min duration, may overlap (D-32/RN-47/RF-05); ISO 8601 with offset -06:00) */
 export interface Slot {
   startAt: string;
   endAt: string;
@@ -64,7 +68,7 @@ export interface BookAppointmentRequest {
 /** POST /api/appointments 201 response */
 export interface BookAppointmentResponse {
   folio: string;
-  status: 'Programada, pendiente de pago';
+  status: 'Agendada pendiente de pago';
   paymentReference: string;
   paymentDeadline: string;
   price: number;
@@ -82,4 +86,25 @@ export interface PatientAppointment {
   paymentReference: string | null;
   paymentDeadline: string | null;
   price: number;
+}
+
+/** GET /api/staff/doctor-agenda?doctorId=&date=YYYY-MM-DD (hospital network only) */
+export interface DoctorAgendaItem {
+  folio: string;
+  patient: string;
+  startAt: string;
+  endAt: string;
+  room: string | null;
+  status: string;
+}
+
+/** GET /api/staff/reception-follow-up (hospital network only) */
+export interface ReceptionFollowUpItem {
+  kind: string;
+  folio: string;
+  patient: string;
+  doctor: string;
+  room: string | null;
+  startAt: string;
+  minutesElapsed: number;
 }

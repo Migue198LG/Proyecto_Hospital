@@ -18,6 +18,8 @@ Second-assessment rubric: use-case diagram 10%, sequence diagrams 10%, normalize
 
 All branches already exist on GitHub and were created from `main` at commit `a864adc`.
 
+Mandatory reading for tasks 2 and 3 (everyone who builds a page): [front-quality.md](front-quality.md), the front-end quality guide (bare HTML shells, UI in typed TypeScript modules, safe DOM, accessibility, folder layout and a prompt for your AI). It is read together with your task file, and it wins over it on code quality.
+
 What we are building: the application lives in the [app/](../../app/) folder. It already works with fake data when `USE_MOCKS=true`. The decisions that rule:
 
 - D-85: back end in Node.js + TypeScript + Express with the `mssql` package. Front end in plain HTML + Tailwind CSS v4 + TypeScript. No React, Vue, Angular, Bootstrap or jQuery. No new npm dependencies without the owner's OK. SQL Server is the academic requirement.
@@ -37,7 +39,7 @@ Canvases (anyone with the link can open them):
 
 Every task is due before the final rehearsal; the team agrees on its date and time in the team chat. This is the order:
 
-1. First hour: task 3 opens an early, small Pull Request with the Tailwind theme (`style.css`), the shared layout (`ui/layout.ts`) and the session helpers (`shared/session.ts`). That way task 2 can use them. Until it is merged, task 2 works with its own markup and then adopts the shared layout.
+1. First hour: task 3 opens an early, small Pull Request with the Tailwind theme (`style.css`), the shared header (`ui/layout.ts`, `renderHeader(root)`), the `ui/dom.ts` and `ui/format.ts` helpers of [front-quality.md](front-quality.md), and the session helpers (`shared/session.ts`). That way task 2 can use them. Until it is merged, task 2 works with temporary copies of `dom.ts` and `format.ts` inside its own folder and without the header, and then switches to the shared files.
 2. Tasks 2, 3 and 4 work on fake data (`USE_MOCKS=true`). Nobody needs SQL Server to make progress.
 3. Task 1 is independent of the code: it only touches documents and diagram XML.
 4. The owner finishes the database, merges it into `main` and announces it to the team.
@@ -307,6 +309,7 @@ You will probably work with a free chatbot. That is fine if you follow these rul
 3. Test everything yourself in the browser. The AI saying "it works" does not count.
 4. Do not let the AI invent business rules. Rules come from the canvas and from the facts in this document and the contract.
 5. Run `npm run typecheck` and `npm run build` yourself and check they pass before each PR.
+6. Front tasks (2 and 3): also give the AI [front-quality.md](front-quality.md) and paste its prompt (section 6 of that guide); refuse any code that breaks its rules (HTML beyond the shell, `innerHTML`, `any`, `fetch` outside `api.ts`).
 
 Claude Code tools (only if you use Claude Code with a paid plan; they may not be on your plan):
 

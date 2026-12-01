@@ -17,6 +17,10 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   PATIENT_INACTIVE: { sqlNumber: 51007, status: 403, message: 'El paciente no está activo.' },
   DOCTOR_OR_SPECIALTY_INACTIVE: { sqlNumber: 51008, status: 422, message: 'El médico o la especialidad no está disponible.' },
   VALIDATION_ERROR: { sqlNumber: 51009, status: 400, message: 'Los datos enviados no son válidos.' },
+  AGENDA_BUSY: { sqlNumber: 51010, status: 503, message: 'La agenda está ocupada, intenta de nuevo.' },
+  DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },
+  OUTSIDE_HOSPITAL_NETWORK: { status: 403, message: 'Disponible solo desde la red del hospital.' },
+  NOT_FOUND: { status: 404, message: 'La ruta solicitada no existe.' },
   INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error interno. Intenta de nuevo más tarde.' },
 };
 
@@ -26,12 +30,27 @@ export class AppError extends Error {
   }
 }
 
+const DB_DOWN_CODES = new Set(['ESOCKET', 'ELOGIN', 'EINSTLOOKUP', 'ETIMEOUT', 'ECONNCLOSED']);
+
 // Maps any thrown value to an API error without leaking SQL details xd
 export function toApiError(err: unknown): { status: number; body: ApiError } {
   if (err instanceof AppError) {
     return { status: ERROR_TABLE[err.code].status, body: { code: err.code, message: err.message } };
   }
-  if ((err as { type?: string } | null)?.type === 'entity.parse.failed') return toApiError(new AppError('VALIDATION_ERROR')); // malformed JSON body xd
+  const bodyErr = err as { type?: string; status?: number } | null;
+  // Body-parser failures: malformed JSON, body too large (413), unsupported encoding or charset (415) xd
+  if (bodyErr?.type === 'entity.parse.failed' || bodyErr?.type === 'entity.too.large' || bodyErr?.type === 'encoding.unsupported' || bodyErr?.type === 'charset.unsupported' || bodyErr?.status === 415) {
+    return toApiError(new AppError('VALIDATION_ERROR'));
+  }
+  const e = err as { type?: string; status?: number; expose?: boolean; name?: string; code?: string; message?: string } | null;
+  // Any other client-side HTTP error raised by Express middleware (expose true, 4xx) xd
+  if (e?.expose === true && typeof e.status === 'number' && e.status >= 400 && e.status <= 499) {
+    return toApiError(new AppError('VALIDATION_ERROR'));
+  }
+  // Connection failures and pool acquire timeouts xd
+  if (e?.name === 'ConnectionError' || (typeof e?.code === 'string' && DB_DOWN_CODES.has(e.code)) || e?.name === 'TimeoutError' || /acquire/i.test(e?.message ?? '')) {
+    return toApiError(new AppError('DB_UNAVAILABLE'));
+  }
   const num = (err as { number?: number } | null)?.number;
   const hit = (Object.keys(ERROR_TABLE) as ErrorCode[]).find((c) => num !== undefined && ERROR_TABLE[c].sqlNumber === num);
   const code: ErrorCode = hit ?? 'INTERNAL_ERROR';

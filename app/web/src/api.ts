@@ -19,32 +19,76 @@ export class ApiClientError extends Error implements ApiError {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
+const UNEXPECTED: ApiError = { code: 'INTERNAL_ERROR', message: 'Ocurrió un error inesperado.' };
+
+// True when the server answered with the { code, message } shape of the contract xd
+function isApiError(data: unknown): data is ApiError {
+  const d = data as Partial<ApiError> | null | undefined;
+  return typeof d?.code === 'string' && typeof d.message === 'string';
+}
+
+const REQUEST_TIMEOUT_MS = 10_000;
+const OFFLINE_MESSAGE = 'No se pudo conectar con el servidor.';
+const TIMEOUT_ERROR: ApiError = { code: 'INTERNAL_ERROR', message: 'El servidor tardó demasiado en responder. Intenta de nuevo.' };
+
+// Sends one request and reads its JSON body; reads give up after 10 s, a booking never does xd
+async function send(path: string, init: RequestInit | undefined, canTimeOut: boolean, offlineMessage: string) {
+  const controller = new AbortController();
+  const timer = canTimeOut ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : undefined;
   try {
-    res = await fetch(path, init);
-  } catch {
-    throw new ApiClientError({ code: 'INTERNAL_ERROR', message: 'No se pudo conectar con el servidor.' });
+    let res: Response;
+    try {
+      res = await fetch(path, canTimeOut ? { ...init, signal: controller.signal } : init);
+    } catch {
+      throw new ApiClientError(controller.signal.aborted ? TIMEOUT_ERROR : { code: 'INTERNAL_ERROR', message: offlineMessage });
+    }
+    const data: unknown = await res.json().catch(() => undefined);
+    if (controller.signal.aborted) throw new ApiClientError(TIMEOUT_ERROR); // the timer fired while reading the body xd
+    return { res, data };
+  } finally {
+    clearTimeout(timer);
   }
-  const data = await res.json().catch(() => undefined);
-  if (!res.ok) {
-    throw new ApiClientError(data?.code ? data : { code: 'INTERNAL_ERROR', message: 'Ocurrió un error inesperado.' });
-  }
+}
+
+// Calls the API; any failure arrives as ApiClientError with the server's code and Spanish message xd
+async function request<T>(path: string, init?: RequestInit, canTimeOut = true, offlineMessage = OFFLINE_MESSAGE): Promise<T> {
+  const { res, data } = await send(path, init, canTimeOut, offlineMessage);
+  if (!res.ok) throw new ApiClientError(isApiError(data) ? data : UNEXPECTED);
+  if (data === undefined) throw new ApiClientError(UNEXPECTED); // a success must carry JSON xd
   return data as T;
 }
 
+// Puts a value inside a URL safely (numbers and dates never break the address) xd
+const enc = (value: number | string) => encodeURIComponent(String(value));
+
+// True when the body has the Health shape of the contract xd
+function isHealth(data: unknown): data is Health {
+  const d = data as Partial<Health> | null | undefined;
+  return typeof d?.ok === 'boolean' && (d.db === 'up' || d.db === 'down' || d.db === 'mock');
+}
+
+// The server answers 503 with a Health body when the database is down; that is a valid answer, not an error. xd
+async function healthRequest(): Promise<Health> {
+  const { res, data } = await send('/api/health', undefined, true, OFFLINE_MESSAGE);
+  if ((res.ok || res.status === 503) && isHealth(data)) return data;
+  throw new ApiClientError(isApiError(data) ? data : UNEXPECTED);
+}
+
 export const api = {
-  health: () => request<Health>('/api/health'),
+  health: healthRequest,
   specialties: (patientId?: number) =>
-    request<Specialty[]>(`/api/specialties${patientId ? `?patientId=${patientId}` : ''}`),
-  doctors: (specialtyId: number) => request<Doctor[]>(`/api/doctors?specialtyId=${specialtyId}`),
-  slots: (doctorId: number, date: string) => request<Slot[]>(`/api/doctors/${doctorId}/slots?date=${date}`),
+    request<Specialty[]>(`/api/specialties${patientId === undefined ? '' : `?patientId=${enc(patientId)}`}`),
+  doctors: (specialtyId: number, patientId?: number) =>
+    request<Doctor[]>(`/api/doctors?specialtyId=${enc(specialtyId)}${patientId === undefined ? '' : `&patientId=${enc(patientId)}`}`),
+  slots: (doctorId: number, date: string) => request<Slot[]>(`/api/doctors/${enc(doctorId)}/slots?date=${enc(date)}`),
   demoPatients: () => request<DemoPatient[]>('/api/demo/patients'),
-  patientAppointments: (patientId: number) => request<PatientAppointment[]>(`/api/patients/${patientId}/appointments`),
+  patientAppointments: (patientId: number) => request<PatientAppointment[]>(`/api/patients/${enc(patientId)}/appointments`),
   bookAppointment: (body: BookAppointmentRequest) =>
-    request<BookAppointmentResponse>('/api/appointments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }),
+    // No timeout: the booking may already be committed, so on a network failure the front must reload "Mis citas" before offering a retry xd
+    request<BookAppointmentResponse>(
+      '/api/appointments',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+      false,
+      'No se pudo confirmar la cita. Revisa "Mis citas" antes de intentar de nuevo.',
+    ),
 };

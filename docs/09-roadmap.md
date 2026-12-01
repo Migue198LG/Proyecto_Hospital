@@ -114,6 +114,19 @@ Defaults are assumptions used to keep working; they are not decisions. Record th
 - Recording the plan's additional open items in `00-context.md`.
 - Schema-to-dictionary agreement check against SQL Server metadata.
 
+## Deferred to the final submission: security hardening (owner, 2026-11-30)
+
+The owner deferred these to the final submission on 2026-11-30, so that the second assessment keeps its scope. The second assessment builds only D-51's least-privilege access, typed procedure calls, insert-only audit logs, the encrypted database connection, and the hospital-network check of D-41 on staff routes. Each item below is a pending task, not a decision; choices that are still open stay with their P-*.
+
+- Authentication: login and sessions through stored procedures (D-51). This needs the `user_session` table, which is not modeled yet. The password-hash algorithm and where it is verified stay open (P-10). Generic failure messages and login events follow RNF-11. It replaces the demo's test-patient selector, so that one patient cannot read another patient's appointments.
+- Role authorization after the network check, on every staff route (D-03, D-09, D-41), plus the session behavior when a device changes networks (P-10).
+- HTTPS between the browser and the server. Validate the SQL Server certificate (`DB_TRUST_SERVER_CERTIFICATE=false` with a trusted certificate).
+- Security headers, request size limits, rate limiting on login and booking, and no internal error details in responses.
+- Encryption at rest for sensitive data (for example the CURP and clinical content), by Transparent Data Encryption or Always Encrypted where the SQL Server edition allows it, and key management.
+- Tokenization or delegation of payment data, only if a real payment provider replaces the simulation (D-38; P-01).
+- Rotation of the development `sa` password, which a tool output exposed on 2026-11-30 (local container only), and a secrets policy for `.env` files.
+- A full Claude Security scan of the repository and a dependency audit before the final submission.
+
 ## Submission record
 
 | Milestone | Date and time | Channel | Files and SHA-256 | Commit | Submitter | Reviewers | Open IQ |

@@ -18,6 +18,8 @@ Rúbrica de la segunda evaluación: diagrama de casos de uso 10 %, diagramas de 
 
 Todas las ramas ya existen en GitHub y salen de `main` en el commit `a864adc`.
 
+Lectura obligatoria para las tareas 2 y 3 (todo el que construya una página): [front-quality.md](front-quality.md), la guía de calidad del front (HTML solo como cascarón, interfaz en módulos TypeScript tipados, DOM seguro, accesibilidad, estructura de carpetas y un prompt para tu IA). Se lee junto con tu archivo de tarea y gana sobre él en calidad del código.
+
 Qué construimos: la aplicación está en la carpeta [app/](../../../app/). Ya funciona con datos falsos cuando `USE_MOCKS=true`. Las decisiones que mandan:
 
 - D-85: servidor en Node.js + TypeScript + Express con el paquete `mssql`. Front en HTML simple + Tailwind CSS v4 + TypeScript. No se usa React, Vue, Angular, Bootstrap ni jQuery. No se agregan dependencias de npm sin permiso del dueño. SQL Server es un requisito académico.
@@ -37,7 +39,7 @@ Lienzos (cualquiera con el enlace puede abrirlos):
 
 Todas las tareas se entregan antes del ensayo final; el equipo acuerda su fecha y hora por el grupo. Este es el orden:
 
-1. Primera hora: la tarea 3 abre un Pull Request pequeño y temprano con el tema de Tailwind (`style.css`), el diseño común (`ui/layout.ts`) y los ayudantes de sesión (`shared/session.ts`). Así la tarea 2 puede usarlos. Hasta que se fusione, la tarea 2 trabaja con su propia maqueta y después adopta el diseño común.
+1. Primera hora: la tarea 3 abre un Pull Request pequeño y temprano con el tema de Tailwind (`style.css`), el encabezado común (`ui/layout.ts`, `renderHeader(root)`), los ayudantes `ui/dom.ts` y `ui/format.ts` de [front-quality.md](front-quality.md) y los ayudantes de sesión (`shared/session.ts`). Así la tarea 2 puede usarlos. Hasta que se fusione, la tarea 2 trabaja con copias temporales de `dom.ts` y `format.ts` dentro de su propia carpeta y sin el encabezado, y después cambia a los archivos compartidos.
 2. Las tareas 2, 3 y 4 trabajan con datos falsos (`USE_MOCKS=true`). Nadie necesita SQL Server para avanzar.
 3. La tarea 1 es independiente del código: solo toca documentos y XML de diagramas.
 4. El dueño termina la base de datos, la fusiona en `main` y lo avisa al equipo.
@@ -307,6 +309,7 @@ Probablemente trabajarás con un chatbot gratuito. Eso está bien si sigues esta
 3. Prueba todo tú mismo en el navegador. Que la IA diga "funciona" no cuenta.
 4. No dejes que la IA invente reglas de negocio. Las reglas salen del lienzo y de los datos de este documento y del contrato.
 5. Ejecuta tú `npm run typecheck` y `npm run build` y revisa que pasen antes de cada PR.
+6. Tareas de front (2 y 3): dale también a la IA [front-quality.md](front-quality.md) y pégale su prompt (sección 6 de esa guía); rechaza cualquier código que rompa sus reglas (HTML más allá del cascarón, `innerHTML`, `any`, `fetch` fuera de `api.ts`).
 
 Herramientas de Claude Code (solo si usas Claude Code con un plan de pago; pueden no estar en tu plan):
 

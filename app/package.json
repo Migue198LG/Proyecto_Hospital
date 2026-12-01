@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "concurrently -k -n server,web -c blue,green \"tsx watch server/index.ts\" \"vite\"",
+    "dev": "concurrently -k -n server,web -c blue,green \"node --watch-path=./server --watch-path=./shared --watch-path=./.env --import tsx server/index.ts\" \"vite\"",
     "build": "tsc -p tsconfig.server.json && tsc -p tsconfig.json --noEmit && vite build",
     "start": "node dist/server/server/index.js",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json --noEmit"
