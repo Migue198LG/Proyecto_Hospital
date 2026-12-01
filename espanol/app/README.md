@@ -154,7 +154,7 @@ Las 9 validaciones (los mensajes vienen de `app/server/errors.ts`):
 | Cita pendiente con el mismo médico | Ya existe una cita pendiente con este médico. | Agenda dos veces con el mismo médico y el mismo paciente. |
 | Edad frente a especialidad | La especialidad no corresponde a la edad del paciente. | Una adulta elige Pediatría con una solicitud directa, o un menor con un médico que no atiende menores. |
 | Paciente inactivo | El paciente no está activo. | Elige a Rodrigo Paredes Luna, o envía `patientId` 15. |
-| Médico o especialidad inactivos | El médico o la especialidad no está disponible. | Solicitud directa con el médico inactivo `doctorId` 13 (DOC-DER-00013) y `specialtyId` 2; los datos de prueba no tienen una especialidad inactiva. |
+| Médico o especialidad inactivos | El médico o la especialidad no está disponible. | Solicitud directa con el médico inactivo `doctorId` 20 (DOC-DER-00013) y `specialtyId` 2; los datos de prueba no tienen una especialidad inactiva. |
 | Datos inválidos | Los datos enviados no son válidos. | Solicitud directa con un campo faltante o mal formado. |
 
 "Solicitud directa" significa enviar la petición sin usar la pantalla; la subsección siguiente da los comandos exactos.
@@ -198,7 +198,7 @@ Para provocar cada validación, repite el paso 5 con los cambios de abajo (las v
 | --- | --- | --- |
 | `PENDING_WITH_SAME_DOCTOR` | Envía la misma solicitud otra vez después del paso 5. | 409 |
 | `PATIENT_INACTIVE` | `patientId` 15 (Rodrigo). | 403 |
-| `DOCTOR_OR_SPECIALTY_INACTIVE` | `doctorId` 13 y `specialtyId` 2: el médico inactivo DOC-DER-00013 (Dermatología). Los datos de prueba no tienen una especialidad inactiva. | 422 |
+| `DOCTOR_OR_SPECIALTY_INACTIVE` | `doctorId` 20 y `specialtyId` 2: el médico inactivo DOC-DER-00013 (Dermatología). Los datos de prueba no tienen una especialidad inactiva. | 422 |
 | `AGE_SPECIALTY_MISMATCH` | `patientId` 13 (Mateo, menor) con `doctorId` 8, que no atiende menores. | 422 |
 | `OUTSIDE_DOCTOR_SCHEDULE` | `startAt` a las `06:00` de un día hábil. | 422 |
 | `TOO_SOON_48H` | Un `startAt` con la fecha de mañana a las `08:00` (mañana debe ser día hábil). | 422 |
