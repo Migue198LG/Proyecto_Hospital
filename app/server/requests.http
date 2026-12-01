@@ -1,0 +1,325 @@
+# Owner: team api. Other teams change this file only through a reviewed PR. xd
+# Manual API tests for the VS Code extension "REST Client": click "Send Request" above each request. xd
+# Every request has a comment "Expected: <HTTP status> <code>". xd
+# How to use it: xd
+# 1. Start the server inside app/ with "npm run dev" (API on http://localhost:3000). xd
+# 2. Run the requests from top to bottom. Bookings are remembered, so restart the server xd
+#    (mock mode) or rebuild the database (database mode) before running the list again. xd
+# 3. The variables below hold the ids and dates. The values written here are for mock mode xd
+#    (USE_MOCKS=true). For database mode (USE_MOCKS=false) replace them with the values of xd
+#    the "Database mode" column of the table below, then run the list the same way. xd
+# 4. okStart, secondStart, takenStart and outsideStart were chosen on 2026-11-30 and work until xd
+#    2026-12-05 (each start must stay at least 48 hours ahead); after that move them to a later day xd
+#    with the same weekday, less than 3 months ahead. soonStart must stay less than 48 hours ahead xd
+#    (any past date works) and farStart more than 3 months ahead. xd
+# | Variable           | Meaning                                              | Mock mode                  | Database mode | xd
+# | ------------------ | ---------------------------------------------------- | -------------------------- | ------------- | xd
+# | adultPatient       | active adult patient                                 | 1                          | (to fill)     | xd
+# | otherAdultPatient  | a second active adult (used for SLOT_TAKEN)          | 1 (mock SLOT_TAKEN ignores the patient) | (to fill)     | xd
+# | minorPatient       | active minor patient                                 | 2                          | (to fill)     | xd
+# | inactivePatient    | inactive patient                                     | 3                          | (to fill)     | xd
+# | unknownPatient     | id that does not exist                               | 999999                     | 999999        | xd
+# | specialty          | specialty that the adult may book                    | 1                          | (to fill)     | xd
+# | doctor             | active doctor of that specialty                      | 2                          | (to fill)     | xd
+# | okStart            | free start of doctor in its schedule                 | 2026-12-09T13:00:00-06:00  | (to fill)     | xd
+# | secondStart        | another free start of the same doctor                | 2026-12-11T15:00:00-06:00  | (to fill)     | xd
+# | takenDoctor        | doctor whose start is already booked                 | 1 (09:00 always taken)     | same as doctor | xd
+# | takenStart         | that booked start                                    | 2026-12-08T09:00:00-06:00  | same as okStart | xd
+# | outsideStart       | start on the 30-minute grid but outside the schedule | 2026-12-09T09:00:00-06:00  | (to fill)     | xd
+# | soonStart          | start less than 48 hours ahead                       | 2026-12-01T07:00:00-06:00  | (to fill)     | xd
+# | farStart           | start more than 3 months ahead                        | 2027-03-10T07:00:00-06:00  | (to fill)     | xd
+# | farDoctor          | doctor that works at soonStart and farStart          | 1                          | (to fill)     | xd
+# | minorSpecialty     | specialty a minor may not book                       | 3 (Ginecología)            | (to fill)     | xd
+# | minorSpecialtyOk   | specialty a minor may book that has doctors who attend minors and doctors who do not (database mode) | 2 (Pediatría) | (to fill)     | xd
+# | minorDoctor        | doctor of minorSpecialty                             | 4                          | (to fill)     | xd
+# | inactiveDoctor     | inactive doctor                                      | 99                         | (to fill)     | xd
+# | slotsDate          | day YYYY-MM-DD on which doctor works, under 3 months | 2026-12-09                 | (to fill)     | xd
+# | base               | API address                                          | http://localhost:3000/api  | http://localhost:3000/api | xd
+# Rules for the database-mode values (the procedure checks in this order, the first failure wins): xd
+# - inactiveDoctor must belong to {{specialty}} (else 400 VALIDATION_ERROR comes first). xd
+# - soonStart and farStart must be on farDoctor's weekday, inside its shift, on the 30-minute grid xd
+#   (minutes 00 or 30, seconds 00), else 422 OUTSIDE_DOCTOR_SCHEDULE comes first. xd
+# - outsideStart must be on the 30-minute grid but outside doctor's shift or weekday. xd
+# - otherAdultPatient must have no pending appointment with doctor (else 409 PENDING_WITH_SAME_DOCTOR comes first). xd
+# - minorDoctor must belong to minorSpecialty. xd
+# - Get the ids from GET /demo/patients, /specialties and /doctors, and the inactive rows from the owner's guide. xd
+
+@base = http://localhost:3000/api
+@adultPatient = 1
+@otherAdultPatient = 1
+@minorPatient = 2
+@inactivePatient = 3
+@unknownPatient = 999999
+@specialty = 1
+@doctor = 2
+@okStart = 2026-12-09T13:00:00-06:00
+@secondStart = 2026-12-11T15:00:00-06:00
+@takenDoctor = 1
+@takenStart = 2026-12-08T09:00:00-06:00
+@outsideStart = 2026-12-09T09:00:00-06:00
+@soonStart = 2026-12-01T07:00:00-06:00
+@farStart = 2027-03-10T07:00:00-06:00
+@farDoctor = 1
+@minorSpecialty = 3
+@minorSpecialtyOk = 2
+@minorDoctor = 4
+@inactiveDoctor = 99
+@slotsDate = 2026-12-09
+
+###############################################################################
+# 1. Every GET endpoint (happy path) xd
+###############################################################################
+
+### Health. Expected: 200 {"ok":true,"db":"mock"} in mock mode, {"ok":true,"db":"up"} in database mode
+GET {{base}}/health
+
+### Demo patients. Expected: 200 list of {id, name, birthDate}
+GET {{base}}/demo/patients
+
+### All specialties (no patient). Expected: 200 list of {id, code, name, price}
+GET {{base}}/specialties
+
+### Specialties for the adult patient. Expected: 200, no Pediatría
+GET {{base}}/specialties?patientId={{adultPatient}}
+
+### Specialties for the minor patient. Expected: 200, Pediatría included
+GET {{base}}/specialties?patientId={{minorPatient}}
+
+### Doctors of a specialty. Expected: 200 list of {id, name, shift, days}
+GET {{base}}/doctors?specialtyId={{specialty}}
+
+# Mock mode ignores patientId and lists every doctor of the specialty; database mode lists only doctors who may attend the minor (D-69). xd
+### Doctors of minorSpecialtyOk for the minor patient: only doctors who attend minors. Expected: 200
+GET {{base}}/doctors?specialtyId={{minorSpecialtyOk}}&patientId={{minorPatient}}
+
+### Free 2-hour slots of a doctor on one day. Expected: 200 list of {startAt, endAt} with offset -06:00
+GET {{base}}/doctors/{{doctor}}/slots?date={{slotsDate}}
+
+### Appointments of the adult patient, newest first. Expected: 200 list
+GET {{base}}/patients/{{adultPatient}}/appointments
+
+###############################################################################
+# 2. Booking: success, then every business-rule error (run in this order) xd
+###############################################################################
+
+### Booking OK. Expected: 201 {folio, status, paymentReference, paymentDeadline, price}
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"{{okStart}}"}
+
+### The new appointment appears in the list (ordered by start, latest first). Expected: 200
+GET {{base}}/patients/{{adultPatient}}/appointments
+
+### Same patient, same doctor, another free start (run after the 201). Expected: 409 PENDING_WITH_SAME_DOCTOR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"{{secondStart}}"}
+
+### Start already booked by someone else. Expected: 409 SLOT_TAKEN
+# Mock mode: doctor 1 at 09:00 is always taken. Database mode: another adult takes the start booked above. xd
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{otherAdultPatient}},"doctorId":{{takenDoctor}},"specialtyId":{{specialty}},"startAt":"{{takenStart}}"}
+
+### Start outside the doctor's schedule. Expected: 422 OUTSIDE_DOCTOR_SCHEDULE
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"{{outsideStart}}"}
+
+### Less than 48 hours ahead (a past date also gives this). Expected: 422 TOO_SOON_48H
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{farDoctor}},"specialtyId":{{specialty}},"startAt":"{{soonStart}}"}
+
+### More than 3 months ahead. Expected: 422 TOO_FAR_3_MONTHS
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{farDoctor}},"specialtyId":{{specialty}},"startAt":"{{farStart}}"}
+
+### Minor patient and a specialty for adults. Expected: 422 AGE_SPECIALTY_MISMATCH
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{minorPatient}},"doctorId":{{minorDoctor}},"specialtyId":{{minorSpecialty}},"startAt":"{{okStart}}"}
+
+### Inactive doctor. Expected: 422 DOCTOR_OR_SPECIALTY_INACTIVE
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{inactiveDoctor}},"specialtyId":{{specialty}},"startAt":"{{okStart}}"}
+
+### Inactive patient. Expected: 403 PATIENT_INACTIVE
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{inactivePatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"{{secondStart}}"}
+
+### Patient that does not exist. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{unknownPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"{{secondStart}}"}
+
+### Doctor that does not belong to the specialty. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{minorDoctor}},"specialtyId":{{specialty}},"startAt":"{{secondStart}}"}
+
+###############################################################################
+# 3. Bad input: every one answers 400 VALIDATION_ERROR before touching the data xd
+###############################################################################
+
+### specialties: patientId is text. Expected: 400 VALIDATION_ERROR
+GET {{base}}/specialties?patientId=abc
+
+### specialties: patientId is 0. Expected: 400 VALIDATION_ERROR
+GET {{base}}/specialties?patientId=0
+
+### specialties: patientId is negative. Expected: 400 VALIDATION_ERROR
+GET {{base}}/specialties?patientId=-1
+
+### specialties: patientId has decimals. Expected: 400 VALIDATION_ERROR
+GET {{base}}/specialties?patientId=1.5
+
+### specialties: patientId is empty. Expected: 400 VALIDATION_ERROR
+GET {{base}}/specialties?patientId=
+
+### doctors: specialtyId missing. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors
+
+### doctors: specialtyId is text. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors?specialtyId=abc
+
+### doctors: patientId is text. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors?specialtyId={{specialty}}&patientId=abc
+
+### doctors: specialtyId is 0. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors?specialtyId=0
+
+### slots: doctor id is text. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors/abc/slots?date={{slotsDate}}
+
+### slots: date missing. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors/{{doctor}}/slots
+
+### slots: month 13, day 40. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors/{{doctor}}/slots?date=2026-13-40
+
+### slots: February 30 does not exist. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors/{{doctor}}/slots?date=2026-02-30
+
+### slots: date written as DD-MM-YYYY. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors/{{doctor}}/slots?date=30-11-2026
+
+### patient appointments: id is text. Expected: 400 VALIDATION_ERROR
+GET {{base}}/patients/abc/appointments
+
+### patient appointments: id is 0. Expected: 400 VALIDATION_ERROR
+GET {{base}}/patients/0/appointments
+
+### patient appointments: id has decimals. Expected: 400 VALIDATION_ERROR
+GET {{base}}/patients/1.5/appointments
+
+### booking: patientId missing. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"{{okStart}}"}
+
+### booking: doctorId missing. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"specialtyId":{{specialty}},"startAt":"{{okStart}}"}
+
+### booking: specialtyId missing. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"startAt":"{{okStart}}"}
+
+### booking: startAt missing. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}}}
+
+### booking: id sent as text "1" instead of the number 1. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":"{{adultPatient}}","doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"{{okStart}}"}
+
+### booking: startAt without offset. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-09T13:00:00"}
+
+### booking: startAt with Z (UTC) instead of -06:00. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-09T19:00:00Z"}
+
+### booking: startAt on a date that does not exist (February 30). Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-02-30T09:00:00-06:00"}
+
+### booking: body is not valid JSON. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":1,
+
+### booking: no body at all. Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+### doctors: specialtyId larger than smallint (32768). Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors?specialtyId=32768
+
+### slots: year 0000, which SQL Server cannot store. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors/{{doctor}}/slots?date=0000-01-03
+
+### slots: year 1899, before the supported range. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors/{{doctor}}/slots?date=1899-12-31
+
+### patient appointments: broken percent-encoding in the id. Expected: 400 VALIDATION_ERROR
+GET {{base}}/patients/%E0/appointments
+
+### slots: broken percent-encoding in the doctor id. Expected: 400 VALIDATION_ERROR
+GET {{base}}/doctors/%E0/slots?date={{slotsDate}}
+
+### booking: specialtyId larger than smallint (32768). Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":32768,"startAt":"{{okStart}}"}
+
+### booking: startAt in UTC year 10000 (9999-12-31 23:00 at -06:00). Expected: 400 VALIDATION_ERROR
+POST {{base}}/appointments
+Content-Type: application/json
+
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"9999-12-31T23:00:00-06:00"}
+
+###############################################################################
+# 4. INTERNAL_ERROR (database mode only) xd
+###############################################################################
+
+# Stop SQL Server (or put a wrong DB_PASSWORD in app/.env and restart the server), then: xd
+# - GET {{base}}/health answers 503 {"ok":false,"db":"down"}; xd
+# - this request answers 500 INTERNAL_ERROR with a safe Spanish message; the real error is only in the server log. xd
+# Mock mode never touches the database, so there it answers 200. xd
+
+### Database down. Expected: 500 INTERNAL_ERROR (database mode with SQL Server stopped)
+GET {{base}}/specialties
