@@ -426,7 +426,7 @@ export function listReceptionCancellationRequests(): ReceptionCancellationReques
     .sort((a, b) => Number(b.canDecide) - Number(a.canDecide) || b.requestedAt.localeCompare(a.requestedAt) || b.requestId - a.requestId); // same order as the database view xd
 }
 
-export function decideCancellationRequest(requestId: number, body: DecideCancellationRequest): DecideCancellationResponse {
+export function decideCancellationRequest(requestId: number, body: DecideCancellationRequest, decider: { name: string; identifier: string | null }): DecideCancellationResponse {
   const r = cancelRequests.find((x) => x.requestId === requestId);
   if (!r) throw new AppError('APPOINTMENT_NOT_FOUND', 'La solicitud no existe.');
   const reason = body.reason?.trim() ?? '';
@@ -438,8 +438,8 @@ export function decideCancellationRequest(requestId: number, body: DecideCancell
   if (Date.now() >= startMs) throw new AppError('CANCEL_REQUEST_TOO_LATE');
   const now = toOffsetIso(new Date());
   r.decidedAt = now;
-  r.decidedBy = 'Recepción Demo';
-  r.decidedByIdentifier = config.demoActors.receptionist;
+  r.decidedBy = decider.name; // the session's receptionist (M1), not a configured demo actor xd
+  r.decidedByIdentifier = decider.identifier;
   if (body.decision === 'reject') {
     r.state = 'rejected';
     r.rejectionReason = reason;

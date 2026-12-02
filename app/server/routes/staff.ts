@@ -266,7 +266,7 @@ staffRouter.get('/reception/cancellation-requests', requireStaffRole('receptioni
 staffRouter.post('/reception/cancellation-requests/:id/decision', requireStaffRole('receptionist'), async (req, res) => {
   const requestId = parseIdText(req.params.id);
   const input = parseDecisionBody(req.body);
-  if (config.useMocks) return res.json(mocks.decideCancellationRequest(requestId, input));
+  if (config.useMocks) return res.json(mocks.decideCancellationRequest(requestId, input, { name: req.actor!.displayName, identifier: req.actor!.identifier }));
   const [rows] = await withNotFoundText('La solicitud no existe.', () => execProc<DecideCancellationResponse>(PROC_DECIDE_CANCELLATION_REQUEST, {
     id_solicitud: { type: sql.Int, value: requestId },
     decision: { type: sql.VarChar(10), value: input.decision },
