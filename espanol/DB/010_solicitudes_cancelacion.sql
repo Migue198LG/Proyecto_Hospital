@@ -11,9 +11,9 @@
   MED-18 y REC-31 (un rechazo lleva motivo), MED-19 (solo antes del inicio, cita pagada sin receta; una solicitud enviada no se retira),
   PAC-15 (el reembolso nace en proceso), RN-17 (bitacora de estados) xd
   Decisiones conservadoras que quedan como preguntas abiertas del propietario (SPEC-014): una solicitud aun pendiente al inicio no se puede decidir
-  (51027) y nada la cierra solo; la cancelacion propia del paciente deja pendiente la solicitud y su decision da 51026; en una cita gratuita
-  de seguimiento o de reemplazo (D-80) la aprobacion cancela con derecho 0 y sin reembolso; D-80 no decide este caso (queda abierto en P-34), es un
-  comportamiento provisional del codigo, no una regla xd
+  (51027) y nada la cierra solo; la cancelacion propia del paciente deja pendiente la solicitud y su decision da 51026 xd
+  Comportamiento provisional, no una decision ni un default conservador: en una cita gratuita de seguimiento o de reemplazo la aprobacion cancela
+  con derecho 0 y sin reembolso; D-80 no decide este caso, queda abierto en el renglon P-34 (SPEC-014) xd
   Los procedimientos internos reciben la referencia de tiempo para poder probarlos con fechas fijas; no se conceden a la aplicacion xd
   Marcador "Cancelacion solicitada" de la agenda del doctor: no se modifica vw_agenda_doctor; la lista vw_solicitudes_cancelacion_doctor lo da
   (una fila en estado pending de la cita) xd
