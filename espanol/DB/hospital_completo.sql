@@ -3405,10 +3405,10 @@ SELECT c.id_receta, c.id_doctor, N'Se aclara que la indicación del medicamento 
        N'Aclaración de la duración del tratamiento', DATEADD(hour, 2 + c.k % 5, c.emision)
 FROM #b_c AS c WHERE c.estado = 6 AND (c.k % 2 = 0 OR c.k = 1);
 
--- Llegadas verificadas por recepcion (adultos con INE; menores con su tutor) xd
+-- Llegadas verificadas por recepcion (la INE del paciente adulto o, de un menor, la de su tutor presente) xd
 INSERT INTO dbo.llegada (id_cita, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, documento_identidad_otro, id_tutor, notas)
 SELECT c.id_cita, (SELECT id_cuenta FROM #b_cta WHERE clave = CASE WHEN c.k % 2 = 0 THEN 'REC-00001' ELSE 'REC-00002' END),
-       c.llegada_en, CASE WHEN pa.es_menor = 1 THEN 'other' ELSE 'ine' END, CASE WHEN pa.es_menor = 1 THEN N'Credencial escolar' END, CASE WHEN pa.es_menor = 1 THEN pa.id_tutor END,
+       c.llegada_en, 'ine', NULL, CASE WHEN pa.es_menor = 1 THEN pa.id_tutor END,
        CASE WHEN c.k % 5 = 0 THEN N'Llegó acompañado de un familiar.' END
 FROM #b_c AS c JOIN #b_pac AS pa ON pa.id_paciente = c.id_paciente
 WHERE c.estado IN (6, 8) ORDER BY c.llegada_en, c.k;
@@ -4377,6 +4377,8 @@ GO
 -- en el script unico y el GRANT fallaria sobre objetos que todavia no existen. El procedimiento interno no se concede xd
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_llegada TO rol_portal_paciente;
 GRANT SELECT ON OBJECT::dbo.vw_llegadas_recepcion TO rol_portal_paciente;
+-- REC-15: una llegada registrada es definitiva; ningun rol de la aplicacion la modifica ni la borra xd
+DENY UPDATE, DELETE ON OBJECT::dbo.llegada TO rol_portal_paciente;
 GO
 
 -- ===== Origen: 009_cancelaciones.sql ===== xd
@@ -4389,7 +4391,7 @@ GO
   51021 no hay una cuenta autorizada para cancelar la cita de este paciente; 51009, 51010 y 51016 se reusan. 50002 es un error de uso interno del ayudante de reembolsos (no es de negocio) xd
   Reglas: D-04 (el reembolso de consultas es en linea), D-24 (redondeo con empates lejos de cero), D-38 (reembolso simulado),
   D-75/RN-07 (48 h o mas 100 %, 24 h o mas y menos de 48 h 50 %, menos de 24 h 0 %), D-78 (los servicios no se reembolsan),
-  D-80 (una cita gratuita no da reembolso), D-82 (una cadena reembolsa el pago original una sola vez), D-87 (actores de la demostracion),
+  D-80 (una cita gratuita no da reembolso), D-82 (una cadena reembolsa el pago original una sola vez; la unicidad por pago es provisional, pregunta (4) de SPEC-013), D-87 (actores de la demostracion),
   D-89 (barridos desde un temporizador del servidor), PAC-15 (el reembolso nace en proceso), PAC-40 (al paciente no se le pide motivo) xd
   Los procedimientos internos reciben la referencia de tiempo para poder probarlos con fechas fijas; no se conceden a la aplicacion xd
 */
@@ -4420,7 +4422,8 @@ BEGIN
 END;
 GO
 
--- D-82: un pago verificado se reembolsa una sola vez; si hay datos que lo impiden, se detiene sin borrar nada xd
+-- Un pago verificado se reembolsa una sola vez: lectura provisional de la pregunta abierta (4) de SPEC-013 (D-82 solo cubre una cadena);
+-- tambien impide una nueva fila tras un reembolso fallido. Si hay datos que lo impiden, se detiene sin borrar nada xd
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_solicitud_reembolso_pago' AND object_id = OBJECT_ID(N'dbo.solicitud_reembolso'))
 BEGIN
     IF EXISTS (SELECT 1 FROM dbo.solicitud_reembolso GROUP BY id_pago_en_linea HAVING COUNT(*) > 1)
@@ -4658,8 +4661,9 @@ BEGIN
     DECLARE @cta_paciente int, @cta_tutor int, @es_menor bit, @cuenta int, @es_recepcion bit;
     DECLARE @id_pago int, @pagado decimal(12,2), @porcentaje decimal(5,2) = 0.00, @derecho decimal(12,2) = 0.00;
     DECLARE @motivo nvarchar(300), @tipo_actor varchar(12);
-    -- Siempre abre su propia transaccion (con INSERT ... EXEC el contador ya vale 1 sin ser una transaccion de usuario y el candado lo exige);
-    -- el vencimiento anticipado se confirma y el error se deshace solo si quien llama no tenia una transaccion abierta xd
+    -- Siempre abre su propia transaccion (anidada si quien llama ya tenia una): con INSERT ... EXEC el contador ya vale 1 sin ser una transaccion
+    -- de usuario y el candado lo exige (sin ella da 3918). Solo deshace si la transaccion es suya; dentro de una ajena un error la deja sin poder
+    -- confirmarse (XACT_ABORT ON) y quien llama la deshace, porque un ROLLBACK aqui dentro de INSERT ... EXEC daria 3915 xd
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -4718,7 +4722,7 @@ BEGIN
         FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
 
         -- Una cita en estado 1 con el plazo vencido: se vence en el acto, se confirma y luego se rechaza, para que estado y error coincidan xd
-        -- Dentro de una transaccion ajena no se confirma: se lanza el error y la decide quien llama xd
+        -- Dentro de una transaccion ajena no se confirma: el error la deja sin poder confirmarse y quien llama la deshace xd
         IF @estado_previo = 1 AND @estado = 3
         BEGIN
             IF @propia = 1 COMMIT TRANSACTION;
@@ -4857,6 +4861,9 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     DECLARE @rc int, @ref datetime2(3), @vencidas int, @completados int;
+    -- Siempre abre su propia transaccion (el candado la exige, tambien bajo INSERT ... EXEC); solo deshace si es suya, porque un ROLLBACK dentro
+    -- de INSERT ... EXEC daria 3915 y ocultaria el error real xd
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
         IF @retraso_reembolso_minutos IS NULL OR @retraso_reembolso_minutos < 1 OR @retraso_reembolso_minutos > 1440
             THROW 51009, N'El retraso de los reembolsos debe estar entre 1 y 1440 minutos.', 1;
@@ -4873,7 +4880,7 @@ BEGIN
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
-        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH;
 END;
@@ -4959,10 +4966,11 @@ GO
   Reglas: D-36/RN-08 (el doctor nunca cancela directo; recepcion aprueba o rechaza), D-04/D-35 (recepcion no recibe acceso a pagos, reembolsos ni datos clinicos),
   D-41/MED-20 (todas las rutas solo desde la red del hospital; lo aplica el servidor), D-54, D-51, D-87 (actores de la demostracion),
   MED-18 y REC-31 (un rechazo lleva motivo), MED-19 (solo antes del inicio, cita pagada sin receta; una solicitud enviada no se retira),
-  PAC-15 (el reembolso nace en proceso), D-80 (cita gratuita: la solicitud se permite y al aprobarla no hay reembolso), RN-17 (bitacora de estados) xd
+  PAC-15 (el reembolso nace en proceso), RN-17 (bitacora de estados) xd
   Decisiones conservadoras que quedan como preguntas abiertas del propietario (SPEC-014): una solicitud aun pendiente al inicio no se puede decidir
-  (51027) y nada la cierra solo; la cancelacion propia del paciente deja pendiente la solicitud y su decision da 51026; en una cita gratuita
-  la aprobacion cancela con derecho 0 y sin reembolso xd
+  (51027) y nada la cierra solo; la cancelacion propia del paciente deja pendiente la solicitud y su decision da 51026 xd
+  Comportamiento provisional, no una decision ni un default conservador: en una cita gratuita de seguimiento o de reemplazo la aprobacion cancela
+  con derecho 0 y sin reembolso; D-80 no decide este caso, queda abierto en el renglon P-34 (SPEC-014) xd
   Los procedimientos internos reciben la referencia de tiempo para poder probarlos con fechas fijas; no se conceden a la aplicacion xd
   Marcador "Cancelacion solicitada" de la agenda del doctor: no se modifica vw_agenda_doctor; la lista vw_solicitudes_cancelacion_doctor lo da
   (una fila en estado pending de la cita) xd
@@ -5116,7 +5124,7 @@ GO
 -- @decision: 'approve' o 'reject'. Rechazar exige un motivo (MED-18, REC-31); aprobar no, pero si llega se guarda. Ambos hasta 300 caracteres xd
 -- Aprobar: la cita pasa de 2 a 5, el derecho al reembolso es el pago verificado completo (RN-08, D-36), una fila de bitacora con actor
 -- recepcionista (RN-17) y, si hay pago verificado, un reembolso en proceso con origen doctor_cancellation (PAC-15) por usp_crear_reembolso xd
--- Una cita gratuita (D-80) no tiene pago: se cancela con derecho 0 y sin reembolso xd
+-- Una cita gratuita (D-80) no tiene pago: provisionalmente se cancela con derecho 0 y sin reembolso; ese caso sigue abierto (P-34, SPEC-014), no lo decide D-80 xd
 -- Resultado: una fila con requestId, state, folio, appointmentStatus, refundAmount y refundState xd
 CREATE OR ALTER PROCEDURE dbo.usp_resolver_solicitud_cancelacion_con_referencia
     @id_solicitud int,

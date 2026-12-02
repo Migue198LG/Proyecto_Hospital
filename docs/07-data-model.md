@@ -676,7 +676,7 @@ Doctor's request to cancel an appointment, decided by reception (RN-08); the doc
 | state | varchar(10) | no | pending | | CK state in (pending, approved, rejected) | Decision state |
 | decided_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when state <> pending | Receptionist who decided |
 | decided_at | datetime2(3) | yes | | | CK decided_at >= requested_at | Decision instant in UTC; approval before the start cancels with status 5 |
-| decision_note | nvarchar(300) | yes | | | | Note recorded with the decision; a rejection leaves the appointment unchanged |
+| decision_note | nvarchar(300) | yes | | | CK non-blank when state = rejected (MED-18; REC-31) | Note recorded with the decision; a rejection leaves the appointment unchanged |
 
 ### consultation_follow_up_case
 
@@ -777,7 +777,7 @@ Online refund entitlement created by a cancellation, by the patient's refund cho
 | operation_key | uniqueidentifier | no | newid() | | UQ uq_refund_request_operation_key | Durable operation identifier; a retry with the same key returns the same request (PRN-04) |
 | amount | decimal(12,2) | no | | | CK amount >= 0 | Entitlement in MXN, rounded to two decimals with ties away from zero (D-24); 100% of the verified payment for an incomplete consultation (D-36; D-79); a consultation reference covers no services (D-54) |
 | origin | varchar(28) | no | | | CK origin in (patient_cancellation, doctor_cancellation, unapplied_payment, incomplete_consultation) | Why the refund is due: an appointment canceled by the patient or the doctor, an incomplete-consultation case whose patient chose the refund (D-79), or an unapplied payment of an appointment; services have no refunds (D-78; D-83) |
-| state | varchar(12) | no | processing | | CK state in (pending, processing, failed, completed) | Financial processing state; not an appointment status. A refund is born in processing (PAC-15) and the patient sees only processing and completed; a verified payment is refunded at most once (D-82) |
+| state | varchar(12) | no | processing | | CK state in (pending, processing, failed, completed) | Financial processing state; not an appointment status. A refund is born in processing (PAC-15) and the patient sees only processing and completed (UI-P08 still says realized or failed and is reconciled later, D-86); the unique index on `online_payment_id` (a verified payment is refunded at most once) is the implementation's provisional reading of SPEC-013 open question (4), not a decision: D-82 covers only a chain of incomplete consultations, and the index also blocks a new refund row after a `failed` one (open questions (1) and (8)) |
 | requested_at | datetime2(3) | no | SYSUTCDATETIME() | | | Creation instant in UTC |
 | executed_at | datetime2(3) | yes | | | CK present when state = completed | Instant the provider confirmed execution |
 | provider_refund_id | varchar(60) | yes | | | | Provider refund identifier, the execution evidence |

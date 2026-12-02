@@ -676,7 +676,7 @@ Solicitud del doctor para cancelar una cita, decidida por recepción (RN-08); el
 | state | varchar(10) | no | pending |  | CK state in (pending, approved, rejected) | Estado de la decisión |
 | decided_by_account_id | int | sí |  | FK → user_account.user_account_id | CK present when state <> pending | Recepcionista que decidió |
 | decided_at | datetime2(3) | sí |  |  | CK decided_at >= requested_at | Instante de la decisión en UTC; la aprobación antes del inicio cancela con estado 5 |
-| decision_note | nvarchar(300) | sí |  |  |  | Nota registrada con la decisión; un rechazo deja la cita sin cambios |
+| decision_note | nvarchar(300) | sí |  |  | CK no vacía cuando state = rejected (MED-18; REC-31) | Nota registrada con la decisión; un rechazo deja la cita sin cambios |
 
 ### consultation_follow_up_case
 
@@ -777,7 +777,7 @@ Derecho a reembolso en línea creado por una cancelación, por la elección de r
 | operation_key | uniqueidentifier | no | newid() |  | UQ uq_refund_request_operation_key | Identificador durable de operación; un reintento con la misma clave devuelve la misma solicitud (PRN-04) |
 | amount | decimal(12,2) | no |  |  | CK amount >= 0 | Derecho en MXN, redondeado a dos decimales con empates alejándose de cero (D-24); 100 % del pago verificado para una consulta incompleta (D-36; D-79); la línea de captura de una consulta no cubre servicios (D-54) |
 | origin | varchar(28) | no |  |  | CK origin in (patient_cancellation, doctor_cancellation, unapplied_payment, incomplete_consultation) | Por qué procede el reembolso: una cita cancelada por el paciente o por el doctor, un caso de consulta incompleta cuyo paciente eligió el reembolso (D-79) o un pago no aplicado de una cita; los servicios no tienen reembolsos (D-78; D-83) |
-| state | varchar(12) | no | processing |  | CK state in (pending, processing, failed, completed) | Estado financiero de procesamiento; no es un estado de cita. Un reembolso nace en proceso (PAC-15) y el paciente solo ve en proceso y completado; un pago verificado se reembolsa una sola vez (D-82) |
+| state | varchar(12) | no | processing |  | CK state in (pending, processing, failed, completed) | Estado financiero de procesamiento; no es un estado de cita. Un reembolso nace en proceso (PAC-15) y el paciente solo ve en proceso y completado (UI-P08 aún dice realizado o fallido y se reconcilia después, D-86); el índice único sobre `online_payment_id` (un pago verificado se reembolsa como máximo una vez) es la lectura provisional de la implementación de la pregunta abierta (4) de SPEC-013, no una decisión: D-82 solo cubre una cadena de consultas incompletas, y el índice además impide una nueva fila de reembolso tras una `failed` (preguntas abiertas (1) y (8)) |
 | requested_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de creación en UTC |
 | executed_at | datetime2(3) | sí |  |  | CK present when state = completed | Instante en que el proveedor confirmó la ejecución |
 | provider_refund_id | varchar(60) | sí |  |  |  | Identificador de reembolso del proveedor, la evidencia de ejecución |
