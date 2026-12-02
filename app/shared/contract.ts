@@ -54,6 +54,9 @@ export type ErrorCode =
   | 'CASHIER_ACTOR_UNAVAILABLE'
   | 'BUYER_NOT_FOUND'
   | 'IMMUTABLE_RECORD'
+  | 'PAYMENT_KEY_REUSED'
+  | 'PAYMENT_NOT_APPLICABLE'
+  | 'RECEIPT_NOT_AVAILABLE'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -382,4 +385,41 @@ export interface ReceptionistAccountItem {
   createdAt: string;
   deactivatedAt: string | null;
   reactivatedAt: string | null;
+}
+
+/** Outcome of one use of the simulated payment button. unmatched/untrusted never come from the button (the server pays the appointment's own line with its own amount); a declined outcome has no trigger until the owner decides it (PAC-14), so the server always sends approved xd */
+export type PaymentOutcome = 'matched' | 'declined' | 'duplicate' | 'late';
+export type PaymentState = 'issued' | 'paid' | 'expired' | 'canceled' | 'none';
+
+/** POST /api/appointments/:folio/payment, header Idempotency-Key (UUID, required). patientId only selects among the patients of the session (itself or a linked minor); the paying account is always the signed-in one (SPEC-012, SPEC-009/CA-08) xd */
+export interface PayAppointmentRequest {
+  patientId?: number;
+}
+
+/** POST /api/appointments/:folio/payment 200 for every business outcome, including declined, duplicate and late (D-24: a late payment is refunded in full, never reactivates the appointment). The same key with the same content returns the stored result with replayed true xd */
+export interface PayAppointmentResponse {
+  folio: string;
+  outcome: PaymentOutcome;
+  appointmentStatus: string;
+  paymentState: PaymentState;
+  amount: number;
+  paidAt: string | null;
+  transactionId: string | null;
+  refundAmount: number | null;
+  refundState: 'processing' | null;
+  replayed: boolean;
+}
+
+/** GET /api/appointments/:folio?patientId= (procedure usp_detalle_pago_cita; the status is computed without writing, so an unpaid hold past its deadline already reads as expired, D-89) xd */
+export interface AppointmentPaymentDetail {
+  folio: string;
+  appointmentStatus: string;
+  paymentState: PaymentState;
+  paymentReference: string | null;
+  paymentDeadline: string | null;
+  amount: number;
+  currency: 'MXN';
+  paidAt: string | null;
+  receiptAvailable: boolean;
+  isFree: boolean;
 }

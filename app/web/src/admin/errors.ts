@@ -56,6 +56,9 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   CASHIER_ACTOR_UNAVAILABLE: 'No se pudo cargar la revisión.',
   BUYER_NOT_FOUND: 'No se pudo cargar la revisión.',
   IMMUTABLE_RECORD: 'No se pudo cargar la revisión.',
+  PAYMENT_KEY_REUSED: 'No se pudo cargar la revisión.',
+  PAYMENT_NOT_APPLICABLE: 'No se pudo cargar la revisión.',
+  RECEIPT_NOT_AVAILABLE: 'No se pudo cargar la revisión.',
   INTERNAL_ERROR: 'No se pudo cargar la revisión.',
 };
 

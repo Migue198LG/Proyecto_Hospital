@@ -59,6 +59,10 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   CASHIER_ACTOR_UNAVAILABLE: { sqlNumber: 51037, status: 500, message: 'La cuenta del cajero de la demostración no está disponible.' },
   BUYER_NOT_FOUND: { sqlNumber: 51038, status: 404, message: 'El comprador no existe.' },
   IMMUTABLE_RECORD: { sqlNumber: 51039, status: 409, message: 'Este registro ya no se puede cambiar ni borrar.' },
+  // Online payment (SPEC-012, M3); the numbers are the PROVISIONAL block 51110-51119 of 014_pagos_en_linea.sql xd
+  PAYMENT_KEY_REUSED: { sqlNumber: 51110, status: 422, message: 'Esta solicitud de pago ya se usó con otros datos.' },
+  PAYMENT_NOT_APPLICABLE: { sqlNumber: 51111, status: 409, message: 'Esta cita no tiene pago pendiente.' },
+  RECEIPT_NOT_AVAILABLE: { sqlNumber: 51112, status: 409, message: 'El comprobante está disponible cuando la cita está pagada.' },
   DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },
   OUTSIDE_HOSPITAL_NETWORK: { status: 403, message: 'Disponible solo desde la red del hospital.' },
   NOT_FOUND: { status: 404, message: 'La ruta solicitada no existe.' },

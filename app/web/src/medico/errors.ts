@@ -56,6 +56,9 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   CASHIER_ACTOR_UNAVAILABLE: 'No se pudo enviar la solicitud.',
   BUYER_NOT_FOUND: 'No se pudo enviar la solicitud.',
   IMMUTABLE_RECORD: 'No se pudo enviar la solicitud.',
+  PAYMENT_KEY_REUSED: 'No se pudo enviar la solicitud.',
+  PAYMENT_NOT_APPLICABLE: 'No se pudo enviar la solicitud.',
+  RECEIPT_NOT_AVAILABLE: 'No se pudo enviar la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar la agenda.',
 };
 

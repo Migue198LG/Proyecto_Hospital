@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-import type { AdminReviewItem, ArrivalItem, CancelAppointmentResponse, CancellationPreview, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
+import type { AdminReviewItem, AppointmentPaymentDetail, ArrivalItem, CancelAppointmentResponse, CancellationPreview, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, PayAppointmentResponse, PaymentState, Slot, Specialty } from '../shared/contract.js';
 import { config } from './config.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
@@ -455,4 +455,72 @@ export function decideCancellationRequest(requestId: number, body: DecideCancell
   refunds.push({ patientId: e.patientId, refundId: ++lastRefundId, folio: a.folio, specialty: a.specialty, doctor: a.doctor, paidAmount: a.price, percent: 100, amount: a.price, origin: 'doctor_cancellation', state: 'processing', requestedAt: now, executedAt: null });
   canceledLog.push({ folio: a.folio, status: DOCTOR_CANCELED_STATUS, patient: r.patient, doctor: a.doctor, startAt: a.startAt, canceledAt: now, canceledBy: 'receptionist', refundAmount: a.price, appointment: a });
   return { requestId, state: 'approved', folio: a.folio, appointmentStatus: DOCTOR_CANCELED_STATUS, refundAmount: a.price, refundState: 'processing' };
+}
+
+// Online payment (SPEC-012, M3) in memory: the same rules as 014_pagos_en_linea.sql, but nothing here proves the real behavior (the SQL tests do) xd
+const PAID_STATUSES = new Set(['Pagada pendiente por atender', 'Atendida', 'No acudió', 'Atención incompleta']);
+const EXPIRED_STATUS = 'Cancelada por falta de pago';
+const paymentKeys = new Map<string, PayAppointmentResponse>(); // `${folio}:${key}` -> the stored result xd
+const paidAtMs = new Map<string, number>(); // folio -> instant of the payment made in this process xd
+const latePaid = new Set<string>(); // folios that already received a late payment and its refund (a second attempt is a duplicate) xd
+
+function paymentStateOf(a: PatientAppointment): PaymentState {
+  if (a.price === 0) return 'none';
+  const status = effectiveStatus(a);
+  if (PAID_STATUSES.has(status)) return 'paid';
+  if (status === 'Agendada pendiente de pago') return 'issued';
+  if (status === EXPIRED_STATUS) return 'expired';
+  return 'canceled';
+}
+
+export function payAppointment(folio: string, patientId: number, key: string): PayAppointmentResponse {
+  const e = findOwn(folio, patientId);
+  const a = e.appointment;
+  const stored = paymentKeys.get(`${folio}:${key}`);
+  if (stored) return { ...stored, replayed: true };
+  if (a.price === 0) throw new AppError('PAYMENT_NOT_APPLICABLE');
+  const status = effectiveStatus(a);
+  const now = new Date();
+  let body: PayAppointmentResponse;
+  if (PAID_STATUSES.has(status) || latePaid.has(folio)) {
+    // The line is already paid (or its late payment was already received): nothing is charged again xd
+    body = { folio, outcome: 'duplicate', appointmentStatus: status, paymentState: paymentStateOf(a), amount: a.price, paidAt: null, transactionId: null, refundAmount: null, refundState: null, replayed: false };
+  } else if (status === 'Agendada pendiente de pago') {
+    a.status = 'Pagada pendiente por atender';
+    a.paymentReference = null;
+    a.paymentDeadline = null;
+    paidAtMs.set(folio, now.getTime());
+    body = { folio, outcome: 'matched', appointmentStatus: a.status, paymentState: 'paid', amount: a.price, paidAt: toOffsetIso(now), transactionId: `SIMTXN-${key.replace(/-/g, '')}`, refundAmount: null, refundState: null, replayed: false };
+  } else {
+    // D-24: a verified payment that cannot be applied is refunded in full; the appointment is never reactivated xd
+    if (status === EXPIRED_STATUS && a.status !== EXPIRED_STATUS) {
+      a.status = EXPIRED_STATUS;
+      a.paymentReference = null;
+      a.paymentDeadline = null;
+    }
+    latePaid.add(folio);
+    refunds.push({ patientId: e.patientId, refundId: ++lastRefundId, folio, specialty: a.specialty, doctor: a.doctor, paidAmount: a.price, percent: 100, amount: a.price, origin: 'unapplied_payment', state: 'processing', requestedAt: toOffsetIso(now), executedAt: null });
+    body = { folio, outcome: 'late', appointmentStatus: a.status, paymentState: paymentStateOf(a), amount: a.price, paidAt: null, transactionId: `SIMTXN-${key.replace(/-/g, '')}`, refundAmount: a.price, refundState: 'processing', replayed: false };
+  }
+  paymentKeys.set(`${folio}:${key}`, body);
+  return body;
+}
+
+export function appointmentDetail(folio: string, patientId: number): AppointmentPaymentDetail {
+  const a = findOwn(folio, patientId).appointment;
+  const state = paymentStateOf(a);
+  const pending = effectiveStatus(a) === 'Agendada pendiente de pago';
+  const paid = paidAtMs.get(folio);
+  return {
+    folio,
+    appointmentStatus: effectiveStatus(a),
+    paymentState: state,
+    paymentReference: pending ? a.paymentReference : null,
+    paymentDeadline: pending ? a.paymentDeadline : null,
+    amount: a.price,
+    currency: 'MXN',
+    paidAt: state === 'paid' && paid !== undefined ? toOffsetIso(new Date(paid)) : null,
+    receiptAvailable: state === 'paid',
+    isFree: a.price === 0,
+  };
 }
