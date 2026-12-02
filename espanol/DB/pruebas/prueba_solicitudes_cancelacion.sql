@@ -577,13 +577,22 @@ SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.columns AS k WHERE k.object_id
                                 AND (k.name LIKE N'%refund%' OR k.name LIKE N'%pay%' OR k.name LIKE N'%paid%' OR k.name LIKE N'%amount%' OR k.name LIKE N'%diagn%'
                                      OR k.name LIKE N'%prescri%' OR k.name LIKE N'%receta%' OR k.name LIKE N'%monto%' OR k.name LIKE N'%pago%')) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-13: las dos vistas no tienen columnas de pago, reembolso ni clinicas', @ok, N'hay una columna sensible';
-SET @ok = CASE WHEN (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.vw_solicitudes_cancelacion_doctor')) = 12 -- 10 de la API (con isOpen) mas id_doctor e identificador_doctor, los filtros del servidor xd
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.vw_solicitudes_cancelacion_doctor')) = 14 -- 12 de la API (con isOpen, decidedBy y decidedByIdentifier) mas id_doctor e identificador_doctor, los filtros del servidor xd
                 AND EXISTS (SELECT 1 FROM dbo.vw_solicitudes_cancelacion_doctor WHERE id_doctor = @doc AND requestId = @sa AND folio = @fa AND startAt = @ia
                             AND reason = N'Asunto familiar urgente' AND [state] = 'approved' AND requestedAt = DATEADD(day, -3, @ia) AND decidedAt = DATEADD(day, -1, @ia) AND rejectionReason IS NULL
+                            AND decidedBy = N'Prueba Personal05x' + CAST(@run AS nvarchar(4)) AND decidedByIdentifier = @id_rec
                             AND patient = N'Prueba PacienteSol1x' + CAST(@run AS nvarchar(4)))
                 AND EXISTS (SELECT 1 FROM dbo.vw_solicitudes_cancelacion_doctor WHERE requestId = @sb AND [state] = 'rejected' AND rejectionReason = N'No hay otro doctor disponible')
                 AND NOT EXISTS (SELECT 1 FROM dbo.vw_solicitudes_cancelacion_doctor WHERE id_doctor = @doc2) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-13: la vista del doctor trae los alias de la API, el motivo del rechazo solo en rechazadas y nada de otro doctor', @ok, N'la vista del doctor no coincide';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_solicitudes_cancelacion_doctor WHERE [state] = 'pending')
+                AND NOT EXISTS (SELECT 1 FROM dbo.vw_solicitudes_cancelacion_doctor WHERE [state] = 'pending' AND (decidedBy IS NOT NULL OR decidedByIdentifier IS NOT NULL))
+                AND NOT EXISTS (SELECT 1 FROM dbo.vw_solicitudes_cancelacion_doctor AS v
+                                JOIN dbo.solicitud_cancelacion AS s ON s.id_solicitud_cancelacion = v.requestId
+                                JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = s.id_cuenta_decide
+                                WHERE v.[state] <> 'pending' AND (v.decidedBy IS NULL OR v.decidedByIdentifier IS NULL OR v.decidedByIdentifier <> cu.identificador_institucional))
+                AND EXISTS (SELECT 1 FROM dbo.vw_solicitudes_cancelacion_doctor WHERE requestId = @sb AND decidedByIdentifier LIKE 'REC-[0-9][0-9][0-9][0-9][0-9]') THEN 1 ELSE 0 END;
+EXEC #verificar N'MED-18: la vista del doctor muestra el nombre y el identificador REC de quien decidio, y nulos mientras la solicitud esta pendiente', @ok, N'la atribucion de la decision no coincide';
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.vw_solicitudes_cancelacion_recepcion')) = 12
                 AND EXISTS (SELECT 1 FROM dbo.vw_solicitudes_cancelacion_recepcion WHERE requestId = @sa AND folio = @fa AND doctor = dbo.fn_nombre_doctor(@doc) AND startAt = @ia
                             AND [state] = 'approved' AND decidedBy = N'Prueba Personal05x' + CAST(@run AS nvarchar(4)) AND rejectionReason IS NULL AND canDecide = 0)
