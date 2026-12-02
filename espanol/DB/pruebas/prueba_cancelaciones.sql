@@ -940,6 +940,26 @@ ELSE
     -- Sin usuario de la aplicacion las comprobaciones de permisos no corren: eso es una falla, no un caso omitido xd
     EXEC #verificar N'CA-15: hay un usuario de la aplicacion en rol_portal_paciente para comprobar los permisos', 0, N'sin usuario de la aplicacion en rol_portal_paciente; las comprobaciones de permisos no corrieron';
 
+-- ===== Barrido exitoso bajo INSERT ... EXEC sin transaccion exterior: el procedimiento abre su propia transaccion (sin ella el candado da 3918).
+-- Va al final porque confirma cambios en la copia de prueba (vence retenciones y completa reembolsos viejos) xd
+DECLARE @px int, @cx int, @fx varchar(20), @ix datetime2(3), @ax int, @x_exp int, @x_tc int = -1;
+EXEC #nuevo @run, 69, 1, @doc, @e_mge, @room, @sv, NULL, NULL, 0, 100, 1, @px OUTPUT, @cx OUTPUT, @fx OUTPUT, @ix OUTPUT, @ax OUTPUT;
+SET @e = 0;
+BEGIN TRY
+    DELETE FROM #bar;
+    INSERT INTO #bar (expiredCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 5;
+    SET @x_tc = @@TRANCOUNT;
+    SELECT @x_exp = expiredCount FROM #bar;
+END TRY
+BEGIN CATCH
+    SET @e = ERROR_NUMBER();
+    SET @x_tc = @@TRANCOUNT;
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+END CATCH;
+SET @det = CONCAT(N'error ', @e, N' contador ', @x_tc, N' vencidas ', @x_exp, N' estado ', (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cx));
+SET @ok = CASE WHEN @e = 0 AND @x_tc = 0 AND @x_exp >= 1 AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cx) = 3 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-89: el barrido termina bien bajo INSERT ... EXEC sin transaccion exterior (ni 3918 ni 3915), vence la retencion y deja el contador en 0', @ok, @det;
+
 -- ===== Resumen: si algo fallo, termina con error para que sqlcmd -b devuelva un codigo distinto de cero xd
 DECLARE @total int = (SELECT COUNT(*) FROM #res), @fallas int = (SELECT COUNT(*) FROM #res WHERE ok = 0);
 IF @fallas > 0
