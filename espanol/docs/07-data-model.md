@@ -675,7 +675,7 @@ Solicitud del doctor para cancelar una cita, decidida por recepción (RN-08); el
 | state | varchar(10) | no | pending |  | CK state in (pending, approved, rejected) | Estado de la decisión |
 | decided_by_account_id | int | sí |  | FK → user_account.user_account_id | CK present when state <> pending | Recepcionista que decidió |
 | decided_at | datetime2(3) | sí |  |  | CK decided_at >= requested_at | Instante de la decisión en UTC; la aprobación antes del inicio cancela con estado 5 |
-| decision_note | nvarchar(300) | sí |  |  |  | Nota registrada con la decisión; un rechazo deja la cita sin cambios |
+| decision_note | nvarchar(300) | sí |  |  | CK no vacía cuando state = rejected (MED-18; REC-31) | Nota registrada con la decisión; un rechazo deja la cita sin cambios |
 
 ### consultation_follow_up_case
 

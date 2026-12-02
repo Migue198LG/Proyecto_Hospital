@@ -4958,10 +4958,11 @@ GO
   Reglas: D-36/RN-08 (el doctor nunca cancela directo; recepcion aprueba o rechaza), D-04/D-35 (recepcion no recibe acceso a pagos, reembolsos ni datos clinicos),
   D-41/MED-20 (todas las rutas solo desde la red del hospital; lo aplica el servidor), D-54, D-51, D-87 (actores de la demostracion),
   MED-18 y REC-31 (un rechazo lleva motivo), MED-19 (solo antes del inicio, cita pagada sin receta; una solicitud enviada no se retira),
-  PAC-15 (el reembolso nace en proceso), D-80 (cita gratuita: la solicitud se permite y al aprobarla no hay reembolso), RN-17 (bitacora de estados) xd
+  PAC-15 (el reembolso nace en proceso), RN-17 (bitacora de estados) xd
   Decisiones conservadoras que quedan como preguntas abiertas del propietario (SPEC-014): una solicitud aun pendiente al inicio no se puede decidir
   (51027) y nada la cierra solo; la cancelacion propia del paciente deja pendiente la solicitud y su decision da 51026; en una cita gratuita
-  la aprobacion cancela con derecho 0 y sin reembolso xd
+  de seguimiento o de reemplazo (D-80) la aprobacion cancela con derecho 0 y sin reembolso; D-80 no decide este caso (queda abierto en P-34), es un
+  comportamiento provisional del codigo, no una regla xd
   Los procedimientos internos reciben la referencia de tiempo para poder probarlos con fechas fijas; no se conceden a la aplicacion xd
   Marcador "Cancelacion solicitada" de la agenda del doctor: no se modifica vw_agenda_doctor; la lista vw_solicitudes_cancelacion_doctor lo da
   (una fila en estado pending de la cita) xd
@@ -5115,7 +5116,7 @@ GO
 -- @decision: 'approve' o 'reject'. Rechazar exige un motivo (MED-18, REC-31); aprobar no, pero si llega se guarda. Ambos hasta 300 caracteres xd
 -- Aprobar: la cita pasa de 2 a 5, el derecho al reembolso es el pago verificado completo (RN-08, D-36), una fila de bitacora con actor
 -- recepcionista (RN-17) y, si hay pago verificado, un reembolso en proceso con origen doctor_cancellation (PAC-15) por usp_crear_reembolso xd
--- Una cita gratuita (D-80) no tiene pago: se cancela con derecho 0 y sin reembolso xd
+-- Una cita gratuita (D-80) no tiene pago: provisionalmente se cancela con derecho 0 y sin reembolso; ese caso sigue abierto (P-34, SPEC-014), no lo decide D-80 xd
 -- Resultado: una fila con requestId, state, folio, appointmentStatus, refundAmount y refundState xd
 CREATE OR ALTER PROCEDURE dbo.usp_resolver_solicitud_cancelacion_con_referencia
     @id_solicitud int,

@@ -675,7 +675,7 @@ Doctor's request to cancel an appointment, decided by reception (RN-08); the doc
 | state | varchar(10) | no | pending | | CK state in (pending, approved, rejected) | Decision state |
 | decided_by_account_id | int | yes | | FK → user_account.user_account_id | CK present when state <> pending | Receptionist who decided |
 | decided_at | datetime2(3) | yes | | | CK decided_at >= requested_at | Decision instant in UTC; approval before the start cancels with status 5 |
-| decision_note | nvarchar(300) | yes | | | | Note recorded with the decision; a rejection leaves the appointment unchanged |
+| decision_note | nvarchar(300) | yes | | | CK non-blank when state = rejected (MED-18; REC-31) | Note recorded with the decision; a rejection leaves the appointment unchanged |
 
 ### consultation_follow_up_case
 
