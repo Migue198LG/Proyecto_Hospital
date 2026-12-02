@@ -103,6 +103,12 @@ export function resetMockIdentity(): void {
   failures.length = 0;
 }
 
+// Test helper: replaces the stored hash of an account (for example with the seeded placeholder marker) xd
+export async function setMockHash(access: string, hash: string): Promise<void> {
+  const a = (await load()).find((x) => normalize(x.access) === normalize(access));
+  if (a) a.hash = hash;
+}
+
 const failures: Array<{ access: string; ip: string | null; at: number }> = [];
 
 export async function getCredential(access: string): Promise<Credential | undefined> {

@@ -16,14 +16,30 @@ export async function hashPassword(password: string): Promise<string> {
   return hash(password, { algorithm: ARGON2ID, ...ARGON2_PARAMS });
 }
 
-// True only for a well-formed Argon2id hash that matches; a truncated, altered, or foreign hash answers false, never throws xd
-export async function verifyPassword(storedHash: string, password: string): Promise<boolean> {
-  if (typeof storedHash !== 'string' || !storedHash.startsWith(PREFIX) || password.length > PASSWORD_MAX_LENGTH) return false;
+// Number of Argon2 computations completed by verifyPassword; the tests read it to prove that every path pays the same cost xd
+export const verifyStats = { calls: 0 };
+
+// Argon2 verification that counts the work it completes; undefined when the library rejects the hash as malformed (before doing any work) xd
+async function countedVerify(hashToCheck: string, password: string): Promise<boolean | undefined> {
   try {
-    return await verify(storedHash, password);
+    const ok = await verify(hashToCheck, password);
+    verifyStats.calls += 1;
+    return ok;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+// True only for a well-formed Argon2id hash that matches; a truncated, altered, foreign, or placeholder hash answers false, never throws. Every
+// path that does not complete a real verification still pays one against the dummy hash, so the time never tells an account with a bad hash
+// (for example the seeded marker) from an unknown one (SPEC-009/CA-02; RNF-11) xd
+export async function verifyPassword(storedHash: string, password: string): Promise<boolean> {
+  if (typeof storedHash === 'string' && storedHash.startsWith(PREFIX) && password.length <= PASSWORD_MAX_LENGTH) {
+    const result = await countedVerify(storedHash, password);
+    if (result !== undefined) return result;
+  }
+  await countedVerify(await DUMMY_HASH, password.length > PASSWORD_MAX_LENGTH ? '' : password);
+  return false;
 }
 
 // True when the stored hash was made with other parameters than the current ones (or is not Argon2id): rehash after a correct sign-in xd

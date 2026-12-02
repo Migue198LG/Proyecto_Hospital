@@ -16,8 +16,8 @@ process.env.SESSION_IDLE_MINUTES = '';
 process.env.SESSION_MAX_MINUTES = '';
 
 const { createApp } = await import('../app.js');
-const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
-const { hashPassword, needsRehash, verifyPassword } = await import('../password.js');
+const { resetMockIdentity, setMockHash, MOCK_PASSWORD } = await import('../identityMock.js');
+const { hashPassword, needsRehash, verifyPassword, verifyStats, DUMMY_HASH } = await import('../password.js');
 const { clientAddress } = await import('../network.js');
 const { parseAccess } = await import('../routes/auth.js');
 const { toApiError, AppError } = await import('../errors.js');
@@ -86,6 +86,21 @@ describe('password (D-88, AT-02)', () => {
     assert.equal(await verifyPassword('', 'x'), false);
   });
 
+  it('every path that is not a plain match pays exactly one Argon2 verification: bad hash, malformed hash and unknown account cost the same (CA-02)', async () => {
+    await DUMMY_HASH;
+    const h = await hashPassword('x');
+    const cost = async (stored: string) => {
+      const before = verifyStats.calls;
+      assert.equal(await verifyPassword(stored, 'otra'), false);
+      return verifyStats.calls - before;
+    };
+    assert.equal(await cost(h), 1); // well-formed, wrong password
+    assert.equal(await cost('demo-hash-no-valido'), 1); // seeded placeholder marker
+    assert.equal(await cost(''), 1);
+    assert.equal(await cost('$argon2id$basura'), 1); // prefix but malformed: the library throws before computing
+    assert.equal(await cost(h.slice(0, 40)), 1);
+  });
+
   it('console output never carries the password or the hash', async () => {
     const seen: string[] = [];
     const orig = { log: console.log, warn: console.warn, error: console.error };
@@ -142,6 +157,18 @@ describe('login (CA-02 to CA-06)', () => {
     assert.equal(unknown.status, wrong.status);
     assert.deepEqual(unknown.body, wrong.body);
     assert.equal(unknown.body.code, 'LOGIN_FAILED');
+  });
+
+  it('an account whose stored hash is the placeholder marker costs the same Argon2 work as an unknown one (CA-02, RNF-11)', async () => {
+    await setMockHash('paciente.demo@correo.demo', 'demo-hash-no-valido');
+    const cost = async (access: string) => {
+      const before = verifyStats.calls;
+      const r = await call('POST', '/api/auth/login', { body: { access, password: 'mal' } });
+      assert.equal(r.body.code, 'LOGIN_FAILED');
+      return verifyStats.calls - before;
+    };
+    assert.equal(await cost('nadie@correo.demo'), 1);
+    assert.equal(await cost('paciente.demo@correo.demo'), 1);
   });
 
   it('a patient signs in from outside the hospital network: session cookie HttpOnly, no hash in the answer (D-41)', async () => {
