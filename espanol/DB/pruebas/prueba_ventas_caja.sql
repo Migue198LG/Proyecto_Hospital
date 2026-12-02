@@ -610,6 +610,39 @@ SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.venta WHERE folio_recibo IS NO
                 AND EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_venta_folio_formato' AND parent_object_id = OBJECT_ID(N'dbo.venta') AND is_not_trusted = 0) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-20: todos los folios guardados cumplen el formato y la restriccion es de confianza', @ok, N'hay folios fuera de formato';
 
+-- ===== Restricciones de verificacion_receta_venta y del token (insertando como dbo; cada caso falla en una base sin la restriccion) xd
+DECLARE @s1id int = (SELECT id_venta FROM dbo.venta WHERE token_cobro = 'pc' + CAST(@run AS varchar(4)) + '-s1'),
+        @h3id int = (SELECT id_venta FROM dbo.venta WHERE token_cobro = 'pc' + CAST(@run AS varchar(4)) + '-h3');
+INSERT INTO #ctx (k, v) VALUES ('s1id', CAST(@s1id AS nvarchar(20))), ('h3id', CAST(@h3id AS nvarchar(20))), ('rid', CAST(@id_rec_h AS nvarchar(20))), ('cajid', CAST(@id_caj AS nvarchar(20)));
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_receta, id_cuenta_verifica) VALUES ({s1id}, ''paper'', NULL, {cajid});';
+EXEC #esperar N'CK: un origen que no es hospital ni external se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_origen_valido';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_receta, id_cuenta_verifica) VALUES ({s1id}, ''hospital'', NULL, {cajid});';
+EXEC #esperar N'CK: origen hospital sin receta se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_receta_si_hospital';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_receta, id_cuenta_verifica) VALUES ({s1id}, ''external'', {rid}, {cajid});';
+EXEC #esperar N'CK: origen external con receta se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_receta_si_hospital';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, registro_antibiotico_anotado, vigencia_y_saldo_confirmados, accion_documento) VALUES ({s1id}, ''external'', {cajid}, 0, 1, ''retained'');';
+EXEC #esperar N'CK: el registro de antibiotico en cero se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_registro_marcado';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, registro_antibiotico_anotado, vigencia_y_saldo_confirmados, accion_documento) VALUES ({s1id}, ''external'', {cajid}, 1, 0, ''retained'');';
+EXEC #esperar N'CK: la vigencia y el saldo en cero se rechazan (547)', @sql, 547, N'ck_verificacion_receta_venta_vigencia_marcada';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, registro_antibiotico_anotado, vigencia_y_saldo_confirmados, accion_documento) VALUES ({s1id}, ''external'', {cajid}, 1, 1, ''kept'');';
+EXEC #esperar N'CK: un destino del documento que no es valido se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_accion_valida';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, registro_antibiotico_anotado) VALUES ({s1id}, ''external'', {cajid}, 1);';
+EXEC #esperar N'CK: los tres campos de antibiotico incompletos se rechazan (547)', @sql, 547, N'ck_verificacion_receta_venta_antibiotico_completo';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, accion_documento) VALUES ({s1id}, ''external'', {cajid}, ''retained'');';
+EXEC #esperar N'CK: solo el destino del documento sin las dos marcas se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_antibiotico_completo';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica) VALUES ({h3id}, ''external'', {cajid});';
+EXEC #esperar N'PK: una segunda verificacion para la misma venta se rechaza (2627)', @sql, 2627, N'pk_verificacion_receta_venta';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica) VALUES (2000000000, ''external'', {cajid});';
+EXEC #esperar N'FK: una verificacion de una venta que no existe se rechaza (547)', @sql, 547, N'fk_verificacion_receta_venta_id_venta';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica) VALUES ({s1id}, ''external'', 2000000000);';
+EXEC #esperar N'FK: una verificacion de una cuenta que no existe se rechaza (547)', @sql, 547, N'fk_verificacion_receta_venta_id_cuenta_verifica';
+SET @sql = N'INSERT INTO dbo.venta (folio_recibo, id_cuenta_cajero, nombre_cliente, estado, token_cobro) VALUES (NULL, {cajid}, N''x'', ''draft'', ''{tk}-s1'');';
+EXEC #esperar N'UQ: un token de cobro repetido se rechaza con el indice unico (2601)', @sql, 2601, N'uq_venta_token_cobro';
+SET @sql = N'INSERT INTO dbo.venta (folio_recibo, id_cuenta_cajero, nombre_cliente, estado, token_cobro) VALUES (NULL, {cajid}, N''x'', ''draft'', NULL), (NULL, {cajid}, N''y'', ''draft'', NULL);';
+EXEC #esperar N'UQ: varias ventas sin token siguen permitidas (el indice es filtrado)', @sql, 0;
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.verificacion_receta_venta WHERE id_venta = @s1id) THEN 1 ELSE 0 END;
+EXEC #verificar N'CK y FK: ninguno de los rechazos dejo una fila de verificacion nueva', @ok, N'quedo una fila';
+
 -- ===== CA-17: migracion de las ventas de la semilla (ventas sin token de cobro) xd
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.verificacion_receta_venta AS x JOIN dbo.venta AS v ON v.id_venta = x.id_venta WHERE v.token_cobro IS NULL) = 5 THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-17: las ventas de la semilla con lineas verificadas tienen exactamente una fila de verificacion cada una (cinco)', @ok, N'no son cinco';

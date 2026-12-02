@@ -183,7 +183,7 @@ for ronda in $(seq 1 "$RONDAS"); do
     LINEA() { printf '[{"idMedicamento":%s,"cantidad":%s}' "$1" "$2"; [ -n "${3:-}" ] && printf ',{"idMedicamento":%s,"cantidad":%s}' "$3" "$4"; printf ']'; }
     RONDA_OK=1
 
-    # ---- Escenario 1: la ultima unidad entre dos ventas con fichas distintas ----
+    # ---- Escenario 1: la ultima unidad entre dos ventas con fichas distintas ---- xd
     HOLDER_CMD="retener_filas $X1"
     A_CMD="sesion_venta ${TK}s1a '$(LINEA $X1 1)' 10.00"
     B_CMD="sesion_venta ${TK}s1b '$(LINEA $X1 1)' 10.00"
@@ -199,7 +199,7 @@ for ronda in $(seq 1 "$RONDAS"); do
         fi
     fi
 
-    # ---- Escenario 2: lineas en orden cruzado ----
+    # ---- Escenario 2: lineas en orden cruzado ---- xd
     HOLDER_CMD="retener_filas $X2"
     A_CMD="sesion_venta ${TK}s2a '$(LINEA $X2 1 $Y2 1)' 20.00"
     B_CMD="sesion_venta ${TK}s2b '$(LINEA $Y2 1 $X2 1)' 20.00"
@@ -216,7 +216,7 @@ for ronda in $(seq 1 "$RONDAS"); do
         fi
     fi
 
-    # ---- Escenario 3: el mismo token en dos solicitudes ----
+    # ---- Escenario 3: el mismo token en dos solicitudes ---- xd
     HOLDER_CMD="retener_token ${TK}s3"
     A_CMD="sesion_venta ${TK}s3 '$(LINEA $X3 1)' 10.00"
     B_CMD="sesion_venta ${TK}s3 '$(LINEA $X3 1)' 10.00"
@@ -232,7 +232,7 @@ for ronda in $(seq 1 "$RONDAS"); do
         fi
     fi
 
-    # ---- Escenario 4: una venta contra un ajuste del administrador ----
+    # ---- Escenario 4: una venta contra un ajuste del administrador ---- xd
     HOLDER_CMD="retener_filas $X4"
     A_CMD="sesion_venta ${TK}s4 '$(LINEA $X4 5)' 50.00"
     B_CMD="sesion_ajuste $X4 5"
@@ -249,7 +249,7 @@ for ronda in $(seq 1 "$RONDAS"); do
         fi
     fi
 
-    # ---- Escenario 5: fases de escritura que se traslapan sobre medicamentos distintos ----
+    # ---- Escenario 5: fases de escritura que se traslapan sobre medicamentos distintos ---- xd
     HOLDER_CMD="retener_filas $X5 $Y5"
     A_CMD="sesion_venta ${TK}s5a '$(LINEA $X5 1)' 10.00"
     B_CMD="sesion_venta ${TK}s5b '$(LINEA $Y5 1)' 10.00"

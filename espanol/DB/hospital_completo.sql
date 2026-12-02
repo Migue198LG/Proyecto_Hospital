@@ -6642,7 +6642,7 @@ BEGIN
                         precio_unitario decimal(12,2) NULL, existencia int NULL, requiere_receta bit NULL, es_antibiotico bit NULL);
     DECLARE @nuevas TABLE (id_linea_venta int NOT NULL, id_medicamento int NOT NULL, cantidad int NOT NULL);
     BEGIN TRY
-        -- ---- Paso 1: forma de los datos, antes de cualquier transaccion ----
+        -- ---- Paso 1: forma de los datos, antes de cualquier transaccion ---- xd
         IF @id_cuenta_cajero IS NULL OR @token_cobro IS NULL THROW 51009, N'Faltan datos obligatorios del cobro.', 1;
         IF @total_esperado IS NULL OR @total_esperado <= 0 THROW 51009, N'Falta el total que mostró la pantalla.', 1;
         IF @token_cobro = '' OR @token_cobro COLLATE Latin1_General_BIN2 LIKE '%[^-A-Za-z0-9_]%'
@@ -6687,18 +6687,18 @@ BEGIN
         IF @origen_receta IS NULL AND (@folio_receta IS NOT NULL OR @registro_antibiotico_anotado IS NOT NULL OR @vigencia_y_saldo_confirmados IS NOT NULL OR @accion_documento IS NOT NULL)
             THROW 51031, N'Los datos de la verificación llegaron sin el origen de la receta.', 1;
 
-        -- ---- Paso 2: la cuenta debe ser un cajero activo ----
+        -- ---- Paso 2: la cuenta debe ser un cajero activo ---- xd
         IF NOT EXISTS (SELECT 1 FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
                        WHERE cu.id_cuenta_usuario = @id_cuenta_cajero AND cu.activo = 1 AND r.codigo = 'cashier')
             THROW 51037, N'La cuenta del cajero de la demostración no está disponible.', 1;
 
-        -- ---- Pasos 3 y 4: transaccion y candado L1 del token ----
+        -- ---- Pasos 3 y 4: transaccion y candado L1 del token ---- xd
         IF @propia = 1 BEGIN TRANSACTION;
         SET @recurso = N'venta_token_' + @token_cobro;
         EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
         IF @rc < 0 THROW 51010, N'El cobro está ocupado; intente de nuevo.', 1;
 
-        -- ---- Paso 5: el token ya cobrado devuelve el recibo original o se rechaza si la venta es otra ----
+        -- ---- Paso 5: el token ya cobrado devuelve el recibo original o se rechaza si la venta es otra ---- xd
         SELECT @id_venta = v.id_venta FROM dbo.venta AS v WHERE v.token_cobro = @token_cobro AND v.token_cobro IS NOT NULL;
         IF @id_venta IS NOT NULL
         BEGIN
@@ -6729,7 +6729,7 @@ BEGIN
             RETURN;
         END;
 
-        -- ---- Paso 6: candado L2 sobre los medicamentos, en orden de id, un renglon por busqueda de llave ----
+        -- ---- Paso 6: candado L2 sobre los medicamentos, en orden de id, un renglon por busqueda de llave ---- xd
         SELECT @id = MIN(id_medicamento) FROM @lin;
         WHILE @id IS NOT NULL
         BEGIN
@@ -6742,10 +6742,10 @@ BEGIN
             SELECT @id = MIN(id_medicamento) FROM @lin WHERE id_medicamento > @id;
         END;
 
-        -- ---- Paso 7: reloj ----
+        -- ---- Paso 7: reloj ---- xd
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
 
-        -- ---- Paso 8: reglas de la verificacion segun lo que se vende ----
+        -- ---- Paso 8: reglas de la verificacion segun lo que se vende ---- xd
         SELECT @requiere = CASE WHEN EXISTS (SELECT 1 FROM @lin WHERE requiere_receta = 1) THEN 1 ELSE 0 END,
                @antibiotico = CASE WHEN EXISTS (SELECT 1 FROM @lin WHERE es_antibiotico = 1) THEN 1 ELSE 0 END;
         IF @requiere = 1 AND (@origen_receta IS NULL OR @receta_confirmada <> 1)
@@ -6756,14 +6756,14 @@ BEGIN
         IF @antibiotico = 0 AND (@registro_antibiotico_anotado IS NOT NULL OR @vigencia_y_saldo_confirmados IS NOT NULL OR @accion_documento IS NOT NULL)
             THROW 51031, N'La venta no incluye antibióticos: no se aceptan datos de antibiótico.', 1;
 
-        -- ---- Paso 9: receta del hospital ----
+        -- ---- Paso 9: receta del hospital ---- xd
         IF @origen_receta = 'hospital'
         BEGIN
             SELECT @id_receta = r.id_receta FROM dbo.receta AS r WHERE r.folio = @folio_receta AND r.estado = 'issued';
             IF @id_receta IS NULL THROW 51032, N'La receta del hospital no existe o no está emitida.', 1;
         END;
 
-        -- ---- Paso 10: comprador ----
+        -- ---- Paso 10: comprador ---- xd
         IF @id_paciente IS NOT NULL
         BEGIN
             SET @n = NULL;
@@ -6775,18 +6775,18 @@ BEGIN
             IF NOT EXISTS (SELECT 1 FROM dbo.cliente_sin_cuenta AS c WHERE c.id_cliente_sin_cuenta = @id_cliente_sin_cuenta)
                 THROW 51038, N'El comprador no existe.', 1;
 
-        -- ---- Paso 11: existencias, total y total mostrado, todo antes de escribir ----
+        -- ---- Paso 11: existencias, total y total mostrado, todo antes de escribir ---- xd
         IF EXISTS (SELECT 1 FROM @lin WHERE cantidad > existencia) THROW 51030, N'Existencias insuficientes para una de las líneas.', 1;
         SELECT @total = SUM(CAST(cantidad AS decimal(38,2)) * precio_unitario) FROM @lin;
         IF @total > 9999999999.99 THROW 51009, N'El total de la venta excede el máximo permitido.', 1;
         IF @total <> @total_esperado THROW 51028, N'El total cambió respecto del que mostró la pantalla; no se cobró nada.', 1;
 
-        -- ---- Paso 12: folio del recibo ----
+        -- ---- Paso 12: folio del recibo ---- xd
         SET @numero = NEXT VALUE FOR dbo.seq_folio_recibo_venta;
         IF @numero > 999999 THROW 50006, N'La secuencia de folios de recibo pasó de 999999.', 1;
         SET @folio = 'VTA-' + CAST(YEAR(dbo.fn_hora_local(@ref)) AS char(4)) + '-' + RIGHT('000000' + CAST(@numero AS varchar(10)), 6);
 
-        -- ---- Paso 13: escrituras; ninguna lee venta, linea_venta ni medicamento de vuelta ----
+        -- ---- Paso 13: escrituras; ninguna lee venta, linea_venta ni medicamento de vuelta ---- xd
         INSERT INTO dbo.venta (folio_recibo, id_cuenta_cajero, id_paciente, id_cliente_sin_cuenta, nombre_cliente, estado, monto_total, fecha_finalizacion, fecha_creacion, token_cobro)
         VALUES (@folio, @id_cuenta_cajero, @id_paciente, @id_cliente_sin_cuenta, @nombre_cliente, 'finalized', CAST(@total AS decimal(12,2)), @ref, @ref, @token_cobro);
         SET @id_venta = SCOPE_IDENTITY();
@@ -6811,12 +6811,12 @@ BEGIN
             SELECT @id = MIN(id_medicamento) FROM @lin WHERE id_medicamento > @id;
         END;
 
-        -- ---- Paso 14: se confirma y solo entonces se lee el recibo ----
+        -- ---- Paso 14: se confirma y solo entonces se lee el recibo ---- xd
         IF @propia = 1 COMMIT TRANSACTION;
         SELECT r.*, CAST(0 AS bit) AS alreadyCollected FROM dbo.vw_recibos_caja AS r WHERE r.saleId = @id_venta;
     END TRY
     BEGIN CATCH
-        -- ---- Paso 15 ----
+        -- ---- Paso 15 ---- xd
         SET @num_error = ERROR_NUMBER();
         IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
         -- 1222 espera de candado, 1205 interbloqueo (solo respaldo: el diseno no deja ciclos) y 2601 o 2627 token o folio repetido xd
