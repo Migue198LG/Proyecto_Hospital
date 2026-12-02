@@ -3403,10 +3403,10 @@ SELECT c.id_receta, c.id_doctor, N'Se aclara que la indicación del medicamento 
        N'Aclaración de la duración del tratamiento', DATEADD(hour, 2 + c.k % 5, c.emision)
 FROM #b_c AS c WHERE c.estado = 6 AND (c.k % 2 = 0 OR c.k = 1);
 
--- Llegadas verificadas por recepcion (adultos con INE; menores con su tutor) xd
+-- Llegadas verificadas por recepcion (la INE del paciente adulto o, de un menor, la de su tutor presente) xd
 INSERT INTO dbo.llegada (id_cita, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, documento_identidad_otro, id_tutor, notas)
 SELECT c.id_cita, (SELECT id_cuenta FROM #b_cta WHERE clave = CASE WHEN c.k % 2 = 0 THEN 'REC-00001' ELSE 'REC-00002' END),
-       c.llegada_en, CASE WHEN pa.es_menor = 1 THEN 'other' ELSE 'ine' END, CASE WHEN pa.es_menor = 1 THEN N'Credencial escolar' END, CASE WHEN pa.es_menor = 1 THEN pa.id_tutor END,
+       c.llegada_en, 'ine', NULL, CASE WHEN pa.es_menor = 1 THEN pa.id_tutor END,
        CASE WHEN c.k % 5 = 0 THEN N'Llegó acompañado de un familiar.' END
 FROM #b_c AS c JOIN #b_pac AS pa ON pa.id_paciente = c.id_paciente
 WHERE c.estado IN (6, 8) ORDER BY c.llegada_en, c.k;
@@ -4375,6 +4375,8 @@ GO
 -- en el script unico y el GRANT fallaria sobre objetos que todavia no existen. El procedimiento interno no se concede xd
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_llegada TO rol_portal_paciente;
 GRANT SELECT ON OBJECT::dbo.vw_llegadas_recepcion TO rol_portal_paciente;
+-- REC-15: una llegada registrada es definitiva; ningun rol de la aplicacion la modifica ni la borra xd
+DENY UPDATE, DELETE ON OBJECT::dbo.llegada TO rol_portal_paciente;
 GO
 
 -- ===== Origen: 009_cancelaciones.sql ===== xd
