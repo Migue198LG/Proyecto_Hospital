@@ -1,0 +1,208 @@
+// Owner: server/DB team (project owner). Changes through a reviewed PR. xd
+// In-memory implementation of the identity service for USE_MOCKS=true: fictional accounts and sessions that follow the same rules as the
+// stored procedures (revocation, compare-and-set of the password hash, role matrix of the account states). Never used with a database. xd
+import type { AccountStateResponse, ReceptionistAccountItem, Role, SessionPatient } from '../shared/contract.js';
+import { AppError } from './errors.js';
+import type { Actor, Credential } from './identity.js';
+import { hashPassword } from './password.js';
+
+// Fictional demo password of every mock account; documented in app/README.md. It only works with USE_MOCKS=true and is not a secret xd
+export const MOCK_PASSWORD = 'demo-hospital-2026';
+
+interface MockAccount {
+  id: number;
+  role: Role;
+  access: string; // login e-mail (patients) or institutional identifier (staff), as stored xd
+  identifier: string | null;
+  displayName: string;
+  active: boolean;
+  patientId: number | null;
+  employeeId: number | null;
+  doctorId: number | null;
+  patients: SessionPatient[];
+  contactEmail: string | null;
+  phone: string | null;
+  createdAt: string;
+  deactivatedAt: string | null;
+  reactivatedAt: string | null;
+  hash: string;
+}
+
+interface MockSession {
+  accountId: number;
+  last: number;
+  revoked: boolean;
+}
+
+const minor: SessionPatient = { patientId: 2, name: 'Paciente Demo Menor', birthDate: '2018-03-10', isOwn: false, isMinor: true };
+const seeds: Array<Omit<MockAccount, 'hash' | 'contactEmail' | 'phone' | 'createdAt' | 'deactivatedAt' | 'reactivatedAt'>> = [
+  { id: 1, role: 'patient', access: 'paciente.demo@correo.demo', identifier: null, displayName: 'Paciente Demo', active: true, patientId: 1, employeeId: null, doctorId: null,
+    patients: [{ patientId: 1, name: 'Paciente Demo Adulto', birthDate: '1990-05-15', isOwn: true, isMinor: false }, minor] },
+  { id: 2, role: 'patient', access: 'otro.demo@correo.demo', identifier: null, displayName: 'Paciente Demo Inactivo', active: true, patientId: 3, employeeId: null, doctorId: null,
+    patients: [{ patientId: 3, name: 'Paciente Demo Inactivo', birthDate: '1985-01-01', isOwn: true, isMinor: false }] },
+  { id: 3, role: 'receptionist', access: 'REC-00001', identifier: 'REC-00001', displayName: 'Recepción Demo', active: true, patientId: null, employeeId: 1, doctorId: null, patients: [] },
+  { id: 4, role: 'doctor', access: 'DOC-MGE-00001', identifier: 'DOC-MGE-00001', displayName: 'Dr. Demo Uno', active: true, patientId: null, employeeId: 2, doctorId: 1, patients: [] },
+  { id: 5, role: 'cashier', access: 'CAJ-00001', identifier: 'CAJ-00001', displayName: 'Caja Demo', active: true, patientId: null, employeeId: 3, doctorId: null, patients: [] },
+  { id: 6, role: 'administrator', access: 'ADM-00001', identifier: 'ADM-00001', displayName: 'Administración Demo', active: true, patientId: null, employeeId: 4, doctorId: null, patients: [] },
+  { id: 7, role: 'receptionist', access: 'REC-00002', identifier: 'REC-00002', displayName: 'Recepción Demo Dos', active: true, patientId: null, employeeId: 5, doctorId: null, patients: [] },
+  { id: 8, role: 'receptionist', access: 'REC-00003', identifier: 'REC-00003', displayName: 'Recepción Demo Inactiva', active: false, patientId: null, employeeId: 6, doctorId: null, patients: [] },
+  { id: 9, role: 'cashier', access: 'CAJ-00002', identifier: 'CAJ-00002', displayName: 'Caja Demo Dos', active: true, patientId: null, employeeId: 7, doctorId: null, patients: [] },
+];
+
+let accounts: MockAccount[] | undefined;
+const sessions = new Map<string, MockSession>();
+
+// Hashes are calculated once, at first use, with the same Argon2id parameters as the real ones xd
+async function load(): Promise<MockAccount[]> {
+  if (accounts) return accounts;
+  const hash = await hashPassword(MOCK_PASSWORD);
+  accounts = seeds.map((s) => ({
+    ...s, hash, contactEmail: null, phone: null, createdAt: '2026-01-01T00:00:00.000-06:00',
+    deactivatedAt: s.active ? null : '2026-06-01T00:00:00.000-06:00', reactivatedAt: null,
+  }));
+  return accounts;
+}
+
+const keyOf = (tokenHash: Buffer) => tokenHash.toString('hex');
+const normalize = (access: string) => (access.includes('@') ? access.trim().toLowerCase() : access.trim().toUpperCase());
+
+function toActor(a: MockAccount): Actor {
+  return { accountId: a.id, role: a.role, identifier: a.identifier, displayName: a.displayName, patientId: a.patientId, employeeId: a.employeeId, doctorId: a.doctorId, patients: a.patients };
+}
+
+// Valid, non revoked session of an active account; refreshes the activity when asked (same rules as usp_validar_sesion) xd
+async function resolve(tokenHash: Buffer, idleMinutes: number | null, touch: boolean): Promise<{ account: MockAccount; session: MockSession }> {
+  const all = await load();
+  const s = sessions.get(keyOf(tokenHash));
+  const account = s ? all.find((a) => a.id === s.accountId) : undefined;
+  if (!s || !account || s.revoked) throw new AppError('SESSION_INVALID');
+  const now = Date.now();
+  if (!account.active || (idleMinutes !== null && s.last < now - idleMinutes * 60000)) {
+    s.revoked = true;
+    throw new AppError('SESSION_INVALID');
+  }
+  if (touch) s.last = now;
+  return { account, session: s };
+}
+
+function revokeAll(accountId: number, except?: MockSession): number {
+  let n = 0;
+  for (const s of sessions.values()) {
+    if (s.accountId === accountId && !s.revoked && s !== except) {
+      s.revoked = true;
+      n += 1;
+    }
+  }
+  return n;
+}
+
+// Test helper: forget every session and restore the seeded accounts xd
+export function resetMockIdentity(): void {
+  sessions.clear();
+  accounts = undefined;
+  failures.length = 0;
+}
+
+const failures: Array<{ access: string; ip: string | null; at: number }> = [];
+
+export async function getCredential(access: string): Promise<Credential | undefined> {
+  const a = (await load()).find((x) => normalize(x.access) === normalize(access));
+  return a ? { accountId: a.id, role: a.role, passwordHash: a.hash, isActive: a.active } : undefined;
+}
+
+export async function recordFailure(_accountId: number | null, access: string, ip: string | null): Promise<void> {
+  failures.push({ access: normalize(access), ip, at: Date.now() });
+}
+
+export async function countFailures(access: string, ip: string | null, windowMinutes: number): Promise<number> {
+  const since = Date.now() - windowMinutes * 60000;
+  return failures.filter((f) => f.access === normalize(access) && f.ip === ip && f.at >= since).length;
+}
+
+export async function startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, _ip: string | null, _maxMinutes: number | null, newHash: string | null): Promise<Actor> {
+  const a = (await load()).find((x) => x.id === accountId);
+  if (!a) throw new AppError('VALIDATION_ERROR');
+  if (!a.active) throw new AppError('ACCOUNT_INACTIVE');
+  if (a.hash !== verifiedHash) throw new AppError('PASSWORD_STALE');
+  if (newHash) a.hash = newHash;
+  sessions.set(keyOf(tokenHash), { accountId, last: Date.now(), revoked: false });
+  return toActor(a);
+}
+
+export async function validateSession(tokenHash: Buffer, idleMinutes: number | null): Promise<Actor> {
+  return toActor((await resolve(tokenHash, idleMinutes, true)).account);
+}
+
+export async function endSession(tokenHash: Buffer): Promise<void> {
+  const s = sessions.get(keyOf(tokenHash));
+  if (s) s.revoked = true;
+}
+
+export async function sessionCredential(tokenHash: Buffer): Promise<{ accountId: number; passwordHash: string }> {
+  const { account } = await resolve(tokenHash, null, false);
+  return { accountId: account.id, passwordHash: account.hash };
+}
+
+export async function changePassword(tokenHash: Buffer, currentHash: string, newHash: string, revokeOthers: boolean): Promise<void> {
+  const { account, session } = await resolve(tokenHash, null, false);
+  if (account.hash !== currentHash) throw new AppError('PASSWORD_STALE');
+  account.hash = newHash;
+  if (revokeOthers) revokeAll(account.id, session);
+}
+
+export async function changeLoginEmail(tokenHash: Buffer, currentHash: string, newEmail: string): Promise<string> {
+  const { account } = await resolve(tokenHash, null, false);
+  if (account.role !== 'patient') throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  if (account.hash !== currentHash) throw new AppError('PASSWORD_STALE');
+  const email = newEmail.trim().toLowerCase();
+  if ((await load()).some((a) => a.id !== account.id && a.access.toLowerCase() === email)) throw new AppError('EMAIL_TAKEN');
+  account.access = email;
+  return email;
+}
+
+export async function updateOwnContact(tokenHash: Buffer, email: string | null, phone: string | null): Promise<void> {
+  const { account } = await resolve(tokenHash, null, false);
+  if (account.employeeId === null) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  account.contactEmail = email;
+  account.phone = phone;
+}
+
+export async function listReceptionistAccounts(): Promise<ReceptionistAccountItem[]> {
+  return (await load())
+    .filter((a) => a.role === 'receptionist')
+    .map((a) => ({ accountId: a.id, identifier: a.identifier ?? '', name: a.displayName, isActive: a.active, createdAt: a.createdAt, deactivatedAt: a.deactivatedAt, reactivatedAt: a.reactivatedAt }));
+}
+
+// Same matrix as usp_cambiar_estado_cuenta_interno: the administrator only on receptionists (D-47), reception on doctors and cashiers (D-35) xd
+async function setState(actor: MockAccount, target: MockAccount | undefined, active: boolean, reason: string): Promise<AccountStateResponse> {
+  if (!target) throw new AppError('ACCOUNT_NOT_FOUND');
+  const allowed = (actor.role === 'administrator' && target.role === 'receptionist') || (actor.role === 'receptionist' && ['doctor', 'cashier', 'patient'].includes(target.role));
+  if (!allowed) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  if (!reason.trim() || reason.trim().length > 300) throw new AppError('VALIDATION_ERROR');
+  if (target.active === active) throw new AppError('ACCOUNT_STATE_UNCHANGED');
+  const now = new Date().toISOString();
+  target.active = active;
+  if (active) target.reactivatedAt = now;
+  else {
+    target.deactivatedAt = now;
+    revokeAll(target.id);
+  }
+  return { accountId: target.id, isActive: active, changedAt: now };
+}
+
+export async function setReceptionistAccountState(tokenHash: Buffer, targetAccountId: number, active: boolean, reason: string, _ip: string | null): Promise<AccountStateResponse> {
+  const { account } = await resolve(tokenHash, null, false);
+  if (account.role !== 'administrator') throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  return setState(account, (await load()).find((a) => a.id === targetAccountId), active, reason);
+}
+
+export async function setStaffAccountState(tokenHash: Buffer, employeeId: number, active: boolean, reason: string, _ip: string | null): Promise<AccountStateResponse> {
+  const { account } = await resolve(tokenHash, null, false);
+  if (account.role !== 'receptionist') throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  const target = (await load()).find((a) => a.employeeId === employeeId);
+  if (!target) throw new AppError('ACCOUNT_NOT_FOUND');
+  // Deactivating a doctor waits for the review of future appointments (REC-35, module M2), as in usp_cambiar_estado_cuenta_personal xd
+  if (target.role === 'doctor' && !active) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  if (!['doctor', 'cashier'].includes(target.role)) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  return setState(account, target, active, reason);
+}

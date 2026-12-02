@@ -45,17 +45,16 @@ export function clientAddress(req: Request): string | undefined {
   return addr;
 }
 
+// True when the client address is inside HOSPITAL_NETWORK_CIDRS; an unknown or malformed address counts as outside (D-41) xd
+export function isInsideHospitalNetwork(req: Request): boolean {
+  const addr = clientAddress(req);
+  return addr !== undefined && inList(hospital, addr);
+}
+
 // Rejects any request whose client address is outside HOSPITAL_NETWORK_CIDRS, before any data is read (D-41) xd
 export const requireHospitalNetwork: RequestHandler = (req: Request, _res: Response, next: NextFunction) => {
-  const addr = clientAddress(req);
-  if (!addr || !inList(hospital, addr)) return next(new AppError('OUTSIDE_HOSPITAL_NETWORK'));
+  if (!isInsideHospitalNetwork(req)) return next(new AppError('OUTSIDE_HOSPITAL_NETWORK'));
   next();
 };
 
-// Placeholder for the role check; network position complements it, never replaces it (D-41) xd
-export function requireStaffRole(..._roles: Array<'doctor' | 'receptionist' | 'cashier' | 'administrator'>): RequestHandler {
-  return (_req, _res, next) => {
-    // TODO(final submission): authentication and role check go here; login is not implemented in the academic version (deferred). xd
-    next();
-  };
-}
+// The role check (session, then role) lives in auth.ts: requireStaffRole. Network position complements it, never replaces it (D-41) xd

@@ -1,0 +1,84 @@
+// Owner: server/DB team (project owner). Changes through a reviewed PR. xd
+// Sign-in, sign-out and the current session (SPEC-009). One generic failure answer for an unknown account and a wrong password (RNF-11). xd
+import { Router } from 'express';
+import type { LoginRequest, SessionInfo } from '../../shared/contract.js';
+import { clearSessionCookie, newToken, readCookie, requireSession, hashToken, sessionCookie } from '../auth.js';
+import { config } from '../config.js';
+import { AppError } from '../errors.js';
+import { identity, type Actor } from '../identity.js';
+import { clientAddress, isInsideHospitalNetwork } from '../network.js';
+import { DUMMY_HASH, hashPassword, needsRehash, PASSWORD_MAX_LENGTH, verifyPassword } from '../password.js';
+
+export const authRouter = Router();
+
+// Same forms as fn_tipo_acceso: an e-mail, or an institutional identifier when there is no arroba (ACC-10) xd
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const STAFF_ID = /^(DOC-[A-Z]{3}-\d{5}|ADM-\d{5}|REC-\d{5}|CAJ-\d{5})$/;
+
+// Normalized access ("kind" tells which one) or undefined when the format is wrong; no lookup happens before this passes (CA-01) xd
+export function parseAccess(value: unknown): { access: string; kind: 'email' | 'staff' } | undefined {
+  if (typeof value !== 'string') return undefined;
+  const v = value.trim();
+  if (v.length === 0 || v.length > 254) return undefined;
+  if (v.includes('@')) return EMAIL.test(v) ? { access: v.toLowerCase(), kind: 'email' } : undefined;
+  const id = v.toUpperCase();
+  return STAFF_ID.test(id) ? { access: id, kind: 'staff' } : undefined;
+}
+
+export function toSessionInfo(a: Actor): SessionInfo {
+  return { role: a.role, displayName: a.displayName, identifier: a.identifier, patients: a.patients };
+}
+
+// POST /api/auth/login: format, optional throttle, credential, Argon2id, then state and network, then the session (RNF-11, CA-01 to CA-06) xd
+authRouter.post('/login', async (req, res) => {
+  const body = req.body as Partial<LoginRequest> | null;
+  if (typeof body !== 'object' || body === null || Array.isArray(body) || typeof body.password !== 'string' || body.password.length === 0 || body.password.length > PASSWORD_MAX_LENGTH) {
+    throw new AppError('VALIDATION_ERROR');
+  }
+  const parsed = parseAccess(body.access);
+  if (!parsed) throw new AppError('LOGIN_FORMAT_INVALID');
+  const ip = clientAddress(req) ?? null;
+  const { maxAttempts, windowMinutes } = config.loginThrottle;
+  if (maxAttempts !== null && windowMinutes !== null && (await identity.countFailures(parsed.access, ip, windowMinutes)) >= maxAttempts) {
+    throw new AppError('RATE_LIMITED'); // disabled until Q-2 sets a rule xd
+  }
+  const credential = await identity.getCredential(parsed.access);
+  // An unknown account is verified against a dummy hash, so the answer takes about the same time either way (CA-02) xd
+  const verified = await verifyPassword(credential ? credential.passwordHash : await DUMMY_HASH, body.password);
+  if (!credential || !verified) {
+    await identity.recordFailure(credential?.accountId ?? null, parsed.access, ip);
+    throw new AppError('LOGIN_FAILED');
+  }
+  if (!credential.isActive) {
+    await identity.recordFailure(credential.accountId, parsed.access, ip); // RNF-11: with the internal key when it matched xd
+    throw new AppError('ACCOUNT_INACTIVE');
+  }
+  // Staff, and the doctor under the MED-20 reading, only from the hospital network, checked after the credential (RNF-11); the patient never (D-41) xd
+  if ((config.staffRolesNetworkOnly as string[]).includes(credential.role) && !isInsideHospitalNetwork(req)) throw new AppError('OUTSIDE_HOSPITAL_NETWORK');
+  const newHash = needsRehash(credential.passwordHash) ? await hashPassword(body.password) : null;
+  const { token, hash } = newToken();
+  let actor: Actor;
+  try {
+    actor = await identity.startSession(credential.accountId, credential.passwordHash, hash, ip, config.session.maxMinutes, newHash);
+  } catch (e) {
+    const code = e instanceof AppError ? e.code : (e as { number?: number } | null)?.number === 51077 ? 'PASSWORD_STALE' : (e as { number?: number } | null)?.number === 51076 ? 'ACCOUNT_INACTIVE' : undefined;
+    if (code === 'PASSWORD_STALE') throw new AppError('LOGIN_FAILED'); // the password changed between the check and the start xd
+    if (code === 'ACCOUNT_INACTIVE') throw new AppError('ACCOUNT_INACTIVE');
+    throw e;
+  }
+  res.setHeader('Set-Cookie', sessionCookie(token));
+  res.json(toSessionInfo(actor));
+});
+
+// POST /api/auth/logout: revokes only this session; always 204 and the cookie is cleared (D-65) xd
+authRouter.post('/logout', async (req, res) => {
+  const token = readCookie(req.headers.cookie, config.session.cookieName);
+  if (token) await identity.endSession(hashToken(token));
+  res.setHeader('Set-Cookie', clearSessionCookie());
+  res.status(204).end();
+});
+
+// GET /api/auth/session: who is signed in xd
+authRouter.get('/session', requireSession, (req, res) => {
+  res.json(toSessionInfo(req.actor!));
+});

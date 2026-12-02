@@ -1,12 +1,13 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 import { Router } from 'express';
 import type { AdminReviewItem, ArrivalItem, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorAgendaItem, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, ReceptionFollowUpItem, RegisterArrivalRequest, RegisterArrivalResponse } from '../../shared/contract.js';
+import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, getPool, sql } from '../db.js';
 import { PARAMS, PROC_DECIDE_CANCELLATION_REQUEST, PROC_REGISTER_ARRIVAL, PROC_REQUEST_DOCTOR_CANCELLATION, VIEW_DOCTOR_CANCELLATION_REQUESTS, VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN, VIEW_RECEPTION_CANCELLATION_REQUESTS, VIEW_ADMIN_REVIEW, VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_ARRIVALS, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
-import { requireHospitalNetwork, requireStaffRole } from '../network.js';
+import { requireHospitalNetwork } from '../network.js';
 import { toOffsetIso } from '../time.js';
 import { isId, parseDateText, parseIdText } from './catalog.js';
 
@@ -32,6 +33,8 @@ function room(code: unknown): string | null {
 staffRouter.get('/doctor-agenda', requireStaffRole('doctor', 'receptionist'), async (req, res) => {
   const doctorId = parseIdText(req.query.doctorId); // canonical positive int32 or VALIDATION_ERROR xd
   const date = parseDateText(req.query.date); // real calendar date or VALIDATION_ERROR xd
+  // A doctor reads only the own agenda: the id of the session, never the one asked for (SPEC-009/CA-10); reception may ask for any doctor xd
+  if (req.actor!.role === 'doctor' && req.actor!.doctorId !== doctorId) throw new AppError('FORBIDDEN_ROLE');
   if (config.useMocks) return res.json(mocks.listDoctorAgenda(doctorId, date));
   const result = await (await getPool())
     .request()
@@ -154,7 +157,7 @@ staffRouter.post('/arrivals', requireStaffRole('receptionist'), async (req, res)
     [PARAMS.documentOtherName]: { type: sql.NVarChar(60), value: input.documentOtherName ?? null },
     [PARAMS.guardianId]: { type: sql.Int, value: input.guardianId ?? null },
     [PARAMS.notes]: { type: sql.NVarChar(300), value: input.notes ?? null },
-    [PARAMS.receptionId]: { type: sql.VarChar(20), value: config.demoActors.receptionist },
+    [PARAMS.receptionId]: { type: sql.VarChar(20), value: req.actor!.identifier },
   });
   const row = rows?.[0];
   if (!row) throw new AppError('INTERNAL_ERROR');
@@ -203,7 +206,7 @@ staffRouter.post('/doctor/cancellation-requests', requireStaffRole('doctor'), as
   const [rows] = await withNotFoundText('La cita no existe para este doctor.', () => execProc<{ requestId: number; folio: string; state: 'pending'; requestedAt: Date }>(PROC_REQUEST_DOCTOR_CANCELLATION, {
     [PARAMS.folio]: { type: sql.VarChar(20), value: input.folio },
     motivo: { type: sql.NVarChar(4000), value: input.reason },
-    identificador_doctor: { type: sql.VarChar(20), value: config.demoActors.doctor },
+    identificador_doctor: { type: sql.VarChar(20), value: req.actor!.identifier },
   }));
   const row = rows?.[0];
   if (!row) throw new AppError('INTERNAL_ERROR');
@@ -211,11 +214,11 @@ staffRouter.post('/doctor/cancellation-requests', requireStaffRole('doctor'), as
   res.status(201).json(body);
 });
 
-staffRouter.get('/doctor/cancellation-requests', requireStaffRole('doctor'), async (_req, res) => {
+staffRouter.get('/doctor/cancellation-requests', requireStaffRole('doctor'), async (req, res) => {
   if (config.useMocks) return res.json(mocks.listDoctorCancellationRequests());
   const result = await (await getPool())
     .request()
-    .input('identificador', sql.VarChar(20), config.demoActors.doctor)
+    .input('identificador', sql.VarChar(20), req.actor!.identifier)
     .query(
       `SELECT requestId, folio, patient, startAt, reason, [state], requestedAt, decidedAt, rejectionReason, isOpen FROM ${VIEW_DOCTOR_CANCELLATION_REQUESTS} WHERE ${VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN} = @identificador ORDER BY requestedAt DESC, requestId DESC`,
     );
@@ -266,7 +269,7 @@ staffRouter.post('/reception/cancellation-requests/:id/decision', requireStaffRo
     id_solicitud: { type: sql.Int, value: requestId },
     decision: { type: sql.VarChar(10), value: input.decision },
     motivo: { type: sql.NVarChar(4000), value: input.reason ?? null },
-    [PARAMS.receptionId]: { type: sql.VarChar(20), value: config.demoActors.receptionist },
+    [PARAMS.receptionId]: { type: sql.VarChar(20), value: req.actor!.identifier },
   }));
   const row = rows?.[0];
   if (!row) throw new AppError('INTERNAL_ERROR');

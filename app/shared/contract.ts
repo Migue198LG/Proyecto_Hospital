@@ -30,6 +30,20 @@ export type ErrorCode =
   | 'CANCEL_REQUEST_NOT_PENDING'
   | 'CANCEL_REQUEST_APPOINTMENT_CHANGED'
   | 'CANCEL_REQUEST_TOO_LATE'
+  | 'LOGIN_FORMAT_INVALID'
+  | 'LOGIN_FAILED'
+  | 'ACCOUNT_INACTIVE'
+  | 'SESSION_INVALID'
+  | 'FORBIDDEN_ROLE'
+  | 'PATIENT_ACCESS_DENIED'
+  | 'PASSWORD_STALE'
+  | 'CURRENT_PASSWORD_WRONG'
+  | 'EMAIL_TAKEN'
+  | 'ACCOUNT_ACTION_NOT_ALLOWED'
+  | 'ACCOUNT_STATE_UNCHANGED'
+  | 'ACCOUNT_NOT_FOUND'
+  | 'ORIGIN_REJECTED'
+  | 'RATE_LIMITED'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -72,9 +86,9 @@ export interface DemoPatient {
   birthDate: string;
 }
 
-/** POST /api/appointments body */
+/** POST /api/appointments body. patientId is only a selector among the patients of the session (itself or a linked minor); it is optional and the server never trusts it without checking the session (SPEC-009/CA-08) */
 export interface BookAppointmentRequest {
-  patientId: number;
+  patientId?: number;
   doctorId: number;
   specialtyId: number;
   startAt: string;
@@ -279,4 +293,79 @@ export interface DecideCancellationResponse {
   appointmentStatus: string;
   refundAmount: number;
   refundState: 'processing' | null;
+}
+
+// ---- Identity and sessions (SPEC-009, M1) xd
+
+export type Role = 'patient' | 'doctor' | 'receptionist' | 'cashier' | 'administrator';
+
+/** POST /api/auth/login body: one field, a patient e-mail or a staff institutional identifier (ACC-10) */
+export interface LoginRequest {
+  access: string;
+  password: string;
+}
+
+/** A patient the session may act for: its own record or a minor with an active guardian link (D-67) */
+export interface SessionPatient {
+  patientId: number;
+  name: string;
+  birthDate: string;
+  isOwn: boolean;
+  isMinor: boolean;
+}
+
+/** POST /api/auth/login 200 and GET /api/auth/session: who is signed in; never a hash or a token */
+export interface SessionInfo {
+  role: Role;
+  displayName: string;
+  identifier: string | null;
+  patients: SessionPatient[];
+}
+
+/** PATCH /api/me/email body (patient only, D-64) */
+export interface ChangeLoginEmailRequest {
+  currentPassword: string;
+  newEmail: string;
+}
+
+/** PATCH /api/me/password and PATCH /api/staff/me/password body (D-64; MED-10) */
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+/** PATCH /api/staff/me/contact body: only these two fields, nothing else is accepted (MED-10; SPEC-009/CA-16) */
+export interface UpdateStaffContactRequest {
+  contactEmail: string | null;
+  phone: string | null;
+}
+
+/** POST /api/staff/admin/receptionist-accounts/:accountId/deactivate and /reactivate body (D-47) */
+export interface AccountStateRequest {
+  reason: string;
+}
+
+/** POST /api/staff/reception/staff/:employeeId/status body (D-35) */
+export interface StaffAccountStateRequest {
+  active: boolean;
+  reason: string;
+}
+
+/** Result of an account state change */
+export interface AccountStateResponse {
+  accountId: number;
+  isActive: boolean;
+  changedAt: string;
+}
+
+/** GET /api/staff/admin/receptionist-accounts item (backed by vw_cuentas_recepcion_admin) */
+export interface ReceptionistAccountItem {
+  accountId: number;
+  identifier: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+  deactivatedAt: string | null;
+  reactivatedAt: string | null;
 }

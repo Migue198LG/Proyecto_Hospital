@@ -1,0 +1,69 @@
+// Owner: server/DB team (project owner). Changes through a reviewed PR. xd
+// Staff own credentials and account states (SPEC-009, SPEC-004). Mounted under /api/staff, behind requireHospitalNetwork; each route then
+// runs session and role before reading anything. xd
+import { Router } from 'express';
+import type { AccountStateRequest, StaffAccountStateRequest, UpdateStaffContactRequest } from '../../shared/contract.js';
+import { requireStaffRole } from '../auth.js';
+import { AppError } from '../errors.js';
+import { identity } from '../identity.js';
+import { clientAddress } from '../network.js';
+import { changeOwnPassword } from './me.js';
+import { onBadPathEncoding, parseIdText } from './catalog.js';
+
+export const accountsRouter = Router();
+
+function bodyOf(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new AppError('VALIDATION_ERROR');
+  return value as Record<string, unknown>;
+}
+
+function reasonOf(value: unknown): string {
+  if (typeof value !== 'string') throw new AppError('VALIDATION_ERROR');
+  const v = value.trim();
+  if (v.length === 0 || v.length > 300) throw new AppError('VALIDATION_ERROR');
+  return v;
+}
+
+// PATCH /api/staff/me/contact: only the contact e-mail and phone of the own employee record (MED-10); any other field is rejected (CA-16).
+// The doctor's non-clinical routes sit behind the network by the canvas reading MED-20 (question 26 open) xd
+accountsRouter.patch('/me/contact', requireStaffRole('doctor'), async (req, res) => {
+  const b = bodyOf(req.body);
+  const keys = Object.keys(b);
+  if (keys.length !== 2 || !keys.includes('contactEmail') || !keys.includes('phone')) throw new AppError('VALIDATION_ERROR');
+  const { contactEmail, phone } = b as unknown as UpdateStaffContactRequest;
+  if ((contactEmail !== null && typeof contactEmail !== 'string') || (phone !== null && typeof phone !== 'string')) throw new AppError('VALIDATION_ERROR');
+  await identity.updateOwnContact(req.sessionTokenHash!, contactEmail, phone);
+  res.status(204).end();
+});
+
+// PATCH /api/staff/me/password: the doctor (MED-10); the other staff roles wait for the owner's answer xd
+accountsRouter.patch('/me/password', requireStaffRole('doctor'), async (req, res) => {
+  await changeOwnPassword(req.sessionTokenHash!, req.body);
+  res.status(204).end();
+});
+
+// GET /api/staff/admin/receptionist-accounts (UI-A02; no hash, no e-mail) xd
+accountsRouter.get('/admin/receptionist-accounts', requireStaffRole('administrator'), async (_req, res) => {
+  res.json(await identity.listReceptionistAccounts());
+});
+
+// POST /api/staff/admin/receptionist-accounts/:accountId/deactivate and /reactivate with { reason }: the administrator on receptionists only (D-47) xd
+for (const [action, active] of [['deactivate', false], ['reactivate', true]] as const) {
+  accountsRouter.post(`/admin/receptionist-accounts/:accountId/${action}`, requireStaffRole('administrator'), async (req, res) => {
+    const accountId = parseIdText(req.params.accountId);
+    const reason = reasonOf((bodyOf(req.body) as Partial<AccountStateRequest>).reason);
+    res.json(await identity.setReceptionistAccountState(req.sessionTokenHash!, accountId, active, reason, clientAddress(req) ?? null));
+  });
+}
+
+// POST /api/staff/reception/staff/:employeeId/status with { active, reason }: reception on doctors and cashiers (D-35). Deactivating a doctor waits
+// for the review of future appointments of module M2 (REC-35) and is rejected until then xd
+accountsRouter.post('/reception/staff/:employeeId/status', requireStaffRole('receptionist'), async (req, res) => {
+  const employeeId = parseIdText(req.params.employeeId);
+  const b = bodyOf(req.body) as Partial<StaffAccountStateRequest>;
+  if (typeof b.active !== 'boolean') throw new AppError('VALIDATION_ERROR');
+  const reason = reasonOf(b.reason);
+  res.json(await identity.setStaffAccountState(req.sessionTokenHash!, employeeId, b.active, reason, clientAddress(req) ?? null));
+});
+
+accountsRouter.use(onBadPathEncoding);
