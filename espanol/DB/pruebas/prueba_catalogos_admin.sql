@@ -490,6 +490,21 @@ EXEC #esperar N'Cambiar la especialidad de un servicio con reservas pagadas por 
 SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @ambito = ''general'', @activo = 1;';
 EXEC #esperar N'Pasar a general un servicio con reservas pagadas por realizarse se rechaza (51045)', @sql, 51045, N'pagadas por realizarse';
 EXEC #igual N'Esos rechazos no cambiaron nada', 'f7d';
+-- Revision de Codex de PR #7: la reserva por realizarse protege hasta inicio + 15 minutos inclusive (D-83; RN-39) y, con la llegada registrada, hasta el fin de su hora xd
+SET @sql = N'DECLARE @r datetime2(3) = ''{st}''; EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 0, @fecha_referencia = @r;';
+EXEC #esperar N'A la hora de inicio del servicio pagado la especialidad no se desactiva (51044)', @sql, 51044, N'pagados por realizarse';
+SET @sql = N'DECLARE @r datetime2(3) = DATEADD(minute, 15, CAST(''{st}'' AS datetime2(3))); EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 0, @fecha_referencia = @r;';
+EXEC #esperar N'En inicio + 15 minutos, aun dentro de la ventana de llegada, tampoco (51044)', @sql, 51044, N'pagados por realizarse';
+UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'arrival_registered', id_tecnico_realiza = @emp_t, fecha_asignacion_tecnico = @st, id_cuenta_asigna_tecnico = @cta
+WHERE id_reserva_servicio = @res;
+EXEC #foto 'f7x';
+SET @sql = N'DECLARE @r datetime2(3) = DATEADD(minute, 45, CAST(''{st}'' AS datetime2(3))); EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 0, @fecha_referencia = @r;';
+EXEC #esperar N'Con la llegada registrada y la hora en curso la especialidad no se desactiva (51044)', @sql, 51044, N'pagados por realizarse';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @activo = 1, @id_especialidad = {e1};';
+EXEC #esperar N'Con la llegada registrada tampoco cambia la especialidad del servicio (51045)', @sql, 51045, N'pagadas por realizarse';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @ambito = ''general'', @activo = 1;';
+EXEC #esperar N'Con la llegada registrada tampoco pasa a general (51045)', @sql, 51045, N'pagadas por realizarse';
+EXEC #igual N'Esos rechazos con la llegada registrada no cambiaron nada', 'f7x';
 SET @sql = N'DECLARE @r datetime2(3) = DATEADD(day, 1, ''{st}''); INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 0, @fecha_referencia = @r;';
 EXEC #esperar N'Pasada la fecha del servicio pagado, sin servicios ni tecnicos activos, se desactiva la especialidad', @sql, 0;
 SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 1;';
@@ -958,6 +973,14 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM #s_book) = 2
 EXEC #verificar N'CA-05: la cita anterior conserva 600.00 y la agendada despues del cambio toma 810.00', @ok, N'los precios de las citas no coinciden';
 -- El doctor de esta corrida se apaga al final para que la limpieza de la siguiente pueda desactivar la especialidad xd
 UPDATE dbo.doctor SET activo = 0 WHERE id_doctor IN (SELECT id_empleado FROM dbo.empleado WHERE apellido_paterno LIKE N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'%');
+
+-- Revision de Codex de PR #7: fn_texto_limpio con 4000 caracteres conserva el texto (el centinela ya no se trunca) xd
+SET @ok = CASE WHEN dbo.fn_texto_limpio(REPLICATE(N' ', 3997) + N'abc') = N'abc'
+                AND dbo.fn_texto_limpio(N'abc' + REPLICATE(N' ', 3997)) = N'abc'
+                AND dbo.fn_texto_limpio(NCHAR(9) + REPLICATE(N'a', 3998) + NCHAR(10)) = REPLICATE(N'a', 3998)
+                AND LEN(dbo.fn_texto_limpio(N' ' + REPLICATE(N'b', 3998) + N' ')) = 3998
+                AND dbo.fn_texto_limpio(REPLICATE(N' ', 4000)) = N'' THEN 1 ELSE 0 END;
+EXEC #verificar N'fn_texto_limpio recorta bien un texto de 4000 caracteres con blancos al inicio o al final', @ok, N'el recorte de 4000 caracteres no coincide';
 
 -- ===== Resumen: si algo fallo, termina con error para que sqlcmd -b devuelva un codigo distinto de cero xd
 DECLARE @total int = (SELECT COUNT(*) FROM #res), @fallas int = (SELECT COUNT(*) FROM #res WHERE ok = 0);

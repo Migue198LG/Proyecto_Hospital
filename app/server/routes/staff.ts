@@ -217,7 +217,7 @@ staffRouter.get('/doctor/cancellation-requests', requireStaffRole('doctor'), asy
     .request()
     .input('identificador', sql.VarChar(20), config.demoActors.doctor)
     .query(
-      `SELECT requestId, folio, patient, startAt, reason, [state], requestedAt, decidedAt, rejectionReason, isOpen FROM ${VIEW_DOCTOR_CANCELLATION_REQUESTS} WHERE ${VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN} = @identificador ORDER BY requestedAt DESC, requestId DESC`,
+      `SELECT requestId, folio, patient, startAt, reason, [state], requestedAt, decidedAt, decidedBy, decidedByIdentifier, rejectionReason, isOpen FROM ${VIEW_DOCTOR_CANCELLATION_REQUESTS} WHERE ${VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN} = @identificador ORDER BY requestedAt DESC, requestId DESC`,
     );
   const items: DoctorCancellationRequestItem[] = result.recordset.map((r) => ({
     requestId: Number(r.requestId),
@@ -228,6 +228,8 @@ staffRouter.get('/doctor/cancellation-requests', requireStaffRole('doctor'), asy
     state: r.state,
     requestedAt: iso(r.requestedAt),
     decidedAt: isoOrNull(r.decidedAt),
+    decidedBy: r.decidedBy ?? null,
+    decidedByIdentifier: r.decidedByIdentifier ?? null,
     rejectionReason: r.rejectionReason ?? null,
     isOpen: Boolean(r.isOpen),
   }));
