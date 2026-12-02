@@ -331,6 +331,9 @@ SELECT s.id_doctor_solicita AS id_doctor,
        s.estado AS [state],
        s.fecha_solicitud AS requestedAt,
        s.fecha_decision AS decidedAt,
+       -- Quien decidio (MED-18): nombre e identificador REC de la cuenta de recepcion; nulos mientras la solicitud esta pendiente xd
+       er.nombre + N' ' + er.apellido_paterno + ISNULL(N' ' + er.apellido_materno, N'') AS decidedBy,
+       cr.identificador_institucional AS decidedByIdentifier,
        CASE WHEN s.estado = 'rejected' THEN s.nota_decision END AS rejectionReason,
        CAST(CASE WHEN s.estado = 'pending' AND c.id_estado_cita = 2 AND SYSUTCDATETIME() < c.fecha_inicio
                     AND NOT EXISTS (SELECT 1 FROM dbo.receta AS rc WHERE rc.id_cita = c.id_cita) THEN 1 ELSE 0 END AS bit) AS isOpen,
@@ -339,7 +342,9 @@ FROM dbo.solicitud_cancelacion AS s
 JOIN dbo.cita AS c ON c.id_cita = s.id_cita
 JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
 JOIN dbo.empleado AS ed ON ed.id_empleado = s.id_doctor_solicita
-JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = ed.id_cuenta_usuario;
+JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = ed.id_cuenta_usuario
+LEFT JOIN dbo.empleado AS er ON er.id_cuenta_usuario = s.id_cuenta_decide
+LEFT JOIN dbo.cuenta_usuario AS cr ON cr.id_cuenta_usuario = s.id_cuenta_decide;
 GO
 
 -- Solicitudes para recepcion (UI-R05): pendientes y decididas, sin datos clinicos, de pago ni de reembolso.

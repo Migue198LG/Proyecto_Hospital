@@ -261,6 +261,10 @@ export interface DoctorCancellationRequestItem {
   state: 'pending' | 'approved' | 'rejected';
   requestedAt: string;
   decidedAt: string | null;
+  /** Name of the receptionist who decided; null while pending (SPEC-014 outputs; MED-18) */
+  decidedBy: string | null;
+  /** That receptionist's institutional identifier (REC-00000); null while pending (MED-18) */
+  decidedByIdentifier: string | null;
   /** Reception's reason; only present for a rejected request */
   rejectionReason: string | null;
   /** True while the request is pending and the appointment is still paid, without a prescription and before its start; the agenda marker follows this, not the state alone (a pending request of an appointment the patient canceled stays pending but is not open) */
@@ -268,7 +272,7 @@ export interface DoctorCancellationRequestItem {
 }
 
 /** GET /api/staff/reception/cancellation-requests (receptionist, hospital network; backed by vw_solicitudes_cancelacion_recepcion), pending first. No payment, refund or clinical fields */
-export interface ReceptionCancellationRequestItem extends Omit<DoctorCancellationRequestItem, 'isOpen'> {
+export interface ReceptionCancellationRequestItem extends Omit<DoctorCancellationRequestItem, 'isOpen' | 'decidedByIdentifier'> {
   doctor: string;
   decidedBy: string | null;
   /** True while the request is pending, the appointment is still paid without a prescription and the start has not come (the same conditions as the decision procedure) */
