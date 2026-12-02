@@ -183,8 +183,17 @@ GO
 -- ============================================================ xd
 
 -- Regla fuera del CHECK, token_cobro: lo manda el navegador por intento de cobro y hace idempotente el cobro; las ventas de la semilla lo dejan nulo xd
+-- Intercalacion binaria: la unicidad y la busqueda distinguen mayusculas igual que el candado de aplicacion (sp_getapplock), revision de Codex de la PR 8 xd
 IF COL_LENGTH(N'dbo.venta', N'token_cobro') IS NULL
-    ALTER TABLE dbo.venta ADD token_cobro varchar(40) NULL;
+    ALTER TABLE dbo.venta ADD token_cobro varchar(40) COLLATE Latin1_General_BIN2 NULL;
+GO
+-- Una corrida anterior pudo crear la columna con la intercalacion de la base: se convierte sin perder datos (el indice se vuelve a crear abajo) xd
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.venta') AND name = N'token_cobro' AND collation_name <> N'Latin1_General_BIN2')
+BEGIN
+    IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_venta_token_cobro' AND object_id = OBJECT_ID(N'dbo.venta'))
+        DROP INDEX uq_venta_token_cobro ON dbo.venta;
+    ALTER TABLE dbo.venta ALTER COLUMN token_cobro varchar(40) COLLATE Latin1_General_BIN2 NULL;
+END;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_venta_token_cobro' AND object_id = OBJECT_ID(N'dbo.venta'))
     -- Por SQL dinamico: tras una detencion previa la columna no existe y el lote solo se compila xd
@@ -387,12 +396,12 @@ CREATE OR ALTER PROCEDURE dbo.usp_cobrar_venta_con_referencia
     @nombre_cliente nvarchar(4000) = NULL,
     @lineas nvarchar(max),
     @total_esperado decimal(12,2),
-    @origen_receta varchar(10) = NULL,
+    @origen_receta varchar(8000) = NULL,
     @folio_receta varchar(8000) = NULL,
     @receta_confirmada bit = 0,
     @registro_antibiotico_anotado bit = NULL,
     @vigencia_y_saldo_confirmados bit = NULL,
-    @accion_documento varchar(16) = NULL,
+    @accion_documento varchar(8000) = NULL,
     @fecha_referencia datetime2(3) = NULL
 AS
 BEGIN
@@ -451,10 +460,11 @@ BEGIN
         SET @receta_confirmada = ISNULL(@receta_confirmada, 0);
         SET @folio_receta = NULLIF(dbo.fn_texto_limpio(@folio_receta), N'');
         IF LEN(@folio_receta) > 20 THROW 51009, N'El folio de la receta admite hasta 20 caracteres.', 1;
-        IF @origen_receta IS NOT NULL AND @origen_receta NOT IN ('hospital', 'external') THROW 51031, N'El origen de la receta no es válido.', 1;
+        IF @origen_receta IS NOT NULL AND @origen_receta COLLATE Latin1_General_BIN2 NOT IN ('hospital', 'external') THROW 51031, N'El origen de la receta no es válido.', 1;
         IF @origen_receta = 'hospital' AND @folio_receta IS NULL THROW 51031, N'Falta el folio de la receta del hospital.', 1;
         IF @origen_receta = 'external' AND @folio_receta IS NOT NULL THROW 51031, N'Una receta externa no lleva folio del hospital.', 1;
-        IF @accion_documento IS NOT NULL AND @accion_documento NOT IN ('stamped_returned', 'retained') THROW 51031, N'El destino del documento no es válido.', 1;
+        -- Parametros anchos y comparacion binaria: un valor mas largo o con otras mayusculas no se trunca ni se acepta (revision de Codex de la PR 8) xd
+        IF @accion_documento IS NOT NULL AND @accion_documento COLLATE Latin1_General_BIN2 NOT IN ('stamped_returned', 'retained') THROW 51031, N'El destino del documento no es válido.', 1;
         IF @origen_receta IS NULL AND (@folio_receta IS NOT NULL OR @registro_antibiotico_anotado IS NOT NULL OR @vigencia_y_saldo_confirmados IS NOT NULL OR @accion_documento IS NOT NULL)
             THROW 51031, N'Los datos de la verificación llegaron sin el origen de la receta.', 1;
 
@@ -606,12 +616,12 @@ CREATE OR ALTER PROCEDURE dbo.usp_cobrar_venta
     @nombre_cliente nvarchar(4000) = NULL,
     @lineas nvarchar(max),
     @total_esperado decimal(12,2),
-    @origen_receta varchar(10) = NULL,
+    @origen_receta varchar(8000) = NULL,
     @folio_receta varchar(8000) = NULL,
     @receta_confirmada bit = 0,
     @registro_antibiotico_anotado bit = NULL,
     @vigencia_y_saldo_confirmados bit = NULL,
-    @accion_documento varchar(16) = NULL
+    @accion_documento varchar(8000) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
