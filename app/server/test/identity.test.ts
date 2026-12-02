@@ -183,6 +183,11 @@ describe('login (CA-02 to CA-06)', () => {
     const foreign = await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD }, origin: 'https://otro.example' });
     assert.equal(foreign.body.code, 'ORIGIN_REJECTED');
   });
+
+  it('an Origin equal to the Host of the request is accepted (a LAN device over plain HTTP sends no Sec-Fetch-Site)', async () => {
+    const same = await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD }, origin: base });
+    assert.equal(same.status, 200);
+  });
 });
 
 describe('request pipeline: network, then session, then role (CA-07, CA-08, CA-10)', () => {

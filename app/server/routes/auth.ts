@@ -4,7 +4,7 @@ import { Router } from 'express';
 import type { LoginRequest, SessionInfo } from '../../shared/contract.js';
 import { clearSessionCookie, newToken, readCookie, requireSession, hashToken, sessionCookie } from '../auth.js';
 import { config } from '../config.js';
-import { AppError } from '../errors.js';
+import { AppError, toApiError } from '../errors.js';
 import { identity, type Actor } from '../identity.js';
 import { clientAddress, isInsideHospitalNetwork } from '../network.js';
 import { DUMMY_HASH, hashPassword, needsRehash, PASSWORD_MAX_LENGTH, verifyPassword } from '../password.js';
@@ -61,7 +61,7 @@ authRouter.post('/login', async (req, res) => {
   try {
     actor = await identity.startSession(credential.accountId, credential.passwordHash, hash, ip, config.session.maxMinutes, newHash);
   } catch (e) {
-    const code = e instanceof AppError ? e.code : (e as { number?: number } | null)?.number === 51077 ? 'PASSWORD_STALE' : (e as { number?: number } | null)?.number === 51076 ? 'ACCOUNT_INACTIVE' : undefined;
+    const code = toApiError(e).body.code; // through the error registry, never a literal SQL number xd
     if (code === 'PASSWORD_STALE') throw new AppError('LOGIN_FAILED'); // the password changed between the check and the start xd
     if (code === 'ACCOUNT_INACTIVE') throw new AppError('ACCOUNT_INACTIVE');
     throw e;

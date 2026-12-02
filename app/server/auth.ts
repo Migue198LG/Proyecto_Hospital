@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { Role } from '../shared/contract.js';
 import { config } from './config.js';
-import { AppError } from './errors.js';
+import { AppError, toApiError } from './errors.js';
 import { identity, type Actor } from './identity.js';
 
 declare module 'express-serve-static-core' {
@@ -51,12 +51,25 @@ export function clearSessionCookie(): string {
 
 // ---- Middleware xd
 
-// Rejects a state-changing request unless it comes from the app's own origin: a known Origin header, or a browser that says same-origin xd
+// True when the Origin header names the very host the request was sent to (a page served by this server). Browsers do not send Sec-Fetch-Site
+// over plain HTTP to a LAN address (it is only sent to "trustworthy" origins), so this keeps the demo working from another device without
+// listing its address. A cross-site page cannot produce it: its Origin is its own host, never ours xd
+function originMatchesHost(origin: string, host: string | undefined): boolean {
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+// Rejects a state-changing request unless it comes from the app's own origin: an Origin that is listed in APP_ORIGIN or equals the Host of the
+// request, or a browser that says same-origin xd
 export const requireSameOrigin: RequestHandler = (req, _res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.headers.origin;
   const site = req.headers['sec-fetch-site'];
-  if ((typeof origin === 'string' && config.appOrigins.includes(origin)) || site === 'same-origin') return next();
+  if ((typeof origin === 'string' && (config.appOrigins.includes(origin) || originMatchesHost(origin, req.headers.host))) || site === 'same-origin') return next();
   next(new AppError('ORIGIN_REJECTED'));
 };
 
@@ -70,8 +83,8 @@ export const attachSession: RequestHandler = async (req: Request, res: Response,
     req.actor = await identity.validateSession(hash, config.session.idleMinutes);
     req.sessionTokenHash = hash;
   } catch (e) {
-    const invalid = e instanceof AppError ? e.code === 'SESSION_INVALID' : (e as { number?: number } | null)?.number === 51075;
-    if (!invalid) return next(e);
+    // Classified through the error registry, so renumbering the provisional block in errors.ts needs no change here xd
+    if (toApiError(e).body.code !== 'SESSION_INVALID') return next(e);
     res.append('Set-Cookie', clearSessionCookie());
   }
   next();
