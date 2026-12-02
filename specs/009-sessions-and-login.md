@@ -104,6 +104,15 @@ Built and verified on branch `bd-identidad` against a scratch copy of the databa
 - The password policy beyond a technical cap of 256 characters, and the own-password change of reception, cashier, and administrator (the procedures do not depend on the role; only the doctor's route is open).
 - Documentation outside this branch's scope that still lists the algorithm as open: SPEC-004, SPEC-010, RNF-06; the owner approves their update.
 
+### Merge gates (reviewer round, 2026-12-02)
+
+The branch is not mergeable into the demonstration line until the owner clears these; none of them is decided here:
+
+- **Step 7 of the design (cut-over).** The server half is on the branch (demo actors removed, `SQL_NUMBER_ALIASES`, patient routes on the session). Still missing, and required in the same PR: UI-C01, the session functions of `api.ts`, "Cerrar sesión", and the mock-only picker (until then every current screen receives 401); `0NN_corte_identidad.sql` (wrappers with a mandatory actor and the `REVOKE` of the three demo views) with the matching edits of `prueba_cancelaciones.sql`; real demo hashes in the seeds (proposal 3.5 of the design, not accepted: nobody can sign in against the database while the marker remains); and either the answer to Q-2 (`SESSION_IDLE_MINUTES`, `SESSION_MAX_MINUTES`) or the owner's explicit approval to leave without server-side expiry. The alternative the design allows is to split the branch: merge only the additive part (012, `password.ts`, `auth.ts`, `identity*.ts`, the `auth`, `me`, and `accounts` routes, tests) and move the changes of `staff.ts`, `cancellations.ts`, `appointments.ts`, `patients.ts`, `catalog.ts`, `config.ts`, and `SQL_NUMBER_ALIASES` to the PR of step 7.
+- **`sesion_usuario` (`user_session`).** The table is in 012 and in the canon (`docs/07-data-model.md` v0.14, 50 tables, ER relationships, exports, `mapa-nombres.csv`, `glosario.md`) before the owner chose between the table and a session-version column. The owner must approve it explicitly (and decide whether it needs the next free D-*) before merging; if the owner prefers the column, the table leaves 012, the dictionary, the inventory, the mirror, the name map, and the glossary, and the generators run again.
+
+Argon2 cost is now equal for an unknown account, a placeholder or malformed stored hash, and a wrong password: `verifyPassword` pays one verification against the dummy hash on every path that does not complete a real one (CA-02; tested by counting the computations).
+
 ### Open questions (owner)
 
 - P-10: idle timeout, absolute lifetime, one or several sessions per account, behavior on network loss (canvases keep the session), whether off-site staff sign-in is rejected before the lookup. Options to present, not chosen: credential first then network (RNF-11 text), cookie attributes (HttpOnly, SameSite, Secure), idle and absolute limits as in the architecture proposal (PRN-* proposals, not decisions).
