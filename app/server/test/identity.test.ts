@@ -1,0 +1,377 @@
+// Owner: server/DB team (project owner). Changes through a reviewed PR. xd
+// Identity and session tests in mock mode (SPEC-009): the middleware chain network -> session -> role, the subject taken from the session, and the
+// own-credential and account-state routes. They run without a database and without opening a fixed port. The SQL side is in
+// espanol/DB/pruebas/prueba_identidad.sql and prueba_concurrencia_identidad.sh. xd
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import { after, before, beforeEach, describe, it } from 'node:test';
+
+// Configuration before any server module is loaded (config.ts reads the environment once); the client is always 127.0.0.1, a trusted proxy,
+// so the X-Forwarded-For header of each request chooses where the request "comes from" xd
+process.env.USE_MOCKS = 'true';
+process.env.HOSPITAL_NETWORK_CIDRS = '10.0.0.0/8';
+process.env.TRUSTED_PROXIES = '127.0.0.1/32, ::1/128';
+process.env.APP_ORIGIN = 'http://localhost:3000';
+process.env.SESSION_IDLE_MINUTES = '';
+process.env.SESSION_MAX_MINUTES = '';
+
+const { createApp } = await import('../app.js');
+const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
+const { hashPassword, needsRehash, verifyPassword } = await import('../password.js');
+const { clientAddress } = await import('../network.js');
+const { parseAccess } = await import('../routes/auth.js');
+const { toApiError, AppError } = await import('../errors.js');
+
+const INSIDE = '10.1.1.5';
+const OUTSIDE = '203.0.113.9';
+const ORIGIN = 'http://localhost:3000';
+
+let base = '';
+let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+
+before(async () => {
+  server = createApp().listen(0);
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+after(() => {
+  server.close();
+  server.closeAllConnections?.();
+});
+beforeEach(() => resetMockIdentity());
+
+interface Reply {
+  status: number;
+  body: any;
+  cookie: string | null;
+  setCookie: string | null;
+}
+
+async function call(method: string, path: string, opts: { body?: unknown; cookie?: string | null; from?: string; origin?: string | null } = {}): Promise<Reply> {
+  const headers: Record<string, string> = { 'X-Forwarded-For': opts.from ?? INSIDE };
+  if (opts.origin !== null) headers.Origin = opts.origin ?? ORIGIN;
+  if (opts.cookie) headers.Cookie = opts.cookie;
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(base + path, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+  const text = await res.text();
+  const setCookie = res.headers.get('set-cookie');
+  return { status: res.status, body: text ? JSON.parse(text) : null, cookie: setCookie?.split(';')[0] ?? null, setCookie };
+}
+
+// Signs in and returns the cookie ("name=token") of the session xd
+async function login(access: string, from = INSIDE, password = MOCK_PASSWORD): Promise<string> {
+  const r = await call('POST', '/api/auth/login', { body: { access, password }, from });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.cookie);
+  return r.cookie;
+}
+
+describe('password (D-88, AT-02)', () => {
+  it('the same password gives different hashes, both verify, and the hash encodes its parameters', async () => {
+    const a = await hashPassword('una contraseña de prueba');
+    const b = await hashPassword('una contraseña de prueba');
+    assert.notEqual(a, b);
+    assert.match(a, /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+    assert.equal(await verifyPassword(a, 'una contraseña de prueba'), true);
+    assert.equal(await verifyPassword(b, 'otra'), false);
+    assert.equal(needsRehash(a), false);
+    assert.equal(needsRehash('$argon2id$v=19$m=4096,t=1,p=1$c2Fs$aGFzaA'), true);
+  });
+
+  it('a truncated, altered or foreign hash answers false and never throws', async () => {
+    const h = await hashPassword('x');
+    assert.equal(await verifyPassword(h.slice(0, 40), 'x'), false);
+    assert.equal(await verifyPassword(h.slice(0, -3) + 'AAA', 'x'), false);
+    assert.equal(await verifyPassword('demo-hash-no-valido', 'x'), false);
+    assert.equal(await verifyPassword('', 'x'), false);
+  });
+
+  it('console output never carries the password or the hash', async () => {
+    const seen: string[] = [];
+    const orig = { log: console.log, warn: console.warn, error: console.error };
+    console.log = console.warn = console.error = (...a: unknown[]) => void seen.push(a.map(String).join(' '));
+    try {
+      const h = await hashPassword('secreto-de-prueba');
+      await verifyPassword(h, 'secreto-de-prueba');
+      await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: 'secreto-de-prueba' } });
+    } finally {
+      Object.assign(console, orig);
+    }
+    assert.ok(!seen.some((l) => l.includes('secreto-de-prueba') || l.includes('$argon2id$')));
+  });
+});
+
+describe('access format (CA-01, CA-04)', () => {
+  it('accepts e-mails and institutional identifiers, normalized; DOC...@... is an e-mail', () => {
+    assert.deepEqual(parseAccess('  Paciente.Demo@Correo.Demo '), { access: 'paciente.demo@correo.demo', kind: 'email' });
+    assert.deepEqual(parseAccess('rec-00001'), { access: 'REC-00001', kind: 'staff' });
+    assert.deepEqual(parseAccess('doc-car-00027'), { access: 'DOC-CAR-00027', kind: 'staff' });
+    assert.deepEqual(parseAccess('DOC-x@y.mx'), { access: 'doc-x@y.mx', kind: 'email' });
+  });
+  it('rejects anything else', () => {
+    for (const bad of ['abc', 'XYZ-00001', 'DOC-CA-00001', 'REC-0001', '', 'a@b', 5, null, undefined]) assert.equal(parseAccess(bad), undefined, String(bad));
+  });
+});
+
+describe('client address (AT-04)', () => {
+  const req = (remote: string, xff?: string) => ({ socket: { remoteAddress: remote }, headers: xff === undefined ? {} : { 'x-forwarded-for': xff } }) as never;
+  it('a forged X-Forwarded-For from an untrusted peer is ignored', () => {
+    assert.equal(clientAddress(req('203.0.113.9', '10.1.1.1')), '203.0.113.9');
+  });
+  it('an IPv4-mapped address is normalized and a trusted proxy lets the header speak', () => {
+    assert.equal(clientAddress(req('::ffff:203.0.113.9')), '203.0.113.9');
+    assert.equal(clientAddress(req('::ffff:127.0.0.1', '10.1.1.5')), '10.1.1.5');
+  });
+  it('a malformed entry is treated as outside', () => {
+    assert.equal(clientAddress(req('127.0.0.1', 'no-es-ip')), undefined);
+  });
+});
+
+describe('login (CA-02 to CA-06)', () => {
+  it('a malformed access is rejected before any lookup', async () => {
+    const r = await call('POST', '/api/auth/login', { body: { access: 'abc', password: 'x' } });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'LOGIN_FORMAT_INVALID');
+    assert.equal(r.setCookie, null);
+  });
+
+  it('unknown account and wrong password give the same status and body', async () => {
+    const unknown = await call('POST', '/api/auth/login', { body: { access: 'nadie@correo.demo', password: 'mal' } });
+    const wrong = await call('POST', '/api/auth/login', { body: { access: 'paciente.demo@correo.demo', password: 'mal' } });
+    assert.equal(unknown.status, 401);
+    assert.equal(unknown.status, wrong.status);
+    assert.deepEqual(unknown.body, wrong.body);
+    assert.equal(unknown.body.code, 'LOGIN_FAILED');
+  });
+
+  it('a patient signs in from outside the hospital network: session cookie HttpOnly, no hash in the answer (D-41)', async () => {
+    const r = await call('POST', '/api/auth/login', { body: { access: 'paciente.demo@correo.demo', password: MOCK_PASSWORD }, from: OUTSIDE });
+    assert.equal(r.status, 200);
+    assert.match(r.setCookie ?? '', /HttpOnly/);
+    assert.match(r.setCookie ?? '', /SameSite=Lax/);
+    assert.equal(r.body.role, 'patient');
+    assert.equal(r.body.patients.length, 2);
+    assert.ok(!JSON.stringify(r.body).includes('argon2'));
+  });
+
+  it('each staff identifier signs in from the network and gets its own role', async () => {
+    for (const [access, role] of [['REC-00001', 'receptionist'], ['rec-00001', 'receptionist'], ['CAJ-00001', 'cashier'], ['ADM-00001', 'administrator'], ['DOC-MGE-00001', 'doctor']] as const) {
+      const r = await call('POST', '/api/auth/login', { body: { access, password: MOCK_PASSWORD } });
+      assert.equal(r.status, 200, access);
+      assert.equal(r.body.role, role);
+    }
+  });
+
+  it('a valid staff credential from outside the network is refused and creates no session (CA-05)', async () => {
+    const r = await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD }, from: OUTSIDE });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    assert.equal(r.setCookie, null);
+  });
+
+  it('an inactive account with the right password says so; with a wrong password it stays generic (CA-06)', async () => {
+    const right = await call('POST', '/api/auth/login', { body: { access: 'REC-00003', password: MOCK_PASSWORD } });
+    assert.equal(right.body.code, 'ACCOUNT_INACTIVE');
+    const wrong = await call('POST', '/api/auth/login', { body: { access: 'REC-00003', password: 'mal' } });
+    assert.equal(wrong.body.code, 'LOGIN_FAILED');
+  });
+
+  it('state-changing requests need the app origin (or Sec-Fetch-Site: same-origin)', async () => {
+    const noOrigin = await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD }, origin: null });
+    assert.equal(noOrigin.status, 403);
+    assert.equal(noOrigin.body.code, 'ORIGIN_REJECTED');
+    const foreign = await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD }, origin: 'https://otro.example' });
+    assert.equal(foreign.body.code, 'ORIGIN_REJECTED');
+  });
+});
+
+describe('request pipeline: network, then session, then role (CA-07, CA-08, CA-10)', () => {
+  it('a protected route without a session answers 401 SESSION_INVALID', async () => {
+    const r = await call('GET', '/api/patients/1/appointments');
+    assert.equal(r.status, 401);
+    assert.equal(r.body.code, 'SESSION_INVALID');
+    assert.equal((await call('GET', '/api/auth/session')).status, 401);
+  });
+
+  it('an unknown or forged cookie is cleared and the request goes on without actor', async () => {
+    const r = await call('GET', '/api/patients/1/appointments', { cookie: 'hosp_sid=forjada' });
+    assert.equal(r.status, 401);
+    assert.match(r.setCookie ?? '', /Max-Age=0/);
+  });
+
+  it('the patient is the session\'s own: another patient in the path, the query or the body is 403 without reaching data', async () => {
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    assert.equal((await call('GET', '/api/patients/1/appointments', { cookie: c, from: OUTSIDE })).status, 200);
+    assert.equal((await call('GET', '/api/patients/2/appointments', { cookie: c, from: OUTSIDE })).status, 200); // linked minor
+    const path = await call('GET', '/api/patients/3/appointments', { cookie: c, from: OUTSIDE });
+    assert.equal(path.status, 403);
+    assert.equal(path.body.code, 'PATIENT_ACCESS_DENIED');
+    assert.equal((await call('GET', '/api/appointments/CIT-2026-000110/cancellation?patientId=3', { cookie: c, from: OUTSIDE })).body.code, 'PATIENT_ACCESS_DENIED');
+    assert.equal((await call('POST', '/api/appointments/CIT-2026-000110/cancel', { cookie: c, from: OUTSIDE, body: { patientId: 3 } })).body.code, 'PATIENT_ACCESS_DENIED');
+    assert.equal((await call('GET', '/api/patients/3/refunds', { cookie: c, from: OUTSIDE })).body.code, 'PATIENT_ACCESS_DENIED');
+    assert.equal((await call('GET', '/api/specialties?patientId=3', { cookie: c, from: OUTSIDE })).body.code, 'PATIENT_ACCESS_DENIED');
+    assert.equal((await call('GET', '/api/doctors?specialtyId=1&patientId=3', { cookie: c, from: OUTSIDE })).body.code, 'PATIENT_ACCESS_DENIED');
+    const book = await call('POST', '/api/appointments', { cookie: c, from: OUTSIDE, body: { patientId: 3, doctorId: 1, specialtyId: 1, startAt: '2030-01-07T10:00:00-06:00' } });
+    assert.equal(book.body.code, 'PATIENT_ACCESS_DENIED');
+  });
+
+  it('the public catalogs stay public without patientId, and need a patient session with one', async () => {
+    assert.equal((await call('GET', '/api/specialties')).status, 200);
+    assert.equal((await call('GET', '/api/specialties?patientId=1')).body.code, 'SESSION_INVALID');
+  });
+
+  it('a receptionist session (from the network) cannot use the patient routes: 403 FORBIDDEN_ROLE', async () => {
+    const c = await login('REC-00001');
+    const r = await call('POST', '/api/appointments/CIT-2026-000110/cancel', { cookie: c, body: {} });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'FORBIDDEN_ROLE');
+  });
+
+  it('a patient cannot use the staff routes; and outside the network the network answer comes first', async () => {
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    assert.equal((await call('GET', '/api/staff/arrivals', { cookie: c, from: OUTSIDE })).body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    assert.equal((await call('GET', '/api/staff/arrivals', { cookie: c, from: INSIDE })).body.code, 'FORBIDDEN_ROLE');
+    assert.equal((await call('GET', '/api/staff/arrivals', { from: OUTSIDE })).body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    assert.equal((await call('GET', '/api/staff/arrivals')).body.code, 'SESSION_INVALID');
+  });
+
+  it('roles are separated: reception does not read the administrator review', async () => {
+    const c = await login('REC-00001');
+    assert.equal((await call('GET', '/api/staff/admin-review', { cookie: c })).body.code, 'FORBIDDEN_ROLE');
+    assert.equal((await call('GET', '/api/staff/arrivals', { cookie: c })).status, 200);
+  });
+
+  it('a doctor reads only the own agenda (CA-10)', async () => {
+    const c = await login('DOC-MGE-00001');
+    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: c })).status, 200);
+    const other = await call('GET', '/api/staff/doctor-agenda?doctorId=2&date=2030-01-07', { cookie: c });
+    assert.equal(other.status, 403);
+    assert.equal(other.body.code, 'FORBIDDEN_ROLE');
+    const rec = await login('REC-00001');
+    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=2&date=2030-01-07', { cookie: rec })).status, 200);
+  });
+
+  it('the demo patient list exists only in mock mode', async () => {
+    assert.equal((await call('GET', '/api/demo/patients')).status, 200); // USE_MOCKS=true in this suite xd
+  });
+});
+
+describe('sign-out (CA-12)', () => {
+  it('revokes the session, clears the cookie, and reusing it is 401', async () => {
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    const out = await call('POST', '/api/auth/logout', { cookie: c, from: OUTSIDE });
+    assert.equal(out.status, 204);
+    assert.match(out.setCookie ?? '', /Max-Age=0/);
+    assert.equal((await call('GET', '/api/auth/session', { cookie: c, from: OUTSIDE })).status, 401);
+  });
+  it('signing out without a session is still 204', async () => {
+    assert.equal((await call('POST', '/api/auth/logout')).status, 204);
+  });
+  it('another session of the same account keeps working', async () => {
+    const a = await login('paciente.demo@correo.demo', OUTSIDE);
+    const b = await login('paciente.demo@correo.demo', OUTSIDE);
+    await call('POST', '/api/auth/logout', { cookie: a, from: OUTSIDE });
+    assert.equal((await call('GET', '/api/auth/session', { cookie: b, from: OUTSIDE })).status, 200);
+  });
+});
+
+describe('own credentials (CA-14, CA-15, CA-16)', () => {
+  it('password: a wrong current password is 403 and nothing changes; then the change revokes the other sessions and the old password stops working', async () => {
+    const a = await login('paciente.demo@correo.demo', OUTSIDE);
+    const b = await login('paciente.demo@correo.demo', OUTSIDE);
+    const bad = await call('PATCH', '/api/me/password', { cookie: a, from: OUTSIDE, body: { currentPassword: 'mal', newPassword: 'nueva-clave-1', confirmPassword: 'nueva-clave-1' } });
+    assert.equal(bad.status, 403);
+    assert.equal(bad.body.code, 'CURRENT_PASSWORD_WRONG');
+    const mismatch = await call('PATCH', '/api/me/password', { cookie: a, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newPassword: 'nueva-clave-1', confirmPassword: 'otra' } });
+    assert.equal(mismatch.body.code, 'VALIDATION_ERROR');
+    const ok = await call('PATCH', '/api/me/password', { cookie: a, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newPassword: 'nueva-clave-1', confirmPassword: 'nueva-clave-1' } });
+    assert.equal(ok.status, 204);
+    assert.equal((await call('GET', '/api/auth/session', { cookie: a, from: OUTSIDE })).status, 200);
+    assert.equal((await call('GET', '/api/auth/session', { cookie: b, from: OUTSIDE })).status, 401);
+    const old = await call('POST', '/api/auth/login', { body: { access: 'paciente.demo@correo.demo', password: MOCK_PASSWORD }, from: OUTSIDE });
+    assert.equal(old.body.code, 'LOGIN_FAILED');
+    assert.equal((await call('POST', '/api/auth/login', { body: { access: 'paciente.demo@correo.demo', password: 'nueva-clave-1' }, from: OUTSIDE })).status, 200);
+  });
+
+  it('e-mail: taken e-mail (any case) is 409, a free one becomes the login, and staff cannot use the patient route', async () => {
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    const taken = await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: 'OTRO.demo@correo.demo' } });
+    assert.equal(taken.status, 409);
+    assert.equal(taken.body.code, 'EMAIL_TAKEN');
+    const ok = await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: '  Nuevo.Demo@Correo.Demo ' } });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.loginEmail, 'nuevo.demo@correo.demo');
+    assert.equal((await call('POST', '/api/auth/login', { body: { access: 'nuevo.demo@correo.demo', password: MOCK_PASSWORD }, from: OUTSIDE })).status, 200);
+    const rec = await login('REC-00001');
+    assert.equal((await call('PATCH', '/api/me/email', { cookie: rec, body: { currentPassword: MOCK_PASSWORD, newEmail: 'x@y.mx' } })).body.code, 'FORBIDDEN_ROLE');
+  });
+
+  it('staff contact: only the two fields; any other field is 400', async () => {
+    const c = await login('DOC-MGE-00001');
+    assert.equal((await call('PATCH', '/api/staff/me/contact', { cookie: c, body: { contactEmail: 'a@b.mx', phone: '5512345678' } })).status, 204);
+    for (const body of [{ contactEmail: 'a@b.mx', phone: null, identifier: 'DOC-MGE-00099' }, { contactEmail: 'a@b.mx', phone: null, name: 'X' }, { contactEmail: 'a@b.mx' }, { contactEmail: 5, phone: null }]) {
+      assert.equal((await call('PATCH', '/api/staff/me/contact', { cookie: c, body })).body.code, 'VALIDATION_ERROR', JSON.stringify(body));
+    }
+    const rec = await login('REC-00001');
+    assert.equal((await call('PATCH', '/api/staff/me/contact', { cookie: rec, body: { contactEmail: null, phone: null } })).body.code, 'FORBIDDEN_ROLE'); // only the doctor for now xd
+  });
+});
+
+describe('account states (CA-13, CA-29, CA-30, CA-33)', () => {
+  it('the administrator deactivates a receptionist: the session dies, the sign-in says inactive, and reactivating brings the same identifier back', async () => {
+    const admin = await login('ADM-00001');
+    const rec2 = await login('REC-00002');
+    const list = await call('GET', '/api/staff/admin/receptionist-accounts', { cookie: admin });
+    assert.equal(list.status, 200);
+    const target = list.body.find((a: { identifier: string }) => a.identifier === 'REC-00002');
+    const off = await call('POST', `/api/staff/admin/receptionist-accounts/${target.accountId}/deactivate`, { cookie: admin, body: { reason: 'Prueba de baja' } });
+    assert.equal(off.status, 200);
+    assert.equal(off.body.isActive, false);
+    assert.equal((await call('GET', '/api/auth/session', { cookie: rec2 })).status, 401);
+    assert.equal((await call('POST', '/api/auth/login', { body: { access: 'REC-00002', password: MOCK_PASSWORD } })).body.code, 'ACCOUNT_INACTIVE');
+    assert.equal((await call('POST', `/api/staff/admin/receptionist-accounts/${target.accountId}/deactivate`, { cookie: admin, body: { reason: 'otra vez' } })).body.code, 'ACCOUNT_STATE_UNCHANGED');
+    assert.equal((await call('POST', `/api/staff/admin/receptionist-accounts/${target.accountId}/reactivate`, { cookie: admin, body: { reason: 'Prueba de alta' } })).body.isActive, true);
+    assert.equal((await call('POST', '/api/auth/login', { body: { access: 'REC-00002', password: MOCK_PASSWORD } })).status, 200);
+  });
+
+  it('only the administrator uses the receptionist-account routes; a reason is required; a cashier is not a valid target', async () => {
+    const rec = await login('REC-00001');
+    assert.equal((await call('GET', '/api/staff/admin/receptionist-accounts', { cookie: rec })).body.code, 'FORBIDDEN_ROLE');
+    const admin = await login('ADM-00001');
+    assert.equal((await call('POST', '/api/staff/admin/receptionist-accounts/3/deactivate', { cookie: admin, body: { reason: '  ' } })).body.code, 'VALIDATION_ERROR');
+    assert.equal((await call('POST', '/api/staff/admin/receptionist-accounts/5/deactivate', { cookie: admin, body: { reason: 'no' } })).body.code, 'ACCOUNT_ACTION_NOT_ALLOWED'); // account 5 is a cashier xd
+    assert.equal((await call('POST', '/api/staff/admin/receptionist-accounts/6/deactivate', { cookie: admin, body: { reason: 'no' } })).body.code, 'ACCOUNT_ACTION_NOT_ALLOWED'); // the administrator xd
+  });
+
+  it('reception deactivates and reactivates a cashier by employee; a doctor deactivation waits for M2; a technician has no account', async () => {
+    const rec = await login('REC-00001');
+    assert.equal((await call('POST', '/api/staff/reception/staff/7/status', { cookie: rec, body: { active: false, reason: 'Baja del cajero' } })).body.isActive, false);
+    assert.equal((await call('POST', '/api/staff/reception/staff/7/status', { cookie: rec, body: { active: true, reason: 'Alta del cajero' } })).body.isActive, true);
+    assert.equal((await call('POST', '/api/staff/reception/staff/2/status', { cookie: rec, body: { active: false, reason: 'Baja del doctor' } })).body.code, 'ACCOUNT_ACTION_NOT_ALLOWED');
+    assert.equal((await call('POST', '/api/staff/reception/staff/99/status', { cookie: rec, body: { active: false, reason: 'x' } })).body.code, 'ACCOUNT_NOT_FOUND');
+    assert.equal((await call('POST', '/api/staff/reception/staff/7/status', { cookie: rec, body: { active: 'si', reason: 'x' } })).body.code, 'VALIDATION_ERROR');
+  });
+
+  it('there is no self-deactivation route for a patient (CA-33)', async () => {
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    assert.equal((await call('POST', '/api/me/deactivate', { cookie: c, from: OUTSIDE, body: {} })).status, 404);
+  });
+});
+
+describe('error mapping (CA-13, CA-19)', () => {
+  it('the demo-actor numbers mean "the account of the session stopped being valid" after the cut-over: 401 SESSION_INVALID, not 500', () => {
+    for (const number of [51016, 51022, 51040, 51037]) {
+      const { status, body } = toApiError({ number });
+      assert.equal(status, 401, String(number));
+      assert.equal(body.code, 'SESSION_INVALID');
+    }
+  });
+  it('the identity numbers map to their codes and unknown numbers stay 500', () => {
+    assert.equal(toApiError({ number: 51075 }).body.code, 'SESSION_INVALID');
+    assert.equal(toApiError({ number: 51076 }).body.code, 'ACCOUNT_INACTIVE');
+    assert.equal(toApiError({ number: 51079 }).status, 403);
+    assert.equal(toApiError({ number: 51082 }).body.code, 'PATIENT_ACCESS_DENIED');
+    assert.equal(toApiError({ number: 51083 }).body.code, 'INTERNAL_ERROR');
+    assert.equal(toApiError(new AppError('RATE_LIMITED')).status, 429);
+  });
+});
