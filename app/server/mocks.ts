@@ -389,13 +389,16 @@ export function recentCancellations(): RecentCancellationItem[] {
 // Doctor cancellation requests (SPEC-014): the mock doctor is "Dr. Demo Uno"; reception decides, the refund is 100% of the verified payment (PAC-15) xd
 const MOCK_REQUEST_DOCTOR = 'Dr. Demo Uno';
 const DOCTOR_CANCELED_STATUS = 'Cancelada por el doctor';
-type MockRequest = Omit<DoctorCancellationRequestItem, 'isOpen'> & { doctor: string; decidedBy: string | null; entry: OwnEntry };
+type MockRequest = Omit<DoctorCancellationRequestItem, 'isOpen'> & { doctor: string; entry: OwnEntry };
 const cancelRequests: MockRequest[] = [];
 let lastRequestId = 0;
 
 const isMockOpen = (r: MockRequest): boolean => r.state === 'pending' && effectiveStatus(r.entry.appointment) === 'Pagada pendiente por atender' && Date.now() < Date.parse(r.startAt);
-const toReceptionBase = ({ doctor: _d, decidedBy: _b, entry: _e, ...r }: MockRequest): Omit<DoctorCancellationRequestItem, 'isOpen'> => r;
-const toDoctorItem = (r: MockRequest): DoctorCancellationRequestItem => ({ ...toReceptionBase(r), isOpen: isMockOpen(r) });
+const toReceptionBase = ({ doctor: _d, decidedByIdentifier: _i, entry: _e, ...r }: MockRequest): Omit<DoctorCancellationRequestItem, 'isOpen' | 'decidedByIdentifier'> => r;
+const toDoctorItem = (m: MockRequest): DoctorCancellationRequestItem => {
+  const { doctor: _d, entry: _e, ...r } = m;
+  return { ...r, isOpen: isMockOpen(m) };
+};
 
 export function listDoctorCancellationRequests(): DoctorCancellationRequestItem[] {
   return cancelRequests.map(toDoctorItem).reverse();
@@ -409,7 +412,7 @@ export function createCancellationRequest(body: CreateCancellationRequest): Crea
   if (cancelRequests.some((r) => r.folio === a.folio && r.state === 'pending')) throw new AppError('CANCEL_REQUEST_ALREADY_PENDING');
   const requestedAt = toOffsetIso(new Date());
   const patient = patients.find((p) => p.id === entry.patientId)?.name ?? '';
-  cancelRequests.push({ requestId: ++lastRequestId, folio: a.folio, patient, startAt: a.startAt, reason: body.reason, state: 'pending', requestedAt, decidedAt: null, rejectionReason: null, doctor: a.doctor, decidedBy: null, entry });
+  cancelRequests.push({ requestId: ++lastRequestId, folio: a.folio, patient, startAt: a.startAt, reason: body.reason, state: 'pending', requestedAt, decidedAt: null, rejectionReason: null, doctor: a.doctor, decidedBy: null, decidedByIdentifier: null, entry });
   return { requestId: lastRequestId, folio: a.folio, state: 'pending', requestedAt };
 }
 
@@ -418,7 +421,6 @@ export function listReceptionCancellationRequests(): ReceptionCancellationReques
     .map((r): ReceptionCancellationRequestItem => ({
       ...toReceptionBase(r),
       doctor: r.doctor,
-      decidedBy: r.decidedBy,
       canDecide: isMockOpen(r),
     }))
     .sort((a, b) => Number(b.canDecide) - Number(a.canDecide) || b.requestedAt.localeCompare(a.requestedAt) || b.requestId - a.requestId); // same order as the database view xd
@@ -437,6 +439,7 @@ export function decideCancellationRequest(requestId: number, body: DecideCancell
   const now = toOffsetIso(new Date());
   r.decidedAt = now;
   r.decidedBy = 'Recepción Demo';
+  r.decidedByIdentifier = config.demoActors.receptionist;
   if (body.decision === 'reject') {
     r.state = 'rejected';
     r.rejectionReason = reason;
