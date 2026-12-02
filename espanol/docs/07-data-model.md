@@ -1057,7 +1057,7 @@ La verificación de receta del cajero de una venta (D-38; D-49; RN-60; SPEC-015)
 
 ### stock_movement
 
-Registro inmutable de todo cambio en las existencias de un medicamento, en su unidad vendible: entradas y ajustes del administrador, y descuentos producidos por ventas finalizadas. El saldo en caché de `medication` se concilia contra estas filas (propuesto, PRN-03). Los movimientos nunca se alteran (D-38); si una anulación de venta aprobada restituye existencias sigue abierto (P-07), y cualquier efecto así sería una fila compensatoria nueva.
+Registro inmutable de todo cambio en las existencias de un medicamento, en su unidad vendible (un disparador rechaza toda actualización o borrado para cualquier identidad, SPEC-015): entradas y ajustes del administrador, y descuentos producidos por ventas finalizadas. El saldo en caché de `medication` se concilia contra estas filas (propuesto, PRN-03). Los movimientos nunca se alteran (D-38); si una anulación de venta aprobada restituye existencias sigue abierto (P-07), y cualquier efecto así sería una fila compensatoria nueva.
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
