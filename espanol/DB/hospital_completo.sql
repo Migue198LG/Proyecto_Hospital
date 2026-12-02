@@ -5406,7 +5406,8 @@ BEGIN
     DECLARE @i int = PATINDEX(@patron, @texto);
     IF @i = 0 RETURN N'';
     DECLARE @j int = PATINDEX(@patron, REVERSE(@texto));
-    RETURN SUBSTRING(@texto, @i, LEN(@texto + N'x') - 1 - @j - @i + 2);
+    -- El centinela se concatena sobre nvarchar(max): con 4000 caracteres, nvarchar(4000) + N'x' se truncaria y perderia el centinela xd
+    RETURN SUBSTRING(@texto, @i, LEN(CAST(@texto AS nvarchar(max)) + N'x') - 1 - @j - @i + 2);
 END;
 GO
 
@@ -5567,7 +5568,10 @@ BEGIN
                            WHERE tc.id_especialidad = @id_especialidad AND em.activo = 1)
                     THROW 51044, N'La especialidad tiene técnicos activos y no se puede desactivar.', 1;
                 IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
-                           WHERE ss.estado_cumplimiento = 'to_perform' AND ss.fecha_inicio_programado > @ref
+                           -- Ciclo del servicio (D-83; RN-39): por realizarse protege hasta inicio + 15 minutos inclusive (No acudio solo despues);
+                           -- con la llegada registrada protege hasta el fin de su hora (Realizado al terminarla) xd
+                           WHERE ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
+                                  OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref))
                              AND (ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre_esp
                                   OR EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = ss.id_servicio AND es.id_especialidad = @id_especialidad AND es.fecha_retiro IS NULL)))
                     THROW 51044, N'La especialidad tiene servicios pagados por realizarse en su laboratorio y no se puede desactivar.', 1;
@@ -5724,7 +5728,7 @@ BEGIN
         SET @mueve = CASE WHEN @a_nuevo <> @a_ant OR (@a_nuevo = 'specialty' AND @esp_nueva <> ISNULL(@esp_ant, 0)) THEN 1 ELSE 0 END;
         IF @mueve = 1 AND @act_ant = 0 AND @act_nuevo = 0
             THROW 51045, N'Reactiva el servicio antes de cambiar su ámbito o su especialidad.', 1;
-        IF @mueve = 1 AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss WHERE ss.id_servicio = @id_servicio AND ss.estado_cumplimiento = 'to_perform')
+        IF @mueve = 1 AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss WHERE ss.id_servicio = @id_servicio AND ss.estado_cumplimiento IN ('to_perform', 'arrival_registered'))
             THROW 51045, N'El servicio tiene reservas pagadas por realizarse; no se cambia su ámbito ni su especialidad hasta que se realicen.', 1;
         -- Una especialidad inactiva no recibe servicios: ni por mover la liga ni por reactivar un servicio ligado a ella xd
         IF @a_nuevo = 'specialty' AND (@mueve = 1 OR (@act_ant = 0 AND @act_nuevo = 1))
