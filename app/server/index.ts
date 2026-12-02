@@ -10,7 +10,7 @@ if (config.useMocks) {
   console.log('Mode: mocks');
 } else {
   console.log(`Mode: database (${config.db.server}:${config.db.port}, db ${config.db.database}, user ${config.db.user || '(none)'})`);
-  console.log('Identity: sessions in the database (012_identidad_sesiones.sql); there are no demo actors any more (D-87 ended with the cut-over).');
+  console.log('Identity: sessions in the database (013_identidad_sesiones.sql); there are no demo actors any more (D-87 ended with the cut-over).');
 }
 
 const server = app.listen(config.port, (err?: Error) => {

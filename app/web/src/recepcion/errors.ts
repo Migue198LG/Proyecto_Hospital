@@ -46,6 +46,16 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   ACCOUNT_NOT_FOUND: 'No se pudo cargar el seguimiento.',
   ORIGIN_REJECTED: 'No se pudo cargar el seguimiento.',
   RATE_LIMITED: 'No se pudo cargar el seguimiento.',
+  SALE_TOTAL_CHANGED: 'No se pudo decidir la solicitud.',
+  INSUFFICIENT_STOCK: 'No se pudo decidir la solicitud.',
+  PRESCRIPTION_VERIFICATION_INVALID: 'No se pudo decidir la solicitud.',
+  PRESCRIPTION_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  MEDICATION_UNAVAILABLE: 'No se pudo decidir la solicitud.',
+  COLLECTION_TOKEN_CONFLICT: 'No se pudo decidir la solicitud.',
+  SALE_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  CASHIER_ACTOR_UNAVAILABLE: 'No se pudo decidir la solicitud.',
+  BUYER_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  IMMUTABLE_RECORD: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };
 

@@ -1,9 +1,9 @@
 /*
-  012_identidad_sesiones.sql xd
+  013_identidad_sesiones.sql xd
   Identidad, inicio de sesion y sesiones (SPEC-009, modulo M1): tabla de sesiones, procedimientos de credencial y de sesion, cambios de
   credenciales propios, estado de cuentas del personal y lecturas del paciente revisadas en SQL xd
   Se puede volver a correr: el ajuste de esquema es idempotente y todo lo demas se crea con CREATE OR ALTER xd
-  Numero del archivo: provisional (012); el modulo de caja tambien usa 012 en otra rama y el integrador lo renumera xd
+  Numero del archivo: 013; se construyo como 012 y se renumero al apilarlo sobre el modulo de caja, que tomo 012 xd
   Errores de negocio nuevos (bloque PROVISIONAL 51075 a 51083; el bloque definitivo lo asigna M0 o el integrador, diseno de M1 seccion 4.10):
   51075 la sesion no es valida (no existe, esta revocada o vencio), 51076 la cuenta esta inactiva, 51077 la contrasena cambio mientras se procesaba la
   solicitud, 51078 ya existe una cuenta con ese correo, 51079 la accion sobre la cuenta no esta permitida, 51080 la cuenta ya esta en ese estado,
@@ -90,7 +90,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario
                WHERE correo_acceso IS NOT NULL
                  AND correo_acceso COLLATE Latin1_General_BIN2 <> LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2)
-        THROW 50010, N'Hay correos de acceso con mayusculas o espacios en los extremos; normalicelos antes de aplicar 012_identidad_sesiones.sql.', 1;
+        THROW 50010, N'Hay correos de acceso con mayusculas o espacios en los extremos; normalicelos antes de aplicar 013_identidad_sesiones.sql.', 1;
     ALTER TABLE dbo.cuenta_usuario WITH CHECK
         ADD CONSTRAINT ck_cuenta_usuario_correo_normalizado
         CHECK (correo_acceso IS NULL OR correo_acceso COLLATE Latin1_General_BIN2 = LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2);

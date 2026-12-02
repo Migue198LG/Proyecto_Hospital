@@ -49,7 +49,7 @@ export const VIEW_DOCTOR_CANCELLATION_REQUESTS = 'vw_solicitudes_cancelacion_doc
 export const VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN = 'identificador_doctor'; // filter column of the view above xd
 export const VIEW_RECEPTION_CANCELLATION_REQUESTS = 'vw_solicitudes_cancelacion_recepcion'; // requestId, folio, patient, doctor, startAt, reason, state, requestedAt, decidedAt, decidedBy, rejectionReason, canDecide xd
 
-// Identity and sessions (SPEC-009, M1; 012_identidad_sesiones.sql). The session token never reaches the database: only its SHA-256 (binary(32)) xd
+// Identity and sessions (SPEC-009, M1; 013_identidad_sesiones.sql). The session token never reaches the database: only its SHA-256 (binary(32)) xd
 export const PROC_GET_CREDENTIAL = 'usp_obtener_credencial'; // @acceso nvarchar(254) -> 0 or 1 row: accountId, role, passwordHash, isActive xd
 export const PROC_RECORD_FAILED_LOGIN = 'usp_registrar_intento_fallido'; // @id_cuenta int NULL, @acceso nvarchar(254), @ip_cliente varchar(45) NULL xd
 export const PROC_COUNT_FAILED_LOGINS = 'usp_contar_intentos_fallidos'; // @acceso, @ip_cliente, @ventana_minutos int -> failedCount xd

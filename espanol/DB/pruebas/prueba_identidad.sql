@@ -1,6 +1,6 @@
 /*
   prueba_identidad.sql xd
-  Prueba autocontenida de la identidad y las sesiones (012_identidad_sesiones.sql; SPEC-009 y partes de SPEC-004) con fechas fijas por referencia xd
+  Prueba autocontenida de la identidad y las sesiones (013_identidad_sesiones.sql; SPEC-009 y partes de SPEC-004) con fechas fijas por referencia xd
   Crea sus propias filas con el prefijo 'PruebaId' y un numero de corrida nuevo, asi que se puede correr varias veces xd
   Uso: sqlcmd -b -I -d <base_de_prueba> -i prueba_identidad.sql (termina con error si algun caso falla) xd
   Corre solo en una COPIA de prueba: no lleva USE y rechaza Hospital, Hospital_tarea4, HospRevLleg y las bases del sistema (con -d, que es obligatorio, se

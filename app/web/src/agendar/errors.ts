@@ -46,6 +46,16 @@ const TITLES: Record<ErrorCode, string> = {
   ACCOUNT_NOT_FOUND: 'No se pudo completar la operación.',
   ORIGIN_REJECTED: 'No se pudo completar la operación.',
   RATE_LIMITED: 'No se pudo completar la operación.',
+  SALE_TOTAL_CHANGED: 'No se pudo completar la operación.',
+  INSUFFICIENT_STOCK: 'No se pudo completar la operación.',
+  PRESCRIPTION_VERIFICATION_INVALID: 'No se pudo completar la operación.',
+  PRESCRIPTION_NOT_FOUND: 'No se pudo completar la operación.',
+  MEDICATION_UNAVAILABLE: 'No se pudo completar la operación.',
+  COLLECTION_TOKEN_CONFLICT: 'No se pudo completar la operación.',
+  SALE_NOT_FOUND: 'No se pudo completar la operación.',
+  CASHIER_ACTOR_UNAVAILABLE: 'No se pudo completar la operación.',
+  BUYER_NOT_FOUND: 'No se pudo completar la operación.',
+  IMMUTABLE_RECORD: 'No se pudo completar la operación.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };
 

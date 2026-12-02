@@ -1,6 +1,6 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // Identity service of the server (SPEC-009): one interface, two implementations. The database one calls the stored procedures of
-// 012_identidad_sesiones.sql with the SHA-256 of the session token (never the token); the mock one keeps accounts and sessions in memory
+// 013_identidad_sesiones.sql with the SHA-256 of the session token (never the token); the mock one keeps accounts and sessions in memory
 // so the screens can be tried with USE_MOCKS=true. xd
 import type { AccountStateResponse, ReceptionistAccountItem, Role, SessionPatient } from '../shared/contract.js';
 import { config } from './config.js';

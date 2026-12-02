@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-// Argon2id password hashing (D-88). The hash is computed and verified here; the database only compares the stored hash string (compare-and-set, 012). xd
+// Argon2id password hashing (D-88). The hash is computed and verified here; the database only compares the stored hash string (compare-and-set, 013). xd
 import { hash, verify } from '@node-rs/argon2';
 
 // Algorithm.Argon2id of @node-rs/argon2 is a const enum in its type definitions; the number is used so it also works without type information xd

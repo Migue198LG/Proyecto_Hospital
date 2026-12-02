@@ -46,6 +46,16 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   ACCOUNT_NOT_FOUND: 'No se pudo cargar la agenda.',
   ORIGIN_REJECTED: 'No se pudo cargar la agenda.',
   RATE_LIMITED: 'No se pudo cargar la agenda.',
+  SALE_TOTAL_CHANGED: 'No se pudo enviar la solicitud.',
+  INSUFFICIENT_STOCK: 'No se pudo enviar la solicitud.',
+  PRESCRIPTION_VERIFICATION_INVALID: 'No se pudo enviar la solicitud.',
+  PRESCRIPTION_NOT_FOUND: 'No se pudo enviar la solicitud.',
+  MEDICATION_UNAVAILABLE: 'No se pudo enviar la solicitud.',
+  COLLECTION_TOKEN_CONFLICT: 'No se pudo enviar la solicitud.',
+  SALE_NOT_FOUND: 'No se pudo enviar la solicitud.',
+  CASHIER_ACTOR_UNAVAILABLE: 'No se pudo enviar la solicitud.',
+  BUYER_NOT_FOUND: 'No se pudo enviar la solicitud.',
+  IMMUTABLE_RECORD: 'No se pudo enviar la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar la agenda.',
 };
 
