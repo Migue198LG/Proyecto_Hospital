@@ -80,20 +80,57 @@ BEGIN
 END;
 GO
 
+-- Fotografia de los catalogos: una fila de texto por cada fila protegida, con TODOS sus campos. Las cadenas van en hexadecimal binario (la
+-- comparacion distingue mayusculas, acentos y espacios), los decimales con sus centavos exactos, las fechas completas y el nulo como '~' xd
+CREATE TABLE #snap (nombre varchar(30) NOT NULL, tabla varchar(30) NOT NULL, fila nvarchar(max) NOT NULL);
+GO
+
 -- Toma una fotografia de los catalogos para comprobar que un rechazo no escribio nada xd
 CREATE PROCEDURE #foto @nombre varchar(30)
 AS
 BEGIN
     SET NOCOUNT ON;
-    DECLARE @v nvarchar(200) = CONCAT(
-        (SELECT COUNT(*) FROM dbo.especialidad), N'/', (SELECT COUNT_BIG(*) + ISNULL(SUM(CAST(precio_consulta AS bigint) * 7 + activo), 0) FROM dbo.especialidad), N'/',
-        (SELECT COUNT(*) FROM dbo.servicio), N'/', (SELECT ISNULL(SUM(CAST(precio AS bigint) * 3 + activo + reservable_en_linea), 0) FROM dbo.servicio), N'/',
-        (SELECT COUNT(*) FROM dbo.especialidad_servicio), N'/', (SELECT COUNT(*) FROM dbo.medicamento), N'/', (SELECT ISNULL(SUM(existencia), 0) FROM dbo.medicamento), N'/',
-        (SELECT COUNT(*) FROM dbo.movimiento_inventario), N'/',
-        (SELECT COUNT(*) FROM dbo.consultorio), N'/', (SELECT ISNULL(SUM(CAST(activo AS int) * 3 + LEN(nombre)), 0) FROM dbo.consultorio), N'/',
-        (SELECT ISNULL(SUM(CAST(precio_unitario AS bigint) * 5 + activo + LEN(unidad_venta) + requiere_receta * 11 + es_antibiotico * 13), 0) FROM dbo.medicamento));
-    DELETE FROM #ctx WHERE k = @nombre;
-    INSERT INTO #ctx (k, v) VALUES (@nombre, @v);
+    DELETE FROM #snap WHERE nombre = @nombre;
+    INSERT INTO #snap (nombre, tabla, fila)
+    SELECT @nombre, 'especialidad', CONCAT_WS('|', id_especialidad, CONVERT(varchar(max), CONVERT(varbinary(max), nombre), 2), CONVERT(varchar(max), CONVERT(varbinary(max), codigo_institucional), 2),
+           CONVERT(varchar(40), precio_consulta), CONVERT(varchar(1), activo))
+    FROM dbo.especialidad
+    UNION ALL
+    SELECT @nombre, 'servicio', CONCAT_WS('|', id_servicio, CONVERT(varchar(max), CONVERT(varbinary(max), nombre), 2), CONVERT(varchar(40), precio), CONVERT(varchar(max), CONVERT(varbinary(max), ambito), 2),
+           ISNULL(CONVERT(varchar(max), CONVERT(varbinary(max), descripcion), 2), '~'), CONVERT(varchar(1), reservable_en_linea), CONVERT(varchar(1), requiere_receta),
+           CONVERT(varchar(1), es_personalizado), CONVERT(varchar(1), activo))
+    FROM dbo.servicio
+    UNION ALL
+    SELECT @nombre, 'especialidad_servicio', CONCAT_WS('|', id_especialidad_servicio, id_especialidad, id_servicio, CONVERT(varchar(1), activo),
+           CONVERT(varchar(30), fecha_creacion, 121), ISNULL(CONVERT(varchar(30), fecha_retiro, 121), '~'))
+    FROM dbo.especialidad_servicio
+    UNION ALL
+    SELECT @nombre, 'medicamento', CONCAT_WS('|', id_medicamento, CONVERT(varchar(max), CONVERT(varbinary(max), nombre), 2), CONVERT(varchar(max), CONVERT(varbinary(max), presentacion), 2),
+           CONVERT(varchar(max), CONVERT(varbinary(max), unidad_venta), 2), CONVERT(varchar(40), precio_unitario), existencia, CONVERT(varchar(max), CONVERT(varbinary(max), clase_dispensacion), 2),
+           CONVERT(varchar(1), requiere_receta), CONVERT(varchar(1), es_antibiotico), CONVERT(varchar(1), activo))
+    FROM dbo.medicamento
+    UNION ALL
+    SELECT @nombre, 'movimiento_inventario', CONCAT_WS('|', id_movimiento_inventario, id_medicamento, CONVERT(varchar(max), CONVERT(varbinary(max), tipo_movimiento), 2), cantidad,
+           ISNULL(CONVERT(varchar(20), id_linea_venta), '~'), ISNULL(CONVERT(varchar(max), CONVERT(varbinary(max), motivo), 2), '~'), CONVERT(varchar(max), CONVERT(varbinary(max), tipo_creador), 2),
+           ISNULL(CONVERT(varchar(20), id_cuenta_creacion), '~'), CONVERT(varchar(30), fecha_creacion, 121))
+    FROM dbo.movimiento_inventario
+    UNION ALL
+    SELECT @nombre, 'consultorio', CONCAT_WS('|', id_consultorio, CONVERT(varchar(max), CONVERT(varbinary(max), codigo), 2), CONVERT(varchar(max), CONVERT(varbinary(max), nombre), 2),
+           ISNULL(CONVERT(varchar(10), piso), '~'), CONVERT(varchar(1), activo))
+    FROM dbo.consultorio;
+END;
+GO
+
+-- Cuenta las filas protegidas que difieren entre la fotografia guardada y el estado actual, en los dos sentidos (faltan, sobran o cambiaron).
+-- Su fotografia '#actual' es temporal y por eso la autoprueba puede correrla dentro de una transaccion que luego deshace xd
+CREATE PROCEDURE #comparar @nombre varchar(30), @distintas int OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC #foto '#actual';
+    SELECT @distintas = (SELECT COUNT(*) FROM (SELECT tabla, fila FROM #snap WHERE nombre = @nombre EXCEPT SELECT tabla, fila FROM #snap WHERE nombre = '#actual') AS faltan)
+                      + (SELECT COUNT(*) FROM (SELECT tabla, fila FROM #snap WHERE nombre = '#actual' EXCEPT SELECT tabla, fila FROM #snap WHERE nombre = @nombre) AS sobran);
+    IF NOT EXISTS (SELECT 1 FROM #snap WHERE nombre = @nombre) SET @distintas = -1;
 END;
 GO
 
@@ -102,9 +139,11 @@ CREATE PROCEDURE #igual @caso nvarchar(200), @nombre varchar(30)
 AS
 BEGIN
     SET NOCOUNT ON;
-    EXEC #foto '#actual';
-    DECLARE @ok bit = CASE WHEN (SELECT v FROM #ctx WHERE k = @nombre) = (SELECT v FROM #ctx WHERE k = '#actual') THEN 1 ELSE 0 END;
-    EXEC #verificar @caso, @ok, N'el rechazo escribio algo en los catalogos';
+    DECLARE @n int;
+    EXEC #comparar @nombre, @n OUTPUT;
+    DECLARE @ok bit = CASE WHEN @n = 0 THEN 1 ELSE 0 END;
+    DECLARE @det nvarchar(300) = CONCAT(N'el rechazo escribio algo en los catalogos (filas distintas: ', @n, N')');
+    EXEC #verificar @caso, @ok, @det;
 END;
 GO
 
@@ -157,6 +196,50 @@ BEGIN
 END;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad WHERE activo = 1) = 10 THEN 1 ELSE 0 END;
 EXEC #verificar N'Preparacion: hay diez especialidades activas (la semilla) antes de los casos de RN-18', @ok, N'la base de prueba no parte de diez especialidades activas';
+
+-- Autoprueba de la fotografia: cada mutacion deliberada, dentro de una transaccion que se deshace, debe hacer que la comparacion encuentre
+-- diferencias, y sin mutacion no debe encontrar ninguna. Asi se demuestra que #igual puede fallar xd
+EXEC #foto 'auto';
+DECLARE @d int, @mut nvarchar(max), @caso_m nvarchar(200), @c bit, @nom_m nvarchar(200);
+EXEC #comparar 'auto', @d OUTPUT;
+SET @c = CASE WHEN @d = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba: sin mutacion la comparacion no encuentra diferencias', @c, N'la fotografia no es estable';
+DECLARE @muts TABLE (n int IDENTITY(1,1), caso nvarchar(200), sentencia nvarchar(max));
+INSERT INTO @muts (caso, sentencia) VALUES
+    (N'activo de una liga especialidad_servicio', N'UPDATE TOP (1) dbo.especialidad_servicio SET activo = 1 - activo;'),
+    (N'fecha_retiro de una liga especialidad_servicio', N'UPDATE TOP (1) dbo.especialidad_servicio SET fecha_retiro = SYSUTCDATETIME() WHERE fecha_retiro IS NULL;'),
+    (N'requiere_receta de un servicio', N'UPDATE TOP (1) dbo.servicio SET requiere_receta = 1 - requiere_receta;'),
+    (N'ambito de un servicio', N'UPDATE TOP (1) dbo.servicio SET ambito = CASE ambito WHEN ''general'' THEN ''specialty'' ELSE ''general'' END;'),
+    (N'campos del servicio personalizado', N'UPDATE dbo.servicio SET descripcion = ISNULL(descripcion, N'''') + N''x'' WHERE es_personalizado = 1;'),
+    (N'un centavo del precio de un servicio', N'UPDATE TOP (1) dbo.servicio SET precio = precio + 0.01;'),
+    (N'un centavo del precio de una consulta', N'UPDATE TOP (1) dbo.especialidad SET precio_consulta = precio_consulta + 0.01;'),
+    (N'un centavo del precio de un medicamento', N'UPDATE TOP (1) dbo.medicamento SET precio_unitario = precio_unitario + 0.01;'),
+    (N'las mayusculas del nombre de una especialidad', N'UPDATE TOP (1) dbo.especialidad SET nombre = UPPER(nombre);'),
+    (N'una fila nueva (sobra)', N'INSERT INTO dbo.consultorio (codigo, nombre) VALUES (''ZZ-AUTO'', N''Autoprueba'');'),
+    (N'una fila borrada (falta)', N'DELETE TOP (1) FROM dbo.especialidad_servicio;');
+DECLARE @i int = 1, @max int = (SELECT COUNT(*) FROM @muts);
+WHILE @i <= @max
+BEGIN
+    SELECT @caso_m = caso, @mut = sentencia FROM @muts WHERE n = @i;
+    SET @d = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC sys.sp_executesql @mut;
+        EXEC #comparar 'auto', @d OUTPUT;
+        ROLLBACK TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        SET @d = -2;
+    END CATCH;
+    SET @c = CASE WHEN @d > 0 THEN 1 ELSE 0 END;
+    SET @nom_m = CONCAT(N'Autoprueba: la comparacion detecta un cambio en ', @caso_m);
+    EXEC #verificar @nom_m, @c, N'la mutacion no se detecto o no se pudo aplicar';
+    SET @i += 1;
+END;
+EXEC #comparar 'auto', @d OUTPUT;
+SET @c = CASE WHEN @d = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba: tras deshacer las mutaciones la fotografia vuelve a ser igual', @c, N'una mutacion no se deshizo';
 
 DECLARE @e1 smallint, @e2 smallint, @esp_doc smallint;
 EXEC #foto 'f0';

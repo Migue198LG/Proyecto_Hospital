@@ -46,6 +46,12 @@ trap alsalir EXIT
 RONDAS=3
 FALLAS=0
 
+# Lo que cuenta como exito de una venta (un recibo) y de un ajuste, y lo que cada sesion de un escenario debe hacer: A_OK/B_OK expresion de exito, A_RECH/B_RECH
+# numero de error si se espera rechazo (vacio si se espera exito) xd
+RE_RECIBO='^[0-9]+\|VTA-[0-9]{4}-[0-9]{6}\|'
+RE_AJUSTE='^OKAJUSTE'
+A_OK=''; A_RECH=''; B_OK=''; B_RECH=''
+
 # Consulta de un solo valor xd
 q() { sql -h -1 -W -Q "SET NOCOUNT ON; $1" 2>&1 | head -1 | tr -d '\r'; }
 
@@ -162,6 +168,29 @@ comunes() {
     if ! awk -v h0="$h0" -v h1="$h1" -v a0="$a0" -v b0="$b0" 'BEGIN { exit !(h0 < a0 && h0 < b0 && a0 < h1 && b0 < h1) }'; then
         echo "FALLA ronda $ronda escenario $esc: las sesiones no arrancaron con el candado retenido (H0=$h0 A0=$a0 B0=$b0 H1=$h1), la ronda no probo concurrencia"; return 1
     fi
+    local motivo
+    if ! motivo=$(estado_sesion a "$A_OK" "$A_RECH"); then echo "FALLA ronda $ronda escenario $esc: $motivo"; return 1; fi
+    if ! motivo=$(estado_sesion b "$B_OK" "$B_RECH"); then echo "FALLA ronda $ronda escenario $esc: $motivo"; return 1; fi
+    return 0
+}
+
+# Estado de una sesion bajo prueba: $1 a o b, $2 expresion de lo que cuenta como exito, $3 numero de error esperado si se espera rechazo (vacio si debe tener exito).
+# Exito: estado de salida 0 y ningun error en la salida. Rechazo: estado distinto de cero, el numero exacto y sin exito en la salida. Un archivo de estado
+# ausente o mal formado falla la ronda (revision de Codex de la PR 8). Devuelve 0 si cumple, 1 si no; escribe el motivo xd
+estado_sesion() {
+    local w=$1 ok_re=$2 rech=$3 rc
+    if [ ! -f "$TMP/$w.rc" ]; then echo "la sesion $w no dejo archivo de estado"; return 1; fi
+    rc=$(tr -d '[:space:]' < "$TMP/$w.rc")
+    case "$rc" in ''|*[!0-9]*) echo "el estado de la sesion $w esta mal formado ($rc)"; return 1 ;; esac
+    if grep -qE "$ok_re" "$TMP/$w.out"; then
+        if [ -n "$rech" ]; then echo "la sesion $w tuvo exito y se esperaba el rechazo $rech"; return 1; fi
+        if [ "$rc" -ne 0 ]; then echo "la sesion $w con exito salio con estado $rc"; return 1; fi
+        if grep -qE "^(Msg [0-9]+,|Sqlcmd: Error)" "$TMP/$w.out"; then echo "la sesion $w con exito trae un error inesperado"; return 1; fi
+    else
+        if [ -z "$rech" ]; then echo "la sesion $w no tuvo exito y se esperaba que si"; return 1; fi
+        if [ "$rc" -eq 0 ]; then echo "la sesion $w se rechazo con estado 0 (se esperaba distinto de cero)"; return 1; fi
+        if ! grep -q "Msg $rech," "$TMP/$w.out"; then echo "la sesion $w no trae el error $rech"; return 1; fi
+    fi
     return 0
 }
 
@@ -189,7 +218,10 @@ for ronda in $(seq 1 "$RONDAS"); do
     HOLDER_CMD="retener_filas $X1"
     A_CMD="sesion_venta ${TK}s1a '$(LINEA $X1 1)' 10.00"
     B_CMD="sesion_venta ${TK}s1b '$(LINEA $X1 1)' 10.00"
+    A_OK=$RE_RECIBO; B_OK=$RE_RECIBO; A_RECH=51030; B_RECH=51030
     lanzar
+    # La ganadora se decide por el recibo; la otra debe traer el rechazo 51030 xd
+    if grep -qE "$RE_RECIBO" "$TMP/a.out"; then A_RECH=''; else B_RECH=''; fi
     if ! comunes "$ronda" 1; then RONDA_OK=0
     else
         OKS=$(( $(con_recibo "$TMP/a.out") + $(con_recibo "$TMP/b.out") ))
@@ -205,6 +237,7 @@ for ronda in $(seq 1 "$RONDAS"); do
     HOLDER_CMD="retener_filas $X2"
     A_CMD="sesion_venta ${TK}s2a '$(LINEA $X2 1 $Y2 1)' 20.00"
     B_CMD="sesion_venta ${TK}s2b '$(LINEA $Y2 1 $X2 1)' 20.00"
+    A_OK=$RE_RECIBO; B_OK=$RE_RECIBO; A_RECH=''; B_RECH=''
     lanzar
     if ! comunes "$ronda" 2; then RONDA_OK=0
     else
@@ -222,6 +255,7 @@ for ronda in $(seq 1 "$RONDAS"); do
     HOLDER_CMD="retener_token ${TK}s3"
     A_CMD="sesion_venta ${TK}s3 '$(LINEA $X3 1)' 10.00"
     B_CMD="sesion_venta ${TK}s3 '$(LINEA $X3 1)' 10.00"
+    A_OK=$RE_RECIBO; B_OK=$RE_RECIBO; A_RECH=''; B_RECH=''
     lanzar
     if ! comunes "$ronda" 3; then RONDA_OK=0
     else
@@ -238,7 +272,10 @@ for ronda in $(seq 1 "$RONDAS"); do
     HOLDER_CMD="retener_filas $X4"
     A_CMD="sesion_venta ${TK}s4 '$(LINEA $X4 5)' 50.00"
     B_CMD="sesion_ajuste $X4 5"
+    A_OK=$RE_RECIBO; B_OK=$RE_AJUSTE; A_RECH=51030; B_RECH=51048
     lanzar
+    # Gana la venta o gana el ajuste: el que gano no se rechaza y el otro trae su error xd
+    if grep -qE "$RE_RECIBO" "$TMP/a.out"; then A_RECH=''; else B_RECH=''; fi
     if ! comunes "$ronda" 4; then RONDA_OK=0
     else
         OKA=$(con_recibo "$TMP/a.out"); OKB=0; grep -q "^OKAJUSTE" "$TMP/b.out" && OKB=1
@@ -255,6 +292,7 @@ for ronda in $(seq 1 "$RONDAS"); do
     HOLDER_CMD="retener_filas $X5 $Y5"
     A_CMD="sesion_venta ${TK}s5a '$(LINEA $X5 1)' 10.00"
     B_CMD="sesion_venta ${TK}s5b '$(LINEA $Y5 1)' 10.00"
+    A_OK=$RE_RECIBO; B_OK=$RE_RECIBO; A_RECH=''; B_RECH=''
     lanzar
     if ! comunes "$ronda" 5; then RONDA_OK=0
     else
