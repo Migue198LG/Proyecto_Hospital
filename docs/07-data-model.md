@@ -759,7 +759,7 @@ Every notification received from the online payment simulator of the academic ve
 | currency | char(3) | yes | | | | Currency reported by the provider |
 | provider_paid_at | datetime2(3) | yes | | | | Payment time asserted by the provider or the simulator; null when missing or untrusted, never invented (D-24) |
 | received_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instant the system received the notification, in UTC |
-| verified_at | datetime2(3) | yes | | | CK verified_at is null or verified_at >= received_at | Instant the evidence was verified server-side; compared with the deadline (D-24) |
+| verified_at | datetime2(3) | yes | | | CK verified_at is null or verified_at >= received_at; CK a declined event has no verified_at; CK matched and late events have one (SPEC-012, M3) | Instant the evidence was verified server-side; compared with the deadline (D-24) |
 | raw_payload | nvarchar(max) | no | | | | Notification as received from the provider or the simulator, for audit and reconciliation |
 | match_result | varchar(12) | no | pending | | CK match_result in (pending, matched, duplicate, late, unmatched, untrusted) | Outcome of matching the event against references and deadlines |
 | resolved_by_kind | varchar(10) | yes | | | CK resolved_by_kind in (system, account) | Whether the system or a person resolved the event |

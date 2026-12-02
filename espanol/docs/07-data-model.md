@@ -759,7 +759,7 @@ Toda notificación recibida del simulador de pago en línea de la versión acad�
 | currency | char(3) | sí |  |  |  | Moneda reportada por el proveedor |
 | provider_paid_at | datetime2(3) | sí |  |  |  | Hora de pago afirmada por el proveedor o el simulador; nulo cuando falta o no es confiable, nunca se inventa (D-24) |
 | received_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante en que el sistema recibió la notificación, en UTC |
-| verified_at | datetime2(3) | sí |  |  | CK verified_at is null or verified_at >= received_at | Instante en que la evidencia se verificó en el servidor; se compara con el plazo (D-24) |
+| verified_at | datetime2(3) | sí |  |  | CK verified_at is null or verified_at >= received_at; CK un evento declined no tiene verified_at; CK los eventos matched y late sí lo tienen (SPEC-012, M3) | Instante en que la evidencia se verificó en el servidor; se compara con el plazo (D-24) |
 | raw_payload | nvarchar(max) | no |  |  |  | Notificación tal como se recibió del proveedor o del simulador, para auditoría y conciliación |
 | match_result | varchar(12) | no | pending |  | CK match_result in (pending, matched, duplicate, late, unmatched, untrusted) | Resultado de conciliar el evento contra referencias y plazos |
 | resolved_by_kind | varchar(10) | sí |  |  | CK resolved_by_kind in (system, account) | Si el sistema o una persona resolvió el evento |
