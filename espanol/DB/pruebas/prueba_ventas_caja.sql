@@ -524,6 +524,20 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.vw_conciliacion_inventario) = (SEL
                 AND NOT EXISTS (SELECT 1 FROM dbo.vw_conciliacion_inventario WHERE difference <> 0) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-14: despues de la semilla y de las ventas de la prueba, la existencia es la suma de los movimientos en cada medicamento', @ok, N'hay diferencias';
 
+-- ===== Revision de Codex de la PR 8: tokens que solo difieren en mayusculas son dos cobros; el destino y el origen no se truncan ni cambian de mayusculas xd
+EXEC #venta N'Token en minusculas (se cobra)', 0, N'{tk}-case', @l_m5, N'10.00';
+EXEC #venta N'El mismo token en mayusculas es otro cobro (se cobra)', 0, N'{tk}-CASE', @l_m5, N'10.00';
+SET @ok = CASE WHEN (SELECT COUNT(DISTINCT v.id_venta) FROM dbo.venta AS v
+                     WHERE v.token_cobro IN ('pc' + CAST(@run AS varchar(4)) + '-case', 'pc' + CAST(@run AS varchar(4)) + '-CASE')) = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'Dos tokens que solo difieren en mayusculas guardan dos ventas distintas', @ok, N'se trataron como el mismo cobro';
+EXEC #foto 'fcx';
+EXEC #venta N'Un destino del documento mas largo que un valor valido se rechaza (51031)', 51031, N'{tk}-a11', @l_a4, N'40.25',
+    @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''stamped_returnedX''';
+EXEC #venta N'Un destino del documento con otras mayusculas se rechaza (51031)', 51031, N'{tk}-a12', @l_a4, N'40.25',
+    @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''RETAINED''';
+EXEC #venta N'Un origen de receta con otras mayusculas se rechaza (51031)', 51031, N'{tk}-a13', @l_m5, N'10.00', @verif = N'@origen_receta = ''EXTERNAL'', @receta_confirmada = 1';
+EXEC #igual N'Esos rechazos no escribieron nada', 'fcx';
+
 -- ===== CA-16: ninguna linea de servicio ni de consulta xd
 EXEC #foto 'f6b';
 EXEC #venta N'CA-16: una linea con idServicio y sin medicamento (51009)', 51009, N'{tk}-r1', N'[{"idServicio":1,"cantidad":1}]', N'100.00';

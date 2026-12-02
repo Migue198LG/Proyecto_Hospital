@@ -1042,7 +1042,7 @@ Cashier sale of medications and of service purchases to a registered patient, to
 | total_amount | decimal(12,2) | yes | | | CK present when state = finalized; CK total_amount >= 0 | Total frozen at finalization; equals the sum of the lines |
 | finalized_at | datetime2(3) | yes | | | CK present when state = finalized | Collection instant in UTC |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Draft creation instant in UTC |
-| collection_token | varchar(40) | yes | | | UQ uq_sale_collection_token filtered where not null | Token the browser sends once per collection attempt: it makes the collection idempotent, so a repeated request with the same sale returns the original receipt and the same token with another sale is rejected (SPEC-015); null for the fixture sales and drafts |
+| collection_token | varchar(40) | yes | | | UQ uq_sale_collection_token filtered where not null; binary collation, so tokens that differ only in letter case are different | Token the browser sends once per collection attempt: it makes the collection idempotent, so a repeated request with the same sale returns the original receipt and the same token with another sale is rejected (SPEC-015); null for the fixture sales and drafts |
 
 ### sale_line
 

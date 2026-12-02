@@ -1042,7 +1042,7 @@ Venta de caja de medicamentos y de compras de servicios a un paciente registrado
 | total_amount | decimal(12,2) | sí |  |  | CK present when state = finalized; CK total_amount >= 0 | Total congelado al finalizar; es igual a la suma de las líneas |
 | finalized_at | datetime2(3) | sí |  |  | CK present when state = finalized | Instante de cobro en UTC |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de creación del borrador en UTC |
-| collection_token | varchar(40) | sí |  |  | UQ uq_sale_collection_token filtered where not null | Token que el navegador manda una vez por intento de cobro: hace idempotente el cobro, de modo que una solicitud repetida de la misma venta devuelve el ticket original y el mismo token con otra venta se rechaza (SPEC-015); nulo en las ventas de la semilla y en los borradores |
+| collection_token | varchar(40) | sí |  |  | UQ uq_sale_collection_token filtered where not null; intercalación binaria, así que dos tokens que solo difieren en mayúsculas son distintos | Token que el navegador manda una vez por intento de cobro: hace idempotente el cobro, de modo que una solicitud repetida de la misma venta devuelve el ticket original y el mismo token con otra venta se rechaza (SPEC-015); nulo en las ventas de la semilla y en los borradores |
 
 ### sale_line
 
