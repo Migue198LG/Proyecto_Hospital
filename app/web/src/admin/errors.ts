@@ -32,6 +32,16 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   CANCEL_REQUEST_NOT_PENDING: 'No se pudo cargar la revisión.',
   CANCEL_REQUEST_APPOINTMENT_CHANGED: 'No se pudo cargar la revisión.',
   CANCEL_REQUEST_TOO_LATE: 'No se pudo cargar la revisión.',
+  SALE_TOTAL_CHANGED: 'No se pudo cargar la revisión.',
+  INSUFFICIENT_STOCK: 'No se pudo cargar la revisión.',
+  PRESCRIPTION_VERIFICATION_INVALID: 'No se pudo cargar la revisión.',
+  PRESCRIPTION_NOT_FOUND: 'No se pudo cargar la revisión.',
+  MEDICATION_UNAVAILABLE: 'No se pudo cargar la revisión.',
+  COLLECTION_TOKEN_CONFLICT: 'No se pudo cargar la revisión.',
+  SALE_NOT_FOUND: 'No se pudo cargar la revisión.',
+  CASHIER_ACTOR_UNAVAILABLE: 'No se pudo cargar la revisión.',
+  BUYER_NOT_FOUND: 'No se pudo cargar la revisión.',
+  IMMUTABLE_RECORD: 'No se pudo cargar la revisión.',
   INTERNAL_ERROR: 'No se pudo cargar la revisión.',
 };
 
