@@ -28,7 +28,7 @@ GO
 
 -- Tablas temporales de la corrida: resultados, valores compartidos y receptores de los conjuntos de resultados xd
 CREATE TABLE #res (caso nvarchar(200) NOT NULL, ok bit NOT NULL);
-CREATE TABLE #ctx (k varchar(30) NOT NULL PRIMARY KEY, v nvarchar(200) NULL);
+CREATE TABLE #ctx (k varchar(30) NOT NULL PRIMARY KEY, v nvarchar(600) NULL);
 CREATE TABLE #s_med (id int, nombre nvarchar(120), fraccion varchar(3), receta bit, antibiotico bit, existencia int);
 CREATE TABLE #s_med3 (id int, nombre nvarchar(120), activo bit);
 CREATE TABLE #s_med9 (id int, nombre nvarchar(120), precio decimal(12,2), unidad nvarchar(30), fraccion varchar(3), receta bit, antibiotico bit, existencia int, activo bit);
@@ -91,26 +91,39 @@ BEGIN
 END;
 GO
 
--- Fotografia de lo que un rechazo no debe tocar: ventas, lineas, verificaciones, movimientos y la suma de existencias xd
+-- Fotografia de lo que un rechazo no debe tocar: numero de filas y una huella SHA-256 del contenido exacto de venta, linea_venta, verificacion_receta_venta
+-- y movimiento_inventario (cada fila completa, en orden de su primera columna, la llave), y la existencia de cada medicamento por id. Un cambio dentro de
+-- una fila, una fila cambiada por otra o una existencia que se compensa con otra cambian la huella (revision de Codex de la PR 8) xd
 CREATE PROCEDURE #foto @nombre varchar(30)
 AS
 BEGIN
     SET NOCOUNT ON;
-    DECLARE @v nvarchar(200) = CONCAT((SELECT COUNT(*) FROM dbo.venta), N'/', (SELECT COUNT(*) FROM dbo.linea_venta), N'/',
+    DECLARE @v nvarchar(600) = CONCAT(
+        (SELECT COUNT(*) FROM dbo.venta), N'/', (SELECT COUNT(*) FROM dbo.linea_venta), N'/',
         (SELECT COUNT(*) FROM dbo.verificacion_receta_venta), N'/', (SELECT COUNT(*) FROM dbo.movimiento_inventario), N'/',
-        (SELECT ISNULL(SUM(CAST(existencia AS bigint)), 0) FROM dbo.medicamento));
+        CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.venta ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
+        CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.linea_venta ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
+        CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.verificacion_receta_venta ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
+        CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.movimiento_inventario ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
+        CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT id_medicamento, existencia FROM dbo.medicamento ORDER BY id_medicamento FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2));
     DELETE FROM #ctx WHERE k = @nombre;
     INSERT INTO #ctx (k, v) VALUES (@nombre, @v);
 END;
 GO
 
--- Compara la fotografia guardada con el estado actual xd
-CREATE PROCEDURE #igual @caso nvarchar(200), @nombre varchar(30)
+-- Compara la fotografia guardada con el estado actual; con @solo_resultado = 1 no registra el caso y deja el resultado (1 igual, 0 distinto) en #ctx '#igual' xd
+CREATE PROCEDURE #igual @caso nvarchar(200), @nombre varchar(30), @solo_resultado bit = 0
 AS
 BEGIN
     SET NOCOUNT ON;
     EXEC #foto '#actual';
     DECLARE @ok bit = CASE WHEN (SELECT v FROM #ctx WHERE k = @nombre) = (SELECT v FROM #ctx WHERE k = '#actual') THEN 1 ELSE 0 END;
+    IF @solo_resultado = 1
+    BEGIN
+        DELETE FROM #ctx WHERE k = '#igual';
+        INSERT INTO #ctx (k, v) VALUES ('#igual', CAST(@ok AS nvarchar(1)));
+        RETURN;
+    END;
     EXEC #verificar @caso, @ok, N'el rechazo escribio ventas, lineas, verificaciones, movimientos o cambio una existencia';
 END;
 GO
@@ -209,6 +222,16 @@ INSERT INTO #ctx (k, v) VALUES ('folio_h', @folio_h);
 SET @ok = CASE WHEN @folio_h IS NOT NULL AND @n_part > 0 THEN 1 ELSE 0 END;
 EXEC #verificar N'Preparacion: existe una receta emitida con partidas', @ok, N'no hay receta emitida';
 EXEC #foto 'f0';
+-- Autoprueba de la fotografia: un cambio dentro de una transaccion que se deshace debe hacer fallar la comparacion, y deshacerlo debe devolverla a igual xd
+BEGIN TRANSACTION;
+UPDATE dbo.medicamento SET existencia = existencia + 1 WHERE id_medicamento = @m3;
+EXEC #igual N'', 'f0', 1;
+SET @ok = CASE WHEN (SELECT v FROM #ctx WHERE k = '#igual') = N'0' THEN 1 ELSE 0 END;
+ROLLBACK TRANSACTION;
+EXEC #verificar N'Autoprueba: un cambio de existencia por id hace fallar la comparacion de la fotografia', @ok, N'la fotografia no detecto el cambio';
+EXEC #igual N'', 'f0', 1;
+SET @ok = CASE WHEN (SELECT v FROM #ctx WHERE k = '#igual') = N'1' THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba: tras deshacer el cambio la fotografia vuelve a ser igual', @ok, N'la fotografia no volvio a ser igual';
 
 -- ===== CA-01 y CA-02: busqueda de receta por folio (solo folio, linea y nombre del medicamento) xd
 SET @sql = N'INSERT INTO #s_rec EXEC dbo.usp_buscar_receta_caja @identificador_cajero = ''{caj}'', @folio = ''{folio_h}'';';
