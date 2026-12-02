@@ -115,7 +115,7 @@ DECLARE @doc varchar(20) = (SELECT TOP (1) identificador_institucional FROM dbo.
 DECLARE @run int = ABS(CHECKSUM(NEWID())) % 9000 + 1000;
 WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE nombre LIKE N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'%')
     SET @run = ABS(CHECKSUM(NEWID())) % 9000 + 1000;
-DECLARE @c1 char(3) = 'YAA', @c2 char(3) = 'XAA', @c3 char(3) = 'WAA', @c4 char(3) = 'VAA';
+DECLARE @c1 char(3) = 'YAA', @c2 char(3) = 'XAA', @c3 char(3) = 'WAA', @c4 char(3) = 'VAA', @c5 char(3) = 'UAA';
 WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @c1)
     SET @c1 = 'Y' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26);
 WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @c2)
@@ -124,11 +124,13 @@ WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @c3)
     SET @c3 = 'W' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26);
 WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @c4)
     SET @c4 = 'V' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26);
+WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @c5)
+    SET @c5 = 'U' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26);
 DECLARE @usuario sysname = (SELECT TOP (1) dp.name FROM sys.database_role_members AS rm
                             JOIN sys.database_principals AS r ON r.principal_id = rm.role_principal_id AND r.name = N'rol_portal_paciente'
                             JOIN sys.database_principals AS dp ON dp.principal_id = rm.member_principal_id ORDER BY dp.name);
 INSERT INTO #ctx (k, v) VALUES ('adm', @adm), ('rec', @rec), ('doc', @doc), ('run', CAST(@run AS nvarchar(10))), ('pref', N'PruebaCat' + CAST(@run AS nvarchar(4))),
-    ('c1', @c1), ('c2', @c2), ('c3', @c3), ('c4', @c4), ('usuario_app', @usuario),
+    ('c1', @c1), ('c2', @c2), ('c3', @c3), ('c4', @c4), ('c5', @c5), ('usuario_app', @usuario),
     ('adm_id', CAST((SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = @adm) AS nvarchar(20)));
 SET @ok = CASE WHEN (SELECT v FROM #ctx WHERE k = 'adm_id') IS NOT NULL AND @doc IS NOT NULL AND @usuario IS NOT NULL
               AND EXISTS (SELECT 1 FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol WHERE cu.identificador_institucional = @rec AND r.codigo = 'receptionist') THEN 1 ELSE 0 END;
@@ -593,16 +595,16 @@ EXEC #verificar N'Una liga retirada que vuelve a ser la vigente recupera su esta
 
 -- Revision de PR #7: la desactivacion de una especialidad no cuenta ligas retiradas. Servicio de e3 movido a e2 con una reserva pagada por
 -- realizarse en el laboratorio de e2; con la version anterior la liga retirada de e3 bloqueaba la baja (51044 falso) xd
-SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm}'', @nombre = N''{pref}Esp3'', @codigo = ''{c4}'', @precio = 500.00;';
-EXEC #esperar N'Se crea una tercera especialidad de prueba', @sql, 0;
-DECLARE @e3 smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Esp3');
-INSERT INTO #ctx (k, v) VALUES ('e3', CAST(@e3 AS nvarchar(10)));
-SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Mov'', @precio = 180.00, @ambito = ''specialty'', @id_especialidad = {e3};';
-EXEC #esperar N'Se crea un servicio de la tercera especialidad', @sql, 0;
+SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm}'', @nombre = N''{pref}Esp5'', @codigo = ''{c5}'', @precio = 500.00;';
+EXEC #esperar N'Se crea una quinta especialidad de prueba', @sql, 0;
+DECLARE @e5 smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Esp5');
+INSERT INTO #ctx (k, v) VALUES ('e5', CAST(@e5 AS nvarchar(10)));
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Mov'', @precio = 180.00, @ambito = ''specialty'', @id_especialidad = {e5};';
+EXEC #esperar N'Se crea un servicio de la quinta especialidad', @sql, 0;
 DECLARE @sm smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Mov');
 INSERT INTO #ctx (k, v) VALUES ('sm', CAST(@sm AS nvarchar(10)));
 SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sm}, @id_especialidad = {e2};';
-EXEC #esperar N'El servicio pasa de la tercera especialidad a e2 (la liga de e3 queda retirada)', @sql, 0;
+EXEC #esperar N'El servicio pasa de la quinta especialidad a e2 (la liga de e5 queda retirada)', @sql, 0;
 DECLARE @res3 int, @st3 datetime2(3) = DATEADD(hour, 16, CAST(CAST(DATEADD(day, 11, SYSUTCDATETIME()) AS date) AS datetime2(3)));
 INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva) VALUES ('RSV-' + CAST(@run AS varchar(4)) + '-3', 'online', @pac, @cta);
 SET @res3 = SCOPE_IDENTITY();
@@ -610,9 +612,9 @@ INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_r
                                     id_turno_programado, nombre_laboratorio_congelado)
 VALUES (@sm, N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Mov', @res3, 180.00, @st3, DATEADD(minute, 60, @st3),
         (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'), N'Laboratorio de PruebaCat' + CAST(@run AS nvarchar(4)) + N'Esp2');
-SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e3}, @activo = 0;';
+SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e5}, @activo = 0;';
 EXEC #esperar N'Una reserva pagada en otro laboratorio no bloquea la baja de la especialidad de la que el servicio salio', @sql, 0;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.especialidad WHERE id_especialidad = @e3 AND activo = 0) THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.especialidad WHERE id_especialidad = @e5 AND activo = 0) THEN 1 ELSE 0 END;
 EXEC #verificar N'La tercera especialidad queda inactiva', @ok, N'sigue activa';
 
 -- Revision de PR #7: una edicion de descripcion solo de mayusculas o acentos tambien es un cambio (comparacion binaria) xd
