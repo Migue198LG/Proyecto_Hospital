@@ -4717,7 +4717,7 @@ BEGIN
         FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
 
         -- Una cita en estado 1 con el plazo vencido: se vence en el acto, se confirma y luego se rechaza, para que estado y error coincidan xd
-        -- Dentro de una transaccion ajena no se confirma: se lanza el error y la decide quien llama xd
+        -- Dentro de una transaccion ajena no se confirma: el error la deja sin poder confirmarse y quien llama la deshace xd
         IF @estado_previo = 1 AND @estado = 3
         BEGIN
             IF @propia = 1 COMMIT TRANSACTION;

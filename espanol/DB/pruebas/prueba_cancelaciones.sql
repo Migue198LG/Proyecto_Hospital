@@ -518,7 +518,7 @@ EXEC #cancelar N'Cancelar un pago de 99.99 treinta horas antes', @fz, @pz, NULL,
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_reembolsos_paciente WHERE id_paciente = @pz AND paidAmount = 99.99 AND amount = 50.00 AND [percent] = 50.00) THEN 1 ELSE 0 END;
 EXEC #verificar N'vw_reembolsos_paciente: 99.99 al 50 % da 50.00 y muestra 50.00 %, no 50.01 %', @ok, N'el porcentaje no es el aplicado';
 
--- ===== Dentro de una transaccion ajena el procedimiento no confirma ni deshace por su cuenta (la decide quien llama) xd
+-- ===== Dentro de una transaccion ajena el procedimiento no confirma: el error deja la transaccion sin poder confirmarse y quien llama la deshace xd
 DECLARE @en int, @pk int, @ck int, @fk varchar(20), @ik datetime2(3), @ak int, @tcn int, @xst int;
 EXEC #nuevo @run, 52, 1, @doc, @e_mge, @room, @s0, NULL, NULL, 0, 100, 1, @pk OUTPUT, @ck OUTPUT, @fk OUTPUT, @ik OUTPUT, @ak OUTPUT;
 SET @r = DATEADD(hour, -72, @ik);
@@ -534,7 +534,7 @@ BEGIN CATCH
     SET @xst = XACT_STATE();
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
 END CATCH;
-SET @ok = CASE WHEN @en = 51017 AND @tcn = 1 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @ck AND id_estado_cita = 1) THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN @en = 51017 AND @tcn = 1 AND @xst = -1 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @ck AND id_estado_cita = 1) THEN 1 ELSE 0 END;
 SET @det = CONCAT(N'error ', @en, N' transacciones al capturar ', @tcn);
 EXEC #verificar N'Retencion vencida dentro de una transaccion ajena: 51017, la transaccion de quien llama sigue abierta y el procedimiento no confirma el vencimiento', @ok, @det;
 
@@ -690,7 +690,7 @@ BEGIN CATCH
 END CATCH;
 SET @det = CONCAT(N'esperado 2601 obtenido ', @e);
 SET @ok = CASE WHEN @e = 2601 THEN 1 ELSE 0 END;
-EXEC #verificar N'D-82: el indice unico uq_solicitud_reembolso_pago impide un segundo reembolso del pago', @ok, @det;
+EXEC #verificar N'Lectura provisional (pregunta abierta (4) de SPEC-013): el indice unico uq_solicitud_reembolso_pago impide un segundo reembolso del pago', @ok, @det;
 
 -- ===== Esquema: el valor inicial de un reembolso es processing (PAC-15) xd
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM sys.default_constraints AS dc JOIN sys.columns AS co ON co.object_id = dc.parent_object_id AND co.column_id = dc.parent_column_id
