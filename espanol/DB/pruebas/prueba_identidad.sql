@@ -419,6 +419,11 @@ EXEC #c N'CA-15: correo libre', 0, N'EXEC dbo.usp_cambiar_correo_acceso_propio_c
 EXEC #q N'CA-15: guardado en minusculas con login_email_changed sin valores', N'(SELECT correo_acceso FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaA) = ''nuevo'' + CAST(@run AS nvarchar(12)) + ''@prueba.local'' AND EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''login_email_changed'' AND valor_anterior IS NULL AND valor_nuevo IS NULL AND id_bitacora_evento_cuenta > @ev0)';
 EXEC #c N'CA-15: el mismo correo es exito sin cambio ni evento nuevo', 0, N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @emN, @tm22;', 'E1';
 EXEC #q N'CA-15: un solo evento login_email_changed', N'(SELECT COUNT(*) FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''login_email_changed'' AND id_bitacora_evento_cuenta > @ev0) = 1';
+-- Revision de la PR 9: parametro ancho, sin truncar; blancos y caracteres de control se rechazan xd
+EXEC #cn N'PR 9: correo de acceso de 270 caracteres (su recorte a 254 seria valido) se rechaza sin truncarse', 'VALIDATION_ERROR', N'DECLARE @largo nvarchar(4000) = REPLICATE(N''a'', 240) + N''@prueba.mx'' + REPLICATE(N''x'', 20); EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @largo, @tm23;', 'E1';
+EXEC #cn N'PR 9: correo de acceso con tabulador se rechaza', 'VALIDATION_ERROR', N'DECLARE @x nvarchar(100) = N''ta'' + NCHAR(9) + N''b@prueba.mx''; EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @x, @tm23;', 'E1';
+EXEC #cn N'PR 9: correo de acceso con espacio no separable se rechaza', 'VALIDATION_ERROR', N'DECLARE @x nvarchar(100) = N''ta'' + NCHAR(160) + N''b@prueba.mx''; EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @x, @tm23;', 'E1';
+EXEC #q N'PR 9: esos rechazos no cambiaron el correo ni agregaron eventos', N'(SELECT correo_acceso FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaA) = ''nuevo'' + CAST(@run AS nvarchar(12)) + ''@prueba.local'' AND (SELECT COUNT(*) FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''login_email_changed'' AND id_bitacora_evento_cuenta > @ev0) = 1';
 -- El correo nuevo se encuentra como credencial xd
 DECLARE @nuevo nvarchar(254) = (SELECT N'NUEVO' + CAST(run AS nvarchar(12)) + N'@prueba.local' FROM #cfg);
 DELETE FROM #cred;
@@ -447,6 +452,11 @@ EXEC #cn N'CA-16: telefono con letras', 'VALIDATION_ERROR', N'EXEC dbo.usp_actua
 EXEC #cn N'CA-16: correo de contacto invalido', 'VALIDATION_ERROR', N'EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, N''sin arroba'', NULL, @tm31;', 'K1';
 EXEC #c N'CA-16: NULL borra los datos de contacto', 0, N'EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, NULL, NULL, @tm32;', 'K1';
 EXEC #q N'CA-16: contacto borrado', N'(SELECT correo_contacto FROM dbo.empleado WHERE id_empleado = @empR1) IS NULL AND (SELECT telefono FROM dbo.empleado WHERE id_empleado = @empR1) IS NULL';
+-- Revision de la PR 9: nada se trunca antes de validarse xd
+EXEC #cn N'PR 9: telefono de 21 caracteres se rechaza sin truncarse', 'VALIDATION_ERROR', N'EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, NULL, ''123456789012345678901'', @tm33;', 'K1';
+EXEC #cn N'PR 9: correo de contacto de 270 caracteres (su recorte a 254 seria valido) se rechaza', 'VALIDATION_ERROR', N'DECLARE @largo nvarchar(4000) = REPLICATE(N''c'', 240) + N''@prueba.mx'' + REPLICATE(N''x'', 20); EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, @largo, NULL, @tm33;', 'K1';
+EXEC #cn N'PR 9: correo de contacto con tabulador se rechaza', 'VALIDATION_ERROR', N'DECLARE @x nvarchar(100) = N''co'' + NCHAR(9) + N''n@prueba.mx''; EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, @x, NULL, @tm33;', 'K1';
+EXEC #q N'PR 9: el contacto sigue borrado tras esos rechazos', N'(SELECT correo_contacto FROM dbo.empleado WHERE id_empleado = @empR1) IS NULL AND (SELECT telefono FROM dbo.empleado WHERE id_empleado = @empR1) IS NULL';
 GO
 
 -- ============================================================ xd
@@ -559,6 +569,21 @@ EXEC #como_app N'CA-19: la aplicacion lista las citas del paciente por procedimi
 EXEC #c N'CA-19: como dbo, UPDATE de la bitacora da 51100', 51100, N'UPDATE dbo.bitacora_evento_cuenta SET motivo = N''x'' WHERE id_bitacora_evento_cuenta = (SELECT MIN(id_bitacora_evento_cuenta) FROM dbo.bitacora_evento_cuenta);';
 -- Ninguna vista expone el hash de contrasena ni el correo de acceso xd
 EXEC #q N'AT-10: ninguna vista vw_ expone hash_contrasena ni correo_acceso', N'NOT EXISTS (SELECT 1 FROM sys.columns AS c JOIN sys.views AS v ON v.object_id = c.object_id WHERE v.name LIKE ''vw[_]%'' AND (c.name LIKE ''%hash%'' OR c.name IN (''correo_acceso'', ''passwordHash'', ''loginEmail'')))';
+GO
+
+-- ============================================================ xd
+-- Revision de la PR 9: credencial, inicio y ayudante de CHECK xd
+-- ============================================================ xd
+DELETE FROM #cred;
+DECLARE @acc_largo nvarchar(4000) = REPLICATE(N'a', 250) + N'@prueba.local';
+INSERT INTO #cred EXEC dbo.usp_obtener_credencial @acceso = @acc_largo;
+DECLARE @okc bit = CASE WHEN NOT EXISTS (SELECT 1 FROM #cred) THEN 1 ELSE 0 END;
+EXEC #verificar N'PR 9: un acceso de mas de 254 caracteres no devuelve filas (cuenta desconocida)', @okc, N'devolvio filas';
+GO
+EXEC #cn N'PR 9: inicio con un hash verificado que no es Argon2id se rechaza', 'VALIDATION_ERROR', N'EXEC dbo.usp_iniciar_sesion_con_referencia @ctaA, ''demo-hash-no-valido'', @h, NULL, NULL, NULL, @t0;', 'A9';
+EXEC #cn N'PR 9: un rehash de mas de 255 caracteres se rechaza sin truncarse', 'VALIDATION_ERROR', N'DECLARE @hl varchar(8000) = ''$argon2id$'' + REPLICATE(''x'', 300); EXEC dbo.usp_iniciar_sesion_con_referencia @ctaA, @hp, @h, NULL, NULL, @hl, @t0;', 'A9';
+EXEC #c N'PR 9: el ayudante no amplia un CHECK que no es lista de valores (50011)', 50011, N'BEGIN TRANSACTION; EXEC dbo.usp_ampliar_check_evento_cuenta @nombre_check = N''ck_bitacora_evento_cuenta_motivo_presente'', @valor = ''x''; ROLLBACK TRANSACTION;';
+EXEC #q N'PR 9: la regla del motivo sigue intacta', N'(SELECT definition FROM sys.check_constraints WHERE name = N''ck_bitacora_evento_cuenta_motivo_presente'') LIKE N''%NOT%motivo%IS NOT NULL%''';
 GO
 
 -- ============================================================ xd

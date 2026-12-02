@@ -6952,6 +6952,19 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Lote previo (como 012): si hay correos de acceso sin normalizar, la migracion se detiene antes de cualquier cambio de esquema; sin -b los lotes
+-- siguientes llegarian igual, por eso SET NOEXEC ON (revision de la PR 9) xd
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_cuenta_usuario_correo_normalizado' AND parent_object_id = OBJECT_ID(N'dbo.cuenta_usuario'))
+   AND EXISTS (SELECT 1 FROM dbo.cuenta_usuario
+               WHERE correo_acceso IS NOT NULL
+                 AND correo_acceso COLLATE Latin1_General_BIN2 <> LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2)
+BEGIN
+    RAISERROR(N'Hay correos de acceso con mayusculas o espacios en los extremos; normalicelos antes de aplicar 013_identidad_sesiones.sql (50010).', 16, 1);
+    PRINT N'013 se detiene antes de cualquier cambio de esquema. xd';
+    SET NOEXEC ON;
+END;
+GO
+
 -- ============================================================ xd
 -- Ajuste de esquema (idempotente) xd
 -- ============================================================ xd
@@ -6999,6 +7012,7 @@ BEGIN
                   OR i.hash_token <> d.hash_token
                   OR i.fecha_creacion <> d.fecha_creacion
                   OR ISNULL(i.ip_cliente, '') <> ISNULL(d.ip_cliente, '')
+                  OR ISNULL(i.fecha_vencimiento, '19000101') <> ISNULL(d.fecha_vencimiento, '19000101')
                   OR (d.fecha_revocacion IS NOT NULL AND (i.fecha_revocacion IS NULL OR i.fecha_revocacion <> d.fecha_revocacion OR i.motivo_revocacion <> d.motivo_revocacion)))
         THROW 51083, N'La sesión no puede cambiar su dueño, su token ni su revocación.', 1;
 END;
@@ -7042,6 +7056,18 @@ BEGIN
         SET @j = CHARINDEX(N']', @def, @i + 1);
         IF @i = 0 OR @j = 0 THROW 50011, N'No se pudo leer la columna de la restriccion.', 1;
         SET @columna = SUBSTRING(@def, @i + 1, @j - @i - 1);
+        -- Solo una lista de valores: quitando los literales, las comparaciones con la columna, OR, parentesis y espacios no debe quedar nada.
+        -- Otra forma (por ejemplo NOT (...) OR motivo IS NOT NULL) se rechaza en lugar de reescribirla y perder su regla (revision de la PR 9) xd
+        DECLARE @esqueleto nvarchar(max) = @def, @a int, @b int;
+        WHILE CHARINDEX(N'''', @esqueleto) > 0
+        BEGIN
+            SET @a = CHARINDEX(N'''', @esqueleto);
+            SET @b = CHARINDEX(N'''', @esqueleto, @a + 1);
+            IF @b = 0 THROW 50011, N'Definicion con comillas sin cerrar.', 1;
+            SET @esqueleto = STUFF(@esqueleto, @a, @b - @a + 1, N'');
+        END;
+        SET @esqueleto = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@esqueleto, N'[' + @columna + N']=', N''), N' OR ', N''), N'(', N''), N')', N''), N' ', N'');
+        IF LEN(@esqueleto) > 0 THROW 50011, N'La restriccion no es una lista de valores; este ayudante no la amplia.', 1;
         -- Los literales entre comillas simples de la definicion guardada ([col]='a' OR [col]='b') xd
         SET @resto = @def;
         WHILE 1 = 1
@@ -7155,11 +7181,18 @@ GO
 -- Unica lectura de un hash por acceso (CA-19). Devuelve la cuenta aunque este inactiva: la aplicacion verifica primero el hash y solo despues
 -- revela el estado (RNF-11). Sin candados ni eventos. Un acceso mal formado no devuelve filas xd
 CREATE OR ALTER PROCEDURE dbo.usp_obtener_credencial
-    @acceso nvarchar(254)
+    @acceso nvarchar(4000)
 AS
 BEGIN
     SET NOCOUNT ON;
     IF @acceso IS NULL OR LEN(LTRIM(RTRIM(@acceso))) = 0 THROW 51009, N'Falta el acceso.', 1;
+    -- Parametro ancho: un acceso mas largo que cualquier correo o identificador no se trunca ni coincide; sigue el camino de cuenta desconocida (CA-02) xd
+    IF LEN(LTRIM(RTRIM(@acceso))) > 254
+    BEGIN
+        SELECT cu.id_cuenta_usuario AS accountId, r.codigo AS role, cu.hash_contrasena AS passwordHash, cu.activo AS isActive
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol WHERE 1 = 0;
+        RETURN;
+    END;
     DECLARE @tipo varchar(5) = dbo.fn_tipo_acceso(@acceso);
     SELECT cu.id_cuenta_usuario AS accountId, r.codigo AS role, cu.hash_contrasena AS passwordHash, cu.activo AS isActive
     FROM dbo.cuenta_usuario AS cu
@@ -7172,7 +7205,7 @@ GO
 -- Intento fallido: con la llave de la cuenta si hubo coincidencia, nulo si no; el acceso va siempre normalizado (CA-18 cuenta por valor de acceso) xd
 CREATE OR ALTER PROCEDURE dbo.usp_registrar_intento_fallido
     @id_cuenta int,
-    @acceso nvarchar(254),
+    @acceso nvarchar(4000),
     @ip_cliente varchar(45) = NULL
 AS
 BEGIN
@@ -7180,12 +7213,13 @@ BEGIN
     SET XACT_ABORT ON;
     IF @acceso IS NULL OR LEN(LTRIM(RTRIM(@acceso))) = 0 THROW 51009, N'Falta el acceso.', 1;
     INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, tipo_evento, acceso_intentado, tipo_actor, id_cuenta_actor, ip_cliente)
-    VALUES (@id_cuenta, 'login_failed', dbo.fn_normalizar_acceso(@acceso), 'system', NULL, @ip_cliente);
+    -- La bitacora guarda a lo mas 254 caracteres del acceso normalizado; el conteo de intentos recorta igual, asi que coinciden xd
+    VALUES (@id_cuenta, 'login_failed', LEFT(CASE WHEN CHARINDEX(N'@', @acceso) > 0 THEN LOWER(LTRIM(RTRIM(@acceso))) ELSE UPPER(LTRIM(RTRIM(@acceso))) END, 254), 'system', NULL, @ip_cliente);
 END;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_contar_intentos_fallidos_con_referencia
-    @acceso nvarchar(254),
+    @acceso nvarchar(4000),
     @ip_cliente varchar(45) = NULL,
     @ventana_minutos int,
     @fecha_referencia datetime2(3) = NULL
@@ -7194,11 +7228,12 @@ BEGIN
     SET NOCOUNT ON;
     IF @acceso IS NULL OR @ventana_minutos IS NULL OR @ventana_minutos < 1 OR @ventana_minutos > 1440 THROW 51009, N'Acceso o ventana no válidos.', 1;
     DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+    SET @acceso = LEFT(CASE WHEN CHARINDEX(N'@', @acceso) > 0 THEN LOWER(LTRIM(RTRIM(@acceso))) ELSE UPPER(LTRIM(RTRIM(@acceso))) END, 254);
     SELECT f.failedCount FROM dbo.fn_intentos_fallidos_recientes(@acceso, @ip_cliente, DATEADD(minute, -@ventana_minutos, @ref)) AS f;
 END;
 GO
 CREATE OR ALTER PROCEDURE dbo.usp_contar_intentos_fallidos
-    @acceso nvarchar(254),
+    @acceso nvarchar(4000),
     @ip_cliente varchar(45) = NULL,
     @ventana_minutos int
 AS
@@ -7308,20 +7343,23 @@ GO
 -- rehash por parametros nuevos de Argon2id. Varias sesiones por cuenta (P-10: "una sola" seria una rama aqui y un caso de prueba) xd
 CREATE OR ALTER PROCEDURE dbo.usp_iniciar_sesion_con_referencia
     @id_cuenta int,
-    @hash_verificado varchar(255),
+    @hash_verificado varchar(8000),
     @hash_token binary(32),
     @ip_cliente varchar(45) = NULL,
     @minutos_vida_maxima int = NULL,
-    @hash_nuevo varchar(255) = NULL,
+    @hash_nuevo varchar(8000) = NULL,
     @fecha_referencia datetime2(3) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     DECLARE @numero int, @ref datetime2(3), @hash_guardado varchar(255), @activo bit, @rol varchar(20), @id_sesion bigint;
+    -- Parametros anchos: ningun hash se trunca antes de validarse; el verificado debe ser Argon2id, asi un marcador de semilla nunca abre sesion (D-88) xd
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
-        IF @id_cuenta IS NULL OR @hash_verificado IS NULL OR @hash_token IS NULL OR DATALENGTH(@hash_token) <> 32
+        IF @id_cuenta IS NULL OR @hash_verificado IS NULL OR @hash_verificado NOT LIKE '$argon2id$%' OR LEN(@hash_verificado) > 255
+           OR @hash_token IS NULL OR DATALENGTH(@hash_token) <> 32
+           OR LEN(@hash_nuevo) > 255
            OR (@minutos_vida_maxima IS NOT NULL AND @minutos_vida_maxima < 1)
            OR (@hash_nuevo IS NOT NULL AND @hash_nuevo NOT LIKE '$argon2id$%')
             THROW 51009, N'Datos de inicio de sesión no válidos.', 1;
@@ -7333,7 +7371,7 @@ BEGIN
         WHERE cu.id_cuenta_usuario = @id_cuenta;
         IF @rol IS NULL THROW 51009, N'La cuenta no existe.', 1;
         IF @activo = 0 THROW 51076, N'La cuenta está inactiva.', 1;
-        IF @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_verificado COLLATE Latin1_General_BIN2
+        IF @hash_guardado IS NULL OR @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_verificado COLLATE Latin1_General_BIN2
             THROW 51077, N'La contraseña cambió mientras se procesaba la solicitud. Intente de nuevo.', 1;
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
         IF @hash_nuevo IS NOT NULL
@@ -7356,11 +7394,11 @@ END;
 GO
 CREATE OR ALTER PROCEDURE dbo.usp_iniciar_sesion
     @id_cuenta int,
-    @hash_verificado varchar(255),
+    @hash_verificado varchar(8000),
     @hash_token binary(32),
     @ip_cliente varchar(45) = NULL,
     @minutos_vida_maxima int = NULL,
-    @hash_nuevo varchar(255) = NULL
+    @hash_nuevo varchar(8000) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -7463,8 +7501,8 @@ GO
 -- No depende del rol; la ruta lo abre a paciente y doctor xd
 CREATE OR ALTER PROCEDURE dbo.usp_cambiar_contrasena_propia_con_referencia
     @hash_token binary(32),
-    @hash_actual_verificado varchar(255),
-    @hash_nuevo varchar(255),
+    @hash_actual_verificado varchar(8000),
+    @hash_nuevo varchar(8000),
     @revocar_otras bit = 1,
     @fecha_referencia datetime2(3) = NULL
 AS
@@ -7474,7 +7512,7 @@ BEGIN
     DECLARE @ref datetime2(3), @id_cuenta int, @rol varchar(20), @id_sesion bigint, @hash_guardado varchar(255);
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
-        IF @hash_actual_verificado IS NULL OR @hash_nuevo IS NULL OR @hash_nuevo NOT LIKE '$argon2id$%' OR @revocar_otras IS NULL
+        IF @hash_actual_verificado IS NULL OR @hash_nuevo IS NULL OR @hash_nuevo NOT LIKE '$argon2id$%' OR LEN(@hash_nuevo) > 255 OR @revocar_otras IS NULL
             THROW 51009, N'Datos de cambio de contraseña no válidos.', 1;
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
         EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_cuenta OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
@@ -7483,7 +7521,7 @@ BEGIN
         -- La sesion pudo cerrarse entre la resolucion y el candado xd
         IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario WHERE id_sesion_usuario = @id_sesion AND fecha_revocacion IS NULL)
             THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
-        IF @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_actual_verificado COLLATE Latin1_General_BIN2
+        IF @hash_guardado IS NULL OR @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_actual_verificado COLLATE Latin1_General_BIN2
             THROW 51077, N'La contraseña cambió mientras se procesaba la solicitud. Intente de nuevo.', 1;
         UPDATE dbo.cuenta_usuario SET hash_contrasena = @hash_nuevo WHERE id_cuenta_usuario = @id_cuenta;
         INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, tipo_evento, tipo_actor, id_cuenta_actor, fecha_registro)
@@ -7501,8 +7539,8 @@ END;
 GO
 CREATE OR ALTER PROCEDURE dbo.usp_cambiar_contrasena_propia
     @hash_token binary(32),
-    @hash_actual_verificado varchar(255),
-    @hash_nuevo varchar(255),
+    @hash_actual_verificado varchar(8000),
+    @hash_nuevo varchar(8000),
     @revocar_otras bit = 1
 AS
 BEGIN
@@ -7516,19 +7554,20 @@ GO
 -- seccion 4.2: nombre publicado como interfaz para quien cree o ligue una cuenta de paciente). Un correo ya usado da 51078; el mismo correo es exito sin cambio xd
 CREATE OR ALTER PROCEDURE dbo.usp_cambiar_correo_acceso_propio_con_referencia
     @hash_token binary(32),
-    @hash_actual_verificado varchar(255),
-    @correo_nuevo nvarchar(254),
+    @hash_actual_verificado varchar(8000),
+    @correo_nuevo nvarchar(4000),
     @fecha_referencia datetime2(3) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
-    DECLARE @ref datetime2(3), @id_cuenta int, @rol varchar(20), @id_sesion bigint, @hash_guardado varchar(255), @actual nvarchar(254), @correo nvarchar(254);
+    DECLARE @ref datetime2(3), @id_cuenta int, @rol varchar(20), @id_sesion bigint, @hash_guardado varchar(255), @actual nvarchar(254), @correo nvarchar(4000);
     DECLARE @rc int, @recurso nvarchar(255), @numero int;
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
-        SET @correo = dbo.fn_normalizar_correo(@correo_nuevo);
-        IF @hash_actual_verificado IS NULL OR @correo IS NULL OR LEN(@correo) = 0 OR LEN(@correo) > 254 OR @correo LIKE N'%[ ]%'
+        -- Se normaliza sobre el parametro ancho (fn_normalizar_correo recibe 254 y truncaria); blancos y caracteres de control se rechazan en binario xd
+        SET @correo = LOWER(LTRIM(RTRIM(@correo_nuevo)));
+        IF @hash_actual_verificado IS NULL OR @correo IS NULL OR LEN(@correo) = 0 OR LEN(@correo) > 254 OR @correo COLLATE Latin1_General_BIN2 LIKE N'%[' + NCHAR(1) + N'-' + NCHAR(32) + NCHAR(127) + NCHAR(160) + NCHAR(8203) + NCHAR(65279) + N']%'
            OR LEN(@correo) - LEN(REPLACE(@correo, N'@', N'')) <> 1 OR @correo NOT LIKE N'_%@_%._%'
             THROW 51009, N'El correo no es válido.', 1;
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
@@ -7541,7 +7580,7 @@ BEGIN
         SELECT @hash_guardado = hash_contrasena, @actual = correo_acceso FROM dbo.cuenta_usuario WITH (UPDLOCK, HOLDLOCK) WHERE id_cuenta_usuario = @id_cuenta;
         IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario WHERE id_sesion_usuario = @id_sesion AND fecha_revocacion IS NULL)
             THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
-        IF @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_actual_verificado COLLATE Latin1_General_BIN2
+        IF @hash_guardado IS NULL OR @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_actual_verificado COLLATE Latin1_General_BIN2
             THROW 51077, N'La contraseña cambió mientras se procesaba la solicitud. Intente de nuevo.', 1;
         IF @actual IS NULL OR @actual COLLATE Latin1_General_BIN2 <> @correo COLLATE Latin1_General_BIN2
         BEGIN
@@ -7564,8 +7603,8 @@ END;
 GO
 CREATE OR ALTER PROCEDURE dbo.usp_cambiar_correo_acceso_propio
     @hash_token binary(32),
-    @hash_actual_verificado varchar(255),
-    @correo_nuevo nvarchar(254)
+    @hash_actual_verificado varchar(8000),
+    @correo_nuevo nvarchar(4000)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -7578,21 +7617,22 @@ GO
 -- nombre, especialidad ni rol (RN-43, D-71). NULL borra el dato xd
 CREATE OR ALTER PROCEDURE dbo.usp_actualizar_contacto_propio_personal_con_referencia
     @hash_token binary(32),
-    @correo_contacto nvarchar(254) = NULL,
-    @telefono varchar(20) = NULL,
+    @correo_contacto nvarchar(4000) = NULL,
+    @telefono varchar(8000) = NULL,
     @fecha_referencia datetime2(3) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
-    DECLARE @ref datetime2(3), @id_cuenta int, @rol varchar(20), @id_sesion bigint, @id_empleado int, @correo nvarchar(254);
+    DECLARE @ref datetime2(3), @id_cuenta int, @rol varchar(20), @id_sesion bigint, @id_empleado int, @correo nvarchar(4000);
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
         SET @correo = NULLIF(LTRIM(RTRIM(@correo_contacto)), N'');
         SET @telefono = NULLIF(LTRIM(RTRIM(@telefono)), '');
-        IF @correo IS NOT NULL AND (LEN(@correo) > 254 OR @correo LIKE N'%[ ]%' OR LEN(@correo) - LEN(REPLACE(@correo, N'@', N'')) <> 1 OR @correo NOT LIKE N'_%@_%._%')
+        -- Parametros anchos: nada se trunca antes de validarse (revision de la PR 9) xd
+        IF @correo IS NOT NULL AND (LEN(@correo) > 254 OR @correo COLLATE Latin1_General_BIN2 LIKE N'%[' + NCHAR(1) + N'-' + NCHAR(32) + NCHAR(127) + NCHAR(160) + NCHAR(8203) + NCHAR(65279) + N']%' OR LEN(@correo) - LEN(REPLACE(@correo, N'@', N'')) <> 1 OR @correo NOT LIKE N'_%@_%._%')
             THROW 51009, N'El correo de contacto no es válido.', 1;
-        IF @telefono IS NOT NULL AND PATINDEX('%[^0-9 +-]%', @telefono) > 0
+        IF @telefono IS NOT NULL AND (LEN(@telefono) > 20 OR PATINDEX('%[^0-9 +-]%', @telefono) > 0)
             THROW 51009, N'El teléfono no es válido.', 1;
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
         EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_cuenta OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
@@ -7613,8 +7653,8 @@ END;
 GO
 CREATE OR ALTER PROCEDURE dbo.usp_actualizar_contacto_propio_personal
     @hash_token binary(32),
-    @correo_contacto nvarchar(254) = NULL,
-    @telefono varchar(20) = NULL
+    @correo_contacto nvarchar(4000) = NULL,
+    @telefono varchar(8000) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
