@@ -4659,11 +4659,12 @@ BEGIN
     DECLARE @cta_paciente int, @cta_tutor int, @es_menor bit, @cuenta int, @es_recepcion bit;
     DECLARE @id_pago int, @pagado decimal(12,2), @porcentaje decimal(5,2) = 0.00, @derecho decimal(12,2) = 0.00;
     DECLARE @motivo nvarchar(300), @tipo_actor varchar(12);
-    -- Abre su propia transaccion solo si quien llama no tenia una (como usp_vencer_citas); con INSERT ... EXEC el contador ya vale 1 y el candado
-    -- lo acepta. Dentro de una transaccion ajena no confirma ni deshace: un error la deja sin poder confirmarse (XACT_ABORT ON) y quien llama la deshace xd
+    -- Siempre abre su propia transaccion (anidada si quien llama ya tenia una): con INSERT ... EXEC el contador ya vale 1 sin ser una transaccion
+    -- de usuario y el candado lo exige (sin ella da 3918). Solo deshace si la transaccion es suya; dentro de una ajena un error la deja sin poder
+    -- confirmarse (XACT_ABORT ON) y quien llama la deshace, porque un ROLLBACK aqui dentro de INSERT ... EXEC daria 3915 xd
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
-        IF @propia = 1 BEGIN TRANSACTION;
+        BEGIN TRANSACTION;
 
         -- Candados: primero el global de la agenda, luego el de la cita xd
         EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
@@ -4764,7 +4765,7 @@ BEGIN
                @derecho AS refundAmount,
                CASE WHEN @derecho > 0 THEN 'processing' END AS refundState;
 
-        IF @propia = 1 COMMIT TRANSACTION;
+        COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
         IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
@@ -4858,12 +4859,13 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     DECLARE @rc int, @ref datetime2(3), @vencidas int, @completados int;
-    -- Abre su propia transaccion solo si quien llama no tenia una; con INSERT ... EXEC el contador ya vale 1 y un ROLLBACK daria 3915 xd
+    -- Siempre abre su propia transaccion (el candado la exige, tambien bajo INSERT ... EXEC); solo deshace si es suya, porque un ROLLBACK dentro
+    -- de INSERT ... EXEC daria 3915 y ocultaria el error real xd
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
         IF @retraso_reembolso_minutos IS NULL OR @retraso_reembolso_minutos < 1 OR @retraso_reembolso_minutos > 1440
             THROW 51009, N'El retraso de los reembolsos debe estar entre 1 y 1440 minutos.', 1;
-        IF @propia = 1 BEGIN TRANSACTION;
+        BEGIN TRANSACTION;
         EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
         IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
         SET @ref = SYSUTCDATETIME();
@@ -4873,7 +4875,7 @@ BEGIN
         EXEC dbo.usp_procesar_reembolsos @fecha_referencia = @ref, @retraso_minutos = @retraso_reembolso_minutos, @completados = @completados OUTPUT;
 
         SELECT @vencidas AS expiredCount, @completados AS completedRefunds;
-        IF @propia = 1 COMMIT TRANSACTION;
+        COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
         IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;

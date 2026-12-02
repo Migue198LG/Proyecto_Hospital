@@ -518,7 +518,7 @@ EXEC #cancelar N'Cancelar un pago de 99.99 treinta horas antes', @fz, @pz, NULL,
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_reembolsos_paciente WHERE id_paciente = @pz AND paidAmount = 99.99 AND amount = 50.00 AND [percent] = 50.00) THEN 1 ELSE 0 END;
 EXEC #verificar N'vw_reembolsos_paciente: 99.99 al 50 % da 50.00 y muestra 50.00 %, no 50.01 %', @ok, N'el porcentaje no es el aplicado';
 
--- ===== Dentro de una transaccion ajena el procedimiento no confirma: el error deja la transaccion sin poder confirmarse y quien llama la deshace xd
+-- ===== Dentro de una transaccion ajena el procedimiento no confirma ni deshace: el error deja la transaccion sin poder confirmarse y quien llama la deshace xd
 DECLARE @en int, @pk int, @ck int, @fk varchar(20), @ik datetime2(3), @ak int, @tcn int, @xst int;
 EXEC #nuevo @run, 52, 1, @doc, @e_mge, @room, @s0, NULL, NULL, 0, 100, 1, @pk OUTPUT, @ck OUTPUT, @fk OUTPUT, @ik OUTPUT, @ak OUTPUT;
 SET @r = DATEADD(hour, -72, @ik);
@@ -534,7 +534,7 @@ BEGIN CATCH
     SET @xst = XACT_STATE();
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
 END CATCH;
-SET @ok = CASE WHEN @en = 51017 AND @tcn = 1 AND @xst = -1 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @ck AND id_estado_cita = 1) THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN @en = 51017 AND @tcn >= 1 AND @xst = -1 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @ck AND id_estado_cita = 1) THEN 1 ELSE 0 END;
 SET @det = CONCAT(N'error ', @en, N' transacciones al capturar ', @tcn);
 EXEC #verificar N'Retencion vencida dentro de una transaccion ajena: 51017, la transaccion de quien llama sigue abierta y el procedimiento no confirma el vencimiento', @ok, @det;
 
@@ -786,6 +786,12 @@ BEGIN TRY EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = NULL; END 
 SET @det = CONCAT(N'esperado 51009 obtenido ', @e);
 SET @ok = CASE WHEN @e = 51009 THEN 1 ELSE 0 END;
 EXEC #verificar N'Los barridos rechazan un retraso nulo con 51009', @ok, @det;
+-- Bajo INSERT ... EXEC el contador ya vale 1 sin transaccion de usuario: el error real (51009) debe llegar, no 3915 por un ROLLBACK interno xd
+SET @e = 0;
+BEGIN TRY DELETE FROM #bar; INSERT INTO #bar (expiredCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 0; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+SET @det = CONCAT(N'esperado 51009 obtenido ', @e);
+SET @ok = CASE WHEN @e = 51009 THEN 1 ELSE 0 END;
+EXEC #verificar N'Los barridos bajo INSERT ... EXEC devuelven el error real (51009), no 3915', @ok, @det;
 
 -- Barrido completo con el reloj real, en una transaccion que se deshace: vence una retencion de 2026 y completa un reembolso viejo xd
 DECLARE @pv int, @cv int, @fv varchar(20), @iv datetime2(3), @av int, @pw int, @cw int, @fw varchar(20), @iw datetime2(3), @aw int;
