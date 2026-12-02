@@ -1,6 +1,6 @@
 # Glosario y mapa de nombres (D-59, segunda evaluación)
 
-Fuente: `docs/07-data-model.md` v0.14 (50 tablas, 483 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 50 tablas, 485 filas (las 483 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
+Fuente: `docs/07-data-model.md` v0.14 (50 tablas, 484 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 50 tablas, 485 filas (las 483 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
 
 ## Reglas elegidas
 1. ASCII sin acentos ni enie (`anio`, `contrasena`); `snake_case`; tablas en singular.
@@ -89,10 +89,11 @@ Fuente: `docs/07-data-model.md` v0.14 (50 tablas, 483 columnas). El archivo `map
 ## Objetos
 | Tipo | Nombres |
 | --- | --- |
-| Funciones | `fn_edad_paciente`, `fn_porcentaje_reembolso`, `fn_horarios_doctor`, `fn_total_venta` |
+| Funciones | `fn_edad_paciente`, `fn_porcentaje_reembolso`, `fn_horarios_doctor`, `fn_total_venta`, `fn_bandas_cancelacion`, `fn_monto_reembolso`, `fn_cuenta_cancelacion_paciente` |
 | Funciones auxiliares | `fn_hora_local`, `fn_utc_desde_local`, `fn_dia_semana_iso`, `fn_limite_tres_meses`, `fn_cuenta_cajero` |
-| Vistas | `vw_agenda_doctor`, `vw_citas_paciente`, `vw_seguimiento_recepcion`, `vw_revision_administrador`, `vw_pacientes_demo`, `vw_llegadas_recepcion`; de caja (`012_ventas_caja.sql`): `vw_existencias_caja`, `vw_busqueda_paciente_caja`, `vw_recibos_caja`, `vw_lineas_recibo_caja` y `vw_conciliacion_inventario` (esta última no se concede a la aplicación) |
-| Procedimientos | `usp_agendar_cita`, `usp_agendar_cita_con_referencia`, `usp_vencer_citas`, `usp_listar_especialidades`, `usp_listar_doctores`, `usp_horarios_doctor`, `usp_registrar_llegada`, `usp_registrar_llegada_con_referencia`; de caja: `usp_buscar_receta_caja`, `usp_cobrar_venta`, `usp_cobrar_venta_con_referencia` (interno) y `usp_resolver_cajero` (interno) |
+| Vistas | `vw_agenda_doctor`, `vw_citas_paciente`, `vw_seguimiento_recepcion`, `vw_revision_administrador`, `vw_pacientes_demo`, `vw_llegadas_recepcion`, `vw_reembolsos_paciente`, `vw_cancelaciones_recientes`, `vw_solicitudes_cancelacion_doctor`, `vw_solicitudes_cancelacion_recepcion`; de caja (`012_ventas_caja.sql`): `vw_existencias_caja`, `vw_busqueda_paciente_caja`, `vw_recibos_caja`, `vw_lineas_recibo_caja` y `vw_conciliacion_inventario` (esta última no se concede a la aplicación) |
+| Procedimientos | `usp_agendar_cita`, `usp_agendar_cita_con_referencia`, `usp_vencer_citas`, `usp_listar_especialidades`, `usp_listar_doctores`, `usp_horarios_doctor`, `usp_registrar_llegada`, `usp_registrar_llegada_con_referencia`, `usp_vista_previa_cancelacion`, `usp_vista_previa_cancelacion_con_referencia`, `usp_cancelar_cita`, `usp_cancelar_cita_con_referencia`, `usp_cancelar_cita_recepcion`, `usp_crear_reembolso`, `usp_procesar_reembolsos`, `usp_ejecutar_barridos`, `usp_solicitar_cancelacion_doctor`, `usp_solicitar_cancelacion_doctor_con_referencia`, `usp_resolver_solicitud_cancelacion`, `usp_resolver_solicitud_cancelacion_con_referencia`; de caja: `usp_buscar_receta_caja`, `usp_cobrar_venta`, `usp_cobrar_venta_con_referencia` (interno) y `usp_resolver_cajero` (interno) |
+| Índices únicos | `uq_solicitud_reembolso_pago` (lectura provisional de la pregunta abierta (4) de SPEC-013, no una decisión) y `uq_venta_token_cobro` (índice filtrado de `012_ventas_caja.sql`, CA-09 de SPEC-015) |
 | Disparadores | `trg_<tabla>_solo_insercion` (bitácoras de solo inserción), `trg_cuenta_usuario_identificador_acceso` y, de `012_ventas_caja.sql`, `trg_movimiento_inventario_solo_insercion`, `trg_linea_venta_solo_insercion`, `trg_verificacion_receta_venta_solo_insercion` y `trg_venta_finalizada_inmutable` |
 | Secuencias | `seq_folio_cita`, `seq_linea_captura`, `seq_folio_receta`, `seq_folio_reserva_servicio`, `seq_folio_recibo_venta`, `seq_acceso_doctor`, `seq_acceso_administrador`, `seq_acceso_recepcionista`, `seq_acceso_cajero` |
 | Rol de base de datos | `rol_portal_paciente` |
@@ -132,7 +133,7 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51017 | `CANCEL_NOT_ALLOWED` (409) | La cita no se puede cancelar en su estado actual (también: recepción no cancela un seguimiento ni una reposición gratuitos, REC-33) |
 | 51018 | `CANCEL_AFTER_START` (422) | La cita ya comenzó; no se cancela |
 | 51019 | `APPOINTMENT_NOT_FOUND` (404) | La cita no existe para este paciente (una ajena y una inexistente dan lo mismo) |
-| 51020 | `REFUND_ALREADY_EXISTS` (409) | Ya existe un reembolso para ese pago (D-82) |
+| 51020 | `REFUND_ALREADY_EXISTS` (409) | Ya existe un reembolso para ese pago (regla provisional, pregunta abierta (4) de SPEC-013) |
 | 51021 | `CANCEL_ACCOUNT_UNAUTHORIZED` (403) | No hay una cuenta activa autorizada para cancelar la cita del paciente (la propia o la del tutor activo de un menor) |
 | 51022 | `INTERNAL_ERROR` (500) | La cuenta de médico de demostración configurada (`DEMO_DOCTOR_LOGIN`) no está disponible (D-87); error del servidor, `010_solicitudes_cancelacion.sql` |
 | 51023 | `CANCEL_REQUEST_NOT_ALLOWED` (422) | Solo se puede solicitar la cancelación de una cita pagada, sin receta y que no ha comenzado (MED-19) |
@@ -153,14 +154,14 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51040 | `ADMIN_ACTOR_UNAVAILABLE` (500) | La cuenta de administrador de demostración configurada no está disponible, está inactiva o es de otro rol (D-87); error del servidor, `011_catalogos_admin.sql`. Se lanza antes de leer o escribir (SPEC-017 CA-06) |
 | 51041 | `CATALOG_VALIDATION` (400) | Datos de catálogo faltantes o no válidos: nombre vacío o más largo que la columna, precio no positivo, código de especialidad que no son tres letras mayúsculas, código de consultorio de más de 10 caracteres, cantidad no válida o que haría pasar la existencia del máximo entero, motivo de más de 300 caracteres; un texto de solo espacios, tabuladores o saltos de línea cuenta como vacío |
 | 51042 | `CATALOG_NOT_FOUND` (404) | El registro del catálogo no existe (especialidad, servicio, medicamento o consultorio) |
-| 51043 | `CATALOG_DUPLICATE` (409) | Nombre o código repetido, o código institucional de la especialidad que se intenta cambiar |
-| 51044 | `SPECIALTY_IN_USE` (409) | La especialidad no se puede desactivar: doctores activos, citas futuras agendadas o pagadas, menos de diez activas (RN-18), servicios activos, técnicos activos o servicios pagados por realizarse en su laboratorio (D-78, D-84) |
+| 51043 | `CATALOG_DUPLICATE` (409) | Nombre o código repetido, código institucional de la especialidad que se intenta cambiar, o nombre de especialidad reservado (`Servicios generales`, el laboratorio general, D-83) |
+| 51044 | `SPECIALTY_IN_USE` (409) | La especialidad no se puede desactivar: doctores activos, citas futuras agendadas o pagadas, menos de diez activas (RN-18), servicios activos, técnicos activos o servicios pagados por realizarse en su laboratorio, contando solo el vínculo vigente del servicio (D-78, D-84); una cita agendada con el plazo de pago vencido no cuenta |
 | 51045 | `SERVICE_RULE` (422) | Regla de servicios: ámbito no válido, liga que no corresponde al ámbito (general ninguna, de especialidad una sola) o cambio al servicio personalizado (D-39), especialidad inactiva, servicio con reservas pagadas por realizarse que cambia de ámbito o de especialidad, servicio inactivo que cambia de ámbito o de especialidad sin reactivarse, o menos de tres servicios activos distintos del personalizado (RN-18) |
 | 51046 | `MEDICATION_RULE` (422) | Regla de medicamentos: fracción no válida o marca de antibiótico fuera de la fracción IV (RN-60, RN-61) |
 | 51047 | `ROOM_IN_USE` (409) | El consultorio lo usa un bloque de horario vigente y no se puede desactivar (D-73) |
 | 51048 | `STOCK_RULE` (422) | La existencia quedaría negativa o falta el motivo del ajuste (CA-10, CA-11) |
 
-`51029` queda sin usar y `51036` queda reservado para la solicitud de anulación de venta (SPEC-016); no se reasignan. `51049` queda reservado y sin usar (lo tenía una propuesta de bitácora de cambios del catálogo, ADM-28, que no se construye); no se reasigna. La agenda ocupada al desactivar una especialidad o un consultorio reusa `51010`.
+`51029` queda sin usar y `51036` queda reservado para la solicitud de anulación de venta (SPEC-016); no se reasignan. `51049` queda reservado y sin usar (lo tenía una propuesta de bitácora de cambios del catálogo, ADM-28, que no se construye en este módulo y espera la aceptación del dueño); no se reasigna. La agenda ocupada al desactivar una especialidad o un consultorio reusa `51010`.
 
 `51019` también lo usa `010_solicitudes_cancelacion.sql` para una cita que no es del médico o no existe y para una solicitud inexistente; las rutas del personal (`POST /api/staff/doctor/cancellation-requests` y `POST /api/staff/reception/cancellation-requests/:id/decision`) lo responden con su propio texto («La cita no existe para este doctor.», «La solicitud no existe.») en lugar del texto para pacientes.
 

@@ -476,20 +476,20 @@ BEGIN CATCH
 END CATCH;
 EXEC #comparar N'MED-18: la restriccion rechaza un rechazo con la nota de solo saltos de linea y tabuladores (547)', @x, N'', 547;
 
--- ===== D-80: una cita gratuita admite la solicitud; al aprobarla queda en estado 5, derecho 0 y sin reembolso xd
+-- ===== Provisional (abierto, P-34): una cita gratuita admite la solicitud; al aprobarla queda en estado 5, derecho 0 y sin reembolso xd
 EXEC #nuevo @run, 31, 2, @doc, @e_mge, @room, @s0, 1, @p OUTPUT, @c OUTPUT, @f OUTPUT, @i OUTPUT;
 SET @r1 = DATEADD(day, -3, @i);
-EXEC #solicitar N'D-80: el doctor solicita la cancelacion de una cita gratuita', @f, @cta_doc, N'Cirugia urgente', @r1, 0;
+EXEC #solicitar N'Provisional (abierto, P-34): el doctor solicita la cancelacion de una cita gratuita', @f, @cta_doc, N'Cirugia urgente', @r1, 0;
 SET @sid = (SELECT TOP (1) requestId FROM #sol);
 SET @t1 = DATEADD(day, -1, @i);
-EXEC #resolver N'D-80: recepcion aprueba la solicitud de una cita gratuita', @sid, 'approve', N'Se avisa al paciente', @rec, @t1, 0;
+EXEC #resolver N'Provisional (abierto, P-34): recepcion aprueba la solicitud de una cita gratuita', @sid, 'approve', N'Se avisa al paciente', @rec, @t1, 0;
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #dec WHERE requestId = @sid AND [state] = 'approved' AND refundAmount = 0.00 AND refundState IS NULL)
                 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @c AND id_estado_cita = 5 AND derecho_reembolso = 0.00 AND id_cuenta_cancelacion = @rec)
                 AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_reembolso WHERE id_cita = @c)
                 AND EXISTS (SELECT 1 FROM dbo.bitacora_estado_cita WHERE id_cita = @c AND id_estado_cita_anterior = 2 AND id_estado_cita_nuevo = 5
                             AND monto_reembolsado = 0.00 AND tipo_actor = 'receptionist')
                 AND EXISTS (SELECT 1 FROM dbo.solicitud_cancelacion WHERE id_solicitud_cancelacion = @sid AND estado = 'approved' AND nota_decision = N'Se avisa al paciente') THEN 1 ELSE 0 END;
-EXEC #verificar N'D-80: la cita gratuita queda en estado 5 con derecho 0, bitacora con 0.00, la nota guardada y ningun reembolso', @ok, N'la cita gratuita no quedo como se esperaba';
+EXEC #verificar N'Provisional (abierto, P-34): la cita gratuita queda en estado 5 con derecho 0, bitacora con 0.00, la nota guardada y ningun reembolso', @ok, N'la cita gratuita no quedo como se esperaba';
 
 -- ===== CA-08: el paciente cancelo primero (estado 4): la decision da 51026 y no cambia nada mas xd
 EXEC #nuevo @run, 32, 2, @doc, @e_mge, @room, @s0, 0, @p OUTPUT, @c OUTPUT, @f OUTPUT, @i OUTPUT;

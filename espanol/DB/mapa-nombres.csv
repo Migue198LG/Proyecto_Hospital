@@ -114,6 +114,7 @@ specialty_service,specialty_id,especialidad_servicio,id_especialidad
 specialty_service,service_id,especialidad_servicio,id_servicio
 specialty_service,is_active,especialidad_servicio,activo
 specialty_service,created_at,especialidad_servicio,fecha_creacion
+specialty_service,retired_at,especialidad_servicio,fecha_retiro
 medication,medication_id,medicamento,id_medicamento
 medication,name,medicamento,nombre
 medication,presentation,medicamento,presentacion
