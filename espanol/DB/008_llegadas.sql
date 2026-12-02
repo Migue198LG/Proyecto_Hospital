@@ -205,4 +205,6 @@ GO
 -- en el script unico y el GRANT fallaria sobre objetos que todavia no existen. El procedimiento interno no se concede xd
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_llegada TO rol_portal_paciente;
 GRANT SELECT ON OBJECT::dbo.vw_llegadas_recepcion TO rol_portal_paciente;
+-- REC-15: una llegada registrada es definitiva; ningun rol de la aplicacion la modifica ni la borra xd
+DENY UPDATE, DELETE ON OBJECT::dbo.llegada TO rol_portal_paciente;
 GO

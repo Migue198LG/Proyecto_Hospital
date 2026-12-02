@@ -88,10 +88,11 @@ Fuente: `docs/07-data-model.md` v0.13 (49 tablas, 482 columnas). El archivo `map
 ## Objetos
 | Tipo | Nombres |
 | --- | --- |
-| Funciones | `fn_edad_paciente`, `fn_porcentaje_reembolso`, `fn_horarios_doctor`, `fn_total_venta` |
+| Funciones | `fn_edad_paciente`, `fn_porcentaje_reembolso`, `fn_horarios_doctor`, `fn_total_venta`, `fn_bandas_cancelacion`, `fn_monto_reembolso`, `fn_cuenta_cancelacion_paciente` |
 | Funciones auxiliares | `fn_hora_local`, `fn_utc_desde_local`, `fn_dia_semana_iso`, `fn_limite_tres_meses` |
-| Vistas | `vw_agenda_doctor`, `vw_citas_paciente`, `vw_seguimiento_recepcion`, `vw_revision_administrador`, `vw_pacientes_demo`, `vw_llegadas_recepcion`, `vw_solicitudes_cancelacion_doctor`, `vw_solicitudes_cancelacion_recepcion` |
-| Procedimientos | `usp_agendar_cita`, `usp_agendar_cita_con_referencia`, `usp_vencer_citas`, `usp_listar_especialidades`, `usp_listar_doctores`, `usp_horarios_doctor`, `usp_registrar_llegada`, `usp_registrar_llegada_con_referencia`, `usp_solicitar_cancelacion_doctor`, `usp_solicitar_cancelacion_doctor_con_referencia`, `usp_resolver_solicitud_cancelacion`, `usp_resolver_solicitud_cancelacion_con_referencia` |
+| Vistas | `vw_agenda_doctor`, `vw_citas_paciente`, `vw_seguimiento_recepcion`, `vw_revision_administrador`, `vw_pacientes_demo`, `vw_llegadas_recepcion`, `vw_reembolsos_paciente`, `vw_cancelaciones_recientes`, `vw_solicitudes_cancelacion_doctor`, `vw_solicitudes_cancelacion_recepcion` |
+| Procedimientos | `usp_agendar_cita`, `usp_agendar_cita_con_referencia`, `usp_vencer_citas`, `usp_listar_especialidades`, `usp_listar_doctores`, `usp_horarios_doctor`, `usp_registrar_llegada`, `usp_registrar_llegada_con_referencia`, `usp_vista_previa_cancelacion`, `usp_vista_previa_cancelacion_con_referencia`, `usp_cancelar_cita`, `usp_cancelar_cita_con_referencia`, `usp_cancelar_cita_recepcion`, `usp_crear_reembolso`, `usp_procesar_reembolsos`, `usp_ejecutar_barridos`, `usp_solicitar_cancelacion_doctor`, `usp_solicitar_cancelacion_doctor_con_referencia`, `usp_resolver_solicitud_cancelacion`, `usp_resolver_solicitud_cancelacion_con_referencia` |
+| Índices únicos | `uq_solicitud_reembolso_pago` (lectura provisional de la pregunta abierta (4) de SPEC-013, no una decisión) |
 | Disparadores | `trg_<tabla>_solo_insercion` (bitácoras de solo inserción) y `trg_cuenta_usuario_identificador_acceso` |
 | Secuencias | `seq_folio_cita`, `seq_linea_captura`, `seq_folio_receta`, `seq_folio_reserva_servicio`, `seq_folio_recibo_venta`, `seq_acceso_doctor`, `seq_acceso_administrador`, `seq_acceso_recepcionista`, `seq_acceso_cajero` |
 | Rol de base de datos | `rol_portal_paciente` |
@@ -131,7 +132,7 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51017 | `CANCEL_NOT_ALLOWED` (409) | La cita no se puede cancelar en su estado actual (también: recepción no cancela un seguimiento ni una reposición gratuitos, REC-33) |
 | 51018 | `CANCEL_AFTER_START` (422) | La cita ya comenzó; no se cancela |
 | 51019 | `APPOINTMENT_NOT_FOUND` (404) | La cita no existe para este paciente (una ajena y una inexistente dan lo mismo) |
-| 51020 | `REFUND_ALREADY_EXISTS` (409) | Ya existe un reembolso para ese pago (D-82) |
+| 51020 | `REFUND_ALREADY_EXISTS` (409) | Ya existe un reembolso para ese pago (regla provisional, pregunta abierta (4) de SPEC-013) |
 | 51021 | `CANCEL_ACCOUNT_UNAUTHORIZED` (403) | No hay una cuenta activa autorizada para cancelar la cita del paciente (la propia o la del tutor activo de un menor) |
 | 51022 | `INTERNAL_ERROR` (500) | La cuenta de médico de demostración configurada (`DEMO_DOCTOR_LOGIN`) no está disponible (D-87); error del servidor, `010_solicitudes_cancelacion.sql` |
 | 51023 | `CANCEL_REQUEST_NOT_ALLOWED` (422) | Solo se puede solicitar la cancelación de una cita pagada, sin receta y que no ha comenzado (MED-19) |
