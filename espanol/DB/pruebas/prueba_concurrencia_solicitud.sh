@@ -37,8 +37,10 @@ if [ "$NOMBRE_REAL" != "OK" ]; then
     echo "FALLA: la conexion resuelve una base protegida o no se pudo verificar ($NOMBRE_REAL)."; exit 2
 fi
 
-TMP="$(mktemp -d)"
-alsalir() { rm -f "$TMP"/*; rmdir "$TMP" 2>/dev/null; }
+TMP="$(mktemp -d)" || { echo "FALLA: no se pudo crear el directorio temporal."; exit 2; }
+# La limpieza borra dentro de TMP: nunca puede quedar vacio ni ser la raiz (revision de Codex de la PR 7) xd
+case "$TMP" in /?*/?*) [ -d "$TMP" ] || { echo "FALLA: el directorio temporal no existe ($TMP)."; exit 2; } ;; *) echo "FALLA: directorio temporal invalido ($TMP)."; exit 2 ;; esac
+alsalir() { case "$TMP" in /?*/?*) ;; *) return 0 ;; esac; rm -f "$TMP"/*; rmdir "$TMP" 2>/dev/null; }
 trap alsalir EXIT
 RONDAS=3
 FALLAS=0
