@@ -11,7 +11,7 @@
   Para contar especialidades activas, al empezar desactiva las 'PruebaCat' que dejaron corridas anteriores (con una referencia lejana);
   una verificacion de doctores apaga y restaura la marca activo de los doctores de una especialidad de la semilla xd
   La carrera de dos sesiones sobre la existencia esta en prueba_concurrencia_catalogos.sh (CA-11) xd
-  Casos de SPEC-017: CA-01 a CA-11 y CA-14 (CA-12 retirado con ADM-28); CA-13 queda fuera porque "Quitar bloque" espera a P-02 (ADM-11) xd
+  Casos de SPEC-017: CA-01 a CA-11, CA-14 a CA-16 (CA-12 espera la aceptacion de ADM-28, que no se construye); CA-13 queda fuera porque "Quitar bloque" espera a P-02 (ADM-11) xd
 */
 -- Guardia: nunca en la base de presentacion ni en las del sistema; sin -d la conexion cae en master y se rechaza xd
 IF DB_NAME() COLLATE Latin1_General_CI_AS IN (N'Hospital', N'Hospital_tarea4', N'HospRevLleg', N'master', N'model', N'msdb', N'tempdb')
@@ -564,6 +564,78 @@ EXEC #esperar N'Pasar un servicio general a especialidad con su liga y desactiva
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se) = 2 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND activo = 1) = 0
                 AND (SELECT activo FROM dbo.especialidad_servicio WHERE id_servicio = @se AND id_especialidad = @e1) = 0 AND (SELECT activo FROM dbo.servicio WHERE id_servicio = @se) = 0 THEN 1 ELSE 0 END;
 EXEC #verificar N'Queda ligado a una sola especialidad, desactivado y con su liga inactiva (una liga reutilizada, ninguna borrada)', @ok, N'las ligas o el estado no coinciden';
+
+-- Revision de PR #7: un servicio movido y desactivado conserva su especialidad (la liga vigente no se infiere de cuantas ligas hay) xd
+-- Aqui @se esta inactivo, ligado a e1 (liga vigente) con la liga de e2 retirada; con la version anterior su especialidad quedaba nula xd
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND active = 0 AND specialtyId = @e1 AND specialty IS NOT NULL)
+                AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND fecha_retiro IS NULL) = 1
+                AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND fecha_retiro IS NOT NULL AND activo = 0) = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'Un servicio movido y desactivado conserva su especialidad en la vista y una sola liga vigente', @ok, N'la vista perdio la especialidad o hay mas de una liga vigente';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @precio = 310.00;';
+EXEC #esperar N'Cambiar solo el precio de un servicio movido y desactivado no pide la especialidad (antes 51045)', @sql, 0;
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @activo = 1;';
+EXEC #esperar N'Reactivar solo con activo = 1 un servicio movido y desactivado (antes 51045)', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND active = 1 AND specialtyId = @e1 AND linkActive = 1 AND price = 310.00)
+                AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND activo = 1) = 1
+                AND (SELECT activo FROM dbo.especialidad_servicio WHERE id_servicio = @se AND id_especialidad = @e2) = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'La reactivacion devuelve el servicio a su especialidad original, con su liga activa y la retirada intacta', @ok, N'la especialidad o las ligas no coinciden';
+-- Mover de vuelta a una especialidad anterior y desactivar: la liga reutilizada es la vigente aunque su identificador sea el menor xd
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @id_especialidad = {e2};';
+EXEC #esperar N'Mover el servicio a e2 y luego desactivarlo', @sql, 0;
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @activo = 0;';
+EXEC #esperar N'Desactivar el servicio ya movido a e2', @sql, 0;
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @activo = 1, @id_especialidad = {e1};';
+EXEC #esperar N'Reactivar indicando la especialidad anterior cuenta como un cambio de especialidad', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND active = 1 AND specialtyId = @e1)
+                AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND fecha_retiro IS NULL) = 1
+                AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se) = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'Una liga retirada que vuelve a ser la vigente recupera su estado y sigue habiendo una sola vigente', @ok, N'las ligas no coinciden';
+
+-- Revision de PR #7: la desactivacion de una especialidad no cuenta ligas retiradas. Servicio de e3 movido a e2 con una reserva pagada por
+-- realizarse en el laboratorio de e2; con la version anterior la liga retirada de e3 bloqueaba la baja (51044 falso) xd
+SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm}'', @nombre = N''{pref}Esp3'', @codigo = ''{c4}'', @precio = 500.00;';
+EXEC #esperar N'Se crea una tercera especialidad de prueba', @sql, 0;
+DECLARE @e3 smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Esp3');
+INSERT INTO #ctx (k, v) VALUES ('e3', CAST(@e3 AS nvarchar(10)));
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Mov'', @precio = 180.00, @ambito = ''specialty'', @id_especialidad = {e3};';
+EXEC #esperar N'Se crea un servicio de la tercera especialidad', @sql, 0;
+DECLARE @sm smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Mov');
+INSERT INTO #ctx (k, v) VALUES ('sm', CAST(@sm AS nvarchar(10)));
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sm}, @id_especialidad = {e2};';
+EXEC #esperar N'El servicio pasa de la tercera especialidad a e2 (la liga de e3 queda retirada)', @sql, 0;
+DECLARE @res3 int, @st3 datetime2(3) = DATEADD(hour, 16, CAST(CAST(DATEADD(day, 11, SYSUTCDATETIME()) AS date) AS datetime2(3)));
+INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva) VALUES ('RSV-' + CAST(@run AS varchar(4)) + '-3', 'online', @pac, @cta);
+SET @res3 = SCOPE_IDENTITY();
+INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, precio_unitario, fecha_inicio_programado, fecha_fin_programado,
+                                    id_turno_programado, nombre_laboratorio_congelado)
+VALUES (@sm, N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Mov', @res3, 180.00, @st3, DATEADD(minute, 60, @st3),
+        (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'), N'Laboratorio de PruebaCat' + CAST(@run AS nvarchar(4)) + N'Esp2');
+SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e3}, @activo = 0;';
+EXEC #esperar N'Una reserva pagada en otro laboratorio no bloquea la baja de la especialidad de la que el servicio salio', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.especialidad WHERE id_especialidad = @e3 AND activo = 0) THEN 1 ELSE 0 END;
+EXEC #verificar N'La tercera especialidad queda inactiva', @ok, N'sigue activa';
+
+-- Revision de PR #7: una edicion de descripcion solo de mayusculas o acentos tambien es un cambio (comparacion binaria) xd
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sg}, @descripcion = N''SERVICIO GENERAL DE PRUEBA'';';
+EXEC #esperar N'Corregir solo las mayusculas de la descripcion de un servicio', @sql, 0;
+SET @ok = CASE WHEN (SELECT descripcion FROM dbo.servicio WHERE id_servicio = @sg) COLLATE Latin1_General_BIN2 = N'SERVICIO GENERAL DE PRUEBA' THEN 1 ELSE 0 END;
+EXEC #verificar N'La descripcion quedo en mayusculas (antes la edicion se descartaba sin error)', @ok, N'la descripcion no cambio';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sg}, @descripcion = N''Servicio general de prueba (revisión)'';';
+EXEC #esperar N'Agregar un texto con acento a la descripcion', @sql, 0;
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sg}, @descripcion = N''Servicio general de prueba (revision)'';';
+EXEC #esperar N'Quitar solo el acento de la descripcion', @sql, 0;
+SET @ok = CASE WHEN (SELECT descripcion FROM dbo.servicio WHERE id_servicio = @sg) COLLATE Latin1_General_BIN2 = N'Servicio general de prueba (revision)' THEN 1 ELSE 0 END;
+EXEC #verificar N'La descripcion quedo sin acento', @ok, N'la descripcion no cambio';
+
+-- Revision de PR #7: ninguna especialidad se llama como el laboratorio de servicios generales (D-83), sin importar mayusculas ni acentos xd
+EXEC #foto 'f9a';
+SET @sql = N'EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm}'', @nombre = N''Servicios generales'', @codigo = ''{c3}'', @precio = 400.00;';
+EXEC #esperar N'No se crea una especialidad llamada Servicios generales (51043)', @sql, 51043, N'reservado';
+SET @sql = N'EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm}'', @nombre = N''SERVICIOS GENÉRALES'', @codigo = ''{c3}'', @precio = 400.00;';
+EXEC #esperar N'Tampoco con otras mayusculas ni acentos (51043)', @sql, 51043, N'reservado';
+SET @sql = N'EXEC dbo.usp_editar_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e1}, @nombre = N''servicios generales'';';
+EXEC #esperar N'No se renombra una especialidad como Servicios generales (51043)', @sql, 51043, N'reservado';
+EXEC #igual N'Esos rechazos no escribieron nada', 'f9a';
 
 -- ===== CA-07: servicio personalizado xd
 DECLARE @sp smallint = (SELECT id_servicio FROM dbo.servicio WHERE es_personalizado = 1);

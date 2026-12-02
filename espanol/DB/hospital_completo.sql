@@ -5328,7 +5328,7 @@ GO
   011_catalogos_admin.sql xd
   Catalogos del administrador (SPEC-017, modulo M8): especialidades, servicios y servicio personalizado, medicamentos con sus entradas y ajustes
   de existencia, consultorios, y lecturas de cada catalogo, de la ocupacion de consultorios y de los horarios xd
-  Se puede volver a correr: no cambia el esquema y todo se crea con CREATE OR ALTER xd
+  Se puede volver a correr: su unico cambio de esquema es la columna fecha_retiro de especialidad_servicio (idempotente, mas abajo) y todo lo demas se crea con CREATE OR ALTER xd
   Errores de negocio nuevos (solo 51040 a 51048; 51049 queda reservado sin usar): 51040 la cuenta de administrador de la demostracion no esta
   disponible (D-87; error del servidor), 51041 datos faltantes o invalidos, 51042 el registro no existe, 51043 nombre o codigo repetido o codigo que no
   puede cambiar, 51044 la especialidad no se puede desactivar, 51045 regla de servicios (personalizado, ambito o ligas),
@@ -5337,13 +5337,13 @@ GO
   Reglas: RN-18 (al menos diez especialidades activas), RN-19, D-62 (altas y bajas de especialidades), RN-37/RN-38/D-83 (un servicio de especialidad se liga
   a una sola especialidad; uno general a ninguna), D-39 (servicio personalizado con precio fijo de 100.00 y nunca en linea; quien lo cambia despues es P-02,
   aqui no se cambia), RN-60/RN-61 (fraccion, receta derivada y antibiotico solo en IV), D-24/PRN-03 (la existencia solo cambia por movimientos de
-  movimiento_inventario; todo ajuste lleva motivo), D-73 (un consultorio con bloques vigentes no se desactiva), D-47 (alcance del administrador),
+  movimiento_inventario; todo ajuste lleva motivo), D-73 (un consultorio con bloques vigentes no se desactiva), D-62 y D-86 (alcance de las operaciones; las que el lienzo no muestra y la existencia siguen abiertas en P-02 y en SPEC-017),
   D-51 (la aplicacion solo ejecuta procedimientos y lee vistas), D-87 (el actor de la demostracion es ADM-00001, indicado por identificador institucional) xd
   Contrato con el servidor: los procedimientos publicos se llaman FUERA de una transaccion abierta; un rechazo deshace por completo la
   transaccion de quien llama (SET XACT_ABORT ON y ROLLBACK en el CATCH), salvo usp_aplicar_movimiento_inventario, que respeta la ajena xd
   Lecturas decididas aqui y registradas en SPEC-017: una especialidad no se desactiva con servicios activos, tecnicos activos o servicios
   pagados por realizarse en su laboratorio (D-78, D-84); un servicio de especialidad no se liga a una especialidad inactiva; las ligas
-  especialidad_servicio se retiran con activo = 0, nunca se borran, y siguen el estado del servicio; no quedan menos de tres servicios
+  especialidad_servicio nunca se borran: la vigente (fecha_retiro nula) sigue el estado del servicio y las que dejo un cambio de ambito o de especialidad se marcan con fecha_retiro y activo = 0; no quedan menos de tres servicios
   activos distintos del personalizado (RN-18); un texto de solo espacios, tabuladores o saltos de linea esta en blanco xd
   Fuera de esta migracion: ausencias de doctores (ADM-10), la bitacora de cambios del catalogo (ADM-28, propuesta del lienzo) y "Quitar bloque" (ADM-11) xd
 */
@@ -5351,6 +5351,18 @@ USE Hospital;
 GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
+GO
+
+-- Unico cambio de esquema: fecha_retiro marca las ligas que dejo un cambio de ambito o de especialidad. Una liga vigente la tiene nula (activa o inactiva
+-- segun el servicio), asi que la especialidad de un servicio inactivo se lee de la liga vigente y no se infiere de cuantas ligas hay. Idempotente xd
+IF COL_LENGTH('dbo.especialidad_servicio', 'fecha_retiro') IS NULL
+    ALTER TABLE dbo.especialidad_servicio ADD fecha_retiro datetime2(3) NULL;
+GO
+-- Una base armada con la version anterior de este archivo: una liga inactiva de un servicio que tiene otra activa es una liga retirada xd
+IF COL_LENGTH('dbo.especialidad_servicio', 'fecha_retiro') IS NOT NULL
+    EXEC (N'UPDATE es SET fecha_retiro = SYSUTCDATETIME() FROM dbo.especialidad_servicio AS es
+            WHERE es.activo = 0 AND es.fecha_retiro IS NULL
+              AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS o WHERE o.id_servicio = es.id_servicio AND o.activo = 1 AND o.id_especialidad_servicio <> es.id_especialidad_servicio);');
 GO
 
 -- ============================================================ xd
@@ -5422,6 +5434,8 @@ BEGIN
         IF @codigo COLLATE Latin1_General_BIN2 NOT LIKE '[A-Z][A-Z][A-Z]'
             THROW 51041, N'El código institucional debe tener tres letras mayúsculas.', 1;
         IF @precio <= 0 THROW 51041, N'El precio de la consulta debe ser mayor que cero.', 1;
+        -- 'Servicios generales' es el laboratorio de los servicios generales (D-83): una especialidad con ese nombre tendria el mismo laboratorio xd
+        IF @nombre COLLATE Latin1_General_CI_AI = N'Servicios generales' THROW 51043, N'Ese nombre está reservado para el laboratorio de servicios generales.', 1;
         IF EXISTS (SELECT 1 FROM dbo.especialidad AS e WHERE e.nombre = @nombre OR e.codigo_institucional = @codigo)
             THROW 51043, N'Ya existe una especialidad con ese nombre o con ese código.', 1;
 
@@ -5469,6 +5483,8 @@ BEGIN
             THROW 51043, N'El código institucional no cambia después de crearse.', 1;
         -- Un cambio solo de mayusculas o acentos tambien es un cambio (comparacion binaria); la unicidad sigue siendo sin distinguir mayusculas xd
         IF @nombre IS NOT NULL AND @nombre COLLATE Latin1_General_BIN2 <> @nombre_ant COLLATE Latin1_General_BIN2 SET @cambia_nombre = 1;
+        IF @cambia_nombre = 1 AND @nombre COLLATE Latin1_General_CI_AI = N'Servicios generales'
+            THROW 51043, N'Ese nombre está reservado para el laboratorio de servicios generales.', 1;
         IF @cambia_nombre = 1
            AND EXISTS (SELECT 1 FROM dbo.especialidad AS e WHERE e.nombre = @nombre AND e.id_especialidad <> @id_especialidad)
             THROW 51043, N'Ya existe una especialidad con ese nombre o con ese código.', 1;
@@ -5540,7 +5556,7 @@ BEGIN
                 IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
                            WHERE ss.estado_cumplimiento = 'to_perform' AND ss.fecha_inicio_programado > @ref
                              AND (ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre_esp
-                                  OR EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = ss.id_servicio AND es.id_especialidad = @id_especialidad)))
+                                  OR EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = ss.id_servicio AND es.id_especialidad = @id_especialidad AND es.fecha_retiro IS NULL)))
                     THROW 51044, N'La especialidad tiene servicios pagados por realizarse en su laboratorio y no se puede desactivar.', 1;
             END;
             UPDATE dbo.especialidad SET activo = @activo WHERE id_especialidad = @id_especialidad;
@@ -5652,7 +5668,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     DECLARE @cuenta int, @n_ant nvarchar(80), @p_ant decimal(12,2), @a_ant varchar(10), @d_ant nvarchar(300), @r_ant bit, @act_ant bit, @pers bit, @rr_ant bit;
-    DECLARE @esp_ant smallint, @esp_act smallint, @n_ligas int, @a_nuevo varchar(10), @esp_nueva smallint, @act_nuevo bit, @id_encontrado smallint;
+    DECLARE @esp_ant smallint, @a_nuevo varchar(10), @esp_nueva smallint, @act_nuevo bit, @id_encontrado smallint;
     DECLARE @rc int, @mueve bit, @esp_activa bit, @activos int;
     BEGIN TRY
         EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
@@ -5681,11 +5697,10 @@ BEGIN
                           OR @reservable_en_linea IS NOT NULL OR @activo IS NOT NULL OR @requiere_receta IS NOT NULL)
             THROW 51045, N'El servicio personalizado conserva su nombre, su precio de 100.00, su ámbito y su estado, y no se reserva en línea.', 1;
 
-        -- Especialidad vigente de un servicio de especialidad: la liga activa; si el servicio esta inactivo, su unica liga xd
-        SELECT @n_ligas = COUNT(*) FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = @id_servicio;
-        SELECT TOP (1) @esp_act = es.id_especialidad FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = @id_servicio AND es.activo = 1 ORDER BY es.id_especialidad_servicio;
+        -- Especialidad vigente de un servicio de especialidad: su liga vigente (sin fecha_retiro), este el servicio activo o inactivo xd
         IF @a_ant = 'specialty'
-            SET @esp_ant = COALESCE(@esp_act, CASE WHEN @n_ligas = 1 THEN (SELECT TOP (1) es.id_especialidad FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = @id_servicio) END);
+            SELECT TOP (1) @esp_ant = es.id_especialidad FROM dbo.especialidad_servicio AS es
+            WHERE es.id_servicio = @id_servicio AND es.fecha_retiro IS NULL ORDER BY es.id_especialidad_servicio DESC;
         SET @a_nuevo = ISNULL(@ambito, @a_ant);
         SET @act_nuevo = ISNULL(@activo, @act_ant);
         IF @a_nuevo = 'general' AND @id_especialidad IS NOT NULL THROW 51045, N'Un servicio general no se liga a ninguna especialidad.', 1;
@@ -5718,7 +5733,8 @@ BEGIN
         BEGIN
             UPDATE dbo.servicio SET nombre = @nombre WHERE id_servicio = @id_servicio;
         END;
-        IF @descripcion IS NOT NULL AND @descripcion <> ISNULL(@d_ant, N'')
+        -- Comparacion binaria: un cambio solo de mayusculas o acentos tambien es un cambio xd
+        IF @descripcion IS NOT NULL AND @descripcion COLLATE Latin1_General_BIN2 <> ISNULL(@d_ant, N'') COLLATE Latin1_General_BIN2
         BEGIN
             UPDATE dbo.servicio SET descripcion = NULLIF(@descripcion, N'') WHERE id_servicio = @id_servicio;
         END;
@@ -5742,13 +5758,15 @@ BEGIN
         BEGIN
             UPDATE dbo.servicio SET ambito = @a_nuevo WHERE id_servicio = @id_servicio;
         END;
-        -- Ligas (nunca se borran): general ninguna activa; especialidad una sola, con el estado del servicio; las demas quedan retiradas xd
-        UPDATE dbo.especialidad_servicio SET activo = 0
-        WHERE id_servicio = @id_servicio AND activo = 1 AND (@a_nuevo = 'general' OR id_especialidad <> @esp_nueva);
+        -- Ligas (nunca se borran): general ninguna vigente; especialidad una sola vigente, con el estado del servicio; las demas quedan retiradas
+        -- (activo = 0 y fecha_retiro) y una liga retirada que vuelve a ser la vigente recupera fecha_retiro nula xd
+        UPDATE dbo.especialidad_servicio SET activo = 0, fecha_retiro = SYSUTCDATETIME()
+        WHERE id_servicio = @id_servicio AND fecha_retiro IS NULL AND (@a_nuevo = 'general' OR id_especialidad <> @esp_nueva);
         IF @a_nuevo = 'specialty'
         BEGIN
             IF EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = @id_servicio AND es.id_especialidad = @esp_nueva)
-                UPDATE dbo.especialidad_servicio SET activo = @act_nuevo WHERE id_servicio = @id_servicio AND id_especialidad = @esp_nueva AND activo <> @act_nuevo;
+                UPDATE dbo.especialidad_servicio SET activo = @act_nuevo, fecha_retiro = NULL
+                WHERE id_servicio = @id_servicio AND id_especialidad = @esp_nueva AND (activo <> @act_nuevo OR fecha_retiro IS NOT NULL);
             ELSE
                 INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo) VALUES (@esp_nueva, @id_servicio, @act_nuevo);
         END;
@@ -6119,12 +6137,11 @@ SELECT s.id_servicio AS serviceId,
        l.activo AS linkActive,
        e.activo AS specialtyActive
 FROM dbo.servicio AS s
--- Una sola fila por servicio: su liga activa; si esta inactivo y solo tiene una liga, esa; las ligas retiradas no se muestran xd
+-- Una sola fila por servicio: su liga vigente (sin fecha_retiro), activa o inactiva segun el servicio; las ligas retiradas no se muestran xd
 OUTER APPLY (SELECT TOP (1) es.id_especialidad, es.activo
              FROM dbo.especialidad_servicio AS es
-             WHERE es.id_servicio = s.id_servicio
-               AND (es.activo = 1 OR (SELECT COUNT(*) FROM dbo.especialidad_servicio AS es2 WHERE es2.id_servicio = s.id_servicio) = 1)
-             ORDER BY es.activo DESC, es.id_especialidad_servicio) AS l
+             WHERE es.id_servicio = s.id_servicio AND es.fecha_retiro IS NULL
+             ORDER BY es.id_especialidad_servicio DESC) AS l
 LEFT JOIN dbo.especialidad AS e ON e.id_especialidad = l.id_especialidad;
 GO
 
