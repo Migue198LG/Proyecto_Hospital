@@ -264,16 +264,21 @@ SQL
         echo "FALLA candado ronda $ronda: la preparacion fallo"; sed 's/^/  /' "$TMP/setup.out"; FALLAS=$((FALLAS + 1)); continue
     fi
     BARRERA=$(barrera)
+    # Cada sesion deja una marca de hora del servidor (SYSDATETIME, formato 114) para probar el orden: el candado de tecnico debe estar tomado
+    # ANTES de que la desactivacion empiece. Se revisa el estado de salida y la salida de las tres sesiones xd
     ( sql > "$TMP/x.out" 2>&1 <<SQL
 SET NOCOUNT ON;
 IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
+ELSE PRINT 'BARRERA PERDIDA';
 BEGIN TRANSACTION;
 SELECT COUNT(*) FROM dbo.tecnico WITH (TABLOCKX, HOLDLOCK);
+PRINT 'X_TOMADA ' + CONVERT(varchar(12), SYSDATETIME(), 114);
 WAITFOR DELAY '00:00:03';
 COMMIT TRANSACTION;
 PRINT 'X_LIBERADA';
 SQL
       ) &
+    PID_X=$!
     ( sql > "$TMP/b.out" 2>&1 <<SQL
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
@@ -281,10 +286,12 @@ IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BA
 ELSE PRINT 'BARRERA PERDIDA';
 WAITFOR DELAY '00:00:00.500';
 DECLARE @x smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE nombre = N'${PREF}');
+PRINT 'B_INICIO ' + CONVERT(varchar(12), SYSDATETIME(), 114);
 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = 'ADM-00001', @id_especialidad = @x, @activo = 0;
 PRINT 'B_DESACTIVADA';
 SQL
       ) &
+    PID_B=$!
     ( sql > "$TMP/a.out" 2>&1 <<SQL
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
@@ -311,9 +318,22 @@ ELSE PRINT 'ESPECIALIDAD_INACTIVA';
 COMMIT TRANSACTION;
 SQL
       ) &
-    wait
-    if grep -q "BARRERA PERDIDA" "$TMP/a.out" "$TMP/b.out"; then
+    PID_A=$!
+    wait "$PID_X"; ST_X=$?
+    wait "$PID_B"; ST_B=$?
+    wait "$PID_A"; ST_A=$?
+    if grep -q "BARRERA PERDIDA" "$TMP/a.out" "$TMP/b.out" "$TMP/x.out"; then
         echo "FALLA candado ronda $ronda: una sesion llego tarde a la barrera"; FALLAS=$((FALLAS + 1)); continue
+    fi
+    if [ "$ST_X" -ne 0 ] || [ "$ST_B" -ne 0 ] || [ "$ST_A" -ne 0 ] || ! grep -q "X_LIBERADA" "$TMP/x.out"; then
+        echo "FALLA candado ronda $ronda: una sesion termino con error (estados X=$ST_X B=$ST_B A=$ST_A)"
+        sed 's/^/  X: /' "$TMP/x.out"; sed 's/^/  B: /' "$TMP/b.out"; sed 's/^/  A: /' "$TMP/a.out"; FALLAS=$((FALLAS + 1)); continue
+    fi
+    HORA_X=$(sed -n 's/^X_TOMADA //p' "$TMP/x.out" | head -1 | tr -d '\r ')
+    HORA_B=$(sed -n 's/^B_INICIO //p' "$TMP/b.out" | head -1 | tr -d '\r ')
+    # Las horas tienen el mismo formato (hh:mm:ss:mmm), asi que la comparacion de texto ordena; una ronda que cruce la medianoche falla y se repite xd
+    if [ -z "$HORA_X" ] || [ -z "$HORA_B" ] || [[ ! "$HORA_X" < "$HORA_B" ]]; then
+        echo "FALLA candado ronda $ronda: el candado de tecnico no estaba tomado antes de empezar la desactivacion (X_TOMADA=${HORA_X:-falta} B_INICIO=${HORA_B:-falta})"; FALLAS=$((FALLAS + 1)); continue
     fi
     INCOHERENTE=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.especialidad e WHERE e.nombre = N'${PREF}' AND e.activo = 0 AND EXISTS (SELECT 1 FROM dbo.cita c WHERE c.id_especialidad = e.id_especialidad AND c.id_estado_cita IN (1, 2) AND c.fecha_inicio > SYSUTCDATETIME())" | head -1 | tr -d '\r')
     if ! grep -q "B_DESACTIVADA" "$TMP/b.out"; then
@@ -327,11 +347,19 @@ SQL
     fi
 done
 
-# Parte 4: dos altas simultaneas de la misma especialidad xd
+# Parte 4: dos altas simultaneas de especialidades con el mismo nombre y codigos distintos. Una tercera sesion toma un candado compartido de la
+# tabla (no estorba la lectura de la comprobacion previa, pero si la insercion) y no lo suelta hasta ver, en sys.dm_exec_requests, que las dos
+# altas esperan el candado de insercion (IX; la segunda se forma tras la primera): asi las dos pasaron la comprobacion de existencia antes de que ninguna insertara y la llave duplicada
+# (2601/2627 traducida a 51043) es la unica que puede rechazar a la segunda. Las altas esperan un segundo despues de la barrera para que el
+# candado ya este tomado, y las marcas de hora lo comprueban xd
 for ronda in 1 2 3; do
     RUN=$(( (RANDOM % 9000) + 1000 ))
     PREF="PruebaCatN${RUN}"
-    COD=$(sql -h -1 -W -Q "SET NOCOUNT ON; DECLARE @c char(3) = 'SAA'; WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @c) SET @c = 'S' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26); SELECT @c" | head -1 | tr -d '\r')
+    CODS=$(sql -h -1 -W -Q "SET NOCOUNT ON; DECLARE @a char(3) = 'SAA', @b char(3) = 'TAA'; WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @a) SET @a = 'S' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26); WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @b) SET @b = 'T' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26); SELECT @a + ' ' + @b" | head -1 | tr -d '\r')
+    COD1="${CODS%% *}"; COD2="${CODS##* }"
+    if [ -z "$COD1" ] || [ -z "$COD2" ] || [ "$COD1" = "$COD2" ]; then
+        echo "FALLA alta ronda $ronda: no se obtuvieron dos codigos distintos sin usar ($CODS)"; FALLAS=$((FALLAS + 1)); continue
+    fi
     BARRERA=$(barrera)
     alta() {
         sql <<SQL
@@ -339,24 +367,61 @@ SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
 ELSE PRINT 'BARRERA PERDIDA';
-EXEC dbo.usp_crear_especialidad @identificador_administrador = 'ADM-00001', @nombre = N'${PREF}', @codigo = '${COD}', @precio = 100.00;
+WAITFOR DELAY '00:00:01';
+PRINT 'ALTA_INICIO ' + CONVERT(varchar(12), SYSDATETIME(), 114);
+EXEC dbo.usp_crear_especialidad @identificador_administrador = 'ADM-00001', @nombre = N'${PREF}', @codigo = '$1', @precio = 100.00;
 PRINT 'ALTA_CONFIRMADA';
 SQL
     }
-    ( alta > "$TMP/a.out" 2>&1 ) &
-    ( alta > "$TMP/b.out" 2>&1 ) &
-    wait
-    if grep -q "BARRERA PERDIDA" "$TMP/a.out" "$TMP/b.out"; then
+    ( sql > "$TMP/x.out" 2>&1 <<SQL
+SET NOCOUNT ON;
+IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
+ELSE PRINT 'BARRERA PERDIDA';
+BEGIN TRANSACTION;
+SELECT COUNT(*) FROM dbo.especialidad WITH (TABLOCK, HOLDLOCK);
+PRINT 'X_TOMADA ' + CONVERT(varchar(12), SYSDATETIME(), 114);
+DECLARE @n int = 0, @t int = 0;
+WHILE @t < 200
+BEGIN
+    SELECT @n = COUNT(*) FROM sys.dm_exec_requests WHERE session_id <> @@SPID AND database_id = DB_ID() AND wait_type = 'LCK_M_IX';
+    IF @n >= 2 BREAK;
+    WAITFOR DELAY '00:00:00.100';
+    SET @t += 1;
+END;
+IF @n >= 2 PRINT 'AMBAS_BLOQUEADAS'; ELSE PRINT 'NO_BLOQUEADAS ' + CAST(@n AS varchar(10));
+COMMIT TRANSACTION;
+PRINT 'X_LIBERADA';
+SQL
+      ) &
+    PID_X=$!
+    ( alta "$COD1" > "$TMP/a.out" 2>&1 ) &
+    PID_A=$!
+    ( alta "$COD2" > "$TMP/b.out" 2>&1 ) &
+    PID_B=$!
+    wait "$PID_X"; ST_X=$?
+    wait "$PID_A"; ST_A=$?
+    wait "$PID_B"; ST_B=$?
+    if grep -q "BARRERA PERDIDA" "$TMP/a.out" "$TMP/b.out" "$TMP/x.out"; then
         echo "FALLA alta ronda $ronda: una sesion llego tarde a la barrera"; FALLAS=$((FALLAS + 1)); continue
+    fi
+    if [ "$ST_X" -ne 0 ] || ! grep -q "X_TOMADA" "$TMP/x.out" || ! grep -q "AMBAS_BLOQUEADAS" "$TMP/x.out" || ! grep -q "X_LIBERADA" "$TMP/x.out"; then
+        echo "FALLA alta ronda $ronda: la sesion del candado no confirmo que las dos altas esperaban la insercion (estado X=$ST_X)"; sed 's/^/  X: /' "$TMP/x.out"; FALLAS=$((FALLAS + 1)); continue
+    fi
+    HORA_X=$(sed -n 's/^X_TOMADA //p' "$TMP/x.out" | head -1 | tr -d '\r ')
+    HORA_A=$(sed -n 's/^ALTA_INICIO //p' "$TMP/a.out" | head -1 | tr -d '\r ')
+    HORA_B=$(sed -n 's/^ALTA_INICIO //p' "$TMP/b.out" | head -1 | tr -d '\r ')
+    if [ -z "$HORA_X" ] || [ -z "$HORA_A" ] || [ -z "$HORA_B" ] || [[ ! "$HORA_X" < "$HORA_A" ]] || [[ ! "$HORA_X" < "$HORA_B" ]]; then
+        echo "FALLA alta ronda $ronda: el candado no estaba tomado antes de las altas (X=${HORA_X:-falta} A=${HORA_A:-falta} B=${HORA_B:-falta})"; FALLAS=$((FALLAS + 1)); continue
     fi
     OK_N=$(cat "$TMP/a.out" "$TMP/b.out" | grep -c "ALTA_CONFIRMADA")
     E51043=$(cat "$TMP/a.out" "$TMP/b.out" | grep -c "Msg 51043,")
     CRUDO=$(cat "$TMP/a.out" "$TMP/b.out" | grep -cE "Msg (2601|2627),")
     FILAS=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.especialidad WHERE nombre = N'${PREF}'" | head -1 | tr -d '\r')
-    if [ "$OK_N" -ne 1 ] || [ "$E51043" -ne 1 ] || [ "$CRUDO" -ne 0 ] || [ "$FILAS" != "1" ]; then
-        echo "FALLA alta ronda $ronda: altas=$OK_N 51043=$E51043 llave_cruda=$CRUDO filas=$FILAS (se esperaba 1, 1, 0 y 1)"; sed 's/^/  A: /' "$TMP/a.out"; sed 's/^/  B: /' "$TMP/b.out"; FALLAS=$((FALLAS + 1))
+    ESTADOS=$(( (ST_A == 0 ? 1 : 0) + (ST_B == 0 ? 1 : 0) ))
+    if [ "$OK_N" -ne 1 ] || [ "$E51043" -ne 1 ] || [ "$CRUDO" -ne 0 ] || [ "$FILAS" != "1" ] || [ "$ESTADOS" -ne 1 ]; then
+        echo "FALLA alta ronda $ronda: altas=$OK_N 51043=$E51043 llave_cruda=$CRUDO filas=$FILAS salidas_sin_error=$ESTADOS (se esperaba 1, 1, 0, 1 y 1)"; sed 's/^/  A: /' "$TMP/a.out"; sed 's/^/  B: /' "$TMP/b.out"; FALLAS=$((FALLAS + 1))
     else
-        echo "OK  alta ronda $ronda: una alta, un 51043 y una sola fila"
+        echo "OK  alta ronda $ronda: con las dos altas bloqueadas tras la comprobacion previa, una alta, un 51043 y una sola fila"
     fi
 done
 
