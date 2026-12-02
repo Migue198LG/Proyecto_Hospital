@@ -6592,14 +6592,15 @@ GO
 -- UI-K01: busca una receta emitida por folio y devuelve solo folio, numero de linea y nombre del medicamento (RN-31); un folio inexistente no da filas xd
 CREATE OR ALTER PROCEDURE dbo.usp_buscar_receta_caja
     @identificador_cajero varchar(20),
-    @folio varchar(20)
+    @folio varchar(8000)
 AS
 BEGIN
     SET NOCOUNT ON;
     DECLARE @cuenta int;
     EXEC dbo.usp_resolver_cajero @identificador = @identificador_cajero, @cuenta = @cuenta OUTPUT;
     SET @folio = dbo.fn_texto_limpio(@folio);
-    IF @folio IS NULL OR @folio = '' OR LEN(@folio) > 20 THROW 51009, N'Falta el folio de la receta.', 1;
+    IF @folio IS NULL OR @folio = '' THROW 51009, N'Falta el folio de la receta.', 1;
+    IF LEN(@folio) > 20 THROW 51009, N'El folio de la receta admite hasta 20 caracteres.', 1;
     SELECT r.folio AS folio, pr.numero_linea AS lineNumber, pr.texto_medicamento AS medicationName
     FROM dbo.receta AS r
     LEFT JOIN dbo.partida_receta AS pr ON pr.id_receta = r.id_receta
@@ -6612,14 +6613,14 @@ GO
 -- concede a la aplicacion. El orden de candados y la regla "ninguna lectura de venta, linea_venta ni medicamento despues de L2" estan en el encabezado xd
 CREATE OR ALTER PROCEDURE dbo.usp_cobrar_venta_con_referencia
     @id_cuenta_cajero int,
-    @token_cobro varchar(40),
+    @token_cobro varchar(8000),
     @id_paciente int = NULL,
     @id_cliente_sin_cuenta int = NULL,
     @nombre_cliente nvarchar(4000) = NULL,
     @lineas nvarchar(max),
     @total_esperado decimal(12,2),
     @origen_receta varchar(10) = NULL,
-    @folio_receta varchar(20) = NULL,
+    @folio_receta varchar(8000) = NULL,
     @receta_confirmada bit = 0,
     @registro_antibiotico_anotado bit = NULL,
     @vigencia_y_saldo_confirmados bit = NULL,
@@ -6645,6 +6646,7 @@ BEGIN
         -- ---- Paso 1: forma de los datos, antes de cualquier transaccion ---- xd
         IF @id_cuenta_cajero IS NULL OR @token_cobro IS NULL THROW 51009, N'Faltan datos obligatorios del cobro.', 1;
         IF @total_esperado IS NULL OR @total_esperado <= 0 THROW 51009, N'Falta el total que mostró la pantalla.', 1;
+        IF LEN(@token_cobro) > 40 THROW 51009, N'El token de cobro admite hasta 40 caracteres.', 1;
         IF @token_cobro = '' OR @token_cobro COLLATE Latin1_General_BIN2 LIKE '%[^-A-Za-z0-9_]%'
             THROW 51009, N'El token de cobro debe tener de 1 a 40 letras, dígitos, guion o guion bajo.', 1;
         SET @nombre_cliente = dbo.fn_texto_limpio(@nombre_cliente);
@@ -6680,6 +6682,7 @@ BEGIN
 
         SET @receta_confirmada = ISNULL(@receta_confirmada, 0);
         SET @folio_receta = NULLIF(dbo.fn_texto_limpio(@folio_receta), N'');
+        IF LEN(@folio_receta) > 20 THROW 51009, N'El folio de la receta admite hasta 20 caracteres.', 1;
         IF @origen_receta IS NOT NULL AND @origen_receta NOT IN ('hospital', 'external') THROW 51031, N'El origen de la receta no es válido.', 1;
         IF @origen_receta = 'hospital' AND @folio_receta IS NULL THROW 51031, N'Falta el folio de la receta del hospital.', 1;
         IF @origen_receta = 'external' AND @folio_receta IS NOT NULL THROW 51031, N'Una receta externa no lleva folio del hospital.', 1;
@@ -6718,7 +6721,7 @@ BEGIN
             FROM dbo.verificacion_receta_venta AS x LEFT JOIN dbo.receta AS r ON r.id_receta = x.id_receta
             WHERE x.id_venta = @id_venta;
             IF @mismo = 1 AND NOT ((@hay_verif = 0 AND @origen_receta IS NULL)
-                                   OR (@hay_verif = 1 AND @origen_receta = @v_origen AND ISNULL(@folio_receta, '') = ISNULL(@v_folio, '')
+                                   OR (@hay_verif = 1 AND ISNULL(@origen_receta, '') = @v_origen AND ISNULL(@folio_receta, '') = ISNULL(@v_folio, '')
                                        AND ISNULL(CAST(@registro_antibiotico_anotado AS int), -1) = ISNULL(CAST(@v_reg AS int), -1)
                                        AND ISNULL(CAST(@vigencia_y_saldo_confirmados AS int), -1) = ISNULL(CAST(@v_vig AS int), -1)
                                        AND ISNULL(@accion_documento, '') = ISNULL(@v_accion, '')))
@@ -6829,14 +6832,14 @@ GO
 -- Cobro de una venta de medicamentos (UI-K01, UI-K03): resuelve el cajero por su identificador institucional (D-87) y llama al procedimiento interno xd
 CREATE OR ALTER PROCEDURE dbo.usp_cobrar_venta
     @identificador_cajero varchar(20),
-    @token_cobro varchar(40),
+    @token_cobro varchar(8000),
     @id_paciente int = NULL,
     @id_cliente_sin_cuenta int = NULL,
     @nombre_cliente nvarchar(4000) = NULL,
     @lineas nvarchar(max),
     @total_esperado decimal(12,2),
     @origen_receta varchar(10) = NULL,
-    @folio_receta varchar(20) = NULL,
+    @folio_receta varchar(8000) = NULL,
     @receta_confirmada bit = 0,
     @registro_antibiotico_anotado bit = NULL,
     @vigencia_y_saldo_confirmados bit = NULL,

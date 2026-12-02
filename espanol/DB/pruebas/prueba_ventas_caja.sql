@@ -386,6 +386,23 @@ EXEC #venta N'CA-18: el reenvio con origen externo (51034)', 51034, N'{tk}-i2', 
     @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''retained''';
 EXEC #venta N'CA-18: el reenvio sin verificacion (51034)', 51034, N'{tk}-i2', @l_a4, N'40.25';
 EXEC #igual N'CA-18: los rechazos de la venta con verificacion no escribieron', 'f4';
+-- Venta con verificacion externa y sin antibiotico (fracciones III y V): reenviarla sin verificacion tambien es otra venta (la comparacion es segura ante nulos) xd
+EXEC #venta N'CA-18: se cobra una venta de fraccion III con verificacion externa', 0, N'{tk}-i3', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
+EXEC #foto 'f4b';
+EXEC #venta N'CA-18: el reenvio de la fraccion III con la misma verificacion devuelve el recibo original', 0, N'{tk}-i3', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
+EXEC #venta N'CA-18: el reenvio de la fraccion III sin verificacion (51034)', 51034, N'{tk}-i3', @l_m3, N'25.50';
+EXEC #venta N'CA-18: el reenvio de la fraccion V con verificacion externa, sin verificacion (51034)', 51034, N'{tk}-s2', @l_m5, N'10.00';
+EXEC #igual N'CA-18: los reenvios sin verificacion de ventas con verificacion externa no escribieron', 'f4b';
+
+-- Longitudes: un token de mas de 40 caracteres o un folio de mas de 20 se rechaza (51009) en lugar de truncarse xd
+EXEC #foto 'f4c';
+EXEC #venta N'CA-18: un token de 41 caracteres (51009)', 51009, N'{tk}-0123456789012345678901234567890123', @l_m5, N'10.00';
+EXEC #venta N'CA-18: otro token de 41 caracteres que comparte 40 con el anterior (51009)', 51009, N'{tk}-0123456789012345678901234567890129', @l_m5, N'10.00';
+EXEC #venta N'CA-01: un folio de receta del hospital de 21 caracteres (51009)', 51009, N'{tk}-l1', @l_m3, N'25.50', @verif = N'@origen_receta = ''hospital'', @folio_receta = ''REC-9999-9999999999999'', @receta_confirmada = 1';
+SET @sql = N'EXEC dbo.usp_buscar_receta_caja @identificador_cajero = ''{caj}'', @folio = ''REC-9999-9999999999999'';';
+EXEC #esperar N'CA-01: un folio de 21 caracteres en la busqueda (51009)', @sql, 51009;
+EXEC #igual N'CA-01 y CA-18: los rechazos por longitud no escribieron', 'f4c';
+EXEC #foto 'f4';
 
 -- ===== CA-10 y CA-21: comprador, formas de las lineas y existencia de medicamento y comprador xd
 EXEC #venta N'CA-10: sin comprador (51009)', 51009, N'{tk}-c1', @l_m5, N'10.00', @comprador = N'@id_paciente = NULL';
