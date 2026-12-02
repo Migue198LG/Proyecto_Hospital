@@ -7,7 +7,7 @@
   51021 no hay una cuenta autorizada para cancelar la cita de este paciente; 51009, 51010 y 51016 se reusan. 50002 es un error de uso interno del ayudante de reembolsos (no es de negocio) xd
   Reglas: D-04 (el reembolso de consultas es en linea), D-24 (redondeo con empates lejos de cero), D-38 (reembolso simulado),
   D-75/RN-07 (48 h o mas 100 %, 24 h o mas y menos de 48 h 50 %, menos de 24 h 0 %), D-78 (los servicios no se reembolsan),
-  D-80 (una cita gratuita no da reembolso), D-82 (una cadena reembolsa el pago original una sola vez), D-87 (actores de la demostracion),
+  D-80 (una cita gratuita no da reembolso), D-82 (una cadena reembolsa el pago original una sola vez; la unicidad por pago es provisional, pregunta (4) de SPEC-013), D-87 (actores de la demostracion),
   D-89 (barridos desde un temporizador del servidor), PAC-15 (el reembolso nace en proceso), PAC-40 (al paciente no se le pide motivo) xd
   Los procedimientos internos reciben la referencia de tiempo para poder probarlos con fechas fijas; no se conceden a la aplicacion xd
 */
@@ -38,7 +38,8 @@ BEGIN
 END;
 GO
 
--- D-82: un pago verificado se reembolsa una sola vez; si hay datos que lo impiden, se detiene sin borrar nada xd
+-- Un pago verificado se reembolsa una sola vez: lectura provisional de la pregunta abierta (4) de SPEC-013 (D-82 solo cubre una cadena);
+-- tambien impide una nueva fila tras un reembolso fallido. Si hay datos que lo impiden, se detiene sin borrar nada xd
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_solicitud_reembolso_pago' AND object_id = OBJECT_ID(N'dbo.solicitud_reembolso'))
 BEGIN
     IF EXISTS (SELECT 1 FROM dbo.solicitud_reembolso GROUP BY id_pago_en_linea HAVING COUNT(*) > 1)
@@ -276,11 +277,11 @@ BEGIN
     DECLARE @cta_paciente int, @cta_tutor int, @es_menor bit, @cuenta int, @es_recepcion bit;
     DECLARE @id_pago int, @pagado decimal(12,2), @porcentaje decimal(5,2) = 0.00, @derecho decimal(12,2) = 0.00;
     DECLARE @motivo nvarchar(300), @tipo_actor varchar(12);
-    -- Siempre abre su propia transaccion (con INSERT ... EXEC el contador ya vale 1 sin ser una transaccion de usuario y el candado lo exige);
-    -- el vencimiento anticipado se confirma y el error se deshace solo si quien llama no tenia una transaccion abierta xd
+    -- Abre su propia transaccion solo si quien llama no tenia una (como usp_vencer_citas); con INSERT ... EXEC el contador ya vale 1 y el candado
+    -- lo acepta. Dentro de una transaccion ajena no confirma ni deshace: un error la deja sin poder confirmarse (XACT_ABORT ON) y quien llama la deshace xd
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
-        BEGIN TRANSACTION;
+        IF @propia = 1 BEGIN TRANSACTION;
 
         -- Candados: primero el global de la agenda, luego el de la cita xd
         EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
@@ -381,7 +382,7 @@ BEGIN
                @derecho AS refundAmount,
                CASE WHEN @derecho > 0 THEN 'processing' END AS refundState;
 
-        COMMIT TRANSACTION;
+        IF @propia = 1 COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
         IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
@@ -475,10 +476,12 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     DECLARE @rc int, @ref datetime2(3), @vencidas int, @completados int;
+    -- Abre su propia transaccion solo si quien llama no tenia una; con INSERT ... EXEC el contador ya vale 1 y un ROLLBACK daria 3915 xd
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
         IF @retraso_reembolso_minutos IS NULL OR @retraso_reembolso_minutos < 1 OR @retraso_reembolso_minutos > 1440
             THROW 51009, N'El retraso de los reembolsos debe estar entre 1 y 1440 minutos.', 1;
-        BEGIN TRANSACTION;
+        IF @propia = 1 BEGIN TRANSACTION;
         EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
         IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
         SET @ref = SYSUTCDATETIME();
@@ -488,10 +491,10 @@ BEGIN
         EXEC dbo.usp_procesar_reembolsos @fecha_referencia = @ref, @retraso_minutos = @retraso_reembolso_minutos, @completados = @completados OUTPUT;
 
         SELECT @vencidas AS expiredCount, @completados AS completedRefunds;
-        COMMIT TRANSACTION;
+        IF @propia = 1 COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
-        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH;
 END;

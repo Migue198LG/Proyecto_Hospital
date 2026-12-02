@@ -534,7 +534,7 @@ BEGIN CATCH
     SET @xst = XACT_STATE();
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
 END CATCH;
-SET @ok = CASE WHEN @en = 51017 AND @tcn >= 1 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @ck AND id_estado_cita = 1) THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN @en = 51017 AND @tcn = 1 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @ck AND id_estado_cita = 1) THEN 1 ELSE 0 END;
 SET @det = CONCAT(N'error ', @en, N' transacciones al capturar ', @tcn);
 EXEC #verificar N'Retencion vencida dentro de una transaccion ajena: 51017, la transaccion de quien llama sigue abierta y el procedimiento no confirma el vencimiento', @ok, @det;
 
