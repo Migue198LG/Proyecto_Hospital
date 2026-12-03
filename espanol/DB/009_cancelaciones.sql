@@ -9,6 +9,8 @@
   D-75/RN-07 (48 h o mas 100 %, 24 h o mas y menos de 48 h 50 %, menos de 24 h 0 %), D-78 (los servicios no se reembolsan),
   D-80 (una cita gratuita no da reembolso), D-82 (una cadena reembolsa el pago original una sola vez; la unicidad por pago es provisional, pregunta (4) de SPEC-013), D-87 (actores de la demostracion),
   D-89 (barridos desde un temporizador del servidor), PAC-15 (el reembolso nace en proceso), PAC-40 (al paciente no se le pide motivo) xd
+  D-91 (inasistencia automatica): una cita pagada (estado 2) pasa al estado 7 cuando ya pasaron 15 minutos del inicio sin llegada y sin consulta iniciada (receta);
+  el estado efectivo lo calculan fn_estado_efectivo_cita (lecturas) y usp_marcar_inasistencias (escrituras y barridos); no hay reembolso (D-43) xd
   Los procedimientos internos reciben la referencia de tiempo para poder probarlos con fechas fijas; no se conceden a la aplicacion xd
 */
 USE Hospital;
@@ -51,6 +53,79 @@ GO
 -- ============================================================ xd
 -- Funciones xd
 -- ============================================================ xd
+
+-- Estado efectivo de una cita (D-24, D-89, D-91): el estado 1 con el plazo de pago vencido es 3, y el estado 2 con mas de 15 minutos
+-- pasados del inicio, sin llegada y sin receta (consulta iniciada), es 7, aunque el barrido aun no lo haya escrito. El limite es estricto:
+-- con la referencia exactamente en inicio + 15 minutos todavia se puede registrar la llegada (D-43) xd
+CREATE OR ALTER FUNCTION dbo.fn_estado_efectivo_cita (@id_cita int, @id_estado tinyint, @limite_pago datetime2(3), @inicio datetime2(3), @referencia_utc datetime2(3))
+RETURNS TABLE
+AS
+RETURN
+SELECT CASE
+           WHEN @id_estado = 1 AND @limite_pago < @referencia_utc THEN CAST(3 AS tinyint)
+           WHEN @id_estado = 2 AND @referencia_utc > DATEADD(minute, 15, @inicio)
+                AND NOT EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = @id_cita)
+                AND NOT EXISTS (SELECT 1 FROM dbo.receta AS r WHERE r.id_cita = @id_cita)
+               THEN CAST(7 AS tinyint)
+           ELSE @id_estado
+       END AS id_estado;
+GO
+
+-- Inasistencia automatica (D-91): pasa a estado 7 las citas en estado 2 con mas de 15 minutos desde el inicio, sin llegada y sin receta.
+-- Solo cambia el estado y deja la bitacora del sistema: no crea reembolsos ni toca pagos (D-43). @id_paciente nulo las revisa todas.
+-- Interno; abre su propia transaccion si no hay una, con el candado agenda_citas xd
+CREATE OR ALTER PROCEDURE dbo.usp_marcar_inasistencias
+    @fecha_referencia datetime2(3) = NULL,
+    @id_paciente int = NULL,
+    @marcadas int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    DECLARE @rc int, @ref datetime2(3);
+    DECLARE @marcadas_t TABLE (
+        id_cita int NOT NULL,
+        folio varchar(20) NOT NULL,
+        fecha_inicio datetime2(3) NOT NULL,
+        id_especialidad smallint NOT NULL,
+        precio decimal(12,2) NOT NULL,
+        id_politica_cancelacion smallint NOT NULL
+    );
+    BEGIN TRY
+        IF @propia = 1 BEGIN TRANSACTION;
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+
+        UPDATE c
+        SET c.id_estado_cita = 7
+        OUTPUT inserted.id_cita, inserted.folio, inserted.fecha_inicio, inserted.id_especialidad, inserted.precio, inserted.id_politica_cancelacion
+        INTO @marcadas_t (id_cita, folio, fecha_inicio, id_especialidad, precio, id_politica_cancelacion)
+        FROM dbo.cita AS c
+        WHERE c.id_estado_cita = 2
+          AND DATEADD(minute, 15, c.fecha_inicio) < @ref
+          AND NOT EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = c.id_cita)
+          AND NOT EXISTS (SELECT 1 FROM dbo.receta AS r WHERE r.id_cita = c.id_cita)
+          AND (@id_paciente IS NULL OR c.id_paciente = @id_paciente);
+        SET @marcadas = @@ROWCOUNT;
+
+        INSERT INTO dbo.bitacora_estado_cita
+            (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita,
+             id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo)
+        SELECT m.id_cita, m.folio, @ref, 2, 7, m.fecha_inicio,
+               m.id_especialidad, m.precio, m.id_politica_cancelacion, 0, 'system', NULL,
+               N'Inasistencia automática: pasaron 15 minutos del inicio sin llegada registrada (D-91).'
+        FROM @marcadas_t AS m;
+
+        IF @propia = 1 COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
 
 -- Bandas de cancelacion de una cita: una fila por banda, con su porcentaje y sus instantes de corte en UTC xd
 -- Sin reloj: la referencia es un parametro. La banda 1 aplica hasta hasta_utc inclusive (desde_utc nulo); la banda 2 despues
@@ -195,7 +270,8 @@ BEGIN
     IF @id_cita IS NULL OR @id_pac_cita <> @id_paciente THROW 51019, N'La cita no existe para este paciente.', 1;
 
     -- Estado efectivo: una cita en estado 1 con el plazo vencido ya es de estado 3 (D-24, D-89), aunque el barrido aun no la haya vencido xd
-    SET @estado = CASE WHEN @estado_bd = 1 AND @limite < @ref THEN CAST(3 AS tinyint) ELSE @estado_bd END;
+    -- y, con D-91, una cita en estado 2 pasada de inicio + 15 minutos sin llegada ni receta ya es de estado 7 xd
+    SELECT @estado = ef.id_estado FROM dbo.fn_estado_efectivo_cita(@id_cita, @estado_bd, @limite, @inicio, @ref) AS ef;
     SET @cancelable = CASE WHEN @estado IN (1, 2) AND @ref < @inicio THEN 1 ELSE 0 END;
     SET @motivo = CASE
         WHEN @cancelable = 1 THEN NULL
@@ -334,12 +410,14 @@ BEGIN
         SELECT @estado_previo = c.id_estado_cita FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
         -- Se aplica primero el vencimiento del plazo de pago de las citas del paciente (D-24, D-89) xd
         EXEC dbo.usp_vencer_citas @fecha_referencia = @ref, @id_paciente = @id_pac_cita;
+        -- y la inasistencia automatica de sus citas pagadas (D-91) xd
+        EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @ref, @id_paciente = @id_pac_cita;
         SELECT @estado = c.id_estado_cita, @inicio = c.fecha_inicio, @politica = c.id_politica_cancelacion, @precio = c.precio, @id_esp = c.id_especialidad
         FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
 
-        -- Una cita en estado 1 con el plazo vencido: se vence en el acto, se confirma y luego se rechaza, para que estado y error coincidan xd
+        -- Una cita en estado 1 con el plazo vencido (o en estado 2 sin llegada pasados 15 minutos del inicio, D-91): se actualiza en el acto, se confirma y luego se rechaza, para que estado y error coincidan xd
         -- Dentro de una transaccion ajena no se confirma: el error la deja sin poder confirmarse y quien llama la deshace xd
-        IF @estado_previo = 1 AND @estado = 3
+        IF (@estado_previo = 1 AND @estado = 3) OR (@estado_previo = 2 AND @estado = 7)
         BEGIN
             IF @propia = 1 COMMIT TRANSACTION;
             THROW 51017, N'La cita no se puede cancelar en su estado actual.', 1;
@@ -467,16 +545,16 @@ BEGIN
 END;
 GO
 
--- Barrido periodico (D-89): el temporizador del servidor lo llama cada minuto; vence las citas con el plazo de pago pasado
--- y completa los reembolsos simulados. No marca inasistencias (pregunta Q-7 abierta) xd
--- Devuelve una fila: citas vencidas y reembolsos completados xd
+-- Barrido periodico (D-89): el temporizador del servidor lo llama cada minuto; vence las citas con el plazo de pago pasado,
+-- marca la inasistencia automatica de las consultas sin llegada pasados 15 minutos del inicio (D-91) y completa los reembolsos simulados xd
+-- Devuelve una fila: expiredCount (citas vencidas), noShowCount (inasistencias marcadas) y completedRefunds (reembolsos completados) xd
 CREATE OR ALTER PROCEDURE dbo.usp_ejecutar_barridos
     @retraso_reembolso_minutos int = 5
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
-    DECLARE @rc int, @ref datetime2(3), @vencidas int, @completados int;
+    DECLARE @rc int, @ref datetime2(3), @vencidas int, @marcadas int, @completados int;
     -- Siempre abre su propia transaccion (el candado la exige, tambien bajo INSERT ... EXEC); solo deshace si es suya, porque un ROLLBACK dentro
     -- de INSERT ... EXEC daria 3915 y ocultaria el error real xd
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
@@ -490,9 +568,10 @@ BEGIN
 
         SELECT @vencidas = COUNT(*) FROM dbo.cita AS c WHERE c.id_estado_cita = 1 AND c.fecha_limite_pago < @ref;
         EXEC dbo.usp_vencer_citas @fecha_referencia = @ref;
+        EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @ref, @marcadas = @marcadas OUTPUT;
         EXEC dbo.usp_procesar_reembolsos @fecha_referencia = @ref, @retraso_minutos = @retraso_reembolso_minutos, @completados = @completados OUTPUT;
 
-        SELECT @vencidas AS expiredCount, @completados AS completedRefunds;
+        SELECT @vencidas AS expiredCount, @marcadas AS noShowCount, @completados AS completedRefunds;
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
@@ -557,6 +636,121 @@ LEFT JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
 WHERE c.id_estado_cita IN (4, 5)
   AND c.fecha_cancelacion >= DATEADD(day, -30, SYSUTCDATETIME())
   AND c.fecha_cancelacion <= SYSUTCDATETIME();
+GO
+
+-- Vistas de lectura con el estado efectivo de D-91 (una cita pagada sin llegada ni receta pasados 15 minutos del inicio se lee como estado 7
+-- aunque el barrido aun no la haya escrito). Redefinen las de 004 y 008, que corren antes; los permisos de esas vistas se conservan xd
+
+-- Citas del paciente; los alias son los de PatientAppointment en app/shared/contract.ts xd
+CREATE OR ALTER VIEW dbo.vw_citas_paciente
+AS
+SELECT c.id_paciente AS id_paciente,
+       c.folio AS folio,
+       esp.nombre AS specialty,
+       dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+       c.fecha_inicio AS startAt,
+       c.fecha_fin AS endAt,
+       N'Consultorio ' + co.codigo AS room,
+       ec.nombre AS status,
+       CASE WHEN ef.id_estado = 1 THEN lc.codigo_referencia END AS paymentReference,
+       CASE WHEN ef.id_estado = 1 THEN c.fecha_limite_pago END AS paymentDeadline,
+       c.precio AS price
+FROM dbo.cita AS c
+CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+OUTER APPLY (SELECT TOP (1) l.codigo_referencia
+             FROM dbo.linea_captura AS l
+             WHERE l.id_cita = c.id_cita
+             ORDER BY l.id_linea_captura DESC) AS lc;
+GO
+
+-- Agenda del doctor con la hora local del hospital y el estado efectivo xd
+CREATE OR ALTER VIEW dbo.vw_agenda_doctor
+AS
+SELECT c.id_doctor AS id_doctor,
+       dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+       esp.nombre AS especialidad,
+       c.id_cita AS id_cita,
+       c.folio AS folio,
+       c.id_paciente AS id_paciente,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS paciente,
+       CAST(dbo.fn_hora_local(c.fecha_inicio) AS date) AS fecha_local,
+       CAST(dbo.fn_hora_local(c.fecha_inicio) AS time(0)) AS hora_inicio_local,
+       CAST(dbo.fn_hora_local(c.fecha_fin) AS time(0)) AS hora_fin_local,
+       co.codigo AS consultorio,
+       ef.id_estado AS id_estado_cita,
+       ec.nombre AS estado,
+       c.precio AS precio
+FROM dbo.cita AS c
+CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio;
+GO
+
+-- Seguimiento de recepcion: con D-91 la inasistencia ya no es un seguimiento de recepcion (la marca el sistema), asi que solo quedan
+-- las citas pagadas con llegada, terminadas y sin receta emitida (estado efectivo 2) xd
+CREATE OR ALTER VIEW dbo.vw_seguimiento_recepcion
+AS
+SELECT N'Pagada sin desenlace' AS tipo_seguimiento,
+       c.id_cita AS id_cita,
+       c.folio AS folio,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS paciente,
+       dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+       co.codigo AS consultorio,
+       CAST(dbo.fn_hora_local(c.fecha_inicio) AS date) AS fecha_local,
+       CAST(dbo.fn_hora_local(c.fecha_inicio) AS time(0)) AS hora_inicio_local,
+       DATEDIFF(minute, c.fecha_inicio, SYSUTCDATETIME()) AS minutos_transcurridos
+FROM dbo.cita AS c
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+WHERE ef.id_estado = 2
+  AND EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = c.id_cita)
+  AND c.fecha_fin < SYSUTCDATETIME()
+  AND NOT EXISTS (SELECT 1 FROM dbo.receta AS r WHERE r.id_cita = c.id_cita AND r.estado = 'issued');
+GO
+
+-- Citas de hoy (dia local) pagadas o pendientes, mas las que ya tienen llegada hoy; los alias son los de la API xd
+-- Estado efectivo: igual que vw_citas_paciente (plazo vencido: 3; sin llegada pasados 15 minutos, D-91: 7) xd
+CREATE OR ALTER VIEW dbo.vw_llegadas_recepcion
+AS
+SELECT c.id_cita AS appointmentId,
+       c.folio AS folio,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS patient,
+       CAST(m.es_menor AS bit) AS isMinor,
+       CASE WHEN m.es_menor = 1 THEN g.id_tutor END AS guardianId,
+       CASE WHEN m.es_menor = 1 THEN g.nombre_tutor END AS guardianName,
+       dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+       co.codigo AS room,
+       c.fecha_inicio AS startAt,
+       c.fecha_fin AS endAt,
+       ec.nombre AS status,
+       CAST(CASE WHEN c.precio = 0
+                 OR EXISTS (SELECT 1 FROM dbo.linea_captura AS lc JOIN dbo.pago_en_linea AS pg ON pg.id_linea_captura = lc.id_linea_captura
+                            WHERE lc.id_cita = c.id_cita)
+                 THEN 1 ELSE 0 END AS bit) AS paid, -- pagada: hay pago en linea de su linea de captura, o es gratuita (sin linea); no depende del estado xd
+       l.fecha_llegada AS arrivedAt,
+       CAST(CASE WHEN c.id_estado_cita = 2 AND SYSUTCDATETIME() BETWEEN DATEADD(minute, -15, c.fecha_inicio) AND DATEADD(minute, 15, c.fecha_inicio)
+                 THEN 1 ELSE 0 END AS bit) AS windowOpen
+FROM dbo.cita AS c
+CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+CROSS APPLY (SELECT CASE WHEN dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(c.fecha_inicio) AS date)) < 18 THEN 1 ELSE 0 END AS es_menor) AS m
+LEFT JOIN dbo.llegada AS l ON l.id_cita = c.id_cita
+OUTER APPLY (SELECT t.id_tutor AS id_tutor,
+                    t.nombre + N' ' + t.apellido_paterno + ISNULL(N' ' + t.apellido_materno, N'') AS nombre_tutor
+             FROM dbo.paciente_tutor AS pt JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor
+             WHERE pt.id_paciente = c.id_paciente AND pt.activo = 1) AS g
+WHERE (c.id_estado_cita IN (1, 2)
+       AND CAST(dbo.fn_hora_local(c.fecha_inicio) AS date) = CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date))
+   OR (l.id_llegada IS NOT NULL
+       AND CAST(dbo.fn_hora_local(l.fecha_llegada) AS date) = CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date));
 GO
 
 -- Permisos de la aplicacion para este modulo; van aqui y no en 006_permisos.sql porque 006 corre antes de 009

@@ -30,7 +30,7 @@ CREATE TABLE #ult (folio varchar(20) NULL, status nvarchar(100) NULL, refundPerc
 CREATE TABLE #pre1 (folio varchar(20) NULL, status nvarchar(100) NULL, cancelable bit NULL, reason nvarchar(120) NULL, startAt datetime2(3) NULL,
                     paidAmount decimal(12,2) NULL, refundable bit NULL, currentPercent decimal(5,2) NULL, estimatedRefund decimal(12,2) NULL);
 CREATE TABLE #pre2 (pct decimal(5,2) NULL, fromAt datetime2(3) NULL, toAt datetime2(3) NULL, isCurrent bit NULL);
-CREATE TABLE #bar (expiredCount int NULL, completedRefunds int NULL);
+CREATE TABLE #bar (expiredCount int NULL, noShowCount int NULL, completedRefunds int NULL);
 CREATE TABLE #citas (id_cita int NOT NULL);
 GO
 
@@ -788,7 +788,7 @@ SET @ok = CASE WHEN @e = 51009 THEN 1 ELSE 0 END;
 EXEC #verificar N'Los barridos rechazan un retraso nulo con 51009', @ok, @det;
 -- Bajo INSERT ... EXEC el contador ya vale 1 sin transaccion de usuario: el error real (51009) debe llegar, no 3915 por un ROLLBACK interno xd
 SET @e = 0;
-BEGIN TRY DELETE FROM #bar; INSERT INTO #bar (expiredCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 0; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+BEGIN TRY DELETE FROM #bar; INSERT INTO #bar (expiredCount, noShowCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 0; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
 SET @det = CONCAT(N'esperado 51009 obtenido ', @e);
 SET @ok = CASE WHEN @e = 51009 THEN 1 ELSE 0 END;
 EXEC #verificar N'Los barridos bajo INSERT ... EXEC devuelven el error real (51009), no 3915', @ok, @det;
@@ -804,7 +804,7 @@ DECLARE @b_estado tinyint, @b_ref varchar(12), @b_ejec datetime2(3), @b_exp int,
 BEGIN TRY
     BEGIN TRANSACTION;
     DELETE FROM #bar;
-    INSERT INTO #bar (expiredCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 5;
+    INSERT INTO #bar (expiredCount, noShowCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 5;
     SELECT @b_exp = expiredCount, @b_comp = completedRefunds FROM #bar;
     SELECT @b_estado = id_estado_cita FROM dbo.cita WHERE id_cita = @cv;
     SELECT @b_linea = estado FROM dbo.linea_captura WHERE id_cita = @cv;
@@ -947,7 +947,7 @@ EXEC #nuevo @run, 69, 1, @doc, @e_mge, @room, @sv, NULL, NULL, 0, 100, 1, @px OU
 SET @e = 0;
 BEGIN TRY
     DELETE FROM #bar;
-    INSERT INTO #bar (expiredCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 5;
+    INSERT INTO #bar (expiredCount, noShowCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 5;
     SET @x_tc = @@TRANCOUNT;
     SELECT @x_exp = expiredCount FROM #bar;
 END TRY
