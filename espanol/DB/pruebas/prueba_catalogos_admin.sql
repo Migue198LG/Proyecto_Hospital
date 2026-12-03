@@ -32,8 +32,8 @@ CREATE TABLE #res (caso nvarchar(200) NOT NULL, ok bit NOT NULL);
 CREATE TABLE #ctx (k varchar(30) NOT NULL PRIMARY KEY, v nvarchar(200) NULL);
 CREATE TABLE #s_esp5 (id smallint, nombre nvarchar(80), codigo varchar(10), precio decimal(12,2), activo bit);
 CREATE TABLE #s_esp3 (id smallint, nombre nvarchar(80), activo bit);
-CREATE TABLE #s_svc5 (id smallint, nombre nvarchar(80), precio decimal(12,2), ambito varchar(10), id_especialidad smallint);
-CREATE TABLE #s_svc7 (id smallint, nombre nvarchar(80), precio decimal(12,2), ambito varchar(10), id_especialidad smallint, en_linea bit, activo bit);
+CREATE TABLE #s_svc5 (id smallint, nombre nvarchar(80), precio decimal(12,2), ambito varchar(10), ids_especialidad nvarchar(200));
+CREATE TABLE #s_svc7 (id smallint, nombre nvarchar(80), precio decimal(12,2), ambito varchar(10), ids_especialidad nvarchar(200), en_linea bit, activo bit);
 CREATE TABLE #s_med6 (id int, nombre nvarchar(120), fraccion varchar(3), receta bit, antibiotico bit, existencia int);
 CREATE TABLE #doc_off (id_doctor int NOT NULL);
 CREATE TABLE #s_stock (id int, existencia int);
@@ -465,7 +465,7 @@ EXEC #verificar N'Quedan doce activas (diez de la semilla y dos de prueba) y los
 EXEC #foto 'f6';
 SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Gen'', @descripcion = N''Servicio general de prueba'', @precio = 120.00, @ambito = ''general'', @reservable_en_linea = 1;';
 EXEC #esperar N'El administrador crea un servicio general', @sql, 0;
-SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Esp'', @precio = 260.00, @ambito = ''specialty'', @id_especialidad = {e1};';
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Esp'', @precio = 260.00, @ambito = ''specialty'', @ids_especialidad = N''[{e1}]'';';
 EXEC #esperar N'El administrador crea un servicio de especialidad con una liga', @sql, 0;
 DECLARE @sg smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Gen');
 DECLARE @se smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Esp');
@@ -474,7 +474,7 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_ser
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND id_especialidad = @e1 AND activo = 1) = 1
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se) = 1
                 AND EXISTS (SELECT 1 FROM dbo.servicio WHERE id_servicio = @sg AND es_personalizado = 0 AND activo = 1 AND reservable_en_linea = 1 AND precio = 120.00)
-                AND EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND specialtyId = @e1 AND scope = 'specialty' AND isCustom = 0)
+                AND EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND specialtyIds = N'[' + CAST(@e1 AS nvarchar(5)) + N']' AND scope = 'specialty' AND isCustom = 0)
                 THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-08: general sin ligas y de especialidad con exactamente una', @ok, N'las ligas no coinciden';
 EXEC #foto 'f7';
@@ -486,11 +486,11 @@ SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'
 EXEC #esperar N'CA-08: un precio de cero se rechaza (51041)', @sql, 51041;
 SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}X1'', @precio = -5, @ambito = ''general'';';
 EXEC #esperar N'CA-08: un precio negativo se rechaza (51041)', @sql, 51041;
-SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}X1'', @precio = 10, @ambito = ''general'', @id_especialidad = {e1};';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}X1'', @precio = 10, @ambito = ''general'', @ids_especialidad = N''[{e1}]'';';
 EXEC #esperar N'CA-08: un servicio general con liga a una especialidad se rechaza sin ligas parciales (51045)', @sql, 51045;
 SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}X1'', @precio = 10, @ambito = ''specialty'';';
 EXEC #esperar N'Un servicio de especialidad sin liga se rechaza (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}X1'', @precio = 10, @ambito = ''specialty'', @id_especialidad = 32000;';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}X1'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[32000]'';';
 EXEC #esperar N'Un servicio ligado a una especialidad inexistente se rechaza sin servicio huerfano (51042)', @sql, 51042;
 SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}X1'', @precio = 10, @ambito = ''general'', @es_personalizado = 1;';
 EXEC #esperar N'CA-07: no se crea un segundo servicio personalizado (51045)', @sql, 51045;
@@ -502,20 +502,20 @@ EXEC #igual N'CA-08: ninguno de esos rechazos dejo servicios ni ligas', 'f7';
 SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 0;';
 EXEC #esperar N'Se desactiva la segunda especialidad de prueba (doce activas, sin servicios ni tecnicos)', @sql, 0;
 EXEC #foto 'f7b';
-SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Inact'', @precio = 10, @ambito = ''specialty'', @id_especialidad = {e2};';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Inact'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[{e2}]'';';
 EXEC #esperar N'Crear un servicio ligado a una especialidad inactiva se rechaza (51045)', @sql, 51045, N'inactiva';
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sg}, @ambito = ''specialty'', @id_especialidad = {e2};';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sg}, @ambito = ''specialty'', @ids_especialidad = N''[{e2}]'';';
 EXEC #esperar N'Mover un servicio a una especialidad inactiva se rechaza (51045)', @sql, 51045, N'inactiva';
 EXEC #igual N'Esos rechazos no dejaron servicios ni ligas', 'f7b';
 SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 1;';
 EXEC #esperar N'Se reactiva la segunda especialidad de prueba', @sql, 0;
 
 -- Servicio activo de la especialidad: la bloquea; desactivarlo retira su liga y reactivarlo la devuelve (el laboratorio solo ve ligas activas) xd
-SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Blk'', @precio = 150.00, @ambito = ''specialty'', @id_especialidad = {e2}, @reservable_en_linea = 1, @requiere_receta = 1;';
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Blk'', @precio = 150.00, @ambito = ''specialty'', @ids_especialidad = N''[{e2}]'', @reservable_en_linea = 1, @requiere_receta = 1;';
 EXEC #esperar N'Se crea un servicio de especialidad con la marca requiere_receta', @sql, 0;
 DECLARE @sb smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Blk');
 INSERT INTO #ctx (k, v) VALUES ('sb', CAST(@sb AS nvarchar(10)));
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sb AND prescriptionRequired = 1 AND linkActive = 1 AND specialtyActive = 1 AND specialtyId = @e2) THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sb AND prescriptionRequired = 1 AND linkActive = 1 AND specialtyActive = 1 AND specialtyIds = N'[' + CAST(@e2 AS nvarchar(5)) + N']') THEN 1 ELSE 0 END;
 EXEC #verificar N'La marca requiere_receta se guarda y la vista muestra la liga y la especialidad activas', @ok, N'la marca o la liga no coinciden';
 EXEC #foto 'f7c';
 SET @sql = N'EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 0;';
@@ -524,7 +524,7 @@ EXEC #igual N'Ese rechazo no cambio nada', 'f7c';
 SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @activo = 0, @requiere_receta = 0;';
 EXEC #esperar N'Desactivar un servicio de especialidad (y quitar la marca de receta)', @sql, 0;
 SET @ok = CASE WHEN (SELECT activo FROM dbo.especialidad_servicio WHERE id_servicio = @sb AND id_especialidad = @e2) = 0
-                AND EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sb AND active = 0 AND linkActive = 0 AND specialtyId = @e2 AND prescriptionRequired = 0)
+                AND EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sb AND active = 0 AND linkActive = 0 AND specialtyIds = N'[' + CAST(@e2 AS nvarchar(5)) + N']' AND prescriptionRequired = 0)
                 AND NOT EXISTS (SELECT 1 FROM dbo.servicio WHERE id_servicio = @sb AND activo = 1) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-83: desactivar el servicio retira su liga (activo = 0) y la vista la sigue mostrando', @ok, N'la liga sigue activa';
 SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @activo = 1;';
@@ -566,9 +566,9 @@ INSERT INTO #ctx (k, v) VALUES ('st', CONVERT(nvarchar(30), @st, 121));
 EXEC #foto 'f7d';
 SET @sql = N'EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 0;';
 EXEC #esperar N'Una especialidad con un servicio pagado por realizarse en su laboratorio no se desactiva (51044)', @sql, 51044, N'pagados por realizarse';
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @id_especialidad = {e1};';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @ids_especialidad = N''[{e1}]'';';
 EXEC #esperar N'Cambiar la especialidad de un servicio inactivo sin reactivarlo se rechaza (51045)', @sql, 51045, N'Reactiva';
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @activo = 1, @id_especialidad = {e1};';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @activo = 1, @ids_especialidad = N''[{e1}]'';';
 EXEC #esperar N'Cambiar la especialidad de un servicio con reservas pagadas por realizarse se rechaza (51045)', @sql, 51045, N'pagadas por realizarse';
 SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @ambito = ''general'', @activo = 1;';
 EXEC #esperar N'Pasar a general un servicio con reservas pagadas por realizarse se rechaza (51045)', @sql, 51045, N'pagadas por realizarse';
@@ -583,7 +583,7 @@ WHERE id_reserva_servicio = @res;
 EXEC #foto 'f7x';
 SET @sql = N'DECLARE @r datetime2(3) = DATEADD(minute, 45, CAST(''{st}'' AS datetime2(3))); EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 0, @fecha_referencia = @r;';
 EXEC #esperar N'Con la llegada registrada y la hora en curso la especialidad no se desactiva (51044)', @sql, 51044, N'pagados por realizarse';
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @activo = 1, @id_especialidad = {e1};';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @activo = 1, @ids_especialidad = N''[{e1}]'';';
 EXEC #esperar N'Con la llegada registrada tampoco cambia la especialidad del servicio (51045)', @sql, 51045, N'pagadas por realizarse';
 SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sb}, @ambito = ''general'', @activo = 1;';
 EXEC #esperar N'Con la llegada registrada tampoco pasa a general (51045)', @sql, 51045, N'pagadas por realizarse';
@@ -626,13 +626,13 @@ EXEC #esperar N'El administrador cambia precio, reserva en linea y descripcion d
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.servicio WHERE id_servicio = @se AND precio = 300.00 AND reservable_en_linea = 1 AND descripcion = N'Nueva descripcion') THEN 1 ELSE 0 END;
 EXEC #verificar N'El servicio cambio de precio, de reserva en linea y de descripcion', @ok, N'la edicion no coincide';
 EXEC #foto 'f8';
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sg}, @id_especialidad = {e1};';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sg}, @ids_especialidad = N''[{e1}]'';';
 EXEC #esperar N'Ligar un servicio general sin cambiar su ambito se rechaza (51045)', @sql, 51045;
 SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sg}, @ambito = ''specialty'';';
 EXEC #esperar N'Pasar un servicio general a especialidad sin indicar cual (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @ambito = ''general'', @id_especialidad = {e1};';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @ambito = ''general'', @ids_especialidad = N''[{e1}]'';';
 EXEC #esperar N'Pasar a general indicando una liga se rechaza (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @id_especialidad = 32000;';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @ids_especialidad = N''[32000]'';';
 EXEC #esperar N'Ligar a una especialidad inexistente se rechaza (51042)', @sql, 51042;
 SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @nombre = N''{pref}Gen'';';
 EXEC #esperar N'Renombrar un servicio con el nombre de otro (51043)', @sql, 51043;
@@ -647,7 +647,7 @@ SET @sql = N'DECLARE @n nvarchar(80) = (SELECT UPPER(nombre) FROM dbo.servicio W
 EXEC #esperar N'Corregir solo las mayusculas del nombre de un servicio es un cambio', @sql, 0;
 SET @ok = CASE WHEN (SELECT nombre FROM dbo.servicio WHERE id_servicio = @sg) COLLATE Latin1_General_BIN2 = N'PRUEBACAT' + CAST(@run AS nvarchar(4)) + N'GEN' THEN 1 ELSE 0 END;
 EXEC #verificar N'El nombre del servicio quedo en mayusculas', @ok, N'el nombre no cambio';
-SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @id_especialidad = {e2};';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @ids_especialidad = N''[{e2}]'';';
 EXEC #esperar N'Cambiar la liga de un servicio de especialidad a otra especialidad', @sql, 0;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND activo = 1) = 1
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND id_especialidad = @e2 AND activo = 1) = 1
@@ -659,7 +659,7 @@ EXEC #esperar N'Pasar un servicio de especialidad a general', @sql, 0;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND activo = 1) = 0 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se) = 2
                 AND (SELECT ambito FROM dbo.servicio WHERE id_servicio = @se) = 'general' THEN 1 ELSE 0 END;
 EXEC #verificar N'Un servicio general queda sin ligas activas y las anteriores se conservan retiradas', @ok, N'quedaron ligas activas o se borraron';
-SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @ambito = ''specialty'', @id_especialidad = {e1}, @activo = 0;';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @ambito = ''specialty'', @ids_especialidad = N''[{e1}]'', @activo = 0;';
 EXEC #esperar N'Pasar un servicio general a especialidad con su liga y desactivarlo', @sql, 0;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se) = 2 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND activo = 1) = 0
                 AND (SELECT activo FROM dbo.especialidad_servicio WHERE id_servicio = @se AND id_especialidad = @e1) = 0 AND (SELECT activo FROM dbo.servicio WHERE id_servicio = @se) = 0 THEN 1 ELSE 0 END;
@@ -667,7 +667,7 @@ EXEC #verificar N'Queda ligado a una sola especialidad, desactivado y con su lig
 
 -- Revision de PR #7: un servicio movido y desactivado conserva su especialidad (la liga vigente no se infiere de cuantas ligas hay) xd
 -- Aqui @se esta inactivo, ligado a e1 (liga vigente) con la liga de e2 retirada; con la version anterior su especialidad quedaba nula xd
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND active = 0 AND specialtyId = @e1 AND specialty IS NOT NULL)
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND active = 0 AND specialtyIds = N'[' + CAST(@e1 AS nvarchar(5)) + N']' AND specialties IS NOT NULL)
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND fecha_retiro IS NULL) = 1
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND fecha_retiro IS NOT NULL AND activo = 0) = 1 THEN 1 ELSE 0 END;
 EXEC #verificar N'Un servicio movido y desactivado conserva su especialidad en la vista y una sola liga vigente', @ok, N'la vista perdio la especialidad o hay mas de una liga vigente';
@@ -675,18 +675,18 @@ SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_adm
 EXEC #esperar N'Cambiar solo el precio de un servicio movido y desactivado no pide la especialidad (antes 51045)', @sql, 0;
 SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @activo = 1;';
 EXEC #esperar N'Reactivar solo con activo = 1 un servicio movido y desactivado (antes 51045)', @sql, 0;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND active = 1 AND specialtyId = @e1 AND linkActive = 1 AND price = 310.00)
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND active = 1 AND specialtyIds = N'[' + CAST(@e1 AS nvarchar(5)) + N']' AND linkActive = 1 AND price = 310.00)
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND activo = 1) = 1
                 AND (SELECT activo FROM dbo.especialidad_servicio WHERE id_servicio = @se AND id_especialidad = @e2) = 0 THEN 1 ELSE 0 END;
 EXEC #verificar N'La reactivacion devuelve el servicio a su especialidad original, con su liga activa y la retirada intacta', @ok, N'la especialidad o las ligas no coinciden';
 -- Mover de vuelta a una especialidad anterior y desactivar: la liga reutilizada es la vigente aunque su identificador sea el menor xd
-SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @id_especialidad = {e2};';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @ids_especialidad = N''[{e2}]'';';
 EXEC #esperar N'Mover el servicio a e2 y luego desactivarlo', @sql, 0;
 SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @activo = 0;';
 EXEC #esperar N'Desactivar el servicio ya movido a e2', @sql, 0;
-SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @activo = 1, @id_especialidad = {e1};';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {se}, @activo = 1, @ids_especialidad = N''[{e1}]'';';
 EXEC #esperar N'Reactivar indicando la especialidad anterior cuenta como un cambio de especialidad', @sql, 0;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND active = 1 AND specialtyId = @e1)
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND active = 1 AND specialtyIds = N'[' + CAST(@e1 AS nvarchar(5)) + N']')
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND fecha_retiro IS NULL) = 1
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se) = 2 THEN 1 ELSE 0 END;
 EXEC #verificar N'Una liga retirada que vuelve a ser la vigente recupera su estado y sigue habiendo una sola vigente', @ok, N'las ligas no coinciden';
@@ -697,11 +697,11 @@ SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_crear_especialidad @identificador_
 EXEC #esperar N'Se crea una quinta especialidad de prueba', @sql, 0;
 DECLARE @e5 smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Esp5');
 INSERT INTO #ctx (k, v) VALUES ('e5', CAST(@e5 AS nvarchar(10)));
-SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Mov'', @precio = 180.00, @ambito = ''specialty'', @id_especialidad = {e5};';
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Mov'', @precio = 180.00, @ambito = ''specialty'', @ids_especialidad = N''[{e5}]'';';
 EXEC #esperar N'Se crea un servicio de la quinta especialidad', @sql, 0;
 DECLARE @sm smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Mov');
 INSERT INTO #ctx (k, v) VALUES ('sm', CAST(@sm AS nvarchar(10)));
-SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sm}, @id_especialidad = {e2};';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sm}, @ids_especialidad = N''[{e2}]'';';
 EXEC #esperar N'El servicio pasa de la quinta especialidad a e2 (la liga de e5 queda retirada)', @sql, 0;
 DECLARE @res3 int, @st3 datetime2(3) = DATEADD(hour, 16, CAST(CAST(DATEADD(day, 11, SYSUTCDATETIME()) AS date) AS datetime2(3)));
 INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva) VALUES ('RSV-' + CAST(@run AS varchar(4)) + '-3', 'online', @pac, @cta);
@@ -737,6 +737,125 @@ SET @sql = N'EXEC dbo.usp_editar_especialidad @identificador_administrador = ''{
 EXEC #esperar N'No se renombra una especialidad como Servicios generales (51043)', @sql, 51043, N'reservado';
 EXEC #igual N'Esos rechazos no escribieron nada', 'f9a';
 
+-- ===== D-96: un servicio de especialidad se liga a una o varias especialidades; su lista se edita sin borrar ligas xd
+-- e1 y e2 estan activas; e5 esta inactiva. La lista se pasa como arreglo JSON de enteros; los rechazos no escriben nada xd
+DECLARE @l12 nvarchar(40) = N'[' + CAST(CASE WHEN @e1 < @e2 THEN @e1 ELSE @e2 END AS nvarchar(5)) + N',' + CAST(CASE WHEN @e1 < @e2 THEN @e2 ELSE @e1 END AS nvarchar(5)) + N']';
+INSERT INTO #ctx (k, v) VALUES ('l12', @l12);
+EXEC #foto 'f9b';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Dup'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[{e1},{e1}]'';';
+EXEC #esperar N'D-96: una lista con identificadores repetidos se rechaza (51041)', @sql, 51041, N'repetidos';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Vac'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[]'';';
+EXEC #esperar N'D-96: una lista vacia para un servicio de especialidad se rechaza (51045)', @sql, 51045, N'al menos';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}GenL'', @precio = 10, @ambito = ''general'', @ids_especialidad = N''[{e1}]'';';
+EXEC #esperar N'D-96: una lista para un servicio general se rechaza (51045)', @sql, 51045, N'ninguna';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Js1'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[{e1},'';';
+EXEC #esperar N'D-96: un JSON mal formado se rechaza (51041)', @sql, 51041, N'arreglo JSON';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Js2'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''{{"id":1}}'';';
+EXEC #esperar N'D-96: un objeto JSON en lugar de un arreglo se rechaza (51041)', @sql, 51041, N'arreglo JSON';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Js3'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''["a"]'';';
+EXEC #esperar N'D-96: elementos que no son numeros se rechazan (51041)', @sql, 51041, N'enteros';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Js4'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[1.5]'';';
+EXEC #esperar N'D-96: un numero con decimales se rechaza (51041)', @sql, 51041, N'enteros';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Js5'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[0]'';';
+EXEC #esperar N'D-96: el identificador cero se rechaza (51041)', @sql, 51041, N'no es válido';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Js6'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[99999]'';';
+EXEC #esperar N'D-96: un identificador fuera de smallint se rechaza (51041)', @sql, 51041, N'no es válido';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Js7'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[' + REPLICATE(N'1,', 50) + N'1]'';';
+EXEC #esperar N'D-96: mas de 50 elementos se rechazan (51041)', @sql, 51041, N'50';
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Js8'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[{e1},32000]'';';
+EXEC #esperar N'D-96: una especialidad inexistente en la lista se rechaza (51042)', @sql, 51042;
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Js9'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[{e1},{e5}]'';';
+EXEC #esperar N'D-96: una especialidad inactiva en la lista se rechaza (51045)', @sql, 51045, N'inactiva';
+EXEC #igual N'D-96: los rechazos de alta con lista no escribieron nada', 'f9b';
+
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}Dos'', @precio = 210.00, @ambito = ''specialty'', @ids_especialidad = N''[{e2}, {e1}]'';';
+EXEC #esperar N'D-96: se crea un servicio de especialidad con dos especialidades', @sql, 0;
+DECLARE @sd smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Dos');
+INSERT INTO #ctx (k, v) VALUES ('sd', CAST(@sd AS nvarchar(10)));
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sd AND activo = 1 AND fecha_retiro IS NULL) = 2
+                AND EXISTS (SELECT 1 FROM #s_svc5 WHERE id = @sd AND ids_especialidad = @l12)
+                AND EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sd AND specialtyIds = @l12 AND linkActive = 1 AND specialtyActive = 1 AND specialties IS NOT NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-96: el servicio queda con dos ligas vigentes activas y la lista normalizada en el resultado y en la vista', @ok, N'las ligas no coinciden';
+
+-- Edicion de la lista: una lista sin una especialidad la retira (activo = 0 y fecha_retiro, sin borrar) y una lista que la devuelve la reactiva xd
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e1}]'';';
+EXEC #esperar N'D-96: se quita una especialidad de la lista del servicio', @sql, 0;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sd) = 2
+                AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sd AND id_especialidad = @e2 AND activo = 0 AND fecha_retiro IS NOT NULL)
+                AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sd AND id_especialidad = @e1 AND activo = 1 AND fecha_retiro IS NULL)
+                AND EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sd AND specialtyIds = N'[' + CAST(@e1 AS nvarchar(5)) + N']') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-96: la liga quitada se conserva retirada (activo = 0, fecha_retiro) y la vista solo muestra la vigente', @ok, N'la liga no quedo retirada o se borro';
+DECLARE @liga_e2 int = (SELECT id_especialidad_servicio FROM dbo.especialidad_servicio WHERE id_servicio = @sd AND id_especialidad = @e2);
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e2},{e1}]'';';
+EXEC #esperar N'D-96: se agrega de nuevo la especialidad quitada', @sql, 0;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sd) = 2
+                AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_especialidad_servicio = @liga_e2 AND activo = 1 AND fecha_retiro IS NULL)
+                AND EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sd AND specialtyIds = @l12) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-96: agregar la especialidad reactiva su liga retirada (la misma fila) y no crea otra', @ok, N'la liga no se reactivo';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @precio = 215.00;';
+EXEC #esperar N'D-96: editar solo el precio deja la lista como esta', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sd AND specialtyIds = @l12 AND price = 215.00)
+                AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sd AND activo = 1 AND fecha_retiro IS NULL) = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-96: sin lista nueva las ligas vigentes siguen igual', @ok, N'las ligas cambiaron';
+
+-- Rechazos de edicion: nada cambia xd
+EXEC #foto 'f9c';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e1},{e1}]'';';
+EXEC #esperar N'D-96: al editar, una lista con repetidos se rechaza (51041)', @sql, 51041, N'repetidos';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[]'';';
+EXEC #esperar N'D-96: al editar, una lista vacia para un servicio de especialidad se rechaza (51045)', @sql, 51045, N'al menos';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e1},'';';
+EXEC #esperar N'D-96: al editar, un JSON mal formado se rechaza (51041)', @sql, 51041, N'arreglo JSON';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ambito = ''general'', @ids_especialidad = N''[{e1}]'';';
+EXEC #esperar N'D-96: al pasar a general, una lista se rechaza (51045)', @sql, 51045, N'ninguna';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sg}, @ids_especialidad = N''[{e1}]'';';
+EXEC #esperar N'D-96: una lista para un servicio general sin cambiar su ambito se rechaza (51045)', @sql, 51045, N'ninguna';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e1},{e5}]'';';
+EXEC #esperar N'D-96: agregar una especialidad inactiva se rechaza (51045)', @sql, 51045, N'inactiva';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e1},32000]'';';
+EXEC #esperar N'D-96: agregar una especialidad inexistente se rechaza (51042)', @sql, 51042;
+EXEC #igual N'D-96: los rechazos de edicion de la lista no escribieron nada', 'f9c';
+
+-- Reservas por realizarse: quitar una especialidad se rechaza si hay reservas congeladas en SU laboratorio; quitar otra o agregar es libre xd
+DECLARE @res4 int, @st4 datetime2(3) = DATEADD(hour, 16, CAST(CAST(DATEADD(day, 12, SYSUTCDATETIME()) AS date) AS datetime2(3)));
+INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva) VALUES ('RSV-' + CAST(@run AS varchar(4)) + '-4', 'online', @pac, @cta);
+SET @res4 = SCOPE_IDENTITY();
+INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, precio_unitario, fecha_inicio_programado, fecha_fin_programado,
+                                    id_turno_programado, nombre_laboratorio_congelado)
+VALUES (@sd, N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'Dos', @res4, 215.00, @st4, DATEADD(minute, 60, @st4),
+        (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'), N'Laboratorio de PruebaCat' + CAST(@run AS nvarchar(4)) + N'Esp2');
+EXEC #foto 'f9d';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e1}]'';';
+EXEC #esperar N'D-96: quitar la especialidad con una reserva por realizarse en su laboratorio se rechaza (51045)', @sql, 51045, N'se quita';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ambito = ''general'';';
+EXEC #esperar N'D-96: pasar a general con una reserva por realizarse sigue rechazado (51045)', @sql, 51045, N'pagadas por realizarse';
+EXEC #igual N'D-96: esos rechazos no cambiaron nada', 'f9d';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e2}]'';';
+EXEC #esperar N'D-96: quitar otra especialidad, sin reservas en su laboratorio, si se permite', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sd AND id_especialidad = @e1 AND activo = 0 AND fecha_retiro IS NOT NULL)
+                AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sd AND id_especialidad = @e2 AND activo = 1 AND fecha_retiro IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-96: la liga de e1 quedo retirada y la de e2, donde esta la reserva, sigue vigente', @ok, N'las ligas no coinciden';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e1},{e2}]'';';
+EXEC #esperar N'D-96: agregar una especialidad con reservas por realizarse es libre', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sd AND specialtyIds = @l12) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-96: el servicio vuelve a tener las dos especialidades', @ok, N'la lista no coincide';
+-- Pasada la ventana de la reserva (inicio + 15 minutos) ya no protege su laboratorio xd
+UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'no_show', fecha_desenlace = DATEADD(minute, 16, @st4) WHERE id_reserva_servicio = @res4 AND estado_cumplimiento = 'to_perform';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e1}]'';';
+EXEC #esperar N'D-96: sin reservas por realizarse en el laboratorio, la especialidad se puede quitar', @sql, 0;
+
+-- Servicio inactivo: no se cambia su lista sin reactivarlo, y al reactivarlo todas sus especialidades deben estar activas xd
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @activo = 0;';
+EXEC #esperar N'D-96: se desactiva el servicio de una especialidad', @sql, 0;
+EXEC #foto 'f9e';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @ids_especialidad = N''[{e1},{e2}]'';';
+EXEC #esperar N'D-96: cambiar la lista de un servicio inactivo sin reactivarlo se rechaza (51045)', @sql, 51045, N'Reactiva';
+EXEC #igual N'D-96: ese rechazo no cambio nada', 'f9e';
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sd}, @activo = 1, @ids_especialidad = N''[{e1},{e2}]'';';
+EXEC #esperar N'D-96: reactivar y cambiar la lista en la misma llamada', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sd AND active = 1 AND specialtyIds = @l12 AND linkActive = 1) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-96: el servicio reactivado tiene sus dos ligas activas', @ok, N'las ligas no coinciden';
+
 -- ===== CA-07: servicio personalizado xd
 DECLARE @sp smallint = (SELECT id_servicio FROM dbo.servicio WHERE es_personalizado = 1);
 INSERT INTO #ctx (k, v) VALUES ('sp', CAST(@sp AS nvarchar(10)));
@@ -756,7 +875,7 @@ SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}
 EXEC #esperar N'CA-07: no se desactiva (51045)', @sql, 51045;
 SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @requiere_receta = 1;';
 EXEC #esperar N'CA-07: no se le pone la marca de receta (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @ambito = ''specialty'', @id_especialidad = {e1};';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @ambito = ''specialty'', @ids_especialidad = N''[{e1}]'';';
 EXEC #esperar N'CA-07: no cambia de ambito ni se liga (51045)', @sql, 51045;
 EXEC #igual N'CA-07: esos rechazos no escribieron nada', 'f9';
 SET @ok = CASE WHEN (SELECT CONCAT(nombre, N'|', precio, N'|', ambito, N'|', reservable_en_linea, N'|', activo, N'|', (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sp)) FROM dbo.servicio WHERE id_servicio = @sp) = @snap_sp THEN 1 ELSE 0 END;
