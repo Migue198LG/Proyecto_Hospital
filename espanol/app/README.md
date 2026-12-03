@@ -81,7 +81,7 @@ npm start
 
 Abre http://localhost:3000. Revisa http://localhost:3000/api/health: debe mostrar `{"ok":true,"db":"up"}`.
 
-En modo base de datos el servidor también ejecuta un barrido cada 60 segundos (D-89): vence las citas sin pagar que pasaron su plazo de 8 horas y completa los reembolsos simulados después de `REFUND_SIMULATED_DELAY_MINUTES` (5 por omisión; el retraso es una pregunta abierta en SPEC-013). Por eso la base cambia sola mientras el servidor corre: un reembolso "en proceso" pasa a "completado" unos minutos después.
+En modo base de datos el servidor también ejecuta un barrido cada 60 segundos (D-89): vence las citas sin pagar que pasaron su plazo de 8 horas, marca como No acudió las consultas pagadas sin llegada 15 minutos después de su inicio y sin consulta iniciada (D-91; sin reembolso, y recepción no la registra) y completa los reembolsos simulados después de `REFUND_SIMULATED_DELAY_MINUTES` (5 por omisión; el retraso es una pregunta abierta en SPEC-013). Por eso la base cambia sola mientras el servidor corre: un reembolso "en proceso" pasa a "completado" unos minutos después. Las lecturas y las cancelaciones aplican por su cuenta la misma inasistencia, así que una cita que ya rebasó ese punto se lee como No acudió antes de que corra el barrido.
 
 ## 7. Demostrar el acceso solo desde la red del hospital
 

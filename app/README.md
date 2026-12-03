@@ -81,7 +81,7 @@ npm start
 
 Open http://localhost:3000. Check http://localhost:3000/api/health: it must show `{"ok":true,"db":"up"}`.
 
-In database mode the server also runs a sweep every 60 seconds (D-89): it expires unpaid appointments past their 8-hour deadline and completes simulated refunds after `REFUND_SIMULATED_DELAY_MINUTES` (default 5; the delay is an open question in SPEC-013). So the database changes on its own while the server runs: a refund shown as "processing" becomes "completed" a few minutes later.
+In database mode the server also runs a sweep every 60 seconds (D-89): it expires unpaid appointments past their 8-hour deadline, marks as No-show the paid consultations with no check-in 15 minutes after their start and no consultation started (D-91; no refund, and reception does not record it), and completes simulated refunds after `REFUND_SIMULATED_DELAY_MINUTES` (default 5; the delay is an open question in SPEC-013). So the database changes on its own while the server runs: a refund shown as "processing" becomes "completed" a few minutes later. Reads and cancellations apply the same no-show on their own, so an appointment past that point already reads as No-show before the sweep runs.
 
 ## 7. Show that staff screens work only from the hospital network
 
