@@ -5350,8 +5350,8 @@ GO
   puede cambiar, 51044 la especialidad no se puede desactivar, 51045 regla de servicios (personalizado, ambito o ligas),
   51046 regla de medicamentos (fraccion o antibiotico), 51047 el consultorio lo usa un bloque de horario vigente, 51048 la existencia quedaria
   negativa o falta el motivo del ajuste; la agenda ocupada reusa 51010 xd
-  Reglas: RN-18 (al menos diez especialidades activas), RN-19, D-62 (altas y bajas de especialidades), RN-37/RN-38/D-83 (un servicio de especialidad se liga
-  a una sola especialidad; uno general a ninguna), D-39 (servicio personalizado con precio fijo de 100.00 y nunca en linea; quien lo cambia despues es P-02,
+  Reglas: RN-18 (al menos diez especialidades activas), RN-19, D-62 (altas y bajas de especialidades), RN-37/RN-38/D-83/D-96 (un servicio de especialidad se liga
+  a una o varias especialidades, y su laboratorio es el de la especialidad que se elige al reservarlo; uno general a ninguna), D-39 (servicio personalizado con precio fijo de 100.00 y nunca en linea; quien lo cambia despues es P-02,
   aqui no se cambia), RN-60/RN-61 (fraccion, receta derivada y antibiotico solo en IV), D-24/PRN-03 (la existencia solo cambia por movimientos de
   movimiento_inventario; todo ajuste lleva motivo), D-73 (un consultorio con bloques vigentes no se desactiva), D-62 y D-86 (alcance de las operaciones; las que el lienzo no muestra y la existencia siguen abiertas en P-02 y en SPEC-017),
   D-51 (la aplicacion solo ejecuta procedimientos y lee vistas), D-87 (el actor de la demostracion es ADM-00001, indicado por identificador institucional) xd
@@ -5359,7 +5359,7 @@ GO
   transaccion de quien llama (SET XACT_ABORT ON y ROLLBACK en el CATCH), salvo usp_aplicar_movimiento_inventario, que respeta la ajena xd
   Lecturas decididas aqui y registradas en SPEC-017: una especialidad no se desactiva con servicios activos, tecnicos activos o servicios
   pagados por realizarse en su laboratorio (D-78, D-84); un servicio de especialidad no se liga a una especialidad inactiva; las ligas
-  especialidad_servicio nunca se borran: la vigente (fecha_retiro nula) sigue el estado del servicio y las que dejo un cambio de ambito o de especialidad se marcan con fecha_retiro y activo = 0; no quedan menos de tres servicios
+  especialidad_servicio nunca se borran: las vigentes (fecha_retiro nula) siguen el estado del servicio y las que dejo un cambio de ambito o de lista de especialidades se marcan con fecha_retiro y activo = 0; no quedan menos de tres servicios
   activos distintos del personalizado (RN-18); un texto de solo espacios, tabuladores o saltos de linea esta en blanco xd
   Fuera de esta migracion: ausencias de doctores (ADM-10), la bitacora de cambios del catalogo (ADM-28, propuesta del lienzo) y "Quitar bloque" (ADM-11) xd
 */
@@ -5369,8 +5369,8 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- Unico cambio de esquema: fecha_retiro marca las ligas que dejo un cambio de ambito o de especialidad. Una liga vigente la tiene nula (activa o inactiva
--- segun el servicio), asi que la especialidad de un servicio inactivo se lee de la liga vigente y no se infiere de cuantas ligas hay. Idempotente xd
+-- Unico cambio de esquema: fecha_retiro marca las ligas que dejo un cambio de ambito o de lista de especialidades. Una liga vigente la tiene nula (activa o inactiva
+-- segun el servicio), asi que las especialidades de un servicio inactivo se leen de sus ligas vigentes y no se infieren del estado de la liga. Idempotente xd
 IF COL_LENGTH('dbo.especialidad_servicio', 'fecha_retiro') IS NULL
     ALTER TABLE dbo.especialidad_servicio ADD fecha_retiro datetime2(3) NULL;
 GO
@@ -5607,17 +5607,49 @@ GO
 -- Servicios y servicio personalizado (RF-23, RN-37, RN-38, D-39, D-83) xd
 -- ============================================================ xd
 
--- Alta de un servicio. Ambito general: ninguna liga; ambito especialidad: exactamente una, y la especialidad debe estar activa (lectura
--- decidida, RN-38/D-83; la lectura de varias especialidades de ADM-05 sigue abierta y no se decide aqui). Todo se valida antes de escribir y
--- se escribe en una transaccion, para no dejar ligas a medias. El personalizado existe una sola vez, de modo que aqui no se crea otro.
--- La marca requiere_receta (RN-36) se indica al crear xd
+-- Lee y valida la lista de especialidades de un servicio (D-96): un arreglo JSON de enteros, por ejemplo [3,7]. Sin lista (nula o en blanco) devuelve
+-- nulo y cero; con lista, rechaza con 51041 lo que no es un arreglo JSON, lo que no son enteros de 1 a 32767, mas de 50 elementos y repetidos,
+-- y devuelve la lista normalizada (ordenada, sin espacios) y cuantas son. No comprueba que existan ni que esten activas: eso lo hace quien llama.
+-- Interno: no se concede a la aplicacion xd
+CREATE OR ALTER PROCEDURE dbo.usp_leer_ids_especialidad
+    @lista nvarchar(4000),
+    @normalizada nvarchar(4000) OUTPUT,
+    @cuantas int OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @lista = dbo.fn_texto_limpio(@lista);
+    SET @normalizada = NULL;
+    SET @cuantas = 0;
+    IF @lista IS NULL OR @lista = N'' RETURN;
+    IF ISJSON(@lista) <> 1 OR LEFT(@lista, 1) <> N'['
+        THROW 51041, N'La lista de especialidades debe ser un arreglo JSON de números enteros, por ejemplo [3,7].', 1;
+    -- Primero la forma (solo cifras, a lo sumo cinco) y despues el valor, para que la conversion no falle en un numero enorme xd
+    IF EXISTS (SELECT 1 FROM OPENJSON(@lista) AS j WHERE j.[type] <> 2 OR j.[value] LIKE N'%[^0-9]%' OR LEN(j.[value]) > 5)
+        THROW 51041, N'La lista de especialidades solo admite números enteros.', 1;
+    IF EXISTS (SELECT 1 FROM OPENJSON(@lista) AS j WHERE CAST(j.[value] AS int) NOT BETWEEN 1 AND 32767)
+        THROW 51041, N'La lista de especialidades trae un identificador que no es válido.', 1;
+    SELECT @cuantas = COUNT(*) FROM OPENJSON(@lista);
+    IF @cuantas > 50 THROW 51041, N'La lista de especialidades admite hasta 50 elementos.', 1;
+    IF @cuantas <> (SELECT COUNT(DISTINCT CAST(j.[value] AS int)) FROM OPENJSON(@lista) AS j)
+        THROW 51041, N'La lista de especialidades trae identificadores repetidos.', 1;
+    SELECT @normalizada = N'[' + ISNULL(STRING_AGG(CAST(CAST(j.[value] AS int) AS nvarchar(5)), N',') WITHIN GROUP (ORDER BY CAST(j.[value] AS int)), N'') + N']'
+    FROM OPENJSON(@lista) AS j;
+END;
+GO
+
+-- Alta de un servicio. Ambito general: ninguna liga; ambito especialidad: una o varias (@ids_especialidad, arreglo JSON de enteros, D-96), todas
+-- existentes y activas. El laboratorio de un servicio de especialidad es el de la especialidad que se elige al reservarlo (D-96): esa reserva
+-- es del modulo M6 y no esta construida. Todo se valida antes de escribir y se escribe en una transaccion, para no dejar ligas a medias.
+-- El personalizado existe una sola vez, de modo que aqui no se crea otro. La marca requiere_receta (RN-36) se indica al crear.
+-- Devuelve specialtyIds, la lista normalizada de las especialidades ligadas xd
 CREATE OR ALTER PROCEDURE dbo.usp_crear_servicio
     @identificador_administrador varchar(20),
     @nombre nvarchar(200),
     @descripcion nvarchar(4000) = NULL,
     @precio decimal(12,2),
     @ambito varchar(10),
-    @id_especialidad smallint = NULL,
+    @ids_especialidad nvarchar(4000) = NULL,
     @reservable_en_linea bit = 0,
     @es_personalizado bit = 0,
     @requiere_receta bit = 0
@@ -5625,7 +5657,8 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
-    DECLARE @cuenta int, @id smallint, @esp_activa bit;
+    DECLARE @cuenta int, @id smallint, @lista nvarchar(4000), @n int, @existen int, @inactivas int;
+    DECLARE @ids TABLE (id_especialidad smallint NOT NULL PRIMARY KEY);
     BEGIN TRY
         EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
         SET @nombre = dbo.fn_texto_limpio(@nombre);
@@ -5637,25 +5670,28 @@ BEGIN
         IF LEN(@nombre) > 80 OR LEN(@descripcion) > 300 THROW 51041, N'El nombre admite hasta 80 caracteres y la descripción hasta 300.', 1;
         IF ISNULL(@es_personalizado, 0) = 1 THROW 51045, N'El servicio personalizado existe una sola vez y no se crea otro.', 1;
         IF @ambito NOT IN ('general', 'specialty') THROW 51045, N'El ámbito del servicio no es válido.', 1;
-        IF @ambito = 'general' AND @id_especialidad IS NOT NULL THROW 51045, N'Un servicio general no se liga a ninguna especialidad.', 1;
-        IF @ambito = 'specialty' AND @id_especialidad IS NULL THROW 51045, N'Un servicio de especialidad se liga a una sola especialidad.', 1;
+        EXEC dbo.usp_leer_ids_especialidad @lista = @ids_especialidad, @normalizada = @lista OUTPUT, @cuantas = @n OUTPUT;
+        IF @ambito = 'general' AND @n > 0 THROW 51045, N'Un servicio general no se liga a ninguna especialidad.', 1;
+        IF @ambito = 'specialty' AND @n = 0 THROW 51045, N'Un servicio de especialidad se liga al menos a una especialidad.', 1;
         IF EXISTS (SELECT 1 FROM dbo.servicio AS s WHERE s.nombre = @nombre) THROW 51043, N'Ya existe un servicio con ese nombre.', 1;
+        INSERT INTO @ids (id_especialidad) SELECT CAST(j.[value] AS smallint) FROM OPENJSON(@lista) AS j;
 
         BEGIN TRANSACTION;
-        -- La fila de la especialidad se bloquea para que una desactivacion simultanea vea el servicio nuevo o este alta vea la especialidad inactiva xd
+        -- Las filas de las especialidades se bloquean para que una desactivacion simultanea vea el servicio nuevo o este alta vea la especialidad inactiva xd
         IF @ambito = 'specialty'
         BEGIN
-            SELECT @esp_activa = e.activo FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_especialidad = @id_especialidad;
-            IF @esp_activa IS NULL THROW 51042, N'La especialidad no existe.', 1;
-            IF @esp_activa = 0 THROW 51045, N'La especialidad está inactiva y no admite servicios nuevos.', 1;
+            SELECT @existen = COUNT(*), @inactivas = ISNULL(SUM(CASE WHEN e.activo = 0 THEN 1 ELSE 0 END), 0)
+            FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_especialidad IN (SELECT i.id_especialidad FROM @ids AS i);
+            IF @existen < @n THROW 51042, N'La especialidad no existe.', 1;
+            IF @inactivas > 0 THROW 51045, N'La especialidad está inactiva y no admite servicios nuevos.', 1;
         END;
         INSERT INTO dbo.servicio (nombre, precio, ambito, descripcion, reservable_en_linea, requiere_receta, es_personalizado, activo)
         VALUES (@nombre, @precio, @ambito, @descripcion, @reservable_en_linea, @requiere_receta, 0, 1);
         SET @id = SCOPE_IDENTITY();
-        IF @ambito = 'specialty'
-            INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo) VALUES (@id_especialidad, @id, 1);
+        INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo)
+        SELECT i.id_especialidad, @id, 1 FROM @ids AS i WHERE @ambito = 'specialty';
         COMMIT TRANSACTION;
-        SELECT @id AS serviceId, @nombre AS name, @precio AS price, @ambito AS scope, @id_especialidad AS specialtyId;
+        SELECT @id AS serviceId, @nombre AS name, @precio AS price, @ambito AS scope, ISNULL(@lista, N'[]') AS specialtyIds;
     END TRY
     BEGIN CATCH
         IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
@@ -5665,13 +5701,18 @@ BEGIN
 END;
 GO
 
--- Edita un servicio; un valor nulo deja el campo como esta. Pasar a ambito general retira la liga; pasar a ambito especialidad, o cambiar de
--- especialidad, pide la nueva (una sola, activa). Las ligas no se borran: la anterior queda con activo = 0 y la liga vigente sigue el estado del
--- servicio (activo o inactivo), asi que un servicio inactivo no se ofrece en el laboratorio de su especialidad. Cambiar el ambito o la especialidad
--- se rechaza con servicios pagados por realizarse (quedarian en el laboratorio anterior) y con el servicio inactivo (reactivalo en la misma
--- llamada o antes). Desactivar se rechaza si quedarian menos de tres servicios activos distintos del personalizado (RN-18). El servicio
--- personalizado solo admite cambiar la descripcion: su precio de 100.00, su nombre, su ambito, su marca de receta, su bandera de reserva en linea
--- y su estado quedan fijos. Los cambios aplican a ventas y reservas nuevas xd
+-- Edita un servicio; un valor nulo deja el campo como esta. @ids_especialidad (arreglo JSON de enteros, D-96) es la lista completa de las
+-- especialidades del servicio: nula la deja como esta; una lista nueva retira las ligas que ya no estan y crea o reactiva las que se agregan.
+-- Pasar a ambito general retira todas las ligas; pasar a ambito especialidad pide la lista (al menos una, todas activas). Las ligas no se
+-- borran: la retirada queda con activo = 0 y fecha_retiro, y las vigentes siguen el estado del servicio (activo o inactivo), asi que un servicio
+-- inactivo no se ofrece en el laboratorio de sus especialidades. Cambiar el ambito se rechaza con servicios pagados por realizarse (quedarian en
+-- el laboratorio anterior); quitar una especialidad se rechaza con servicios por realizarse congelados en el laboratorio de ESA especialidad
+-- (mismas ventanas que la desactivacion de la especialidad; agregar una es libre); y cambiar el ambito o la lista con el servicio inactivo se
+-- rechaza (reactivalo en la misma llamada o antes). Una especialidad inactiva no recibe ligas: ni al agregarla ni al reactivar un servicio ligado a
+-- ella (se piden todas activas, lectura conservadora abierta en SPEC-017). Desactivar se rechaza si quedarian menos de tres servicios activos
+-- distintos del personalizado (RN-18). El servicio personalizado solo admite cambiar la descripcion: su precio de 100.00, su nombre, su ambito,
+-- su marca de receta, su bandera de reserva en linea y su estado quedan fijos. Los cambios aplican a ventas y reservas nuevas.
+-- Devuelve specialtyIds, la lista vigente despues del cambio xd
 CREATE OR ALTER PROCEDURE dbo.usp_editar_servicio
     @identificador_administrador varchar(20),
     @id_servicio smallint,
@@ -5679,7 +5720,7 @@ CREATE OR ALTER PROCEDURE dbo.usp_editar_servicio
     @descripcion nvarchar(4000) = NULL,
     @precio decimal(12,2) = NULL,
     @ambito varchar(10) = NULL,
-    @id_especialidad smallint = NULL,
+    @ids_especialidad nvarchar(4000) = NULL,
     @reservable_en_linea bit = NULL,
     @activo bit = NULL,
     @requiere_receta bit = NULL
@@ -5688,8 +5729,10 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     DECLARE @cuenta int, @n_ant nvarchar(80), @p_ant decimal(12,2), @a_ant varchar(10), @d_ant nvarchar(300), @r_ant bit, @act_ant bit, @pers bit, @rr_ant bit;
-    DECLARE @esp_ant smallint, @a_nuevo varchar(10), @esp_nueva smallint, @act_nuevo bit, @id_encontrado smallint;
-    DECLARE @rc int, @mueve bit, @esp_activa bit, @activos int;
+    DECLARE @a_nuevo varchar(10), @act_nuevo bit, @id_encontrado smallint;
+    DECLARE @rc int, @mueve bit, @cambia_lista bit, @activos int, @lista nvarchar(4000), @n int, @existen int, @inactivas int, @ref datetime2(3);
+    DECLARE @ant TABLE (id_especialidad smallint NOT NULL PRIMARY KEY);
+    DECLARE @nuevas TABLE (id_especialidad smallint NOT NULL PRIMARY KEY);
     BEGIN TRY
         EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
         IF @id_servicio IS NULL THROW 51041, N'Falta el servicio.', 1;
@@ -5699,6 +5742,7 @@ BEGIN
         IF LEN(@nombre) > 80 OR LEN(@descripcion) > 300 THROW 51041, N'El nombre admite hasta 80 caracteres y la descripción hasta 300.', 1;
         IF @precio IS NOT NULL AND @precio <= 0 THROW 51041, N'El precio del servicio debe ser mayor que cero.', 1;
         IF @ambito IS NOT NULL AND @ambito NOT IN ('general', 'specialty') THROW 51045, N'El ámbito del servicio no es válido.', 1;
+        EXEC dbo.usp_leer_ids_especialidad @lista = @ids_especialidad, @normalizada = @lista OUTPUT, @cuantas = @n OUTPUT;
 
         BEGIN TRANSACTION;
         -- Quien desactiva servicios se serializa, para que dos desactivaciones simultaneas no dejen menos de tres activos xd
@@ -5713,31 +5757,55 @@ BEGIN
         IF @id_encontrado IS NULL THROW 51042, N'El servicio no existe.', 1;
 
         -- Servicio personalizado: solo la descripcion cambia xd
-        IF @pers = 1 AND (@nombre IS NOT NULL OR @precio IS NOT NULL OR @ambito IS NOT NULL OR @id_especialidad IS NOT NULL
+        IF @pers = 1 AND (@nombre IS NOT NULL OR @precio IS NOT NULL OR @ambito IS NOT NULL OR @ids_especialidad IS NOT NULL
                           OR @reservable_en_linea IS NOT NULL OR @activo IS NOT NULL OR @requiere_receta IS NOT NULL)
             THROW 51045, N'El servicio personalizado conserva su nombre, su precio de 100.00, su ámbito y su estado, y no se reserva en línea.', 1;
 
-        -- Especialidad vigente de un servicio de especialidad: su liga vigente (sin fecha_retiro), este el servicio activo o inactivo xd
-        IF @a_ant = 'specialty'
-            SELECT TOP (1) @esp_ant = es.id_especialidad FROM dbo.especialidad_servicio AS es
-            WHERE es.id_servicio = @id_servicio AND es.fecha_retiro IS NULL ORDER BY es.id_especialidad_servicio DESC;
+        -- Especialidades vigentes: sus ligas sin fecha_retiro, este el servicio activo o inactivo xd
+        INSERT INTO @ant (id_especialidad) SELECT es.id_especialidad FROM dbo.especialidad_servicio AS es
+        WHERE es.id_servicio = @id_servicio AND es.fecha_retiro IS NULL;
         SET @a_nuevo = ISNULL(@ambito, @a_ant);
         SET @act_nuevo = ISNULL(@activo, @act_ant);
-        IF @a_nuevo = 'general' AND @id_especialidad IS NOT NULL THROW 51045, N'Un servicio general no se liga a ninguna especialidad.', 1;
-        SET @esp_nueva = CASE WHEN @a_nuevo = 'general' THEN NULL ELSE ISNULL(@id_especialidad, @esp_ant) END;
-        IF @a_nuevo = 'specialty' AND @esp_nueva IS NULL THROW 51045, N'Un servicio de especialidad se liga a una sola especialidad.', 1;
-        IF @a_nuevo = 'specialty' AND NOT EXISTS (SELECT 1 FROM dbo.especialidad AS e WHERE e.id_especialidad = @esp_nueva)
-            THROW 51042, N'La especialidad no existe.', 1;
-        SET @mueve = CASE WHEN @a_nuevo <> @a_ant OR (@a_nuevo = 'specialty' AND @esp_nueva <> ISNULL(@esp_ant, 0)) THEN 1 ELSE 0 END;
-        IF @mueve = 1 AND @act_ant = 0 AND @act_nuevo = 0
-            THROW 51045, N'Reactiva el servicio antes de cambiar su ámbito o su especialidad.', 1;
-        IF @mueve = 1 AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss WHERE ss.id_servicio = @id_servicio AND ss.estado_cumplimiento IN ('to_perform', 'arrival_registered'))
-            THROW 51045, N'El servicio tiene reservas pagadas por realizarse; no se cambia su ámbito ni su especialidad hasta que se realicen.', 1;
-        -- Una especialidad inactiva no recibe servicios: ni por mover la liga ni por reactivar un servicio ligado a ella xd
-        IF @a_nuevo = 'specialty' AND (@mueve = 1 OR (@act_ant = 0 AND @act_nuevo = 1))
+        IF @a_nuevo = 'general' AND @n > 0 THROW 51045, N'Un servicio general no se liga a ninguna especialidad.', 1;
+        -- Lista nueva: la indicada, o la vigente si no se indica (un servicio que sigue siendo de especialidad conserva sus ligas) xd
+        IF @a_nuevo = 'specialty'
         BEGIN
-            SELECT @esp_activa = e.activo FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_especialidad = @esp_nueva;
-            IF @esp_activa = 0 THROW 51045, N'La especialidad está inactiva y no admite servicios.', 1;
+            IF @lista IS NOT NULL
+                INSERT INTO @nuevas (id_especialidad) SELECT CAST(j.[value] AS smallint) FROM OPENJSON(@lista) AS j;
+            ELSE IF @a_ant = 'specialty'
+                INSERT INTO @nuevas (id_especialidad) SELECT a.id_especialidad FROM @ant AS a;
+            IF NOT EXISTS (SELECT 1 FROM @nuevas) THROW 51045, N'Un servicio de especialidad se liga al menos a una especialidad.', 1;
+            SELECT @existen = COUNT(*) FROM dbo.especialidad AS e WHERE e.id_especialidad IN (SELECT x.id_especialidad FROM @nuevas AS x);
+            IF @existen < (SELECT COUNT(*) FROM @nuevas) THROW 51042, N'La especialidad no existe.', 1;
+        END;
+        SET @mueve = CASE WHEN @a_nuevo <> @a_ant THEN 1 ELSE 0 END;
+        SET @cambia_lista = CASE WHEN EXISTS (SELECT id_especialidad FROM @ant EXCEPT SELECT id_especialidad FROM @nuevas)
+                                   OR EXISTS (SELECT id_especialidad FROM @nuevas EXCEPT SELECT id_especialidad FROM @ant) THEN 1 ELSE 0 END;
+        IF (@mueve = 1 OR @cambia_lista = 1) AND @act_ant = 0 AND @act_nuevo = 0
+            THROW 51045, N'Reactiva el servicio antes de cambiar su ámbito o sus especialidades.', 1;
+        IF @mueve = 1 AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss WHERE ss.id_servicio = @id_servicio AND ss.estado_cumplimiento IN ('to_perform', 'arrival_registered'))
+            THROW 51045, N'El servicio tiene reservas pagadas por realizarse; no se cambia su ámbito hasta que se realicen.', 1;
+        -- Quitar una especialidad: ninguna reserva por realizarse congelada en su laboratorio (ciclo del servicio, D-83; RN-39: por realizarse protege
+        -- hasta inicio + 15 minutos inclusive; con la llegada registrada, hasta el fin de su hora; las mismas ventanas que la desactivacion de la especialidad) xd
+        IF @mueve = 0 AND @a_ant = 'specialty' AND @cambia_lista = 1
+        BEGIN
+            SET @ref = SYSUTCDATETIME();
+            IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
+                       WHERE ss.id_servicio = @id_servicio
+                         AND ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
+                              OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref))
+                         AND ss.nombre_laboratorio_congelado IN (SELECT N'Laboratorio de ' + e.nombre FROM dbo.especialidad AS e
+                                                                  WHERE e.id_especialidad IN (SELECT id_especialidad FROM @ant EXCEPT SELECT id_especialidad FROM @nuevas)))
+                THROW 51045, N'El servicio tiene reservas pagadas por realizarse en el laboratorio de una especialidad que se quita; no se quita hasta que se realicen.', 1;
+        END;
+        -- Una especialidad inactiva no recibe ligas: ni al agregarla ni al reactivar un servicio ligado a ella xd
+        IF @a_nuevo = 'specialty' AND (@mueve = 1 OR @cambia_lista = 1 OR (@act_ant = 0 AND @act_nuevo = 1))
+        BEGIN
+            SELECT @inactivas = COUNT(*) FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK)
+            WHERE e.activo = 0 AND e.id_especialidad IN (SELECT id_especialidad FROM @nuevas
+                                                         WHERE @mueve = 1 OR (@act_ant = 0 AND @act_nuevo = 1)
+                                                            OR id_especialidad NOT IN (SELECT id_especialidad FROM @ant));
+            IF @inactivas > 0 THROW 51045, N'La especialidad está inactiva y no admite servicios.', 1;
         END;
         IF @nombre IS NOT NULL AND @nombre COLLATE Latin1_General_BIN2 <> @n_ant COLLATE Latin1_General_BIN2
            AND EXISTS (SELECT 1 FROM dbo.servicio AS s WHERE s.nombre = @nombre AND s.id_servicio <> @id_servicio)
@@ -5778,20 +5846,19 @@ BEGIN
         BEGIN
             UPDATE dbo.servicio SET ambito = @a_nuevo WHERE id_servicio = @id_servicio;
         END;
-        -- Ligas (nunca se borran): general ninguna vigente; especialidad una sola vigente, con el estado del servicio; las demas quedan retiradas
-        -- (activo = 0 y fecha_retiro) y una liga retirada que vuelve a ser la vigente recupera fecha_retiro nula xd
+        -- Ligas (nunca se borran): general ninguna vigente; especialidad, una vigente por cada especialidad de la lista, con el estado del servicio;
+        -- las demas quedan retiradas (activo = 0 y fecha_retiro) y una liga retirada que vuelve a la lista recupera fecha_retiro nula xd
         UPDATE dbo.especialidad_servicio SET activo = 0, fecha_retiro = SYSUTCDATETIME()
-        WHERE id_servicio = @id_servicio AND fecha_retiro IS NULL AND (@a_nuevo = 'general' OR id_especialidad <> @esp_nueva);
-        IF @a_nuevo = 'specialty'
-        BEGIN
-            IF EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = @id_servicio AND es.id_especialidad = @esp_nueva)
-                UPDATE dbo.especialidad_servicio SET activo = @act_nuevo, fecha_retiro = NULL
-                WHERE id_servicio = @id_servicio AND id_especialidad = @esp_nueva AND (activo <> @act_nuevo OR fecha_retiro IS NOT NULL);
-            ELSE
-                INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo) VALUES (@esp_nueva, @id_servicio, @act_nuevo);
-        END;
+        WHERE id_servicio = @id_servicio AND fecha_retiro IS NULL AND id_especialidad NOT IN (SELECT id_especialidad FROM @nuevas);
+        UPDATE es SET activo = @act_nuevo, fecha_retiro = NULL
+        FROM dbo.especialidad_servicio AS es
+        WHERE es.id_servicio = @id_servicio AND es.id_especialidad IN (SELECT id_especialidad FROM @nuevas) AND (es.activo <> @act_nuevo OR es.fecha_retiro IS NOT NULL);
+        INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo)
+        SELECT x.id_especialidad, @id_servicio, @act_nuevo FROM @nuevas AS x
+        WHERE NOT EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = @id_servicio AND es.id_especialidad = x.id_especialidad);
         COMMIT TRANSACTION;
-        SELECT s.id_servicio AS serviceId, s.nombre AS name, s.precio AS price, s.ambito AS scope, @esp_nueva AS specialtyId,
+        SELECT s.id_servicio AS serviceId, s.nombre AS name, s.precio AS price, s.ambito AS scope,
+               N'[' + ISNULL((SELECT STRING_AGG(CAST(x.id_especialidad AS nvarchar(5)), N',') WITHIN GROUP (ORDER BY x.id_especialidad) FROM @nuevas AS x), N'') + N']' AS specialtyIds,
                s.reservable_en_linea AS onlineBookable, s.activo AS active
         FROM dbo.servicio AS s WHERE s.id_servicio = @id_servicio;
     END TRY
@@ -6148,21 +6215,25 @@ SELECT s.id_servicio AS serviceId,
        s.descripcion AS description,
        s.precio AS price,
        s.ambito AS scope,
-       l.id_especialidad AS specialtyId,
-       e.nombre AS specialty,
+       ISNULL(l.ids, N'[]') AS specialtyIds,
+       l.nombres AS specialties,
        s.reservable_en_linea AS onlineBookable,
        s.requiere_receta AS prescriptionRequired,
        s.es_personalizado AS isCustom,
        s.activo AS active,
-       l.activo AS linkActive,
-       e.activo AS specialtyActive
+       l.activas AS linkActive,
+       l.especialidades_activas AS specialtyActive
 FROM dbo.servicio AS s
--- Una sola fila por servicio: su liga vigente (sin fecha_retiro), activa o inactiva segun el servicio; las ligas retiradas no se muestran xd
-OUTER APPLY (SELECT TOP (1) es.id_especialidad, es.activo
+-- Una sola fila por servicio, con sus ligas vigentes (sin fecha_retiro; D-96): los identificadores como arreglo JSON, los nombres separados por
+-- coma, si todas las ligas estan activas y si todas las especialidades ligadas lo estan; las ligas retiradas no se muestran. Un servicio general
+-- no tiene ligas (arreglo vacio, nombres y banderas nulos) xd
+OUTER APPLY (SELECT N'[' + STRING_AGG(CAST(es.id_especialidad AS nvarchar(5)), N',') WITHIN GROUP (ORDER BY es.id_especialidad) + N']' AS ids,
+                    STRING_AGG(e.nombre, N', ') WITHIN GROUP (ORDER BY es.id_especialidad) AS nombres,
+                    CAST(MIN(CAST(es.activo AS int)) AS bit) AS activas,
+                    CAST(MIN(CAST(e.activo AS int)) AS bit) AS especialidades_activas
              FROM dbo.especialidad_servicio AS es
-             WHERE es.id_servicio = s.id_servicio AND es.fecha_retiro IS NULL
-             ORDER BY es.id_especialidad_servicio DESC) AS l
-LEFT JOIN dbo.especialidad AS e ON e.id_especialidad = l.id_especialidad;
+             JOIN dbo.especialidad AS e ON e.id_especialidad = es.id_especialidad
+             WHERE es.id_servicio = s.id_servicio AND es.fecha_retiro IS NULL) AS l;
 GO
 
 CREATE OR ALTER VIEW dbo.vw_admin_medicamentos

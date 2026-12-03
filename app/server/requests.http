@@ -364,7 +364,7 @@ Origin: http://localhost:3000
 GET {{base}}/patients/999/appointments
 
 ###############################################################################
-# 4. Staff routes (hospital network only, D-03/D-09/D-41) xd
+# 4. Staff routes (hospital network only, D-03/D-09/D-41; the doctor's agenda, profile and cancellation requests also work off site with a doctor session, D-99) xd
 ###############################################################################
 
 # The server answers these only when the request comes from HOSPITAL_NETWORK_CIDRS in app/.env. xd

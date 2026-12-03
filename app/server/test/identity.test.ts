@@ -324,6 +324,22 @@ describe('the doctor off site (D-99): non-clinical functions with a session, eve
     assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
   });
 
+  it('from outside a doctor also creates a cancellation request and changes the own password (the off-site write routes)', async () => {
+    const c = await login('DOC-MGE-00001', OUTSIDE);
+    const req = await call('POST', '/api/staff/doctor/cancellation-requests', { cookie: c, from: OUTSIDE, body: { folio: 'CIT-2099-000001', reason: 'Prueba fuera del sitio' } });
+    assert.notEqual(req.body?.code, 'OUTSIDE_HOSPITAL_NETWORK', JSON.stringify(req.body)); // reaches the route: the answer is the route's own (404 for an unknown folio) xd
+    const pw = await call('PATCH', '/api/staff/me/password', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newPassword: 'Nueva-Clave-Medico-2026', confirmPassword: 'Nueva-Clave-Medico-2026' } });
+    assert.notEqual(pw.body?.code, 'OUTSIDE_HOSPITAL_NETWORK', JSON.stringify(pw.body));
+    assert.ok(pw.status < 400, JSON.stringify(pw.body));
+  });
+
+  it('a trailing slash on an off-site path is not exempt: it still needs the network', async () => {
+    const c = await login('DOC-MGE-00001', OUTSIDE);
+    const r = await call('GET', '/api/staff/doctor/cancellation-requests/', { cookie: c, from: OUTSIDE });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  });
+
   it('without a session the off-site routes answer 401, and another spelling of the path still needs the network', async () => {
     assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { from: OUTSIDE })).status, 401);
     const c = await login('DOC-MGE-00001', OUTSIDE);
