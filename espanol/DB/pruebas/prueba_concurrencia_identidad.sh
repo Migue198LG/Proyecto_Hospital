@@ -8,6 +8,10 @@
 #   (R3, el registro con el mismo CURP o correo, no se prueba: el registro de pacientes no tiene dueno de modulo y no esta construido.)
 # Uso: bash espanol/DB/pruebas/prueba_concurrencia_identidad.sh <base_de_prueba> (lee ~/.hospital-dev/mssql.env y nunca imprime la contrasena) xd
 # El nombre de la base es obligatorio y debe ser una COPIA de prueba: se rechazan Hospital, Hospital_tarea4 y HospRevLleg. xd
+# Cada sesion se juzga por su codigo de salida, su marca de exito y su salida: una que debia tener exito necesita codigo 0, su marca y ningun
+# "Msg" ni "Sqlcmd: Error:"; una que debia ser rechazada necesita codigo distinto de cero, exactamente el numero de error esperado y ninguna marca
+# de exito; un archivo de codigo ausente o mal formado hace fallar la ronda. La sesion que retiene el bloqueo imprime la hora del servidor al tomarlo
+# y la ronda falla si no es anterior al arranque de las otras dos. xd
 # Solo en una copia de prueba; deja sus filas de prueba en esa copia; nunca en la base que se presenta. Las bitacoras son de solo insercion:
 # la prueba no desactiva disparadores ni borra filas; cada ronda usa un numero de corrida nuevo (prefijo PruebaCid). xd
 set -u
@@ -70,10 +74,13 @@ PRINT 'H0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 WAITFOR DELAY '00:00:01.500';
 PRINT 'H1 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 COMMIT TRANSACTION;
+PRINT 'HC ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 SQL
 }
 # Corre la sesion que retiene y las dos que compiten (cuerpos en las variables CUERPO_A y CUERPO_B) xd
 correr_dos() {
+    # Sin restos de la ronda anterior: un archivo de codigo que falte debe hacer fallar la ronda, no leerse de la anterior xd
+    rm -f "$TMP/a.out" "$TMP/b.out" "$TMP/h.out" "$TMP/a.rc" "$TMP/b.rc" "$TMP/h.rc"
     BARRERA=$(barrera)
     ( retener_cuenta "$1" > "$TMP/h.out" 2>&1; echo $? > "$TMP/h.rc" ) &
     ( sql > "$TMP/a.out" 2>&1 <<SQL
@@ -100,16 +107,61 @@ SQL
 verificar_espera() {
     PROBLEMA=""
     if grep -q "BARRERA PERDIDA" "$TMP/a.out" "$TMP/b.out" "$TMP/h.out"; then PROBLEMA="una sesion llego tarde a la barrera"; return; fi
-    if grep -qE "Msg 1205," "$TMP/a.out" "$TMP/b.out"; then PROBLEMA="interbloqueo (1205)"; return; fi
-    if grep -qE "Msg (2601|2627)," "$TMP/a.out" "$TMP/b.out"; then PROBLEMA="llave duplicada (2601 o 2627)"; return; fi
+    if grep -q "Sqlcmd: Error:" "$TMP/a.out" "$TMP/b.out" "$TMP/h.out"; then PROBLEMA="una sesion no pudo conectarse (Sqlcmd: Error:)"; return; fi
+    if grep -qE "^Msg 1205," "$TMP/a.out" "$TMP/b.out"; then PROBLEMA="interbloqueo (1205)"; return; fi
+    if grep -qE "^Msg (2601|2627)," "$TMP/a.out" "$TMP/b.out"; then PROBLEMA="llave duplicada (2601 o 2627)"; return; fi
+    for f in a b h; do
+        if [ "$(leer_rc "$TMP/$f.rc")" = "X" ]; then PROBLEMA="falta o es invalido el codigo de salida de la sesion $f"; return; fi
+    done
     A0=$(marca "$TMP/a.out" T0); B0=$(marca "$TMP/b.out" T0); H0=$(marca "$TMP/h.out" H0); H1=$(marca "$TMP/h.out" H1)
     if [ -z "$A0" ] || [ -z "$B0" ]; then PROBLEMA="faltan las marcas de tiempo de arranque"; return; fi
-    if [ "$(cat "$TMP/h.rc")" -ne 0 ] || [ -z "$H0" ] || [ -z "$H1" ]; then PROBLEMA="la sesion que retiene el bloqueo fallo"; return; fi
+    # La que retiene el bloqueo: codigo 0, sin errores, su marca H0 (tras tomar el bloqueo), H1 y la confirmacion HC xd
+    if [ "$(leer_rc "$TMP/h.rc")" != "0" ] || ! sin_error "$TMP/h.out" || [ -z "$H0" ] || [ -z "$H1" ] || ! grep -q "^HC " "$TMP/h.out"; then PROBLEMA="la sesion que retiene el bloqueo fallo o no confirmo haberlo tomado"; return; fi
     if ! awk -v h0="$H0" -v h1="$H1" -v a0="$A0" -v b0="$B0" 'BEGIN { exit !(h0 < a0 && h0 < b0 && a0 < h1 && b0 < h1) }'; then
         PROBLEMA="las sesiones no esperaron juntas el bloqueo (H0=$H0 A0=$A0 B0=$B0 H1=$H1), la ronda no probo concurrencia"; return
     fi
 }
-exito() { grep -q "^T1 " "$1" && [ "$(cat "$2")" -eq 0 ]; }
+# Codigo de salida guardado en un archivo: el numero, o X si el archivo falta o no es un entero (la ronda debe fallar) xd
+leer_rc() { local v; v="$(cat "$1" 2>/dev/null | tr -d '[:space:]')"; case "$v" in ''|*[!0-9]*) echo X ;; *) echo "$v" ;; esac; }
+# Una conexion fallida imprime "Sqlcmd: Error:" y no "Msg": se buscan los dos patrones xd
+sin_error() { ! grep -qE "^Msg [0-9]+,|Sqlcmd: Error:" "$1"; }
+# Sesion que debia tener exito: <salida> <archivo de codigo> [marca, por omision T1]: codigo 0, la marca y ningun error xd
+exito() { [ "$(leer_rc "$2")" = "0" ] && grep -q "^${3:-T1}" "$1" && sin_error "$1"; }
+# Sesion que debia ser rechazada: <salida> <archivo de codigo> <expresion de numeros de error> [marca de exito, por omision T1]: codigo distinto de cero,
+# ningun "Sqlcmd: Error:", todos los "Msg" con un numero esperado (y al menos uno) y la marca de exito ausente xd
+rechazo() {
+    local rc; rc="$(leer_rc "$2")"
+    [ "$rc" != "X" ] && [ "$rc" -ne 0 ] && ! grep -q "Sqlcmd: Error:" "$1" && ! grep -q "^${4:-T1}" "$1" \
+        && grep -qE "^Msg ($3)," "$1" && ! grep -E "^Msg [0-9]+," "$1" | grep -qvE "^Msg ($3),"
+}
+# Autoprueba de las comprobaciones: cada una debe rechazar los archivos defectuosos que una ronda podria producir xd
+autoprueba_comprobaciones() {
+    local d="$TMP" mal=0   # archivos sueltos en TMP (sin subdirectorio), para que la limpieza los borre
+    printf 'T0 x\nT1 x\n' > "$d/ok.out"; echo 0 > "$d/ok.rc"
+    printf 'T0 x\nMsg 51077, Level 16, State 1\n' > "$d/rech.out"; echo 1 > "$d/rech.rc"
+    printf 'T0 x\nSqlcmd: Error: Microsoft ODBC Driver: Login timeout expired.\n' > "$d/conn.out"; echo 1 > "$d/conn.rc"
+    printf 'T0 x\nT1 x\nMsg 51077, Level 16, State 1\n' > "$d/mixto.out"; echo 0 > "$d/mixto.rc"
+    echo x1 > "$d/malo.rc"; : > "$d/vacio.rc"
+    exito "$d/ok.out" "$d/ok.rc" || { echo "autoprueba: exito debia aceptar una sesion buena"; mal=1; }
+    exito "$d/ok.out" "$d/rech.rc" && { echo "autoprueba: exito aceptaba un codigo distinto de cero"; mal=1; }
+    exito "$d/ok.out" "$d/malo.rc" && { echo "autoprueba: exito aceptaba un codigo mal formado"; mal=1; }
+    exito "$d/ok.out" "$d/vacio.rc" && { echo "autoprueba: exito aceptaba un codigo vacio"; mal=1; }
+    exito "$d/ok.out" "$d/falta.rc" && { echo "autoprueba: exito aceptaba un codigo ausente"; mal=1; }
+    exito "$d/mixto.out" "$d/mixto.rc" && { echo "autoprueba: exito aceptaba una salida con Msg"; mal=1; }
+    exito "$d/conn.out" "$d/ok.rc" && { echo "autoprueba: exito aceptaba una salida con Sqlcmd: Error:"; mal=1; }
+    rechazo "$d/rech.out" "$d/rech.rc" 51077 || { echo "autoprueba: rechazo debia aceptar un 51077"; mal=1; }
+    rechazo "$d/rech.out" "$d/rech.rc" "51075|51076" && { echo "autoprueba: rechazo aceptaba otro numero de error"; mal=1; }
+    rechazo "$d/rech.out" "$d/ok.rc" 51077 && { echo "autoprueba: rechazo aceptaba el codigo 0"; mal=1; }
+    rechazo "$d/rech.out" "$d/malo.rc" 51077 && { echo "autoprueba: rechazo aceptaba un codigo mal formado"; mal=1; }
+    rechazo "$d/conn.out" "$d/conn.rc" 51077 && { echo "autoprueba: rechazo aceptaba un fallo de conexion"; mal=1; }
+    rechazo "$d/mixto.out" "$d/rech.rc" 51077 && { echo "autoprueba: rechazo aceptaba una salida con la marca de exito"; mal=1; }
+    return $mal
+}
+
+if ! autoprueba_comprobaciones; then
+    echo "FALLA: la autoprueba de las comprobaciones de la salida y del codigo de salida no paso"; exit 1
+fi
+echo "OK  autoprueba de las comprobaciones de salida y codigo de salida"
 
 for ronda in $(seq 1 "$RONDAS"); do
     RUN=$(( (RANDOM % 9000) + 1000 ))
@@ -144,12 +196,15 @@ END;
 INSERT INTO dbo.sesion_usuario (id_cuenta_usuario, hash_token, fecha_creacion, fecha_ultima_actividad)
 SELECT e.id_cuenta_usuario, HASHBYTES('SHA2_256', N'ci${RUN}-V'), @ini, @ini FROM dbo.empleado AS e WHERE e.numero_empleado = 'PCI-' + @r + '-2';
 SQL
-    if [ $? -ne 0 ]; then
+    ST_SETUP=$?
+    if [ "$ST_SETUP" -ne 0 ] || ! sin_error "$TMP/setup.out"; then
         echo "FALLA ronda $ronda: la preparacion fallo"; sed 's/^/  /' "$TMP/setup.out"; FALLAS=$((FALLAS + 1)); continue
     fi
     CTA_P=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE correo_acceso = 'ci${RUN}@prueba.local'" | head -1 | tr -d '\r')
     CTA_T2=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT e.id_cuenta_usuario FROM dbo.empleado e WHERE e.numero_empleado = 'PCI-${RUN}-1'" | head -1 | tr -d '\r')
     CTA_T4=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT e.id_cuenta_usuario FROM dbo.empleado e WHERE e.numero_empleado = 'PCI-${RUN}-2'" | head -1 | tr -d '\r')
+    case "$CTA_P$CTA_T2$CTA_T4" in ''|*[!0-9]*) echo "FALLA ronda $ronda: no se obtuvieron las cuentas de la ronda (P=$CTA_P T2=$CTA_T2 T4=$CTA_T4)"; FALLAS=$((FALLAS + 1)); continue ;; esac
+    [ -n "$CTA_P" ] && [ -n "$CTA_T2" ] && [ -n "$CTA_T4" ] || { echo "FALLA ronda $ronda: falta una cuenta de la ronda"; FALLAS=$((FALLAS + 1)); continue; }
 
     # ---------------- R1: dos cambios de contrasena con el mismo hash actual, sin revocar (CA-17) xd
     # Los parametros del EXEC no admiten funciones: se pasan por variables xd
@@ -160,7 +215,7 @@ SQL
     FINAL=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT CASE hash_contrasena WHEN '${HA}' THEN 'A' WHEN '${HB}' THEN 'B' ELSE '?' END FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = ${CTA_P}" | head -1 | tr -d '\r')
     EVENTOS=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = ${CTA_P} AND tipo_evento = 'password_changed'" | head -1 | tr -d '\r')
     OKA=0; OKB=0; exito "$TMP/a.out" "$TMP/a.rc" && OKA=1; exito "$TMP/b.out" "$TMP/b.rc" && OKB=1
-    EA=0; EB=0; grep -q "Msg 51077," "$TMP/a.out" && EA=1; grep -q "Msg 51077," "$TMP/b.out" && EB=1
+    EA=0; EB=0; rechazo "$TMP/a.out" "$TMP/a.rc" 51077 && EA=1; rechazo "$TMP/b.out" "$TMP/b.rc" 51077 && EB=1
     if [ -n "$PROBLEMA" ]; then
         echo "FALLA ronda $ronda R1: $PROBLEMA"; FALLAS=$((FALLAS + 1))
     elif [ $((OKA + OKB)) -ne 1 ] || [ $((EA + EB)) -ne 1 ] || { [ "$OKA" -eq 1 ] && [ "$EA" -eq 1 ]; }; then
@@ -179,7 +234,8 @@ SQL
     correr_dos "$CTA_P"
     verificar_espera
     OKA=0; OKB=0; exito "$TMP/a.out" "$TMP/a.rc" && OKA=1; exito "$TMP/b.out" "$TMP/b.rc" && OKB=1
-    PERD=0; grep -qE "Msg (51075|51077)," "$TMP/a.out" "$TMP/b.out" && PERD=1
+    PERD=0
+    if { [ "$OKA" -eq 1 ] && rechazo "$TMP/b.out" "$TMP/b.rc" "51075|51077"; } || { [ "$OKB" -eq 1 ] && rechazo "$TMP/a.out" "$TMP/a.rc" "51075|51077"; }; then PERD=1; fi
     if [ -n "$PROBLEMA" ]; then
         echo "FALLA ronda $ronda R1b: $PROBLEMA"; FALLAS=$((FALLAS + 1))
     elif [ $((OKA + OKB)) -ne 1 ] || [ "$PERD" -ne 1 ]; then
@@ -196,7 +252,7 @@ SQL
     RES=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT CAST((SELECT activo FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = ${CTA_T2}) AS varchar(2)) + ' ' + CAST((SELECT COUNT(*) FROM dbo.sesion_usuario WHERE id_cuenta_usuario = ${CTA_T2} AND fecha_revocacion IS NULL) AS varchar(5)) + ' ' + CAST((SELECT COUNT(*) FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = ${CTA_T2} AND tipo_evento = 'deactivated') AS varchar(5))" | head -1 | tr -d '\r')
     ACTIVO=$(echo "$RES" | awk '{print $1}'); VIVAS=$(echo "$RES" | awk '{print $2}'); BAJAS=$(echo "$RES" | awk '{print $3}')
     OKA=0; OKB=0; exito "$TMP/a.out" "$TMP/a.rc" && OKA=1; exito "$TMP/b.out" "$TMP/b.rc" && OKB=1
-    E51076=0; grep -q "Msg 51076," "$TMP/b.out" && E51076=1
+    E51076=0; rechazo "$TMP/b.out" "$TMP/b.rc" 51076 && E51076=1
     if [ -n "$PROBLEMA" ]; then
         echo "FALLA ronda $ronda R2: $PROBLEMA"; FALLAS=$((FALLAS + 1))
     elif [ "$OKA" -ne 1 ] || { [ "$OKB" -ne 1 ] && [ "$E51076" -ne 1 ]; }; then
@@ -208,6 +264,7 @@ SQL
     fi
 
     # ---------------- R4: 20 validaciones mientras otra sesion desactiva y reactiva la cuenta T4 xd
+    rm -f "$TMP/v.out" "$TMP/t.out" "$TMP/v.rc" "$TMP/t.rc"
     BARRERA=$(barrera)
     ( sql > "$TMP/v.out" 2>&1 <<SQL
 SET NOCOUNT ON; SET QUOTED_IDENTIFIER ON;
@@ -241,9 +298,12 @@ SQL
     wait
     if grep -q "BARRERA PERDIDA" "$TMP/v.out" "$TMP/t.out"; then
         echo "FALLA ronda $ronda R4: una sesion llego tarde a la barrera"; FALLAS=$((FALLAS + 1))
-    elif grep -qE "Msg 1205," "$TMP/v.out" "$TMP/t.out"; then
+    elif grep -qE "^Msg 1205," "$TMP/v.out" "$TMP/t.out"; then
         echo "FALLA ronda $ronda R4: interbloqueo (1205)"; FALLAS=$((FALLAS + 1))
-    elif [ "$(cat "$TMP/t.rc")" -ne 0 ] || ! grep -q "^T1 ok" "$TMP/t.out"; then
+    elif ! exito "$TMP/v.out" "$TMP/v.rc" V; then
+        # Las validaciones atrapan su error y lo imprimen como "V i n": cualquier "Msg", "Sqlcmd: Error:" o codigo distinto de cero es una falla xd
+        echo "FALLA ronda $ronda R4: la sesion de validaciones termino con error o con un codigo de salida invalido"; sed 's/^/  V: /' "$TMP/v.out" | head -20; FALLAS=$((FALLAS + 1))
+    elif ! exito "$TMP/t.out" "$TMP/t.rc" "T1 ok"; then
         echo "FALLA ronda $ronda R4: la baja o el alta fallaron"; sed 's/^/  T: /' "$TMP/t.out"; FALLAS=$((FALLAS + 1))
     else
         NV=$(grep -c "^V " "$TMP/v.out"); NOK=$(grep -c "^V [0-9]* 0$" "$TMP/v.out"); NERR=$(grep -c "^V [0-9]* 51075$" "$TMP/v.out")
