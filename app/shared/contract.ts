@@ -20,6 +20,11 @@ export type ErrorCode =
   | 'CHECKIN_WRONG_STATUS'
   | 'CHECKIN_OUTSIDE_WINDOW'
   | 'CHECKIN_GUARDIAN_REQUIRED'
+  | 'CANCEL_NOT_ALLOWED'
+  | 'CANCEL_AFTER_START'
+  | 'APPOINTMENT_NOT_FOUND'
+  | 'REFUND_ALREADY_EXISTS'
+  | 'CANCEL_ACCOUNT_UNAUTHORIZED'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -159,4 +164,60 @@ export interface RegisterArrivalResponse {
   doctor: string;
   room: string | null;
   arrivedAt: string;
+}
+
+/** GET /api/appointments/:folio/cancellation?patientId= (demo: patientId from the selector until login, SPEC-009). Refund bands of RN-07; unknown or foreign folio → 404 APPOINTMENT_NOT_FOUND. Instants ISO 8601 with offset -06:00 */
+export interface CancellationPreview {
+  folio: string;
+  status: string;
+  cancelable: boolean;
+  /** Spanish reason when the appointment cannot be canceled; null when it can */
+  reason: string | null;
+  startAt: string;
+  paidAmount: number;
+  /** True when a verified online payment exists, so a refund can be created; false for an unpaid hold or a free follow-up/replacement (D-80), where canceling refunds nothing and `bands` is empty */
+  refundable: boolean;
+  /** Percent refunded if canceled now (0, 50 or 100); 0 when not cancelable or not refundable */
+  currentPercent: number;
+  estimatedRefund: number;
+  /** fromAt is null for the first band (it has no lower bound); toAt of the last band is the start of the appointment */
+  bands: { percent: number; fromAt: string | null; toAt: string; isCurrent: boolean }[];
+}
+
+/** POST /api/appointments/:folio/cancel body { patientId } (demo: patientId from the selector until login, SPEC-009). 200 response; a second cancel answers 409 CANCEL_NOT_ALLOWED, after the start 422 CANCEL_AFTER_START */
+export interface CancelAppointmentResponse {
+  folio: string;
+  status: string;
+  refundPercent: number;
+  refundAmount: number;
+  /** 'processing' when a refund was created (paid appointment); null when nothing was paid or the percent is 0 */
+  refundState: 'processing' | null;
+}
+
+/** GET /api/patients/:id/refunds (demo: patientId from the selector until login, SPEC-009; backed by the view vw_reembolsos_paciente), newest first */
+export interface RefundItem {
+  refundId: number;
+  folio: string;
+  specialty: string;
+  doctor: string;
+  paidAmount: number;
+  percent: number;
+  amount: number;
+  origin: 'patient_cancellation' | 'doctor_cancellation' | 'incomplete_consultation' | 'unapplied_payment';
+  state: 'processing' | 'completed';
+  requestedAt: string;
+  executedAt: string | null;
+}
+
+/** GET /api/staff/cancellations/recent (receptionist, hospital network; backed by the view vw_cancelaciones_recientes). POST /api/staff/appointments/:folio/cancel answers a CancelAppointmentResponse */
+export interface RecentCancellationItem {
+  folio: string;
+  /** Appointment status name: 'Cancelada por el paciente' or 'Cancelada por el doctor', so reception can separate patient cancellations from doctor ones (UI-R05) */
+  status: string;
+  patient: string;
+  doctor: string;
+  startAt: string;
+  canceledAt: string;
+  canceledBy: string;
+  refundAmount: number;
 }

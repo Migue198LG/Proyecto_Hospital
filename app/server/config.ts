@@ -34,10 +34,20 @@ export function parseReceptionistLogin(raw: string | undefined): string {
   return v;
 }
 
+// Simulated refund delay in minutes (D-38; SPEC-013 open question 2): integer 1-1440, default 5; invalid stops startup xd
+export function parseRefundDelay(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === '') return 5;
+  const v = raw.trim();
+  const n = /^\d{1,4}$/.test(v) ? Number(v) : NaN;
+  if (!Number.isInteger(n) || n < 1 || n > 1440) throw new Error(`Invalid REFUND_SIMULATED_DELAY_MINUTES="${v}": expected an integer from 1 to 1440.`);
+  return n;
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   useMocks: parseUseMocks(process.env.USE_MOCKS),
   demoActors: { receptionist: parseReceptionistLogin(process.env.DEMO_RECEPTIONIST_LOGIN) }, // provisional until login exists (plan Q-1) xd
+  refundSimulatedDelayMinutes: parseRefundDelay(process.env.REFUND_SIMULATED_DELAY_MINUTES), // simulated refunds complete after this delay (D-38) xd
   network: {
     hospitalCidrs: parseCidrs('HOSPITAL_NETWORK_CIDRS', process.env.HOSPITAL_NETWORK_CIDRS),
     trustedProxies: parseCidrs('TRUSTED_PROXIES', process.env.TRUSTED_PROXIES),

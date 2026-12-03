@@ -1,12 +1,12 @@
 # App del hospital: ejecutarla con la base de datos real
 
-> **Estado (2026-11-30):** los scripts de la base `001`–`008` están completos; constrúyelos con `hospital_completo.sql`.
+> **Estado (2026-11-30):** los scripts de la base `001`–`009` están completos; constrúyelos con `hospital_completo.sql`.
 >
 > **Pantallas del front:** las pantallas del paciente (selector de paciente, asistente de agendado, confirmación y "Mis citas") pertenecen a los equipos del front. Si todavía no están integradas cuando ensayes, demuestra el mismo flujo con solicitudes directas (sección 8, "Demostración sin las pantallas").
 
 ## 1. Qué es
 
-La aplicación web del hospital (D-85): Node.js + TypeScript + Express + `mssql` en el servidor; HTML + Tailwind CSS + TypeScript en el navegador. Funciona en dos modos: con datos falsos (`USE_MOCKS=true`, sin base de datos) o con la base de datos real de SQL Server (`USE_MOCKS=false`). La base se construye con `espanol/DB/hospital_completo.sql`, que se genera a partir de `001`–`007` con `python3 scripts/db_build_script.py`. Nunca edites `hospital_completo.sql` a mano.
+La aplicación web del hospital (D-85): Node.js + TypeScript + Express + `mssql` en el servidor; HTML + Tailwind CSS + TypeScript en el navegador. Funciona en dos modos: con datos falsos (`USE_MOCKS=true`, sin base de datos) o con la base de datos real de SQL Server (`USE_MOCKS=false`). La base se construye con `espanol/DB/hospital_completo.sql`, que se genera a partir de `001`–`009` con `python3 scripts/db_build_script.py`. Nunca edites `hospital_completo.sql` a mano.
 
 ## 2. Preparar SQL Server en Windows (una sola vez)
 
@@ -32,7 +32,7 @@ sqlcmd -S localhost -E -C -I -i espanol\DB\hospital_completo.sql
 
 ### Actualizar una base existente
 
-Si `Hospital` se construyó con `001`–`007` y quieres conservarla, ejecuta `espanol/DB/008_llegadas.sql` solo, en SSMS o con `sqlcmd -I -i espanol\DB\008_llegadas.sql` (agrega `-S`, `-E`, `-C` como arriba). Ejecutarlo de nuevo no cambia nada. El script único `hospital_completo.sql` se niega a tocar una base existente, así que no sirve para actualizar. La otra opción es reconstruir: ejecuta `000_reiniciar_base.sql` (borra la base) y luego `hospital_completo.sql`.
+Si `Hospital` se construyó con `001`–`007` y quieres conservarla, ejecuta `espanol/DB/008_llegadas.sql` y después `espanol/DB/009_cancelaciones.sql`, en ese orden y cada uno solo, en SSMS o con `sqlcmd -I -i espanol\DB\008_llegadas.sql` y `sqlcmd -I -i espanol\DB\009_cancelaciones.sql` (agrega `-S`, `-E`, `-C` como arriba). Si la base ya tiene `008`, ejecuta solo `009`. Ejecutar cualquiera de los dos de nuevo no cambia nada. El script único `hospital_completo.sql` se niega a tocar una base existente, así que no sirve para actualizar. La otra opción es reconstruir: ejecuta `000_reiniciar_base.sql` (borra la base) y luego `hospital_completo.sql`.
 
 ### Datos de demostración de llegadas
 
@@ -80,6 +80,8 @@ npm start
 ```
 
 Abre http://localhost:3000. Revisa http://localhost:3000/api/health: debe mostrar `{"ok":true,"db":"up"}`.
+
+En modo base de datos el servidor también ejecuta un barrido cada 60 segundos (D-89): vence las citas sin pagar que pasaron su plazo de 8 horas y completa los reembolsos simulados después de `REFUND_SIMULATED_DELAY_MINUTES` (5 por omisión; el retraso es una pregunta abierta en SPEC-013). Por eso la base cambia sola mientras el servidor corre: un reembolso "en proceso" pasa a "completado" unos minutos después.
 
 ## 7. Demostrar el acceso solo desde la red del hospital
 
@@ -264,8 +266,10 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 - Códigos de error (`app/server/errors.ts`): `51001`–`51009` vienen de los procedimientos almacenados (las 9 validaciones de la sección 8), más `NOT_FOUND` (404, ruta `/api` desconocida), `OUTSIDE_HOSPITAL_NETWORK` (403), `DB_UNAVAILABLE` (503, base de datos caída), `AGENDA_BUSY` (503, bloqueo de agendado ocupado, SQL 51010) e `INTERNAL_ERROR` (500).
 - Endpoints de personal (solo desde la red del hospital, sección 7): `GET /api/staff/doctor-agenda?doctorId=&date=` (vista `vw_agenda_doctor`) y `GET /api/staff/reception-follow-up` (vista `vw_seguimiento_recepcion`).
 - Llegadas (módulo M4, script de la base `008_llegadas.sql`): `GET /api/staff/arrivals` y `POST /api/staff/arrivals`, solo desde la red del hospital. La comprobación del rol de recepcionista llega con el inicio de sesión (D-87): mientras tanto, cualquier cliente de la red del hospital actúa como la recepcionista de demostración `REC-00001` de `DEMO_RECEPTIONIST_LOGIN` (D-87). Códigos: `CHECKIN_NOT_PAID` (51011, 422), `CHECKIN_ALREADY_DONE` (51012, 409), `CHECKIN_WRONG_STATUS` (51013, 422), `CHECKIN_OUTSIDE_WINDOW` (51014, 422), `CHECKIN_GUARDIAN_REQUIRED` (51015, 422); un error de formulario es 51009 (400) y una agenda ocupada 51010 (503). Una recepcionista de demostración mal configurada produce 51016, que el servidor responde como 500 `INTERNAL_ERROR`, nunca como error del cliente. Las pantallas de Recepción las construye el bloque 3.
+- Cancelaciones (script de la base `009_cancelaciones.sql`, SPEC-013). Rutas del paciente, sin verificación de red; mientras no exista el inicio de sesión, el paciente sale del selector de demostración (SPEC-009): `GET /api/appointments/:folio/cancellation?patientId=` (vista previa del reembolso: `CancellationPreview`), `POST /api/appointments/:folio/cancel` con cuerpo `{"patientId":12}` (`CancelAppointmentResponse`) y `GET /api/patients/:id/refunds` (`RefundItem[]`, del más reciente al más antiguo). Rutas del personal, solo desde la red del hospital (la comprobación del rol de recepcionista llega con el inicio de sesión, D-87): `POST /api/staff/appointments/:folio/cancel` (sin cuerpo; el actor es la recepcionista de demostración) y `GET /api/staff/cancellations/recent` (`RecentCancellationItem[]`). Bandas de reembolso (RN-07): 48 horas o más antes del inicio, 100%; de 24 a menos de 48 horas, 50%; menos de 24 horas, 0%; en el momento del inicio o después la cita no se puede cancelar. Los seguimientos y reemplazos gratuitos (D-80) no dan reembolso y recepción no puede cancelarlos. Códigos: `CANCEL_NOT_ALLOWED` (51017, 409), `CANCEL_AFTER_START` (51018, 422), `APPOINTMENT_NOT_FOUND` (51019, 404), `REFUND_ALREADY_EXISTS` (51020, 409) y `CANCEL_ACCOUNT_UNAUTHORIZED` (51021, 403).
 - Al arrancar, el servidor se niega a iniciar si `USE_MOCKS` no es exactamente `true` o `false`, y avisa si el login de la base es `sysadmin` o `db_owner`.
 - Pruebas de agendado: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Ejecútalo solo en una base reconstruida para el ensayo: agrega filas con el prefijo "Prueba".
+- Todos los archivos de `espanol/DB/pruebas/` excepto `preparar_demo_llegadas.sql` deben ejecutarse en una copia de prueba de la base, con `-d <copia>`, y se niegan a correr en `Hospital`. Los dos scripts de concurrencia, `prueba_concurrencia.sh` y `prueba_concurrencia_cancelacion.sh`, reciben el nombre de la base de prueba como primer argumento.
 
 ## 11. Lista de verificación del ensayo
 
