@@ -73,7 +73,7 @@ GO
 
 -- Inasistencia automatica (D-91): pasa a estado 7 las citas en estado 2 con mas de 15 minutos desde el inicio, sin llegada y sin receta.
 -- Solo cambia el estado y deja la bitacora del sistema: no crea reembolsos ni toca pagos (D-43). @id_paciente nulo las revisa todas.
--- Interno; abre su propia transaccion si no hay una, con el candado agenda_citas xd
+-- Interno; siempre abre su propia transaccion con el candado agenda_citas (como usp_ejecutar_barridos) xd
 CREATE OR ALTER PROCEDURE dbo.usp_marcar_inasistencias
     @fecha_referencia datetime2(3) = NULL,
     @id_paciente int = NULL,
@@ -82,6 +82,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Siempre abre su propia transaccion (el candado la exige, tambien bajo INSERT ... EXEC); solo deshace si es suya xd
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     DECLARE @rc int, @ref datetime2(3);
     DECLARE @marcadas_t TABLE (
@@ -93,7 +94,7 @@ BEGIN
         id_politica_cancelacion smallint NOT NULL
     );
     BEGIN TRY
-        IF @propia = 1 BEGIN TRANSACTION;
+        BEGIN TRANSACTION;
         EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
         IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
@@ -118,7 +119,7 @@ BEGIN
                N'Inasistencia automática: pasaron 15 minutos del inicio sin llegada registrada (D-91).'
         FROM @marcadas_t AS m;
 
-        IF @propia = 1 COMMIT TRANSACTION;
+        COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
         IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
@@ -691,11 +692,11 @@ JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
 JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio;
 GO
 
--- Seguimiento de recepcion: con D-91 la inasistencia ya no es un seguimiento de recepcion (la marca el sistema), asi que solo quedan
--- las citas pagadas con llegada, terminadas y sin receta emitida (estado efectivo 2) xd
+-- Seguimiento de recepcion (D-24, D-43), igual que el de 004 pero sobre el estado efectivo: con D-91 una cita sin llegada ni receta pasados
+-- 15 minutos ya es de estado 7 y sale de aqui; solo queda "sin llegada" para una cita con receta pero sin llegada (no deberia ocurrir) xd
 CREATE OR ALTER VIEW dbo.vw_seguimiento_recepcion
 AS
-SELECT N'Pagada sin desenlace' AS tipo_seguimiento,
+SELECT x.tipo_seguimiento AS tipo_seguimiento,
        c.id_cita AS id_cita,
        c.folio AS folio,
        p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS paciente,
@@ -708,10 +709,17 @@ FROM dbo.cita AS c
 JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
 JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
 CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+CROSS APPLY (SELECT CASE
+                 WHEN NOT EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = c.id_cita)
+                      AND DATEADD(minute, 15, c.fecha_inicio) < SYSUTCDATETIME()
+                     THEN N'Sin llegada a 15 minutos'
+                 WHEN EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = c.id_cita)
+                      AND c.fecha_fin < SYSUTCDATETIME()
+                      AND NOT EXISTS (SELECT 1 FROM dbo.receta AS r WHERE r.id_cita = c.id_cita AND r.estado = 'issued')
+                     THEN N'Pagada sin desenlace'
+             END AS tipo_seguimiento) AS x
 WHERE ef.id_estado = 2
-  AND EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = c.id_cita)
-  AND c.fecha_fin < SYSUTCDATETIME()
-  AND NOT EXISTS (SELECT 1 FROM dbo.receta AS r WHERE r.id_cita = c.id_cita AND r.estado = 'issued');
+  AND x.tipo_seguimiento IS NOT NULL;
 GO
 
 -- Citas de hoy (dia local) pagadas o pendientes, mas las que ya tienen llegada hoy; los alias son los de la API xd
@@ -747,7 +755,8 @@ OUTER APPLY (SELECT t.id_tutor AS id_tutor,
                     t.nombre + N' ' + t.apellido_paterno + ISNULL(N' ' + t.apellido_materno, N'') AS nombre_tutor
              FROM dbo.paciente_tutor AS pt JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor
              WHERE pt.id_paciente = c.id_paciente AND pt.activo = 1) AS g
-WHERE (c.id_estado_cita IN (1, 2)
+-- El filtro usa el estado almacenado 1 o 2 o el efectivo 7, para que la inasistencia se vea igual antes y despues de que el barrido la escriba (D-91) xd
+WHERE ((c.id_estado_cita IN (1, 2) OR ef.id_estado = 7)
        AND CAST(dbo.fn_hora_local(c.fecha_inicio) AS date) = CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date))
    OR (l.id_llegada IS NOT NULL
        AND CAST(dbo.fn_hora_local(l.fecha_llegada) AS date) = CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date));

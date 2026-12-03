@@ -193,6 +193,23 @@ BEGIN
 END;
 GO
 
+-- Huella SHA-256 del contenido completo (todas las columnas) de las filas de las citas de #neg y de lo que cuelga de ellas xd
+CREATE PROCEDURE #huella @h varchar(64) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @x nvarchar(max) = CONCAT(
+        (SELECT * FROM dbo.cita WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_cita FOR XML PATH('cita'), BINARY BASE64),
+        (SELECT * FROM dbo.bitacora_estado_cita WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_bitacora_estado_cita FOR XML PATH('bitacora'), BINARY BASE64),
+        (SELECT * FROM dbo.solicitud_reembolso WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_solicitud_reembolso FOR XML PATH('reembolso'), BINARY BASE64),
+        (SELECT * FROM dbo.linea_captura WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_linea_captura FOR XML PATH('linea'), BINARY BASE64),
+        (SELECT pg.* FROM dbo.pago_en_linea AS pg JOIN dbo.linea_captura AS lc ON lc.id_linea_captura = pg.id_linea_captura WHERE lc.id_cita IN (SELECT id_cita FROM #neg) ORDER BY pg.id_pago_en_linea FOR XML PATH('pago'), BINARY BASE64),
+        (SELECT * FROM dbo.llegada WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_llegada FOR XML PATH('llegada'), BINARY BASE64),
+        (SELECT * FROM dbo.receta WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_receta FOR XML PATH('receta'), BINARY BASE64));
+    SET @h = CONVERT(varchar(64), HASHBYTES('SHA2_256', ISNULL(@x, N'')), 2);
+END;
+GO
+
 DECLARE @run int = 1000 + ABS(CHECKSUM(NEWID())) % 9000;
 WHILE EXISTS (SELECT 1 FROM dbo.empleado WHERE numero_empleado LIKE 'PRK-' + CAST(@run AS varchar(4)) + '-%')
     SET @run = 1000 + ABS(CHECKSUM(NEWID())) % 9000;
@@ -237,12 +254,12 @@ EXEC #verificar N'D-91: no se crea reembolso y el pago y la linea de captura no 
 EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @r, @id_paciente = @p, @marcadas = @m OUTPUT;
 SET @ok = CASE WHEN @m = 0 AND (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita = @c) = 1 AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_reembolso WHERE id_cita = @c) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-91: un segundo barrido no cambia nada (cuenta 0, una sola fila de bitacora)', @ok, N'el segundo barrido cambio algo';
--- Una cita ya en estado 7 no admite llegada (51013) xd
+-- Una cita ya marcada como no acudio da la misma respuesta que antes del barrido: fuera de la ventana, 51014 xd
 SET @e = 0;
 BEGIN TRY EXEC dbo.usp_registrar_llegada_con_referencia @id_cita = @c, @tipo_documento = 'ine', @id_cuenta_recepcion = @rec, @fecha_referencia = @r; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
-SET @det = CONCAT(N'esperado 51013 obtenido ', @e);
-SET @ok = CASE WHEN @e = 51013 THEN 1 ELSE 0 END;
-EXEC #verificar N'D-91: una cita ya marcada como no acudio rechaza la llegada con 51013', @ok, @det;
+SET @det = CONCAT(N'esperado 51014 obtenido ', @e);
+SET @ok = CASE WHEN @e = 51014 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-91: una cita ya marcada como no acudio rechaza la llegada con 51014, igual que antes del barrido', @ok, @det;
 
 -- Casos negativos: se toma una huella de las citas, la bitacora, los reembolsos y los pagos antes y despues xd
 CREATE TABLE #neg (id_cita int NOT NULL);
@@ -273,11 +290,20 @@ END;
 CLOSE cur;
 DEALLOCATE cur;
 
-DECLARE @h1 nvarchar(200), @h2 nvarchar(200);
-SELECT @h1 = CONCAT((SELECT CHECKSUM_AGG(CHECKSUM(id_cita, id_estado_cita, fecha_cancelacion, derecho_reembolso, motivo_cancelacion)) FROM dbo.cita WHERE id_cita IN (SELECT id_cita FROM #neg)), N'/',
-                    (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita IN (SELECT id_cita FROM #neg)), N'/',
-                    (SELECT COUNT(*) FROM dbo.solicitud_reembolso WHERE id_cita IN (SELECT id_cita FROM #neg)), N'/',
-                    (SELECT COUNT(*) FROM dbo.pago_en_linea AS pg JOIN dbo.linea_captura AS lc ON lc.id_linea_captura = pg.id_linea_captura WHERE lc.id_cita IN (SELECT id_cita FROM #neg)));
+DECLARE @h1 varchar(64), @h2 varchar(64), @h3 varchar(64), @h4 varchar(64);
+EXEC #huella @h1 OUTPUT;
+-- Autoprueba de la huella: un cambio de contenido en una fila existente y una fila nueva la cambian, y deshacerlos la restaura xd
+BEGIN TRANSACTION;
+UPDATE dbo.llegada SET notas = N'huella' WHERE id_cita = @cn2;
+EXEC #huella @h3 OUTPUT;
+INSERT INTO dbo.bitacora_estado_cita (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita, id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo)
+SELECT c.id_cita, c.folio, c.fecha_inicio, 2, 7, c.fecha_inicio, c.id_especialidad, c.precio, c.id_politica_cancelacion, 0, 'system', NULL, N'huella' FROM dbo.cita AS c WHERE c.id_cita = @cn1;
+EXEC #huella @h4 OUTPUT;
+ROLLBACK TRANSACTION;
+EXEC #huella @h2 OUTPUT;
+SET @det = CONCAT(@h1, N' ', @h3, N' ', @h4, N' ', @h2);
+SET @ok = CASE WHEN @h3 <> @h1 AND @h4 <> @h3 AND @h2 = @h1 THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba de la huella SHA-256: detecta un cambio de contenido y una fila nueva, y vuelve a coincidir al deshacerlos', @ok, @det;
 -- Referencias: exactamente inicio + 15 min para el caso 2 y un dia despues del inicio para todos los demas xd
 DECLARE @pp int, @ip datetime2(3), @tot int = 0;
 SET @r = DATEADD(minute, 15, @in1);
@@ -297,13 +323,10 @@ BEGIN
 END;
 CLOSE cur2;
 DEALLOCATE cur2;
-SELECT @h2 = CONCAT((SELECT CHECKSUM_AGG(CHECKSUM(id_cita, id_estado_cita, fecha_cancelacion, derecho_reembolso, motivo_cancelacion)) FROM dbo.cita WHERE id_cita IN (SELECT id_cita FROM #neg)), N'/',
-                    (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita IN (SELECT id_cita FROM #neg)), N'/',
-                    (SELECT COUNT(*) FROM dbo.solicitud_reembolso WHERE id_cita IN (SELECT id_cita FROM #neg)), N'/',
-                    (SELECT COUNT(*) FROM dbo.pago_en_linea AS pg JOIN dbo.linea_captura AS lc ON lc.id_linea_captura = pg.id_linea_captura WHERE lc.id_cita IN (SELECT id_cita FROM #neg)));
+EXEC #huella @h2 OUTPUT;
 SET @det = CONCAT(N'antes ', @h1, N' despues ', @h2, N' marcadas ', @tot);
 SET @ok = CASE WHEN @h1 = @h2 AND @tot = 0 THEN 1 ELSE 0 END;
-EXEC #verificar N'D-91: sin cambios con llegada, con receta y en los estados 1, 3, 4, 5, 6 y 8 (huella de citas, bitacora, reembolsos y pagos igual, cuenta 0)', @ok, @det;
+EXEC #verificar N'D-91: sin cambios con llegada, con receta y en los estados 1, 3, 4, 5, 6 y 8 (huella SHA-256 del contenido de citas, bitacora, reembolsos, lineas, pagos, llegadas y recetas igual, cuenta 0)', @ok, @det;
 
 -- ===== Llegada en el limite: a inicio + 15 min se admite y, con la llegada, el barrido ya no marca; a +1 ms se rechaza con 51014 antes del barrido xd
 EXEC #nuevo @run, 20, 2, @doc, @e_mge, @room, @s0, NULL, NULL, 0, NULL, 1, @p OUTPUT, @c OUTPUT, @f OUTPUT, @i OUTPUT, @a OUTPUT;
@@ -324,6 +347,61 @@ BEGIN TRY EXEC dbo.usp_registrar_llegada_con_referencia @id_cita = @c, @tipo_doc
 SET @det = CONCAT(N'esperado 51014 obtenido ', @e);
 SET @ok = CASE WHEN @e = 51014 AND NOT EXISTS (SELECT 1 FROM dbo.llegada WHERE id_cita = @c) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-91: la llegada a inicio + 15 min + 1 ms se rechaza con 51014 aun antes del barrido', @ok, @det;
+
+-- Tras el barrido la misma cita da la misma respuesta (51014) y queda en estado 7 xd
+EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @r, @id_paciente = @p, @marcadas = @m OUTPUT;
+SET @e = 0;
+BEGIN TRY EXEC dbo.usp_registrar_llegada_con_referencia @id_cita = @c, @tipo_documento = 'ine', @id_cuenta_recepcion = @rec, @fecha_referencia = @r; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+SET @det = CONCAT(N'marcadas ', @m, N' error ', @e);
+SET @ok = CASE WHEN @m = 1 AND @e = 51014 AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @c) = 7 AND NOT EXISTS (SELECT 1 FROM dbo.llegada WHERE id_cita = @c) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-91: despues del barrido la llegada fuera de ventana da la misma respuesta, 51014, y no deja llegada', @ok, @det;
+
+-- ===== Citas gratuitas (D-43, D-80, RN-64): D-91 dice "pagada", pero RN-64 prevee que una reposicion gratuita termine en No acudio. Se mantiene el comportamiento
+-- actual (se marca igual) hasta que el propietario decida; la pregunta esta abierta en SPEC-005 xd
+DECLARE @pg int, @cg int, @fg varchar(20), @ig datetime2(3), @ag int;
+EXEC #nuevo @run, 23, 2, @doc, @e_mge, @room, @s0, 0.00, 0.00, 1, NULL, 1, @pg OUTPUT, @cg OUTPUT, @fg OUTPUT, @ig OUTPUT, @ag OUTPUT;
+INSERT INTO dbo.reemplazo_cita (id_reemplazo_cita, id_cita_reemplazada, motivo_reemplazo) VALUES (@cg, @c, 'no_show');
+SET @r = DATEADD(millisecond, 1, DATEADD(minute, 15, @ig));
+EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @r, @id_paciente = @pg, @marcadas = @m OUTPUT;
+SET @ok = CASE WHEN @m = 1 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @cg AND id_estado_cita = 7 AND precio = 0)
+                AND NOT EXISTS (SELECT 1 FROM dbo.linea_captura WHERE id_cita = @cg) AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_reembolso WHERE id_cita = @cg)
+                AND (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita = @cg AND id_estado_cita_nuevo = 7) = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-91: una reposicion gratuita sin llegada tambien pasa a estado 7 (comportamiento vigente, pregunta abierta en SPEC-005), sin reembolso', @ok, N'no se comporto como se fijo';
+
+-- ===== El ayudante bajo INSERT ... EXEC: siempre abre su propia transaccion (sin ella el candado da 3918) y deja el contador en 0 xd
+CREATE TABLE #vacio (x int NULL);
+DECLARE @pi int, @ci int, @fi varchar(20), @ii datetime2(3), @ai int, @tc int = -1;
+EXEC #nuevo @run, 24, 2, @doc, @e_mge, @room, @s0, NULL, NULL, 0, NULL, 1, @pi OUTPUT, @ci OUTPUT, @fi OUTPUT, @ii OUTPUT, @ai OUTPUT;
+SET @r = DATEADD(millisecond, 1, DATEADD(minute, 15, @ii));
+SET @e = 0;
+BEGIN TRY
+    INSERT INTO #vacio (x) EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @r, @id_paciente = @pi;
+    SET @tc = @@TRANCOUNT;
+END TRY
+BEGIN CATCH
+    SET @e = ERROR_NUMBER();
+    SET @tc = @@TRANCOUNT;
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+END CATCH;
+SET @det = CONCAT(N'error ', @e, N' contador ', @tc);
+SET @ok = CASE WHEN @e = 0 AND @tc = 0 AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @ci) = 7 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-91: usp_marcar_inasistencias bajo INSERT ... EXEC no da 3918, marca la cita y deja el contador en 0', @ok, @det;
+
+-- ===== vw_llegadas_recepcion: una inasistencia de hoy se ve igual antes y despues de que el barrido la escriba (filtro por estado efectivo) xd
+DECLARE @pv2 int, @cv2 int, @fv2 varchar(20), @iv2 datetime2(3), @av2 int, @ini2 datetime2(3), @antes nvarchar(100), @despues nvarchar(100);
+SET @ini2 = DATEADD(minute, (DATEDIFF(minute, '2000-01-01', DATEADD(minute, -16, SYSUTCDATETIME())) / 30) * 30, CAST('2000-01-01' AS datetime2(3)));
+IF CAST(dbo.fn_hora_local(@ini2) AS date) = CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date)
+BEGIN
+    EXEC #nuevo @run, 0, 2, @doc, @e_mge, @room, @ini2, NULL, NULL, 0, NULL, 1, @pv2 OUTPUT, @cv2 OUTPUT, @fv2 OUTPUT, @iv2 OUTPUT, @av2 OUTPUT;
+    SELECT @antes = status FROM dbo.vw_llegadas_recepcion WHERE appointmentId = @cv2;
+    EXEC dbo.usp_marcar_inasistencias @fecha_referencia = NULL, @id_paciente = @pv2, @marcadas = @m OUTPUT;
+    SELECT @despues = status FROM dbo.vw_llegadas_recepcion WHERE appointmentId = @cv2;
+    SET @det = CONCAT(N'antes ', @antes, N' despues ', @despues, N' marcadas ', @m);
+    SET @ok = CASE WHEN @antes = @nombre7 AND @despues = @nombre7 AND @m = 1 AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cv2) = 7 THEN 1 ELSE 0 END;
+    EXEC #verificar N'D-91: vw_llegadas_recepcion muestra la inasistencia de hoy como No acudio antes y despues del barrido', @ok, @det;
+END
+ELSE
+    EXEC #verificar N'D-91: vw_llegadas_recepcion (omitido: el inicio de la rejilla cae en el dia local anterior; reintente despues)', 1, N'omitido';
 
 -- ===== Escrituras: una cancelacion ve la cita como estado 7 sin esperar al barrido xd
 EXEC #nuevo @run, 22, 2, @doc, @e_mge, @room, @s0, NULL, NULL, 0, NULL, 1, @p OUTPUT, @c OUTPUT, @f OUTPUT, @i OUTPUT, @a OUTPUT;

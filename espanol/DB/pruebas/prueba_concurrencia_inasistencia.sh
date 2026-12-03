@@ -97,7 +97,7 @@ SET @ev = SCOPE_IDENTITY();
 INSERT INTO dbo.pago_en_linea (id_linea_captura, id_evento_proveedor_pago, id_transaccion_proveedor, monto, fecha_pago_proveedor, fecha_verificacion)
 VALUES (@lc, @ev, 'PRI-' + CAST(NEWID() AS varchar(36)), @precio, @creacion, @creacion);
 SQL
-    if [ $? -ne 0 ]; then
+    if [ $? -ne 0 ] || grep -qE "Msg [0-9]+,|Sqlcmd: Error" "$TMP/setup.out"; then
         echo "FALLA ronda $ronda: la preparacion fallo"; sed 's/^/  /' "$TMP/setup.out"; FALLAS=$((FALLAS + 1)); continue
     fi
 
@@ -160,10 +160,13 @@ SQL
         echo "FALLA ronda $ronda: una sesion llego tarde a la barrera"; FALLAS=$((FALLAS + 1)); continue
     fi
     RA=$(cat "$TMP/a.rc"); RB=$(cat "$TMP/b.rc")
+    # Errores de cada sesion: los numeros de "Msg N," y los de "Sqlcmd: Error" (conexion, tiempo agotado), que sqlcmd no numera como Msg xd
+    errores() { { grep -oE "^Msg [0-9]+" "$1" | awk '{print $2}'; grep -q "Sqlcmd: Error" "$1" && echo SQLCMD; } | sort | tr '\n' ' ' | sed 's/ $//'; }
+    EA=$(errores "$TMP/a.out"); EB=$(errores "$TMP/b.out"); EH=$(errores "$TMP/h.out")
     marca() { grep "^$2 " "$1" | head -1 | awk '{split($3, t, ":"); printf "%.7f", t[1]*3600 + t[2]*60 + t[3]}'; }
     A0=$(marca "$TMP/a.out" T0); B0=$(marca "$TMP/b.out" T0); H0=$(marca "$TMP/h.out" H0); H1=$(marca "$TMP/h.out" H1)
     [ -n "$A0" ] && [ -n "$B0" ] || { echo "FALLA ronda $ronda: faltan las marcas de tiempo de arranque"; FALLAS=$((FALLAS + 1)); continue; }
-    if [ "$(cat "$TMP/h.rc")" -ne 0 ] || [ -z "$H0" ] || [ -z "$H1" ]; then
+    if [ "$(cat "$TMP/h.rc")" -ne 0 ] || [ -z "$H0" ] || [ -z "$H1" ] || [ -n "$EH" ]; then
         echo "FALLA ronda $ronda: la sesion que retiene el candado fallo"; sed 's/^/  H: /' "$TMP/h.out"; FALLAS=$((FALLAS + 1)); continue
     fi
 
@@ -177,10 +180,14 @@ SQL
 
     if grep -qE "Msg 1205," "$TMP/a.out" "$TMP/b.out"; then
         echo "FALLA ronda $ronda: interbloqueo (1205)"; FALLAS=$((FALLAS + 1))
-    elif [ "$RA" -ne 0 ] || [ -z "$MARCADAS" ]; then
-        echo "FALLA ronda $ronda: el barrido debia terminar sin error"; sed 's/^/  A: /' "$TMP/a.out"; FALLAS=$((FALLAS + 1))
+    elif [ "$RA" -ne 0 ] || [ -z "$MARCADAS" ] || [ -n "$EA" ]; then
+        echo "FALLA ronda $ronda: el barrido debia terminar sin ningun error (rc=$RA errores='$EA')"; sed 's/^/  A: /' "$TMP/a.out"; FALLAS=$((FALLAS + 1))
     elif [ "$REEMBOLSOS" != "0" ]; then
         echo "FALLA ronda $ronda: la inasistencia no crea reembolsos (hay $REEMBOLSOS)"; FALLAS=$((FALLAS + 1))
+    elif [ "$LLEGADA_OK" -eq 1 ] && [ -n "$EB" ]; then
+        echo "FALLA ronda $ronda: la llegada tuvo exito pero dejo errores ('$EB')"; sed 's/^/  B: /' "$TMP/b.out"; FALLAS=$((FALLAS + 1))
+    elif [ "$LLEGADA_51013" -eq 1 ] && [ "$EB" != "51013" ]; then
+        echo "FALLA ronda $ronda: la llegada rechazada debia dar exactamente 51013 (errores='$EB')"; sed 's/^/  B: /' "$TMP/b.out"; FALLAS=$((FALLAS + 1))
     elif [ "$LLEGADA_OK" -eq 1 ]; then
         # Gano la llegada: el barrido ya no encontro la cita sin llegada xd
         if [ "$ESTADO" = "2" ] && [ "$LLEGADAS" = "1" ] && [ "$BITACORA" = "0" ] && [ "$MARCADAS" = "0" ]; then
