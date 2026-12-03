@@ -297,6 +297,42 @@ describe('request pipeline: network, then session, then role (CA-07, CA-08, CA-1
   });
 });
 
+describe('the doctor off site (D-99): non-clinical functions with a session, everything else on site', () => {
+  it('a doctor signs in from outside and uses the own agenda, cancellation requests and profile', async () => {
+    const c = await login('DOC-MGE-00001', OUTSIDE);
+    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: c, from: OUTSIDE })).status, 200);
+    assert.equal((await call('GET', '/api/staff/doctor/cancellation-requests', { cookie: c, from: OUTSIDE })).status, 200);
+    assert.equal((await call('PATCH', '/api/staff/me/contact', { cookie: c, from: OUTSIDE, body: { contactEmail: 'a@b.mx', phone: null } })).status, 204);
+  });
+
+  it('outside the network the doctor still cannot reach another doctor\'s agenda, nor any reception or clinical route', async () => {
+    const c = await login('DOC-MGE-00001', OUTSIDE);
+    const other = await call('GET', '/api/staff/doctor-agenda?doctorId=2&date=2030-01-07', { cookie: c, from: OUTSIDE });
+    assert.equal(other.status, 403);
+    assert.equal(other.body.code, 'FORBIDDEN_ROLE');
+    for (const path of ['/api/staff/arrivals', '/api/staff/reception-follow-up', '/api/staff/admin-review']) {
+      const r = await call('GET', path, { cookie: c, from: OUTSIDE });
+      assert.equal(r.status, 403, path);
+      assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK', path);
+    }
+  });
+
+  it('a receptionist session used from outside cannot read a doctor\'s agenda (the off-site exception is the doctor\'s only)', async () => {
+    const rec = await login('REC-00001');
+    const r = await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: rec, from: OUTSIDE });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  });
+
+  it('without a session the off-site routes answer 401, and another spelling of the path still needs the network', async () => {
+    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { from: OUTSIDE })).status, 401);
+    const c = await login('DOC-MGE-00001', OUTSIDE);
+    const r = await call('GET', '/api/staff/Doctor-Agenda?doctorId=1&date=2030-01-07', { cookie: c, from: OUTSIDE });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  });
+});
+
 describe('mock identity service (Codex review of PR 9)', () => {
   it('an oversized contact e-mail or phone is a 400 and nothing is stored', async () => {
     const c = await login('DOC-MGE-00001'); // the own-contact route is the doctor's (MED-10) xd

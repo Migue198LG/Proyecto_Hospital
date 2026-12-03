@@ -53,7 +53,7 @@ authRouter.post('/login', async (req, res) => {
     await identity.recordFailure(credential.accountId, parsed.access, ip); // RNF-11: with the internal key when it matched xd
     throw new AppError('ACCOUNT_INACTIVE');
   }
-  // Staff, and the doctor under the MED-20 reading, only from the hospital network, checked after the credential (RNF-11); the patient never (D-41) xd
+  // Reception, cash desk and administration only from the hospital network, checked after the credential (RNF-11); the patient and the doctor from anywhere (D-41; D-99) xd
   if ((config.staffRolesNetworkOnly as string[]).includes(credential.role) && !isInsideHospitalNetwork(req)) throw new AppError('OUTSIDE_HOSPITAL_NETWORK');
   const newHash = needsRehash(credential.passwordHash) ? await hashPassword(body.password) : null;
   const { token, hash } = newToken();

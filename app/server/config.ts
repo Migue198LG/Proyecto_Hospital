@@ -56,11 +56,11 @@ export function parseFlag(name: string, raw: string | undefined, fallback: boole
 }
 
 export type StaffRole = 'doctor' | 'receptionist' | 'cashier' | 'administrator';
-// Staff roles that may sign in only from the hospital network. Default: the four, which is the canvas reading MED-20 (question 26 open); xd
-// if the owner chooses "only the clinical functions", the doctor leaves this list and its non-clinical routes are mounted outside /api/staff xd
+// Staff roles that may sign in only from the hospital network. Default: reception, cash desk and administration; the doctor signs in from anywhere,
+// because the doctor's non-clinical functions are reachable from outside (D-99) and the clinical ones check the network per route (D-41) xd
 export function parseStaffRoles(raw: string | undefined): StaffRole[] {
   const all: StaffRole[] = ['doctor', 'receptionist', 'cashier', 'administrator'];
-  if (raw === undefined || raw.trim() === '') return all;
+  if (raw === undefined || raw.trim() === '') return ['receptionist', 'cashier', 'administrator'];
   const out: StaffRole[] = [];
   for (const part of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
     if (!(all as string[]).includes(part)) throw new Error(`Invalid role "${part}" in STAFF_ROLES_NETWORK_ONLY.`);

@@ -7,14 +7,14 @@ import { execProc, getPool, sql } from '../db.js';
 import { PARAMS, PROC_DECIDE_CANCELLATION_REQUEST, PROC_REGISTER_ARRIVAL, PROC_REQUEST_DOCTOR_CANCELLATION, VIEW_DOCTOR_CANCELLATION_REQUESTS, VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN, VIEW_RECEPTION_CANCELLATION_REQUESTS, VIEW_ADMIN_REVIEW, VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_ARRIVALS, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
-import { requireHospitalNetwork } from '../network.js';
+import { requireHospitalNetworkForStaff, requireNetworkUnlessDoctor } from '../network.js';
 import { toOffsetIso } from '../time.js';
 import { isId, parseDateText, parseIdText } from './catalog.js';
 
 export const staffRouter = Router();
 
 // Network check first for every staff route; each route then runs its own role hook before reading data xd
-staffRouter.use(requireHospitalNetwork);
+staffRouter.use(requireHospitalNetworkForStaff);
 
 // time(0) columns arrive as Date (UTC fields) or as text; returns hh:mm:ss xd
 function hhmmss(v: unknown): string {
@@ -30,7 +30,7 @@ function room(code: unknown): string | null {
   return code ? `Consultorio ${code}` : null;
 }
 
-staffRouter.get('/doctor-agenda', requireStaffRole('doctor', 'receptionist'), async (req, res) => {
+staffRouter.get('/doctor-agenda', requireStaffRole('doctor', 'receptionist'), requireNetworkUnlessDoctor, async (req, res) => {
   const doctorId = parseIdText(req.query.doctorId); // canonical positive int32 or VALIDATION_ERROR xd
   const date = parseDateText(req.query.date); // real calendar date or VALIDATION_ERROR xd
   // A doctor reads only the own agenda: the id of the session, never the one asked for (SPEC-009/CA-10); reception may ask for any doctor xd
@@ -201,7 +201,7 @@ async function withNotFoundText<T>(text: string, run: () => Promise<T>): Promise
 const iso = (v: unknown) => (v instanceof Date ? toOffsetIso(v) : String(v));
 const isoOrNull = (v: unknown) => (v === null || v === undefined ? null : iso(v));
 
-staffRouter.post('/doctor/cancellation-requests', requireStaffRole('doctor'), async (req, res) => {
+staffRouter.post('/doctor/cancellation-requests', requireStaffRole('doctor'), requireNetworkUnlessDoctor, async (req, res) => {
   const input = parseRequestBody(req.body);
   if (config.useMocks) return res.status(201).json(mocks.createCancellationRequest(input));
   const [rows] = await withNotFoundText('La cita no existe para este doctor.', () => execProc<{ requestId: number; folio: string; state: 'pending'; requestedAt: Date }>(PROC_REQUEST_DOCTOR_CANCELLATION, {
@@ -215,7 +215,7 @@ staffRouter.post('/doctor/cancellation-requests', requireStaffRole('doctor'), as
   res.status(201).json(body);
 });
 
-staffRouter.get('/doctor/cancellation-requests', requireStaffRole('doctor'), async (req, res) => {
+staffRouter.get('/doctor/cancellation-requests', requireStaffRole('doctor'), requireNetworkUnlessDoctor, async (req, res) => {
   if (config.useMocks) return res.json(mocks.listDoctorCancellationRequests());
   const result = await (await getPool())
     .request()

@@ -6,7 +6,7 @@ import type { AccountStateRequest, StaffAccountStateRequest, UpdateStaffContactR
 import { requireStaffRole } from '../auth.js';
 import { AppError } from '../errors.js';
 import { identity } from '../identity.js';
-import { clientAddress } from '../network.js';
+import { clientAddress, requireNetworkUnlessDoctor } from '../network.js';
 import { changeOwnPassword } from './me.js';
 import { onBadPathEncoding, parseIdText } from './catalog.js';
 
@@ -25,8 +25,8 @@ function reasonOf(value: unknown): string {
 }
 
 // PATCH /api/staff/me/contact: only the contact e-mail and phone of the own employee record (MED-10); any other field is rejected (CA-16).
-// The doctor's non-clinical routes sit behind the network by the canvas reading MED-20 (question 26 open) xd
-accountsRouter.patch('/me/contact', requireStaffRole('doctor'), async (req, res) => {
+// The doctor's profile is a non-clinical function: reachable from outside the hospital network with a session (D-99) xd
+accountsRouter.patch('/me/contact', requireStaffRole('doctor'), requireNetworkUnlessDoctor, async (req, res) => {
   const b = bodyOf(req.body);
   const keys = Object.keys(b);
   if (keys.length !== 2 || !keys.includes('contactEmail') || !keys.includes('phone')) throw new AppError('VALIDATION_ERROR');
@@ -39,7 +39,7 @@ accountsRouter.patch('/me/contact', requireStaffRole('doctor'), async (req, res)
 });
 
 // PATCH /api/staff/me/password: the doctor (MED-10); the other staff roles wait for the owner's answer xd
-accountsRouter.patch('/me/password', requireStaffRole('doctor'), async (req, res) => {
+accountsRouter.patch('/me/password', requireStaffRole('doctor'), requireNetworkUnlessDoctor, async (req, res) => {
   await changeOwnPassword(req.sessionTokenHash!, req.body);
   res.status(204).end();
 });
