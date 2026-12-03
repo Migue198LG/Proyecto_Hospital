@@ -218,9 +218,10 @@ export function listDoctorAgenda(_doctorId: number, date: string): DoctorAgendaI
   ];
 }
 
+// D-91: the consultation no-show is automatic, so the follow-up list no longer has a "Sin llegada a 15 minutos" kind xd
 export function listReceptionFollowUp(): ReceptionFollowUpItem[] {
   return [
-    { kind: 'Sin llegada a 15 minutos', folio: 'CIT-DEMO-0003', patient: 'Paciente Demo Adulto', doctor: 'Dra. Demo Uno', room: 'Consultorio 102', startAt: '2026-12-07T09:00:00-06:00', minutesElapsed: 20 },
+    { kind: 'Pagada sin desenlace', folio: 'CIT-DEMO-0003', patient: 'Paciente Demo Adulto', doctor: 'Dra. Demo Uno', room: 'Consultorio 102', startAt: '2026-12-07T09:00:00-06:00', minutesElapsed: 20 },
   ];
 }
 
