@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-import type { AdminReviewItem, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
+import type { AdminReviewItem, ArrivalItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
 
@@ -215,4 +215,45 @@ export function listAdminReview(): AdminReviewItem[] {
     { kind: 'Anulación de venta', referenceId: 1, date: '2026-11-30T10:15:00-06:00', description: 'Medicamento cobrado dos veces', occurrences: 1, status: 'pending' },
     { kind: 'Servicio personalizado repetido', referenceId: 4, date: '2026-11-30T12:40:00-06:00', description: 'curación de herida', occurrences: 2, status: 'repetido' },
   ];
+}
+
+// Fictional arrivals for today (reception). Ids 1-6 each reproduce one outcome of registerArrival: 1 ok, 2 not paid, 3 already done, 4 wrong status, 5 outside window, 6 minor without guardian xd
+const arrivedMock = new Map<number, string>([[3, toOffsetIso(new Date())]]);
+const MIN = 60_000;
+
+function arrivalRow(id: number, folio: string, patient: string, offsetMin: number, over: Partial<ArrivalItem>): ArrivalItem {
+  const start = new Date(Math.round(Date.now() / (30 * MIN)) * 30 * MIN + offsetMin * MIN);
+  return {
+    appointmentId: id, folio, patient, isMinor: false, guardianId: null, guardianName: null, doctor: 'Dr. Demo Uno', room: 'Consultorio 101',
+    startAt: toOffsetIso(start), endAt: toOffsetIso(new Date(start.getTime() + DURATION_MIN * MIN)), status: 'Pagada pendiente por atender',
+    paid: true, arrivedAt: null, windowOpen: Math.abs(offsetMin) <= 15, ...over,
+  };
+}
+
+export function listArrivals(): ArrivalItem[] {
+  const rows = [
+    arrivalRow(1, 'CIT-DEMO-0101', 'Paciente Demo Adulto', 0, {}),
+    arrivalRow(2, 'CIT-DEMO-0102', 'Paciente Demo Pendiente', 30, { status: 'Agendada pendiente de pago', paid: false }),
+    arrivalRow(3, 'CIT-DEMO-0103', 'Paciente Demo Registrado', 0, { doctor: 'Dra. Demo Dos', room: 'Consultorio 102' }),
+    arrivalRow(4, 'CIT-DEMO-0104', 'Paciente Demo Vencido', 30, { status: 'Cancelada por falta de pago', paid: false, windowOpen: false }),
+    arrivalRow(5, 'CIT-DEMO-0105', 'Paciente Demo Temprano', 90, {}),
+    arrivalRow(6, 'CIT-DEMO-0106', 'Paciente Demo Menor', 0, { isMinor: true, guardianId: 1, guardianName: 'Tutor Demo Uno', doctor: 'Dra. Demo Tres', room: 'Consultorio 103' }),
+  ];
+  return rows.map((r) => (arrivedMock.has(r.appointmentId) ? { ...r, arrivedAt: arrivedMock.get(r.appointmentId)! } : r));
+}
+
+export function registerArrival(req: RegisterArrivalRequest): RegisterArrivalResponse {
+  const row = listArrivals().find((r) => r.appointmentId === req.appointmentId);
+  if (!row) throw new AppError('VALIDATION_ERROR');
+  const otherName = req.documentOtherName?.trim() ?? '';
+  if ((req.documentType === 'other') !== (otherName.length > 0) || otherName.length > 60) throw new AppError('VALIDATION_ERROR'); // REC-14 xd
+  if (!row.isMinor && req.guardianId !== undefined) throw new AppError('VALIDATION_ERROR');
+  if (row.status === 'Agendada pendiente de pago') throw new AppError('CHECKIN_NOT_PAID'); // an expired unpaid one is wrong status (D-89), as in the procedure xd
+  if (row.arrivedAt) throw new AppError('CHECKIN_ALREADY_DONE');
+  if (row.status !== 'Pagada pendiente por atender') throw new AppError('CHECKIN_WRONG_STATUS');
+  if (!row.windowOpen) throw new AppError('CHECKIN_OUTSIDE_WINDOW');
+  if (row.isMinor && req.guardianId !== row.guardianId) throw new AppError('CHECKIN_GUARDIAN_REQUIRED');
+  const arrivedAt = toOffsetIso(new Date()); // stored once at registration and returned unchanged by every list xd
+  arrivedMock.set(row.appointmentId, arrivedAt);
+  return { folio: row.folio, patient: row.patient, doctor: row.doctor, room: row.room, arrivedAt };
 }

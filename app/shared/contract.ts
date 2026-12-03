@@ -15,6 +15,11 @@ export type ErrorCode =
   | 'OUTSIDE_HOSPITAL_NETWORK'
   | 'DB_UNAVAILABLE'
   | 'AGENDA_BUSY'
+  | 'CHECKIN_NOT_PAID'
+  | 'CHECKIN_ALREADY_DONE'
+  | 'CHECKIN_WRONG_STATUS'
+  | 'CHECKIN_OUTSIDE_WINDOW'
+  | 'CHECKIN_GUARDIAN_REQUIRED'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -117,4 +122,41 @@ export interface AdminReviewItem {
   description: string;
   occurrences: number;
   status: string;
+}
+
+/** GET /api/staff/arrivals (receptionist, hospital network; backed by the view vw_llegadas_recepcion). Instants are ISO 8601 with offset -06:00 */
+export interface ArrivalItem {
+  appointmentId: number;
+  folio: string;
+  patient: string;
+  isMinor: boolean;
+  guardianId: number | null;
+  guardianName: string | null;
+  doctor: string;
+  room: string | null;
+  startAt: string;
+  endAt: string;
+  status: string;
+  paid: boolean;
+  arrivedAt: string | null;
+  windowOpen: boolean;
+}
+
+/** POST /api/staff/arrivals body (reception verifies the identity document, D-55; a minor needs the guardian, D-70) */
+export interface RegisterArrivalRequest {
+  appointmentId: number;
+  documentType: 'ine' | 'passport' | 'other';
+  /** Name of the identity document; required (1-60 chars after trim) when documentType is 'other', rejected otherwise (REC-14) */
+  documentOtherName?: string;
+  guardianId?: number;
+  notes?: string;
+}
+
+/** POST /api/staff/arrivals 201 response */
+export interface RegisterArrivalResponse {
+  folio: string;
+  patient: string;
+  doctor: string;
+  room: string | null;
+  arrivedAt: string;
 }

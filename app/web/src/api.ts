@@ -2,6 +2,7 @@
 import type {
   AdminReviewItem,
   ApiError,
+  ArrivalItem,
   BookAppointmentRequest,
   BookAppointmentResponse,
   DemoPatient,
@@ -10,6 +11,8 @@ import type {
   Health,
   PatientAppointment,
   ReceptionFollowUpItem,
+  RegisterArrivalRequest,
+  RegisterArrivalResponse,
   Slot,
   Specialty,
 } from '../../shared/contract.js';
@@ -91,6 +94,15 @@ export const api = {
     request<DoctorAgendaItem[]>(`/api/staff/doctor-agenda?doctorId=${enc(doctorId)}&date=${enc(date)}`),
   receptionFollowUp: () => request<ReceptionFollowUpItem[]>('/api/staff/reception-follow-up'),
   adminReview: () => request<AdminReviewItem[]>('/api/staff/admin-review'),
+  arrivals: () => request<ArrivalItem[]>('/api/staff/arrivals'),
+  registerArrival: (body: RegisterArrivalRequest) =>
+    // No timeout: the arrival may already be recorded, so on a network failure the front must reload the list before offering a retry xd
+    request<RegisterArrivalResponse>(
+      '/api/staff/arrivals',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+      false,
+      'No se pudo confirmar la llegada. Revisa la lista de llegadas antes de intentar de nuevo.',
+    ),
   bookAppointment: (body: BookAppointmentRequest) =>
     // No timeout: the booking may already be committed, so on a network failure the front must reload "Mis citas" before offering a retry xd
     request<BookAppointmentResponse>(

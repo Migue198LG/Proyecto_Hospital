@@ -1,6 +1,6 @@
 # Hospital app: run it with the real database
 
-> **Status (2026-11-30):** the database scripts `001`–`007` are complete; build them with `hospital_completo.sql`.
+> **Status (2026-11-30):** the database scripts `001`–`008` are complete; build them with `hospital_completo.sql`.
 >
 > **Front-end screens:** the patient screens (patient selector, booking wizard, confirmation and "Mis citas") belong to the front-end teams. If they are not merged yet when you rehearse, demonstrate the same flow with direct requests (section 8, "Demo without the screens").
 
@@ -29,6 +29,14 @@ With `sqlcmd` instead of SSMS (`-I` is required: it turns on QUOTED_IDENTIFIER):
 ```bash
 sqlcmd -S localhost -E -C -I -i espanol\DB\hospital_completo.sql
 ```
+
+### Upgrade an existing database
+
+If `Hospital` was built with `001`–`007` and you want to keep it, run `espanol/DB/008_llegadas.sql` alone, in SSMS or with `sqlcmd -I -i espanol\DB\008_llegadas.sql` (add `-S`, `-E`, `-C` as above). Running it again changes nothing. The single script `hospital_completo.sql` refuses to touch an existing database, so it is not the way to upgrade. The other way is to rebuild: run `000_reiniciar_base.sql` (it deletes the database) and then `hospital_completo.sql`.
+
+### Demo data for arrivals
+
+Run `espanol/DB/pruebas/preparar_demo_llegadas.sql` only on the database you present from, right before showing arrivals: `sqlcmd -b -I -d Hospital -i espanol\DB\pruebas\preparar_demo_llegadas.sql`. It creates the "Demo Llegada" people and four paid appointments for today, and prints each one's folio, start and arrival window in local time. Running it again the same day does nothing.
 
 ## 4. Set the password of the app user
 
@@ -255,6 +263,7 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 - Instants come back from SQL Server as UTC `datetime2`; the routes format them with `toOffsetIso` (`-06:00`).
 - Error codes (`app/server/errors.ts`): `51001`–`51009` come from the stored procedures (the 9 validations of section 8), plus `NOT_FOUND` (404, unknown `/api` route), `OUTSIDE_HOSPITAL_NETWORK` (403), `DB_UNAVAILABLE` (503, database down), `AGENDA_BUSY` (503, booking lock busy, SQL 51010) and `INTERNAL_ERROR` (500).
 - Staff endpoints (hospital network only, section 7): `GET /api/staff/doctor-agenda?doctorId=&date=` (view `vw_agenda_doctor`) and `GET /api/staff/reception-follow-up` (view `vw_seguimiento_recepcion`).
+- Arrivals (module M4, database script `008_llegadas.sql`): `GET /api/staff/arrivals` and `POST /api/staff/arrivals`, from the hospital network only. The receptionist role check arrives with login (D-87): until then any client on the hospital network acts as the demonstration receptionist `REC-00001` from `DEMO_RECEPTIONIST_LOGIN` (D-87). Codes: `CHECKIN_NOT_PAID` (51011, 422), `CHECKIN_ALREADY_DONE` (51012, 409), `CHECKIN_WRONG_STATUS` (51013, 422), `CHECKIN_OUTSIDE_WINDOW` (51014, 422), `CHECKIN_GUARDIAN_REQUIRED` (51015, 422); a form error is 51009 (400) and a busy agenda 51010 (503). A misconfigured demonstration receptionist raises 51016, which the server answers as 500 `INTERNAL_ERROR`, never as a client error. The Recepción screens are built by block 3.
 - At startup the server refuses to start when `USE_MOCKS` is not exactly `true` or `false`, and it warns if the database login is `sysadmin` or `db_owner`.
 - Booking tests: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Run it only on a database rebuilt for the rehearsal: it adds rows with the prefix "Prueba".
 

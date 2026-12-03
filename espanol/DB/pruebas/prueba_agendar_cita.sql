@@ -2,9 +2,16 @@
   prueba_agendar_cita.sql xd
   Prueba autocontenida de la agenda de citas (005_procedimientos.sql) con fechas de referencia fijas xd
   Crea sus propias filas con el prefijo 'Prueba' y un numero de corrida nuevo, asi que se puede correr varias veces xd
-  Uso: sqlcmd -b -I -d Hospital -i prueba_agendar_cita.sql (termina con error si algun caso falla) xd
+  Uso: sqlcmd -b -I -d <copia de prueba> -i prueba_agendar_cita.sql (termina con error si algun caso falla) xd
 */
-USE Hospital;
+-- Guardia: solo en una copia de prueba; nunca en la base que se presenta ni en las del sistema. Sin -d la conexion cae en master y se rechaza. xd
+-- NOEXEC detiene el resto del script tambien en SSMS o en sqlcmd sin -b. xd
+IF DB_NAME() COLLATE Latin1_General_CI_AS IN (N'Hospital', N'Hospital_tarea4', N'HospRevLleg', N'master', N'model', N'msdb', N'tempdb')
+BEGIN
+    DECLARE @base nvarchar(128) = DB_NAME();
+    RAISERROR(N'Esta prueba no corre en la base %s; use -d con una copia de prueba.', 16, 1, @base) WITH NOWAIT;
+    SET NOEXEC ON;
+END;
 GO
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;

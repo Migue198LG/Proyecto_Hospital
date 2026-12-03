@@ -5,6 +5,7 @@ import type { Health } from '../shared/contract.js';
 import { config } from './config.js';
 import { closePool, getPool } from './db.js';
 import { AppError, toApiError } from './errors.js';
+import { requireHospitalNetwork } from './network.js';
 import { appointmentsRouter } from './routes/appointments.js';
 import { catalogRouter } from './routes/catalog.js';
 import { patientsRouter } from './routes/patients.js';
@@ -19,6 +20,8 @@ app.use((_req, res, next) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   next();
 });
+// Network check before body parsing, so a client outside the hospital gets 403 even with a malformed or huge body xd
+app.use('/api/staff', requireHospitalNetwork);
 app.use(express.json());
 
 let healthWarned = false;
@@ -66,6 +69,8 @@ if (config.useMocks) {
   console.log('Mode: mocks');
 } else {
   console.log(`Mode: database (${config.db.server}:${config.db.port}, db ${config.db.database}, user ${config.db.user || '(none)'})`);
+  // Provisional actor (D-87): a wrong value makes arrivals fail with a logged 51016, so it is shown at startup; not a secret xd
+  console.log(`Demo receptionist (DEMO_RECEPTIONIST_LOGIN): ${config.demoActors.receptionist}; it must be an active receptionist account.`);
 }
 
 const server = app.listen(config.port, (err?: Error) => {

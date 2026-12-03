@@ -363,6 +363,7 @@ check_in,service_request_id,llegada,id_solicitud_servicio
 check_in,checked_in_by_account_id,llegada,id_cuenta_registra
 check_in,checked_in_at,llegada,fecha_llegada
 check_in,identity_document_type,llegada,tipo_documento_identidad
+check_in,identity_document_other,llegada,documento_identidad_otro
 check_in,guardian_id,llegada,id_tutor
 check_in,notes,llegada,notas
 service_result,service_result_id,resultado_servicio,id_resultado_servicio
