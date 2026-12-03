@@ -493,6 +493,25 @@ BEGIN
     EXEC #como_app N'D-91: la aplicacion no usa fn_estado_efectivo_cita directo (229)', @sql, 229;
     SET @sql = N'SELECT COUNT(*) FROM dbo.vw_citas_paciente;';
     EXEC #como_app N'D-91: la aplicacion si lee vw_citas_paciente', @sql, 0;
+
+    -- Regresion: la reserva publica, ejecutada como el usuario restringido de la aplicacion (sin permiso ni metadatos del ayudante interno), tambien marca la
+    -- inasistencia antes de revisar las citas pendientes con el mismo doctor: sin eso daba 51005 hasta que corria el barrido periodico xd
+    DECLARE @pr int, @cr int, @fr varchar(20), @ir datetime2(3), @ar int, @docr int, @slotr datetime2(3), @ahora datetime2(3) = SYSUTCDATETIME();
+    SET @docr = (SELECT TOP (1) d.id_doctor FROM dbo.doctor AS d JOIN dbo.empleado AS em ON em.id_empleado = d.id_doctor
+                 WHERE d.id_especialidad = @e_mge AND d.activo = 1 AND em.activo = 1 AND d.id_doctor <> @doc
+                   AND EXISTS (SELECT 1 FROM dbo.fn_horarios_doctor(d.id_doctor, DATEADD(hour, 48, @ahora), DATEADD(day, 10, @ahora), @ahora))
+                 ORDER BY d.id_doctor);
+    EXEC #nuevo @run, 27, 2, @docr, @e_mge, @room, @sv, NULL, NULL, 0, NULL, 1, @pr OUTPUT, @cr OUTPUT, @fr OUTPUT, @ir OUTPUT, @ar OUTPUT;
+    SET @slotr = (SELECT TOP (1) fecha_inicio FROM dbo.fn_horarios_doctor(@docr, DATEADD(hour, 48, @ahora), DATEADD(day, 10, @ahora), @ahora) ORDER BY fecha_inicio);
+    SET @sql = CONCAT(N'EXEC dbo.usp_agendar_cita @id_paciente = ', @pr, N', @id_doctor = ', @docr, N', @id_especialidad = ', @e_mge,
+                      N', @fecha_inicio = ''', CONVERT(varchar(30), @slotr, 126), N'+00:00'';');
+    EXEC #como_app N'D-91: la reserva publica como usuario de la aplicacion, antes del barrido, no da 51005', @sql, 0;
+    SET @det = CONCAT(N'doctor ', @docr, N' horario ', @slotr, N' estado ', (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cr));
+    SET @ok = CASE WHEN (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cr) = 7
+                    AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_paciente = @pr AND id_doctor = @docr AND id_estado_cita = 1 AND fecha_inicio = @slotr)
+                    AND (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita = @cr AND id_estado_cita_anterior = 2 AND id_estado_cita_nuevo = 7 AND tipo_actor = 'system') = 1
+                    AND (SELECT COUNT(*) FROM dbo.bitacora_historial_consulta WHERE id_cita = @cr AND desenlace_consulta = 'no_show') = 1 THEN 1 ELSE 0 END;
+    EXEC #verificar N'D-91: esa reserva dejo la cita vieja en estado 7 con su fila de bitacora de estados y su fila de historial, y la nueva cita en estado 1', @ok, @det;
 END
 ELSE
     EXEC #verificar N'D-91: hay un usuario de la aplicacion en rol_portal_paciente para comprobar los permisos', 0, N'sin usuario de la aplicacion en rol_portal_paciente';

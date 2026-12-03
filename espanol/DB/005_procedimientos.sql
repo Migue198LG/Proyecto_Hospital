@@ -77,6 +77,13 @@ BEGIN
 END;
 GO
 
+-- Marcador de posicion de usp_marcar_inasistencias (D-91) con la misma firma que el real: en el script unico, 007 (semilla) reserva antes de que corra 009,
+-- y el aplicativo no ve metadatos de ese procedimiento interno, asi que la reserva lo llama siempre y no con OBJECT_ID. 009 lo reemplaza con el procedimiento
+-- real. Solo se crea si falta, para que volver a correr 005 no degrade el real; una base ya construida vuelve a correr 005, 008 y 009 juntos, en ese orden xd
+IF OBJECT_ID(N'dbo.usp_marcar_inasistencias', N'P') IS NULL
+    EXEC (N'CREATE PROCEDURE dbo.usp_marcar_inasistencias @fecha_referencia datetime2(3) = NULL, @id_paciente int = NULL, @marcadas int = NULL OUTPUT AS BEGIN SET NOCOUNT ON; SET @marcadas = 0; END');
+GO
+
 -- Reserva interna con referencia de tiempo explicita; no se concede a la aplicacion xd
 CREATE OR ALTER PROCEDURE dbo.usp_agendar_cita_con_referencia
     @id_paciente int,
@@ -121,9 +128,7 @@ BEGIN
         SET @fecha_local_ref = CAST(dbo.fn_hora_local(@ref) AS date);
         EXEC dbo.usp_vencer_citas @fecha_referencia = @ref, @id_doctor = @id_doctor, @id_paciente = @id_paciente;
         -- Y la inasistencia automatica de las citas del paciente (D-91, definida en 009): una cita ya sin llegada pasados 15 minutos no bloquea la nueva reserva con 51005 xd
-        -- En el script unico 007 (semilla) reserva antes de que exista 009, y entonces no hay nada que marcar xd
-        IF OBJECT_ID(N'dbo.usp_marcar_inasistencias', N'P') IS NOT NULL
-            EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @ref, @id_paciente = @id_paciente;
+        EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @ref, @id_paciente = @id_paciente;
 
         -- Validaciones de forma y existencia (51009) xd
         IF DATEPART(minute, @fecha_inicio_utc) NOT IN (0, 30) OR DATEPART(second, @fecha_inicio_utc) <> 0 OR DATEPART(millisecond, @fecha_inicio_utc) <> 0
