@@ -18,7 +18,7 @@ Dentro del alcance: la pantalla de solicitud del médico y su seguimiento (UI-D0
 
 ## Actores, permisos y datos
 
-- Médico: crea una solicitud solo para sus propias citas; lee sus solicitudes y decisiones. Nunca cancela, nunca ve datos de reembolso y nunca cobra (D-54). Solo desde la red del hospital (D-41; MED-20; la extensión más allá de las funciones clínicas sigue ligada a P-10).
+- Médico: crea una solicitud solo para sus propias citas; lee sus solicitudes y decisiones. Nunca cancela, nunca ve datos de reembolso y nunca cobra (D-54). Solo desde la red del hospital en esta PR. D-99 hace que las rutas de solicitud del médico se alcancen desde fuera con sesión; ese cambio llega con la PR #9, donde existen las sesiones y los roles (aquí la revisión de rol todavía es provisional, así que sacar las rutas del sitio las expondría sin autenticación).
 - Recepcionista: lista las solicitudes pendientes, las aprueba o las rechaza. Rechazar exige un motivo; aprobar no. Solo desde la red del hospital (D-41; RNF-03). Recepción no gana acceso a pagos, reembolsos ni datos clínicos (D-04; D-35).
 - Paciente y tutor: no actúan aquí; ven la cita como «Cancelada por el doctor» y el reembolso en su seguimiento (UI-P05, UI-P08). Cajero y administrador: sin acción; el administrador lee las filas de bitácora (RN-58) y no valida esta cancelación (D-47).
 - Entradas: solicitud: folio o id de la cita y un motivo (hasta 300 caracteres, como `solicitud_cancelacion.motivo`); decisión: id de la solicitud, decisión (aprobar o rechazar) y un motivo al rechazar (hasta 300 caracteres). El actor siempre sale de la sesión (SPEC-009), nunca del cuerpo de la petición, y cada procedimiento vuelve a comprobar el rol y el estado activo.
