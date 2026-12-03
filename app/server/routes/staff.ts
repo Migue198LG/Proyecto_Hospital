@@ -54,7 +54,8 @@ staffRouter.get('/doctor-agenda', requireStaffRole('doctor', 'receptionist'), as
   res.json(items);
 });
 
-staffRouter.get('/reception-follow-up', requireStaffRole('doctor', 'receptionist'), async (_req, res) => {
+// Reception only: the view lists every doctor's patients and folios; a doctor reads the own agenda through /doctor-agenda (RF-08; Codex review of PR 9) xd
+staffRouter.get('/reception-follow-up', requireStaffRole('receptionist'), async (_req, res) => {
   if (config.useMocks) return res.json(mocks.listReceptionFollowUp());
   const result = await (await getPool())
     .request()

@@ -32,6 +32,8 @@ accountsRouter.patch('/me/contact', requireStaffRole('doctor'), async (req, res)
   if (keys.length !== 2 || !keys.includes('contactEmail') || !keys.includes('phone')) throw new AppError('VALIDATION_ERROR');
   const { contactEmail, phone } = b as unknown as UpdateStaffContactRequest;
   if ((contactEmail !== null && typeof contactEmail !== 'string') || (phone !== null && typeof phone !== 'string')) throw new AppError('VALIDATION_ERROR');
+  // The same limits as the procedure (254 and 20 after trimming): an oversized value is a 400 in mock and database modes alike (Codex review of PR 9) xd
+  if ((contactEmail !== null && contactEmail.trim().length > 254) || (phone !== null && phone.trim().length > 20)) throw new AppError('VALIDATION_ERROR');
   await identity.updateOwnContact(req.sessionTokenHash!, contactEmail, phone);
   res.status(204).end();
 });

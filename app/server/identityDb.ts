@@ -48,7 +48,7 @@ function toActor(sets: Array<Record<string, unknown>[]>): Actor {
 }
 
 export async function getCredential(access: string): Promise<Credential | undefined> {
-  const [rows] = await execProc<Credential>(PROC_GET_CREDENTIAL, { acceso: { type: sql.NVarChar(254), value: access } });
+  const [rows] = await execProc<Credential>(PROC_GET_CREDENTIAL, { acceso: { type: sql.NVarChar(4000), value: access } });
   const r = rows?.[0];
   return r ? { accountId: r.accountId, role: r.role, passwordHash: r.passwordHash, isActive: Boolean(r.isActive) } : undefined;
 }
@@ -56,14 +56,14 @@ export async function getCredential(access: string): Promise<Credential | undefi
 export async function recordFailure(accountId: number | null, access: string, ip: string | null): Promise<void> {
   await execProc(PROC_RECORD_FAILED_LOGIN, {
     id_cuenta: { type: sql.Int, value: accountId },
-    acceso: { type: sql.NVarChar(254), value: access },
+    acceso: { type: sql.NVarChar(4000), value: access },
     ip_cliente: { type: sql.VarChar(45), value: ip },
   });
 }
 
 export async function countFailures(access: string, ip: string | null, windowMinutes: number): Promise<number> {
   const [rows] = await execProc<{ failedCount: number }>(PROC_COUNT_FAILED_LOGINS, {
-    acceso: { type: sql.NVarChar(254), value: access },
+    acceso: { type: sql.NVarChar(4000), value: access },
     ip_cliente: { type: sql.VarChar(45), value: ip },
     ventana_minutos: { type: sql.Int, value: windowMinutes },
   });
@@ -73,11 +73,11 @@ export async function countFailures(access: string, ip: string | null, windowMin
 export async function startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, ip: string | null, maxMinutes: number | null, newHash: string | null): Promise<Actor> {
   const sets = await execProc<Record<string, unknown>>(PROC_START_SESSION, {
     id_cuenta: { type: sql.Int, value: accountId },
-    hash_verificado: { type: sql.VarChar(255), value: verifiedHash },
+    hash_verificado: { type: sql.VarChar(8000), value: verifiedHash },
     hash_token: TOKEN(tokenHash),
     ip_cliente: { type: sql.VarChar(45), value: ip },
     minutos_vida_maxima: { type: sql.Int, value: maxMinutes },
-    hash_nuevo: { type: sql.VarChar(255), value: newHash },
+    hash_nuevo: { type: sql.VarChar(8000), value: newHash },
   });
   return toActor(sets);
 }
@@ -104,8 +104,8 @@ export async function sessionCredential(tokenHash: Buffer): Promise<{ accountId:
 export async function changePassword(tokenHash: Buffer, currentHash: string, newHash: string, revokeOthers: boolean): Promise<void> {
   await execProc(PROC_CHANGE_OWN_PASSWORD, {
     hash_token: TOKEN(tokenHash),
-    hash_actual_verificado: { type: sql.VarChar(255), value: currentHash },
-    hash_nuevo: { type: sql.VarChar(255), value: newHash },
+    hash_actual_verificado: { type: sql.VarChar(8000), value: currentHash },
+    hash_nuevo: { type: sql.VarChar(8000), value: newHash },
     revocar_otras: { type: sql.Bit, value: revokeOthers },
   });
 }
@@ -113,8 +113,8 @@ export async function changePassword(tokenHash: Buffer, currentHash: string, new
 export async function changeLoginEmail(tokenHash: Buffer, currentHash: string, newEmail: string): Promise<string> {
   const [rows] = await execProc<{ loginEmail: string }>(PROC_CHANGE_OWN_LOGIN_EMAIL, {
     hash_token: TOKEN(tokenHash),
-    hash_actual_verificado: { type: sql.VarChar(255), value: currentHash },
-    correo_nuevo: { type: sql.NVarChar(254), value: newEmail },
+    hash_actual_verificado: { type: sql.VarChar(8000), value: currentHash },
+    correo_nuevo: { type: sql.NVarChar(4000), value: newEmail },
   });
   return String(rows?.[0]?.loginEmail ?? newEmail.trim().toLowerCase());
 }
@@ -122,8 +122,9 @@ export async function changeLoginEmail(tokenHash: Buffer, currentHash: string, n
 export async function updateOwnContact(tokenHash: Buffer, email: string | null, phone: string | null): Promise<void> {
   await execProc(PROC_UPDATE_OWN_STAFF_CONTACT, {
     hash_token: TOKEN(tokenHash),
-    correo_contacto: { type: sql.NVarChar(254), value: email },
-    telefono: { type: sql.VarChar(20), value: phone },
+    // Same width as the procedure parameters: an oversized value reaches SQL whole and is rejected as VALIDATION_ERROR, never cut or a 500 xd
+    correo_contacto: { type: sql.NVarChar(4000), value: email },
+    telefono: { type: sql.VarChar(8000), value: phone },
   });
 }
 
