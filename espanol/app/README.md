@@ -32,7 +32,7 @@ sqlcmd -S localhost -E -C -I -i espanol\DB\hospital_completo.sql
 
 ### Actualizar una base existente
 
-Si `Hospital` se construyó con `001`–`007` y quieres conservarla, ejecuta `espanol/DB/008_llegadas.sql` y después `espanol/DB/009_cancelaciones.sql`, en ese orden y cada uno solo, en SSMS o con `sqlcmd -I -i espanol\DB\008_llegadas.sql` y `sqlcmd -I -i espanol\DB\009_cancelaciones.sql` (agrega `-S`, `-E`, `-C` como arriba). Si la base ya tiene `008`, ejecuta solo `009`. Ejecutar cualquiera de los dos de nuevo no cambia nada. El script único `hospital_completo.sql` se niega a tocar una base existente, así que no sirve para actualizar. La otra opción es reconstruir: ejecuta `000_reiniciar_base.sql` (borra la base) y luego `hospital_completo.sql`.
+Si `Hospital` se construyó con `001`–`007` y quieres conservarla, ejecuta `espanol/DB/008_llegadas.sql` y después `espanol/DB/009_cancelaciones.sql`, en ese orden y cada uno solo, en SSMS o con `sqlcmd -I -i espanol\DB\008_llegadas.sql` y `sqlcmd -I -i espanol\DB\009_cancelaciones.sql` (agrega `-S`, `-E`, `-C` como arriba). Si la base ya tiene `008`, ejecuta solo `009`. Ejecutar cualquiera de los dos de nuevo no cambia nada. El script único `hospital_completo.sql` se niega a tocar una base existente, así que no sirve para actualizar. La otra opción es reconstruir: ejecuta `000_reiniciar_base.sql` (borra la base) y luego `hospital_completo.sql`. `008_llegadas.sql` define sus vistas con la lectura del estado anterior a D-91 y `009_cancelaciones.sql` las redefine, así que nunca se vuelve a correr 008 sin correr 009 justo después.
 
 ### Datos de demostración de llegadas
 

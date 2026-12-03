@@ -32,7 +32,7 @@ sqlcmd -S localhost -E -C -I -i espanol\DB\hospital_completo.sql
 
 ### Upgrade an existing database
 
-If `Hospital` was built with `001`–`007` and you want to keep it, run `espanol/DB/008_llegadas.sql` and then `espanol/DB/009_cancelaciones.sql`, in that order and each one alone, in SSMS or with `sqlcmd -I -i espanol\DB\008_llegadas.sql` and `sqlcmd -I -i espanol\DB\009_cancelaciones.sql` (add `-S`, `-E`, `-C` as above). If the database already has `008`, run only `009`. Running either again changes nothing. The single script `hospital_completo.sql` refuses to touch an existing database, so it is not the way to upgrade. The other way is to rebuild: run `000_reiniciar_base.sql` (it deletes the database) and then `hospital_completo.sql`.
+If `Hospital` was built with `001`–`007` and you want to keep it, run `espanol/DB/008_llegadas.sql` and then `espanol/DB/009_cancelaciones.sql`, in that order and each one alone, in SSMS or with `sqlcmd -I -i espanol\DB\008_llegadas.sql` and `sqlcmd -I -i espanol\DB\009_cancelaciones.sql` (add `-S`, `-E`, `-C` as above). If the database already has `008`, run only `009`. Running either again changes nothing. The single script `hospital_completo.sql` refuses to touch an existing database, so it is not the way to upgrade. The other way is to rebuild: run `000_reiniciar_base.sql` (it deletes the database) and then `hospital_completo.sql`. `008_llegadas.sql` defines its views with the pre-D-91 reading of the status and `009_cancelaciones.sql` redefines them, so never rerun 008 without running 009 right after it.
 
 ### Demo data for arrivals
 
