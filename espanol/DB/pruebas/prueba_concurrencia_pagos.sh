@@ -5,6 +5,11 @@
 # C4 pago contra cancelacion del paciente (tres rondas) y C5 barrido contra barrido. xd
 # Uso: bash espanol/DB/pruebas/prueba_concurrencia_pagos.sh <base_de_prueba> (lee ~/.hospital-dev/mssql.env y nunca imprime la contrasena) xd
 # El nombre de la base es obligatorio y debe ser una COPIA de prueba: se rechazan Hospital, Hospital_tarea4 y HospRevLleg. xd
+# Cada sesion se juzga por su codigo de salida, su marca de exito y su salida: una que debia tener exito necesita codigo 0, su marca y ningun
+# "Msg" ni "Sqlcmd: Error:"; una que debia ser rechazada necesita codigo distinto de cero, exactamente el numero de error esperado y ninguna marca
+# de exito; un archivo de codigo ausente o mal formado hace fallar la ronda. La sesion que retiene el candado imprime la hora del servidor al tomarlo
+# y la ronda falla si no es anterior al arranque de las otras sesiones. El caso TC-03 (d) compara ademas el SHA-256 del contenido de las tablas del pago
+# antes y despues, con una autoprueba de esa comparacion. xd
 # Solo en una copia de prueba; deja sus filas de prueba en esa copia; nunca en la base que se presenta. La bitacora de estados es de solo insercion (RN-17):
 # la prueba no desactiva disparadores ni borra filas; cada ronda usa un numero de corrida nuevo (prefijo PruebaPagoC). xd
 # Las sesiones de barrido llaman a usp_ejecutar_barridos con un EXEC simple y la ronda se juzga por el estado de las tablas: otros modulos pueden agregarle
@@ -50,19 +55,110 @@ nuevo_guid() { uuidgen 2>/dev/null || python3 -c 'import uuid; print(uuid.uuid4(
 # Segundos del dia de una marca "T0 2027-03-03 12:00:00.123" xd
 marca() { grep "^$2 " "$1" | head -1 | awk '{split($3, t, ":"); printf "%.7f", t[1]*3600 + t[2]*60 + t[3]}'; }
 
+# Codigo de salida guardado en un archivo: el numero, o X si el archivo falta o no es un entero (la ronda debe fallar) xd
+leer_rc() { local v; v="$(cat "$1" 2>/dev/null | tr -d '[:space:]')"; case "$v" in ''|*[!0-9]*) echo X ;; *) echo "$v" ;; esac; }
+# Una conexion fallida imprime "Sqlcmd: Error:" y no "Msg": se buscan los dos patrones xd
+sin_error() { ! grep -qE "^Msg [0-9]+,|Sqlcmd: Error:" "$1"; }
+# Sesion que debia tener exito: <salida> <archivo de codigo> [marca, por omision T1]: codigo 0, la marca y ningun error xd
+exito() { [ "$(leer_rc "$2")" = "0" ] && grep -q "^${3:-T1}" "$1" && sin_error "$1"; }
+# Sesion que debia ser rechazada: <salida> <archivo de codigo> <expresion de numeros de error> [marca de exito, por omision T1]: codigo distinto de cero,
+# ningun "Sqlcmd: Error:", todos los "Msg" con un numero esperado (y al menos uno) y la marca de exito ausente xd
+rechazo() {
+    local rc; rc="$(leer_rc "$2")"
+    [ "$rc" != "X" ] && [ "$rc" -ne 0 ] && ! grep -q "Sqlcmd: Error:" "$1" && ! grep -q "^${4:-T1}" "$1" \
+        && grep -qE "^Msg ($3)," "$1" && ! grep -E "^Msg [0-9]+," "$1" | grep -qvE "^Msg ($3),"
+}
+# Autoprueba de las comprobaciones: cada una debe rechazar los archivos defectuosos que una ronda podria producir xd
+autoprueba_comprobaciones() {
+    local d="$TMP" mal=0   # archivos sueltos en TMP (sin subdirectorio), para que la limpieza los borre
+    printf 'T0 x\nT1 x\n' > "$d/ok.out"; echo 0 > "$d/ok.rc"
+    printf 'T0 x\nMsg 51010, Level 16, State 1\n' > "$d/rech.out"; echo 1 > "$d/rech.rc"
+    printf 'T0 x\nSqlcmd: Error: Microsoft ODBC Driver: Login timeout expired.\n' > "$d/conn.out"; echo 1 > "$d/conn.rc"
+    printf 'T0 x\nT1 x\nMsg 51010, Level 16, State 1\n' > "$d/mixto.out"; echo 0 > "$d/mixto.rc"
+    echo x1 > "$d/malo.rc"; : > "$d/vacio.rc"
+    exito "$d/ok.out" "$d/ok.rc" || { echo "autoprueba: exito debia aceptar una sesion buena"; mal=1; }
+    exito "$d/ok.out" "$d/rech.rc" && { echo "autoprueba: exito aceptaba un codigo distinto de cero"; mal=1; }
+    exito "$d/ok.out" "$d/malo.rc" && { echo "autoprueba: exito aceptaba un codigo mal formado"; mal=1; }
+    exito "$d/ok.out" "$d/vacio.rc" && { echo "autoprueba: exito aceptaba un codigo vacio"; mal=1; }
+    exito "$d/ok.out" "$d/falta.rc" && { echo "autoprueba: exito aceptaba un codigo ausente"; mal=1; }
+    exito "$d/mixto.out" "$d/mixto.rc" && { echo "autoprueba: exito aceptaba una salida con Msg"; mal=1; }
+    exito "$d/conn.out" "$d/ok.rc" && { echo "autoprueba: exito aceptaba una salida con Sqlcmd: Error:"; mal=1; }
+    rechazo "$d/rech.out" "$d/rech.rc" 51010 || { echo "autoprueba: rechazo debia aceptar un 51010"; mal=1; }
+    rechazo "$d/rech.out" "$d/rech.rc" "51075|51076" && { echo "autoprueba: rechazo aceptaba otro numero de error"; mal=1; }
+    rechazo "$d/rech.out" "$d/ok.rc" 51010 && { echo "autoprueba: rechazo aceptaba el codigo 0"; mal=1; }
+    rechazo "$d/rech.out" "$d/malo.rc" 51010 && { echo "autoprueba: rechazo aceptaba un codigo mal formado"; mal=1; }
+    rechazo "$d/conn.out" "$d/conn.rc" 51010 && { echo "autoprueba: rechazo aceptaba un fallo de conexion"; mal=1; }
+    rechazo "$d/mixto.out" "$d/rech.rc" 51010 && { echo "autoprueba: rechazo aceptaba una salida con la marca de exito"; mal=1; }
+    return $mal
+}
+# Fotografia exacta de las tablas del pago: una linea por tabla con el SHA-256 del XML de todas sus filas y columnas (en orden de llave primaria). Un
+# cambio de contenido, de mayusculas, de un centavo, una fila de mas o de menos cambia el hash; sin salida si la conexion falla xd
+TABLAS_PAGO="cita:id_cita linea_captura:id_linea_captura evento_proveedor_pago:id_evento_proveedor_pago pago_en_linea:id_pago_en_linea solicitud_reembolso:id_solicitud_reembolso bitacora_estado_cita:id_bitacora_estado_cita"
+# Expresion T-SQL del hash de una tabla: <tabla> <llave primaria> xd
+sql_hash() {
+    printf "ISNULL(CONVERT(varchar(64), HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FROM dbo.%s AS t ORDER BY t.%s FOR XML RAW, BINARY BASE64))), 2), 'VACIA')" "$1" "$2"
+}
+foto_tablas() {
+    local q="SET NOCOUNT ON;" par tabla pk union=""
+    for par in $TABLAS_PAGO; do
+        tabla="${par%%:*}"; pk="${par##*:}"
+        q="$q ${union}SELECT '$tabla ' + $(sql_hash "$tabla" "$pk")"; union="UNION ALL "
+    done
+    sql -h -1 -W -Q "$q" | tr -d '\r'
+}
+# Autoprueba de la fotografia: seis mutaciones deliberadas (una por tabla, dentro de una transaccion que se deshace) deben cambiar el hash de su tabla,
+# y tras deshacerlas la fotografia vuelve a ser igual. Una mutacion que no se pueda aplicar (salida que no es un hash) es una falla xd
+autoprueba_foto() {
+    local base otra dentro fuera mal=0 n=0 nombre sentencia par pk
+    base="$(foto_tablas)"
+    [ "$(printf '%s\n' "$base" | grep -c '^[a-z_]* [0-9A-FVACI]*$')" = "6" ] || { echo "autoprueba: la fotografia no devolvio seis tablas ($base)"; return 1; }
+    otra="$(foto_tablas)"
+    [ "$base" = "$otra" ] || { echo "autoprueba: la fotografia no es estable"; return 1; }
+    while IFS='|' read -r nombre sentencia; do
+        n=$((n + 1)); pk=""   # la lectura de las mutaciones va por la entrada estandar: sql no debe consumirla (< /dev/null)
+        for par in $TABLAS_PAGO; do [ "${par%%:*}" = "$nombre" ] && pk="${par##*:}"; done
+        dentro="$(sql -h -1 -W -Q "SET NOCOUNT ON; BEGIN TRANSACTION; ${sentencia}; SELECT $(sql_hash "$nombre" "$pk"); ROLLBACK TRANSACTION;" 2>&1 < /dev/null | tr -d '\r' | head -1)"
+        fuera="$(printf '%s\n' "$base" | grep "^$nombre " | awk '{print $2}')"
+        case "$dentro" in
+            [0-9A-F]*|VACIA) ;;
+            *) echo "autoprueba: la mutacion de $nombre no se pudo aplicar ($dentro)"; mal=1; continue ;;
+        esac
+        [ "${#dentro}" = "64" ] && [ "$dentro" != "$fuera" ] || { echo "autoprueba: la fotografia no detecto la mutacion de $nombre"; mal=1; }
+    done <<'MUT'
+cita|UPDATE TOP (1) dbo.cita SET precio = precio + 0.01
+linea_captura|UPDATE TOP (1) dbo.linea_captura SET referencia_proveedor = ISNULL(referencia_proveedor, '') + 'x'
+evento_proveedor_pago|UPDATE TOP (1) dbo.evento_proveedor_pago SET clave_deduplicacion = CASE WHEN clave_deduplicacion COLLATE Latin1_General_BIN2 = UPPER(clave_deduplicacion) THEN LOWER(clave_deduplicacion) ELSE UPPER(clave_deduplicacion) END
+pago_en_linea|UPDATE TOP (1) dbo.pago_en_linea SET monto = monto + 0.01
+solicitud_reembolso|UPDATE TOP (1) dbo.solicitud_reembolso SET monto = monto + 0.01
+bitacora_estado_cita|INSERT INTO dbo.bitacora_estado_cita (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita, id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo) SELECT TOP (1) id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita, id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo FROM dbo.bitacora_estado_cita
+MUT
+    [ "$n" = "6" ] || { echo "autoprueba: faltan mutaciones ($n de 6)"; mal=1; }
+    otra="$(foto_tablas)"
+    [ "$otra" = "$base" ] || { echo "autoprueba: tras deshacer las mutaciones la fotografia no volvio a ser igual"; mal=1; }
+    return $mal
+}
+
 # Escenarios y rondas: nombre y desplazamiento del plazo respecto de la barrera, en milisegundos (solo C3) xd
 ESCENARIOS="C1 C2 C3a C3b C3c C4a C4b C4c C5"
 FALLAS=0
 GANA=""
 TOTAL=0
 
+if ! autoprueba_comprobaciones; then
+    echo "FALLA: la autoprueba de las comprobaciones de la salida y del codigo de salida no paso"; exit 1
+fi
+echo "OK  autoprueba de las comprobaciones de salida y codigo de salida"
+
 for esc in $ESCENARIOS; do
     TOTAL=$((TOTAL + 1))
+    # Sin restos del escenario anterior: un archivo de codigo que falte debe hacer fallar la ronda, no leerse del anterior xd
+    rm -f "$TMP/a.out" "$TMP/b.out" "$TMP/h.out" "$TMP/a.rc" "$TMP/b.rc" "$TMP/h.rc"
     RUN=$(( (RANDOM % 9000) + 1000 ))
     PREF="PruebaPagoC${RUN}"
     # Barrera comun: hora del servidor mas 8 s (para que la preparacion termine antes), calculada una vez, en hora local para WAITFOR y en UTC para el plazo xd
     BARRERA=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT CONVERT(varchar(12), DATEADD(second, 8, GETDATE()), 114) + ' ' + CONVERT(varchar(30), DATEADD(second, 8, SYSUTCDATETIME()), 121)" | head -1 | tr -d '\r')
     BAR_LOCAL="${BARRERA%% *}"; BAR_UTC="${BARRERA#* }"
+    case "$BAR_LOCAL" in [0-9][0-9]:[0-9][0-9]:*) ;; *) echo "FALLA $esc: no se obtuvo la barrera ($BARRERA)"; FALLAS=$((FALLAS + 1)); continue ;; esac
     # El plazo L de cada escenario: la sesion que retiene suelta el candado 1.5 s despues de la barrera (H1) y las sesiones arrancan 0.3 s despues de ella xd
     case "$esc" in
         C3a) CREACION="DATEADD(hour, -8, DATEADD(millisecond, 1000, CAST('${BAR_UTC}' AS datetime2(3))))" ;;   # L = barrera + 1.0 s: vence antes de soltar el candado
@@ -106,7 +202,8 @@ SET @cita = SCOPE_IDENTITY();
 INSERT INTO dbo.linea_captura (id_cita, codigo_referencia, monto, fecha_emision, fecha_vencimiento, estado)
 VALUES (@cita, '9' + RIGHT('0000000000000000000' + CAST(@cita AS varchar(19)), 19), @precio, @creacion, DATEADD(hour, 8, @creacion), 'issued');
 SQL
-    if [ $? -ne 0 ]; then
+    ST_SETUP=$?
+    if [ "$ST_SETUP" -ne 0 ] || ! sin_error "$TMP/setup.out"; then
         echo "FALLA $esc: la preparacion fallo"; sed 's/^/  /' "$TMP/setup.out"; FALLAS=$((FALLAS + 1)); continue
     fi
 
@@ -178,6 +275,7 @@ PRINT 'H0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 WAITFOR DELAY '00:00:01.500';
 PRINT 'H1 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 COMMIT TRANSACTION;
+PRINT 'HC ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 SQL
     }
 
@@ -202,17 +300,26 @@ SQL
     if grep -q "BARRERA PERDIDA" "$TMP/a.out" "$TMP/b.out" "$TMP/h.out"; then
         echo "FALLA $esc: una sesion llego tarde a la barrera"; FALLAS=$((FALLAS + 1)); continue
     fi
-    RA=$(cat "$TMP/a.rc"); RB=$(cat "$TMP/b.rc")
-    A0=$(marca "$TMP/a.out" T0); B0=$(marca "$TMP/b.out" T0); H0=$(marca "$TMP/h.out" H0); H1=$(marca "$TMP/h.out" H1)
-    [ -n "$A0" ] && [ -n "$B0" ] || { echo "FALLA $esc: faltan las marcas de tiempo de arranque"; FALLAS=$((FALLAS + 1)); continue; }
-    if [ "$(cat "$TMP/h.rc")" -ne 0 ] || [ -z "$H0" ] || [ -z "$H1" ]; then
-        echo "FALLA $esc: la sesion que retiene el candado fallo"; sed 's/^/  H: /' "$TMP/h.out"; FALLAS=$((FALLAS + 1)); continue
+    if grep -q "Sqlcmd: Error:" "$TMP/a.out" "$TMP/b.out" "$TMP/h.out"; then
+        echo "FALLA $esc: una sesion no pudo conectarse (Sqlcmd: Error:)"; FALLAS=$((FALLAS + 1)); continue
     fi
-    if grep -qE "Msg 1205," "$TMP/a.out" "$TMP/b.out"; then
+    if grep -qE "^Msg 1205," "$TMP/a.out" "$TMP/b.out"; then
         echo "FALLA $esc: interbloqueo (1205)"; FALLAS=$((FALLAS + 1)); continue
     fi
-    if [ "$RA" -ne 0 ] || [ "$RB" -ne 0 ]; then
-        echo "FALLA $esc: las dos sesiones debian terminar con exito (A=$RA B=$RB)"; sed 's/^/  A: /' "$TMP/a.out"; sed 's/^/  B: /' "$TMP/b.out"; FALLAS=$((FALLAS + 1)); continue
+    for f in a b h; do
+        if [ "$(leer_rc "$TMP/$f.rc")" = "X" ]; then
+            echo "FALLA $esc: falta o es invalido el codigo de salida de la sesion $f"; FALLAS=$((FALLAS + 1)); continue 2
+        fi
+    done
+    A0=$(marca "$TMP/a.out" T0); B0=$(marca "$TMP/b.out" T0); H0=$(marca "$TMP/h.out" H0); H1=$(marca "$TMP/h.out" H1)
+    [ -n "$A0" ] && [ -n "$B0" ] || { echo "FALLA $esc: faltan las marcas de tiempo de arranque"; FALLAS=$((FALLAS + 1)); continue; }
+    # La que retiene el candado: codigo 0, sin errores, su marca H0 (tras tomar el candado), H1 y la confirmacion HC xd
+    if [ "$(leer_rc "$TMP/h.rc")" != "0" ] || ! sin_error "$TMP/h.out" || [ -z "$H0" ] || [ -z "$H1" ] || ! grep -q "^HC " "$TMP/h.out"; then
+        echo "FALLA $esc: la sesion que retiene el candado fallo o no confirmo haberlo tomado"; sed 's/^/  H: /' "$TMP/h.out"; FALLAS=$((FALLAS + 1)); continue
+    fi
+    # Las dos sesiones debian terminar con exito: codigo 0, su marca T1 y ningun "Msg" ni "Sqlcmd: Error:" xd
+    if ! exito "$TMP/a.out" "$TMP/a.rc" T1 || ! exito "$TMP/b.out" "$TMP/b.rc" T1; then
+        echo "FALLA $esc: las dos sesiones debian terminar con exito (A=$(leer_rc "$TMP/a.rc") B=$(leer_rc "$TMP/b.rc"))"; sed 's/^/  A: /' "$TMP/a.out"; sed 's/^/  B: /' "$TMP/b.out"; FALLAS=$((FALLAS + 1)); continue
     fi
     # Las dos sesiones deben arrancar con el candado ya tomado y antes de soltarlo; asi las dos esperaron el mismo candado xd
     if ! awk -v h0="$H0" -v h1="$H1" -v a0="$A0" -v b0="$B0" 'BEGIN { exit !(h0 < a0 && h0 < b0 && a0 < h1 && b0 < h1) }'; then
@@ -236,6 +343,9 @@ SELECT CAST((SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @c) AS varchar(
     # Campos: 1 estado de la cita, 2 linea, 3 matched, 4 late, 5 duplicate, 6 pagos, 7 reembolsos unapplied, 8 reembolsos patient_cancellation,
     # 9 filas 1->2, 10 filas 1->3, 11 filas ->4, 12 eventos con la llave A xd
     set -- $ESTADO
+    if [ "$#" -ne 12 ]; then
+        echo "FALLA $esc: la consulta del estado final no devolvio los doce campos ($ESTADO)"; FALLAS=$((FALLAS + 1)); continue
+    fi
     E_CITA=$1; E_LIN=$2; N_M=$3; N_L=$4; N_D=$5; N_P=$6; N_RU=$7; N_RC=$8; B12=$9; B13=${10}; B4=${11}; N_KA=${12}
     RESA=$(grep '^R ' "$TMP/a.out" | head -1 | sed 's/[[:space:]]*$//'); RESB=$(grep '^R ' "$TMP/b.out" | head -1 | sed 's/[[:space:]]*$//')
     DET="cita=$E_CITA linea=$E_LIN matched=$N_M late=$N_L duplicate=$N_D pagos=$N_P reemb_tardio=$N_RU reemb_cancel=$N_RC b12=$B12 b13=$B13 b4=$B4 | A=[$RESA] B=[$RESB]"
@@ -317,23 +427,31 @@ SET @cita = SCOPE_IDENTITY();
 INSERT INTO dbo.linea_captura (id_cita, codigo_referencia, monto, fecha_emision, fecha_vencimiento, estado)
 VALUES (@cita, '9' + RIGHT('0000000000000000000' + CAST(@cita AS varchar(19)), 19), @precio, @creacion, DATEADD(hour, 8, @creacion), 'issued');
 SQL
-if [ $? -ne 0 ]; then
+ST_SETUP=$?
+rm -f "$TMP/a.out" "$TMP/h.out" "$TMP/a.rc" "$TMP/h.rc"
+if [ "$ST_SETUP" -ne 0 ] || ! sin_error "$TMP/setup.out"; then
     echo "FALLA TC-03 (d): la preparacion fallo"; sed 's/^/  /' "$TMP/setup.out"; FALLAS=$((FALLAS + 1))
+elif ! autoprueba_foto; then
+    echo "FALLA TC-03 (d): la autoprueba de la fotografia de las tablas del pago no paso"; FALLAS=$((FALLAS + 1))
 else
+    echo "OK  autoprueba de la fotografia de las tablas del pago (seis mutaciones detectadas y deshechas)"
+    FOTO_ANTES="$(foto_tablas)"
     BARRERA=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT CONVERT(varchar(12), DATEADD(second, 5, GETDATE()), 114)" | head -1 | tr -d '\r')
     # La sesion que retiene el candado lo toma en la barrera y lo mantiene 8 s, mas que la espera de 5 s del pago xd
     ( sql > "$TMP/h.out" 2>&1 <<SQL
 SET NOCOUNT ON;
 IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
+ELSE PRINT 'BARRERA PERDIDA';
 BEGIN TRANSACTION;
 DECLARE @rc int;
 EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
 IF @rc < 0 THROW 50002, N'No se obtuvo el candado de la agenda', 1;
-PRINT 'H0 listo';
+PRINT 'H0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 WAITFOR DELAY '00:00:08';
 COMMIT TRANSACTION;
+PRINT 'HC ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 SQL
-    ) &
+      echo $? > "$TMP/h.rc" ) &
     ( sql > "$TMP/a.out" 2>&1 <<SQL
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
@@ -341,18 +459,37 @@ DECLARE @p int = (SELECT id_paciente FROM dbo.paciente WHERE apellido_paterno = 
 DECLARE @a int = (SELECT id_cuenta_usuario FROM dbo.paciente WHERE id_paciente = @p);
 DECLARE @f varchar(20) = (SELECT c.folio FROM dbo.cita AS c WHERE c.id_paciente = @p);
 IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
+ELSE PRINT 'BARRERA PERDIDA';
 WAITFOR DELAY '00:00:00.500';
 DECLARE @k uniqueidentifier = NEWID();
+PRINT 'T0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 EXEC dbo.usp_pagar_cita_simulado @folio = @f, @id_paciente = @p, @id_cuenta_actor = @a, @clave_idempotencia = @k;
+PRINT 'T1 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 SQL
-    ) &
+      echo $? > "$TMP/a.rc" ) &
     wait
     N_EV=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.evento_proveedor_pago e JOIN dbo.linea_captura l ON l.id_linea_captura = e.id_linea_captura JOIN dbo.cita c ON c.id_cita = l.id_cita JOIN dbo.paciente p ON p.id_paciente = c.id_paciente WHERE p.apellido_paterno = N'${PREF}P'" | head -1 | tr -d '\r')
     ESTADO=$(sql -h -1 -W -Q "SET NOCOUNT ON; SELECT c.id_estado_cita FROM dbo.cita c JOIN dbo.paciente p ON p.id_paciente = c.id_paciente WHERE p.apellido_paterno = N'${PREF}P'" | head -1 | tr -d '\r')
-    if grep -q "Msg 51010," "$TMP/a.out" && [ "$N_EV" = "0" ] && [ "$ESTADO" = "1" ]; then
-        echo "OK  TC-03 (d): con el candado ocupado el pago da 51010 y no escribe nada"
+    FOTO_DESPUES="$(foto_tablas)"
+    H0=$(marca "$TMP/h.out" H0); T0=$(marca "$TMP/a.out" T0)
+    PROBLEMA=""
+    if grep -q "BARRERA PERDIDA" "$TMP/a.out" "$TMP/h.out"; then PROBLEMA="una sesion llego tarde a la barrera"
+    elif [ "$(leer_rc "$TMP/h.rc")" != "0" ] || ! sin_error "$TMP/h.out" || [ -z "$H0" ] || ! grep -q "^HC " "$TMP/h.out"; then
+        PROBLEMA="la sesion que retiene el candado fallo o no confirmo haberlo tomado y soltado"
+    elif [ -z "$T0" ] || ! awk -v h0="$H0" -v t0="$T0" 'BEGIN { exit !(h0 < t0) }'; then
+        PROBLEMA="el candado no estaba tomado antes de que el pago empezara (H0=${H0:-falta} T0=${T0:-falta})"
+    elif ! rechazo "$TMP/a.out" "$TMP/a.rc" 51010; then
+        PROBLEMA="el pago debia terminar con codigo distinto de cero, el error 51010 y sin la marca de exito"
+    elif [ -z "$FOTO_ANTES" ] || [ "$FOTO_ANTES" != "$FOTO_DESPUES" ]; then
+        PROBLEMA="el contenido de las tablas del pago cambio durante el rechazo"
+    elif [ "$N_EV" != "0" ] || [ "$ESTADO" != "1" ]; then
+        PROBLEMA="se esperaba la cita en 1 y ningun evento (eventos=$N_EV estado=$ESTADO)"
+    fi
+    if [ -z "$PROBLEMA" ]; then
+        echo "OK  TC-03 (d): con el candado tomado antes, el pago da 51010 (codigo distinto de cero, sin marca de exito) y no cambia una sola fila de las tablas del pago"
     else
-        echo "FALLA TC-03 (d): se esperaba 51010 sin eventos y con la cita en 1 (eventos=$N_EV estado=$ESTADO)"; sed 's/^/  A: /' "$TMP/a.out"; FALLAS=$((FALLAS + 1))
+        echo "FALLA TC-03 (d): $PROBLEMA"; sed 's/^/  A: /' "$TMP/a.out"; sed 's/^/  H: /' "$TMP/h.out"; FALLAS=$((FALLAS + 1))
+        if [ -n "$FOTO_ANTES" ] && [ "$FOTO_ANTES" != "$FOTO_DESPUES" ]; then diff <(printf '%s\n' "$FOTO_ANTES") <(printf '%s\n' "$FOTO_DESPUES") | sed 's/^/  F: /'; fi
     fi
 fi
 

@@ -235,6 +235,62 @@ BEGIN
 END;
 GO
 
+-- Fotografia de las tablas del pago: una fila por cada fila de cada tabla, con el SHA-256 de su texto XML completo (todas las columnas, con las cadenas,
+-- fechas, decimales exactos; el nulo se nota porque la columna falta). El hash binario se compara byte a byte, sin sensibilidad a la intercalacion de la
+-- base, y la comparacion va en los dos sentidos (faltan, sobran o cambiaron). Un rechazo no escribe nada si la fotografia posterior es igual xd
+CREATE TABLE #snap (nombre varchar(30) NOT NULL, tabla varchar(30) NOT NULL, h binary(32) NOT NULL);
+GO
+
+-- Toma una fotografia con ese nombre xd
+CREATE PROCEDURE #foto @nombre varchar(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DELETE FROM #snap WHERE nombre = @nombre;
+    INSERT INTO #snap (nombre, tabla, h)
+    SELECT @nombre, 'cita', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.cita AS t
+    UNION ALL
+    SELECT @nombre, 'linea_captura', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.linea_captura AS t
+    UNION ALL
+    SELECT @nombre, 'evento_proveedor_pago', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.evento_proveedor_pago AS t
+    UNION ALL
+    SELECT @nombre, 'pago_en_linea', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.pago_en_linea AS t
+    UNION ALL
+    SELECT @nombre, 'solicitud_reembolso', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.solicitud_reembolso AS t
+    UNION ALL
+    SELECT @nombre, 'bitacora_estado_cita', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.bitacora_estado_cita AS t;
+END;
+GO
+
+-- Cuenta las filas que difieren entre la fotografia guardada y el estado actual. @excluir es una lista de tablas entre comas (',evento_proveedor_pago,')
+-- que el caso permite cambiar. Su fotografia '#actual' es temporal, asi que la autoprueba puede correrla dentro de una transaccion que luego deshace;
+-- -1 si no existe la fotografia guardada xd
+CREATE PROCEDURE #difer @nombre varchar(30), @distintas int OUTPUT, @excluir varchar(200) = ','
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC #foto '#actual';
+    SELECT @distintas = (SELECT COUNT(*) FROM (SELECT tabla, h FROM #snap WHERE nombre = @nombre AND CHARINDEX(',' + tabla + ',', @excluir) = 0
+                                               EXCEPT SELECT tabla, h FROM #snap WHERE nombre = '#actual' AND CHARINDEX(',' + tabla + ',', @excluir) = 0) AS faltan)
+                      + (SELECT COUNT(*) FROM (SELECT tabla, h FROM #snap WHERE nombre = '#actual' AND CHARINDEX(',' + tabla + ',', @excluir) = 0
+                                               EXCEPT SELECT tabla, h FROM #snap WHERE nombre = @nombre AND CHARINDEX(',' + tabla + ',', @excluir) = 0) AS sobran);
+    IF NOT EXISTS (SELECT 1 FROM #snap WHERE nombre = @nombre) SET @distintas = -1;
+END;
+GO
+
+-- Comprueba que el estado actual es igual a la fotografia guardada (salvo las tablas excluidas) xd
+CREATE PROCEDURE #igual @caso nvarchar(200), @nombre varchar(30), @excluir varchar(200) = ','
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @n int;
+    EXEC #difer @nombre, @n OUTPUT, @excluir;
+    DECLARE @ok bit = CASE WHEN @n = 0 THEN 1 ELSE 0 END;
+    DECLARE @det nvarchar(300) = CONCAT(N'cambio el contenido de las tablas del pago (filas distintas: ', @n, N')');
+    EXEC #verificar @caso, @ok, @det;
+END;
+GO
+
 DECLARE @run int = 1000 + ABS(CHECKSUM(NEWID())) % 8900;
 WHILE EXISTS (SELECT 1 FROM dbo.empleado WHERE numero_empleado LIKE 'PGO-' + CAST(@run AS varchar(4)) + '-%')
     SET @run = 1000 + ABS(CHECKSUM(NEWID())) % 8900;
@@ -361,10 +417,68 @@ SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #pago WHERE outcome = 'duplicate' AND 
 EXEC #verificar N'CA-02 (b): el segundo intento es duplicate y no crea otro reembolso', @ok, N'no fue duplicate';
 EXEC #chk N'CA-02 (b): tras el segundo intento, un solo pago y un solo reembolso', @c, 3, 'expired', 2, 1, 1;
 
+-- Autoprueba de la fotografia: sin mutacion la comparacion no encuentra diferencias, y cada mutacion deliberada, dentro de una transaccion que se
+-- deshace, debe hacer que la encuentre (cada tabla fotografiada, los dos sentidos y un cambio solo de mayusculas). Asi se demuestra que #igual puede
+-- fallar; una mutacion que no se pueda aplicar es una falla de la autoprueba xd
+EXEC #foto 'auto';
+DECLARE @fd int, @fmut nvarchar(max), @fcaso nvarchar(200), @fok bit, @fnom nvarchar(300);
+EXEC #difer 'auto', @fd OUTPUT;
+SET @fok = CASE WHEN @fd = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba: sin mutacion la comparacion no encuentra diferencias', @fok, N'la fotografia no es estable';
+DECLARE @fmuts TABLE (n int IDENTITY(1,1), caso nvarchar(200), sentencia nvarchar(max));
+INSERT INTO @fmuts (caso, sentencia) VALUES
+    (N'un centavo del precio de una cita', N'UPDATE TOP (1) dbo.cita SET precio = precio + 0.01;'),
+    (N'la referencia del proveedor de una linea de captura', N'UPDATE TOP (1) dbo.linea_captura SET referencia_proveedor = ISNULL(referencia_proveedor, '''') + ''x'';'),
+    (N'la carga cruda de un evento', N'UPDATE TOP (1) dbo.evento_proveedor_pago SET carga_cruda = carga_cruda + N''x'';'),
+    (N'las mayusculas de la llave de un evento', N'UPDATE TOP (1) dbo.evento_proveedor_pago SET clave_deduplicacion = CASE WHEN clave_deduplicacion COLLATE Latin1_General_BIN2 = UPPER(clave_deduplicacion) THEN LOWER(clave_deduplicacion) ELSE UPPER(clave_deduplicacion) END;'),
+    (N'un centavo de un pago en linea', N'UPDATE TOP (1) dbo.pago_en_linea SET monto = monto + 0.01;'),
+    (N'un centavo de un reembolso', N'UPDATE TOP (1) dbo.solicitud_reembolso SET monto = monto + 0.01;'),
+    (N'una fila de bitacora nueva (sobra)', N'INSERT INTO dbo.bitacora_estado_cita (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita, id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo) SELECT TOP (1) id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita, id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo FROM dbo.bitacora_estado_cita;'),
+    (N'un evento borrado (falta)', N'DELETE TOP (1) FROM dbo.evento_proveedor_pago WHERE NOT EXISTS (SELECT 1 FROM dbo.pago_en_linea AS pg WHERE pg.id_evento_proveedor_pago = dbo.evento_proveedor_pago.id_evento_proveedor_pago);');
+DECLARE @fi int = 1, @fmax int = (SELECT COUNT(*) FROM @fmuts);
+WHILE @fi <= @fmax
+BEGIN
+    SELECT @fcaso = caso, @fmut = sentencia FROM @fmuts WHERE n = @fi;
+    SET @fd = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC sys.sp_executesql @fmut;
+        EXEC #difer 'auto', @fd OUTPUT;
+        ROLLBACK TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        SET @fd = -2;
+    END CATCH;
+    SET @fok = CASE WHEN @fd > 0 THEN 1 ELSE 0 END;
+    SET @fnom = CONCAT(N'Autoprueba: la comparacion detecta un cambio en ', @fcaso);
+    EXEC #verificar @fnom, @fok, N'la mutacion no se detecto o no se pudo aplicar';
+    SET @fi += 1;
+END;
+-- Con la tabla de eventos excluida, un cambio solo en ella no cuenta xd
+SET @fd = NULL;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    UPDATE TOP (1) dbo.evento_proveedor_pago SET carga_cruda = carga_cruda + N'x';
+    EXEC #difer 'auto', @fd OUTPUT, ',evento_proveedor_pago,';
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    SET @fd = -2;
+END CATCH;
+SET @fok = CASE WHEN @fd = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba: una tabla excluida no cuenta como diferencia', @fok, N'la exclusion no funciona';
+EXEC #difer 'auto', @fd OUTPUT;
+SET @fok = CASE WHEN @fd = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba: tras deshacer las mutaciones la fotografia vuelve a ser igual', @fok, N'una mutacion no se deshizo';
+
 -- ===== CA-03: un rechazo no cambia nada y se puede pagar despues xd
 EXEC #nuevo @run, 4, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p OUTPUT, @a OUTPUT, @c OUTPUT, @f OUTPUT, @cd OUTPUT, @m OUTPUT;
 SET @k = NEWID(); SET @t = DATEADD(hour, -2, @L);
+EXEC #foto 'f03';
 EXEC #pagar N'CA-03: un pago rechazado se registra', @f, @p, @a, @k, 'declined', @t, 0;
+EXEC #igual N'CA-03: el pago rechazado solo agrego su evento (cita, linea, pagos, reembolsos y bitacora iguales)', 'f03', ',evento_proveedor_pago,';
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #pago WHERE outcome = 'declined' AND paymentState = 'issued' AND paidAt IS NULL AND transactionId IS NULL AND refundAmount IS NULL) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-03: el resultado es declined con la linea issued y sin transaccion', @ok, N'la fila de resultado no cumple el formato';
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.evento_proveedor_pago AS e JOIN dbo.linea_captura AS l ON l.id_linea_captura = e.id_linea_captura
@@ -390,9 +504,11 @@ EXEC #pagar N'CA-04 (a): la misma llave otra vez devuelve el resultado guardado'
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #pago WHERE outcome = 'matched' AND replayed = 1 AND transactionId = @txn AND paymentState = 'paid') THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-04 (a): la reproduccion trae replayed 1 y la misma transaccion', @ok, N'no se reprodujo el resultado guardado';
 EXEC #chk N'CA-04 (a): un solo evento y un solo pago', @c, 2, 'paid', 1, 1, 0;
+EXEC #foto 'f04';
 EXEC #pagar N'CA-04 (b): la misma llave con otro contenido (declined) da el error de llave reutilizada', @f, @p, @a, @k, 'declined', @L, @eK;
 EXEC #chk N'CA-04 (b): el error no escribe un evento nuevo', @c, 2, 'paid', 1, 1, 0;
 EXEC #pagar N'CA-04 (b): la misma llave con otro monto reportado da el error de llave reutilizada', @f, @p, @a, @k, 'approved', @L, @eK, NULL, 1.00, NULL;
+EXEC #igual N'CA-04 (b): los dos errores de llave reutilizada no cambiaron ninguna fila de las tablas del pago', 'f04';
 SET @k2 = NEWID();
 EXEC #pagar N'CA-04 (c): otra llave sobre una linea ya pagada da duplicate', @f, @p, @a, @k2, 'approved', @L, 0;
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #pago WHERE outcome = 'duplicate' AND replayed = 0 AND paymentState = 'paid') THEN 1 ELSE 0 END;
@@ -445,6 +561,7 @@ EXEC #chk N'CA-05 (c): la otra cita tampoco cambia', @c2, 1, 'issued', 0, 0, 0;
 EXEC #nuevo @run, 10, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p OUTPUT, @a OUTPUT, @c OUTPUT, @f OUTPUT, @cd OUTPUT, @m OUTPUT;
 EXEC #nuevo @run, 11, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p2 OUTPUT, @a2 OUTPUT, @c2 OUTPUT, @f2 OUTPUT, @cd2 OUTPUT, @m2 OUTPUT;
 SET @k = NEWID();
+EXEC #foto 'f06';
 EXEC #pagar N'CA-06: el folio de otro paciente con la cuenta propia da cita inexistente', @f2, @p, @a, @k, 'approved', @L, @eNF;
 EXEC #pagar N'CA-06: una cuenta de paciente sin relacion con el paciente pedido da acceso denegado', @f2, @p2, @a, @k, 'approved', @L, @eAD;
 EXEC #pagar N'CA-06: la cuenta de recepcion da acceso denegado', @f, @p, @rec, @k, 'approved', @L, @eAD;
@@ -461,6 +578,7 @@ EXEC #chk N'CA-06: la cita ajena tampoco cambia', @c2, 1, 'issued', 0, 0, 0;
 -- Envoltorio con el reloj real: la cuenta es obligatoria xd
 EXEC #pagar_w N'CA-06: el envoltorio sin cuenta da dato faltante', @f, @p, NULL, @k, @eV;
 EXEC #pagar_w N'CA-06: el envoltorio con la cuenta de recepcion da acceso denegado', @f, @p, @rec, @k, @eAD;
+EXEC #igual N'CA-06: ningun intento no autorizado o incompleto cambio una fila de las tablas del pago', 'f06';
 
 -- Tutor con cuenta: la cuenta del tutor, un menor con vinculo activo, un menor con el vinculo inactivo y un paciente de 18 anos o mas con vinculo activo xd
 DECLARE @cta_t int, @tut int, @pm int, @cm int, @fm varchar(20), @cdm char(20), @mm decimal(12,2), @pm2 int, @cm2 int, @fm2 varchar(20), @cdm2 char(20), @mm2 decimal(12,2), @am int;
@@ -478,20 +596,26 @@ EXEC #nuevo @run, 13, 1, 'issued', @doc, @e_mge, @room, @r, @menor, 0, @pm2 OUTP
 INSERT INTO dbo.paciente_tutor (id_paciente, id_tutor, parentesco, id_cuenta_vincula, activo, fecha_desvinculacion, id_cuenta_desvincula, motivo_fin)
 VALUES (@pm2, @tut, N'Madre', @cta_t, 0, DATEADD(second, 1, SYSUTCDATETIME()), @cta_t, 'unlinked');
 SET @k = NEWID();
+EXEC #foto 'f06b';
 EXEC #pagar N'CA-06: el tutor con el vinculo inactivo da acceso denegado', @fm2, @pm2, @cta_t, @k, 'approved', @L, @eAD;
+EXEC #igual N'CA-06: el rechazo por vinculo inactivo no cambio una fila de las tablas del pago', 'f06b';
 EXEC #chk N'CA-06: la cita del menor sin vinculo no cambia', @cm2, 1, 'issued', 0, 0, 0;
 -- Regla provisional PD-4: el tutor de un paciente de 18 anos o mas no paga xd
 EXEC #nuevo @run, 14, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p3 OUTPUT, @a3 OUTPUT, @c3 OUTPUT, @f3 OUTPUT, @cd3 OUTPUT, @m3 OUTPUT;
 INSERT INTO dbo.paciente_tutor (id_paciente, id_tutor, parentesco, id_cuenta_vincula) VALUES (@p3, @tut, N'Madre', @cta_t);
 SET @k = NEWID();
+EXEC #foto 'f06c';
 EXEC #pagar N'CA-06 (regla provisional, PD-4): el tutor de un paciente de 18 anos o mas no paga (ACCOUNT_ACTION_NOT_ALLOWED)', @f3, @p3, @cta_t, @k, 'approved', @L, @eAA;
+EXEC #igual N'CA-06 (regla provisional, PD-4): el rechazo del tutor no cambio una fila de las tablas del pago', 'f06c';
 EXEC #chk N'CA-06 (regla provisional, PD-4): la cita del adulto no cambia', @c3, 1, 'issued', 0, 0, 0;
 EXEC #pagar N'CA-06 (regla provisional, PD-4): la cuenta propia del adulto si paga', @f3, @p3, @a3, @k, 'approved', @L, 0;
 -- Paciente registrado por recepcion sin cuenta (REC-03): ninguna cuenta puede verlo, asi que nadie puede pagar xd
 EXEC #nuevo @run, 15, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 0, @p3 OUTPUT, @a3 OUTPUT, @c3 OUTPUT, @f3 OUTPUT, @cd3 OUTPUT, @m3 OUTPUT;
 SET @k = NEWID();
+EXEC #foto 'f06d';
 EXEC #pagar N'CA-06 (comportamiento actual, pendiente de P-02 y P-31, PD-5): un paciente sin cuenta no tiene quien pague (cuenta de otro paciente)', @f3, @p3, @a, @k, 'approved', @L, @eAD;
 EXEC #pagar N'CA-06 (comportamiento actual, pendiente de P-02 y P-31, PD-5): un paciente sin cuenta no tiene quien pague (recepcion)', @f3, @p3, @rec, @k, 'approved', @L, @eAD;
+EXEC #igual N'CA-06 (PD-5): los dos rechazos del paciente sin cuenta no cambiaron una fila de las tablas del pago', 'f06d';
 EXEC #chk N'CA-06 (PD-5): la cita del paciente sin cuenta sigue pendiente', @c3, 1, 'issued', 0, 0, 0;
 
 -- ===== CA-07 y TC-03: vencimiento por el barrido (filtrado por los doctores de la corrida) xd
@@ -534,9 +658,11 @@ EXEC #chk N'TC-03 (c): vence la cita del paciente filtrado', @c2, 3, 'expired', 
 EXEC #chk N'TC-03 (c): la cita fuera de los filtros no cambia', @c3, 1, 'issued', 0, 0, 0;
 -- TC-03 (e): un barrido dentro de una transaccion que se deshace no deja nada xd
 EXEC #nuevo @run, 24, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p OUTPUT, @a OUTPUT, @c OUTPUT, @f OUTPUT, @cd OUTPUT, @m OUTPUT;
+EXEC #foto 'f3e';
 BEGIN TRANSACTION;
 EXEC dbo.usp_vencer_citas @fecha_referencia = @t, @id_paciente = @p;
 ROLLBACK TRANSACTION;
+EXEC #igual N'TC-03 (e): el barrido deshecho dejo las tablas del pago exactamente como estaban', 'f3e';
 EXEC #chk N'TC-03 (e): el barrido deshecho no deja cambios', @c, 1, 'issued', 0, 0, 0;
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.bitacora_estado_cita WHERE id_cita = @c) THEN 1 ELSE 0 END;
 EXEC #verificar N'TC-03 (e): el barrido deshecho no deja bitacora', @ok, N'quedo una fila de bitacora';
@@ -544,6 +670,7 @@ EXEC #verificar N'TC-03 (e): el barrido deshecho no deja bitacora', @ok, N'quedo
 -- ===== TC-03b: el detalle con el reloj real informa el estado efectivo sin escribir xd
 EXEC #nuevo @run, 25, 1, 'issued', @doc, @e_mge, @room, @rn1, @adulto, 1, @p OUTPUT, @a OUTPUT, @c OUTPUT, @f OUTPUT, @cd OUTPUT, @m OUTPUT;
 EXEC #nuevo @run, 26, 1, 'issued', @doc, @e_mge, @room, @rn2, @adulto, 1, @p2 OUTPUT, @a2 OUTPUT, @c2 OUTPUT, @f2 OUTPUT, @cd2 OUTPUT, @m2 OUTPUT;
+EXEC #foto 'f3b';
 DELETE FROM #pago;
 CREATE TABLE #det (folio varchar(20), appointmentStatus nvarchar(100), paymentState varchar(12), paymentReference char(20), paymentDeadline datetime2(3), amount decimal(12,2),
                    currency char(3), paidAt datetime2(3), receiptAvailable bit, isFree bit);
@@ -590,6 +717,7 @@ BEGIN CATCH
     SET @x = ERROR_NUMBER();
 END CATCH;
 EXEC #comparar N'Detalle: sin cuenta da dato faltante', @x, N'', @eV;
+EXEC #igual N'TC-03b: el detalle (con el reloj real, con cita vencida y con sus errores) no cambio una fila de las tablas del pago', 'f3b';
 -- D-67: el tutor ve lo mismo que el paciente aun despues de los 18 anos (la regla de pago de PD-4 no aplica a la lectura) xd
 EXEC #nuevo @run, 27, 1, 'issued', @doc, @e_mge, @room, @rn1, @adulto, 1, @p3 OUTPUT, @a3 OUTPUT, @c3 OUTPUT, @f3 OUTPUT, @cd3 OUTPUT, @m3 OUTPUT;
 INSERT INTO dbo.paciente_tutor (id_paciente, id_tutor, parentesco, id_cuenta_vincula) VALUES (@p3, @tut, N'Madre', @cta_t);
@@ -624,7 +752,11 @@ BEGIN
     SET @cs = CONCAT(N'CA-09: el pago en el estado ', @est);
     IF @est IN (2, 6, 7, 8)
     BEGIN
+        EXEC #foto 'f09';
         EXEC #pagar @cs, @f, @p, @a, @k, 'approved', @L, 0;
+        SET @cs = CONCAT(N'CA-09: el pago en el estado ', @est, N' solo agrego su evento duplicate (el resto de las tablas igual)');
+        EXEC #igual @cs, 'f09', ',evento_proveedor_pago,';
+        SET @cs = CONCAT(N'CA-09: el pago en el estado ', @est);
         SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #pago WHERE outcome = 'duplicate' AND paymentState = 'paid') THEN 1 ELSE 0 END;
         SET @cs = CONCAT(N'CA-09: el pago en el estado ', @est, N' da duplicate');
         EXEC #verificar @cs, @ok, N'no fue duplicate';
@@ -641,7 +773,10 @@ BEGIN
         EXEC #chk @cs, @c, @est, @lin, 1, 1, 1;
         SET @k2 = NEWID();
         SET @cs = CONCAT(N'CA-09: un segundo intento en el estado ', @est);
+        EXEC #foto 'f09b';
         EXEC #pagar @cs, @f, @p, @a, @k2, 'approved', @L, 0;
+        SET @cs = CONCAT(N'CA-09: el segundo intento en el estado ', @est, N' solo agrego su evento duplicate (el resto de las tablas igual)');
+        EXEC #igual @cs, 'f09b', ',evento_proveedor_pago,';
         SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #pago WHERE outcome = 'duplicate' AND refundAmount IS NULL) THEN 1 ELSE 0 END;
         SET @cs = CONCAT(N'CA-09: el segundo intento en el estado ', @est, N' da duplicate');
         EXEC #verificar @cs, @ok, N'no fue duplicate';
@@ -653,7 +788,9 @@ END;
 -- Cita gratuita (seguimiento o reposicion, D-80): no tiene linea xd
 EXEC #nuevo @run, 40, 2, 'none', @doc, @e_mge, @room, @r, @adulto, 1, @p OUTPUT, @a OUTPUT, @c OUTPUT, @f OUTPUT, @cd OUTPUT, @m OUTPUT;
 SET @k = NEWID();
+EXEC #foto 'f09g';
 EXEC #pagar N'CA-09: una cita gratuita no tiene pago pendiente', @f, @p, @a, @k, 'approved', @L, @eNA;
+EXEC #igual N'CA-09: el rechazo de la cita gratuita no cambio una fila de las tablas del pago', 'f09g';
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.evento_proveedor_pago WHERE clave_deduplicacion LIKE '%' + LOWER(CONVERT(char(36), @k))) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-09: la cita gratuita no deja evento', @ok, N'hay un evento';
 DELETE FROM #det;
@@ -690,6 +827,7 @@ BEGIN CATCH
 END CATCH;
 EXEC #comparar N'CA-10 (datos): una cita vencida no tiene comprobante', @x, N'', @eRC;
 EXEC #nuevo @run, 44, 2, 'none', @doc, @e_mge, @room, @r, @adulto, 1, @p2 OUTPUT, @a2 OUTPUT, @c2 OUTPUT, @f2 OUTPUT, @cd2 OUTPUT, @m2 OUTPUT;
+EXEC #foto 'f10';
 SET @x = 0;
 BEGIN TRY
     INSERT INTO #comp EXEC dbo.usp_datos_comprobante_cita @id_cuenta_actor = @a2, @id_paciente = @p2, @folio = @f2;
@@ -738,6 +876,7 @@ BEGIN CATCH
     SET @x = ERROR_NUMBER();
 END CATCH;
 EXEC #comparar N'CA-10 (datos): sin cuenta da dato faltante', @x, N'', @eV;
+EXEC #igual N'CA-10 (datos): los rechazos del comprobante no cambiaron una fila de las tablas del pago', 'f10';
 -- El tutor de un paciente de 18 anos o mas descarga lo mismo que el paciente (D-67, D-52) xd
 EXEC #nuevo @run, 45, 2, 'paid', @doc, @e_mge, @room, @r, @adulto, 1, @p3 OUTPUT, @a3 OUTPUT, @c3 OUTPUT, @f3 OUTPUT, @cd3 OUTPUT, @m3 OUTPUT;
 INSERT INTO dbo.paciente_tutor (id_paciente, id_tutor, parentesco, id_cuenta_vincula) VALUES (@p3, @tut, N'Madre', @cta_t);
@@ -755,9 +894,11 @@ EXEC #verificar N'CA-10 (datos): el comprobante no trae columnas clinicas ni la 
 -- ===== CA-12: atomicidad y retroceso xd
 EXEC #nuevo @run, 46, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p OUTPUT, @a OUTPUT, @c OUTPUT, @f OUTPUT, @cd OUTPUT, @m OUTPUT;
 SET @k = NEWID();
+EXEC #foto 'f12a';
 BEGIN TRANSACTION;
 EXEC dbo.usp_pagar_cita_simulado_con_referencia @folio = @f, @id_paciente = @p, @id_cuenta_actor = @a, @clave_idempotencia = @k, @resultado_simulado = 'approved', @fecha_referencia = @L;
 ROLLBACK TRANSACTION;
+EXEC #igual N'CA-12 (a): el pago deshecho dejo las tablas del pago exactamente como estaban', 'f12a';
 EXEC #chk N'CA-12 (a): un pago deshecho no deja evento, pago ni cambio de estado', @c, 1, 'issued', 0, 0, 0;
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.bitacora_estado_cita WHERE id_cita = @c) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-12 (a): el pago deshecho no deja bitacora', @ok, N'quedo una fila de bitacora';
@@ -777,7 +918,9 @@ INSERT INTO dbo.evento_proveedor_pago (id_linea_captura, clave_deduplicacion, ca
 VALUES ((SELECT id_linea_captura FROM dbo.linea_captura WHERE id_cita = @c2), 'pgt-choque-' + CAST(NEWID() AS varchar(36)), N'{}', 'matched', @r, @r);
 INSERT INTO dbo.pago_en_linea (id_linea_captura, id_evento_proveedor_pago, id_transaccion_proveedor, monto, fecha_pago_proveedor, fecha_verificacion)
 VALUES ((SELECT id_linea_captura FROM dbo.linea_captura WHERE id_cita = @c2), SCOPE_IDENTITY(), @txn, @m2, @r, @r);
+EXEC #foto 'f12b';
 EXEC #pagar N'CA-12 (b): un choque de transaccion sale como error tecnico (2627)', @f, @p, @a, @k, 'approved', @L, 2627;
+EXEC #igual N'CA-12 (b): el choque de transaccion no cambio una fila de las tablas del pago', 'f12b';
 EXEC #chk N'CA-12 (b): el choque no deja evento, pago ni cambio de estado', @c, 1, 'issued', 0, 0, 0;
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.evento_proveedor_pago WHERE clave_deduplicacion = 'SIM-EVT-' + RTRIM(@cd) + '-' + LOWER(CONVERT(char(36), @k))) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-12 (b): no queda un evento con esa llave', @ok, N'quedo un evento';
