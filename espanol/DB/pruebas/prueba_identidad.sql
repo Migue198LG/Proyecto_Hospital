@@ -137,6 +137,70 @@ BEGIN
 END;
 GO
 
+-- Fotografia de las filas protegidas: una fila por cada fila de cada tabla, con el SHA-256 de su texto XML completo (todas las columnas, con las
+-- cadenas, fechas, decimales y binarios exactos; el nulo se nota porque la columna falta). Un hash binario se compara byte a byte, sin
+-- sensibilidad a la intercalacion de la base. Para empleado el contacto va aparte (empleado_contacto), porque algunos casos lo cambian a proposito xd
+CREATE TABLE #snap (nombre varchar(30) NOT NULL, tabla varchar(30) NOT NULL, h binary(32) NOT NULL);
+GO
+
+-- Toma una fotografia con ese nombre xd
+CREATE PROCEDURE #foto @nombre varchar(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DELETE FROM #snap WHERE nombre = @nombre;
+    INSERT INTO #snap (nombre, tabla, h)
+    SELECT @nombre, 'cuenta_usuario', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.cuenta_usuario AS t
+    UNION ALL
+    SELECT @nombre, 'sesion_usuario', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.sesion_usuario AS t
+    UNION ALL
+    SELECT @nombre, 'bitacora_evento_cuenta', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.bitacora_evento_cuenta AS t
+    UNION ALL
+    SELECT @nombre, 'empleado', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.id_empleado, t.id_cuenta_usuario, t.numero_empleado, t.nombre, t.apellido_paterno, t.apellido_materno, t.curp, t.fecha_contratacion, t.id_cuenta_registro, t.activo, t.fecha_creacion FOR XML RAW, BINARY BASE64))) FROM dbo.empleado AS t
+    UNION ALL
+    SELECT @nombre, 'empleado_contacto', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.id_empleado, t.correo_contacto, t.telefono FOR XML RAW, BINARY BASE64))) FROM dbo.empleado AS t
+    UNION ALL
+    SELECT @nombre, 'doctor', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.doctor AS t
+    UNION ALL
+    SELECT @nombre, 'paciente', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.paciente AS t
+    UNION ALL
+    SELECT @nombre, 'tutor', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.tutor AS t
+    UNION ALL
+    SELECT @nombre, 'paciente_tutor', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.paciente_tutor AS t
+    UNION ALL
+    SELECT @nombre, 'cita', HASHBYTES('SHA2_256', CONVERT(nvarchar(max), (SELECT t.* FOR XML RAW, BINARY BASE64))) FROM dbo.cita AS t;
+END;
+GO
+
+-- Cuenta las filas que difieren entre la fotografia guardada y el estado actual, en los dos sentidos (faltan, sobran o cambiaron). @excluir es una
+-- lista de tablas entre comas (',sesion_usuario,') que el caso permite cambiar. Su fotografia '#actual' es temporal, asi que la autoprueba puede
+-- correrla dentro de una transaccion que luego deshace; -1 si no existe la fotografia guardada xd
+CREATE PROCEDURE #comparar @nombre varchar(30), @distintas int OUTPUT, @excluir varchar(200) = ','
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC #foto '#actual';
+    SELECT @distintas = (SELECT COUNT(*) FROM (SELECT tabla, h FROM #snap WHERE nombre = @nombre AND CHARINDEX(',' + tabla + ',', @excluir) = 0
+                                               EXCEPT SELECT tabla, h FROM #snap WHERE nombre = '#actual' AND CHARINDEX(',' + tabla + ',', @excluir) = 0) AS faltan)
+                      + (SELECT COUNT(*) FROM (SELECT tabla, h FROM #snap WHERE nombre = '#actual' AND CHARINDEX(',' + tabla + ',', @excluir) = 0
+                                               EXCEPT SELECT tabla, h FROM #snap WHERE nombre = @nombre AND CHARINDEX(',' + tabla + ',', @excluir) = 0) AS sobran);
+    IF NOT EXISTS (SELECT 1 FROM #snap WHERE nombre = @nombre) SET @distintas = -1;
+END;
+GO
+
+-- Comprueba que el estado actual es igual a la fotografia guardada (salvo las tablas excluidas) xd
+CREATE PROCEDURE #igual @caso nvarchar(200), @nombre varchar(30), @excluir varchar(200) = ','
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @n int;
+    EXEC #comparar @nombre, @n OUTPUT, @excluir;
+    DECLARE @ok bit = CASE WHEN @n = 0 THEN 1 ELSE 0 END;
+    DECLARE @det nvarchar(300) = CONCAT(N'el rechazo escribio algo en las tablas protegidas (filas distintas: ', @n, N')');
+    EXEC #verificar @caso, @ok, @det;
+END;
+GO
+
 -- Usuario de la aplicacion: el miembro de rol_portal_paciente; sin usuario es una falla xd
 UPDATE #cfg SET usuario = (SELECT TOP (1) m.name
                            FROM sys.database_role_members AS rm
@@ -336,6 +400,68 @@ EXEC #q N'CA-03: login_succeeded con IP y el rol como actor', N'EXISTS (SELECT 1
 EXEC #q N'CA-03: ningun resultado de actor trae una columna de hash', N'NOT EXISTS (SELECT 1 FROM sys.dm_exec_describe_first_result_set_for_object(OBJECT_ID(''dbo.usp_leer_actor_sesion''), NULL) WHERE name LIKE ''%hash%'' OR name LIKE ''%password%'')';
 EXEC #c N'Vida maxima: sesion con 10 minutos', 0, N'EXEC dbo.usp_iniciar_sesion_con_referencia @ctaB, @hp, @h, NULL, 10, NULL, @t0;', 'B1';
 EXEC #q N'Vida maxima: la fecha de vencimiento es inicio + 10 minutos', N'(SELECT fecha_vencimiento FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-B1'')) = @tm10';
+-- Autoprueba de la fotografia: sin mutacion la comparacion no encuentra diferencias, y cada mutacion deliberada, dentro de una transaccion que se
+-- deshace, debe hacer que la encuentre (cada tabla fotografiada, el contacto aparte, los dos sentidos y un cambio solo de mayusculas). Asi se
+-- demuestra que #igual puede fallar; una mutacion que no se pueda aplicar es una falla de la autoprueba xd
+EXEC #foto 'auto';
+DECLARE @d int, @mut nvarchar(max), @caso_m nvarchar(200), @c bit, @nom_m nvarchar(200);
+EXEC #comparar 'auto', @d OUTPUT;
+SET @c = CASE WHEN @d = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba: sin mutacion la comparacion no encuentra diferencias', @c, N'la fotografia no es estable';
+DECLARE @muts TABLE (n int IDENTITY(1,1), caso nvarchar(200), sentencia nvarchar(max));
+INSERT INTO @muts (caso, sentencia) VALUES
+    (N'el hash de una cuenta', N'UPDATE TOP (1) dbo.cuenta_usuario SET hash_contrasena = hash_contrasena + ''x'';'),
+    (N'el telefono de un empleado (solo contacto)', N'UPDATE TOP (1) dbo.empleado SET telefono = ISNULL(telefono, '''') + ''1'';'),
+    (N'las mayusculas del nombre de un empleado', N'UPDATE TOP (1) dbo.empleado SET nombre = CASE WHEN nombre COLLATE Latin1_General_BIN2 = UPPER(nombre) THEN LOWER(nombre) ELSE UPPER(nombre) END;'),
+    (N'una sesion (ultima actividad)', N'UPDATE TOP (1) dbo.sesion_usuario SET fecha_ultima_actividad = DATEADD(millisecond, 1, fecha_ultima_actividad);'),
+    (N'un paciente (mayusculas)', N'UPDATE TOP (1) dbo.paciente SET nombre = CASE WHEN nombre COLLATE Latin1_General_BIN2 = UPPER(nombre) THEN LOWER(nombre) ELSE UPPER(nombre) END;'),
+    (N'un tutor (mayusculas)', N'UPDATE TOP (1) dbo.tutor SET nombre = CASE WHEN nombre COLLATE Latin1_General_BIN2 = UPPER(nombre) THEN LOWER(nombre) ELSE UPPER(nombre) END;'),
+    (N'un vinculo paciente_tutor', N'UPDATE TOP (1) dbo.paciente_tutor SET parentesco = parentesco + N''x'';'),
+    (N'un doctor', N'UPDATE TOP (1) dbo.doctor SET activo = 1 - activo;'),
+    (N'un centavo del precio de una cita', N'UPDATE TOP (1) dbo.cita SET precio = precio + 0.01;'),
+    (N'una fila de bitacora nueva (sobra)', N'INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, tipo_evento, acceso_intentado, tipo_actor) VALUES (NULL, ''login_failed'', N''autoprueba@prueba.local'', ''system'');'),
+    (N'una sesion borrada (falta)', N'DELETE TOP (1) FROM dbo.sesion_usuario;'),
+    (N'un paciente nuevo (sobra)', N'INSERT INTO dbo.paciente (nombre, apellido_paterno, fecha_nacimiento) VALUES (N''Auto'', N''Prueba'', ''2000-01-01'');');
+DECLARE @i int = 1, @max int = (SELECT COUNT(*) FROM @muts);
+WHILE @i <= @max
+BEGIN
+    SELECT @caso_m = caso, @mut = sentencia FROM @muts WHERE n = @i;
+    SET @d = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC sys.sp_executesql @mut;
+        EXEC #comparar 'auto', @d OUTPUT;
+        ROLLBACK TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        SET @d = -2;
+    END CATCH;
+    SET @c = CASE WHEN @d > 0 THEN 1 ELSE 0 END;
+    SET @nom_m = CONCAT(N'Autoprueba: la comparacion detecta un cambio en ', @caso_m);
+    EXEC #verificar @nom_m, @c, N'la mutacion no se detecto o no se pudo aplicar';
+    SET @i += 1;
+END;
+-- Con el contacto excluido, un cambio solo de contacto no cuenta xd
+SET @d = NULL;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    UPDATE TOP (1) dbo.empleado SET telefono = ISNULL(telefono, '') + '1';
+    EXEC #comparar 'auto', @d OUTPUT, ',empleado_contacto,';
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    SET @d = -2;
+END CATCH;
+SET @c = CASE WHEN @d = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba: una tabla excluida no cuenta como diferencia', @c, N'la exclusion no funciona';
+EXEC #comparar 'auto', @d OUTPUT;
+SET @c = CASE WHEN @d = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Autoprueba: tras deshacer las mutaciones la fotografia vuelve a ser igual', @c, N'una mutacion no se deshizo';
+GO
+
+EXEC #foto 'f06';
 EXEC #cn N'CA-06: cuenta inactiva no crea sesion', 'ACCOUNT_INACTIVE', N'EXEC dbo.usp_iniciar_sesion_con_referencia @ctaI, @hp, @h, NULL, NULL, NULL, @t0;', 'I1';
 EXEC #q N'CA-06: no hay sesion de la cuenta inactiva', N'NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario WHERE id_cuenta_usuario = @ctaI)';
 EXEC #cn N'Compare-and-set: el hash verificado distinto del guardado da PASSWORD_STALE', 'PASSWORD_STALE', N'EXEC dbo.usp_iniciar_sesion_con_referencia @ctaA, @hn, @h, NULL, NULL, NULL, @t0;', 'A9';
@@ -344,6 +470,7 @@ EXEC #cn N'Inicio: token nulo', 'VALIDATION_ERROR', N'EXEC dbo.usp_iniciar_sesio
 EXEC #cn N'Inicio: rehash que no es Argon2id', 'VALIDATION_ERROR', N'EXEC dbo.usp_iniciar_sesion_con_referencia @ctaA, @hp, @h, NULL, NULL, ''texto-plano'', @t0;', 'A9';
 EXEC #cn N'Inicio: token repetido se traduce a validacion', 'VALIDATION_ERROR', N'EXEC dbo.usp_iniciar_sesion_con_referencia @ctaA, @hp, @h, NULL, NULL, NULL, @t0;', 'A1';
 EXEC #cn N'Inicio: vida maxima menor que 1', 'VALIDATION_ERROR', N'EXEC dbo.usp_iniciar_sesion_con_referencia @ctaA, @hp, @h, NULL, 0, NULL, @t0;', 'A9';
+EXEC #igual N'Inicio: ninguno de esos rechazos escribio en cuentas, sesiones, bitacora, personal, pacientes ni citas', 'f06';
 EXEC #c N'Rehash: el inicio actualiza el hash guardado', 0, N'EXEC dbo.usp_iniciar_sesion_con_referencia @ctaR2, @hp, @h, NULL, NULL, @hn, @t0;', 'R2x';
 EXEC #q N'Rehash: la cuenta guarda el hash nuevo', N'(SELECT hash_contrasena FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaR2) = @hn';
 EXEC #c N'Rehash: se devuelve al hash de prueba', 0, N'UPDATE dbo.cuenta_usuario SET hash_contrasena = @hp WHERE id_cuenta_usuario = @ctaR2;';
@@ -374,9 +501,7 @@ GO
 -- ============================================================ xd
 EXEC #c N'Siembra de sesiones de cierre', 0, N'EXEC #sembrar @ctaB, ''L1'', @t0, NULL; EXEC #sembrar @ctaB, ''L2'', @t0, NULL; EXEC #sembrar @ctaR1, ''L3'', @t0, NULL;';
 GO
-DECLARE @cuentas int = (SELECT COUNT(*) FROM dbo.cuenta_usuario), @eventos int = (SELECT COUNT(*) FROM dbo.bitacora_evento_cuenta), @citas int = (SELECT COUNT(*) FROM dbo.cita), @pac int = (SELECT COUNT(*) FROM dbo.paciente);
-CREATE TABLE #antes (cuentas int, eventos int, citas int, pac int);
-INSERT INTO #antes VALUES (@cuentas, @eventos, @citas, @pac);
+EXEC #foto 'f12';
 GO
 EXEC #c N'CA-12: usp_cerrar_sesion revoca solo esa sesion', 0, N'EXEC dbo.usp_cerrar_sesion_con_referencia @h, @tm1;', 'L1';
 EXEC #q N'CA-12: motivo logout', N'(SELECT motivo_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-L1'')) = ''logout''';
@@ -384,7 +509,7 @@ EXEC #cn N'CA-12: validar despues del cierre da SESSION_INVALID', 'SESSION_INVAL
 EXEC #c N'CA-12: la otra sesion de la misma cuenta sigue valida', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, @tm2;', 'L2';
 EXEC #c N'CA-12: cerrar dos veces es idempotente', 0, N'EXEC dbo.usp_cerrar_sesion_con_referencia @h, @tm3;', 'L1';
 EXEC #c N'CA-12: cerrar un token desconocido no falla', 0, N'EXEC dbo.usp_cerrar_sesion_con_referencia @h, @tm3;', 'nadie';
-EXEC #q N'CA-12: cerrar no toco cuentas, eventos, citas ni pacientes', N'(SELECT COUNT(*) FROM dbo.cuenta_usuario) = (SELECT cuentas FROM #antes) AND (SELECT COUNT(*) FROM dbo.bitacora_evento_cuenta) = (SELECT eventos FROM #antes) AND (SELECT COUNT(*) FROM dbo.cita) = (SELECT citas FROM #antes) AND (SELECT COUNT(*) FROM dbo.paciente) = (SELECT pac FROM #antes)';
+EXEC #igual N'CA-12: cerrar no toco cuentas, bitacora, personal, pacientes ni citas (solo cambian las sesiones)', 'f12', ',sesion_usuario,';
 EXEC #q N'CA-12: la sesion de otra cuenta sigue sin revocar', N'(SELECT fecha_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-L3'')) IS NULL';
 
 -- ============================================================ xd
@@ -393,8 +518,10 @@ EXEC #q N'CA-12: la sesion de otra cuenta sigue sin revocar', N'(SELECT fecha_re
 EXEC #c N'Siembra para el cambio de contrasena', 0, N'EXEC #sembrar @ctaA, ''P1'', @t0, NULL; EXEC #sembrar @ctaA, ''P2'', @t0, NULL; EXEC #sembrar @ctaA, ''P3'', @t0, NULL;';
 EXEC #c N'usp_obtener_credencial_sesion devuelve el hash de la cuenta', 0, N'EXEC dbo.usp_obtener_credencial_sesion @h;', 'P1';
 EXEC #cn N'usp_obtener_credencial_sesion: sesion revocada', 'SESSION_INVALID', N'EXEC dbo.usp_obtener_credencial_sesion @h;', 'L1';
+EXEC #foto 'f14';
 EXEC #cn N'CA-14: hash actual distinto del guardado da PASSWORD_STALE', 'PASSWORD_STALE', N'EXEC dbo.usp_cambiar_contrasena_propia_con_referencia @h, @hn, @hn, 1, @t0;', 'P1';
 EXEC #cn N'CA-14: el hash nuevo debe ser Argon2id', 'VALIDATION_ERROR', N'EXEC dbo.usp_cambiar_contrasena_propia_con_referencia @h, @hp, ''claro'', 1, @t0;', 'P1';
+EXEC #igual N'CA-14: esos rechazos no cambiaron ninguna fila protegida', 'f14';
 EXEC #q N'CA-14: sin evento ni cambio tras los rechazos', N'(SELECT hash_contrasena FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaA) = @hp AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''password_changed'' AND id_bitacora_evento_cuenta > @ev0)';
 EXEC #c N'CA-14: cambio correcto (por omision revoca las otras sesiones)', 0, N'EXEC dbo.usp_cambiar_contrasena_propia_con_referencia @h, @hp, @hn, 1, @tm10;', 'P1';
 EXEC #q N'CA-14: la credencial devuelve el hash nuevo', N'(SELECT hash_contrasena FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaA) = @hn';
@@ -409,20 +536,24 @@ EXEC #c N'Cambio de contrasena del doctor y del paciente por el mismo procedimie
 -- Cambio de correo de acceso (CA-15) xd
 -- ============================================================ xd
 EXEC #c N'Siembra para el correo', 0, N'EXEC #sembrar @ctaA, ''E1'', @t0, NULL; EXEC #sembrar @ctaR1, ''E2'', @t0, NULL;';
+EXEC #foto 'f15';
 EXEC #cn N'CA-15: correo ocupado escrito con otras mayusculas', 'EMAIL_TAKEN', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @emBU, @tm20;', 'E1';
 EXEC #q N'CA-15: el correo de A no cambio y no hay evento', N'(SELECT correo_acceso FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaA) = ''pa'' + CAST(@run AS nvarchar(12)) + ''@prueba.local'' AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''login_email_changed'' AND id_bitacora_evento_cuenta > @ev0)';
 EXEC #cn N'CA-15: contrasena actual vieja', 'PASSWORD_STALE', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hn, @emN, @tm20;', 'E1';
 EXEC #cn N'CA-15: correo invalido', 'VALIDATION_ERROR', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, N''sin-arroba'', @tm20;', 'E1';
 EXEC #cn N'CA-15: dos arrobas', 'VALIDATION_ERROR', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, N''a@b@c.mx'', @tm20;', 'E1';
 EXEC #cn N'CA-15: el personal no cambia correo de acceso (solo rol patient)', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, N''x@y.mx'', @tm20;', 'E2';
+EXEC #igual N'CA-15: los rechazos (correo ocupado, contrasena vieja, formas invalidas, personal) no cambiaron ninguna fila protegida', 'f15';
 EXEC #c N'CA-15: correo libre', 0, N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @emNU, @tm21;', 'E1';
 EXEC #q N'CA-15: guardado en minusculas con login_email_changed sin valores', N'(SELECT correo_acceso FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaA) = ''nuevo'' + CAST(@run AS nvarchar(12)) + ''@prueba.local'' AND EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''login_email_changed'' AND valor_anterior IS NULL AND valor_nuevo IS NULL AND id_bitacora_evento_cuenta > @ev0)';
 EXEC #c N'CA-15: el mismo correo es exito sin cambio ni evento nuevo', 0, N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @emN, @tm22;', 'E1';
 EXEC #q N'CA-15: un solo evento login_email_changed', N'(SELECT COUNT(*) FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''login_email_changed'' AND id_bitacora_evento_cuenta > @ev0) = 1';
 -- Revision de la PR 9: parametro ancho, sin truncar; blancos y caracteres de control se rechazan xd
+EXEC #foto 'f15b';
 EXEC #cn N'PR 9: correo de acceso de 270 caracteres (su recorte a 254 seria valido) se rechaza sin truncarse', 'VALIDATION_ERROR', N'DECLARE @largo nvarchar(4000) = REPLICATE(N''a'', 240) + N''@prueba.mx'' + REPLICATE(N''x'', 20); EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @largo, @tm23;', 'E1';
 EXEC #cn N'PR 9: correo de acceso con tabulador se rechaza', 'VALIDATION_ERROR', N'DECLARE @x nvarchar(100) = N''ta'' + NCHAR(9) + N''b@prueba.mx''; EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @x, @tm23;', 'E1';
 EXEC #cn N'PR 9: correo de acceso con espacio no separable se rechaza', 'VALIDATION_ERROR', N'DECLARE @x nvarchar(100) = N''ta'' + NCHAR(160) + N''b@prueba.mx''; EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @x, @tm23;', 'E1';
+EXEC #igual N'PR 9: esos rechazos no cambiaron ninguna fila protegida', 'f15b';
 EXEC #q N'PR 9: esos rechazos no cambiaron el correo ni agregaron eventos', N'(SELECT correo_acceso FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaA) = ''nuevo'' + CAST(@run AS nvarchar(12)) + ''@prueba.local'' AND (SELECT COUNT(*) FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''login_email_changed'' AND id_bitacora_evento_cuenta > @ev0) = 1';
 -- El correo nuevo se encuentra como credencial xd
 DECLARE @nuevo nvarchar(254) = (SELECT N'NUEVO' + CAST(run AS nvarchar(12)) + N'@prueba.local' FROM #cfg);
@@ -435,27 +566,25 @@ GO
 -- ============================================================ xd
 -- Contacto del personal (CA-16) xd
 -- ============================================================ xd
-CREATE TABLE #foto (k varchar(10) PRIMARY KEY, v int);
-GO
-INSERT INTO #foto
-SELECT 'antes', CHECKSUM(e.numero_empleado, e.nombre, e.apellido_paterno, e.curp, e.fecha_contratacion, e.id_cuenta_usuario, e.activo, cu.identificador_institucional, cu.id_rol, cu.hash_contrasena, cu.activo)
-FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario
-WHERE e.id_empleado = (SELECT id FROM #fx WHERE nombre = 'empR1');
-GO
 EXEC #c N'Siembra para el contacto', 0, N'EXEC #sembrar @ctaR1, ''K1'', @t0, NULL; EXEC #sembrar @ctaA, ''K2'', @t0, NULL;';
+EXEC #foto 'f16';
 EXEC #c N'CA-16: el personal cambia su correo de contacto y telefono', 0, N'EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, N''  Nuevo.Contacto@Prueba.Local '', ''55 1234-5678'', @tm30;', 'K1';
 EXEC #q N'CA-16: cambiaron solo correo_contacto y telefono', N'(SELECT correo_contacto FROM dbo.empleado WHERE id_empleado = @empR1) = ''Nuevo.Contacto@Prueba.Local'' AND (SELECT telefono FROM dbo.empleado WHERE id_empleado = @empR1) = ''55 1234-5678''';
-EXEC #q N'CA-16: ninguna otra columna de empleado, cuenta o doctor cambio', N'(SELECT CHECKSUM(e.numero_empleado, e.nombre, e.apellido_paterno, e.curp, e.fecha_contratacion, e.id_cuenta_usuario, e.activo, cu.identificador_institucional, cu.id_rol, cu.hash_contrasena, cu.activo) FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.id_empleado = @empR1) = (SELECT v FROM #foto WHERE k = ''antes'')';
+EXEC #igual N'CA-16: ninguna otra columna de empleado, cuenta, doctor, paciente ni cita cambio (cambian solo el contacto, la sesion y la bitacora)', 'f16', ',empleado_contacto,sesion_usuario,bitacora_evento_cuenta,';
 EXEC #q N'CA-16: evento contact_changed con la cuenta y el empleado', N'EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaR1 AND id_empleado = @empR1 AND tipo_evento = ''contact_changed'' AND tipo_actor = ''receptionist'' AND id_cuenta_actor = @ctaR1 AND id_bitacora_evento_cuenta > @ev0)';
+EXEC #foto 'f16r';
 EXEC #cn N'CA-16: una cuenta sin registro de empleado (paciente) no puede', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, N''a@b.mx'', ''5555555555'', @tm31;', 'K2';
 EXEC #cn N'CA-16: telefono con letras', 'VALIDATION_ERROR', N'EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, NULL, ''55abc'', @tm31;', 'K1';
 EXEC #cn N'CA-16: correo de contacto invalido', 'VALIDATION_ERROR', N'EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, N''sin arroba'', NULL, @tm31;', 'K1';
+EXEC #igual N'CA-16: los rechazos de contacto no cambiaron ninguna fila protegida', 'f16r', ',sesion_usuario,';
 EXEC #c N'CA-16: NULL borra los datos de contacto', 0, N'EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, NULL, NULL, @tm32;', 'K1';
 EXEC #q N'CA-16: contacto borrado', N'(SELECT correo_contacto FROM dbo.empleado WHERE id_empleado = @empR1) IS NULL AND (SELECT telefono FROM dbo.empleado WHERE id_empleado = @empR1) IS NULL';
 -- Revision de la PR 9: nada se trunca antes de validarse xd
+EXEC #foto 'f16b';
 EXEC #cn N'PR 9: telefono de 21 caracteres se rechaza sin truncarse', 'VALIDATION_ERROR', N'EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, NULL, ''123456789012345678901'', @tm33;', 'K1';
 EXEC #cn N'PR 9: correo de contacto de 270 caracteres (su recorte a 254 seria valido) se rechaza', 'VALIDATION_ERROR', N'DECLARE @largo nvarchar(4000) = REPLICATE(N''c'', 240) + N''@prueba.mx'' + REPLICATE(N''x'', 20); EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, @largo, NULL, @tm33;', 'K1';
 EXEC #cn N'PR 9: correo de contacto con tabulador se rechaza', 'VALIDATION_ERROR', N'DECLARE @x nvarchar(100) = N''co'' + NCHAR(9) + N''n@prueba.mx''; EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @h, @x, NULL, @tm33;', 'K1';
+EXEC #igual N'PR 9: esos rechazos de contacto no cambiaron ninguna fila protegida', 'f16b', ',sesion_usuario,';
 EXEC #q N'PR 9: el contacto sigue borrado tras esos rechazos', N'(SELECT correo_contacto FROM dbo.empleado WHERE id_empleado = @empR1) IS NULL AND (SELECT telefono FROM dbo.empleado WHERE id_empleado = @empR1) IS NULL';
 GO
 
@@ -472,6 +601,7 @@ EXEC #q N'CA-13/CA-31: evento deactivated con motivo, IP, actor administrador y 
 EXEC #cn N'CA-13: desactivar dos veces', 'ACCOUNT_STATE_UNCHANGED', N'EXEC dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia @h, @ctaR2, 0, N''otra vez'', NULL, @tm41;', 'S1';
 EXEC #c N'CA-29: el administrador reactiva a R2 (mismo identificador)', 0, N'EXEC dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia @h, @ctaR2, 1, N''Prueba de alta'', NULL, @tm42;', 'S1';
 EXEC #q N'CA-29: activa de nuevo, con reactivated, la llave del administrador y el motivo', N'(SELECT activo FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaR2) = 1 AND EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaR2 AND tipo_evento = ''reactivated'' AND motivo = N''Prueba de alta'' AND id_cuenta_actor = @ctaAd AND id_bitacora_evento_cuenta > @ev0)';
+EXEC #foto 'f30';
 EXEC #cn N'CA-30: el administrador sobre un cajero', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia @h, @ctaC1, 0, N''no'', NULL, @tm43;', 'S1';
 EXEC #cn N'CA-30/P-02: el administrador sobre un administrador', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia @h, @ctaAd, 0, N''no'', NULL, @tm43;', 'S1';
 EXEC #cn N'CA-30: una recepcionista no usa el camino del administrador', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia @h, @ctaR2, 0, N''no'', NULL, @tm43;', 'S2';
@@ -479,7 +609,9 @@ EXEC #cn N'CA-30: un paciente no usa el camino del administrador', 'ACCOUNT_ACTI
 EXEC #cn N'CA-30: cuenta inexistente', 'ACCOUNT_NOT_FOUND', N'EXEC dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia @h, 2147483000, 0, N''no'', NULL, @tm43;', 'S1';
 EXEC #cn N'Estado: motivo vacio', 'VALIDATION_ERROR', N'EXEC dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia @h, @ctaR2, 0, N''   '', NULL, @tm43;', 'S1';
 EXEC #cn N'Estado: sesion revocada no puede actuar', 'SESSION_INVALID', N'EXEC dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia @h, @ctaR2, 0, N''x'', NULL, @tm43;', 'S3';
+EXEC #igual N'CA-30: los rechazos del camino del administrador no cambiaron ninguna fila protegida (solo se refresca la actividad de sesiones)', 'f30', ',sesion_usuario,';
 -- Interno: ningun actor puede cambiar la cuenta de una recepcionista salvo el administrador; un paciente sobre si mismo xd
+EXEC #foto 'f33';
 EXEC #cn N'CA-30: el interno rechaza a una recepcionista sobre otra recepcionista', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @a bit, @b datetime2(3), @c int, @d int; EXEC dbo.usp_cambiar_estado_cuenta_interno @ctaR2, 0, N''no'', @ctaR1, NULL, 0, @t0, @a OUTPUT, @b OUTPUT, @c OUTPUT, @d OUTPUT;';
 EXEC #cn N'CA-30: el interno rechaza a un cajero como actor', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @a bit, @b datetime2(3), @c int, @d int; EXEC dbo.usp_cambiar_estado_cuenta_interno @ctaR2, 0, N''no'', @ctaC1, NULL, 0, @t0, @a OUTPUT, @b OUTPUT, @c OUTPUT, @d OUTPUT;';
 EXEC #cn N'CA-30: el interno rechaza a un doctor como actor', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @a bit, @b datetime2(3), @c int, @d int; EXEC dbo.usp_cambiar_estado_cuenta_interno @ctaR2, 0, N''no'', @ctaDoc, NULL, 0, @t0, @a OUTPUT, @b OUTPUT, @c OUTPUT, @d OUTPUT;';
@@ -489,6 +621,7 @@ EXEC #cn N'D-71: el interno no admite un actor administrador sobre un doctor', '
 EXEC #q N'D-71: ninguna cuenta cambio de rol por estos procedimientos', N'(SELECT COUNT(*) FROM dbo.cuenta_usuario cu JOIN dbo.rol r ON r.id_rol = cu.id_rol WHERE cu.id_cuenta_usuario IN (@ctaR1, @ctaR2, @ctaAd, @ctaC1, @ctaC2, @ctaA) AND r.codigo IN (''receptionist'', ''administrator'', ''cashier'', ''patient'')) = 6';
 -- Rollback: una fecha anterior a la creacion de la cuenta viola un CHECK despues del UPDATE; no queda ni el cambio ni el evento (CA-31) xd
 EXEC #c N'CA-31: una falla despues del UPDATE deja todo como estaba (CHECK de fechas, 547)', 547, N'DECLARE @a bit, @b datetime2(3), @c int, @d int; EXEC dbo.usp_cambiar_estado_cuenta_interno @ctaC2, 0, N''falla'', @ctaR1, NULL, 1, @ty5, @a OUTPUT, @b OUTPUT, @c OUTPUT, @d OUTPUT;';
+EXEC #igual N'CA-33/D-71/CA-31: los rechazos del interno y la falla despues del UPDATE no dejaron ninguna fila protegida cambiada', 'f33';
 EXEC #q N'CA-31: la cuenta C2 sigue activa y sin evento de baja', N'(SELECT activo FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaC2) = 1 AND (SELECT activo FROM dbo.empleado WHERE id_empleado = @empC2) = 1 AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaC2 AND tipo_evento = ''deactivated'' AND id_bitacora_evento_cuenta > @ev0)';
 -- Recepcion sobre personal xd
 EXEC #c N'CA-20: recepcion desactiva a un cajero con dos sesiones', 0, N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empC1, 0, N''Baja del cajero'', ''10.4.4.4'', @tm50;', 'S2';
@@ -499,13 +632,17 @@ EXEC #c N'CA-22/CA-24: recepcion reactiva al cajero (mismo identificador)', 0, N
 EXEC #q N'CA-24: activo de nuevo, con reactivated', N'(SELECT activo FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaC1) = 1 AND EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaC1 AND tipo_evento = ''reactivated'' AND id_cuenta_actor = @ctaR1 AND id_bitacora_evento_cuenta > @ev0)';
 EXEC #c N'CA-12: recepcion reactiva a un doctor desactivado', 0, N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empDI, 1, N''Alta del doctor'', NULL, @tm53;', 'S2';
 EXEC #q N'CA-12: cuenta, empleado y doctor activos', N'(SELECT activo FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaDI) = 1 AND (SELECT activo FROM dbo.empleado WHERE id_empleado = @empDI) = 1 AND (SELECT activo FROM dbo.doctor WHERE id_doctor = @empDI) = 1';
+EXEC #foto 'f22';
 EXEC #cn N'CA-22 (M2 pendiente): la baja de un doctor se rechaza hasta que exista fn_bloqueos_baja_doctor', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empDI, 0, N''Baja del doctor'', NULL, @tm54;', 'S2';
+EXEC #igual N'CA-22: la baja rechazada del doctor no cambio ninguna fila protegida', 'f22', ',sesion_usuario,';
 EXEC #q N'CA-22: el doctor sigue activo y sin evento de baja', N'(SELECT activo FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaDI) = 1 AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaDI AND tipo_evento = ''deactivated'' AND id_bitacora_evento_cuenta > @ev0)';
+EXEC #foto 'f22b';
 EXEC #cn N'CA-22: recepcion sobre una recepcionista', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empR2, 0, N''no'', NULL, @tm55;', 'S2';
 EXEC #cn N'CA-22: recepcion sobre un administrador', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empAd, 0, N''no'', NULL, @tm55;', 'S2';
 EXEC #cn N'Un tecnico (sin cuenta) da ACCOUNT_NOT_FOUND', 'ACCOUNT_NOT_FOUND', N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empTec, 0, N''no'', NULL, @tm55;', 'S2';
 EXEC #cn N'Un empleado inexistente da ACCOUNT_NOT_FOUND', 'ACCOUNT_NOT_FOUND', N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, 2147483000, 0, N''no'', NULL, @tm55;', 'S2';
 EXEC #cn N'Solo recepcion usa el camino del personal (el administrador no)', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empC1, 0, N''no'', NULL, @tm55;', 'S1';
+EXEC #igual N'CA-22: los rechazos del camino del personal no cambiaron ninguna fila protegida', 'f22b', ',sesion_usuario,';
 GO
 
 -- ============================================================ xd
