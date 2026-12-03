@@ -16,7 +16,7 @@ process.env.SESSION_IDLE_MINUTES = '';
 process.env.SESSION_MAX_MINUTES = '';
 
 const { createApp } = await import('../app.js');
-const { resetMockIdentity, setMockHash, MOCK_PASSWORD } = await import('../identityMock.js');
+const { resetMockIdentity, setMockHash, MOCK_PASSWORD, getCredential, startSession, validateSession } = await import('../identityMock.js');
 const { hashPassword, needsRehash, verifyPassword, verifyStats, DUMMY_HASH } = await import('../password.js');
 const { clientAddress } = await import('../network.js');
 const { parseAccess } = await import('../routes/auth.js');
@@ -283,8 +283,85 @@ describe('request pipeline: network, then session, then role (CA-07, CA-08, CA-1
     assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=2&date=2030-01-07', { cookie: rec })).status, 200);
   });
 
+  it('the reception follow-up lists every doctor\'s patients, so a doctor gets 403 and reception 200 (Codex review of PR 9)', async () => {
+    const doc = await login('DOC-MGE-00001');
+    const r = await call('GET', '/api/staff/reception-follow-up', { cookie: doc });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'FORBIDDEN_ROLE');
+    const rec = await login('REC-00001');
+    assert.equal((await call('GET', '/api/staff/reception-follow-up', { cookie: rec })).status, 200);
+  });
+
   it('the demo patient list exists only in mock mode', async () => {
     assert.equal((await call('GET', '/api/demo/patients')).status, 200); // USE_MOCKS=true in this suite xd
+  });
+});
+
+describe('the doctor off site (D-99): non-clinical functions with a session, everything else on site', () => {
+  it('a doctor signs in from outside and uses the own agenda, cancellation requests and profile', async () => {
+    const c = await login('DOC-MGE-00001', OUTSIDE);
+    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: c, from: OUTSIDE })).status, 200);
+    assert.equal((await call('GET', '/api/staff/doctor/cancellation-requests', { cookie: c, from: OUTSIDE })).status, 200);
+    assert.equal((await call('PATCH', '/api/staff/me/contact', { cookie: c, from: OUTSIDE, body: { contactEmail: 'a@b.mx', phone: null } })).status, 204);
+  });
+
+  it('outside the network the doctor still cannot reach another doctor\'s agenda, nor any reception or clinical route', async () => {
+    const c = await login('DOC-MGE-00001', OUTSIDE);
+    const other = await call('GET', '/api/staff/doctor-agenda?doctorId=2&date=2030-01-07', { cookie: c, from: OUTSIDE });
+    assert.equal(other.status, 403);
+    assert.equal(other.body.code, 'FORBIDDEN_ROLE');
+    for (const path of ['/api/staff/arrivals', '/api/staff/reception-follow-up', '/api/staff/admin-review']) {
+      const r = await call('GET', path, { cookie: c, from: OUTSIDE });
+      assert.equal(r.status, 403, path);
+      assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK', path);
+    }
+  });
+
+  it('a receptionist session used from outside cannot read a doctor\'s agenda (the off-site exception is the doctor\'s only)', async () => {
+    const rec = await login('REC-00001');
+    const r = await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: rec, from: OUTSIDE });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  });
+
+  it('without a session the off-site routes answer 401, and another spelling of the path still needs the network', async () => {
+    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { from: OUTSIDE })).status, 401);
+    const c = await login('DOC-MGE-00001', OUTSIDE);
+    const r = await call('GET', '/api/staff/Doctor-Agenda?doctorId=1&date=2030-01-07', { cookie: c, from: OUTSIDE });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  });
+});
+
+describe('mock identity service (Codex review of PR 9)', () => {
+  it('an oversized contact e-mail or phone is a 400 and nothing is stored', async () => {
+    const c = await login('DOC-MGE-00001'); // the own-contact route is the doctor's (MED-10) xd
+    const longMail = 'a'.repeat(240) + '@prueba.mx' + 'x'.repeat(20);
+    for (const body of [{ contactEmail: longMail, phone: null }, { contactEmail: null, phone: '123456789012345678901' }]) {
+      const r = await call('PATCH', '/api/staff/me/contact', { cookie: c, body });
+      assert.equal(r.status, 400, JSON.stringify(r.body));
+      assert.equal(r.body.code, 'VALIDATION_ERROR');
+    }
+  });
+
+  it('concurrent first sign-ins share one initialization: all five succeed', async () => {
+    const replies = await Promise.all(Array.from({ length: 5 }, () => call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD } })));
+    assert.deepEqual(replies.map((r) => r.status), [200, 200, 200, 200, 200], JSON.stringify(replies.map((r) => r.body)));
+  });
+
+  it('a session with an absolute lifetime stops validating after it, independently of the idle timeout', async () => {
+    const cred = await getCredential('REC-00001');
+    assert.ok(cred);
+    const token = Buffer.alloc(32, 7);
+    await startSession(cred.accountId, cred.passwordHash, token, null, 1, null);
+    await validateSession(token, null);
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + 2 * 60000;
+      await assert.rejects(validateSession(token, null), (e: unknown) => e instanceof AppError && e.code === 'SESSION_INVALID');
+    } finally {
+      Date.now = realNow;
+    }
   });
 });
 

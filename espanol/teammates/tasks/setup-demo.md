@@ -62,7 +62,7 @@ En la forma de desarrollo, Vite envía las peticiones al servidor desde la misma
 
 ## 7. Demostrar el acceso solo desde la red del hospital
 
-Las pantallas Médico, Recepción y Administración usan rutas del personal (`/api/staff/...`). El servidor compara la dirección de quien pide con la lista `HOSPITAL_NETWORK_CIDRS` de `app/.env`. Si la dirección no está en la lista, responde 403 "Disponible solo desde la red del hospital" y no lee ningún dato. Las pantallas del paciente no tienen esta restricción.
+Las pantallas Recepción y Administración, y las funciones de consulta del médico, usan rutas del personal (`/api/staff/...`) que responden solo desde la red del hospital; la agenda, el perfil y las solicitudes de cancelación del médico funcionan desde fuera con sesión (D-99), así que esta demostración usa la pantalla de Recepción. El servidor compara la dirección de quien pide con la lista `HOSPITAL_NETWORK_CIDRS` de `app/.env`. Si la dirección no está en la lista, responde 403 "Disponible solo desde la red del hospital" y no lee ningún dato. Las pantallas del paciente no tienen esta restricción.
 
 **Forma A: con dos laptops (recomendada).**
 
@@ -70,15 +70,15 @@ Las pantallas Médico, Recepción y Administración usan rutas del personal (`/a
 2. Arranca en la forma de demo: `npm run build` y después `npm start`.
 3. Si Windows pregunta por el firewall para Node.js, permite el acceso en redes privadas.
 4. Busca la IP de esta laptop: escribe `ipconfig` y copia "Dirección IPv4" (por ejemplo `192.168.1.20`).
-5. En esta laptop, abre http://localhost:3000/medico.html. La agenda funciona.
-6. En OTRA laptop conectada a la misma Wi-Fi, abre `http://<IP del paso 4>:3000/medico.html`. Debe decir "Disponible solo desde la red del hospital".
+5. En esta laptop, abre http://localhost:3000/recepcion.html. La pantalla de recepción funciona.
+6. En OTRA laptop conectada a la misma Wi-Fi, abre `http://<IP del paso 4>:3000/recepcion.html`. Debe decir "Disponible solo desde la red del hospital".
 7. En esa otra laptop, abre `http://<IP del paso 4>:3000/`. Las pantallas del paciente sí funcionan.
 
 **Forma B: con una sola laptop.**
 
 1. Detén el servidor (Ctrl+C).
 2. En `app/.env`, cambia la línea a `HOSPITAL_NETWORK_CIDRS=10.99.99.0/24` (una red que no es la tuya).
-3. Escribe `npm start` otra vez y abre http://localhost:3000/medico.html. Debe decir "Disponible solo desde la red del hospital".
+3. Escribe `npm start` otra vez y abre http://localhost:3000/recepcion.html. Debe decir "Disponible solo desde la red del hospital".
 4. Regresa la línea a `HOSPITAL_NETWORK_CIDRS=127.0.0.1/32,::1/128` y vuelve a arrancar.
 
 Qué decir: "Las funciones del personal solo responden desde la red del hospital. El servidor revisa la dirección de quien pide, antes de leer cualquier dato. Una VPN no cuenta como estar en el hospital (decisión D-41)."

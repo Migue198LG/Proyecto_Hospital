@@ -32,6 +32,7 @@ interface MockSession {
   accountId: number;
   last: number;
   revoked: boolean;
+  expiresAt: number | null;
 }
 
 const minor: SessionPatient = { patientId: 2, name: 'Paciente Demo Menor', birthDate: '2018-03-10', isOwn: false, isMinor: true };
@@ -49,17 +50,18 @@ const seeds: Array<Omit<MockAccount, 'hash' | 'contactEmail' | 'phone' | 'create
   { id: 9, role: 'cashier', access: 'CAJ-00002', identifier: 'CAJ-00002', displayName: 'Caja Demo Dos', active: true, patientId: null, employeeId: 7, doctorId: null, patients: [] },
 ];
 
-let accounts: MockAccount[] | undefined;
+let accounts: Promise<MockAccount[]> | undefined;
 const sessions = new Map<string, MockSession>();
 
 // Hashes are calculated once, at first use, with the same Argon2id parameters as the real ones xd
-async function load(): Promise<MockAccount[]> {
-  if (accounts) return accounts;
-  const hash = await hashPassword(MOCK_PASSWORD);
-  accounts = seeds.map((s) => ({
-    ...s, hash, contactEmail: null, phone: null, createdAt: '2026-01-01T00:00:00.000-06:00',
-    deactivatedAt: s.active ? null : '2026-06-01T00:00:00.000-06:00', reactivatedAt: null,
-  }));
+// The promise is memoized, so concurrent first requests share one initialization and one hash (Codex review of PR 9) xd
+function load(): Promise<MockAccount[]> {
+  accounts ??= hashPassword(MOCK_PASSWORD).then((hash) =>
+    seeds.map((s) => ({
+      ...s, hash, contactEmail: null, phone: null, createdAt: '2026-01-01T00:00:00.000-06:00',
+      deactivatedAt: s.active ? null : '2026-06-01T00:00:00.000-06:00', reactivatedAt: null,
+    })),
+  );
   return accounts;
 }
 
@@ -77,7 +79,8 @@ async function resolve(tokenHash: Buffer, idleMinutes: number | null, touch: boo
   const account = s ? all.find((a) => a.id === s.accountId) : undefined;
   if (!s || !account || s.revoked) throw new AppError('SESSION_INVALID');
   const now = Date.now();
-  if (!account.active || (idleMinutes !== null && s.last < now - idleMinutes * 60000)) {
+  // Absolute lifetime (SESSION_MAX_MINUTES) as in usp_validar_sesion: the cookie's Max-Age alone does not stop a replayed token xd
+  if (!account.active || (s.expiresAt !== null && s.expiresAt <= now) || (idleMinutes !== null && s.last < now - idleMinutes * 60000)) {
     s.revoked = true;
     throw new AppError('SESSION_INVALID');
   }
@@ -125,13 +128,14 @@ export async function countFailures(access: string, ip: string | null, windowMin
   return failures.filter((f) => f.access === normalize(access) && f.ip === ip && f.at >= since).length;
 }
 
-export async function startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, _ip: string | null, _maxMinutes: number | null, newHash: string | null): Promise<Actor> {
+export async function startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, _ip: string | null, maxMinutes: number | null, newHash: string | null): Promise<Actor> {
   const a = (await load()).find((x) => x.id === accountId);
   if (!a) throw new AppError('VALIDATION_ERROR');
   if (!a.active) throw new AppError('ACCOUNT_INACTIVE');
   if (a.hash !== verifiedHash) throw new AppError('PASSWORD_STALE');
   if (newHash) a.hash = newHash;
-  sessions.set(keyOf(tokenHash), { accountId, last: Date.now(), revoked: false });
+  const now = Date.now();
+  sessions.set(keyOf(tokenHash), { accountId, last: now, revoked: false, expiresAt: maxMinutes === null ? null : now + maxMinutes * 60000 });
   return toActor(a);
 }
 

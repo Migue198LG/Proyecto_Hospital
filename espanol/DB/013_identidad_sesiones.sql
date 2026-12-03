@@ -32,10 +32,11 @@ GO
 
 -- Lote previo (como 012): si hay correos de acceso sin normalizar, la migracion se detiene antes de cualquier cambio de esquema; sin -b los lotes
 -- siguientes llegarian igual, por eso SET NOEXEC ON (revision de la PR 9) xd
-IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_cuenta_usuario_correo_normalizado' AND parent_object_id = OBJECT_ID(N'dbo.cuenta_usuario'))
-   AND EXISTS (SELECT 1 FROM dbo.cuenta_usuario
-               WHERE correo_acceso IS NOT NULL
-                 AND correo_acceso COLLATE Latin1_General_BIN2 <> LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2)
+-- La igualdad rellena con espacios aun en binario: DATALENGTH atrapa los espacios al final (revision de Codex de la PR 9) xd
+IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario
+           WHERE correo_acceso IS NOT NULL
+                 AND (correo_acceso COLLATE Latin1_General_BIN2 <> LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2
+                      OR DATALENGTH(correo_acceso) <> DATALENGTH(LTRIM(RTRIM(correo_acceso)))))
 BEGIN
     RAISERROR(N'Hay correos de acceso con mayusculas o espacios en los extremos; normalicelos antes de aplicar 013_identidad_sesiones.sql (50010).', 16, 1);
     PRINT N'013 se detiene antes de cualquier cambio de esquema. xd';
@@ -99,15 +100,29 @@ GO
 -- Correo de acceso siempre en minusculas y sin espacios en los extremos. Tiene que ser binario: con la intercalacion por defecto (que no distingue
 -- mayusculas) la comparacion seria siempre verdadera. Si alguna fila no cumple, la migracion se detiene antes de crear la restriccion xd
 SET NOCOUNT ON;
+IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario
+           WHERE correo_acceso IS NOT NULL
+                 AND (correo_acceso COLLATE Latin1_General_BIN2 <> LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2
+                      OR DATALENGTH(correo_acceso) <> DATALENGTH(LTRIM(RTRIM(correo_acceso)))))
+    THROW 50010, N'Hay correos de acceso con mayusculas o espacios en los extremos; normalicelos antes de aplicar 013_identidad_sesiones.sql.', 1;
+-- Una corrida anterior pudo crear la restriccion sin DATALENGTH: se vuelve a crear con la forma completa xd
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_cuenta_usuario_correo_normalizado' AND parent_object_id = OBJECT_ID(N'dbo.cuenta_usuario')
+           AND definition NOT LIKE N'%datalength%')
+    ALTER TABLE dbo.cuenta_usuario DROP CONSTRAINT ck_cuenta_usuario_correo_normalizado;
 IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_cuenta_usuario_correo_normalizado' AND parent_object_id = OBJECT_ID(N'dbo.cuenta_usuario'))
-BEGIN
-    IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario
-               WHERE correo_acceso IS NOT NULL
-                 AND correo_acceso COLLATE Latin1_General_BIN2 <> LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2)
-        THROW 50010, N'Hay correos de acceso con mayusculas o espacios en los extremos; normalicelos antes de aplicar 013_identidad_sesiones.sql.', 1;
     ALTER TABLE dbo.cuenta_usuario WITH CHECK
         ADD CONSTRAINT ck_cuenta_usuario_correo_normalizado
-        CHECK (correo_acceso IS NULL OR correo_acceso COLLATE Latin1_General_BIN2 = LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2);
+        CHECK (correo_acceso IS NULL OR (correo_acceso COLLATE Latin1_General_BIN2 = LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2
+                                         AND DATALENGTH(correo_acceso) = DATALENGTH(LTRIM(RTRIM(correo_acceso)))));
+GO
+
+-- Varios ciclos de baja y alta (revision de Codex de la PR 9): fecha_desactivacion y fecha_reactivacion guardan el ultimo evento de cada tipo y la
+-- bitacora guarda todos, asi que una segunda baja posterior a una alta no puede exigir alta >= baja. Solo se exige que una alta tenga una baja previa xd
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_cuenta_usuario_reactivacion' AND parent_object_id = OBJECT_ID(N'dbo.cuenta_usuario')
+           AND definition LIKE N'%>=%')
+BEGIN
+    ALTER TABLE dbo.cuenta_usuario DROP CONSTRAINT ck_cuenta_usuario_reactivacion;
+    ALTER TABLE dbo.cuenta_usuario WITH CHECK ADD CONSTRAINT ck_cuenta_usuario_reactivacion CHECK (fecha_reactivacion IS NULL OR fecha_desactivacion IS NOT NULL);
 END;
 GO
 

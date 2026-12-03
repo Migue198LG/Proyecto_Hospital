@@ -57,4 +57,23 @@ export const requireHospitalNetwork: RequestHandler = (req: Request, _res: Respo
   next();
 };
 
+// D-99: the doctor's non-clinical functions (agenda, profile, cancellation requests) are reachable from outside the hospital network with a session;
+// only the clinical consultation functions stay on site (D-41). These exact method and path pairs, relative to /api/staff, skip the prefix-level
+// check; any other spelling (another case, a trailing slash) still needs the network, so the list fails closed. A clinical route is never listed xd
+const DOCTOR_OFF_SITE = new Set(['GET /doctor-agenda', 'GET /doctor/cancellation-requests', 'POST /doctor/cancellation-requests', 'PATCH /me/contact', 'PATCH /me/password']);
+export function isDoctorOffSiteRoute(req: Request): boolean {
+  return DOCTOR_OFF_SITE.has(`${req.method} ${req.path}`);
+}
+// Prefix-level check for /api/staff: every staff route needs the hospital network except the doctor's off-site ones (D-99) xd
+export const requireHospitalNetworkForStaff: RequestHandler = (req: Request, res: Response, next: NextFunction) => {
+  if (isDoctorOffSiteRoute(req)) return next();
+  requireHospitalNetwork(req, res, next);
+};
+// On an off-site route, after the session and role: a doctor may be anywhere; any other role still needs the network (a receptionist outside
+// the hospital does not read the agenda) xd
+export const requireNetworkUnlessDoctor: RequestHandler = (req: Request, _res: Response, next: NextFunction) => {
+  if (req.actor?.role === 'doctor' || isInsideHospitalNetwork(req)) return next();
+  next(new AppError('OUTSIDE_HOSPITAL_NETWORK'));
+};
+
 // The role check (session, then role) lives in auth.ts: requireStaffRole. Network position complements it, never replaces it (D-41) xd

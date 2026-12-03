@@ -6,7 +6,7 @@ import type { AccountStateRequest, StaffAccountStateRequest, UpdateStaffContactR
 import { requireStaffRole } from '../auth.js';
 import { AppError } from '../errors.js';
 import { identity } from '../identity.js';
-import { clientAddress } from '../network.js';
+import { clientAddress, requireNetworkUnlessDoctor } from '../network.js';
 import { changeOwnPassword } from './me.js';
 import { onBadPathEncoding, parseIdText } from './catalog.js';
 
@@ -25,19 +25,21 @@ function reasonOf(value: unknown): string {
 }
 
 // PATCH /api/staff/me/contact: only the contact e-mail and phone of the own employee record (MED-10); any other field is rejected (CA-16).
-// The doctor's non-clinical routes sit behind the network by the canvas reading MED-20 (question 26 open) xd
-accountsRouter.patch('/me/contact', requireStaffRole('doctor'), async (req, res) => {
+// The doctor's profile is a non-clinical function: reachable from outside the hospital network with a session (D-99) xd
+accountsRouter.patch('/me/contact', requireStaffRole('doctor'), requireNetworkUnlessDoctor, async (req, res) => {
   const b = bodyOf(req.body);
   const keys = Object.keys(b);
   if (keys.length !== 2 || !keys.includes('contactEmail') || !keys.includes('phone')) throw new AppError('VALIDATION_ERROR');
   const { contactEmail, phone } = b as unknown as UpdateStaffContactRequest;
   if ((contactEmail !== null && typeof contactEmail !== 'string') || (phone !== null && typeof phone !== 'string')) throw new AppError('VALIDATION_ERROR');
+  // The same limits as the procedure (254 and 20 after trimming): an oversized value is a 400 in mock and database modes alike (Codex review of PR 9) xd
+  if ((contactEmail !== null && contactEmail.trim().length > 254) || (phone !== null && phone.trim().length > 20)) throw new AppError('VALIDATION_ERROR');
   await identity.updateOwnContact(req.sessionTokenHash!, contactEmail, phone);
   res.status(204).end();
 });
 
 // PATCH /api/staff/me/password: the doctor (MED-10); the other staff roles wait for the owner's answer xd
-accountsRouter.patch('/me/password', requireStaffRole('doctor'), async (req, res) => {
+accountsRouter.patch('/me/password', requireStaffRole('doctor'), requireNetworkUnlessDoctor, async (req, res) => {
   await changeOwnPassword(req.sessionTokenHash!, req.body);
   res.status(204).end();
 });

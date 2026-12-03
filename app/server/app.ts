@@ -7,7 +7,7 @@ import { attachSession, requireSameOrigin } from './auth.js';
 import { config } from './config.js';
 import { getPool } from './db.js';
 import { AppError, toApiError } from './errors.js';
-import { requireHospitalNetwork } from './network.js';
+import { requireHospitalNetworkForStaff } from './network.js';
 import { accountsRouter } from './routes/accounts.js';
 import { appointmentsRouter } from './routes/appointments.js';
 import { authRouter } from './routes/auth.js';
@@ -28,8 +28,9 @@ export function createApp(): express.Express {
     res.setHeader('Referrer-Policy', 'no-referrer');
     next();
   });
-  // Network check before body parsing, so a client outside the hospital gets 403 even with a malformed or huge body xd
-  app.use('/api/staff', requireHospitalNetwork);
+  // Network check before body parsing, so a client outside the hospital gets 403 even with a malformed or huge body; the doctor's off-site routes
+  // (D-99) skip it here and check it after the session instead xd
+  app.use('/api/staff', requireHospitalNetworkForStaff);
   // Then the same-origin check for state-changing requests, before the body is read (CSRF defense, SPEC-009), the body, and the session xd
   app.use('/api', requireSameOrigin);
   app.use(express.json());
@@ -57,7 +58,7 @@ export function createApp(): express.Express {
     res.status(body.ok ? 200 : 503).json(body);
   });
 
-  // Staff routes are mounted first and guarded by the hospital-network check (D-03/D-09/D-41); each route then runs session and role xd
+  // Staff routes are mounted first and guarded by the hospital-network check (D-03/D-09/D-41; D-99 for the doctor's off-site routes); each route then runs session and role xd
   app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter);
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter);
