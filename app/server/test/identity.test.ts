@@ -327,7 +327,8 @@ describe('the doctor off site (D-99): non-clinical functions with a session, eve
   it('from outside a doctor also creates a cancellation request and changes the own password (the off-site write routes)', async () => {
     const c = await login('DOC-MGE-00001', OUTSIDE);
     const req = await call('POST', '/api/staff/doctor/cancellation-requests', { cookie: c, from: OUTSIDE, body: { folio: 'CIT-2099-000001', reason: 'Prueba fuera del sitio' } });
-    assert.notEqual(req.body?.code, 'OUTSIDE_HOSPITAL_NETWORK', JSON.stringify(req.body)); // reaches the route: the answer is the route's own (404 for an unknown folio) xd
+    assert.equal(req.status, 404, JSON.stringify(req.body)); // reaches the route and the mock: the folio is not the doctor's (APPOINTMENT_NOT_FOUND) xd
+    assert.equal(req.body.code, 'APPOINTMENT_NOT_FOUND');
     const pw = await call('PATCH', '/api/staff/me/password', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newPassword: 'Nueva-Clave-Medico-2026', confirmPassword: 'Nueva-Clave-Medico-2026' } });
     assert.notEqual(pw.body?.code, 'OUTSIDE_HOSPITAL_NETWORK', JSON.stringify(pw.body));
     assert.ok(pw.status < 400, JSON.stringify(pw.body));
