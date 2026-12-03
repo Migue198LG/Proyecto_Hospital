@@ -2,6 +2,7 @@
   005_procedimientos.sql xd
   Procedimientos de la base Hospital: vencimiento de citas, agenda de citas y listados de la agenda xd
   Se puede volver a correr: todo se crea con CREATE OR ALTER xd
+  D-91: la reserva llama a usp_marcar_inasistencias (de 009); una base ya construida vuelve a correr 005, 008 y 009 en ese orden xd
   Los errores de negocio se lanzan con THROW 51001 a 51010 (misma tabla que app/server/errors.ts) xd
   El procedimiento interno recibe la referencia de tiempo para poder probarlo con fechas fijas xd
 */
@@ -119,6 +120,10 @@ BEGIN
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
         SET @fecha_local_ref = CAST(dbo.fn_hora_local(@ref) AS date);
         EXEC dbo.usp_vencer_citas @fecha_referencia = @ref, @id_doctor = @id_doctor, @id_paciente = @id_paciente;
+        -- Y la inasistencia automatica de las citas del paciente (D-91, definida en 009): una cita ya sin llegada pasados 15 minutos no bloquea la nueva reserva con 51005 xd
+        -- En el script unico 007 (semilla) reserva antes de que exista 009, y entonces no hay nada que marcar xd
+        IF OBJECT_ID(N'dbo.usp_marcar_inasistencias', N'P') IS NOT NULL
+            EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @ref, @id_paciente = @id_paciente;
 
         -- Validaciones de forma y existencia (51009) xd
         IF DATEPART(minute, @fecha_inicio_utc) NOT IN (0, 30) OR DATEPART(second, @fecha_inicio_utc) <> 0 OR DATEPART(millisecond, @fecha_inicio_utc) <> 0

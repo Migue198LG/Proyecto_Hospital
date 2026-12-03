@@ -205,7 +205,8 @@ BEGIN
         (SELECT * FROM dbo.linea_captura WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_linea_captura FOR XML PATH('linea'), BINARY BASE64),
         (SELECT pg.* FROM dbo.pago_en_linea AS pg JOIN dbo.linea_captura AS lc ON lc.id_linea_captura = pg.id_linea_captura WHERE lc.id_cita IN (SELECT id_cita FROM #neg) ORDER BY pg.id_pago_en_linea FOR XML PATH('pago'), BINARY BASE64),
         (SELECT * FROM dbo.llegada WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_llegada FOR XML PATH('llegada'), BINARY BASE64),
-        (SELECT * FROM dbo.receta WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_receta FOR XML PATH('receta'), BINARY BASE64));
+        (SELECT * FROM dbo.receta WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_receta FOR XML PATH('receta'), BINARY BASE64),
+        (SELECT * FROM dbo.bitacora_historial_consulta WHERE id_cita IN (SELECT id_cita FROM #neg) ORDER BY id_bitacora_historial_consulta FOR XML PATH('historial'), BINARY BASE64));
     SET @h = CONVERT(varchar(64), HASHBYTES('SHA2_256', ISNULL(@x, N'')), 2);
 END;
 GO
@@ -254,6 +255,27 @@ EXEC #verificar N'D-91: no se crea reembolso y el pago y la linea de captura no 
 EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @r, @id_paciente = @p, @marcadas = @m OUTPUT;
 SET @ok = CASE WHEN @m = 0 AND (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita = @c) = 1 AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_reembolso WHERE id_cita = @c) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-91: un segundo barrido no cambia nada (cuenta 0, una sola fila de bitacora)', @ok, N'el segundo barrido cambio algo';
+-- Historial de consultas (RF-15): una fila no_show del sistema con el mismo instante y los datos de la cita, sin duplicarse con el segundo barrido xd
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_historial_consulta WHERE id_cita = @c) = 1
+                AND EXISTS (SELECT 1 FROM dbo.bitacora_historial_consulta AS h JOIN dbo.cita AS ci ON ci.id_cita = h.id_cita
+                            WHERE h.id_cita = @c AND h.tipo_actor = 'system' AND h.id_cuenta_actor IS NULL AND h.ip_cliente IS NULL AND h.desenlace_consulta = 'no_show'
+                              AND h.fecha_registro = @r AND h.folio_cita = ci.folio AND h.id_paciente = ci.id_paciente AND h.id_doctor = ci.id_doctor
+                              AND h.id_especialidad = ci.id_especialidad AND h.id_consultorio = ci.id_consultorio AND h.folio_receta IS NULL
+                              AND h.fecha_cita = CAST(dbo.fn_hora_local(ci.fecha_inicio) AS date) AND h.hora_cita = CAST(dbo.fn_hora_local(ci.fecha_inicio) AS time(0))) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-91: el historial de consultas tiene una sola fila no_show del sistema con la referencia y los datos de la cita (RF-15)', @ok, N'falta o difiere la fila del historial';
+-- Atomicidad: bajo una transaccion exterior que se deshace, el estado y las dos bitacoras se deshacen juntos xd
+DECLARE @pat int, @cat int, @fat varchar(20), @iat datetime2(3), @aat int, @rat datetime2(3);
+EXEC #nuevo @run, 25, 2, @doc, @e_mge, @room, @s0, NULL, NULL, 0, NULL, 1, @pat OUTPUT, @cat OUTPUT, @fat OUTPUT, @iat OUTPUT, @aat OUTPUT;
+SET @rat = DATEADD(millisecond, 1, DATEADD(minute, 15, @iat));
+DECLARE @dentro nvarchar(60);
+BEGIN TRANSACTION;
+EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @rat, @id_paciente = @pat, @marcadas = @m OUTPUT;
+SET @dentro = CONCAT((SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cat), N'/', (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita = @cat), N'/', (SELECT COUNT(*) FROM dbo.bitacora_historial_consulta WHERE id_cita = @cat));
+ROLLBACK TRANSACTION;
+SET @det = CONCAT(N'dentro ', @dentro, N' marcadas ', @m);
+SET @ok = CASE WHEN @dentro = N'7/1/1' AND @m = 1 AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cat) = 2
+                AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_estado_cita WHERE id_cita = @cat) AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_historial_consulta WHERE id_cita = @cat) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-91: estado, bitacora de estados e historial se escriben y se deshacen juntos en una transaccion exterior', @ok, @det;
 -- Una cita ya marcada como no acudio da la misma respuesta que antes del barrido: fuera de la ventana, 51014 xd
 SET @e = 0;
 BEGIN TRY EXEC dbo.usp_registrar_llegada_con_referencia @id_cita = @c, @tipo_documento = 'ine', @id_cuenta_recepcion = @rec, @fecha_referencia = @r; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
@@ -402,6 +424,22 @@ BEGIN
 END
 ELSE
     EXEC #verificar N'D-91: vw_llegadas_recepcion (omitido: el inicio de la rejilla cae en el dia local anterior; reintente despues)', 1, N'omitido';
+
+-- ===== Reserva: una cita que ya se lee como No acudio (antes del barrido) no bloquea una reserva nueva con el mismo doctor (51005) xd
+DECLARE @pb2 int, @cb2 int, @fb2 varchar(20), @ib2 datetime2(3), @ab2 int, @refb datetime2(3), @slot datetime2(3), @docb int;
+SET @docb = (SELECT TOP (1) d.id_doctor FROM dbo.doctor AS d JOIN dbo.empleado AS em ON em.id_empleado = d.id_doctor
+             WHERE d.id_especialidad = @e_mge AND d.activo = 1 AND em.activo = 1 AND d.id_doctor <> @doc AND EXISTS (SELECT 1 FROM dbo.fn_horarios_doctor(d.id_doctor, '2026-06-03T00:00:00', '2026-06-13T00:00:00', '2026-06-01T00:00:00'))
+             ORDER BY d.id_doctor);
+EXEC #nuevo @run, 26, 2, @docb, @e_mge, @room, @sv, NULL, NULL, 0, NULL, 1, @pb2 OUTPUT, @cb2 OUTPUT, @fb2 OUTPUT, @ib2 OUTPUT, @ab2 OUTPUT;
+SET @refb = DATEADD(minute, 16, @ib2);
+SET @slot = (SELECT TOP (1) fecha_inicio FROM dbo.fn_horarios_doctor(@docb, DATEADD(hour, 48, @refb), DATEADD(day, 10, @refb), @refb) ORDER BY fecha_inicio);
+SET @e = 0;
+BEGIN TRY EXEC dbo.usp_agendar_cita_con_referencia @pb2, @docb, @e_mge, @slot, @refb, NULL; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+SET @det = CONCAT(N'doctor ', @docb, N' horario ', @slot, N' error ', @e);
+SET @ok = CASE WHEN @e = 0 AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cb2) = 7
+                AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_paciente = @pb2 AND id_doctor = @docb AND id_estado_cita = 1 AND fecha_inicio = @slot)
+                AND (SELECT COUNT(*) FROM dbo.bitacora_historial_consulta WHERE id_cita = @cb2) = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-91: reservar con el mismo doctor antes del barrido funciona (la cita sin llegada ya es No acudio): nada de 51005', @ok, @det;
 
 -- ===== Escrituras: una cancelacion ve la cita como estado 7 sin esperar al barrido xd
 EXEC #nuevo @run, 22, 2, @doc, @e_mge, @room, @s0, NULL, NULL, 0, NULL, 1, @p OUTPUT, @c OUTPUT, @f OUTPUT, @i OUTPUT, @a OUTPUT;

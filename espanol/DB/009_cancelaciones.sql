@@ -72,7 +72,7 @@ SELECT CASE
 GO
 
 -- Inasistencia automatica (D-91): pasa a estado 7 las citas en estado 2 con mas de 15 minutos desde el inicio, sin llegada y sin receta.
--- Solo cambia el estado y deja la bitacora del sistema: no crea reembolsos ni toca pagos (D-43). @id_paciente nulo las revisa todas.
+-- Solo cambia el estado y deja la bitacora de estados y el historial de consultas del sistema: no crea reembolsos ni toca pagos (D-43). @id_paciente nulo las revisa todas.
 -- Interno; siempre abre su propia transaccion con el candado agenda_citas (como usp_ejecutar_barridos) xd
 CREATE OR ALTER PROCEDURE dbo.usp_marcar_inasistencias
     @fecha_referencia datetime2(3) = NULL,
@@ -91,7 +91,10 @@ BEGIN
         fecha_inicio datetime2(3) NOT NULL,
         id_especialidad smallint NOT NULL,
         precio decimal(12,2) NOT NULL,
-        id_politica_cancelacion smallint NOT NULL
+        id_politica_cancelacion smallint NOT NULL,
+        id_paciente int NOT NULL,
+        id_doctor int NOT NULL,
+        id_consultorio smallint NOT NULL
     );
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -101,8 +104,9 @@ BEGIN
 
         UPDATE c
         SET c.id_estado_cita = 7
-        OUTPUT inserted.id_cita, inserted.folio, inserted.fecha_inicio, inserted.id_especialidad, inserted.precio, inserted.id_politica_cancelacion
-        INTO @marcadas_t (id_cita, folio, fecha_inicio, id_especialidad, precio, id_politica_cancelacion)
+        OUTPUT inserted.id_cita, inserted.folio, inserted.fecha_inicio, inserted.id_especialidad, inserted.precio, inserted.id_politica_cancelacion,
+               inserted.id_paciente, inserted.id_doctor, inserted.id_consultorio
+        INTO @marcadas_t (id_cita, folio, fecha_inicio, id_especialidad, precio, id_politica_cancelacion, id_paciente, id_doctor, id_consultorio)
         FROM dbo.cita AS c
         WHERE c.id_estado_cita = 2
           AND DATEADD(minute, 15, c.fecha_inicio) < @ref
@@ -117,6 +121,14 @@ BEGIN
         SELECT m.id_cita, m.folio, @ref, 2, 7, m.fecha_inicio,
                m.id_especialidad, m.precio, m.id_politica_cancelacion, 0, 'system', NULL,
                N'Inasistencia automática: pasaron 15 minutos del inicio sin llegada registrada (D-91).'
+        FROM @marcadas_t AS m;
+
+        -- Historial de consultas (RF-15; solo insercion): el desenlace no_show, con el actor sistema y el mismo instante, en la misma transaccion xd
+        INSERT INTO dbo.bitacora_historial_consulta
+            (tipo_actor, id_cuenta_actor, ip_cliente, id_cita, folio_cita, fecha_cita, hora_cita, id_paciente, folio_receta, id_doctor,
+             desenlace_consulta, id_especialidad, id_consultorio, fecha_registro)
+        SELECT 'system', NULL, NULL, m.id_cita, m.folio, CAST(dbo.fn_hora_local(m.fecha_inicio) AS date), CAST(dbo.fn_hora_local(m.fecha_inicio) AS time(0)),
+               m.id_paciente, NULL, m.id_doctor, 'no_show', m.id_especialidad, m.id_consultorio, @ref
         FROM @marcadas_t AS m;
 
         COMMIT TRANSACTION;
