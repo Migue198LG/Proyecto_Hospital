@@ -18,7 +18,7 @@ In scope: the doctor's request screen and its tracking (UI-D06), the reception d
 
 ## Actors, permissions, and data
 
-- Doctor: creates a request for their own appointments only; reads their own requests and decisions. Never cancels, never sees refund data, never collects money (D-54). Hospital-network only (D-41; MED-20; the extension beyond clinical functions stays tied to P-10).
+- Doctor: creates a request for their own appointments only; reads their own requests and decisions. Never cancels, never sees refund data, never collects money (D-54). Hospital-network only in this PR. D-99 makes the doctor's request routes reachable from outside with a session; that change lands with PR #9, where sessions and roles exist (here the role check is still a placeholder, so moving the routes off site would expose them without authentication).
 - Receptionist: lists pending requests, approves, or rejects. A rejection requires a reason; an approval needs none. Hospital-network only (D-41; RNF-03). Reception gains no payment, refund, or clinical access (D-04; D-35).
 - Patient and guardian: do not act here; they see the appointment as "Cancelada por el doctor" and the refund in their tracking (UI-P05, UI-P08). Cashier and administrator: no action; the administrator reads the audit rows (RN-58) and does not validate this cancellation (D-47).
 - Inputs: request: appointment folio or id and a reason (up to 300 characters, as `solicitud_cancelacion.motivo`); decision: request id, decision (approve or reject), and a reason when rejecting (up to 300 characters). The actor always comes from the session (SPEC-009), never from the body, and each procedure re-checks the role and active state.
