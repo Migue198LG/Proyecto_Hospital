@@ -12,7 +12,7 @@ let inFlight: Promise<void> | undefined;
 const warned = new Set<string>();
 let failing = false;
 
-// One sweep run: expires unpaid holds and completes simulated refunds (D-89, D-38); never two at once xd
+// One sweep run: expires unpaid holds, marks the automatic consultation no-show (D-91) and completes simulated refunds (D-89, D-38); never two at once xd
 async function runOnce(): Promise<void> {
   if (inFlight) return;
   inFlight = (async () => {
@@ -43,7 +43,7 @@ async function runOnce(): Promise<void> {
 // Database mode only: the sweeps also run on read/write inside the procedures, this timer covers idle periods xd
 export function startScheduler(): void {
   if (config.useMocks || timer) return;
-  console.log(`Sweeps every 60 s (expiration, refunds after ${config.refundSimulatedDelayMinutes} min)`);
+  console.log(`Sweeps every 60 s (expiration, automatic no-show, refunds after ${config.refundSimulatedDelayMinutes} min)`);
   first = setTimeout(() => void runOnce(), FIRST_RUN_MS);
   timer = setInterval(() => void runOnce(), INTERVAL_MS);
   first.unref();
