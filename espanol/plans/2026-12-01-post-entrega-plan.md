@@ -87,14 +87,14 @@ Respondidas por el propietario el 2026-12-01 y registradas en `docs/00-context.m
 | ID | Pregunta | Base |
 | --- | --- | --- |
 | Q-1 | ¿Adelantar la identidad (M1) a la fase 2, o mantenerla en el pendiente de la entrega final y construir los demás módulos detrás de un actor de demostración configurado? | `docs/09-roadmap.md`; crítica del 2026-12-01 |
-| Q-2 | Detalles de sesión: expiración por inactividad, configuración de cookies, comportamiento cuando un dispositivo sale de la red hospitalaria, limitación de inicios de sesión fallidos | P-10; D-65; RNF-11 |
+| Q-2 | Detalles de sesión: expiración por inactividad, configuración de cookies, comportamiento cuando un dispositivo sale de la red hospitalaria, limitación de inicios de sesión fallidos. **La limitación y la duración máxima de la sesión quedan fijadas de forma provisional por D-103 (2026-12-03);** lo demás sigue abierto | P-10; D-65; RNF-11 |
 | Q-3 | Algoritmo de hash de contraseñas y dónde se verifica (aplicación o base de datos) | P-10; RNF-06 |
 | Q-4 | La biblioteca de PDF para el comprobante, la receta y el resultado de servicio (una sola elección para los tres) | D-52; D-85 no nombra ninguna |
 | Q-5 | El planificador de los barridos (vencimiento, inasistencia automática, ventana clínica de 24 horas, realización de servicios): un temporizador de la aplicación, SQL Server Agent (no está en Express) o aplicación perezosa en las lecturas | D-24; D-57; D-83 |
 | Q-6 | Dividir `rol_portal_paciente` en un rol de base de datos por perfil | D-51 |
-| Q-7 | Registrar D-87 en adelante para las lecturas de lienzo que la construcción ya sigue: la inasistencia automática a la consulta (PAC-01, contraria a D-43) y la ausencia de adendas en la receta (MED-02) | D-86 |
+| Q-7 | Registrar D-87 en adelante para las lecturas de lienzo que la construcción ya sigue: la inasistencia automática a la consulta (PAC-01, contraria a D-43) y la ausencia de adendas en la receta (MED-02). **Respondida por D-91 y D-93 (2026-12-02):** se adopta la inasistencia automática; las notas agregadas se quedan | D-86 |
 | Q-8 | Una consulta pagada con llegada registrada que el médico nunca inicia: en qué estado termina y quién lo establece | D-43; D-57; REC-30 |
-| Q-9 | Las lecturas de compra de servicios en el hospital que revierten D-83 en parte (pago posterior, ventas nocturnas, compras pendientes de cobro): C-01, C-02, C-27, REC-23/CAJ-03, CAJ-05 | plan de alineación, sección 4 |
+| Q-9 | Las lecturas de compra de servicios en el hospital que revierten D-83 en parte (pago posterior, ventas nocturnas, compras pendientes de cobro): C-01, C-02, C-27, REC-23/CAJ-03, CAJ-05. **Respondida por D-94 (2026-12-02):** se adoptan todas | plan de alineación, sección 4 |
 | Q-10 | El CHECK de la CURP acepta `[HMX]` en la posición 11 mientras la lectura del lienzo ACC-05 dice `[HM]` | ACC-05 |
 | Q-11 | La primera contraseña de una cuenta nueva del personal y cómo llega a la persona, dado que el sistema no envía correo | D-76; SPEC-004 |
 | Q-12 | Siguen abiertas desde los documentos: P-02, P-03, P-05, P-07, P-08, P-12, P-28, P-30, P-31 (resto), P-33, P-35 | `docs/00-context.md` |

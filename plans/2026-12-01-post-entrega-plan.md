@@ -87,14 +87,14 @@ Answered by the owner on 2026-12-01 and recorded in `docs/00-context.md`: Q-1 (D
 | ID | Question | Basis |
 | --- | --- | --- |
 | Q-1 | Pull identity (M1) forward to phase 2, or keep it in the final-submission backlog and build the other modules behind a configured demo actor? | `docs/09-roadmap.md`; critique of 2026-12-01 |
-| Q-2 | Session details: expiry after inactivity, cookie settings, behavior when a device leaves the hospital network, throttling of failed sign-ins | P-10; D-65; RNF-11 |
+| Q-2 | Session details: expiry after inactivity, cookie settings, behavior when a device leaves the hospital network, throttling of failed sign-ins. **Throttling and maximum session length set provisionally by D-103 (2026-12-03);** the rest stays open | P-10; D-65; RNF-11 |
 | Q-3 | Password hash algorithm and where it is verified (application or database) | P-10; RNF-06 |
 | Q-4 | The PDF library for the receipt, the prescription and the service result (one choice for all three) | D-52; D-85 names none |
 | Q-5 | The scheduler for the sweeps (expiration, automatic no-show, 24-hour clinical window, service realization): an application timer, SQL Server Agent (not in Express), or lazy application on reads | D-24; D-57; D-83 |
 | Q-6 | Split `rol_portal_paciente` into one database role per profile | D-51 |
-| Q-7 | Record D-87 onward for the canvas readings the build already follows: the automatic consultation no-show (PAC-01, against D-43) and no prescription addenda (MED-02) | D-86 |
+| Q-7 | Record D-87 onward for the canvas readings the build already follows: the automatic consultation no-show (PAC-01, against D-43) and no prescription addenda (MED-02). **Answered by D-91 and D-93 (2026-12-02):** the automatic no-show is adopted; addenda stay | D-86 |
 | Q-8 | A paid consultation with a recorded arrival that the doctor never starts: which status it ends in and who sets it | D-43; D-57; REC-30 |
-| Q-9 | The in-hospital service purchase readings that reverse D-83 in part (pay-after, night sales, purchases pending collection): C-01, C-02, C-27, REC-23/CAJ-03, CAJ-05 | alignment plan section 4 |
+| Q-9 | The in-hospital service purchase readings that reverse D-83 in part (pay-after, night sales, purchases pending collection): C-01, C-02, C-27, REC-23/CAJ-03, CAJ-05. **Answered by D-94 (2026-12-02):** all adopted | alignment plan section 4 |
 | Q-10 | The CURP CHECK accepts `[HMX]` in position 11 while the canvas reading ACC-05 says `[HM]` | ACC-05 |
 | Q-11 | The first password of a new staff account and how it reaches the person, since the system sends no e-mail | D-76; SPEC-004 |
 | Q-12 | Still open from the documents: P-02, P-03, P-05, P-07, P-08, P-12, P-28, P-30, P-31 (remainder), P-33, P-35 | `docs/00-context.md` |

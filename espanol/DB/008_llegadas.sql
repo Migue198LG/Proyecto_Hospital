@@ -98,6 +98,8 @@ BEGIN
         IF @estado = 1 THROW 51011, N'La cita no está pagada.', 1;
         IF EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = @id_cita)
             THROW 51012, N'La llegada de esta cita ya fue registrada.', 1;
+        -- Una inasistencia automatica (D-91) da la misma respuesta antes y despues de que el barrido la escriba: fuera de la ventana (51014) xd
+        IF @estado = 7 AND @ref > DATEADD(minute, 15, @inicio) THROW 51014, N'Fuera de la ventana de llegada: de 15 minutos antes a 15 minutos después del inicio.', 1;
         IF @estado <> 2 THROW 51013, N'La cita no está en estado para registrar la llegada.', 1;
         -- Ventana de llegada (D-43): de 15 minutos antes a 15 minutos despues del inicio, ambos extremos incluidos xd
         IF @ref < DATEADD(minute, -15, @inicio) OR @ref > DATEADD(minute, 15, @inicio)
@@ -162,6 +164,7 @@ BEGIN
 END;
 GO
 
+-- Esta vista la redefine 009_cancelaciones.sql con el estado efectivo de D-91; 008 no se vuelve a correr sin 009 xd
 -- Citas de hoy (dia local) pagadas o pendientes, mas las que ya tienen llegada hoy; los alias son los de la API xd
 -- Estado efectivo: igual que vw_citas_paciente, una cita en estado 1 con el plazo vencido se muestra como estado 3 xd
 CREATE OR ALTER VIEW dbo.vw_llegadas_recepcion
@@ -205,4 +208,6 @@ GO
 -- en el script unico y el GRANT fallaria sobre objetos que todavia no existen. El procedimiento interno no se concede xd
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_llegada TO rol_portal_paciente;
 GRANT SELECT ON OBJECT::dbo.vw_llegadas_recepcion TO rol_portal_paciente;
+-- REC-15: una llegada registrada es definitiva; ningun rol de la aplicacion la modifica ni la borra xd
+DENY UPDATE, DELETE ON OBJECT::dbo.llegada TO rol_portal_paciente;
 GO

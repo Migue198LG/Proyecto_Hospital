@@ -30,7 +30,7 @@ CREATE TABLE #ult (folio varchar(20) NULL, status nvarchar(100) NULL, refundPerc
 CREATE TABLE #pre1 (folio varchar(20) NULL, status nvarchar(100) NULL, cancelable bit NULL, reason nvarchar(120) NULL, startAt datetime2(3) NULL,
                     paidAmount decimal(12,2) NULL, refundable bit NULL, currentPercent decimal(5,2) NULL, estimatedRefund decimal(12,2) NULL);
 CREATE TABLE #pre2 (pct decimal(5,2) NULL, fromAt datetime2(3) NULL, toAt datetime2(3) NULL, isCurrent bit NULL);
-CREATE TABLE #bar (expiredCount int NULL, completedRefunds int NULL);
+CREATE TABLE #bar (expiredCount int NULL, noShowCount int NULL, completedRefunds int NULL);
 CREATE TABLE #citas (id_cita int NOT NULL);
 GO
 
@@ -93,21 +93,27 @@ BEGIN
 END;
 GO
 
--- Ejecuta una sentencia como el usuario de la aplicacion y compara el error esperado (0 = exito) xd
+-- Ejecuta una sentencia como el usuario de la aplicacion y compara el error esperado (0 = exito).
+-- El usuario se busca como miembro de rol_portal_paciente, porque en una copia de prueba no se llama app_hospital xd
 CREATE PROCEDURE #como_app @caso nvarchar(200), @sql nvarchar(max), @esperado int
 AS
 BEGIN
     SET NOCOUNT ON;
     DECLARE @n int = 0, @msg nvarchar(2048) = N'';
+    DECLARE @u sysname = (SELECT TOP (1) m.name
+                          FROM sys.database_role_members AS rm
+                          JOIN sys.database_principals AS ro ON ro.principal_id = rm.role_principal_id AND ro.name = N'rol_portal_paciente'
+                          JOIN sys.database_principals AS m ON m.principal_id = rm.member_principal_id AND m.type = 'S'
+                          ORDER BY m.name);
     BEGIN TRY
-        EXECUTE AS USER = N'app_hospital';
+        EXECUTE AS USER = @u;
         EXEC sys.sp_executesql @sql;
         REVERT;
     END TRY
     BEGIN CATCH
         SET @n = ERROR_NUMBER();
         SET @msg = ERROR_MESSAGE();
-        IF USER_NAME() = N'app_hospital' REVERT;
+        IF USER_NAME() = @u REVERT;
     END CATCH;
     DECLARE @ok bit = CASE WHEN @n = @esperado THEN 1 ELSE 0 END;
     DECLARE @det nvarchar(300) = CONCAT(N'esperado ', @esperado, N' obtenido ', @n, N' ', LEFT(@msg, 120));
@@ -512,7 +518,7 @@ EXEC #cancelar N'Cancelar un pago de 99.99 treinta horas antes', @fz, @pz, NULL,
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_reembolsos_paciente WHERE id_paciente = @pz AND paidAmount = 99.99 AND amount = 50.00 AND [percent] = 50.00) THEN 1 ELSE 0 END;
 EXEC #verificar N'vw_reembolsos_paciente: 99.99 al 50 % da 50.00 y muestra 50.00 %, no 50.01 %', @ok, N'el porcentaje no es el aplicado';
 
--- ===== Dentro de una transaccion ajena el procedimiento no confirma ni deshace por su cuenta (la decide quien llama) xd
+-- ===== Dentro de una transaccion ajena el procedimiento no confirma ni deshace: el error deja la transaccion sin poder confirmarse y quien llama la deshace xd
 DECLARE @en int, @pk int, @ck int, @fk varchar(20), @ik datetime2(3), @ak int, @tcn int, @xst int;
 EXEC #nuevo @run, 52, 1, @doc, @e_mge, @room, @s0, NULL, NULL, 0, 100, 1, @pk OUTPUT, @ck OUTPUT, @fk OUTPUT, @ik OUTPUT, @ak OUTPUT;
 SET @r = DATEADD(hour, -72, @ik);
@@ -528,7 +534,7 @@ BEGIN CATCH
     SET @xst = XACT_STATE();
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
 END CATCH;
-SET @ok = CASE WHEN @en = 51017 AND @tcn >= 1 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @ck AND id_estado_cita = 1) THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN @en = 51017 AND @tcn >= 1 AND @xst = -1 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @ck AND id_estado_cita = 1) THEN 1 ELSE 0 END;
 SET @det = CONCAT(N'error ', @en, N' transacciones al capturar ', @tcn);
 EXEC #verificar N'Retencion vencida dentro de una transaccion ajena: 51017, la transaccion de quien llama sigue abierta y el procedimiento no confirma el vencimiento', @ok, @det;
 
@@ -684,7 +690,7 @@ BEGIN CATCH
 END CATCH;
 SET @det = CONCAT(N'esperado 2601 obtenido ', @e);
 SET @ok = CASE WHEN @e = 2601 THEN 1 ELSE 0 END;
-EXEC #verificar N'D-82: el indice unico uq_solicitud_reembolso_pago impide un segundo reembolso del pago', @ok, @det;
+EXEC #verificar N'Lectura provisional (pregunta abierta (4) de SPEC-013): el indice unico uq_solicitud_reembolso_pago impide un segundo reembolso del pago', @ok, @det;
 
 -- ===== Esquema: el valor inicial de un reembolso es processing (PAC-15) xd
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM sys.default_constraints AS dc JOIN sys.columns AS co ON co.object_id = dc.parent_object_id AND co.column_id = dc.parent_column_id
@@ -780,6 +786,12 @@ BEGIN TRY EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = NULL; END 
 SET @det = CONCAT(N'esperado 51009 obtenido ', @e);
 SET @ok = CASE WHEN @e = 51009 THEN 1 ELSE 0 END;
 EXEC #verificar N'Los barridos rechazan un retraso nulo con 51009', @ok, @det;
+-- Bajo INSERT ... EXEC el contador ya vale 1 sin transaccion de usuario: el error real (51009) debe llegar, no 3915 por un ROLLBACK interno xd
+SET @e = 0;
+BEGIN TRY DELETE FROM #bar; INSERT INTO #bar (expiredCount, noShowCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 0; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+SET @det = CONCAT(N'esperado 51009 obtenido ', @e);
+SET @ok = CASE WHEN @e = 51009 THEN 1 ELSE 0 END;
+EXEC #verificar N'Los barridos bajo INSERT ... EXEC devuelven el error real (51009), no 3915', @ok, @det;
 
 -- Barrido completo con el reloj real, en una transaccion que se deshace: vence una retencion de 2026 y completa un reembolso viejo xd
 DECLARE @pv int, @cv int, @fv varchar(20), @iv datetime2(3), @av int, @pw int, @cw int, @fw varchar(20), @iw datetime2(3), @aw int;
@@ -792,7 +804,7 @@ DECLARE @b_estado tinyint, @b_ref varchar(12), @b_ejec datetime2(3), @b_exp int,
 BEGIN TRY
     BEGIN TRANSACTION;
     DELETE FROM #bar;
-    INSERT INTO #bar (expiredCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 5;
+    INSERT INTO #bar (expiredCount, noShowCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 5;
     SELECT @b_exp = expiredCount, @b_comp = completedRefunds FROM #bar;
     SELECT @b_estado = id_estado_cita FROM dbo.cita WHERE id_cita = @cv;
     SELECT @b_linea = estado FROM dbo.linea_captura WHERE id_cita = @cv;
@@ -889,7 +901,10 @@ SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_reembolsos_paciente WHERE id_pa
 EXEC #verificar N'vw_reembolsos_paciente: alias de la API, porcentaje, origen y estado processing; el paciente solo ve los suyos', @ok, N'la vista no coincide';
 
 -- ===== CA-15: la aplicacion ejecuta los puntos de entrada y lee las vistas, pero nada interno ni nada directo xd
-IF DATABASE_PRINCIPAL_ID(N'app_hospital') IS NOT NULL
+IF EXISTS (SELECT 1
+           FROM sys.database_role_members AS rm
+           JOIN sys.database_principals AS ro ON ro.principal_id = rm.role_principal_id AND ro.name = N'rol_portal_paciente'
+           JOIN sys.database_principals AS m ON m.principal_id = rm.member_principal_id AND m.type = 'S')
 BEGIN
     DECLARE @sql nvarchar(max);
     SET @sql = N'EXEC dbo.usp_vista_previa_cancelacion @folio = ''CIT-2027-999999'', @id_paciente = ' + CAST(@p AS nvarchar(12)) + N';';
@@ -922,7 +937,28 @@ BEGIN
     EXEC #como_app N'CA-15: la aplicacion no usa fn_bandas_cancelacion directo (229)', @sql, 229;
 END
 ELSE
-    PRINT N'Sin usuario app_hospital: se omiten las comprobaciones de permisos de CA-15';
+    -- Sin usuario de la aplicacion las comprobaciones de permisos no corren: eso es una falla, no un caso omitido xd
+    EXEC #verificar N'CA-15: hay un usuario de la aplicacion en rol_portal_paciente para comprobar los permisos', 0, N'sin usuario de la aplicacion en rol_portal_paciente; las comprobaciones de permisos no corrieron';
+
+-- ===== Barrido exitoso bajo INSERT ... EXEC sin transaccion exterior: el procedimiento abre su propia transaccion (sin ella el candado da 3918).
+-- Va al final porque confirma cambios en la copia de prueba (vence retenciones y completa reembolsos viejos) xd
+DECLARE @px int, @cx int, @fx varchar(20), @ix datetime2(3), @ax int, @x_exp int, @x_tc int = -1;
+EXEC #nuevo @run, 69, 1, @doc, @e_mge, @room, @sv, NULL, NULL, 0, 100, 1, @px OUTPUT, @cx OUTPUT, @fx OUTPUT, @ix OUTPUT, @ax OUTPUT;
+SET @e = 0;
+BEGIN TRY
+    DELETE FROM #bar;
+    INSERT INTO #bar (expiredCount, noShowCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 5;
+    SET @x_tc = @@TRANCOUNT;
+    SELECT @x_exp = expiredCount FROM #bar;
+END TRY
+BEGIN CATCH
+    SET @e = ERROR_NUMBER();
+    SET @x_tc = @@TRANCOUNT;
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+END CATCH;
+SET @det = CONCAT(N'error ', @e, N' contador ', @x_tc, N' vencidas ', @x_exp, N' estado ', (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cx));
+SET @ok = CASE WHEN @e = 0 AND @x_tc = 0 AND @x_exp >= 1 AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cx) = 3 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-89: el barrido termina bien bajo INSERT ... EXEC sin transaccion exterior (ni 3918 ni 3915), vence la retencion y deja el contador en 0', @ok, @det;
 
 -- ===== Resumen: si algo fallo, termina con error para que sqlcmd -b devuelva un codigo distinto de cero xd
 DECLARE @total int = (SELECT COUNT(*) FROM #res), @fallas int = (SELECT COUNT(*) FROM #res WHERE ok = 0);
