@@ -5756,8 +5756,9 @@ GO
 -- Desactiva o reactiva con referencia de tiempo explicita. Con el candado agenda_citas, igual que el agendado, para que una cita
 -- nueva no entre mientras se cuentan las citas futuras. La desactivacion se rechaza con doctores activos, con citas futuras
 -- pagadas o agendadas con el plazo de pago vigente (una retencion vencida que aun no barrio el proceso periodico no cuenta), si quedarian
--- menos de diez especialidades activas (RN-18), o con servicios activos, tecnicos activos o servicios pagados por realizarse en su
--- laboratorio (no se cancelan, D-78; el tecnico pertenece a un laboratorio, D-84). Interno: no se concede a la aplicacion xd
+-- menos de diez especialidades activas (RN-18), con servicios activos cuya unica liga vigente a una especialidad activa es la suya (D-104:
+-- si tienen otra, solo se retira esta liga), tecnicos activos o servicios pagados por realizarse en su laboratorio (no se cancelan, D-78;
+-- el tecnico pertenece a un laboratorio, D-84). Interno: no se concede a la aplicacion xd
 CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_especialidad_con_referencia
     @identificador_administrador varchar(20),
     @id_especialidad smallint,
@@ -5791,8 +5792,13 @@ BEGIN
                     THROW 51044, N'La especialidad tiene citas futuras agendadas o pagadas y no se puede desactivar.', 1;
                 SELECT @activas = COUNT(*) FROM dbo.especialidad AS e WHERE e.activo = 1;
                 IF @activas - 1 < 10 THROW 51044, N'Debe haber al menos diez especialidades activas.', 1;
+                -- D-104: un servicio activo con otra liga vigente a una especialidad activa solo pierde esta liga (abajo); el que no tiene otra
+                -- (o cuyas otras ligas apuntan a especialidades inactivas) bloquea la baja xd
                 IF EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es JOIN dbo.servicio AS s ON s.id_servicio = es.id_servicio
-                           WHERE es.id_especialidad = @id_especialidad AND es.activo = 1 AND s.activo = 1)
+                           WHERE es.id_especialidad = @id_especialidad AND es.activo = 1 AND s.activo = 1
+                             AND NOT EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS o JOIN dbo.especialidad AS eo ON eo.id_especialidad = o.id_especialidad
+                                             WHERE o.id_servicio = es.id_servicio AND o.id_especialidad <> @id_especialidad
+                                               AND o.activo = 1 AND o.fecha_retiro IS NULL AND eo.activo = 1))
                     THROW 51044, N'La especialidad tiene servicios activos y no se puede desactivar.', 1;
                 IF EXISTS (SELECT 1 FROM dbo.tecnico AS tc JOIN dbo.empleado AS em ON em.id_empleado = tc.id_tecnico
                            WHERE tc.id_especialidad = @id_especialidad AND em.activo = 1)
@@ -5805,6 +5811,11 @@ BEGIN
                              AND (ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre_esp
                                   OR EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = ss.id_servicio AND es.id_especialidad = @id_especialidad AND es.fecha_retiro IS NULL)))
                     THROW 51044, N'La especialidad tiene servicios pagados por realizarse en su laboratorio y no se puede desactivar.', 1;
+                -- D-104: con todas las guardias superadas, retira (nunca borra) la liga de esta especialidad en los servicios activos que
+                -- siguen ligados a otra especialidad activa; en la misma transaccion xd
+                UPDATE es SET activo = 0, fecha_retiro = @ref
+                FROM dbo.especialidad_servicio AS es JOIN dbo.servicio AS s ON s.id_servicio = es.id_servicio
+                WHERE es.id_especialidad = @id_especialidad AND es.activo = 1 AND es.fecha_retiro IS NULL AND s.activo = 1;
             END;
             UPDATE dbo.especialidad SET activo = @activo WHERE id_especialidad = @id_especialidad;
         END;
@@ -5935,8 +5946,8 @@ GO
 -- inactivo no se ofrece en el laboratorio de sus especialidades. Cambiar el ambito se rechaza con servicios pagados por realizarse (quedarian en
 -- el laboratorio anterior); quitar una especialidad se rechaza con servicios por realizarse congelados en el laboratorio de ESA especialidad
 -- (mismas ventanas que la desactivacion de la especialidad; agregar una es libre); y cambiar el ambito o la lista con el servicio inactivo se
--- rechaza (reactivalo en la misma llamada o antes). Una especialidad inactiva no recibe ligas: ni al agregarla ni al reactivar un servicio ligado a
--- ella (se piden todas activas, lectura conservadora abierta en SPEC-017). Desactivar se rechaza si quedarian menos de tres servicios activos
+-- rechaza (reactivalo en la misma llamada o antes). Una especialidad inactiva no recibe ligas al agregarla; al reactivar un servicio (D-104)
+-- basta una liga a una especialidad activa y las ligas a especialidades inactivas quedan retiradas. Desactivar se rechaza si quedarian menos de tres servicios activos
 -- distintos del personalizado (RN-18). El servicio personalizado solo admite cambiar la descripcion: su precio de 100.00, su nombre, su ambito,
 -- su marca de receta, su bandera de reserva en linea y su estado quedan fijos. Los cambios aplican a ventas y reservas nuevas.
 -- Devuelve specialtyIds, la lista vigente despues del cambio xd
@@ -6025,7 +6036,14 @@ BEGIN
                                                                   WHERE e.id_especialidad IN (SELECT id_especialidad FROM @ant EXCEPT SELECT id_especialidad FROM @nuevas)))
                 THROW 51045, N'El servicio tiene reservas pagadas por realizarse en el laboratorio de una especialidad que se quita; no se quita hasta que se realicen.', 1;
         END;
-        -- Una especialidad inactiva no recibe ligas: ni al agregarla ni al reactivar un servicio ligado a ella xd
+        -- D-104: reactivar un servicio de especialidad pide al menos una liga vigente a una especialidad activa, no todas; las ligas a
+        -- especialidades inactivas quedan fuera de la lista y se retiran abajo xd
+        IF @a_nuevo = 'specialty' AND @mueve = 0 AND @act_ant = 0 AND @act_nuevo = 1 AND @lista IS NULL
+        BEGIN
+            DELETE x FROM @nuevas AS x JOIN dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) ON e.id_especialidad = x.id_especialidad WHERE e.activo = 0;
+            IF NOT EXISTS (SELECT 1 FROM @nuevas) THROW 51045, N'La especialidad está inactiva y no admite servicios.', 1;
+        END;
+        -- Una especialidad inactiva no recibe ligas: ni al agregarla ni al reactivar un servicio con una lista indicada xd
         IF @a_nuevo = 'specialty' AND (@mueve = 1 OR @cambia_lista = 1 OR (@act_ant = 0 AND @act_nuevo = 1))
         BEGIN
             SELECT @inactivas = COUNT(*) FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK)
