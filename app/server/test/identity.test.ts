@@ -13,7 +13,6 @@ process.env.HOSPITAL_NETWORK_CIDRS = '10.0.0.0/8';
 process.env.TRUSTED_PROXIES = '127.0.0.1/32, ::1/128';
 process.env.APP_ORIGIN = 'http://localhost:3000';
 process.env.SESSION_IDLE_MINUTES = '';
-process.env.SESSION_MAX_MINUTES = '';
 
 const { createApp } = await import('../app.js');
 const { resetMockIdentity, setMockHash, MOCK_PASSWORD, getCredential, startSession, validateSession } = await import('../identityMock.js');
@@ -214,6 +213,68 @@ describe('login (CA-02 to CA-06)', () => {
   it('an Origin equal to the Host of the request is accepted (a LAN device over plain HTTP sends no Sec-Fetch-Site)', async () => {
     const same = await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD }, origin: base });
     assert.equal(same.status, 200);
+  });
+});
+
+describe('sign-in protection (D-103): 5 consecutive failures lock the access value for 15 minutes; sessions last 8 hours', () => {
+  const bad = (access: string, from = INSIDE) => call('POST', '/api/auth/login', { body: { access, password: 'incorrecta' }, from });
+  const good = (access: string, from = INSIDE) => call('POST', '/api/auth/login', { body: { access, password: MOCK_PASSWORD }, from });
+  const withClock = async (offsetMinutes: number, fn: () => Promise<void>) => {
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + offsetMinutes * 60000;
+      await fn();
+    } finally {
+      Date.now = realNow;
+    }
+  };
+
+  it('five failures lock the access: the sixth attempt is 429 even with the right password', async () => {
+    for (let i = 0; i < 5; i++) assert.equal((await bad('REC-00001')).status, 401);
+    const locked = await good('REC-00001');
+    assert.equal(locked.status, 429);
+    assert.equal(locked.body.code, 'RATE_LIMITED');
+    assert.equal(locked.setCookie, null);
+  });
+
+  it('four failures do not lock', async () => {
+    for (let i = 0; i < 4; i++) await bad('REC-00001');
+    assert.equal((await good('REC-00001')).status, 200);
+  });
+
+  it('a success ends the streak: only failures after the last success count', async () => {
+    for (let i = 0; i < 4; i++) await bad('REC-00001');
+    assert.equal((await good('REC-00001')).status, 200);
+    for (let i = 0; i < 4; i++) assert.equal((await bad('REC-00001')).status, 401);
+    assert.equal((await good('REC-00001')).status, 200);
+  });
+
+  it('the lock is per access value, not per address: another address is locked too, other accesses are not', async () => {
+    for (let i = 0; i < 5; i++) await bad('REC-00001', INSIDE);
+    assert.equal((await good('rec-00001', '10.2.2.2')).status, 429); // normalized value xd
+    assert.equal((await good('CAJ-00001')).status, 200);
+  });
+
+  it('an unknown access value is locked the same way, with the same response', async () => {
+    for (let i = 0; i < 5; i++) assert.equal((await bad('nadie@correo.demo')).status, 401);
+    const unknown = await bad('nadie@correo.demo', '10.3.3.3');
+    for (let i = 0; i < 5; i++) await bad('paciente.demo@correo.demo');
+    const known = await bad('paciente.demo@correo.demo', '10.3.3.3');
+    assert.equal(unknown.status, 429);
+    assert.deepEqual(unknown.body, known.body);
+  });
+
+  it('after 15 minutes the access works again, and failures older than the window do not count', async () => {
+    for (let i = 0; i < 5; i++) await bad('REC-00001');
+    assert.equal((await good('REC-00001')).status, 429);
+    await withClock(14, async () => assert.equal((await good('REC-00001')).status, 429));
+    await withClock(16, async () => assert.equal((await good('REC-00001')).status, 200));
+  });
+
+  it('a session older than 8 hours is refused by default, and one younger is not', async () => {
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    await withClock(479, async () => assert.equal((await call('GET', '/api/auth/session', { cookie: c, from: OUTSIDE })).status, 200));
+    await withClock(481, async () => assert.equal((await call('GET', '/api/auth/session', { cookie: c, from: OUTSIDE })).status, 401));
   });
 });
 

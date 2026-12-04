@@ -29,7 +29,7 @@ export function toSessionInfo(a: Actor): SessionInfo {
   return { role: a.role, displayName: a.displayName, identifier: a.identifier, patients: a.patients };
 }
 
-// POST /api/auth/login: format, optional throttle, credential, Argon2id, then state and network, then the session (RNF-11, CA-01 to CA-06) xd
+// POST /api/auth/login: format, throttle (D-103), credential, Argon2id, then state and network, then the session (RNF-11, CA-01 to CA-06) xd
 authRouter.post('/login', async (req, res) => {
   const body = req.body as Partial<LoginRequest> | null;
   if (typeof body !== 'object' || body === null || Array.isArray(body) || typeof body.password !== 'string' || body.password.length === 0 || body.password.length > PASSWORD_MAX_LENGTH) {
@@ -39,8 +39,9 @@ authRouter.post('/login', async (req, res) => {
   if (!parsed) throw new AppError('LOGIN_FORMAT_INVALID');
   const ip = clientAddress(req) ?? null;
   const { maxAttempts, windowMinutes } = config.loginThrottle;
-  if (maxAttempts !== null && windowMinutes !== null && (await identity.countFailures(parsed.access, ip, windowMinutes)) >= maxAttempts) {
-    throw new AppError('RATE_LIMITED'); // disabled until Q-2 sets a rule xd
+  // D-103: counted per access value regardless of client address, before any account lookup, so an unknown value is throttled the same way xd
+  if (maxAttempts !== null && windowMinutes !== null && (await identity.countFailures(parsed.access, null, windowMinutes)) >= maxAttempts) {
+    throw new AppError('RATE_LIMITED');
   }
   const credential = await identity.getCredential(parsed.access);
   // An unknown account is verified against a dummy hash, so the answer takes about the same time either way (CA-02) xd

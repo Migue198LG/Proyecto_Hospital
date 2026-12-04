@@ -104,6 +104,7 @@ export function resetMockIdentity(): void {
   sessions.clear();
   accounts = undefined;
   failures.length = 0;
+  successes.length = 0;
 }
 
 // Test helper: replaces the stored hash of an account (for example with the seeded placeholder marker) xd
@@ -112,7 +113,9 @@ export async function setMockHash(access: string, hash: string): Promise<void> {
   if (a) a.hash = hash;
 }
 
-const failures: Array<{ access: string; ip: string | null; at: number }> = [];
+const failures: Array<{ access: string; ip: string | null; at: number; seq: number }> = [];
+const successes: Array<{ accountId: number; seq: number }> = []; // sign-in successes end the streak of failures (D-103) xd
+let seq = 0;
 
 export async function getCredential(access: string): Promise<Credential | undefined> {
   const a = (await load()).find((x) => normalize(x.access) === normalize(access));
@@ -120,12 +123,15 @@ export async function getCredential(access: string): Promise<Credential | undefi
 }
 
 export async function recordFailure(_accountId: number | null, access: string, ip: string | null): Promise<void> {
-  failures.push({ access: normalize(access), ip, at: Date.now() });
+  failures.push({ access: normalize(access), ip, at: Date.now(), seq: (seq += 1) });
 }
 
+// Same rule as fn_intentos_fallidos_recientes: failures in the window after the last success of the account the access resolves to; a null address means any xd
 export async function countFailures(access: string, ip: string | null, windowMinutes: number): Promise<number> {
   const since = Date.now() - windowMinutes * 60000;
-  return failures.filter((f) => f.access === normalize(access) && f.ip === ip && f.at >= since).length;
+  const account = (await load()).find((x) => normalize(x.access) === normalize(access));
+  const lastSuccess = Math.max(0, ...successes.filter((s) => s.accountId === account?.id).map((s) => s.seq));
+  return failures.filter((f) => f.access === normalize(access) && (ip === null || f.ip === ip) && f.at >= since && f.seq > lastSuccess).length;
 }
 
 export async function startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, _ip: string | null, maxMinutes: number | null, newHash: string | null): Promise<Actor> {
@@ -135,6 +141,7 @@ export async function startSession(accountId: number, verifiedHash: string, toke
   if (a.hash !== verifiedHash) throw new AppError('PASSWORD_STALE');
   if (newHash) a.hash = newHash;
   const now = Date.now();
+  successes.push({ accountId, seq: (seq += 1) });
   sessions.set(keyOf(tokenHash), { accountId, last: now, revoked: false, expiresAt: maxMinutes === null ? null : now + maxMinutes * 60000 });
   return toActor(a);
 }

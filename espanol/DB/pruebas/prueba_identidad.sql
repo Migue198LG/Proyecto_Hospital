@@ -400,6 +400,18 @@ EXEC #q N'CA-03: login_succeeded con IP y el rol como actor', N'EXISTS (SELECT 1
 EXEC #q N'CA-03: ningun resultado de actor trae una columna de hash', N'NOT EXISTS (SELECT 1 FROM sys.dm_exec_describe_first_result_set_for_object(OBJECT_ID(''dbo.usp_leer_actor_sesion''), NULL) WHERE name LIKE ''%hash%'' OR name LIKE ''%password%'')';
 EXEC #c N'Vida maxima: sesion con 10 minutos', 0, N'EXEC dbo.usp_iniciar_sesion_con_referencia @ctaB, @hp, @h, NULL, 10, NULL, @t0;', 'B1';
 EXEC #q N'Vida maxima: la fecha de vencimiento es inicio + 10 minutos', N'(SELECT fecha_vencimiento FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-B1'')) = @tm10';
+-- D-103: el bloqueo cuenta por valor de acceso (sin importar la IP) y solo los fallos posteriores al ultimo inicio correcto de la cuenta xd
+EXEC #c N'D-103: dos intentos fallidos de la cuenta A desde dos IP, despues de su inicio correcto', 0, N'EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, ''10.1.1.1''; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, ''10.7.7.7'';';
+EXEC #q N'D-103: sin IP cuenta los dos de ambas IP y no el fallo anterior al inicio correcto', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emAU, NULL, DATEADD(hour, -1, SYSUTCDATETIME()))) = 2';
+EXEC #q N'D-103: con IP sigue contando solo esa IP', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emAU, ''10.1.1.1'', DATEADD(hour, -1, SYSUTCDATETIME()))) = 1';
+EXEC #c N'D-103: el procedimiento de conteo responde sin IP', 0, N'EXEC dbo.usp_contar_intentos_fallidos @acceso = @emAU, @ip_cliente = NULL, @ventana_minutos = 15;';
+EXEC #q N'D-103: un acceso desconocido cuenta todos sus fallos de la ventana, de cualquier IP', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emFU, NULL, DATEADD(hour, -1, SYSUTCDATETIME()))) = 3';
+EXEC #q N'D-103: limite de la ventana: un instante posterior a los intentos no los cuenta', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emAU, NULL, DATEADD(minute, 1, SYSUTCDATETIME()))) = 0';
+EXEC #c N'D-103: nuevo inicio correcto de la cuenta A', 0, N'EXEC dbo.usp_iniciar_sesion_con_referencia @id_cuenta = @ctaA, @hash_verificado = @hp, @hash_token = @h, @ip_cliente = ''10.7.7.7'', @minutos_vida_maxima = NULL, @hash_nuevo = NULL, @fecha_referencia = @t0;', 'A10';
+EXEC #q N'D-103: un inicio correcto termina la racha de cualquier IP', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emAU, NULL, DATEADD(hour, -1, SYSUTCDATETIME()))) = 0';
+EXEC #c N'D-103: un fallo despues del inicio correcto', 0, N'EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, ''10.9.9.9'';';
+EXEC #q N'D-103: la racha vuelve a empezar en uno', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emAU, NULL, DATEADD(hour, -1, SYSUTCDATETIME()))) = 1';
+EXEC #q N'D-103: el acceso desconocido no se ve afectado por el inicio de otra cuenta', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emFU, NULL, DATEADD(hour, -1, SYSUTCDATETIME()))) = 3';
 -- Autoprueba de la fotografia: sin mutacion la comparacion no encuentra diferencias, y cada mutacion deliberada, dentro de una transaccion que se
 -- deshace, debe hacer que la encuentre (cada tabla fotografiada, el contacto aparte, los dos sentidos y un cambio solo de mayusculas). Asi se
 -- demuestra que #igual puede fallar; una mutacion que no se pueda aplicar es una falla de la autoprueba xd

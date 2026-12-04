@@ -1176,6 +1176,90 @@ EXEC #verificar N'CA-05: la cita anterior conserva 600.00 y la agendada despues 
 -- El doctor de esta corrida se apaga al final para que la limpieza de la siguiente pueda desactivar la especialidad xd
 UPDATE dbo.doctor SET activo = 0 WHERE id_doctor IN (SELECT id_empleado FROM dbo.empleado WHERE apellido_paterno LIKE N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'%');
 
+-- ===== D-104: desactivar una especialidad con un servicio que tiene otras especialidades solo retira esa liga; reactivar un servicio pide una liga activa xd
+-- Seis especialidades nuevas (A a F) con codigos propios; las que quedan activas las desactiva la corrida siguiente xd
+DECLARE @k104 TABLE (n tinyint NOT NULL PRIMARY KEY, cod char(3) NOT NULL);
+DECLARE @n104 tinyint = 1, @cod104 char(3);
+WHILE @n104 <= 6
+BEGIN
+    SET @cod104 = 'T' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26);
+    IF NOT EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @cod104) AND NOT EXISTS (SELECT 1 FROM @k104 WHERE cod = @cod104)
+    BEGIN
+        INSERT INTO @k104 (n, cod) VALUES (@n104, @cod104);
+        SET @n104 += 1;
+    END;
+END;
+INSERT INTO #ctx (k, v) SELECT 'ck' + CAST(n AS varchar(1)), cod FROM @k104;
+DECLARE @nm104 tinyint = 1;
+WHILE @nm104 <= 6
+BEGIN
+    SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm}'', @nombre = N''{pref}D104' + CHAR(64 + @nm104)
+             + N''', @codigo = ''{ck' + CAST(@nm104 AS varchar(1)) + N'}'', @precio = 500.00;';
+    EXEC #esperar N'D-104: se crea una especialidad de prueba', @sql, 0;
+    INSERT INTO #ctx (k, v) SELECT 'z' + CHAR(64 + @nm104), CAST(id_especialidad AS nvarchar(10)) FROM dbo.especialidad WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D104' + CHAR(64 + @nm104);
+    SET @nm104 += 1;
+END;
+-- Servicio 1: ligado a A y B; desactivar A solo retira su liga
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}D1'', @precio = 120.00, @ambito = ''specialty'', @ids_especialidad = N''[{zA},{zB}]'';';
+EXEC #esperar N'D-104: se crea un servicio ligado a dos especialidades', @sql, 0;
+DECLARE @sv1 smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D1');
+INSERT INTO #ctx (k, v) VALUES ('sv1', CAST(@sv1 AS nvarchar(10)));
+SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zA}, @activo = 0;';
+EXEC #esperar N'D-104: se desactiva una especialidad cuyo servicio tiene otra especialidad activa', @sql, 0;
+DECLARE @xA smallint = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zA'), @xB smallint = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zB');
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.especialidad WHERE id_especialidad = @xA AND activo = 0)
+                AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sv1 AND id_especialidad = @xA AND activo = 0 AND fecha_retiro IS NOT NULL)
+                AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sv1 AND id_especialidad = @xB AND activo = 1 AND fecha_retiro IS NULL)
+                AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sv1) = 2
+                AND EXISTS (SELECT 1 FROM dbo.servicio WHERE id_servicio = @sv1 AND activo = 1) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-104: la liga de A queda retirada con fecha_retiro, la de B vigente, nada se borra y el servicio sigue activo', @ok, N'las ligas no coinciden';
+-- Servicio 2: ligado solo a C; desactivar C se rechaza y no escribe nada
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}D2'', @precio = 130.00, @ambito = ''specialty'', @ids_especialidad = N''[{zC}]'';';
+EXEC #esperar N'D-104: se crea un servicio ligado solo a C', @sql, 0;
+EXEC #foto 'f104a';
+SET @sql = N'EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zC}, @activo = 0;';
+EXEC #esperar N'D-104: una especialidad cuyo servicio activo no tiene otra liga no se desactiva (51044)', @sql, 51044, N'servicios activos';
+EXEC #igual N'D-104: ese rechazo no escribio nada', 'f104a';
+-- Servicio 3: ligado a C y D, con D inactiva (se apaga a mano: por el procedimiento su liga se retiraria); desactivar C se rechaza
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}D3'', @precio = 140.00, @ambito = ''specialty'', @ids_especialidad = N''[{zC},{zD}]'';';
+EXEC #esperar N'D-104: se crea un servicio ligado a C y D', @sql, 0;
+DECLARE @sv3 smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D3');
+INSERT INTO #ctx (k, v) VALUES ('sv3', CAST(@sv3 AS nvarchar(10)));
+UPDATE dbo.especialidad SET activo = 0 WHERE id_especialidad = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zD');
+EXEC #foto 'f104b';
+SET @sql = N'EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zC}, @activo = 0;';
+EXEC #esperar N'D-104: si la otra liga apunta a una especialidad inactiva, C tampoco se desactiva (51044)', @sql, 51044, N'servicios activos';
+EXEC #igual N'D-104: ese rechazo tampoco escribio nada', 'f104b';
+UPDATE dbo.especialidad SET activo = 1 WHERE id_especialidad = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zD');
+-- Reactivacion: el servicio 3 se desactiva, D se desactiva (ya sin servicios activos) y reactivar el servicio recupera solo la liga de C
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sv3}, @activo = 0;';
+EXEC #esperar N'D-104: se desactiva el servicio ligado a C y D', @sql, 0;
+SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zD}, @activo = 0;';
+EXEC #esperar N'D-104: se desactiva D (su unico servicio esta inactivo)', @sql, 0;
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sv3}, @activo = 1;';
+EXEC #esperar N'D-104: reactivar un servicio con una liga a una especialidad activa y otra a una inactiva se acepta', @sql, 0;
+DECLARE @xC smallint = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zC'), @xD smallint = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zD');
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.servicio WHERE id_servicio = @sv3 AND activo = 1)
+                AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sv3 AND id_especialidad = @xC AND activo = 1 AND fecha_retiro IS NULL)
+                AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sv3 AND id_especialidad = @xD AND activo = 0 AND fecha_retiro IS NOT NULL)
+                AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sv3) = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-104: solo la liga de la especialidad activa queda vigente; la de la inactiva queda retirada', @ok, N'las ligas no coinciden';
+-- Servicio 4: ligado a E y F, ambas inactivas al reactivarlo; se rechaza y no escribe nada
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}D4'', @precio = 150.00, @ambito = ''specialty'', @ids_especialidad = N''[{zE},{zF}]'';';
+EXEC #esperar N'D-104: se crea un servicio ligado a E y F', @sql, 0;
+DECLARE @sv4 smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D4');
+INSERT INTO #ctx (k, v) VALUES ('sv4', CAST(@sv4 AS nvarchar(10)));
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sv4}, @activo = 0;';
+EXEC #esperar N'D-104: se desactiva el servicio ligado a E y F', @sql, 0;
+SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zE}, @activo = 0;';
+EXEC #esperar N'D-104: se desactiva E', @sql, 0;
+SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zF}, @activo = 0;';
+EXEC #esperar N'D-104: se desactiva F', @sql, 0;
+EXEC #foto 'f104c';
+SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sv4}, @activo = 1;';
+EXEC #esperar N'D-104: reactivar un servicio con todas sus ligas en especialidades inactivas se rechaza (51045)', @sql, 51045, N'inactiva';
+EXEC #igual N'D-104: ese rechazo no escribio nada', 'f104c';
+
 -- Revision de Codex de PR #7: fn_texto_limpio con 4000 caracteres conserva el texto (el centinela ya no se trunca) xd
 SET @ok = CASE WHEN dbo.fn_texto_limpio(REPLICATE(N' ', 3997) + N'abc') = N'abc'
                 AND dbo.fn_texto_limpio(N'abc' + REPLICATE(N' ', 3997)) = N'abc'

@@ -37,6 +37,12 @@ export function parseOrigins(raw: string | undefined, port: number): string[] {
   return origins;
 }
 
+// Optional positive integer; unset means the default, an explicit empty value means "not configured" (null); invalid stops startup xd
+export function parseMinutesWithDefault(name: string, raw: string | undefined, fallback: number | null, max = 525600): number | null {
+  if (raw === undefined) return fallback;
+  return parseOptionalMinutes(name, raw, max);
+}
+
 // Optional positive integer (minutes); empty means "not configured" (null); invalid stops startup. The values for the session limits are open (Q-2) xd
 export function parseOptionalMinutes(name: string, raw: string | undefined, max = 525600): number | null {
   if (raw === undefined || raw.trim() === '') return null;
@@ -95,19 +101,19 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   useMocks: parseUseMocks(process.env.USE_MOCKS),
   refundSimulatedDelayMinutes: parseRefundDelay(process.env.REFUND_SIMULATED_DELAY_MINUTES), // simulated refunds complete after this delay (D-38) xd
-  // Identity and sessions (SPEC-009). Every value that is open under Q-2 or P-10 is configurable and off by default xd
+  // Identity and sessions (SPEC-009). D-103 sets provisional defaults (5 failed attempts lock an access value for 15 minutes; sessions last 8 hours); the rest stays open under Q-2 or P-10, configurable and off by default xd
   appOrigins: parseOrigins(process.env.APP_ORIGIN, Number(process.env.PORT ?? 3000)),
   session: {
     cookieName: parseCookieName(process.env.SESSION_COOKIE_NAME),
     cookieSameSite: parseSameSite(process.env.SESSION_COOKIE_SAMESITE),
     cookieSecure: parseFlag('SESSION_COOKIE_SECURE', process.env.SESSION_COOKIE_SECURE, false), // true when the site runs on HTTPS (SPEC-019) xd
     idleMinutes: parseOptionalMinutes('SESSION_IDLE_MINUTES', process.env.SESSION_IDLE_MINUTES), // null: no idle expiry (Q-2) xd
-    maxMinutes: parseOptionalMinutes('SESSION_MAX_MINUTES', process.env.SESSION_MAX_MINUTES), // null: no absolute lifetime (Q-2) xd
+    maxMinutes: parseMinutesWithDefault('SESSION_MAX_MINUTES', process.env.SESSION_MAX_MINUTES, 480), // 8 hours from sign-in (D-103); an explicit empty value means no absolute lifetime xd
     revokeOtherSessionsOnPasswordChange: parseFlag('PASSWORD_REVOKE_OTHER_SESSIONS', process.env.PASSWORD_REVOKE_OTHER_SESSIONS, true), // SPEC-009 behavior; the owner may decline xd
   },
   loginThrottle: {
-    maxAttempts: parseOptionalMinutes('LOGIN_THROTTLE_MAX_ATTEMPTS', process.env.LOGIN_THROTTLE_MAX_ATTEMPTS, 1000), // null: disabled (Q-2, RNF-11) xd
-    windowMinutes: parseOptionalMinutes('LOGIN_THROTTLE_WINDOW_MINUTES', process.env.LOGIN_THROTTLE_WINDOW_MINUTES, 1440),
+    maxAttempts: parseMinutesWithDefault('LOGIN_THROTTLE_MAX_ATTEMPTS', process.env.LOGIN_THROTTLE_MAX_ATTEMPTS, 5, 1000), // 5 consecutive failures per access value (D-103); an explicit empty value disables the throttle xd
+    windowMinutes: parseMinutesWithDefault('LOGIN_THROTTLE_WINDOW_MINUTES', process.env.LOGIN_THROTTLE_WINDOW_MINUTES, 15, 1440), // lock duration and counting window (D-103) xd
   },
   staffRolesNetworkOnly: parseStaffRoles(process.env.STAFF_ROLES_NETWORK_ONLY),
   network: {
