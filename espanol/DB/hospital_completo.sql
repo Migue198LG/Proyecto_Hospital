@@ -7474,7 +7474,8 @@ RETURN
 );
 GO
 
--- Intentos fallidos de un acceso desde una IP en una ventana (SPEC-009/CA-18); la aplicacion del limite esta desactivada hasta Q-2 xd
+-- Intentos fallidos consecutivos de un valor de acceso (SPEC-009/CA-18; D-103): los de la ventana que siguen al ultimo inicio de sesion correcto de la cuenta
+-- que ese acceso resuelve; un acceso desconocido cuenta todos los de la ventana. @ip_cliente nulo significa cualquier IP (el bloqueo es por acceso, no por IP) xd
 CREATE OR ALTER FUNCTION dbo.fn_intentos_fallidos_recientes (@acceso nvarchar(254), @ip_cliente varchar(45), @desde datetime2(3))
 RETURNS TABLE
 AS
@@ -7484,8 +7485,16 @@ RETURN
     FROM dbo.bitacora_evento_cuenta AS b
     WHERE b.tipo_evento = 'login_failed'
       AND b.acceso_intentado = dbo.fn_normalizar_acceso(@acceso)
-      AND ISNULL(b.ip_cliente, '') = ISNULL(@ip_cliente, '')
+      AND (@ip_cliente IS NULL OR b.ip_cliente = @ip_cliente)
       AND b.fecha_registro >= @desde
+      AND NOT EXISTS (SELECT 1
+                      FROM dbo.bitacora_evento_cuenta AS s
+                      WHERE s.tipo_evento = 'login_succeeded'
+                        AND s.id_bitacora_evento_cuenta > b.id_bitacora_evento_cuenta
+                        AND s.id_cuenta_usuario = (SELECT TOP (1) cu.id_cuenta_usuario
+                                                   FROM dbo.cuenta_usuario AS cu
+                                                   WHERE cu.correo_acceso = dbo.fn_normalizar_correo(@acceso)
+                                                      OR cu.identificador_institucional = UPPER(LTRIM(RTRIM(@acceso)))))
 );
 GO
 
