@@ -29,7 +29,8 @@ export interface Credential {
 export interface IdentityService {
   getCredential(access: string): Promise<Credential | undefined>;
   recordFailure(accountId: number | null, access: string, ip: string | null): Promise<void>;
-  countFailures(access: string, ip: string | null, windowMinutes: number): Promise<number>;
+  // Milliseconds left of the D-103 lock of an access value (0: not locked) xd
+  accessLockRemainingMs(access: string, maxAttempts: number, lockMinutes: number): Promise<number>;
   // Throws AppError ACCOUNT_INACTIVE or PASSWORD_STALE (the route answers LOGIN_FAILED for the second one) xd
   startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, ip: string | null, maxMinutes: number | null, newHash: string | null): Promise<Actor>;
   // Throws AppError SESSION_INVALID xd

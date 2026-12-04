@@ -4,7 +4,7 @@
 import type { AccountStateResponse, ReceptionistAccountItem, Role, SessionPatient } from '../shared/contract.js';
 import { execProc, getPool, sql } from './db.js';
 import {
-  PROC_CHANGE_OWN_LOGIN_EMAIL, PROC_CHANGE_OWN_PASSWORD, PROC_COUNT_FAILED_LOGINS, PROC_END_SESSION, PROC_GET_CREDENTIAL, PROC_GET_SESSION_CREDENTIAL,
+  PROC_CHANGE_OWN_LOGIN_EMAIL, PROC_CHANGE_OWN_PASSWORD, PROC_ACCESS_LOCK, PROC_END_SESSION, PROC_GET_CREDENTIAL, PROC_GET_SESSION_CREDENTIAL,
   PROC_RECORD_FAILED_LOGIN, PROC_SET_RECEPTIONIST_ACCOUNT_STATE, PROC_SET_STAFF_ACCOUNT_STATE, PROC_START_SESSION, PROC_UPDATE_OWN_STAFF_CONTACT,
   PROC_VALIDATE_SESSION, VIEW_ADMIN_RECEPTIONIST_ACCOUNTS,
 } from './dbNames.js';
@@ -61,13 +61,14 @@ export async function recordFailure(accountId: number | null, access: string, ip
   });
 }
 
-export async function countFailures(access: string, ip: string | null, windowMinutes: number): Promise<number> {
-  const [rows] = await execProc<{ failedCount: number }>(PROC_COUNT_FAILED_LOGINS, {
+// Milliseconds left of the lock of an access value (0 when it is not locked): 5 consecutive failures lock it for the window from the 5th (D-103) xd
+export async function accessLockRemainingMs(access: string, maxAttempts: number, lockMinutes: number): Promise<number> {
+  const [rows] = await execProc<{ lockRemainingMs: number }>(PROC_ACCESS_LOCK, {
     acceso: { type: sql.NVarChar(4000), value: access },
-    ip_cliente: { type: sql.VarChar(45), value: ip },
-    ventana_minutos: { type: sql.Int, value: windowMinutes },
+    max_intentos: { type: sql.Int, value: maxAttempts },
+    minutos_bloqueo: { type: sql.Int, value: lockMinutes },
   });
-  return Number(rows?.[0]?.failedCount ?? 0);
+  return Number(rows?.[0]?.lockRemainingMs ?? 0);
 }
 
 export async function startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, ip: string | null, maxMinutes: number | null, newHash: string | null): Promise<Actor> {

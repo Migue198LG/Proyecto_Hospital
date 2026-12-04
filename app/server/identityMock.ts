@@ -126,12 +126,15 @@ export async function recordFailure(_accountId: number | null, access: string, i
   failures.push({ access: normalize(access), ip, at: Date.now(), seq: (seq += 1) });
 }
 
-// Same rule as fn_intentos_fallidos_recientes: failures in the window after the last success of the account the access resolves to; a null address means any xd
-export async function countFailures(access: string, ip: string | null, windowMinutes: number): Promise<number> {
-  const since = Date.now() - windowMinutes * 60000;
+// Same rule as fn_bloqueo_acceso: the streak is every failure after the last success of the account the access resolves to (no time limit); the
+// failure number k * maxAttempts locks the value for lockMinutes from its instant xd
+export async function accessLockRemainingMs(access: string, maxAttempts: number, lockMinutes: number): Promise<number> {
   const account = (await load()).find((x) => normalize(x.access) === normalize(access));
   const lastSuccess = Math.max(0, ...successes.filter((s) => s.accountId === account?.id).map((s) => s.seq));
-  return failures.filter((f) => f.access === normalize(access) && (ip === null || f.ip === ip) && f.at >= since && f.seq > lastSuccess).length;
+  const streak = failures.filter((f) => f.access === normalize(access) && f.seq > lastSuccess).sort((a, b) => a.seq - b.seq);
+  if (streak.length < maxAttempts) return 0;
+  const trigger = streak[Math.floor(streak.length / maxAttempts) * maxAttempts - 1]!;
+  return Math.max(0, trigger.at + lockMinutes * 60000 - Date.now());
 }
 
 export async function startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, _ip: string | null, maxMinutes: number | null, newHash: string | null): Promise<Actor> {

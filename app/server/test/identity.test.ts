@@ -271,6 +271,44 @@ describe('sign-in protection (D-103): 5 consecutive failures lock the access val
     await withClock(16, async () => assert.equal((await good('REC-00001')).status, 200));
   });
 
+  it('the lock lasts the full 15 minutes from the 5th failure, whatever the spread of the earlier ones (minutes 0, 3, 6, 9, 14)', async () => {
+    for (const minute of [0, 3, 6, 9, 14]) await withClock(minute, async () => assert.equal((await bad('REC-00001')).status, 401));
+    await withClock(15, async () => assert.equal((await good('REC-00001')).status, 429)); // a rolling window would let this one in xd
+    await withClock(28, async () => assert.equal((await good('REC-00001')).status, 429));
+    await withClock(30, async () => assert.equal((await good('REC-00001')).status, 200));
+  });
+
+  it('after the lock expires the next cycle needs five new failures', async () => {
+    for (let i = 0; i < 5; i++) await bad('REC-00001');
+    await withClock(16, async () => {
+      for (let i = 0; i < 4; i++) assert.equal((await bad('REC-00001')).status, 401); // failures 6 to 9: not locked xd
+      assert.equal((await bad('REC-00001')).status, 401); // the 10th is processed and triggers the second lock xd
+      assert.equal((await good('REC-00001')).status, 429);
+    });
+  });
+
+  it('the streak has no time limit: old failures still count until a success', async () => {
+    for (const day of [0, 1, 2, 3]) await withClock(day * 1440, async () => assert.equal((await bad('REC-00001')).status, 401));
+    await withClock(4 * 1440, async () => assert.equal((await bad('REC-00001')).status, 401));
+    await withClock(4 * 1440, async () => assert.equal((await good('REC-00001')).status, 429));
+  });
+
+  it('concurrent guesses cannot bypass the limit: after 4 failures, 20 parallel wrong passwords process one and lock the rest without verifying', async () => {
+    for (let i = 0; i < 4; i++) await bad('REC-00001');
+    const before = verifyStats.calls;
+    const replies = await Promise.all(Array.from({ length: 20 }, () => bad('REC-00001')));
+    assert.equal(replies.filter((r) => r.status === 401).length, 1);
+    assert.equal(replies.filter((r) => r.status === 429).length, 19);
+    assert.equal(verifyStats.calls - before, 1);
+  });
+
+  it('concurrent guesses on an unknown access value are limited the same way', async () => {
+    for (let i = 0; i < 4; i++) await bad('nadie@correo.demo');
+    const replies = await Promise.all(Array.from({ length: 20 }, () => bad('nadie@correo.demo')));
+    assert.equal(replies.filter((r) => r.status === 401).length, 1);
+    assert.equal(replies.filter((r) => r.status === 429).length, 19);
+  });
+
   it('a session older than 8 hours is refused by default, and one younger is not', async () => {
     const c = await login('paciente.demo@correo.demo', OUTSIDE);
     await withClock(479, async () => assert.equal((await call('GET', '/api/auth/session', { cookie: c, from: OUTSIDE })).status, 200));
