@@ -181,7 +181,8 @@ export async function changeLoginEmail(tokenHash: Buffer, currentHash: string, n
   if (account.role !== 'patient') throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
   if (account.hash !== currentHash) throw new AppError('PASSWORD_STALE');
   const email = newEmail.trim().toLowerCase();
-  if ((await load()).some((a) => a.id !== account.id && a.access.toLowerCase() === email)) throw new AppError('EMAIL_TAKEN');
+  // Same comparison as the sign-in lookup, as the database's unique index does with its collation: an equivalent spelling is taken xd
+  if ((await load()).some((a) => a.id !== account.id && normalize(a.access) === normalize(email))) throw new AppError('EMAIL_TAKEN');
   account.access = email;
   return email;
 }

@@ -578,6 +578,7 @@ EXEC #c N'Cambio de contrasena del doctor y del paciente por el mismo procedimie
 EXEC #c N'Siembra para el correo', 0, N'EXEC #sembrar @ctaA, ''E1'', @t0, NULL; EXEC #sembrar @ctaR1, ''E2'', @t0, NULL;';
 EXEC #foto 'f15';
 EXEC #cn N'CA-15: correo ocupado escrito con otras mayusculas', 'EMAIL_TAKEN', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @emBU, @tm20;', 'E1';
+EXEC #cn N'CA-15: correo ocupado escrito con una letra de ancho completo (la intercalacion lo iguala)', 'EMAIL_TAKEN', N'DECLARE @w nvarchar(254) = NCHAR(65328) + SUBSTRING(LTRIM(@emBU), 2, 254); EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @w, @tm20;', 'E1';
 EXEC #q N'CA-15: el correo de A no cambio y no hay evento', N'(SELECT correo_acceso FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaA) = ''pa'' + CAST(@run AS nvarchar(12)) + ''@prueba.local'' AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''login_email_changed'' AND id_bitacora_evento_cuenta > @ev0)';
 EXEC #cn N'CA-15: contrasena actual vieja', 'PASSWORD_STALE', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hn, @emN, @tm20;', 'E1';
 EXEC #cn N'CA-15: correo invalido', 'VALIDATION_ERROR', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, N''sin-arroba'', @tm20;', 'E1';

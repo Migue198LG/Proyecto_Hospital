@@ -543,6 +543,12 @@ describe('own credentials (CA-14, CA-15, CA-16)', () => {
     const taken = await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: 'OTRO.demo@correo.demo' } });
     assert.equal(taken.status, 409);
     assert.equal(taken.body.code, 'EMAIL_TAKEN');
+    // A spelling the database collation treats as the same address (fullwidth first letter) is taken too, and both accounts keep their logins xd
+    const wide = await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: '\uFF4Ftro.demo@correo.demo' } });
+    assert.equal(wide.status, 409);
+    assert.equal(wide.body.code, 'EMAIL_TAKEN');
+    assert.equal((await getCredential('otro.demo@correo.demo'))?.accountId, (await getCredential('OTRO.demo@correo.demo'))?.accountId);
+    assert.notEqual((await getCredential('otro.demo@correo.demo'))?.accountId, (await getCredential('paciente.demo@correo.demo'))?.accountId);
     const ok = await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: '  Nuevo.Demo@Correo.Demo ' } });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.loginEmail, 'nuevo.demo@correo.demo');
