@@ -10,6 +10,7 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Esta vista la redefine 009_cancelaciones.sql con el estado efectivo de D-91 (igual vw_agenda_doctor y vw_seguimiento_recepcion) xd
 -- Citas del paciente; los alias son los de PatientAppointment en app/shared/contract.ts xd
 CREATE OR ALTER VIEW dbo.vw_citas_paciente
 AS
