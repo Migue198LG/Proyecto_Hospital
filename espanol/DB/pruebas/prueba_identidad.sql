@@ -425,6 +425,11 @@ EXEC #c N'D-103: fallos seis a nueve (tras vencer el primero) no bloquean', 0, N
 EXEC #q N'D-103: el disparo vigente sigue siendo el quinto: ya vencido a los 16 minutos', N'(SELECT failedCount FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) = 9 AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) < DATEADD(minute, 16, SYSUTCDATETIME())';
 EXEC #c N'D-103: el fallo diez dispara el segundo bloqueo', 0, N'EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL;';
 EXEC #q N'D-103: el segundo bloqueo vence 15 minutos despues del fallo diez', N'(SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) > DATEADD(minute, 14, SYSUTCDATETIME()) AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) <= DATEADD(minute, 16, SYSUTCDATETIME())';
+-- Camino con el reloj real: fallos con la fecha por omision y el procedimiento concedido sin fecha de referencia (UTC en ambos lados) xd
+CREATE TABLE #bloqueo_real (failedCount int, lockRemainingMs int);
+INSERT INTO #bloqueo_real EXEC dbo.usp_consultar_bloqueo_acceso @acceso = @emL, @max_intentos = 5, @minutos_bloqueo = 15;
+EXEC #q N'D-103: el procedimiento sin referencia ve el segundo bloqueo con entre 14 y 15 minutos restantes', N'(SELECT COUNT(*) FROM #bloqueo_real WHERE failedCount = 10 AND lockRemainingMs > 840000 AND lockRemainingMs <= 900000) = 1';
+DROP TABLE #bloqueo_real;
 EXEC #c N'D-103: cuatro fallos mas de la cuenta A completan cinco desde su ultimo inicio', 0, N'EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL;';
 EXEC #q N'D-103: la cuenta A esta bloqueada', N'(SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emAU, 5, 15)) > SYSUTCDATETIME()';
 EXEC #c N'D-103: inicio correcto de la cuenta A', 0, N'EXEC dbo.usp_iniciar_sesion_con_referencia @id_cuenta = @ctaA, @hash_verificado = @hp, @hash_token = @h, @ip_cliente = NULL, @minutos_vida_maxima = NULL, @hash_nuevo = NULL, @fecha_referencia = @t0;', 'A11';

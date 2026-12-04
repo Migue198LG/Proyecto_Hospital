@@ -302,6 +302,17 @@ describe('sign-in protection (D-103): 5 consecutive failures lock the access val
     assert.equal(verifyStats.calls - before, 1);
   });
 
+  it('concurrent guesses split across spellings the database treats as one account share one lock', async () => {
+    const plain = 'paciente.demo@correo.demo';
+    const wide = '\uFF50aciente.demo@correo.demo'; // fullwidth first letter: another string for JavaScript, the same account for the collation xd
+    for (let i = 0; i < 4; i++) await bad(plain);
+    const before = verifyStats.calls;
+    const replies = await Promise.all(Array.from({ length: 20 }, (_, i) => bad(i % 2 === 0 ? plain : wide)));
+    assert.equal(replies.filter((r) => r.status === 401).length, 1);
+    assert.equal(replies.filter((r) => r.status === 429).length, 19);
+    assert.equal(verifyStats.calls - before, 1);
+  });
+
   it('concurrent guesses on an unknown access value are limited the same way', async () => {
     for (let i = 0; i < 4; i++) await bad('nadie@correo.demo');
     const replies = await Promise.all(Array.from({ length: 20 }, () => bad('nadie@correo.demo')));

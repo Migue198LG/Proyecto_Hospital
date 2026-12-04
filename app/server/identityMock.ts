@@ -66,7 +66,8 @@ function load(): Promise<MockAccount[]> {
 }
 
 const keyOf = (tokenHash: Buffer) => tokenHash.toString('hex');
-const normalize = (access: string) => (access.includes('@') ? access.trim().toLowerCase() : access.trim().toUpperCase());
+// NFKC stands in for the database collation, which also treats width variants as equal xd
+const normalize = (access: string) => (access.includes('@') ? access.normalize('NFKC').trim().toLowerCase() : access.normalize('NFKC').trim().toUpperCase());
 
 function toActor(a: MockAccount): Actor {
   return { accountId: a.id, role: a.role, identifier: a.identifier, displayName: a.displayName, patientId: a.patientId, employeeId: a.employeeId, doctorId: a.doctorId, patients: a.patients };
