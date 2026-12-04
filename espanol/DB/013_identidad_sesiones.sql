@@ -276,6 +276,38 @@ RETURN
 );
 GO
 
+-- Bloqueo de un valor de acceso (D-103): la racha son los fallos posteriores al ultimo inicio correcto de la cuenta que el acceso resuelve (sin limite
+-- de tiempo; un acceso desconocido cuenta todos sus fallos), de cualquier IP. Cada fallo numero multiplo de @max_intentos (el 5.o, 10.o...) dispara un
+-- bloqueo de @minutos_bloqueo desde ese fallo; no hay fallos durante un bloqueo porque la aplicacion rechaza antes de verificar la contrasena, asi que
+-- el siguiente ciclo de @max_intentos empieza al vencer. bloqueadoHasta es nulo si el ultimo disparo no existe; compararlo con la hora actual xd
+CREATE OR ALTER FUNCTION dbo.fn_bloqueo_acceso (@acceso nvarchar(254), @max_intentos int, @minutos_bloqueo int)
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH racha AS
+    (
+        SELECT b.fecha_registro AS fecha, ROW_NUMBER() OVER (ORDER BY b.id_bitacora_evento_cuenta) AS n
+        FROM dbo.bitacora_evento_cuenta AS b
+        WHERE b.tipo_evento = 'login_failed'
+          AND b.acceso_intentado = dbo.fn_normalizar_acceso(@acceso)
+          AND NOT EXISTS (SELECT 1
+                          FROM dbo.bitacora_evento_cuenta AS s
+                          WHERE s.tipo_evento = 'login_succeeded'
+                            AND s.id_bitacora_evento_cuenta > b.id_bitacora_evento_cuenta
+                            AND s.id_cuenta_usuario = (SELECT TOP (1) cu.id_cuenta_usuario
+                                                       FROM dbo.cuenta_usuario AS cu
+                                                       WHERE cu.correo_acceso = dbo.fn_normalizar_correo(@acceso)
+                                                          OR cu.identificador_institucional = UPPER(LTRIM(RTRIM(@acceso)))))
+    ), total AS (SELECT COUNT(*) AS n FROM racha)
+    SELECT t.n AS failedCount,
+           CASE WHEN t.n >= @max_intentos
+                THEN DATEADD(minute, @minutos_bloqueo, (SELECT r.fecha FROM racha AS r WHERE r.n = (t.n / @max_intentos) * @max_intentos))
+           END AS bloqueadoHasta
+    FROM total AS t
+);
+GO
+
 -- ============================================================ xd
 -- Credencial y sesion xd
 -- ============================================================ xd
@@ -342,6 +374,35 @@ AS
 BEGIN
     SET NOCOUNT ON;
     EXEC dbo.usp_contar_intentos_fallidos_con_referencia @acceso = @acceso, @ip_cliente = @ip_cliente, @ventana_minutos = @ventana_minutos, @fecha_referencia = NULL;
+END;
+GO
+
+-- Milisegundos que le faltan al bloqueo del acceso (0 si no esta bloqueado) y los fallos de la racha (D-103) xd
+CREATE OR ALTER PROCEDURE dbo.usp_consultar_bloqueo_acceso_con_referencia
+    @acceso nvarchar(4000),
+    @max_intentos int,
+    @minutos_bloqueo int,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @acceso IS NULL OR @max_intentos IS NULL OR @max_intentos < 1 OR @max_intentos > 1000 OR @minutos_bloqueo IS NULL OR @minutos_bloqueo < 1 OR @minutos_bloqueo > 1440
+        THROW 51009, N'Acceso o parámetros del bloqueo no válidos.', 1;
+    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+    SET @acceso = LEFT(CASE WHEN CHARINDEX(N'@', @acceso) > 0 THEN LOWER(LTRIM(RTRIM(@acceso))) ELSE UPPER(LTRIM(RTRIM(@acceso))) END, 254);
+    SELECT f.failedCount,
+           CASE WHEN f.bloqueadoHasta > @ref THEN DATEDIFF(millisecond, @ref, f.bloqueadoHasta) ELSE 0 END AS lockRemainingMs
+    FROM dbo.fn_bloqueo_acceso(@acceso, @max_intentos, @minutos_bloqueo) AS f;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_consultar_bloqueo_acceso
+    @acceso nvarchar(4000),
+    @max_intentos int,
+    @minutos_bloqueo int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_consultar_bloqueo_acceso_con_referencia @acceso = @acceso, @max_intentos = @max_intentos, @minutos_bloqueo = @minutos_bloqueo, @fecha_referencia = NULL;
 END;
 GO
 
@@ -975,6 +1036,7 @@ GO
 GRANT EXECUTE ON OBJECT::dbo.usp_obtener_credencial TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_intento_fallido TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_contar_intentos_fallidos TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_consultar_bloqueo_acceso TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_iniciar_sesion TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_validar_sesion TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_cerrar_sesion TO rol_portal_paciente;

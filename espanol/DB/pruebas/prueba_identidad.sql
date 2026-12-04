@@ -66,7 +66,8 @@ BEGIN
         SET @m += 1;
         SET @decl2 += N', @tm' + CAST(@m AS nvarchar(3)) + N' datetime2(3) = DATEADD(minute, ' + CAST(@m AS nvarchar(3)) + N', @t0)';
     END;
-    SET @decl2 += N', @emF nvarchar(254) = N''fantasma'' + CAST(@run AS nvarchar(12)) + N''@prueba.local'''
+    SET @decl2 += N', @emL nvarchar(254) = N''  Bloqueo'' + CAST(@run AS nvarchar(12)) + N''@PRUEBA.LOCAL '''
+        + N', @emF nvarchar(254) = N''fantasma'' + CAST(@run AS nvarchar(12)) + N''@prueba.local'''
         + N', @emFU nvarchar(254) = N''  Fantasma'' + CAST(@run AS nvarchar(12)) + N''@PRUEBA.LOCAL '''
         + N', @emAU nvarchar(254) = N''PA'' + CAST(@run AS nvarchar(12)) + N''@prueba.local'''
         + N', @emBU nvarchar(254) = N''  PB'' + CAST(@run AS nvarchar(12)) + N''@PRUEBA.LOCAL '''
@@ -412,6 +413,22 @@ EXEC #q N'D-103: un inicio correcto termina la racha de cualquier IP', N'(SELECT
 EXEC #c N'D-103: un fallo despues del inicio correcto', 0, N'EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, ''10.9.9.9'';';
 EXEC #q N'D-103: la racha vuelve a empezar en uno', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emAU, NULL, DATEADD(hour, -1, SYSUTCDATETIME()))) = 1';
 EXEC #q N'D-103: el acceso desconocido no se ve afectado por el inicio de otra cuenta', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emFU, NULL, DATEADD(hour, -1, SYSUTCDATETIME()))) = 3';
+-- D-103: el bloqueo dura 15 minutos completos desde el 5.o fallo consecutivo (racha sin limite de tiempo, cada multiplo de 5 dispara un bloqueo) xd
+EXEC #c N'D-103: cuatro fallos de un acceso desconocido desde IP distintas', 0, N'EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.1.1.1''; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.2.2.2''; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.3.3.3''; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.1.1.1'';';
+EXEC #q N'D-103: con cuatro fallos la racha vale 4 y no hay bloqueo', N'(SELECT failedCount FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) = 4 AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) IS NULL';
+EXEC #c N'D-103: el quinto fallo', 0, N'EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.4.4.4'';';
+EXEC #q N'D-103: el bloqueo vence 15 minutos despues del quinto fallo', N'(SELECT DATEDIFF(minute, (SELECT MAX(fecha_registro) FROM dbo.bitacora_evento_cuenta WHERE tipo_evento = ''login_failed'' AND acceso_intentado = dbo.fn_normalizar_acceso(@emL)), bloqueadoHasta) FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) = 15';
+EXEC #q N'D-103: a los 14 minutos sigue bloqueado y a los 16 ya no', N'EXISTS (SELECT 1 FROM dbo.fn_bloqueo_acceso(@emL, 5, 15) WHERE bloqueadoHasta > DATEADD(minute, 14, SYSUTCDATETIME()) AND bloqueadoHasta <= DATEADD(minute, 16, SYSUTCDATETIME()))';
+EXEC #c N'D-103: el procedimiento de bloqueo responde con referencia', 0, N'EXEC dbo.usp_consultar_bloqueo_acceso_con_referencia @emL, 5, 15, @t0;';
+EXEC #c N'D-103: el procedimiento de bloqueo rechaza parametros no validos', 51009, N'EXEC dbo.usp_consultar_bloqueo_acceso @acceso = @emL, @max_intentos = 0, @minutos_bloqueo = 15;';
+EXEC #c N'D-103: fallos seis a nueve (tras vencer el primero) no bloquean', 0, N'EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL;';
+EXEC #q N'D-103: el disparo vigente sigue siendo el quinto: ya vencido a los 16 minutos', N'(SELECT failedCount FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) = 9 AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) < DATEADD(minute, 16, SYSUTCDATETIME())';
+EXEC #c N'D-103: el fallo diez dispara el segundo bloqueo', 0, N'EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL;';
+EXEC #q N'D-103: el segundo bloqueo vence 15 minutos despues del fallo diez', N'(SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) > DATEADD(minute, 14, SYSUTCDATETIME()) AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) <= DATEADD(minute, 16, SYSUTCDATETIME())';
+EXEC #c N'D-103: cuatro fallos mas de la cuenta A completan cinco desde su ultimo inicio', 0, N'EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL;';
+EXEC #q N'D-103: la cuenta A esta bloqueada', N'(SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emAU, 5, 15)) > SYSUTCDATETIME()';
+EXEC #c N'D-103: inicio correcto de la cuenta A', 0, N'EXEC dbo.usp_iniciar_sesion_con_referencia @id_cuenta = @ctaA, @hash_verificado = @hp, @hash_token = @h, @ip_cliente = NULL, @minutos_vida_maxima = NULL, @hash_nuevo = NULL, @fecha_referencia = @t0;', 'A11';
+EXEC #q N'D-103: un inicio correcto levanta el bloqueo y reinicia la racha', N'(SELECT failedCount FROM dbo.fn_bloqueo_acceso(@emAU, 5, 15)) = 0 AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emAU, 5, 15)) IS NULL';
 -- Autoprueba de la fotografia: sin mutacion la comparacion no encuentra diferencias, y cada mutacion deliberada, dentro de una transaccion que se
 -- deshace, debe hacer que la encuentre (cada tabla fotografiada, el contacto aparte, los dos sentidos y un cambio solo de mayusculas). Asi se
 -- demuestra que #igual puede fallar; una mutacion que no se pueda aplicar es una falla de la autoprueba xd
