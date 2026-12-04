@@ -271,6 +271,64 @@ describe('sign-in protection (D-103): 5 consecutive failures lock the access val
     await withClock(16, async () => assert.equal((await good('REC-00001')).status, 200));
   });
 
+  it('the lock lasts the full 15 minutes from the 5th failure, whatever the spread of the earlier ones (minutes 0, 3, 6, 9, 14)', async () => {
+    for (const minute of [0, 3, 6, 9, 14]) await withClock(minute, async () => assert.equal((await bad('REC-00001')).status, 401));
+    await withClock(15, async () => assert.equal((await good('REC-00001')).status, 429)); // a rolling window would let this one in xd
+    await withClock(28, async () => assert.equal((await good('REC-00001')).status, 429));
+    await withClock(30, async () => assert.equal((await good('REC-00001')).status, 200));
+  });
+
+  it('after the lock expires the next cycle needs five new failures', async () => {
+    for (let i = 0; i < 5; i++) await bad('REC-00001');
+    await withClock(16, async () => {
+      for (let i = 0; i < 4; i++) assert.equal((await bad('REC-00001')).status, 401); // failures 6 to 9: not locked xd
+      assert.equal((await bad('REC-00001')).status, 401); // the 10th is processed and triggers the second lock xd
+      assert.equal((await good('REC-00001')).status, 429);
+    });
+  });
+
+  it('the streak has no time limit: old failures still count until a success', async () => {
+    for (const day of [0, 1, 2, 3]) await withClock(day * 1440, async () => assert.equal((await bad('REC-00001')).status, 401));
+    await withClock(4 * 1440, async () => assert.equal((await bad('REC-00001')).status, 401));
+    await withClock(4 * 1440, async () => assert.equal((await good('REC-00001')).status, 429));
+  });
+
+  it('concurrent guesses cannot bypass the limit: after 4 failures, 20 parallel wrong passwords process one and lock the rest without verifying', async () => {
+    for (let i = 0; i < 4; i++) await bad('REC-00001');
+    const before = verifyStats.calls;
+    const replies = await Promise.all(Array.from({ length: 20 }, () => bad('REC-00001')));
+    assert.equal(replies.filter((r) => r.status === 401).length, 1);
+    assert.equal(replies.filter((r) => r.status === 429).length, 19);
+    assert.equal(verifyStats.calls - before, 1);
+  });
+
+  it('concurrent guesses split across spellings the database treats as one account share one lock', async () => {
+    const plain = 'paciente.demo@correo.demo';
+    const wide = '\uFF50aciente.demo@correo.demo'; // fullwidth first letter: another string for JavaScript, the same account for the collation xd
+    for (let i = 0; i < 4; i++) await bad(plain);
+    const before = verifyStats.calls;
+    const replies = await Promise.all(Array.from({ length: 20 }, (_, i) => bad(i % 2 === 0 ? plain : wide)));
+    assert.equal(replies.filter((r) => r.status === 401).length, 1);
+    assert.equal(replies.filter((r) => r.status === 429).length, 19);
+    assert.equal(verifyStats.calls - before, 1);
+  });
+
+  it('an unknown value split across spellings answers like a known one: one processed, the rest locked', async () => {
+    const plain = 'nadie@correo.demo';
+    const wide = '\uFF4Eadie@correo.demo';
+    for (let i = 0; i < 4; i++) await bad(plain);
+    const replies = await Promise.all(Array.from({ length: 20 }, (_, i) => bad(i % 2 === 0 ? plain : wide)));
+    assert.equal(replies.filter((r) => r.status === 401).length, 1);
+    assert.equal(replies.filter((r) => r.status === 429).length, 19);
+  });
+
+  it('concurrent guesses on an unknown access value are limited the same way', async () => {
+    for (let i = 0; i < 4; i++) await bad('nadie@correo.demo');
+    const replies = await Promise.all(Array.from({ length: 20 }, () => bad('nadie@correo.demo')));
+    assert.equal(replies.filter((r) => r.status === 401).length, 1);
+    assert.equal(replies.filter((r) => r.status === 429).length, 19);
+  });
+
   it('a session older than 8 hours is refused by default, and one younger is not', async () => {
     const c = await login('paciente.demo@correo.demo', OUTSIDE);
     await withClock(479, async () => assert.equal((await call('GET', '/api/auth/session', { cookie: c, from: OUTSIDE })).status, 200));
@@ -485,6 +543,12 @@ describe('own credentials (CA-14, CA-15, CA-16)', () => {
     const taken = await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: 'OTRO.demo@correo.demo' } });
     assert.equal(taken.status, 409);
     assert.equal(taken.body.code, 'EMAIL_TAKEN');
+    // A spelling the database collation treats as the same address (fullwidth first letter) is taken too, and both accounts keep their logins xd
+    const wide = await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: '\uFF4Ftro.demo@correo.demo' } });
+    assert.equal(wide.status, 409);
+    assert.equal(wide.body.code, 'EMAIL_TAKEN');
+    assert.equal((await getCredential('otro.demo@correo.demo'))?.accountId, (await getCredential('OTRO.demo@correo.demo'))?.accountId);
+    assert.notEqual((await getCredential('otro.demo@correo.demo'))?.accountId, (await getCredential('paciente.demo@correo.demo'))?.accountId);
     const ok = await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: '  Nuevo.Demo@Correo.Demo ' } });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.loginEmail, 'nuevo.demo@correo.demo');

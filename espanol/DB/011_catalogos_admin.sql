@@ -113,6 +113,15 @@ BEGIN
         IF @nombre COLLATE Latin1_General_CI_AI = N'Servicios generales' THROW 51043, N'Ese nombre está reservado para el laboratorio de servicios generales.', 1;
         IF EXISTS (SELECT 1 FROM dbo.especialidad AS e WHERE e.nombre = @nombre OR e.codigo_institucional = @codigo)
             THROW 51043, N'Ya existe una especialidad con ese nombre o con ese código.', 1;
+        -- D-104: una reserva por realizarse identifica su especialidad por el laboratorio congelado. Si una especialidad se renombro, ese nombre no
+        -- se da a otra mientras la reserva siga por realizarse; si no, la otra se volveria duena de la reserva y la renombrada dejaria de estar
+        -- protegida (CA-15) xd
+        DECLARE @ref datetime2(3) = SYSUTCDATETIME();
+        IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
+                   WHERE ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre
+                     AND ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
+                              OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref)))
+            THROW 51043, N'Ese nombre es el de un laboratorio con servicios pagados por realizarse; no se usa hasta que se realicen.', 1;
 
         BEGIN TRANSACTION;
         INSERT INTO dbo.especialidad (nombre, codigo_institucional, precio_consulta, activo) VALUES (@nombre, @codigo, @precio, 1);
@@ -163,6 +172,18 @@ BEGIN
         IF @cambia_nombre = 1
            AND EXISTS (SELECT 1 FROM dbo.especialidad AS e WHERE e.nombre = @nombre AND e.id_especialidad <> @id_especialidad)
             THROW 51043, N'Ya existe una especialidad con ese nombre o con ese código.', 1;
+        -- D-104: el mismo resguardo que el alta. El laboratorio actual de esta especialidad queda fuera (un cambio solo de mayusculas o acentos
+        -- conserva sus reservas); volver al nombre anterior tras renombrar se rechaza mientras haya reservas por realizarse con ese nombre xd
+        IF @cambia_nombre = 1
+        BEGIN
+            DECLARE @ref datetime2(3) = SYSUTCDATETIME();
+            IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
+                       WHERE ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre
+                         AND ss.nombre_laboratorio_congelado <> N'Laboratorio de ' + @nombre_ant
+                         AND ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
+                              OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref)))
+                THROW 51043, N'Ese nombre es el de un laboratorio con servicios pagados por realizarse; no se usa hasta que se realicen.', 1;
+        END;
 
         IF @cambia_nombre = 1
         BEGIN
@@ -239,8 +260,13 @@ BEGIN
                            -- con la llegada registrada protege hasta el fin de su hora (Realizado al terminarla) xd
                            WHERE ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
                                   OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref))
+                             -- D-104: se mira el laboratorio congelado en la reserva. El de esta especialidad protege; una reserva en el laboratorio de
+                             -- otra especialidad del servicio no. Un nombre congelado que ya no es el laboratorio de ninguna especialidad vigente (la
+                             -- especialidad se renombro) sigue protegiendo a la especialidad con liga vigente al servicio, como antes xd
                              AND (ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre_esp
-                                  OR EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = ss.id_servicio AND es.id_especialidad = @id_especialidad AND es.fecha_retiro IS NULL)))
+                                  OR (EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = ss.id_servicio AND es.id_especialidad = @id_especialidad AND es.fecha_retiro IS NULL)
+                                      AND ss.nombre_laboratorio_congelado <> N'Laboratorio de Servicios generales'
+                                      AND NOT EXISTS (SELECT 1 FROM dbo.especialidad AS ev WHERE N'Laboratorio de ' + ev.nombre = ss.nombre_laboratorio_congelado))))
                     THROW 51044, N'La especialidad tiene servicios pagados por realizarse en su laboratorio y no se puede desactivar.', 1;
                 -- D-104: con todas las guardias superadas, retira (nunca borra) la liga de esta especialidad en los servicios activos que
                 -- siguen ligados a otra especialidad activa; en la misma transaccion xd
@@ -399,7 +425,7 @@ BEGIN
     SET XACT_ABORT ON;
     DECLARE @cuenta int, @n_ant nvarchar(80), @p_ant decimal(12,2), @a_ant varchar(10), @d_ant nvarchar(300), @r_ant bit, @act_ant bit, @pers bit, @rr_ant bit;
     DECLARE @a_nuevo varchar(10), @act_nuevo bit, @id_encontrado smallint;
-    DECLARE @rc int, @mueve bit, @cambia_lista bit, @activos int, @lista nvarchar(4000), @n int, @existen int, @inactivas int, @ref datetime2(3);
+    DECLARE @rc int, @mueve bit, @cambia_lista bit, @activos int, @lista nvarchar(4000), @n int, @existen int, @inactivas int, @ref datetime2(3), @toca_ligas bit;
     DECLARE @ant TABLE (id_especialidad smallint NOT NULL PRIMARY KEY);
     DECLARE @nuevas TABLE (id_especialidad smallint NOT NULL PRIMARY KEY);
     BEGIN TRY
@@ -414,6 +440,17 @@ BEGIN
         EXEC dbo.usp_leer_ids_especialidad @lista = @ids_especialidad, @normalizada = @lista OUTPUT, @cuantas = @n OUTPUT;
 
         BEGIN TRANSACTION;
+        -- D-104, protocolo unico de candados: agenda_citas es siempre el primero (lo toman el agendado, las cancelaciones y la desactivacion de una
+        -- especialidad), antes de cualquier fila o candado de catalogo. Un cambio que toca ligas, ambito o estado lo toma aqui, antes de leer las ligas
+        -- y hasta confirmar, para que no corra a la vez que la desactivacion de una especialidad que decide con ese mismo conjunto de ligas xd
+        -- Solo una llamada que toca ligas, ambito o estado escribe ligas (abajo): una edicion de nombre, precio u otro dato no las reescribe con
+        -- una lectura que una desactivacion concurrente pudo dejar vieja xd
+        SET @toca_ligas = CASE WHEN @ids_especialidad IS NOT NULL OR @ambito IS NOT NULL OR @activo IS NOT NULL THEN 1 ELSE 0 END;
+        IF @toca_ligas = 1
+        BEGIN
+            EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+            IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        END;
         -- Quien desactiva servicios se serializa, para que dos desactivaciones simultaneas no dejen menos de tres activos xd
         IF @activo = 0
         BEGIN
@@ -463,15 +500,22 @@ BEGIN
                        WHERE ss.id_servicio = @id_servicio
                          AND ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
                               OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref))
-                         AND ss.nombre_laboratorio_congelado IN (SELECT N'Laboratorio de ' + e.nombre FROM dbo.especialidad AS e
-                                                                  WHERE e.id_especialidad IN (SELECT id_especialidad FROM @ant EXCEPT SELECT id_especialidad FROM @nuevas)))
+                         AND (ss.nombre_laboratorio_congelado IN (SELECT N'Laboratorio de ' + e.nombre FROM dbo.especialidad AS e
+                                                                   WHERE e.id_especialidad IN (SELECT id_especialidad FROM @ant EXCEPT SELECT id_especialidad FROM @nuevas))
+                              -- Igual que la desactivacion: un nombre congelado que ya no es el laboratorio de ninguna especialidad (se renombro) protege
+                              -- a toda especialidad con liga vigente, asi que ninguna se quita xd
+                              OR (EXISTS (SELECT id_especialidad FROM @ant EXCEPT SELECT id_especialidad FROM @nuevas)
+                                  AND ss.nombre_laboratorio_congelado <> N'Laboratorio de Servicios generales'
+                                  AND NOT EXISTS (SELECT 1 FROM dbo.especialidad AS ev WHERE N'Laboratorio de ' + ev.nombre = ss.nombre_laboratorio_congelado))))
                 THROW 51045, N'El servicio tiene reservas pagadas por realizarse en el laboratorio de una especialidad que se quita; no se quita hasta que se realicen.', 1;
         END;
-        -- D-104: reactivar un servicio de especialidad pide al menos una liga vigente a una especialidad activa, no todas; las ligas a
-        -- especialidades inactivas quedan fuera de la lista y se retiran abajo xd
-        IF @a_nuevo = 'specialty' AND @mueve = 0 AND @act_ant = 0 AND @act_nuevo = 1 AND @lista IS NULL
+        -- D-104: reactivar un servicio de especialidad pide al menos una liga vigente a una especialidad activa, no todas, con la lista omitida
+        -- o indicada igual; las ligas vigentes a especialidades inactivas quedan fuera de la lista y se retiran abajo. Solo una especialidad
+        -- inactiva AGREGADA se rechaza (abajo) xd
+        IF @a_nuevo = 'specialty' AND @mueve = 0 AND @act_ant = 0 AND @act_nuevo = 1
         BEGIN
-            DELETE x FROM @nuevas AS x JOIN dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) ON e.id_especialidad = x.id_especialidad WHERE e.activo = 0;
+            DELETE x FROM @nuevas AS x JOIN dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) ON e.id_especialidad = x.id_especialidad
+            WHERE e.activo = 0 AND x.id_especialidad IN (SELECT a.id_especialidad FROM @ant AS a);
             IF NOT EXISTS (SELECT 1 FROM @nuevas) THROW 51045, N'La especialidad está inactiva y no admite servicios.', 1;
         END;
         -- Una especialidad inactiva no recibe ligas: ni al agregarla ni al reactivar un servicio con una lista indicada xd
@@ -524,14 +568,17 @@ BEGIN
         END;
         -- Ligas (nunca se borran): general ninguna vigente; especialidad, una vigente por cada especialidad de la lista, con el estado del servicio;
         -- las demas quedan retiradas (activo = 0 y fecha_retiro) y una liga retirada que vuelve a la lista recupera fecha_retiro nula xd
-        UPDATE dbo.especialidad_servicio SET activo = 0, fecha_retiro = SYSUTCDATETIME()
-        WHERE id_servicio = @id_servicio AND fecha_retiro IS NULL AND id_especialidad NOT IN (SELECT id_especialidad FROM @nuevas);
-        UPDATE es SET activo = @act_nuevo, fecha_retiro = NULL
-        FROM dbo.especialidad_servicio AS es
-        WHERE es.id_servicio = @id_servicio AND es.id_especialidad IN (SELECT id_especialidad FROM @nuevas) AND (es.activo <> @act_nuevo OR es.fecha_retiro IS NOT NULL);
-        INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo)
-        SELECT x.id_especialidad, @id_servicio, @act_nuevo FROM @nuevas AS x
-        WHERE NOT EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = @id_servicio AND es.id_especialidad = x.id_especialidad);
+        IF @toca_ligas = 1
+        BEGIN
+            UPDATE dbo.especialidad_servicio SET activo = 0, fecha_retiro = SYSUTCDATETIME()
+            WHERE id_servicio = @id_servicio AND fecha_retiro IS NULL AND id_especialidad NOT IN (SELECT id_especialidad FROM @nuevas);
+            UPDATE es SET activo = @act_nuevo, fecha_retiro = NULL
+            FROM dbo.especialidad_servicio AS es
+            WHERE es.id_servicio = @id_servicio AND es.id_especialidad IN (SELECT id_especialidad FROM @nuevas) AND (es.activo <> @act_nuevo OR es.fecha_retiro IS NOT NULL);
+            INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo)
+            SELECT x.id_especialidad, @id_servicio, @act_nuevo FROM @nuevas AS x
+            WHERE NOT EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = @id_servicio AND es.id_especialidad = x.id_especialidad);
+        END;
         COMMIT TRANSACTION;
         SELECT s.id_servicio AS serviceId, s.nombre AS name, s.precio AS price, s.ambito AS scope,
                N'[' + ISNULL((SELECT STRING_AGG(CAST(x.id_especialidad AS nvarchar(5)), N',') WITHIN GROUP (ORDER BY x.id_especialidad) FROM @nuevas AS x), N'') + N']' AS specialtyIds,

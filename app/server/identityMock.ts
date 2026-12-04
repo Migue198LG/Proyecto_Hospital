@@ -66,7 +66,8 @@ function load(): Promise<MockAccount[]> {
 }
 
 const keyOf = (tokenHash: Buffer) => tokenHash.toString('hex');
-const normalize = (access: string) => (access.includes('@') ? access.trim().toLowerCase() : access.trim().toUpperCase());
+// NFKC stands in for the database collation, which also treats width variants as equal xd
+const normalize = (access: string) => (access.includes('@') ? access.normalize('NFKC').trim().toLowerCase() : access.normalize('NFKC').trim().toUpperCase());
 
 function toActor(a: MockAccount): Actor {
   return { accountId: a.id, role: a.role, identifier: a.identifier, displayName: a.displayName, patientId: a.patientId, employeeId: a.employeeId, doctorId: a.doctorId, patients: a.patients };
@@ -126,12 +127,20 @@ export async function recordFailure(_accountId: number | null, access: string, i
   failures.push({ access: normalize(access), ip, at: Date.now(), seq: (seq += 1) });
 }
 
-// Same rule as fn_intentos_fallidos_recientes: failures in the window after the last success of the account the access resolves to; a null address means any xd
-export async function countFailures(access: string, ip: string | null, windowMinutes: number): Promise<number> {
-  const since = Date.now() - windowMinutes * 60000;
+// Stand-in for usp_clave_candado_acceso: the normalized value (NFKC plays the part of the collation) xd
+export async function accessLockKey(access: string): Promise<string> {
+  return normalize(access);
+}
+
+// Same rule as fn_bloqueo_acceso: the streak is every failure after the last success of the account the access resolves to (no time limit); the
+// failure number k * maxAttempts locks the value for lockMinutes from its instant xd
+export async function accessLockRemainingMs(access: string, maxAttempts: number, lockMinutes: number): Promise<number> {
   const account = (await load()).find((x) => normalize(x.access) === normalize(access));
   const lastSuccess = Math.max(0, ...successes.filter((s) => s.accountId === account?.id).map((s) => s.seq));
-  return failures.filter((f) => f.access === normalize(access) && (ip === null || f.ip === ip) && f.at >= since && f.seq > lastSuccess).length;
+  const streak = failures.filter((f) => f.access === normalize(access) && f.seq > lastSuccess).sort((a, b) => a.seq - b.seq);
+  if (streak.length < maxAttempts) return 0;
+  const trigger = streak[Math.floor(streak.length / maxAttempts) * maxAttempts - 1]!;
+  return Math.max(0, trigger.at + lockMinutes * 60000 - Date.now());
 }
 
 export async function startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, _ip: string | null, maxMinutes: number | null, newHash: string | null): Promise<Actor> {
@@ -172,7 +181,8 @@ export async function changeLoginEmail(tokenHash: Buffer, currentHash: string, n
   if (account.role !== 'patient') throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
   if (account.hash !== currentHash) throw new AppError('PASSWORD_STALE');
   const email = newEmail.trim().toLowerCase();
-  if ((await load()).some((a) => a.id !== account.id && a.access.toLowerCase() === email)) throw new AppError('EMAIL_TAKEN');
+  // Same comparison as the sign-in lookup, as the database's unique index does with its collation: an equivalent spelling is taken xd
+  if ((await load()).some((a) => a.id !== account.id && normalize(a.access) === normalize(email))) throw new AppError('EMAIL_TAKEN');
   account.access = email;
   return email;
 }

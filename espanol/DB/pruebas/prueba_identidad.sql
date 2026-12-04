@@ -66,7 +66,8 @@ BEGIN
         SET @m += 1;
         SET @decl2 += N', @tm' + CAST(@m AS nvarchar(3)) + N' datetime2(3) = DATEADD(minute, ' + CAST(@m AS nvarchar(3)) + N', @t0)';
     END;
-    SET @decl2 += N', @emF nvarchar(254) = N''fantasma'' + CAST(@run AS nvarchar(12)) + N''@prueba.local'''
+    SET @decl2 += N', @emL nvarchar(254) = N''  Bloqueo'' + CAST(@run AS nvarchar(12)) + N''@PRUEBA.LOCAL '''
+        + N', @emF nvarchar(254) = N''fantasma'' + CAST(@run AS nvarchar(12)) + N''@prueba.local'''
         + N', @emFU nvarchar(254) = N''  Fantasma'' + CAST(@run AS nvarchar(12)) + N''@PRUEBA.LOCAL '''
         + N', @emAU nvarchar(254) = N''PA'' + CAST(@run AS nvarchar(12)) + N''@prueba.local'''
         + N', @emBU nvarchar(254) = N''  PB'' + CAST(@run AS nvarchar(12)) + N''@PRUEBA.LOCAL '''
@@ -412,6 +413,33 @@ EXEC #q N'D-103: un inicio correcto termina la racha de cualquier IP', N'(SELECT
 EXEC #c N'D-103: un fallo despues del inicio correcto', 0, N'EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, ''10.9.9.9'';';
 EXEC #q N'D-103: la racha vuelve a empezar en uno', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emAU, NULL, DATEADD(hour, -1, SYSUTCDATETIME()))) = 1';
 EXEC #q N'D-103: el acceso desconocido no se ve afectado por el inicio de otra cuenta', N'(SELECT failedCount FROM dbo.fn_intentos_fallidos_recientes(@emFU, NULL, DATEADD(hour, -1, SYSUTCDATETIME()))) = 3';
+-- D-103: el bloqueo dura 15 minutos completos desde el 5.o fallo consecutivo (racha sin limite de tiempo, cada multiplo de 5 dispara un bloqueo) xd
+EXEC #c N'D-103: cuatro fallos de un acceso desconocido desde IP distintas', 0, N'EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.1.1.1''; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.2.2.2''; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.3.3.3''; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.1.1.1'';';
+EXEC #q N'D-103: con cuatro fallos la racha vale 4 y no hay bloqueo', N'(SELECT failedCount FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) = 4 AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) IS NULL';
+EXEC #c N'D-103: el quinto fallo', 0, N'EXEC dbo.usp_registrar_intento_fallido NULL, @emL, ''10.4.4.4'';';
+EXEC #q N'D-103: el bloqueo vence 15 minutos despues del quinto fallo', N'(SELECT DATEDIFF(minute, (SELECT MAX(fecha_registro) FROM dbo.bitacora_evento_cuenta WHERE tipo_evento = ''login_failed'' AND acceso_intentado = dbo.fn_normalizar_acceso(@emL)), bloqueadoHasta) FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) = 15';
+EXEC #q N'D-103: a los 14 minutos sigue bloqueado y a los 16 ya no', N'EXISTS (SELECT 1 FROM dbo.fn_bloqueo_acceso(@emL, 5, 15) WHERE bloqueadoHasta > DATEADD(minute, 14, SYSUTCDATETIME()) AND bloqueadoHasta <= DATEADD(minute, 16, SYSUTCDATETIME()))';
+EXEC #c N'D-103: el procedimiento de bloqueo responde con referencia', 0, N'EXEC dbo.usp_consultar_bloqueo_acceso_con_referencia @emL, 5, 15, @t0;';
+EXEC #c N'D-103: el procedimiento de bloqueo rechaza parametros no validos', 51009, N'EXEC dbo.usp_consultar_bloqueo_acceso @acceso = @emL, @max_intentos = 0, @minutos_bloqueo = 15;';
+EXEC #c N'D-103: fallos seis a nueve (tras vencer el primero) no bloquean', 0, N'EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL; EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL;';
+EXEC #q N'D-103: el disparo vigente sigue siendo el quinto: ya vencido a los 16 minutos', N'(SELECT failedCount FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) = 9 AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) < DATEADD(minute, 16, SYSUTCDATETIME())';
+EXEC #c N'D-103: el fallo diez dispara el segundo bloqueo', 0, N'EXEC dbo.usp_registrar_intento_fallido NULL, @emL, NULL;';
+EXEC #q N'D-103: el segundo bloqueo vence 15 minutos despues del fallo diez', N'(SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) > DATEADD(minute, 14, SYSUTCDATETIME()) AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emL, 5, 15)) <= DATEADD(minute, 16, SYSUTCDATETIME())';
+-- Camino con el reloj real: fallos con la fecha por omision y el procedimiento concedido sin fecha de referencia (UTC en ambos lados) xd
+CREATE TABLE #bloqueo_real (failedCount int, lockRemainingMs int);
+EXEC #c N'D-103: el procedimiento concedido responde sin fecha de referencia', 0, N'INSERT INTO #bloqueo_real EXEC dbo.usp_consultar_bloqueo_acceso @acceso = @emL, @max_intentos = 5, @minutos_bloqueo = 15;';
+EXEC #q N'D-103: el procedimiento sin referencia ve el segundo bloqueo con entre 14 y 15 minutos restantes', N'(SELECT COUNT(*) FROM #bloqueo_real WHERE failedCount = 10 AND lockRemainingMs > 840000 AND lockRemainingMs <= 900000) = 1';
+DROP TABLE #bloqueo_real;
+-- Clave del candado: las escrituras que la intercalacion iguala (ancho completo, mayusculas y espacios, ss y su ligadura) dan la misma clave xd
+CREATE TABLE #clave (n int, lockKey int);
+EXEC #c N'D-103: la clave del candado de cinco escrituras', 0, N'DECLARE @a1 nvarchar(254) = LOWER(@emAU), @w nvarchar(254) = NCHAR(65328) + SUBSTRING(@emAU, 2, 254), @s1 nvarchar(254) = N''strasse@prueba.local'', @s2 nvarchar(254) = N''stra'' + NCHAR(223) + N''e@prueba.local''; INSERT INTO #clave (lockKey) EXEC dbo.usp_clave_candado_acceso @emAU; INSERT INTO #clave (lockKey) EXEC dbo.usp_clave_candado_acceso @a1; INSERT INTO #clave (lockKey) EXEC dbo.usp_clave_candado_acceso @w; INSERT INTO #clave (lockKey) EXEC dbo.usp_clave_candado_acceso @s1; INSERT INTO #clave (lockKey) EXEC dbo.usp_clave_candado_acceso @s2;';
+EXEC #q N'D-103: las tres escrituras de la cuenta A comparten clave, y ss con su ligadura tambien', N'(SELECT COUNT(*) FROM #clave) = 5 AND (SELECT COUNT(DISTINCT lockKey) FROM #clave) = 2';
+EXEC #c N'D-103: la clave del candado rechaza un acceso vacio', 51009, N'EXEC dbo.usp_clave_candado_acceso N''   '';';
+DROP TABLE #clave;
+EXEC #c N'D-103: cuatro fallos mas de la cuenta A completan cinco desde su ultimo inicio', 0, N'EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL; EXEC dbo.usp_registrar_intento_fallido @ctaA, @emAU, NULL;';
+EXEC #q N'D-103: la cuenta A esta bloqueada', N'(SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emAU, 5, 15)) > SYSUTCDATETIME()';
+EXEC #c N'D-103: inicio correcto de la cuenta A', 0, N'EXEC dbo.usp_iniciar_sesion_con_referencia @id_cuenta = @ctaA, @hash_verificado = @hp, @hash_token = @h, @ip_cliente = NULL, @minutos_vida_maxima = NULL, @hash_nuevo = NULL, @fecha_referencia = @t0;', 'A11';
+EXEC #q N'D-103: un inicio correcto levanta el bloqueo y reinicia la racha', N'(SELECT failedCount FROM dbo.fn_bloqueo_acceso(@emAU, 5, 15)) = 0 AND (SELECT bloqueadoHasta FROM dbo.fn_bloqueo_acceso(@emAU, 5, 15)) IS NULL';
 -- Autoprueba de la fotografia: sin mutacion la comparacion no encuentra diferencias, y cada mutacion deliberada, dentro de una transaccion que se
 -- deshace, debe hacer que la encuentre (cada tabla fotografiada, el contacto aparte, los dos sentidos y un cambio solo de mayusculas). Asi se
 -- demuestra que #igual puede fallar; una mutacion que no se pueda aplicar es una falla de la autoprueba xd
@@ -550,6 +578,7 @@ EXEC #c N'Cambio de contrasena del doctor y del paciente por el mismo procedimie
 EXEC #c N'Siembra para el correo', 0, N'EXEC #sembrar @ctaA, ''E1'', @t0, NULL; EXEC #sembrar @ctaR1, ''E2'', @t0, NULL;';
 EXEC #foto 'f15';
 EXEC #cn N'CA-15: correo ocupado escrito con otras mayusculas', 'EMAIL_TAKEN', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @emBU, @tm20;', 'E1';
+EXEC #cn N'CA-15: correo ocupado escrito con una letra de ancho completo (la intercalacion lo iguala)', 'EMAIL_TAKEN', N'DECLARE @w nvarchar(254) = NCHAR(65328) + SUBSTRING(LTRIM(@emBU), 2, 254); EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, @w, @tm20;', 'E1';
 EXEC #q N'CA-15: el correo de A no cambio y no hay evento', N'(SELECT correo_acceso FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaA) = ''pa'' + CAST(@run AS nvarchar(12)) + ''@prueba.local'' AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaA AND tipo_evento = ''login_email_changed'' AND id_bitacora_evento_cuenta > @ev0)';
 EXEC #cn N'CA-15: contrasena actual vieja', 'PASSWORD_STALE', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hn, @emN, @tm20;', 'E1';
 EXEC #cn N'CA-15: correo invalido', 'VALIDATION_ERROR', N'EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @h, @hp, N''sin-arroba'', @tm20;', 'E1';

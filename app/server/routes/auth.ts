@@ -11,6 +11,20 @@ import { DUMMY_HASH, hashPassword, needsRehash, PASSWORD_MAX_LENGTH, verifyPassw
 
 export const authRouter = Router();
 
+// Keyed async lock: a promise chain per normalized access value, removed when idle xd
+const accessChains = new Map<string, Promise<unknown>>();
+export async function withAccessLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const previous = accessChains.get(key) ?? Promise.resolve();
+  const run = previous.then(fn, fn);
+  const tail = run.catch(() => undefined);
+  accessChains.set(key, tail);
+  try {
+    return await run;
+  } finally {
+    if (accessChains.get(key) === tail) accessChains.delete(key);
+  }
+}
+
 // Same forms as fn_tipo_acceso: an e-mail, or an institutional identifier when there is no arroba (ACC-10) xd
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STAFF_ID = /^(DOC-[A-Z]{3}-\d{5}|ADM-\d{5}|REC-\d{5}|CAJ-\d{5})$/;
@@ -39,34 +53,42 @@ authRouter.post('/login', async (req, res) => {
   if (!parsed) throw new AppError('LOGIN_FORMAT_INVALID');
   const ip = clientAddress(req) ?? null;
   const { maxAttempts, windowMinutes } = config.loginThrottle;
-  // D-103: counted per access value regardless of client address, before any account lookup, so an unknown value is throttled the same way xd
-  if (maxAttempts !== null && windowMinutes !== null && (await identity.countFailures(parsed.access, null, windowMinutes)) >= maxAttempts) {
-    throw new AppError('RATE_LIMITED');
-  }
-  const credential = await identity.getCredential(parsed.access);
-  // An unknown account is verified against a dummy hash, so the answer takes about the same time either way (CA-02) xd
-  const verified = await verifyPassword(credential ? credential.passwordHash : await DUMMY_HASH, body.password);
-  if (!credential || !verified) {
-    await identity.recordFailure(credential?.accountId ?? null, parsed.access, ip);
-    throw new AppError('LOGIN_FAILED');
-  }
-  if (!credential.isActive) {
-    await identity.recordFailure(credential.accountId, parsed.access, ip); // RNF-11: with the internal key when it matched xd
-    throw new AppError('ACCOUNT_INACTIVE');
-  }
-  // Reception, cash desk and administration only from the hospital network, checked after the credential (RNF-11); the patient and the doctor from anywhere (D-41; D-99) xd
-  if ((config.staffRolesNetworkOnly as string[]).includes(credential.role) && !isInsideHospitalNetwork(req)) throw new AppError('OUTSIDE_HOSPITAL_NETWORK');
-  const newHash = needsRehash(credential.passwordHash) ? await hashPassword(body.password) : null;
-  const { token, hash } = newToken();
-  let actor: Actor;
-  try {
-    actor = await identity.startSession(credential.accountId, credential.passwordHash, hash, ip, config.session.maxMinutes, newHash);
-  } catch (e) {
-    const code = toApiError(e).body.code; // through the error registry, never a literal SQL number xd
-    if (code === 'PASSWORD_STALE') throw new AppError('LOGIN_FAILED'); // the password changed between the check and the start xd
-    if (code === 'ACCOUNT_INACTIVE') throw new AppError('ACCOUNT_INACTIVE');
-    throw e;
-  }
+  const password = body.password;
+  // The lock key comes from the database for every value, known or not: its collation also treats width variants, ligatures and some ignorable
+  // characters as equal, which JavaScript strings do not, so spellings of one value share one key (a collision only serializes two values) xd
+  const lockKey = await identity.accessLockKey(parsed.access);
+  // Admission, account lookup, password verification and outcome recording run one at a time per key, so concurrent guesses cannot all pass the
+  // check before any failure is recorded (D-103). In-process: valid for one Node process (D-85) xd
+  const { token, actor } = await withAccessLock(`key:${lockKey}`, async () => {
+    if (maxAttempts !== null && windowMinutes !== null && (await identity.accessLockRemainingMs(parsed.access, maxAttempts, windowMinutes)) > 0) {
+      throw new AppError('RATE_LIMITED'); // before any account lookup or hash: an unknown value answers the same way xd
+    }
+    const credential = await identity.getCredential(parsed.access);
+    // An unknown account is verified against a dummy hash, so the answer takes about the same time either way (CA-02) xd
+    const verified = await verifyPassword(credential ? credential.passwordHash : await DUMMY_HASH, password);
+    if (!credential || !verified) {
+      await identity.recordFailure(credential?.accountId ?? null, parsed.access, ip);
+      throw new AppError('LOGIN_FAILED');
+    }
+    if (!credential.isActive) {
+      await identity.recordFailure(credential.accountId, parsed.access, ip); // RNF-11: with the internal key when it matched xd
+      throw new AppError('ACCOUNT_INACTIVE');
+    }
+    // Reception, cash desk and administration only from the hospital network, checked after the credential (RNF-11); the patient and the doctor from anywhere (D-41; D-99) xd
+    if ((config.staffRolesNetworkOnly as string[]).includes(credential.role) && !isInsideHospitalNetwork(req)) throw new AppError('OUTSIDE_HOSPITAL_NETWORK');
+    const newHash = needsRehash(credential.passwordHash) ? await hashPassword(password) : null;
+    const { token, hash } = newToken();
+    let actor: Actor;
+    try {
+      actor = await identity.startSession(credential.accountId, credential.passwordHash, hash, ip, config.session.maxMinutes, newHash);
+    } catch (e) {
+      const code = toApiError(e).body.code; // through the error registry, never a literal SQL number xd
+      if (code === 'PASSWORD_STALE') throw new AppError('LOGIN_FAILED'); // the password changed between the check and the start xd
+      if (code === 'ACCOUNT_INACTIVE') throw new AppError('ACCOUNT_INACTIVE');
+      throw e;
+    }
+    return { token, actor };
+  });
   res.setHeader('Set-Cookie', sessionCookie(token));
   res.json(toSessionInfo(actor));
 });

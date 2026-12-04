@@ -54,6 +54,8 @@ export const VIEW_RECEPTION_CANCELLATION_REQUESTS = 'vw_solicitudes_cancelacion_
 // Identity and sessions (SPEC-009, M1; 013_identidad_sesiones.sql). The session token never reaches the database: only its SHA-256 (binary(32)) xd
 export const PROC_GET_CREDENTIAL = 'usp_obtener_credencial'; // @acceso nvarchar(254) -> 0 or 1 row: accountId, role, passwordHash, isActive xd
 export const PROC_RECORD_FAILED_LOGIN = 'usp_registrar_intento_fallido'; // @id_cuenta int NULL, @acceso nvarchar(254), @ip_cliente varchar(45) NULL xd
+export const PROC_ACCESS_LOCK_KEY = 'usp_clave_candado_acceso'; // @acceso -> lockKey int: CHECKSUM of the normalized value under the database collation (D-103) xd
+export const PROC_ACCESS_LOCK = 'usp_consultar_bloqueo_acceso'; // @acceso, @max_intentos int, @minutos_bloqueo int -> failedCount, lockRemainingMs (D-103) xd
 export const PROC_COUNT_FAILED_LOGINS = 'usp_contar_intentos_fallidos'; // @acceso, @ip_cliente, @ventana_minutos int -> failedCount xd
 export const PROC_START_SESSION = 'usp_iniciar_sesion'; // @id_cuenta, @hash_verificado, @hash_token, @ip_cliente, @minutos_vida_maxima, @hash_nuevo -> set 1: sessionId, accountId, role, identifier, displayName, patientId, employeeId, doctorId; set 2: patientId, name, birthDate, isOwn, isMinor xd
 export const PROC_VALIDATE_SESSION = 'usp_validar_sesion'; // @hash_token, @minutos_inactividad -> the same two sets xd
