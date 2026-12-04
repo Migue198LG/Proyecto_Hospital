@@ -1177,10 +1177,10 @@ EXEC #verificar N'CA-05: la cita anterior conserva 600.00 y la agendada despues 
 UPDATE dbo.doctor SET activo = 0 WHERE id_doctor IN (SELECT id_empleado FROM dbo.empleado WHERE apellido_paterno LIKE N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'%');
 
 -- ===== D-104: desactivar una especialidad con un servicio que tiene otras especialidades solo retira esa liga; reactivar un servicio pide una liga activa xd
--- Trece especialidades nuevas (A a M) con codigos propios; las que quedan activas las desactiva la corrida siguiente xd
+-- Diecisiete especialidades nuevas (A a Q) con codigos propios; las que quedan activas las desactiva la corrida siguiente xd
 DECLARE @k104 TABLE (n tinyint NOT NULL PRIMARY KEY, cod char(3) NOT NULL);
 DECLARE @n104 tinyint = 1, @cod104 char(3);
-WHILE @n104 <= 13
+WHILE @n104 <= 17
 BEGIN
     SET @cod104 = 'T' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26);
     IF NOT EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @cod104) AND NOT EXISTS (SELECT 1 FROM @k104 WHERE cod = @cod104)
@@ -1191,7 +1191,7 @@ BEGIN
 END;
 INSERT INTO #ctx (k, v) SELECT 'ck' + CAST(n AS varchar(2)), cod FROM @k104;
 DECLARE @nm104 tinyint = 1;
-WHILE @nm104 <= 13
+WHILE @nm104 <= 17
 BEGIN
     SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm}'', @nombre = N''{pref}D104' + CHAR(64 + @nm104)
              + N''', @codigo = ''{ck' + CAST(@nm104 AS varchar(2)) + N'}'', @precio = 500.00;';
@@ -1330,6 +1330,39 @@ EXEC #esperar N'D-104: una reserva solo en el laboratorio de K no bloquea desact
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sv7 AND id_especialidad = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zJ') AND activo = 0 AND fecha_retiro IS NOT NULL)
                 AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sv7 AND id_especialidad = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zK') AND activo = 1 AND fecha_retiro IS NULL) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-104: la liga de J queda retirada y la de K vigente', @ok, N'las ligas no coinciden';
+
+-- Nombre congelado huerfano: la especialidad del laboratorio de la reserva se renombro, y la reserva sigue protegiendo a las especialidades con
+-- liga vigente al servicio (N y O con el servicio 9). Una reserva en el laboratorio de Servicios generales no protege a ninguna (P y Q, servicio 10) xd
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}D9'', @precio = 200.00, @ambito = ''specialty'', @ids_especialidad = N''[{zN},{zO}]'';';
+EXEC #esperar N'D-104: se crea un servicio ligado a N y O', @sql, 0;
+SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}D10'', @precio = 210.00, @ambito = ''specialty'', @ids_especialidad = N''[{zP},{zQ}]'';';
+EXEC #esperar N'D-104: se crea un servicio ligado a P y Q', @sql, 0;
+DECLARE @sv9 smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D9');
+DECLARE @sv10 smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D10');
+INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva) VALUES ('RSV-' + CAST(@run AS varchar(4)) + '-73', 'online', @pac, @cta);
+SET @rs104 = SCOPE_IDENTITY();
+INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, precio_unitario, fecha_inicio_programado, fecha_fin_programado, id_turno_programado, nombre_laboratorio_congelado)
+VALUES (@sv9, N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D9', @rs104, 200.00, @st104, DATEADD(minute, 60, @st104), (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'),
+        N'Laboratorio de PruebaCat' + CAST(@run AS nvarchar(4)) + N'D104N');
+INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva) VALUES ('RSV-' + CAST(@run AS varchar(4)) + '-74', 'online', @pac, @cta);
+SET @rs104 = SCOPE_IDENTITY();
+INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, precio_unitario, fecha_inicio_programado, fecha_fin_programado, id_turno_programado, nombre_laboratorio_congelado)
+VALUES (@sv10, N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D10', @rs104, 210.00, @st104, DATEADD(minute, 60, @st104), (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'),
+        N'Laboratorio de Servicios generales');
+SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_editar_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zN}, @nombre = N''{pref}D104Nren'';';
+EXEC #esperar N'D-104: se renombra N; su reserva queda con un nombre de laboratorio congelado que ya no es de ninguna especialidad', @sql, 0;
+EXEC #foto 'f104f';
+SET @sql = N'EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zO}, @activo = 0;';
+EXEC #esperar N'D-104: el nombre congelado huerfano sigue bloqueando a O, con liga vigente al servicio (51044)', @sql, 51044, N'pagados por realizarse';
+EXEC #igual N'D-104: ese rechazo no escribio nada', 'f104f';
+SET @sql = N'EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zN}, @activo = 0;';
+EXEC #esperar N'D-104: y bloquea a N, la especialidad renombrada (51044)', @sql, 51044, N'pagados por realizarse';
+EXEC #igual N'D-104: ese rechazo tampoco escribio nada', 'f104f';
+SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zP}, @activo = 0;';
+EXEC #esperar N'D-104: una reserva en el laboratorio de Servicios generales no bloquea desactivar P', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sv10 AND id_especialidad = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zP') AND activo = 0 AND fecha_retiro IS NOT NULL)
+                AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sv10 AND id_especialidad = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zQ') AND activo = 1 AND fecha_retiro IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-104: la liga de P queda retirada y la de Q vigente', @ok, N'las ligas no coinciden';
 
 
 -- Revision de Codex de PR #7: fn_texto_limpio con 4000 caracteres conserva el texto (el centinela ya no se trunca) xd
