@@ -87,7 +87,7 @@ Answered by the owner on 2026-12-01 and recorded in `docs/00-context.md`: Q-1 (D
 | ID | Question | Basis |
 | --- | --- | --- |
 | Q-1 | Pull identity (M1) forward to phase 2, or keep it in the final-submission backlog and build the other modules behind a configured demo actor? | `docs/09-roadmap.md`; critique of 2026-12-01 |
-| Q-2 | Session details: expiry after inactivity, cookie settings, behavior when a device leaves the hospital network, throttling of failed sign-ins | P-10; D-65; RNF-11 |
+| Q-2 | Session details: expiry after inactivity, cookie settings, behavior when a device leaves the hospital network, throttling of failed sign-ins. **Throttling and maximum session length set provisionally by D-103 (2026-12-03);** the rest stays open | P-10; D-65; RNF-11 |
 | Q-3 | Password hash algorithm and where it is verified (application or database) | P-10; RNF-06 |
 | Q-4 | The PDF library for the receipt, the prescription and the service result (one choice for all three) | D-52; D-85 names none |
 | Q-5 | The scheduler for the sweeps (expiration, automatic no-show, 24-hour clinical window, service realization): an application timer, SQL Server Agent (not in Express), or lazy application on reads | D-24; D-57; D-83 |
