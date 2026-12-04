@@ -621,10 +621,11 @@ EXEC #chk N'CA-06 (PD-5): la cita del paciente sin cuenta sigue pendiente', @c3,
 -- ===== CA-07 y TC-03: vencimiento por el barrido (filtrado por los doctores de la corrida) xd
 EXEC #nuevo @run, 20, 1, 'issued', @doc2, @e_mge, @room2, @r, @adulto, 1, @p OUTPUT, @a OUTPUT, @c OUTPUT, @f OUTPUT, @cd OUTPUT, @m OUTPUT;
 SET @t = DATEADD(millisecond, 1, @L);
-SET @ok = CASE WHEN (SELECT id_estado_efectivo FROM dbo.fn_estado_efectivo_cita(1, @L, @t)) = 3 AND (SELECT id_estado_efectivo FROM dbo.fn_estado_efectivo_cita(1, @L, @L)) = 1
-                AND (SELECT id_estado_efectivo FROM dbo.fn_estado_efectivo_cita(2, @L, @t)) = 2 AND (SELECT id_estado_efectivo FROM dbo.fn_estado_efectivo_cita(1, NULL, @t)) = 1 THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN (SELECT id_estado FROM dbo.fn_estado_efectivo_cita(0, 1, @L, DATEADD(day, 30, @t), @t)) = 3 AND (SELECT id_estado FROM dbo.fn_estado_efectivo_cita(0, 1, @L, DATEADD(day, 30, @t), @L)) = 1
+                AND (SELECT id_estado FROM dbo.fn_estado_efectivo_cita(0, 2, @L, DATEADD(day, 30, @t), @t)) = 2 AND (SELECT id_estado FROM dbo.fn_estado_efectivo_cita(0, 1, NULL, DATEADD(day, 30, @t), @t)) = 1 THEN 1 ELSE 0 END;
+-- La funcion es la de 009 (D-91): cinco parametros; aqui sin cita (id 0) y con inicio lejano, para que la inasistencia no intervenga xd
 EXEC #verificar N'TC-03b: la funcion de estado efectivo es inclusiva en el plazo (1 en L, 3 en L mas 1 ms), no toca el estado 2 y deja en 1 el que no tiene plazo', @ok, N'la funcion no cumple';
-SET @ok = CASE WHEN (SELECT id_estado_efectivo FROM dbo.fn_estado_efectivo_cita((SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @c), (SELECT fecha_limite_pago FROM dbo.cita WHERE id_cita = @c), @t)) = 3 THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN (SELECT id_estado FROM dbo.fn_estado_efectivo_cita(@c, (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @c), (SELECT fecha_limite_pago FROM dbo.cita WHERE id_cita = @c), (SELECT fecha_inicio FROM dbo.cita WHERE id_cita = @c), @t)) = 3 THEN 1 ELSE 0 END;
 EXEC #verificar N'TC-03b: antes del barrido la funcion ya dice 3 para la cita vencida', @ok, N'la funcion no dice 3';
 EXEC dbo.usp_vencer_citas @fecha_referencia = @t, @id_doctor = @doc2;
 EXEC #chk N'CA-07 y TC-03 (a): el barrido vence la cita: estado 3 y linea expired, sin pago ni reembolso', @c, 3, 'expired', 0, 0, 0;
@@ -633,7 +634,7 @@ SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @c AND id_est
                             AND motivo = N'Vencimiento del plazo de pago de 8 horas.' AND fecha_registro = @t)
                 AND EXISTS (SELECT 1 FROM dbo.vw_bitacora_estado_cita WHERE folio_cita = @f AND actor = N'Proceso automático') THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-07 y TC-03 (a): derecho de reembolso cero, fecha de cancelacion y una fila 1 a 3 del proceso automatico', @ok, N'el vencimiento no quedo como se esperaba';
-SET @ok = CASE WHEN (SELECT id_estado_efectivo FROM dbo.fn_estado_efectivo_cita((SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @c), (SELECT fecha_limite_pago FROM dbo.cita WHERE id_cita = @c), @t)) = 3 THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN (SELECT id_estado FROM dbo.fn_estado_efectivo_cita(@c, (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @c), (SELECT fecha_limite_pago FROM dbo.cita WHERE id_cita = @c), (SELECT fecha_inicio FROM dbo.cita WHERE id_cita = @c), @t)) = 3 THEN 1 ELSE 0 END;
 EXEC #verificar N'TC-03b: el estado efectivo coincide con el estado almacenado despues del barrido', @ok, N'no coinciden';
 EXEC dbo.usp_vencer_citas @fecha_referencia = @t, @id_doctor = @doc2;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita = @c) = 1 THEN 1 ELSE 0 END;
@@ -964,7 +965,7 @@ BEGIN
     EXEC #como_app N'CA-11: la aplicacion ejecuta usp_datos_comprobante_cita (da cita inexistente, no 229)', @sql, @eNF;
     SET @sql = N'SELECT COUNT(*) FROM dbo.vw_estado_pago_cita;';
     EXEC #como_app N'CA-11: la aplicacion no lee vw_estado_pago_cita (229)', @sql, 229;
-    SET @sql = N'SELECT * FROM dbo.fn_estado_efectivo_cita(1, NULL, NULL);';
+    SET @sql = N'SELECT * FROM dbo.fn_estado_efectivo_cita(0, 1, NULL, NULL, NULL);';
     EXEC #como_app N'CA-11: la aplicacion no ejecuta fn_estado_efectivo_cita (229)', @sql, 229;
     SET @sql = N'EXEC dbo.usp_pagar_cita_simulado_con_referencia @folio = ''CIT-2027-999999'', @id_paciente = 1, @id_cuenta_actor = 1, @clave_idempotencia = ''00000000-0000-0000-0000-000000000000'';';
     EXEC #como_app N'CA-11: la aplicacion no ejecuta usp_pagar_cita_simulado_con_referencia (229)', @sql, 229;

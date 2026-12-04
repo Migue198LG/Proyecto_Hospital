@@ -53,16 +53,7 @@ GO
 -- Funcion y vista del estado de pago xd
 -- ============================================================ xd
 
--- Estado efectivo de una cita: un estado 1 con el plazo de pago vencido ya es 3 (D-24, D-89). En linea para usarla con CROSS APPLY; la comparacion estricta
--- deja el plazo inclusivo, igual que usp_vencer_citas. No se concede: la usan la vista y los procedimientos por encadenamiento de propiedad xd
-CREATE OR ALTER FUNCTION dbo.fn_estado_efectivo_cita (@id_estado_cita tinyint, @fecha_limite_pago datetime2(3), @referencia_utc datetime2(3))
-RETURNS TABLE
-AS
-RETURN
-(
-    SELECT CAST(CASE WHEN @id_estado_cita = 1 AND @fecha_limite_pago < @referencia_utc THEN 3 ELSE @id_estado_cita END AS tinyint) AS id_estado_efectivo
-);
-GO
+-- El estado efectivo es el de 009 (fn_estado_efectivo_cita, D-24, D-89 y D-91: plazo vencido 3, inasistencia 7); 014 ya no define el suyo xd
 
 -- Estado de la cita y de su pago con el estado efectivo (sin escribir). "Pagada" sale de la linea (estado paid), nunca de que exista un pago: un pago tardio
 -- deja un pago sobre una linea vencida o cancelada (D-24). No se concede: la lee usp_detalle_pago_cita, que revisa la cuenta (D-51) xd
@@ -72,18 +63,18 @@ SELECT c.id_paciente AS id_paciente,
        c.folio AS folio,
        ec.nombre AS appointmentStatus,
        CAST(CASE WHEN l.id_linea_captura IS NULL THEN 'none'
-                 WHEN l.estado = 'issued' AND ef.id_estado_efectivo = 3 THEN 'expired'
+                 WHEN l.estado = 'issued' AND ef.id_estado = 3 THEN 'expired'
                  ELSE l.estado END AS varchar(12)) AS paymentState,
-       CASE WHEN ef.id_estado_efectivo = 1 THEN l.codigo_referencia END AS paymentReference,
-       CASE WHEN ef.id_estado_efectivo = 1 THEN c.fecha_limite_pago END AS paymentDeadline,
+       CASE WHEN ef.id_estado = 1 THEN l.codigo_referencia END AS paymentReference,
+       CASE WHEN ef.id_estado = 1 THEN c.fecha_limite_pago END AS paymentDeadline,
        ISNULL(l.monto, c.precio) AS amount,
        ISNULL(l.moneda, 'MXN') AS currency,
        pg.fecha_verificacion AS paidAt,
        CAST(CASE WHEN l.estado = 'paid' THEN 1 ELSE 0 END AS bit) AS receiptAvailable,
        CAST(CASE WHEN l.id_linea_captura IS NULL THEN 1 ELSE 0 END AS bit) AS isFree
 FROM dbo.cita AS c
-CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_estado_cita, c.fecha_limite_pago, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
-JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado_efectivo
+CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
 LEFT JOIN dbo.linea_captura AS l ON l.id_cita = c.id_cita
 OUTER APPLY (SELECT p.fecha_verificacion
              FROM dbo.pago_en_linea AS p
@@ -254,7 +245,7 @@ BEGIN
         SELECT c.folio AS folio,
                @ev_resultado AS outcome,
                ec.nombre AS appointmentStatus,
-               CAST(CASE WHEN l.estado = 'issued' AND ef.id_estado_efectivo = 3 THEN 'expired' ELSE l.estado END AS varchar(12)) AS paymentState,
+               CAST(CASE WHEN l.estado = 'issued' AND ef.id_estado = 3 THEN 'expired' ELSE l.estado END AS varchar(12)) AS paymentState,
                l.monto AS amount,
                pl.fecha_verificacion AS paidAt,
                pe.id_transaccion_proveedor AS transactionId,
@@ -262,8 +253,8 @@ BEGIN
                CAST(CASE WHEN rf.monto IS NOT NULL THEN 'processing' END AS varchar(12)) AS refundState,
                @replayed AS replayed
         FROM dbo.cita AS c
-        CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_estado_cita, c.fecha_limite_pago, @ref) AS ef
-        JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado_efectivo
+        CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+        JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
         JOIN dbo.linea_captura AS l ON l.id_linea_captura = @id_linea
         OUTER APPLY (SELECT p.fecha_verificacion FROM dbo.pago_en_linea AS p WHERE p.id_linea_captura = l.id_linea_captura AND l.estado = 'paid') AS pl
         OUTER APPLY (SELECT p.id_transaccion_proveedor FROM dbo.pago_en_linea AS p WHERE p.id_evento_proveedor_pago = @id_evento) AS pe
