@@ -32,7 +32,7 @@ sqlcmd -S localhost -E -C -I -i espanol\DB\hospital_completo.sql
 
 ### Actualizar una base existente
 
-Si `Hospital` se construyó con `001`–`007` y quieres conservarla, ejecuta `espanol/DB/008_llegadas.sql` y después `espanol/DB/009_cancelaciones.sql`, en ese orden y cada uno solo, en SSMS o con `sqlcmd -I -i espanol\DB\008_llegadas.sql` y `sqlcmd -I -i espanol\DB\009_cancelaciones.sql` (agrega `-S`, `-E`, `-C` como arriba). Si la base ya tiene `008`, ejecuta solo `009`. Ejecutar cualquiera de los dos de nuevo no cambia nada. El script único `hospital_completo.sql` se niega a tocar una base existente, así que no sirve para actualizar. La otra opción es reconstruir: ejecuta `000_reiniciar_base.sql` (borra la base) y luego `hospital_completo.sql`.
+Si `Hospital` se construyó con `001`–`007` y quieres conservarla, vuelve a ejecutar primero `espanol/DB/005_procedimientos.sql` (D-91 cambió el procedimiento de reserva), después ejecuta `espanol/DB/008_llegadas.sql` y después `espanol/DB/009_cancelaciones.sql`, en ese orden y cada uno solo, en SSMS o con `sqlcmd -I -i espanol\DB\008_llegadas.sql` y `sqlcmd -I -i espanol\DB\009_cancelaciones.sql` (agrega `-S`, `-E`, `-C` como arriba). Si la base ya tiene `008` y `009` de antes de D-91, vuelve a ejecutar `005_procedimientos.sql`, `008_llegadas.sql` y `009_cancelaciones.sql`, en ese orden y cada uno solo: D-91 cambió el procedimiento de reserva (005), el de registro de llegada (008) y el barrido, las vistas y el historial (009). Ejecutar cualquiera de los dos de nuevo no cambia nada. El script único `hospital_completo.sql` se niega a tocar una base existente, así que no sirve para actualizar. La otra opción es reconstruir: ejecuta `000_reiniciar_base.sql` (borra la base) y luego `hospital_completo.sql`. `008_llegadas.sql` define sus vistas con la lectura del estado anterior a D-91 y `009_cancelaciones.sql` las redefine, así que nunca se vuelve a correr 008 sin correr 009 justo después, y 005 necesita 009 porque el procedimiento de reserva llama a su `usp_marcar_inasistencias`.
 
 ### Datos de demostración de llegadas
 
@@ -81,7 +81,7 @@ npm start
 
 Abre http://localhost:3000. Revisa http://localhost:3000/api/health: debe mostrar `{"ok":true,"db":"up"}`.
 
-En modo base de datos el servidor también ejecuta un barrido cada 60 segundos (D-89): vence las citas sin pagar que pasaron su plazo de 8 horas y completa los reembolsos simulados después de `REFUND_SIMULATED_DELAY_MINUTES` (5 por omisión; el retraso es una pregunta abierta en SPEC-013). Por eso la base cambia sola mientras el servidor corre: un reembolso "en proceso" pasa a "completado" unos minutos después.
+En modo base de datos el servidor también ejecuta un barrido cada 60 segundos (D-89): vence las citas sin pagar que pasaron su plazo de 8 horas, marca como No acudió las consultas pagadas sin llegada 15 minutos después de su inicio y sin consulta iniciada (D-91; sin reembolso, y recepción no la registra) y completa los reembolsos simulados después de `REFUND_SIMULATED_DELAY_MINUTES` (5 por omisión; el retraso es una pregunta abierta en SPEC-013). Por eso la base cambia sola mientras el servidor corre: un reembolso "en proceso" pasa a "completado" unos minutos después. Las lecturas y las cancelaciones aplican por su cuenta la misma inasistencia, así que una cita que ya rebasó ese punto se lee como No acudió antes de que corra el barrido.
 
 ## 7. Demostrar el acceso solo desde la red del hospital
 
