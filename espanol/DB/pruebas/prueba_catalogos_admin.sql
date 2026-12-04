@@ -1364,6 +1364,37 @@ SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_ser
                 AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio WHERE id_servicio = @sv10 AND id_especialidad = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zQ') AND activo = 1 AND fecha_retiro IS NULL) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-104: la liga de P queda retirada y la de Q vigente', @ok, N'las ligas no coinciden';
 
+-- Revision de Codex (ronda 2): el nombre anterior de N sigue congelado en la reserva por realizarse del servicio 9, asi que no se da a otra
+-- especialidad (ni al crearla ni al renombrarla) y N tampoco vuelve a el mientras la reserva siga; un cambio solo de mayusculas de L conserva su
+-- laboratorio y su reserva. Quitar una especialidad del servicio 9 tambien se rechaza por el nombre huerfano, igual que la desactivacion xd
+EXEC #foto 'f104g';
+DECLARE @cod104r char(3) = 'T' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26);
+WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @cod104r) SET @cod104r = 'T' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26);
+SET @sql = N'EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm}'', @nombre = N''{pref}D104N'', @codigo = ''' + @cod104r + N''', @precio = 500.00;';
+EXEC #esperar N'D-104: no se crea una especialidad con el nombre anterior de N mientras su reserva siga por realizarse (51043)', @sql, 51043, N'pagados por realizarse';
+SET @sql = N'EXEC dbo.usp_editar_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zQ}, @nombre = N''{pref}D104N'';';
+EXEC #esperar N'D-104: ni se renombra otra especialidad (Q) con ese nombre (51043)', @sql, 51043, N'pagados por realizarse';
+SET @sql = N'EXEC dbo.usp_editar_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zN}, @nombre = N''{pref}D104N'';';
+EXEC #esperar N'D-104: N tampoco vuelve a su nombre anterior mientras la reserva siga (51043)', @sql, 51043, N'pagados por realizarse';
+SET @sql = N'DECLARE @l nvarchar(20) = N''['' + CAST({zN} AS nvarchar(5)) + N'']''; EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = ' + CAST(@sv9 AS nvarchar(5)) + N', @ids_especialidad = @l;';
+EXEC #esperar N'D-104: quitar O del servicio 9 se rechaza por el nombre huerfano, igual que su desactivacion (51045)', @sql, 51045, N'que se quita';
+EXEC #igual N'D-104: esos cuatro rechazos no escribieron nada', 'f104g';
+SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_editar_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zL}, @nombre = N''{pref}d104l'';';
+EXEC #esperar N'D-104: un cambio solo de mayusculas de L se acepta aunque su laboratorio tenga una reserva por realizarse', @sql, 0;
+-- L es ademas la ultima liga elegible del servicio 8 (M se retiro), asi que su baja se rechaza por esa otra razon; se comprueba directamente que
+-- la reserva sigue reconociendo el laboratorio de L con la misma comparacion que usa la guarda xd
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss JOIN dbo.especialidad AS e ON e.id_especialidad = (SELECT CAST(v AS smallint) FROM #ctx WHERE k = 'zL')
+                            WHERE ss.id_servicio = @sv8 AND ss.nombre_laboratorio_congelado = N'Laboratorio de ' + e.nombre
+                              AND e.nombre COLLATE Latin1_General_BIN2 = (N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'd104l') COLLATE Latin1_General_BIN2) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-104: tras el cambio de mayusculas la reserva sigue siendo del laboratorio de L', @ok, N'la reserva ya no reconoce el laboratorio de L';
+-- Una edicion que no toca ligas, ambito ni estado no escribe ligas: el precio del servicio 7 cambia y sus ligas (J retirada, K vigente) quedan igual xd
+DECLARE @ligas7 int = (SELECT CHECKSUM_AGG(CHECKSUM(id_especialidad, activo, fecha_retiro)) FROM dbo.especialidad_servicio WHERE id_servicio = @sv7);
+SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = ' + CAST(@sv7 AS nvarchar(5)) + N', @precio = 185.00;';
+EXEC #esperar N'D-104: una edicion solo de precio del servicio 7', @sql, 0;
+SET @ok = CASE WHEN (SELECT CHECKSUM_AGG(CHECKSUM(id_especialidad, activo, fecha_retiro)) FROM dbo.especialidad_servicio WHERE id_servicio = @sv7) = @ligas7
+                AND (SELECT precio FROM dbo.servicio WHERE id_servicio = @sv7) = 185.00 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-104: la edicion solo de precio no toco las ligas', @ok, N'las ligas cambiaron';
+
 
 -- Revision de Codex de PR #7: fn_texto_limpio con 4000 caracteres conserva el texto (el centinela ya no se trunca) xd
 SET @ok = CASE WHEN dbo.fn_texto_limpio(REPLICATE(N' ', 3997) + N'abc') = N'abc'
