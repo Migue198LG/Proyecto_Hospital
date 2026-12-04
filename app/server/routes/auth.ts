@@ -54,17 +54,16 @@ authRouter.post('/login', async (req, res) => {
   const ip = clientAddress(req) ?? null;
   const { maxAttempts, windowMinutes } = config.loginThrottle;
   const password = body.password;
-  // The database decides which spellings name the same account (its collation also folds width, ligatures and ignorable characters), so the lock
-  // key is the account it resolves; only an unknown value is keyed by its own text. Known or unknown, the lookup runs before the throttle check,
-  // so a locked value answers the same way and in about the same time either way xd
-  const credential = await identity.getCredential(parsed.access);
-  const lockKey = credential ? `account:${credential.accountId}` : `access:${parsed.access}`;
-  // Admission, password verification and outcome recording run one at a time per account, so concurrent guesses cannot all pass the check before
-  // any failure is recorded (D-103). In-process: valid for one Node process (D-85) xd
-  const { token, actor } = await withAccessLock(lockKey, async () => {
+  // The lock key comes from the database for every value, known or not: its collation also treats width variants, ligatures and some ignorable
+  // characters as equal, which JavaScript strings do not, so spellings of one value share one key (a collision only serializes two values) xd
+  const lockKey = await identity.accessLockKey(parsed.access);
+  // Admission, account lookup, password verification and outcome recording run one at a time per key, so concurrent guesses cannot all pass the
+  // check before any failure is recorded (D-103). In-process: valid for one Node process (D-85) xd
+  const { token, actor } = await withAccessLock(`key:${lockKey}`, async () => {
     if (maxAttempts !== null && windowMinutes !== null && (await identity.accessLockRemainingMs(parsed.access, maxAttempts, windowMinutes)) > 0) {
-      throw new AppError('RATE_LIMITED'); // before any password hash xd
+      throw new AppError('RATE_LIMITED'); // before any account lookup or hash: an unknown value answers the same way xd
     }
+    const credential = await identity.getCredential(parsed.access);
     // An unknown account is verified against a dummy hash, so the answer takes about the same time either way (CA-02) xd
     const verified = await verifyPassword(credential ? credential.passwordHash : await DUMMY_HASH, password);
     if (!credential || !verified) {

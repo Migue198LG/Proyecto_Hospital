@@ -127,6 +127,11 @@ export async function recordFailure(_accountId: number | null, access: string, i
   failures.push({ access: normalize(access), ip, at: Date.now(), seq: (seq += 1) });
 }
 
+// Stand-in for usp_clave_candado_acceso: the normalized value (NFKC plays the part of the collation) xd
+export async function accessLockKey(access: string): Promise<string> {
+  return normalize(access);
+}
+
 // Same rule as fn_bloqueo_acceso: the streak is every failure after the last success of the account the access resolves to (no time limit); the
 // failure number k * maxAttempts locks the value for lockMinutes from its instant xd
 export async function accessLockRemainingMs(access: string, maxAttempts: number, lockMinutes: number): Promise<number> {

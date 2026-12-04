@@ -313,6 +313,15 @@ describe('sign-in protection (D-103): 5 consecutive failures lock the access val
     assert.equal(verifyStats.calls - before, 1);
   });
 
+  it('an unknown value split across spellings answers like a known one: one processed, the rest locked', async () => {
+    const plain = 'nadie@correo.demo';
+    const wide = '\uFF4Eadie@correo.demo';
+    for (let i = 0; i < 4; i++) await bad(plain);
+    const replies = await Promise.all(Array.from({ length: 20 }, (_, i) => bad(i % 2 === 0 ? plain : wide)));
+    assert.equal(replies.filter((r) => r.status === 401).length, 1);
+    assert.equal(replies.filter((r) => r.status === 429).length, 19);
+  });
+
   it('concurrent guesses on an unknown access value are limited the same way', async () => {
     for (let i = 0; i < 4; i++) await bad('nadie@correo.demo');
     const replies = await Promise.all(Array.from({ length: 20 }, () => bad('nadie@correo.demo')));

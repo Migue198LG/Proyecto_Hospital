@@ -4,7 +4,7 @@
 import type { AccountStateResponse, ReceptionistAccountItem, Role, SessionPatient } from '../shared/contract.js';
 import { execProc, getPool, sql } from './db.js';
 import {
-  PROC_CHANGE_OWN_LOGIN_EMAIL, PROC_CHANGE_OWN_PASSWORD, PROC_ACCESS_LOCK, PROC_END_SESSION, PROC_GET_CREDENTIAL, PROC_GET_SESSION_CREDENTIAL,
+  PROC_CHANGE_OWN_LOGIN_EMAIL, PROC_CHANGE_OWN_PASSWORD, PROC_ACCESS_LOCK, PROC_ACCESS_LOCK_KEY, PROC_END_SESSION, PROC_GET_CREDENTIAL, PROC_GET_SESSION_CREDENTIAL,
   PROC_RECORD_FAILED_LOGIN, PROC_SET_RECEPTIONIST_ACCOUNT_STATE, PROC_SET_STAFF_ACCOUNT_STATE, PROC_START_SESSION, PROC_UPDATE_OWN_STAFF_CONTACT,
   PROC_VALIDATE_SESSION, VIEW_ADMIN_RECEPTIONIST_ACCOUNTS,
 } from './dbNames.js';
@@ -59,6 +59,12 @@ export async function recordFailure(accountId: number | null, access: string, ip
     acceso: { type: sql.NVarChar(4000), value: access },
     ip_cliente: { type: sql.VarChar(45), value: ip },
   });
+}
+
+// Key of the in-process sign-in lock, computed by the database so every spelling its collation treats as equal gets the same one (D-103) xd
+export async function accessLockKey(access: string): Promise<string> {
+  const [rows] = await execProc<{ lockKey: number }>(PROC_ACCESS_LOCK_KEY, { acceso: { type: sql.NVarChar(4000), value: access } });
+  return String(rows?.[0]?.lockKey ?? '');
 }
 
 // Milliseconds left of the lock of an access value (0 when it is not locked): 5 consecutive failures lock it for the window from the 5th (D-103) xd

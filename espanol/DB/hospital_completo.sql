@@ -7661,6 +7661,20 @@ BEGIN
 END;
 GO
 
+-- Clave del candado en proceso del inicio de sesion (D-103): CHECKSUM del acceso normalizado con la intercalacion de la base, que tambien iguala
+-- variantes de ancho, ligaduras y algunos caracteres ignorables; dos escrituras que la bitacora y la busqueda de cuenta tratan como iguales dan la
+-- misma clave (una colision solo serializa dos valores distintos). Se calcula para todo valor, exista o no la cuenta xd
+CREATE OR ALTER PROCEDURE dbo.usp_clave_candado_acceso
+    @acceso nvarchar(4000)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @acceso IS NULL OR LEN(LTRIM(RTRIM(@acceso))) = 0 THROW 51009, N'Falta el acceso.', 1;
+    DECLARE @normal nvarchar(254) = dbo.fn_normalizar_acceso(LEFT(CASE WHEN CHARINDEX(N'@', @acceso) > 0 THEN LOWER(LTRIM(RTRIM(@acceso))) ELSE UPPER(LTRIM(RTRIM(@acceso))) END, 254));
+    SELECT CHECKSUM(@normal) AS lockKey;
+END;
+GO
+
 -- Actor de una sesion: conjunto 1 con la cuenta y su identidad; conjunto 2 con los pacientes que la cuenta puede ver (el propio y los menores con
 -- vinculo activo de tutor). Interno; no se concede a la aplicacion xd
 CREATE OR ALTER PROCEDURE dbo.usp_leer_actor_sesion
@@ -8292,6 +8306,7 @@ GRANT EXECUTE ON OBJECT::dbo.usp_obtener_credencial TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_intento_fallido TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_contar_intentos_fallidos TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_consultar_bloqueo_acceso TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_clave_candado_acceso TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_iniciar_sesion TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_validar_sesion TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_cerrar_sesion TO rol_portal_paciente;
