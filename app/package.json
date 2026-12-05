@@ -11,7 +11,10 @@
     "build": "tsc -p tsconfig.server.json && tsc -p tsconfig.json --noEmit && vite build",
     "start": "node dist/server/server/index.js",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json --noEmit",
-    "test": "node --import tsx --test server/test/"
+    "test": "node --import tsx --test server/test/",
+    "demo": "node ../scripts/demo.mjs",
+    "demo:down": "node ../scripts/demo.mjs down",
+    "demo:reset": "node ../scripts/demo.mjs reset"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",

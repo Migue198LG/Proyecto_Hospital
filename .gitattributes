@@ -1,0 +1,2 @@
+# Shell scripts mounted into Linux containers must keep LF line endings on Windows checkouts. xd
+docker/*.sh text eol=lf

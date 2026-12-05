@@ -1,0 +1,17 @@
+.git
+.claude
+.codex
+.agents
+contexto
+docs
+espanol
+exports
+plans
+specs
+teammates
+node_modules
+**/node_modules
+**/dist
+.env
+**/.env
+*.md
