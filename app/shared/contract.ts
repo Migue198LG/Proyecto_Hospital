@@ -57,6 +57,15 @@ export type ErrorCode =
   | 'PAYMENT_KEY_REUSED'
   | 'PAYMENT_NOT_APPLICABLE'
   | 'RECEIPT_NOT_AVAILABLE'
+  | 'CURP_TAKEN'
+  | 'CURP_FORMER_LINKED_MINOR'
+  | 'REGISTRATION_UNDER_18'
+  | 'CURP_RECORD_WITHOUT_ACCOUNT'
+  | 'STAFF_DUPLICATE'
+  | 'PATIENT_ALREADY_REGISTERED'
+  | 'DOCTOR_DEACTIVATION_BLOCKED'
+  | 'TECHNICIAN_LABORATORY_INVALID'
+  | 'IDENTIFIER_SEQUENCE_EXHAUSTED'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -490,4 +499,43 @@ export interface AppointmentReceiptData {
   fullRefundPercent: number;
   partialRefundPercent: number;
   lateRefundPercent: number;
+}
+
+// Registration of people (SPEC-010, SPEC-011; 016_registro_personas.sql). The doctor registration is firm (D-116); the rest is proposed for cut by the owner xd
+export type StaffKind = 'doctor' | 'receptionist' | 'cashier' | 'technician';
+/** GET /api/staff/reception/staff?kind= : no clinical, sales or payment data (RN-14), no hash xd */
+export interface StaffListItem {
+  employeeId: number;
+  kind: StaffKind;
+  fullName: string;
+  employeeNumber: string;
+  identifier: string | null;
+  active: boolean;
+  specialtyId: number | null;
+  specialty: string | null;
+  professionalLicense: string | null;
+  attendsMinors: boolean | null;
+  laboratory: string | null;
+}
+/** POST /api/staff/reception/doctors. The server generates the initial password, shows it once to whoever creates the account and never stores it in clear (PROVISIONAL reading of Q-11/P-02) xd */
+export interface RegisterDoctorRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  curp: string;
+  employeeNumber: string;
+  hireDate: string;
+  specialtyId: number;
+  professionalLicense: string;
+  attendsMinors?: boolean;
+  contactEmail?: string | null;
+  phone?: string | null;
+}
+export interface RegisterStaffResponse {
+  employeeId: number;
+  accountId: number;
+  role: 'doctor' | 'receptionist' | 'cashier';
+  identifier: string;
+  fullName: string;
+  initialPassword: string;
 }
