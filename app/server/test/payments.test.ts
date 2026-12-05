@@ -276,6 +276,17 @@ describe('payment state is kept apart from the appointment status (regressions o
     assert.equal(refunds[0].origin, 'patient_cancellation');
   });
 
+  it('the seeded appointment paid and canceled before startup (CIT-2026-000098) answers duplicate and creates no refund', async () => {
+    const cookie = await patient();
+    const before = (await refundsOf('CIT-2026-000098', cookie)).length;
+    const r = await pay('CIT-2026-000098', cookie, KEY_3);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.outcome, 'duplicate');
+    assert.equal(r.body.paymentState, 'paid');
+    assert.equal(r.body.refundAmount, null);
+    assert.equal((await refundsOf('CIT-2026-000098', cookie)).length, before);
+  });
+
   it('an appointment booked, paid, canceled and paid again is a duplicate and creates no unapplied-payment refund', async () => {
     const cookie = await patient();
     const folio = await book(cookie, { doctorId: 4, specialtyId: 3, hour: 16 });

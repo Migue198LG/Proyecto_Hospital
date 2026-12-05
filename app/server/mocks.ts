@@ -464,7 +464,9 @@ const EXPIRED_STATUS = 'Cancelada por falta de pago';
 const paymentKeys = new Map<string, PayAppointmentResponse>(); // `${folio}:${key}` -> the stored result xd
 const paidAtMs = new Map<string, number>(); // folio -> instant of the payment made in this process xd
 // Folios whose payment line is paid: kept apart from the appointment status, because canceling a paid appointment leaves the payment in place (SQL: the line stays paid) xd
-const paidLines = new Set<string>(history.filter((h) => PAID_STATUSES.has(h.appointment.status)).map((h) => h.appointment.folio));
+// Seeded payment-line state, explicit and apart from the status: CIT-2026-000098 was paid and then canceled before startup (its 500 MXN refund is in recentCancellations) xd
+const SEEDED_PAID_THEN_CANCELED = new Set(['CIT-2026-000098']);
+const paidLines = new Set<string>(history.filter((h) => PAID_STATUSES.has(h.appointment.status) || SEEDED_PAID_THEN_CANCELED.has(h.appointment.folio)).map((h) => h.appointment.folio));
 const latePaid = new Set<string>(); // folios that already received a late payment and its refund (a second attempt is a duplicate) xd
 
 function paymentStateOf(a: PatientAppointment): PaymentState {
