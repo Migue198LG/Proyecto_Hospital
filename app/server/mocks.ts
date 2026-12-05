@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-import type { AdminReviewItem, ArrivalItem, CancelAppointmentResponse, CancellationPreview, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
+import type { AdminReviewItem, ArrivalItem, CancelAppointmentResponse, CancellationPreview, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, Slot, Specialty } from '../shared/contract.js';
 import { config } from './config.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
@@ -385,4 +385,79 @@ export function listRefunds(patientId: number): RefundItem[] {
 export function recentCancellations(): RecentCancellationItem[] {
   const fixed: RecentCancellationItem = { folio: 'CIT-2026-000098', status: CANCELED_STATUS, patient: 'Paciente Demo Adulto', doctor: 'Dra. Demo Dos', startAt: '2026-08-03T14:00:00-06:00', canceledAt: toOffsetIso(new Date(Date.now() - 2 * 86_400_000)), canceledBy: 'patient', refundAmount: 500 }; // within the 30 days of the view xd
   return [...canceledLog.map(({ appointment: _a, ...r }) => r).reverse(), fixed];
+}
+
+// Doctor cancellation requests (SPEC-014): the mock doctor is "Dr. Demo Uno"; reception decides, the refund is 100% of the verified payment (PAC-15) xd
+const MOCK_REQUEST_DOCTOR = 'Dr. Demo Uno';
+const DOCTOR_CANCELED_STATUS = 'Cancelada por el doctor';
+type MockRequest = Omit<DoctorCancellationRequestItem, 'isOpen'> & { doctor: string; entry: OwnEntry };
+const cancelRequests: MockRequest[] = [];
+let lastRequestId = 0;
+
+const isMockOpen = (r: MockRequest): boolean => r.state === 'pending' && effectiveStatus(r.entry.appointment) === 'Pagada pendiente por atender' && Date.now() < Date.parse(r.startAt);
+const toReceptionBase = ({ doctor: _d, decidedByIdentifier: _i, entry: _e, ...r }: MockRequest): Omit<DoctorCancellationRequestItem, 'isOpen' | 'decidedByIdentifier'> => r;
+const toDoctorItem = (m: MockRequest): DoctorCancellationRequestItem => {
+  const { doctor: _d, entry: _e, ...r } = m;
+  return { ...r, isOpen: isMockOpen(m) };
+};
+
+export function listDoctorCancellationRequests(): DoctorCancellationRequestItem[] {
+  return cancelRequests.map(toDoctorItem).reverse();
+}
+
+export function createCancellationRequest(body: CreateCancellationRequest): CreateCancellationResponse {
+  const entry = [...history, ...booked].find((x) => x.appointment.folio === body.folio && x.appointment.doctor === MOCK_REQUEST_DOCTOR);
+  if (!entry) throw new AppError('APPOINTMENT_NOT_FOUND', 'La cita no existe para este doctor.');
+  const a = entry.appointment;
+  if (effectiveStatus(a) !== 'Pagada pendiente por atender' || Date.now() >= Date.parse(a.startAt)) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
+  // Accepted reading of 2026-12-05 (P-34 still open): a free follow-up or replacement appointment (D-80, price 0) takes no doctor request xd
+  if (a.price === 0) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
+  if (cancelRequests.some((r) => r.folio === a.folio && r.state === 'pending')) throw new AppError('CANCEL_REQUEST_ALREADY_PENDING');
+  const requestedAt = toOffsetIso(new Date());
+  const patient = patients.find((p) => p.id === entry.patientId)?.name ?? '';
+  cancelRequests.push({ requestId: ++lastRequestId, folio: a.folio, patient, startAt: a.startAt, reason: body.reason, state: 'pending', requestedAt, decidedAt: null, rejectionReason: null, doctor: a.doctor, decidedBy: null, decidedByIdentifier: null, entry });
+  return { requestId: lastRequestId, folio: a.folio, state: 'pending', requestedAt };
+}
+
+export function listReceptionCancellationRequests(): ReceptionCancellationRequestItem[] {
+  return cancelRequests
+    .map((r): ReceptionCancellationRequestItem => ({
+      ...toReceptionBase(r),
+      doctor: r.doctor,
+      canDecide: isMockOpen(r),
+    }))
+    .sort((a, b) => Number(b.canDecide) - Number(a.canDecide) || b.requestedAt.localeCompare(a.requestedAt) || b.requestId - a.requestId); // same order as the database view xd
+}
+
+export function decideCancellationRequest(requestId: number, body: DecideCancellationRequest): DecideCancellationResponse {
+  const r = cancelRequests.find((x) => x.requestId === requestId);
+  if (!r) throw new AppError('APPOINTMENT_NOT_FOUND', 'La solicitud no existe.');
+  const reason = body.reason?.trim() ?? '';
+  if (body.decision === 'reject' && (reason.length === 0 || reason.length > 300)) throw new AppError('VALIDATION_ERROR');
+  if (r.state !== 'pending') throw new AppError('CANCEL_REQUEST_NOT_PENDING');
+  const a = r.entry.appointment;
+  if (effectiveStatus(a) !== 'Pagada pendiente por atender') throw new AppError('CANCEL_REQUEST_APPOINTMENT_CHANGED');
+  const startMs = Date.parse(a.startAt);
+  if (Date.now() >= startMs) throw new AppError('CANCEL_REQUEST_TOO_LATE');
+  // A pending request on a free appointment (from before the change) can only be rejected: approving it is not allowed (P-34 reading) xd
+  if (body.decision === 'approve' && a.price === 0) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
+  const now = toOffsetIso(new Date());
+  r.decidedAt = now;
+  r.decidedBy = 'Recepción Demo';
+  r.decidedByIdentifier = config.demoActors.receptionist;
+  if (body.decision === 'reject') {
+    r.state = 'rejected';
+    r.rejectionReason = reason;
+    return { requestId, state: 'rejected', folio: a.folio, appointmentStatus: a.status, refundAmount: 0, refundState: null };
+  }
+  r.state = 'approved';
+  a.status = DOCTOR_CANCELED_STATUS;
+  const e = r.entry;
+  if (e.doctorId !== undefined && e.startMs !== undefined) {
+    pending.delete(`${e.patientId}:${e.doctorId}`);
+    bookedStarts.set(e.doctorId, (bookedStarts.get(e.doctorId) ?? []).filter((s) => s !== e.startMs));
+  }
+  refunds.push({ patientId: e.patientId, refundId: ++lastRefundId, folio: a.folio, specialty: a.specialty, doctor: a.doctor, paidAmount: a.price, percent: 100, amount: a.price, origin: 'doctor_cancellation', state: 'processing', requestedAt: now, executedAt: null });
+  canceledLog.push({ folio: a.folio, status: DOCTOR_CANCELED_STATUS, patient: r.patient, doctor: a.doctor, startAt: a.startAt, canceledAt: now, canceledBy: 'receptionist', refundAmount: a.price, appointment: a });
+  return { requestId, state: 'approved', folio: a.folio, appointmentStatus: DOCTOR_CANCELED_STATUS, refundAmount: a.price, refundState: 'processing' };
 }

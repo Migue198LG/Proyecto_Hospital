@@ -34,6 +34,13 @@ export function parseReceptionistLogin(raw: string | undefined): string {
   return v;
 }
 
+// Provisional until login exists (D-87): the doctor account that requests cancellations; format DOC-AAA-00000 xd
+export function parseDoctorLogin(raw: string | undefined): string {
+  const v = (raw ?? 'DOC-PED-00039').trim();
+  if (!/^DOC-[A-Z]{3}-\d{5}$/.test(v)) throw new Error(`Invalid DEMO_DOCTOR_LOGIN="${v}": expected DOC-, three capital letters, a dash and 5 digits.`);
+  return v;
+}
+
 // Simulated refund delay in minutes (D-38; SPEC-013 open question 2): integer 1-1440, default 5; invalid stops startup xd
 export function parseRefundDelay(raw: string | undefined): number {
   if (raw === undefined || raw.trim() === '') return 5;
@@ -46,7 +53,7 @@ export function parseRefundDelay(raw: string | undefined): number {
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   useMocks: parseUseMocks(process.env.USE_MOCKS),
-  demoActors: { receptionist: parseReceptionistLogin(process.env.DEMO_RECEPTIONIST_LOGIN) }, // provisional until login exists (plan Q-1) xd
+  demoActors: { receptionist: parseReceptionistLogin(process.env.DEMO_RECEPTIONIST_LOGIN), doctor: parseDoctorLogin(process.env.DEMO_DOCTOR_LOGIN) }, // provisional until login exists (plan Q-1) xd
   refundSimulatedDelayMinutes: parseRefundDelay(process.env.REFUND_SIMULATED_DELAY_MINUTES), // simulated refunds complete after this delay (D-38) xd
   network: {
     hospitalCidrs: parseCidrs('HOSPITAL_NETWORK_CIDRS', process.env.HOSPITAL_NETWORK_CIDRS),

@@ -358,6 +358,39 @@ GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}
 GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}&date=2026-02-30
 
 ###############################################################################
+# Doctor cancellation requests (SPEC-014, D-36). Actors: DEMO_DOCTOR_LOGIN and DEMO_RECEPTIONIST_LOGIN (D-87). xd
+# Use a paid future appointment of the demo doctor (mock: "Dr. Demo Uno"); replace the folio and the request id. xd
+
+### Doctor requests a cancellation. Expected: 201 {requestId, folio, state: "pending", requestedAt}
+POST {{base}}/staff/doctor/cancellation-requests
+Content-Type: application/json
+
+{ "folio": "CIT-2026-000001", "reason": "Asunto personal urgente" }
+
+### Doctor lists their requests. Expected: 200 list, isOpen true while pending and the appointment is still paid
+GET {{base}}/staff/doctor/cancellation-requests
+
+### Reception lists the requests. Expected: 200 list, canDecide true for the ones that can still be decided
+GET {{base}}/staff/reception/cancellation-requests
+
+### Reception rejects without a reason. Expected: 400 VALIDATION_ERROR
+POST {{base}}/staff/reception/cancellation-requests/1/decision
+Content-Type: application/json
+
+{ "decision": "reject" }
+
+### Reception approves. Expected: 200 {state: "approved", appointmentStatus: "Cancelada por el doctor", refundState: "processing"}
+POST {{base}}/staff/reception/cancellation-requests/1/decision
+Content-Type: application/json
+
+{ "decision": "approve" }
+
+### Unknown request. Expected: 404 APPOINTMENT_NOT_FOUND "La solicitud no existe."
+POST {{base}}/staff/reception/cancellation-requests/999999/decision
+Content-Type: application/json
+
+{ "decision": "approve" }
+
 # 5. Unknown API path xd
 ###############################################################################
 

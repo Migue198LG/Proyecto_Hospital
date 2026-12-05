@@ -73,6 +73,7 @@ if (config.useMocks) {
   console.log(`Mode: database (${config.db.server}:${config.db.port}, db ${config.db.database}, user ${config.db.user || '(none)'})`);
   // Provisional actor (D-87): a wrong value makes arrivals fail with a logged 51016, so it is shown at startup; not a secret xd
   console.log(`Demo receptionist (DEMO_RECEPTIONIST_LOGIN): ${config.demoActors.receptionist}; it must be an active receptionist account.`);
+  console.log(`Demo doctor (DEMO_DOCTOR_LOGIN): ${config.demoActors.doctor}; it must be an active doctor account.`); // a wrong value makes the doctor's request fail with a logged 51022 xd
 }
 
 const server = app.listen(config.port, (err?: Error) => {

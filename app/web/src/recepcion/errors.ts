@@ -27,6 +27,11 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   APPOINTMENT_NOT_FOUND: 'La cita no existe.',
   REFUND_ALREADY_EXISTS: 'Ya existe un reembolso para este pago.',
   CANCEL_ACCOUNT_UNAUTHORIZED: 'No hay una cuenta autorizada para cancelar esta cita.',
+  CANCEL_REQUEST_NOT_ALLOWED: 'No se pudo decidir la solicitud.',
+  CANCEL_REQUEST_ALREADY_PENDING: 'No se pudo decidir la solicitud.',
+  CANCEL_REQUEST_NOT_PENDING: 'No se pudo decidir la solicitud.',
+  CANCEL_REQUEST_APPOINTMENT_CHANGED: 'No se pudo decidir la solicitud.',
+  CANCEL_REQUEST_TOO_LATE: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };
 

@@ -1,9 +1,9 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 import { Router } from 'express';
-import type { AdminReviewItem, ArrivalItem, DoctorAgendaItem, ReceptionFollowUpItem, RegisterArrivalRequest, RegisterArrivalResponse } from '../../shared/contract.js';
+import type { AdminReviewItem, ArrivalItem, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorAgendaItem, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, ReceptionFollowUpItem, RegisterArrivalRequest, RegisterArrivalResponse } from '../../shared/contract.js';
 import { config } from '../config.js';
 import { execProc, getPool, sql } from '../db.js';
-import { PARAMS, PROC_REGISTER_ARRIVAL, VIEW_ADMIN_REVIEW, VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_ARRIVALS, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
+import { PARAMS, PROC_DECIDE_CANCELLATION_REQUEST, PROC_REGISTER_ARRIVAL, PROC_REQUEST_DOCTOR_CANCELLATION, VIEW_DOCTOR_CANCELLATION_REQUESTS, VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN, VIEW_RECEPTION_CANCELLATION_REQUESTS, VIEW_ADMIN_REVIEW, VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_ARRIVALS, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { requireHospitalNetwork, requireStaffRole } from '../network.js';
@@ -160,4 +160,125 @@ staffRouter.post('/arrivals', requireStaffRole('receptionist'), async (req, res)
   if (!row) throw new AppError('INTERNAL_ERROR');
   const body: RegisterArrivalResponse = { folio: row.folio, patient: row.patient, doctor: row.doctor, room: room(row.room), arrivedAt: toOffsetIso(row.arrivedAt) };
   res.status(201).json(body);
+});
+
+// Doctor cancellation requests (SPEC-014, D-36): the doctor asks, reception decides; the doctor never sees refund data (CA-13) xd
+const MAX_REASON = 300;
+
+function parseRequestBody(body: unknown): CreateCancellationRequest {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new AppError('VALIDATION_ERROR');
+  const b = body as Record<string, unknown>;
+  if (typeof b.folio !== 'string' || !/^CIT-\d{4}-\d{6}$/.test(b.folio) || typeof b.reason !== 'string') throw new AppError('VALIDATION_ERROR');
+  const reason = b.reason.trim();
+  if (reason.length < 1 || reason.length > MAX_REASON) throw new AppError('VALIDATION_ERROR');
+  return { folio: b.folio, reason };
+}
+
+function parseDecisionBody(body: unknown): DecideCancellationRequest {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new AppError('VALIDATION_ERROR');
+  const b = body as Record<string, unknown>;
+  if (b.decision !== 'approve' && b.decision !== 'reject') throw new AppError('VALIDATION_ERROR');
+  if (b.reason !== undefined && b.reason !== null && typeof b.reason !== 'string') throw new AppError('VALIDATION_ERROR');
+  const reason = typeof b.reason === 'string' ? b.reason.trim() : '';
+  if (reason.length > MAX_REASON || (b.decision === 'reject' && reason.length === 0)) throw new AppError('VALIDATION_ERROR'); // REC-31 xd
+  return reason.length > 0 ? { decision: b.decision, reason } : { decision: b.decision };
+}
+
+// SQL 51019 is "not found" for the patient routes too, whose default text speaks of a patient's appointment; these routes give it a role-appropriate text, as the mocks do xd
+async function withNotFoundText<T>(text: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if ((err as { number?: number } | null)?.number === 51019) throw new AppError('APPOINTMENT_NOT_FOUND', text);
+    throw err;
+  }
+}
+
+const iso = (v: unknown) => (v instanceof Date ? toOffsetIso(v) : String(v));
+const isoOrNull = (v: unknown) => (v === null || v === undefined ? null : iso(v));
+
+staffRouter.post('/doctor/cancellation-requests', requireStaffRole('doctor'), async (req, res) => {
+  const input = parseRequestBody(req.body);
+  if (config.useMocks) return res.status(201).json(mocks.createCancellationRequest(input));
+  const [rows] = await withNotFoundText('La cita no existe para este doctor.', () => execProc<{ requestId: number; folio: string; state: 'pending'; requestedAt: Date }>(PROC_REQUEST_DOCTOR_CANCELLATION, {
+    [PARAMS.folio]: { type: sql.VarChar(20), value: input.folio },
+    motivo: { type: sql.NVarChar(4000), value: input.reason },
+    identificador_doctor: { type: sql.VarChar(20), value: config.demoActors.doctor },
+  }));
+  const row = rows?.[0];
+  if (!row) throw new AppError('INTERNAL_ERROR');
+  const body: CreateCancellationResponse = { requestId: Number(row.requestId), folio: row.folio, state: 'pending', requestedAt: iso(row.requestedAt) };
+  res.status(201).json(body);
+});
+
+staffRouter.get('/doctor/cancellation-requests', requireStaffRole('doctor'), async (_req, res) => {
+  if (config.useMocks) return res.json(mocks.listDoctorCancellationRequests());
+  const result = await (await getPool())
+    .request()
+    .input('identificador', sql.VarChar(20), config.demoActors.doctor)
+    .query(
+      `SELECT requestId, folio, patient, startAt, reason, [state], requestedAt, decidedAt, decidedBy, decidedByIdentifier, rejectionReason, isOpen FROM ${VIEW_DOCTOR_CANCELLATION_REQUESTS} WHERE ${VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN} = @identificador ORDER BY requestedAt DESC, requestId DESC`,
+    );
+  const items: DoctorCancellationRequestItem[] = result.recordset.map((r) => ({
+    requestId: Number(r.requestId),
+    folio: r.folio,
+    patient: r.patient,
+    startAt: iso(r.startAt),
+    reason: r.reason,
+    state: r.state,
+    requestedAt: iso(r.requestedAt),
+    decidedAt: isoOrNull(r.decidedAt),
+    decidedBy: r.decidedBy ?? null,
+    decidedByIdentifier: r.decidedByIdentifier ?? null,
+    rejectionReason: r.rejectionReason ?? null,
+    isOpen: Boolean(r.isOpen),
+  }));
+  res.json(items);
+});
+
+staffRouter.get('/reception/cancellation-requests', requireStaffRole('receptionist'), async (_req, res) => {
+  if (config.useMocks) return res.json(mocks.listReceptionCancellationRequests());
+  const result = await (await getPool())
+    .request()
+    .query(
+      `SELECT requestId, folio, patient, doctor, startAt, reason, [state], requestedAt, decidedAt, decidedBy, rejectionReason, canDecide FROM ${VIEW_RECEPTION_CANCELLATION_REQUESTS} ORDER BY canDecide DESC, requestedAt DESC, requestId DESC`,
+    );
+  const items: ReceptionCancellationRequestItem[] = result.recordset.map((r) => ({
+    requestId: Number(r.requestId),
+    folio: r.folio,
+    patient: r.patient,
+    doctor: r.doctor,
+    startAt: iso(r.startAt),
+    reason: r.reason,
+    state: r.state,
+    requestedAt: iso(r.requestedAt),
+    decidedAt: isoOrNull(r.decidedAt),
+    decidedBy: r.decidedBy ?? null,
+    rejectionReason: r.rejectionReason ?? null,
+    canDecide: Boolean(r.canDecide),
+  }));
+  res.json(items);
+});
+
+staffRouter.post('/reception/cancellation-requests/:id/decision', requireStaffRole('receptionist'), async (req, res) => {
+  const requestId = parseIdText(req.params.id);
+  const input = parseDecisionBody(req.body);
+  if (config.useMocks) return res.json(mocks.decideCancellationRequest(requestId, input));
+  const [rows] = await withNotFoundText('La solicitud no existe.', () => execProc<DecideCancellationResponse>(PROC_DECIDE_CANCELLATION_REQUEST, {
+    id_solicitud: { type: sql.Int, value: requestId },
+    decision: { type: sql.VarChar(10), value: input.decision },
+    motivo: { type: sql.NVarChar(4000), value: input.reason ?? null },
+    [PARAMS.receptionId]: { type: sql.VarChar(20), value: config.demoActors.receptionist },
+  }));
+  const row = rows?.[0];
+  if (!row) throw new AppError('INTERNAL_ERROR');
+  const body: DecideCancellationResponse = {
+    requestId: Number(row.requestId),
+    state: row.state,
+    folio: row.folio,
+    appointmentStatus: row.appointmentStatus,
+    refundAmount: Number(row.refundAmount ?? 0),
+    refundState: row.refundState ?? null,
+  };
+  res.json(body);
 });
