@@ -1,6 +1,6 @@
 # Glosario y mapa de nombres (D-59, segunda evaluación)
 
-Fuente: `docs/07-data-model.md` v0.13 (49 tablas, 482 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 49 tablas, 484 filas (las 482 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
+Fuente: `docs/07-data-model.md` v0.14 (50 tablas, 484 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 50 tablas, 486 filas (las 484 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
 
 ## Reglas elegidas
 1. ASCII sin acentos ni enie (`anio`, `contrasena`); `snake_case`; tablas en singular.
@@ -58,6 +58,7 @@ Fuente: `docs/07-data-model.md` v0.13 (49 tablas, 482 columnas). El archivo `map
 | `service_request_log` | `bitacora_solicitud_servicio` |
 | `sale` | `venta` |
 | `sale_line` | `linea_venta` |
+| `sale_prescription_verification` | `verificacion_receta_venta` |
 | `stock_movement` | `movimiento_inventario` |
 | `sale_incident` | `incidencia_venta` |
 | `sale_void_request` | `solicitud_anulacion_venta` |
@@ -89,11 +90,11 @@ Fuente: `docs/07-data-model.md` v0.13 (49 tablas, 482 columnas). El archivo `map
 | Tipo | Nombres |
 | --- | --- |
 | Funciones | `fn_edad_paciente`, `fn_porcentaje_reembolso`, `fn_horarios_doctor`, `fn_total_venta`, `fn_bandas_cancelacion`, `fn_monto_reembolso`, `fn_cuenta_cancelacion_paciente`, `fn_estado_efectivo_cita` (D-91) |
-| Funciones auxiliares | `fn_hora_local`, `fn_utc_desde_local`, `fn_dia_semana_iso`, `fn_limite_tres_meses` |
-| Vistas | `vw_agenda_doctor`, `vw_citas_paciente`, `vw_seguimiento_recepcion`, `vw_revision_administrador`, `vw_pacientes_demo`, `vw_llegadas_recepcion`, `vw_reembolsos_paciente`, `vw_cancelaciones_recientes`, `vw_solicitudes_cancelacion_doctor`, `vw_solicitudes_cancelacion_recepcion` |
-| Procedimientos | `usp_agendar_cita`, `usp_agendar_cita_con_referencia`, `usp_vencer_citas`, `usp_listar_especialidades`, `usp_listar_doctores`, `usp_horarios_doctor`, `usp_registrar_llegada`, `usp_registrar_llegada_con_referencia`, `usp_vista_previa_cancelacion`, `usp_vista_previa_cancelacion_con_referencia`, `usp_cancelar_cita`, `usp_cancelar_cita_con_referencia`, `usp_cancelar_cita_recepcion`, `usp_crear_reembolso`, `usp_procesar_reembolsos`, `usp_marcar_inasistencias` (D-91), `usp_ejecutar_barridos`, `usp_solicitar_cancelacion_doctor`, `usp_solicitar_cancelacion_doctor_con_referencia`, `usp_resolver_solicitud_cancelacion`, `usp_resolver_solicitud_cancelacion_con_referencia` |
-| Índices únicos | `uq_solicitud_reembolso_pago` (lectura provisional de la pregunta abierta (4) de SPEC-013, no una decisión) |
-| Disparadores | `trg_<tabla>_solo_insercion` (bitácoras de solo inserción) y `trg_cuenta_usuario_identificador_acceso` |
+| Funciones auxiliares | `fn_hora_local`, `fn_utc_desde_local`, `fn_dia_semana_iso`, `fn_limite_tres_meses`, `fn_cuenta_cajero` |
+| Vistas | `vw_agenda_doctor`, `vw_citas_paciente`, `vw_seguimiento_recepcion`, `vw_revision_administrador`, `vw_pacientes_demo`, `vw_llegadas_recepcion`, `vw_reembolsos_paciente`, `vw_cancelaciones_recientes`, `vw_solicitudes_cancelacion_doctor`, `vw_solicitudes_cancelacion_recepcion`; de caja (`012_ventas_caja.sql`): `vw_existencias_caja`, `vw_busqueda_paciente_caja`, `vw_recibos_caja`, `vw_lineas_recibo_caja` y `vw_conciliacion_inventario` (esta última no se concede a la aplicación) |
+| Procedimientos | `usp_agendar_cita`, `usp_agendar_cita_con_referencia`, `usp_vencer_citas`, `usp_listar_especialidades`, `usp_listar_doctores`, `usp_horarios_doctor`, `usp_registrar_llegada`, `usp_registrar_llegada_con_referencia`, `usp_vista_previa_cancelacion`, `usp_vista_previa_cancelacion_con_referencia`, `usp_cancelar_cita`, `usp_cancelar_cita_con_referencia`, `usp_cancelar_cita_recepcion`, `usp_crear_reembolso`, `usp_procesar_reembolsos`, `usp_marcar_inasistencias` (D-91), `usp_ejecutar_barridos`, `usp_solicitar_cancelacion_doctor`, `usp_solicitar_cancelacion_doctor_con_referencia`, `usp_resolver_solicitud_cancelacion`, `usp_resolver_solicitud_cancelacion_con_referencia`; de caja: `usp_buscar_receta_caja`, `usp_cobrar_venta`, `usp_cobrar_venta_con_referencia` (interno) y `usp_resolver_cajero` (interno) |
+| Índices únicos | `uq_solicitud_reembolso_pago` (lectura provisional de la pregunta abierta (4) de SPEC-013, no una decisión) y `uq_venta_token_cobro` (índice filtrado de `012_ventas_caja.sql`, CA-09 de SPEC-015) |
+| Disparadores | `trg_<tabla>_solo_insercion` (bitácoras de solo inserción), `trg_cuenta_usuario_identificador_acceso` y, de `012_ventas_caja.sql`, `trg_movimiento_inventario_solo_insercion`, `trg_linea_venta_solo_insercion`, `trg_verificacion_receta_venta_solo_insercion` y `trg_venta_finalizada_inmutable` |
 | Secuencias | `seq_folio_cita`, `seq_linea_captura`, `seq_folio_receta`, `seq_folio_reserva_servicio`, `seq_folio_recibo_venta`, `seq_acceso_doctor`, `seq_acceso_administrador`, `seq_acceso_recepcionista`, `seq_acceso_cajero` |
 | Rol de base de datos | `rol_portal_paciente` |
 | Inicio de sesión y usuario | `app_hospital` |
@@ -140,6 +141,16 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51025 | `CANCEL_REQUEST_NOT_PENDING` (409) | La solicitud ya no está pendiente (otra decisión llegó primero) |
 | 51026 | `CANCEL_REQUEST_APPOINTMENT_CHANGED` (409) | La cita ya no está en estado 2 o ya tiene receta (la consulta empezó): la decisión no procede |
 | 51027 | `CANCEL_REQUEST_TOO_LATE` (422) | La cita ya comenzó: la solicitud no puede decidirse (pregunta abierta de SPEC-014) |
+| 51028 | `SALE_TOTAL_CHANGED` (409) | El total a los precios actuales del catálogo difiere del total que mostró la pantalla; no se escribió nada (SPEC-015) |
+| 51030 | `INSUFFICIENT_STOCK` (409) | Una línea pide más que la existencia actual (SPEC-015) |
+| 51031 | `PRESCRIPTION_VERIFICATION_INVALID` (422) | Verificación de receta faltante, sin confirmar, incompleta para un antibiótico, enviada en una venta sin antibiótico o mal formada |
+| 51032 | `PRESCRIPTION_NOT_FOUND` (404) | El folio de la receta del hospital no existe o la receta no está emitida |
+| 51033 | `MEDICATION_UNAVAILABLE` (422) | El medicamento no existe o está inactivo |
+| 51034 | `COLLECTION_TOKEN_CONFLICT` (409) | El token de cobro ya se usó en otra venta |
+| 51035 | `SALE_NOT_FOUND` (404) | Venta no encontrada; ningún procedimiento de `012` la lanza: la ruta del recibo la responde cuando `vw_recibos_caja` no tiene la fila, y la lanzará SPEC-016 |
+| 51037 | `CASHIER_ACTOR_UNAVAILABLE` (500) | La cuenta de cajero de demostración configurada no está disponible, está inactiva o es de otro rol (D-87); error del servidor, `012_ventas_caja.sql`. Se lanza antes de leer o escribir |
+| 51038 | `BUYER_NOT_FOUND` (404) | El paciente o el cliente sin cuenta comprador no existe |
+| 51039 | `IMMUTABLE_RECORD` (409) | Actualización o borrado de un movimiento de inventario, una línea de venta, una verificación o una venta finalizada, por cualquier identidad |
 | 51040 | `ADMIN_ACTOR_UNAVAILABLE` (500) | La cuenta de administrador de demostración configurada no está disponible, está inactiva o es de otro rol (D-87); error del servidor, `011_catalogos_admin.sql`. Se lanza antes de leer o escribir (SPEC-017 CA-06) |
 | 51041 | `CATALOG_VALIDATION` (400) | Datos de catálogo faltantes o no válidos: nombre vacío o más largo que la columna, precio no positivo, código de especialidad que no son tres letras mayúsculas, código de consultorio de más de 10 caracteres, cantidad no válida o que haría pasar la existencia del máximo entero, motivo de más de 300 caracteres, lista de especialidades de un servicio que no es un arreglo JSON de enteros de 1 a 32767 sin repetidos y de a lo sumo 50 elementos (D-96); un texto de solo espacios, tabuladores o saltos de línea cuenta como vacío |
 | 51042 | `CATALOG_NOT_FOUND` (404) | El registro del catálogo no existe (especialidad, servicio, medicamento o consultorio) |
@@ -150,8 +161,8 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51047 | `ROOM_IN_USE` (409) | El consultorio lo usa un bloque de horario vigente y no se puede desactivar (D-73) |
 | 51048 | `STOCK_RULE` (422) | La existencia quedaría negativa o falta el motivo del ajuste (CA-10, CA-11) |
 
-`51049` queda reservado y sin usar (lo tenía una propuesta de bitácora de cambios del catálogo, ADM-28, que no se construye en este módulo y espera la aceptación del dueño); no se reasigna. La agenda ocupada al desactivar una especialidad o un consultorio reusa `51010`.
+`51029` queda sin usar y `51036` queda reservado para la solicitud de anulación de venta (SPEC-016); no se reasignan. `51049` queda reservado y sin usar (lo tenía una propuesta de bitácora de cambios del catálogo, ADM-28, que no se construye en este módulo y espera la aceptación del dueño); no se reasigna. La agenda ocupada al desactivar una especialidad o un consultorio reusa `51010`.
 
 `51019` también lo usa `010_solicitudes_cancelacion.sql` para una cita que no es del médico o no existe y para una solicitud inexistente; las rutas del personal (`POST /api/staff/doctor/cancellation-requests` y `POST /api/staff/reception/cancellation-requests/:id/decision`) lo responden con su propio texto («La cita no existe para este doctor.», «La solicitud no existe.») en lugar del texto para pacientes.
 
-Números internos que no llegan a la aplicación: 50002 (el ayudante de reembolsos se llamó sin una transacción con el candado `agenda_citas`, error de programación) y 50003 (la mejora de `009_cancelaciones.sql` se detiene porque hay pagos con más de un reembolso).
+Números internos que no llegan a la aplicación: 50002 (el ayudante de reembolsos se llamó sin una transacción con el candado `agenda_citas`, error de programación) 50003 (la mejora de `009_cancelaciones.sql` se detiene porque hay pagos con más de un reembolso), 50004 (`012_ventas_caja.sql` se detiene en su lote previo, antes de cualquier cambio de esquema, porque el folio de un recibo existente no cumple `VTA-AAAA-NNNNNN`; el paso 1d lo vuelve a comprobar), 50005 (`012` se detiene en su lote previo porque las líneas verificadas de una venta se contradicen; el paso 1b lo vuelve a comprobar) y 50006 (la secuencia de folios de recibo pasó de 999999).

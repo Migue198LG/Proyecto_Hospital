@@ -52,8 +52,8 @@ PANELS = [
     ("er-logical-service-fulfillment", ["service_request", "service_request_log",
                                         "check_in", "service_result",
                                         "walk_in_customer"]),  # D-26 fulfillment chain; D-33 check-in and results; D-45 walk-in records; D-77 removed the service order xd
-    ("er-logical-orders-sales", ["sale", "sale_line", "stock_movement",
-                                 "sale_incident", "sale_void_request"]),  # sales; D-38 voids; payment order removed by D-56 xd
+    ("er-logical-orders-sales", ["sale", "sale_line", "sale_prescription_verification", "stock_movement",
+                                 "sale_incident", "sale_void_request"]),  # sales; D-38 voids; payment order removed by D-56; SPEC-015 verification per sale xd
 ]
 END_WORDS = {
     # Pipes are escaped because the words go inside Markdown table cells xd

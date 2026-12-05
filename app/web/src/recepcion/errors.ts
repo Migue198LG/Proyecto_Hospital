@@ -32,6 +32,16 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   CANCEL_REQUEST_NOT_PENDING: 'No se pudo decidir la solicitud.',
   CANCEL_REQUEST_APPOINTMENT_CHANGED: 'No se pudo decidir la solicitud.',
   CANCEL_REQUEST_TOO_LATE: 'No se pudo decidir la solicitud.',
+  SALE_TOTAL_CHANGED: 'No se pudo decidir la solicitud.',
+  INSUFFICIENT_STOCK: 'No se pudo decidir la solicitud.',
+  PRESCRIPTION_VERIFICATION_INVALID: 'No se pudo decidir la solicitud.',
+  PRESCRIPTION_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  MEDICATION_UNAVAILABLE: 'No se pudo decidir la solicitud.',
+  COLLECTION_TOKEN_CONFLICT: 'No se pudo decidir la solicitud.',
+  SALE_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  CASHIER_ACTOR_UNAVAILABLE: 'No se pudo decidir la solicitud.',
+  BUYER_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  IMMUTABLE_RECORD: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };
 
