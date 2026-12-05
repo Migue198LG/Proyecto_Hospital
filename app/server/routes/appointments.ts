@@ -44,7 +44,9 @@ appointmentsRouter.post('/appointments', requirePatient, async (req, res) => {
   const parsed = parseBody(req.body);
   const input = { ...parsed, patientId: resolvePatientSubject(req, parsed.patientId) }; // the patient comes from the session xd
   if (config.useMocks) return res.status(201).json(mocks.bookAppointment(input));
+  // The booking account is the session's, never chosen by the client: the database checks again that it may see the patient (015 cut-over, D-87 ended) xd
   const [rows] = await execProc<Omit<BookAppointmentResponse, 'paymentDeadline'> & { paymentDeadline: Date }>(PROC_BOOK_APPOINTMENT, {
+    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId },
     [PARAMS.patientId]: { type: sql.Int, value: input.patientId },
     [PARAMS.doctorId]: { type: sql.Int, value: input.doctorId },
     [PARAMS.specialtyId]: { type: sql.SmallInt, value: input.specialtyId },

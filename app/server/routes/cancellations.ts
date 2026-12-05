@@ -55,6 +55,7 @@ cancellationsRouter.get('/appointments/:folio/cancellation', requirePatient, asy
   const patientId = resolvePatientSubject(req, req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId));
   if (config.useMocks) return res.json(mocks.cancellationPreview(folio, patientId));
   const [summary, bands] = await execProc<Record<string, unknown>>(PROC_CANCELLATION_PREVIEW, {
+    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId }, // the session's account, checked against the patient in SQL (015) xd
     [PARAMS.folio]: { type: sql.VarChar(20), value: folio },
     [PARAMS.patientId]: { type: sql.Int, value: patientId },
   });
@@ -81,6 +82,7 @@ cancellationsRouter.post('/appointments/:folio/cancel', requirePatient, async (r
   const patientId = resolvePatientSubject(req, parsePatientBody(req.body));
   if (config.useMocks) return res.json(mocks.cancelAppointment(folio, patientId));
   const [rows] = await execProc<CancelRow>(PROC_CANCEL_APPOINTMENT, {
+    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId }, // the session's account, checked against the patient in SQL (015) xd
     [PARAMS.folio]: { type: sql.VarChar(20), value: folio },
     [PARAMS.patientId]: { type: sql.Int, value: patientId },
   });
@@ -100,7 +102,7 @@ cancellationsRouter.get('/patients/:id/refunds', requirePatient, async (req, res
   }
   // The reading goes through the procedure, which checks that the account may see the patient (guardian rule, 51082) xd
   const [refundRows] = await execProc<Record<string, any>>(PROC_LIST_PATIENT_REFUNDS, {
-    id_cuenta_actor: { type: sql.Int, value: req.actor!.accountId },
+    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId },
     [PARAMS.patientId]: { type: sql.Int, value: patientId },
   });
   const items: RefundItem[] = (refundRows ?? []).map((r) => ({
