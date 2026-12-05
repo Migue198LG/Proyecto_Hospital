@@ -295,7 +295,7 @@ Rutas del personal (sección 4 de `requests.http`). Funcionan solo desde la red 
 
 | Ruta | Qué hace | Cómo mostrarla | Respuesta esperada |
 | --- | --- | --- | --- |
-| `GET /api/staff/doctor-agenda?doctorId=8&date=2026-12-09` | Muestra las citas de un médico en un día. | Primero envíe "Booking OK" (sección 2). Después envíe "Doctor agenda for one day". | 200 y una lista. La lista tiene el folio de la cita, la paciente Lucía Hernández Ortega, 08:00, Consultorio 204. |
+| `GET /api/staff/doctor-agenda?doctorId=8&date=2026-12-16` | Muestra las citas de un médico en un día. | Primero envíe "Booking OK" (sección 2). Después envíe "Doctor agenda for one day". | 200 y una lista. La lista tiene el folio de la cita, la paciente Lucía Hernández Ortega, 08:00, Consultorio 204. |
 | `GET /api/staff/reception-follow-up` | Muestra las citas que recepción debe seguir: pagadas sin desenlace y sin llegada 15 minutos después del inicio. | Envíe "Reception follow-up list". | 200 y una lista. |
 | `GET /api/staff/admin-review` | Muestra lo que espera al administrador: solicitudes de anulación de venta, incidencias de venta y servicios personalizados repetidos. | Envíe "Administrator review list". | 200 y una lista. |
 | Cualquier ruta del personal con datos inválidos | Revisa los datos. | Envíe "doctor-agenda: doctorId is text". | 400 `VALIDATION_ERROR`. |

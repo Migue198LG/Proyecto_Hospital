@@ -295,7 +295,7 @@ Staff routes (section 4 of `requests.http`). They work only from the hospital ne
 
 | Route | What it does | How to show it | Expected answer |
 | --- | --- | --- | --- |
-| `GET /api/staff/doctor-agenda?doctorId=8&date=2026-12-09` | Shows the appointments of one doctor on one day. | First send "Booking OK" (section 2). Then send "Doctor agenda for one day". | 200 and a list. The list has the folio of the booking, the patient Lucía Hernández Ortega, 08:00, Consultorio 204. |
+| `GET /api/staff/doctor-agenda?doctorId=8&date=2026-12-16` | Shows the appointments of one doctor on one day. | First send "Booking OK" (section 2). Then send "Doctor agenda for one day". | 200 and a list. The list has the folio of the booking, the patient Lucía Hernández Ortega, 08:00, Consultorio 204. |
 | `GET /api/staff/reception-follow-up` | Shows the appointments that reception must follow: paid with no outcome, and no check-in 15 minutes after the start. | Send "Reception follow-up list". | 200 and a list. |
 | `GET /api/staff/admin-review` | Shows the items that wait for the administrator: sale void requests, sale incidents, repeated custom services. | Send "Administrator review list". | 200 and a list. |
 | Any staff route with bad input | Checks the data. | Send "doctor-agenda: doctorId is text". | 400 `VALIDATION_ERROR`. |
