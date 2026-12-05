@@ -520,6 +520,28 @@ EXEC #pagar N'CA-04 (d): la misma llave en otra cita paga esa cita y no devuelve
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #pago WHERE folio = @f2 AND outcome = 'matched' AND replayed = 0) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-04 (d): el resultado es de la segunda cita y no es una reproduccion', @ok, N'la llave de otra cita se confundio';
 
+-- Regresion del PR #10 (hallazgo de Codex): el resultado guardado es estable. Pagar con K, cancelar la cita y repetir K devuelve el resultado original
+-- del intento (el reembolso de la cancelacion no es del intento de pago) y solo cambia replayed xd
+EXEC #nuevo @run, 70, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p OUTPUT, @a OUTPUT, @c OUTPUT, @f OUTPUT, @cd OUTPUT, @m OUTPUT;
+SET @k = NEWID(); SET @t = DATEADD(hour, -2, @L);
+EXEC #pagar N'CA-04 (e): pagar con la llave K antes de cancelar', @f, @p, @a, @k, 'approved', @t, 0;
+DROP TABLE IF EXISTS #pago_ini;
+SELECT * INTO #pago_ini FROM #pago;
+EXEC dbo.usp_cancelar_cita_con_referencia @folio = @f, @id_paciente = @p, @id_cuenta_actor = @a, @fecha_referencia = @L;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.solicitud_reembolso WHERE id_cita = @c) = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-04 (e): la cancelacion de la cita pagada creo su reembolso', @ok, N'no hay un reembolso de la cancelacion';
+EXEC #pagar N'CA-04 (e): repetir la llave K despues de cancelar devuelve el resultado guardado', @f, @p, @a, @k, 'approved', @L, 0;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #pago) = 1 AND EXISTS (
+        SELECT 1 FROM #pago AS n JOIN #pago_ini AS i ON i.folio = n.folio
+        WHERE n.replayed = 1 AND i.replayed = 0
+          AND ISNULL(n.outcome, '') = ISNULL(i.outcome, '') AND ISNULL(n.appointmentStatus, N'') = ISNULL(i.appointmentStatus, N'')
+          AND ISNULL(n.paymentState, '') = ISNULL(i.paymentState, '') AND ISNULL(n.amount, -1) = ISNULL(i.amount, -1)
+          AND ISNULL(n.paidAt, '1900-01-01') = ISNULL(i.paidAt, '1900-01-01') AND ISNULL(n.transactionId, '') = ISNULL(i.transactionId, '')
+          AND ISNULL(n.refundAmount, -1) = ISNULL(i.refundAmount, -1) AND ISNULL(n.refundState, '') = ISNULL(i.refundState, '')) THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-04 (e): la reproduccion es igual al resultado original en todos los campos salvo replayed (sin el reembolso de la cancelacion)', @ok, N'la reproduccion cambio con el estado actual de la cita';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #pago WHERE refundAmount IS NULL AND refundState IS NULL AND appointmentStatus = (SELECT nombre FROM dbo.estado_cita WHERE id_estado_cita = 2)) THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-04 (e): la reproduccion sigue diciendo pagada pendiente por atender y sin reembolso', @ok, N'la reproduccion trae el estado o el reembolso actual';
+
 -- ===== CA-05: pagos que no coinciden o no son confiables solo se alcanzan con los parametros reportados xd
 EXEC #nuevo @run, 7, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p OUTPUT, @a OUTPUT, @c OUTPUT, @f OUTPUT, @cd OUTPUT, @m OUTPUT;
 SET @k = NEWID();
@@ -808,6 +830,14 @@ INSERT INTO #comp EXEC dbo.usp_datos_comprobante_cita @id_cuenta_actor = @a, @id
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #comp WHERE folio = @f AND amount = @m AND currency = 'MXN' AND paidAt = @r AND transactionId LIKE 'PGT-%' AND paymentReference = @cd
                             AND room = N'Consultorio ' + (SELECT codigo FROM dbo.consultorio WHERE id_consultorio = @room) AND fullRefundPercent = 100.00 AND doctor IS NOT NULL) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-10 (datos): una cita pagada devuelve su comprobante con el monto, la transaccion, el consultorio y la politica', @ok, N'los datos del comprobante no cumplen';
+-- Regresion (hallazgo de Codex): el comprobante dice el estado efectivo (D-91). Pasado inicio + 15 minutos sin llegada ni receta y antes de que el barrido guarde el 7, ya es No acudio xd
+DELETE FROM #comp;
+EXEC #nuevo @run, 72, 2, 'paid', @doc, @e_mge, @room, @r, @adulto, 1, @p3 OUTPUT, @a3 OUTPUT, @c3 OUTPUT, @f3 OUTPUT, @cd3 OUTPUT, @m3 OUTPUT, '2026-01-05T10:00:00';
+SET @ok = CASE WHEN (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @c3) = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-10 (datos): la cita pasada sigue guardada en 2 (el barrido no corrio)', @ok, N'la cita no esta en 2';
+INSERT INTO #comp EXEC dbo.usp_datos_comprobante_cita @id_cuenta_actor = @a3, @id_paciente = @p3, @folio = @f3;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #comp WHERE folio = @f3 AND appointmentStatus = (SELECT nombre FROM dbo.estado_cita WHERE id_estado_cita = 7)) THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-10 (datos): el comprobante de una cita pasada sin llegada ni receta dice No acudio antes del barrido (D-91)', @ok, N'el comprobante dice el estado guardado';
 EXEC #nuevo @run, 42, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p2 OUTPUT, @a2 OUTPUT, @c2 OUTPUT, @f2 OUTPUT, @cd2 OUTPUT, @m2 OUTPUT;
 SET @x = 0;
 BEGIN TRY

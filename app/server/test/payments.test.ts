@@ -254,6 +254,72 @@ describe('the simulated payment (D-38, D-24, D-50)', () => {
   });
 });
 
+describe('payment state is kept apart from the appointment status (regressions of the Codex review of PR #10)', () => {
+  const cancel = (folio: string, cookie: string) => call('POST', `/api/appointments/${folio}/cancel`, { cookie, body: {} });
+  const refundsOf = async (folio: string, cookie: string) => (await call('GET', '/api/patients/1/refunds', { cookie })).body.filter((r: any) => r.folio === folio);
+  const expire = (folio: string) => {
+    const held = mocks.listPatientAppointments(1).find((a) => a.folio === folio)!;
+    held.paymentDeadline = toOffsetIso(new Date(Date.now() - 60_000));
+  };
+
+  it('a seeded paid appointment, canceled and paid again with a new key, is a duplicate and creates no second refund', async () => {
+    const cookie = await patient();
+    const c = await cancel('CIT-2026-000111', cookie);
+    assert.equal(c.status, 200, JSON.stringify(c.body));
+    const r = await pay('CIT-2026-000111', cookie, KEY_3);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.outcome, 'duplicate');
+    assert.equal(r.body.paymentState, 'paid');
+    assert.equal(r.body.refundAmount, null);
+    const refunds = await refundsOf('CIT-2026-000111', cookie);
+    assert.equal(refunds.length, 1);
+    assert.equal(refunds[0].origin, 'patient_cancellation');
+  });
+
+  it('the seeded appointment paid and canceled before startup (CIT-2026-000098) answers duplicate and creates no refund', async () => {
+    const cookie = await patient();
+    const before = (await refundsOf('CIT-2026-000098', cookie)).length;
+    const r = await pay('CIT-2026-000098', cookie, KEY_3);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.outcome, 'duplicate');
+    assert.equal(r.body.paymentState, 'paid');
+    assert.equal(r.body.refundAmount, null);
+    assert.equal((await refundsOf('CIT-2026-000098', cookie)).length, before);
+  });
+
+  it('an appointment booked, paid, canceled and paid again is a duplicate and creates no unapplied-payment refund', async () => {
+    const cookie = await patient();
+    const folio = await book(cookie, { doctorId: 4, specialtyId: 3, hour: 16 });
+    assert.equal((await pay(folio, cookie, KEY_1)).body.outcome, 'matched');
+    assert.equal((await cancel(folio, cookie)).status, 200);
+    const r = await pay(folio, cookie, KEY_2);
+    assert.equal(r.body.outcome, 'duplicate');
+    assert.equal(r.body.paymentState, 'paid');
+    assert.ok((await refundsOf(folio, cookie)).every((x: any) => x.origin === 'patient_cancellation'));
+  });
+
+  it('an appointment that was never paid, canceled and then paid, is a late payment refunded in full (D-24)', async () => {
+    const cookie = await patient();
+    const folio = await book(cookie, { doctorId: 4, specialtyId: 3, hour: 17 });
+    assert.equal((await cancel(folio, cookie)).status, 200);
+    const r = await pay(folio, cookie, KEY_1);
+    assert.equal(r.body.outcome, 'late');
+    assert.equal(r.body.refundAmount, 750);
+    assert.equal((await pay(folio, cookie, KEY_2)).body.outcome, 'duplicate');
+    assert.equal((await refundsOf(folio, cookie)).length, 1);
+  });
+
+  it('a booking that expired and was paid late frees the slot and the pending mark: the patient books the same doctor and time again (RN-06, CA-07)', async () => {
+    const cookie = await patient();
+    const folio = await book(cookie, { doctorId: 4, specialtyId: 3, hour: 18 });
+    expire(folio);
+    assert.equal((await pay(folio, cookie, KEY_1)).body.outcome, 'late');
+    const again = await book(cookie, { doctorId: 4, specialtyId: 3, hour: 18 });
+    assert.notEqual(again, folio);
+    assert.equal((await cancel(again, cookie)).status, 200);
+  });
+});
+
 describe('error mapping (SPEC-012)', () => {
   it('the PROVISIONAL numbers 51110 to 51112 and the reused ones map to their codes and statuses', () => {
     const expected: Array<[number, string, number]> = [
