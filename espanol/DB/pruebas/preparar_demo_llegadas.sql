@@ -83,7 +83,7 @@ BEGIN TRY
     -- Pacientes ficticios: se reusan si ya existen (por correo, CURP y nombre), si no se crean xd
     UPDATE a SET a.id_cuenta = cu.id_cuenta_usuario FROM @adultos AS a JOIN dbo.cuenta_usuario AS cu ON cu.correo_acceso = a.correo;
     INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, hash_contrasena)
-    SELECT @rol_pac, a.correo, 'demo-hash-no-valido' FROM @adultos AS a WHERE a.id_cuenta IS NULL ORDER BY a.n;
+    SELECT @rol_pac, a.correo, '$argon2id$v=19$m=19456,t=2,p=1$pliRpj8J/rsSEOk1MLaalw$e8brdYhdsPYWILZOdBmlBFuLG9lhtE884Y2feqRbQF0' FROM @adultos AS a WHERE a.id_cuenta IS NULL ORDER BY a.n;
     UPDATE a SET a.id_cuenta = cu.id_cuenta_usuario FROM @adultos AS a JOIN dbo.cuenta_usuario AS cu ON cu.correo_acceso = a.correo;
     UPDATE a SET a.id_paciente = p.id_paciente FROM @adultos AS a JOIN dbo.paciente AS p ON p.curp = a.curp;
     INSERT INTO dbo.paciente (id_cuenta_usuario, nombre, apellido_paterno, apellido_materno, fecha_nacimiento, genero, curp, correo_contacto, fecha_vinculacion_cuenta)

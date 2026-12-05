@@ -11,7 +11,7 @@ GO
 -- 007 (fragmento A): datos de prueba de personas, personal, catalogos y agenda xd
 -- Datos ficticios y deterministas anclados a la fecha de ejecucion (hoy en hora local). xd
 -- Correr una sola vez sobre una base con 001 a 006 y sin filas de prueba; si ya existe EMP-00001 se aborta. xd
--- Convenciones: contrasena ficticia 'demo-hash-no-valido'; numero_empleado EMP-00001 a EMP-00048 (ADM, REC, CAJ y 41 doctores). xd
+-- Convenciones: todas las cuentas comparten el hash Argon2id de la contrasena de demostracion publicada en el README (app/README.md, seccion de cuentas); el token de acceso_tutor conserva su marcador; numero_empleado EMP-00001 a EMP-00048 (ADM, REC, CAJ y 41 doctores). xd
 -- Existencias finales de medicamento (el modulo C escribe movimientos que suman exactamente esto): ver el INSERT de medicamento. xd
 -- El CURP de pacientes se arma con su prefijo de 4 letras + fecha de nacimiento relativa a hoy, por eso se busca por LEFT(curp,4) o por correo. xd
 -- ============================================================ xd
@@ -112,7 +112,7 @@ GO
 -- Cuentas del personal; las inactivas se desactivaron hace dos meses xd
 DECLARE @ahora datetime2(3) = SYSUTCDATETIME();
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion, fecha_desactivacion)
-SELECT id_rol, NULL, identificador, 'demo-hash-no-valido', activo, DATEADD(month, -8, @ahora),
+SELECT id_rol, NULL, identificador, '$argon2id$v=19$m=19456,t=2,p=1$pliRpj8J/rsSEOk1MLaalw$e8brdYhdsPYWILZOdBmlBFuLG9lhtE884Y2feqRbQF0', activo, DATEADD(month, -8, @ahora),
        CASE WHEN activo = 0 THEN DATEADD(month, -2, @ahora) END
 FROM #a_personal ORDER BY orden;
 GO
@@ -364,7 +364,7 @@ GO
 
 -- Cuentas de paciente (las de personas sin cuenta no existen); Rodrigo queda inactivo xd
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion, fecha_desactivacion)
-SELECT 1, correo, NULL, 'demo-hash-no-valido', activo, DATEADD(month, -7, SYSUTCDATETIME()),
+SELECT 1, correo, NULL, '$argon2id$v=19$m=19456,t=2,p=1$pliRpj8J/rsSEOk1MLaalw$e8brdYhdsPYWILZOdBmlBFuLG9lhtE884Y2feqRbQF0', activo, DATEADD(month, -7, SYSUTCDATETIME()),
        CASE WHEN activo = 0 THEN DATEADD(month, -1, SYSUTCDATETIME()) END
 FROM #a_pac WHERE correo IS NOT NULL ORDER BY clave;
 UPDATE p SET id_cuenta = c.id_cuenta_usuario FROM #a_pac p JOIN dbo.cuenta_usuario c ON c.correo_acceso = p.correo;
