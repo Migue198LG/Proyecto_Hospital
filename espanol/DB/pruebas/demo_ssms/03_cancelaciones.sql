@@ -16,6 +16,26 @@ DECLARE @ref datetime2(3) = SYSUTCDATETIME();
 DECLARE @cta_rec int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'REC-00001');
 DECLARE @folio varchar(20), @id_cita int, @id_paciente int, @inicio datetime2(3), @limite datetime2(3), @id_solicitud int;
 
+-- Validacion inicial: los 5 escenarios deben estar como los deja la preparacion; si no, avisa y termina antes de cualquier EXEC xd
+DECLARE @malos nvarchar(200) = N'';
+SELECT @malos += x.nombre + N'; '
+FROM (VALUES (N'Demo B', 2), (N'Demo A', 2), (N'Demo I', 2), (N'Demo C2', 1), (N'Demo F', 2)) AS x(nombre, esperado)
+WHERE ISNULL((SELECT TOP (1) c.id_estado_cita FROM dbo.cita AS c JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+              WHERE p.nombre = x.nombre AND p.apellido_paterno = N'Escenario' ORDER BY p.id_paciente DESC, c.id_cita DESC), 0) <> x.esperado;
+IF @malos = N'' AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_cancelacion AS s JOIN dbo.cita AS c ON c.id_cita = s.id_cita
+                                WHERE s.estado = 'pending' AND c.id_paciente = (SELECT MAX(p.id_paciente) FROM dbo.paciente AS p WHERE p.nombre = N'Demo F' AND p.apellido_paterno = N'Escenario'))
+    SET @malos = N'Demo F (sin solicitud pendiente); ';
+IF @malos <> N''
+BEGIN
+    PRINT CONCAT(N'AVISO: estos escenarios no estan como los deja la preparacion: ', @malos, N'(ya se consumieron, el servidor de la aplicacion los barrio o falta preparar). Detén el servidor y vuelve a correr preparar_escenarios_demo.sql. xd');
+    RETURN;
+END;
+IF SYSUTCDATETIME() <= (SELECT TOP (1) c.fecha_limite_pago FROM dbo.cita AS c JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente WHERE p.nombre = N'Demo C2' AND p.apellido_paterno = N'Escenario' ORDER BY p.id_paciente DESC, c.id_cita DESC)
+BEGIN
+    PRINT N'AVISO: el plazo de pago de C2 aun no vence; espera a que venza y vuelve a correr el guion. xd';
+    RETURN;
+END;
+
 -- ================================================================= xd
 -- CASO 1: menos de 24 h antes del inicio, 0 % de reembolso (escenario B) xd
 -- ================================================================= xd

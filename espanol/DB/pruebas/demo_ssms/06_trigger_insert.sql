@@ -10,7 +10,11 @@ SET NOCOUNT ON;
 
 DECLARE @id_paciente int, @id_a int, @id_b int, @folio_b varchar(20);
 SELECT TOP (1) @id_paciente = p.id_paciente FROM dbo.paciente AS p WHERE p.nombre = N'Demo H' AND p.apellido_paterno = N'Escenario' ORDER BY p.id_paciente DESC;
-IF @id_paciente IS NULL THROW 51009, N'No hay escenario H: corre antes preparar_escenarios_demo.sql.', 1;
+IF @id_paciente IS NULL
+BEGIN
+    PRINT N'AVISO: no hay escenario H: corre antes preparar_escenarios_demo.sql. xd';
+    RETURN;
+END;
 SELECT @id_a = MIN(c.id_cita), @id_b = MAX(c.id_cita) FROM dbo.cita AS c WHERE c.id_paciente = @id_paciente;
 SELECT @folio_b = c.folio FROM dbo.cita AS c WHERE c.id_cita = @id_b;
 

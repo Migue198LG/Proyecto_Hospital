@@ -13,7 +13,11 @@ SET NOCOUNT ON;
 
 DECLARE @id_paciente int;
 SELECT TOP (1) @id_paciente = p.id_paciente FROM dbo.paciente AS p WHERE p.nombre = N'Demo H' AND p.apellido_paterno = N'Escenario' ORDER BY p.id_paciente DESC;
-IF @id_paciente IS NULL THROW 51009, N'No hay escenario H: corre antes preparar_escenarios_demo.sql.', 1;
+IF @id_paciente IS NULL
+BEGIN
+    PRINT N'AVISO: no hay escenario H: corre antes preparar_escenarios_demo.sql. xd';
+    RETURN;
+END;
 
 PRINT N'=== ANTES: la bitacora de estados del paciente H, con las citas de sus dos medicos ===';
 SELECT b.id_bitacora_estado_cita AS id, b.folio_cita, dbo.fn_nombre_doctor(c.id_doctor) AS medico, b.id_estado_cita_anterior AS de, b.id_estado_cita_nuevo AS a, b.tipo_actor, b.motivo
