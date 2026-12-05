@@ -10,9 +10,11 @@
     "dev": "concurrently -k -n server,web -c blue,green \"node --watch-path=./server --watch-path=./shared --watch-path=./.env --import tsx server/index.ts\" \"vite\"",
     "build": "tsc -p tsconfig.server.json && tsc -p tsconfig.json --noEmit && vite build",
     "start": "node dist/server/server/index.js",
-    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test server/test/"
   },
   "dependencies": {
+    "@node-rs/argon2": "2.2.2",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "mssql": "^12.8.3"

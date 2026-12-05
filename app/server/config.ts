@@ -27,17 +27,64 @@ export function parseUseMocks(raw: string | undefined): boolean {
   throw new Error(`Invalid USE_MOCKS="${raw}": use "true" or "false".`);
 }
 
-// Provisional until login exists (plan Q-1): the receptionist account that registers arrivals; format REC-00000 xd
-export function parseReceptionistLogin(raw: string | undefined): string {
-  const v = (raw ?? 'REC-00001').trim();
-  if (!/^REC-\d{5}$/.test(v)) throw new Error(`Invalid DEMO_RECEPTIONIST_LOGIN="${v}": expected REC- followed by 5 digits.`);
+// Origins allowed to send state-changing requests (CSRF defense with Sec-Fetch-Site); comma separated; default is the dev server and the Vite proxy xd
+export function parseOrigins(raw: string | undefined, port: number): string[] {
+  const list = (raw ?? '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+  const origins = list.length > 0 ? list : [`http://localhost:${port}`, 'http://localhost:5173'];
+  for (const o of origins) {
+    if (!/^https?:\/\/[^/\s]+$/.test(o)) throw new Error(`Invalid entry "${o}" in APP_ORIGIN: expected an origin such as http://localhost:3000.`);
+  }
+  return origins;
+}
+
+// Optional positive integer; unset means the default, an explicit empty value means "not configured" (null); invalid stops startup xd
+export function parseMinutesWithDefault(name: string, raw: string | undefined, fallback: number | null, max = 525600): number | null {
+  if (raw === undefined) return fallback;
+  return parseOptionalMinutes(name, raw, max);
+}
+
+// Optional positive integer (minutes); empty means "not configured" (null); invalid stops startup. The values for the session limits are open (Q-2) xd
+export function parseOptionalMinutes(name: string, raw: string | undefined, max = 525600): number | null {
+  if (raw === undefined || raw.trim() === '') return null;
+  const v = raw.trim();
+  const n = /^\d{1,7}$/.test(v) ? Number(v) : NaN;
+  if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(`Invalid ${name}="${v}": expected a positive whole number of minutes or empty.`);
+  return n;
+}
+
+// "true" or "false" exactly; unset or empty gives the default xd
+export function parseFlag(name: string, raw: string | undefined, fallback: boolean): boolean {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const v = raw.trim().toLowerCase();
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  throw new Error(`Invalid ${name}="${raw}": use "true" or "false".`);
+}
+
+export type StaffRole = 'doctor' | 'receptionist' | 'cashier' | 'administrator';
+// Staff roles that may sign in only from the hospital network. Default: reception, cash desk and administration; the doctor signs in from anywhere,
+// because the doctor's non-clinical functions are reachable from outside (D-99) and the clinical ones check the network per route (D-41) xd
+export function parseStaffRoles(raw: string | undefined): StaffRole[] {
+  const all: StaffRole[] = ['doctor', 'receptionist', 'cashier', 'administrator'];
+  if (raw === undefined || raw.trim() === '') return ['receptionist', 'cashier', 'administrator'];
+  const out: StaffRole[] = [];
+  for (const part of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
+    if (!(all as string[]).includes(part)) throw new Error(`Invalid role "${part}" in STAFF_ROLES_NETWORK_ONLY.`);
+    out.push(part as StaffRole);
+  }
+  return out;
+}
+
+// Session cookie name: letters, digits, and dash or underscore (value open under Q-2) xd
+export function parseCookieName(raw: string | undefined): string {
+  const v = (raw ?? 'hosp_sid').trim();
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(v)) throw new Error(`Invalid SESSION_COOKIE_NAME="${v}".`);
   return v;
 }
 
-// Provisional until login exists (D-87): the doctor account that requests cancellations; format DOC-AAA-00000 xd
-export function parseDoctorLogin(raw: string | undefined): string {
-  const v = (raw ?? 'DOC-PED-00039').trim();
-  if (!/^DOC-[A-Z]{3}-\d{5}$/.test(v)) throw new Error(`Invalid DEMO_DOCTOR_LOGIN="${v}": expected DOC-, three capital letters, a dash and 5 digits.`);
+export function parseSameSite(raw: string | undefined): 'Strict' | 'Lax' {
+  const v = (raw ?? 'Lax').trim();
+  if (v !== 'Strict' && v !== 'Lax') throw new Error(`Invalid SESSION_COOKIE_SAMESITE="${v}": use Strict or Lax.`);
   return v;
 }
 
@@ -53,8 +100,22 @@ export function parseRefundDelay(raw: string | undefined): number {
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   useMocks: parseUseMocks(process.env.USE_MOCKS),
-  demoActors: { receptionist: parseReceptionistLogin(process.env.DEMO_RECEPTIONIST_LOGIN), doctor: parseDoctorLogin(process.env.DEMO_DOCTOR_LOGIN) }, // provisional until login exists (plan Q-1) xd
   refundSimulatedDelayMinutes: parseRefundDelay(process.env.REFUND_SIMULATED_DELAY_MINUTES), // simulated refunds complete after this delay (D-38) xd
+  // Identity and sessions (SPEC-009). D-103 sets provisional defaults (5 failed attempts lock an access value for 15 minutes; sessions last 8 hours); the rest stays open under Q-2 or P-10, configurable and off by default xd
+  appOrigins: parseOrigins(process.env.APP_ORIGIN, Number(process.env.PORT ?? 3000)),
+  session: {
+    cookieName: parseCookieName(process.env.SESSION_COOKIE_NAME),
+    cookieSameSite: parseSameSite(process.env.SESSION_COOKIE_SAMESITE),
+    cookieSecure: parseFlag('SESSION_COOKIE_SECURE', process.env.SESSION_COOKIE_SECURE, false), // true when the site runs on HTTPS (SPEC-019) xd
+    idleMinutes: parseOptionalMinutes('SESSION_IDLE_MINUTES', process.env.SESSION_IDLE_MINUTES), // null: no idle expiry (Q-2) xd
+    maxMinutes: parseMinutesWithDefault('SESSION_MAX_MINUTES', process.env.SESSION_MAX_MINUTES, 480), // 8 hours from sign-in (D-103); an explicit empty value means no absolute lifetime xd
+    revokeOtherSessionsOnPasswordChange: parseFlag('PASSWORD_REVOKE_OTHER_SESSIONS', process.env.PASSWORD_REVOKE_OTHER_SESSIONS, true), // SPEC-009 behavior; the owner may decline xd
+  },
+  loginThrottle: {
+    maxAttempts: parseMinutesWithDefault('LOGIN_THROTTLE_MAX_ATTEMPTS', process.env.LOGIN_THROTTLE_MAX_ATTEMPTS, 5, 1000), // 5 consecutive failures per access value (D-103); an explicit empty value disables the throttle xd
+    windowMinutes: parseMinutesWithDefault('LOGIN_THROTTLE_WINDOW_MINUTES', process.env.LOGIN_THROTTLE_WINDOW_MINUTES, 15, 1440), // lock duration and counting window (D-103) xd
+  },
+  staffRolesNetworkOnly: parseStaffRoles(process.env.STAFF_ROLES_NETWORK_ONLY),
   network: {
     hospitalCidrs: parseCidrs('HOSPITAL_NETWORK_CIDRS', process.env.HOSPITAL_NETWORK_CIDRS),
     trustedProxies: parseCidrs('TRUSTED_PROXIES', process.env.TRUSTED_PROXIES),

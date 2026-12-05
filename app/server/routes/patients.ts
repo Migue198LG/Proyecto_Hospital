@@ -2,8 +2,9 @@
 import { Router } from 'express';
 import type { PatientAppointment } from '../../shared/contract.js';
 import { config } from '../config.js';
-import { getPool, sql } from '../db.js';
-import { PARAMS, VIEW_PATIENT_APPOINTMENTS, VIEW_PATIENT_APPOINTMENTS_PATIENT_COLUMN } from '../dbNames.js';
+import { requirePatient, resolvePatientSubject } from '../auth.js';
+import { execProc, sql } from '../db.js';
+import { PROC_LIST_PATIENT_APPOINTMENTS } from '../dbNames.js';
 import * as mocks from '../mocks.js';
 import { toOffsetIso } from '../time.js';
 import { onBadPathEncoding, parseIdText } from './catalog.js';
@@ -17,17 +18,15 @@ type Row = Omit<PatientAppointment, 'startAt' | 'endAt' | 'paymentDeadline'> & {
 };
 
 // GET /api/patients/1/appointments: the patient's appointments, newest first xd
-patientsRouter.get('/patients/:id/appointments', async (req, res) => {
-  const id = parseIdText(req.params.id);
+// The id must be a patient of the session (the own record or a linked minor); the database checks it again with the guardian rule (51082) xd
+patientsRouter.get('/patients/:id/appointments', requirePatient, async (req, res) => {
+  const id = resolvePatientSubject(req, parseIdText(req.params.id));
   if (config.useMocks) return res.json(mocks.listPatientAppointments(id));
-  // The view is filtered by its patient column; the columns are listed so that column never reaches the JSON. xd
-  const result = await (await getPool())
-    .request()
-    .input(PARAMS.patientId, sql.Int, id)
-    .query<Row>(
-      `SELECT folio, specialty, doctor, startAt, endAt, room, status, paymentReference, paymentDeadline, price FROM ${VIEW_PATIENT_APPOINTMENTS} WHERE ${VIEW_PATIENT_APPOINTMENTS_PATIENT_COLUMN} = @${PARAMS.patientId} ORDER BY startAt DESC`,
-    );
-  const body: PatientAppointment[] = result.recordset.map((r) => ({
+  const [rows] = await execProc<Row>(PROC_LIST_PATIENT_APPOINTMENTS, {
+    id_cuenta_actor: { type: sql.Int, value: req.actor!.accountId },
+    id_paciente: { type: sql.Int, value: id },
+  });
+  const body: PatientAppointment[] = (rows ?? []).map((r) => ({
     folio: r.folio,
     specialty: r.specialty,
     doctor: r.doctor,

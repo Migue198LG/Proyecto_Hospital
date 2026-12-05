@@ -1,0 +1,80 @@
+// Owner: server/DB team (project owner). Changes through a reviewed PR. xd
+// The Express app without listening, so tests can call it without opening a port. index.ts starts it. xd
+import path from 'node:path';
+import express, { type ErrorRequestHandler } from 'express';
+import type { Health } from '../shared/contract.js';
+import { attachSession, requireSameOrigin } from './auth.js';
+import { config } from './config.js';
+import { getPool } from './db.js';
+import { AppError, toApiError } from './errors.js';
+import { requireHospitalNetworkForStaff } from './network.js';
+import { accountsRouter } from './routes/accounts.js';
+import { appointmentsRouter } from './routes/appointments.js';
+import { authRouter } from './routes/auth.js';
+import { cancellationsRouter, staffCancellationsRouter } from './routes/cancellations.js';
+import { catalogRouter } from './routes/catalog.js';
+import { meRouter } from './routes/me.js';
+import { patientsRouter } from './routes/patients.js';
+import { staffRouter } from './routes/staff.js';
+
+export function createApp(): express.Express {
+  const app = express();
+  app.disable('x-powered-by');
+  // Basic hardening headers on every response; no CORS (same origin only) xd
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
+  // Network check before body parsing, so a client outside the hospital gets 403 even with a malformed or huge body; the doctor's off-site routes
+  // (D-99) skip it here and check it after the session instead xd
+  app.use('/api/staff', requireHospitalNetworkForStaff);
+  // Then the same-origin check for state-changing requests, before the body is read (CSRF defense, SPEC-009), the body, and the session xd
+  app.use('/api', requireSameOrigin);
+  app.use(express.json());
+  app.use('/api', attachSession);
+
+  let healthWarned = false;
+  app.get('/api/health', async (_req, res) => {
+    let body: Health;
+    if (config.useMocks) {
+      body = { ok: true, db: 'mock' };
+    } else {
+      try {
+        await (await getPool()).request().query('SELECT 1 AS ok');
+        body = { ok: true, db: 'up' };
+      } catch (e) {
+        // Log the failure once, never the password xd
+        if (!healthWarned) {
+          healthWarned = true;
+          const err = e as { code?: string; message?: string };
+          console.warn(`Health check: database down (${err.code ?? 'no code'}): ${err.message ?? ''}`);
+        }
+        body = { ok: false, db: 'down' };
+      }
+    }
+    res.status(body.ok ? 200 : 503).json(body);
+  });
+
+  // Staff routes are mounted first and guarded by the hospital-network check (D-03/D-09/D-41; D-99 for the doctor's off-site routes); each route then runs session and role xd
+  app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter);
+  // Unknown API paths answer JSON instead of falling through to the static files xd
+  app.use('/api', (_req, _res, next) => next(new AppError('NOT_FOUND')));
+
+  // Production: serve the built web app (dist/server/server/index.js -> dist/web) xd
+  const webDir = path.resolve(import.meta.dirname, '../../web');
+  app.use(express.static(webDir));
+
+  // Final handler: logs the real error, answers with a safe Spanish message xd
+  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+    if (res.headersSent || (err as { type?: string } | null)?.type === 'request.aborted') return; // nothing left to answer xd
+    const { status, body } = toApiError(err);
+    if (body.code === 'INTERNAL_ERROR') console.error(err);
+    res.status(status).json(body);
+  };
+  app.use(onError);
+  return app;
+}

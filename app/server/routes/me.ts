@@ -1,0 +1,53 @@
+// Owner: server/DB team (project owner). Changes through a reviewed PR. xd
+// Own-credential changes of the patient (D-64; SPEC-009/CA-14, CA-15). The current password is verified here (Argon2id, D-88) and the database
+// compares the hash it was verified against under lock, so a concurrent change cannot overwrite a newer password (CA-17). xd
+import { Router } from 'express';
+import type { ChangeLoginEmailRequest, ChangePasswordRequest } from '../../shared/contract.js';
+import { requirePatient } from '../auth.js';
+import { config } from '../config.js';
+import { AppError } from '../errors.js';
+import { identity } from '../identity.js';
+import { hashPassword, PASSWORD_MAX_LENGTH, verifyPassword } from '../password.js';
+
+export const meRouter = Router();
+
+function bodyOf(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new AppError('VALIDATION_ERROR');
+  return value as Record<string, unknown>;
+}
+
+function password(value: unknown): string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > PASSWORD_MAX_LENGTH) throw new AppError('VALIDATION_ERROR');
+  return value;
+}
+
+// Password change shared by the patient and the doctor: current password, new password and confirmation (CA-14).
+// A wrong current password answers 403 without calling the change and without an event xd
+export async function changeOwnPassword(tokenHash: Buffer, rawBody: unknown): Promise<void> {
+  const b = bodyOf(rawBody) as Partial<Record<keyof ChangePasswordRequest, unknown>>;
+  const current = password(b.currentPassword);
+  const next = password(b.newPassword);
+  if (password(b.confirmPassword) !== next) throw new AppError('VALIDATION_ERROR');
+  const stored = await identity.sessionCredential(tokenHash);
+  if (!(await verifyPassword(stored.passwordHash, current))) throw new AppError('CURRENT_PASSWORD_WRONG');
+  await identity.changePassword(tokenHash, stored.passwordHash, await hashPassword(next), config.session.revokeOtherSessionsOnPasswordChange);
+}
+
+// PATCH /api/me/password xd
+meRouter.patch('/me/password', requirePatient, async (req, res) => {
+  await changeOwnPassword(req.sessionTokenHash!, req.body);
+  res.status(204).end();
+});
+
+// PATCH /api/me/email: the new e-mail becomes the login identifier (D-64); stored trimmed and lowercase xd
+meRouter.patch('/me/email', requirePatient, async (req, res) => {
+  const b = bodyOf(req.body) as Partial<Record<keyof ChangeLoginEmailRequest, unknown>>;
+  const current = password(b.currentPassword);
+  if (typeof b.newEmail !== 'string') throw new AppError('VALIDATION_ERROR');
+  const email = b.newEmail.trim().toLowerCase();
+  if (email.length === 0 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('VALIDATION_ERROR');
+  const stored = await identity.sessionCredential(req.sessionTokenHash!);
+  if (!(await verifyPassword(stored.passwordHash, current))) throw new AppError('CURRENT_PASSWORD_WRONG');
+  const loginEmail = await identity.changeLoginEmail(req.sessionTokenHash!, stored.passwordHash, email);
+  res.json({ loginEmail });
+});

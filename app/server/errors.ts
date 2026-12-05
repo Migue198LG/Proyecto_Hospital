@@ -33,6 +33,22 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   CANCEL_REQUEST_NOT_PENDING: { sqlNumber: 51025, status: 409, message: 'La solicitud ya no está pendiente.' },
   CANCEL_REQUEST_APPOINTMENT_CHANGED: { sqlNumber: 51026, status: 409, message: 'La cita ya no está en un estado que permita esta decisión.' },
   CANCEL_REQUEST_TOO_LATE: { sqlNumber: 51027, status: 422, message: 'La cita ya comenzó; la solicitud no puede decidirse.' },
+  // Identity and sessions (SPEC-009, M1); the numbers are the PROVISIONAL block 51075-51083 of 013_identidad_sesiones.sql xd
+  SESSION_INVALID: { sqlNumber: 51075, status: 401, message: 'Su sesión venció. Inicie sesión de nuevo.' },
+  ACCOUNT_INACTIVE: { sqlNumber: 51076, status: 403, message: 'La cuenta está inactiva. Acuda a recepción.' },
+  PASSWORD_STALE: { sqlNumber: 51077, status: 409, message: 'La contraseña cambió mientras se procesaba la solicitud. Intente de nuevo.' },
+  EMAIL_TAKEN: { sqlNumber: 51078, status: 409, message: 'Ya existe una cuenta con este correo.' },
+  ACCOUNT_ACTION_NOT_ALLOWED: { sqlNumber: 51079, status: 403, message: 'Su cuenta no puede hacer este cambio.' },
+  ACCOUNT_STATE_UNCHANGED: { sqlNumber: 51080, status: 409, message: 'La cuenta ya está en ese estado.' },
+  ACCOUNT_NOT_FOUND: { sqlNumber: 51081, status: 404, message: 'La cuenta no existe.' },
+  PATIENT_ACCESS_DENIED: { sqlNumber: 51082, status: 403, message: 'No tiene acceso a este paciente.' },
+  // Application-only codes (no SQL number) xd
+  LOGIN_FORMAT_INVALID: { status: 400, message: 'Escriba un correo válido o su identificador de personal.' },
+  LOGIN_FAILED: { status: 401, message: 'El acceso o la contraseña no son correctos.' },
+  CURRENT_PASSWORD_WRONG: { status: 403, message: 'La contraseña actual no es correcta.' },
+  FORBIDDEN_ROLE: { status: 403, message: 'Su cuenta no tiene permiso para esta función.' },
+  ORIGIN_REJECTED: { status: 403, message: 'La solicitud no se aceptó.' },
+  RATE_LIMITED: { status: 429, message: 'Demasiados intentos. Intente de nuevo más tarde.' },
   SALE_TOTAL_CHANGED: { sqlNumber: 51028, status: 409, message: 'El total cambió respecto del que mostró la pantalla; revisa los precios y confirma de nuevo.' },
   INSUFFICIENT_STOCK: { sqlNumber: 51030, status: 409, message: 'No hay existencias suficientes para uno de los artículos.' },
   PRESCRIPTION_VERIFICATION_INVALID: { sqlNumber: 51031, status: 422, message: 'La verificación de la receta falta o está incompleta.' },
@@ -48,6 +64,16 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   NOT_FOUND: { status: 404, message: 'La ruta solicitada no existe.' },
   INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error interno. Intenta de nuevo más tarde.' },
 };
+
+// Several SQL numbers that mean "the session's account is no longer valid" after the cut-over (D-87 ends): the demo-actor errors 51016, 51022 and
+// 51040 (and 51037 of the cashier module) become SESSION_INVALID, because the actor is now the signed-in account. Consulted BEFORE ERROR_TABLE,
+// so the alias wins if one of these numbers is later registered there xd
+export const SQL_NUMBER_ALIASES: ReadonlyMap<number, ErrorCode> = new Map<number, ErrorCode>([
+  [51016, 'SESSION_INVALID'],
+  [51022, 'SESSION_INVALID'],
+  [51040, 'SESSION_INVALID'],
+  [51037, 'SESSION_INVALID'],
+]);
 
 export class AppError extends Error {
   constructor(public code: ErrorCode, message?: string) {
@@ -77,7 +103,8 @@ export function toApiError(err: unknown): { status: number; body: ApiError } {
     return toApiError(new AppError('DB_UNAVAILABLE'));
   }
   const num = (err as { number?: number } | null)?.number;
+  const alias = num === undefined ? undefined : SQL_NUMBER_ALIASES.get(num);
   const hit = (Object.keys(ERROR_TABLE) as ErrorCode[]).find((c) => num !== undefined && ERROR_TABLE[c].sqlNumber === num);
-  const code: ErrorCode = hit ?? 'INTERNAL_ERROR';
+  const code: ErrorCode = alias ?? hit ?? 'INTERNAL_ERROR';
   return { status: ERROR_TABLE[code].status, body: { code, message: ERROR_TABLE[code].message } };
 }

@@ -2,15 +2,16 @@
 import { Router } from 'express';
 import type { CancelAppointmentResponse, CancellationPreview, RecentCancellationItem, RefundItem } from '../../shared/contract.js';
 import { config } from '../config.js';
-import { execProc, getPool, sql } from '../db.js';
-import { PARAMS, PROC_CANCEL_APPOINTMENT, PROC_CANCEL_APPOINTMENT_RECEPTION, PROC_CANCELLATION_PREVIEW, PROC_RUN_SWEEPS, VIEW_PATIENT_REFUNDS, VIEW_RECENT_CANCELLATIONS } from '../dbNames.js';
+import { requirePatient, requireStaffRole, resolvePatientSubject } from '../auth.js';
+import { execProc, sql } from '../db.js';
+import { PARAMS, PROC_CANCEL_APPOINTMENT, PROC_CANCEL_APPOINTMENT_RECEPTION, PROC_CANCELLATION_PREVIEW, PROC_LIST_PATIENT_REFUNDS, PROC_RUN_SWEEPS, VIEW_RECENT_CANCELLATIONS } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
-import { requireStaffRole } from '../network.js';
+import { getPool } from '../db.js';
 import { toOffsetIso } from '../time.js';
 import { isId, onBadPathEncoding, parseIdText } from './catalog.js';
 
-// Patient routes (no network check, like booking); demo: patientId comes from the selector until login, SPEC-009 xd
+// Patient routes (no network check, like booking): session and role patient, and the patient is one of the session's (SPEC-009/CA-08) xd
 export const cancellationsRouter = Router();
 // Staff routes, mounted under /api/staff behind requireHospitalNetwork (D-03/D-09/D-41) xd
 export const staffCancellationsRouter = Router();
@@ -22,9 +23,12 @@ function parseFolio(value: unknown): string {
   return value;
 }
 
-function parsePatientBody(body: unknown): number {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new AppError('VALIDATION_ERROR');
+// The body may carry a patientId only as a selector among the patients of the session; without it the session's own patient is used xd
+function parsePatientBody(body: unknown): number | undefined {
+  if (body === undefined || body === null) return undefined;
+  if (typeof body !== 'object' || Array.isArray(body)) throw new AppError('VALIDATION_ERROR');
   const { patientId } = body as Record<string, unknown>;
+  if (patientId === undefined) return undefined;
   if (!isId(patientId)) throw new AppError('VALIDATION_ERROR');
   return patientId;
 }
@@ -46,9 +50,9 @@ function toCancelResponse(row: CancelRow | undefined): CancelAppointmentResponse
 }
 
 // GET /api/appointments/CIT-2026-000110/cancellation?patientId=1: refund bands and estimate (RN-07; PAC-40: no reason asked) xd
-cancellationsRouter.get('/appointments/:folio/cancellation', async (req, res) => {
+cancellationsRouter.get('/appointments/:folio/cancellation', requirePatient, async (req, res) => {
   const folio = parseFolio(req.params.folio);
-  const patientId = parseIdText(req.query.patientId);
+  const patientId = resolvePatientSubject(req, req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId));
   if (config.useMocks) return res.json(mocks.cancellationPreview(folio, patientId));
   const [summary, bands] = await execProc<Record<string, unknown>>(PROC_CANCELLATION_PREVIEW, {
     [PARAMS.folio]: { type: sql.VarChar(20), value: folio },
@@ -72,9 +76,9 @@ cancellationsRouter.get('/appointments/:folio/cancellation', async (req, res) =>
 });
 
 // POST /api/appointments/CIT-2026-000110/cancel body { patientId }: cancels and creates the refund in 'processing' (PAC-15) xd
-cancellationsRouter.post('/appointments/:folio/cancel', async (req, res) => {
+cancellationsRouter.post('/appointments/:folio/cancel', requirePatient, async (req, res) => {
   const folio = parseFolio(req.params.folio);
-  const patientId = parsePatientBody(req.body);
+  const patientId = resolvePatientSubject(req, parsePatientBody(req.body));
   if (config.useMocks) return res.json(mocks.cancelAppointment(folio, patientId));
   const [rows] = await execProc<CancelRow>(PROC_CANCEL_APPOINTMENT, {
     [PARAMS.folio]: { type: sql.VarChar(20), value: folio },
@@ -84,8 +88,8 @@ cancellationsRouter.post('/appointments/:folio/cancel', async (req, res) => {
 });
 
 // GET /api/patients/1/refunds: the patient's refunds, newest first xd
-cancellationsRouter.get('/patients/:id/refunds', async (req, res) => {
-  const patientId = parseIdText(req.params.id);
+cancellationsRouter.get('/patients/:id/refunds', requirePatient, async (req, res) => {
+  const patientId = resolvePatientSubject(req, parseIdText(req.params.id));
   if (config.useMocks) return res.json(mocks.listRefunds(patientId));
   // D-89: the sweeps also run when the data are read, so a refund past its delay shows as completed even if the timer has not ticked xd
   try {
@@ -94,13 +98,12 @@ cancellationsRouter.get('/patients/:id/refunds', async (req, res) => {
     // A busy agenda or a failed sweep must not hide the list; the next read or timer tick retries (the scheduler logs persistent failures) xd
     if (typeof (e as { number?: unknown }).number !== 'number') throw e;
   }
-  const result = await (await getPool())
-    .request()
-    .input(PARAMS.patientId, sql.Int, patientId)
-    .query(
-      `SELECT refundId, folio, specialty, doctor, paidAmount, [percent], amount, origin, state, requestedAt, executedAt FROM ${VIEW_PATIENT_REFUNDS} WHERE id_paciente = @${PARAMS.patientId} ORDER BY requestedAt DESC, refundId DESC`,
-    );
-  const items: RefundItem[] = result.recordset.map((r) => ({
+  // The reading goes through the procedure, which checks that the account may see the patient (guardian rule, 51082) xd
+  const [refundRows] = await execProc<Record<string, any>>(PROC_LIST_PATIENT_REFUNDS, {
+    id_cuenta_actor: { type: sql.Int, value: req.actor!.accountId },
+    [PARAMS.patientId]: { type: sql.Int, value: patientId },
+  });
+  const items: RefundItem[] = (refundRows ?? []).map((r) => ({
     refundId: Number(r.refundId),
     folio: r.folio,
     specialty: r.specialty,
@@ -117,13 +120,13 @@ cancellationsRouter.get('/patients/:id/refunds', async (req, res) => {
 });
 cancellationsRouter.use(onBadPathEncoding);
 
-// POST /api/staff/appointments/CIT-2026-000110/cancel: reception cancels on the patient's behalf (provisional actor, D-87) xd
+// POST /api/staff/appointments/CIT-2026-000110/cancel: reception cancels on the patient's behalf; the actor is the signed-in receptionist xd
 staffCancellationsRouter.post('/appointments/:folio/cancel', requireStaffRole('receptionist'), async (req, res) => {
   const folio = parseFolio(req.params.folio);
   if (config.useMocks) return res.json(mocks.staffCancel(folio));
   const [rows] = await execProc<CancelRow>(PROC_CANCEL_APPOINTMENT_RECEPTION, {
     [PARAMS.folio]: { type: sql.VarChar(20), value: folio },
-    [PARAMS.receptionId]: { type: sql.VarChar(20), value: config.demoActors.receptionist },
+    [PARAMS.receptionId]: { type: sql.VarChar(20), value: req.actor!.identifier },
   });
   res.json(toCancelResponse(rows?.[0]));
 });
