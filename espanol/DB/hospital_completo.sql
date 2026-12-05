@@ -5200,7 +5200,7 @@ GO
   Solicitud de cancelacion del doctor y su decision por recepcion (SPEC-014, modulo b2) xd
   Se puede volver a correr: el ajuste de esquema es idempotente y todo lo demas se crea con CREATE OR ALTER xd
   Errores de negocio nuevos: 51022 la cuenta de doctor configurada para la demostracion no esta disponible (D-87; error del servidor),
-  51023 solo se puede solicitar la cancelacion de una cita pagada que no ha comenzado, 51024 ya hay una solicitud pendiente para la cita,
+  51023 solo se puede solicitar la cancelacion de una cita pagada que no ha comenzado (y no de una cita gratuita de seguimiento o de reemplazo, P-34), 51024 ya hay una solicitud pendiente para la cita,
   51025 la solicitud ya no esta pendiente, 51026 la cita ya no esta en un estado que permita la decision (tampoco si ya tiene receta, es decir, si la consulta empezo),
   51027 la cita ya comenzo y la solicitud no puede decidirse; 51009, 51010, 51016 y 51019 se reusan xd
   Reglas: D-36/RN-08 (el doctor nunca cancela directo; recepcion aprueba o rechaza), D-04/D-35 (recepcion no recibe acceso a pagos, reembolsos ni datos clinicos),
@@ -5209,8 +5209,9 @@ GO
   PAC-15 (el reembolso nace en proceso), RN-17 (bitacora de estados) xd
   Decisiones conservadoras que quedan como preguntas abiertas del propietario (SPEC-014): una solicitud aun pendiente al inicio no se puede decidir
   (51027) y nada la cierra solo; la cancelacion propia del paciente deja pendiente la solicitud y su decision da 51026 xd
-  Comportamiento provisional, no una decision ni un default conservador: en una cita gratuita de seguimiento o de reemplazo la aprobacion cancela
-  con derecho 0 y sin reembolso; D-80 no decide este caso, queda abierto en el renglon P-34 (SPEC-014) xd
+  Lectura aceptada por el dueño el 2026-12-05 para fusionar, no una decision D-*: se rechaza la solicitud sobre una cita gratuita de seguimiento o de
+  reemplazo (D-80; una fila de reemplazo_cita con el id de la cita, el mismo criterio que usa 009). La solicitud da 51023 y la aprobacion de una
+  solicitud pendiente de antes del cambio tambien da 51023; recepcion solo puede rechazarla. P-34 sigue abierta (SPEC-014) xd
   Los procedimientos internos reciben la referencia de tiempo para poder probarlos con fechas fijas; no se conceden a la aplicacion xd
   Marcador "Cancelacion solicitada" de la agenda del doctor: no se modifica vw_agenda_doctor; la lista vw_solicitudes_cancelacion_doctor lo da
   (una fila en estado pending de la cita) xd
@@ -5309,6 +5310,9 @@ BEGIN
         SELECT @estado = c.id_estado_cita, @inicio = c.fecha_inicio FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
         IF @estado <> 2 OR @ref >= @inicio OR EXISTS (SELECT 1 FROM dbo.receta AS rc WHERE rc.id_cita = @id_cita)
             THROW 51023, N'Solo se puede solicitar la cancelación de una cita pagada que no ha comenzado.', 1;
+        -- Lectura aceptada 2026-12-05 (P-34 sigue abierta): una cita gratuita de seguimiento o de reemplazo (D-80) no admite la solicitud; mismo criterio que 009 xd
+        IF EXISTS (SELECT 1 FROM dbo.reemplazo_cita AS rr WHERE rr.id_reemplazo_cita = @id_cita)
+            THROW 51023, N'No se puede solicitar la cancelación de una cita gratuita de seguimiento o de reemplazo.', 1;
         IF EXISTS (SELECT 1 FROM dbo.solicitud_cancelacion AS s WHERE s.id_cita = @id_cita AND s.estado = 'pending')
             THROW 51024, N'Ya hay una solicitud de cancelación pendiente para esta cita.', 1;
 
@@ -5364,7 +5368,7 @@ GO
 -- @decision: 'approve' o 'reject'. Rechazar exige un motivo (MED-18, REC-31); aprobar no, pero si llega se guarda. Ambos hasta 300 caracteres xd
 -- Aprobar: la cita pasa de 2 a 5, el derecho al reembolso es el pago verificado completo (RN-08, D-36), una fila de bitacora con actor
 -- recepcionista (RN-17) y, si hay pago verificado, un reembolso en proceso con origen doctor_cancellation (PAC-15) por usp_crear_reembolso xd
--- Una cita gratuita (D-80) no tiene pago: provisionalmente se cancela con derecho 0 y sin reembolso; ese caso sigue abierto (P-34, SPEC-014), no lo decide D-80 xd
+-- Una cita gratuita (D-80) no se cancela por solicitud del doctor (lectura aceptada 2026-12-05, P-34 sigue abierta): aprobarla da 51023 y recepcion solo la rechaza xd
 -- Resultado: una fila con requestId, state, folio, appointmentStatus, refundAmount y refundState xd
 CREATE OR ALTER PROCEDURE dbo.usp_resolver_solicitud_cancelacion_con_referencia
     @id_solicitud int,
@@ -5423,6 +5427,9 @@ BEGIN
         -- La consulta ya empezo (hay receta, aunque este en curso): no se cancela la cita bajo el doctor; es la misma condicion de MED-19 al solicitar xd
         IF EXISTS (SELECT 1 FROM dbo.receta AS rc WHERE rc.id_cita = @id_cita) THROW 51026, N'La cita ya no está en un estado que permita esta decisión.', 1;
         IF @ref >= @inicio THROW 51027, N'La cita ya comenzó; la solicitud no puede decidirse.', 1;
+        -- Una solicitud pendiente de antes del cambio sobre una cita gratuita (D-80) solo se rechaza; aprobarla perderia el derecho gratuito sin reembolso xd
+        IF @decision = 'approve' AND EXISTS (SELECT 1 FROM dbo.reemplazo_cita AS rr WHERE rr.id_reemplazo_cita = @id_cita)
+            THROW 51023, N'No se puede aprobar la cancelación de una cita gratuita de seguimiento o de reemplazo; solo se rechaza.', 1;
 
         IF @decision = 'reject'
         BEGIN
@@ -5433,7 +5440,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            -- Pago en linea verificado de la linea de captura de la cita; una cita gratuita (D-80) no tiene xd
+            -- Pago en linea verificado de la linea de captura de la cita (una cita gratuita ya no llega aqui) xd
             SELECT @id_pago = pg.id_pago_en_linea, @pagado = pg.monto
             FROM dbo.linea_captura AS lc JOIN dbo.pago_en_linea AS pg ON pg.id_linea_captura = lc.id_linea_captura
             WHERE lc.id_cita = @id_cita;
@@ -8481,6 +8488,7 @@ BEGIN
     DECLARE @id_evento bigint, @ev_resultado varchar(12), @ev_codigo char(20), @ev_monto decimal(12,2), @ev_moneda char(3);
     DECLARE @cod_ev char(20), @monto_ev decimal(12,2), @moneda_ev char(3), @codigo_ajeno bit, @otra_linea int;
     DECLARE @id_pago int, @id_reembolso int, @replayed bit = 0;
+    DECLARE @r_estado nvarchar(100), @r_pago varchar(12), @r_pagado datetime2(3), @carga_ev nvarchar(max);
     -- Siempre abre su propia transaccion (anidada si quien llama ya tenia una) y solo deshace si es suya, igual que usp_cancelar_cita_con_referencia xd
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
@@ -8528,7 +8536,7 @@ BEGIN
         SET @moneda_ev = ISNULL(@moneda_reportada, @moneda);
 
         SELECT @id_evento = e.id_evento_proveedor_pago, @ev_resultado = e.resultado_coincidencia, @ev_codigo = e.codigo_referencia,
-               @ev_monto = e.monto, @ev_moneda = e.moneda
+               @ev_monto = e.monto, @ev_moneda = e.moneda, @carga_ev = e.carga_cruda
         FROM dbo.evento_proveedor_pago AS e WHERE e.clave_deduplicacion = @clave;
 
         IF @id_evento IS NOT NULL
@@ -8538,6 +8546,10 @@ BEGIN
                OR @cod_ev <> ISNULL(@ev_codigo, '') OR @monto_ev <> ISNULL(@ev_monto, -1) OR @moneda_ev <> ISNULL(@ev_moneda, '')
                 THROW 51110, N'Esta solicitud de pago ya se usó con otros datos.', 1;
             SET @replayed = 1;
+            -- El resultado de un intento es estable (SPEC-012/CA-04): se lee de la instantanea guardada con el evento, nunca del estado actual de la cita xd
+            SET @r_estado = JSON_VALUE(@carga_ev, '$.respuesta.estadoCita');
+            SET @r_pago = JSON_VALUE(@carga_ev, '$.respuesta.estadoPago');
+            SET @r_pagado = TRY_CONVERT(datetime2(3), JSON_VALUE(@carga_ev, '$.respuesta.pagadoEn'), 126);
         END
         ELSE
         BEGIN
@@ -8560,11 +8572,25 @@ BEGIN
                 WHEN @estado_linea = 'issued' AND @estado = 1 AND @ref <= @limite THEN 'matched'
                 ELSE 'late' END;
 
+            -- Instantanea de la respuesta de ESTE intento (estado de la cita y del pago, y hora del pago, tal como quedan al terminar); el evento es de solo
+            -- insercion, por eso se calcula antes de insertarlo. Una transicion posterior de la cita (por ejemplo su cancelacion) no la cambia xd
+            SELECT @r_estado = CASE WHEN @ev_resultado = 'matched' THEN (SELECT nombre FROM dbo.estado_cita WHERE id_estado_cita = 2) ELSE ec.nombre END,
+                   @r_pago = CAST(CASE WHEN @ev_resultado = 'matched' THEN 'paid' WHEN l.estado = 'issued' AND ef.id_estado = 3 THEN 'expired' ELSE l.estado END AS varchar(12)),
+                   @r_pagado = CASE WHEN @ev_resultado = 'matched' THEN @ref ELSE pg.fecha_verificacion END
+            FROM dbo.cita AS c
+            CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+            JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+            JOIN dbo.linea_captura AS l ON l.id_linea_captura = @id_linea
+            OUTER APPLY (SELECT p.fecha_verificacion FROM dbo.pago_en_linea AS p WHERE p.id_linea_captura = l.id_linea_captura AND l.estado = 'paid') AS pg
+            WHERE c.id_cita = @id_cita;
+
             -- Transaccion simulada: unica por linea y llave, exactamente 60 caracteres xd
             SET @txn = 'SIMTXN-' + RTRIM(@codigo) + '-' + REPLACE(@guid, '-', '');
             -- Carga cruda del simulador, armada aqui y nunca devuelta al paciente xd
             SET @carga = N'{"simulador":"pago-en-linea","referencia":"' + RTRIM(@cod_ev) + N'","monto":' + CAST(@monto_ev AS nvarchar(20))
-                       + N',"estatus":"' + CASE WHEN @ev_resultado = 'declined' THEN N'rechazado' ELSE N'aprobado' END + N'"}';
+                       + N',"estatus":"' + CASE WHEN @ev_resultado = 'declined' THEN N'rechazado' ELSE N'aprobado' END
+                       + N'","respuesta":{"estadoCita":"' + STRING_ESCAPE(@r_estado, 'json') + N'","estadoPago":"' + @r_pago + N'","pagadoEn":'
+                       + ISNULL(N'"' + CONVERT(nvarchar(30), @r_pagado, 126) + N'"', N'null') + N'}}';
 
             -- fecha_recepcion se escribe siempre: su valor por defecto es el reloj real y rompe la restriccion de verificacion posterior con fechas fijas xd
             INSERT INTO dbo.evento_proveedor_pago
@@ -8609,25 +8635,23 @@ BEGIN
             END;
         END;
 
-        -- Resultado: el estado se informa con el estado efectivo en @ref, tambien en una reproduccion xd
+        -- Resultado: sale de la instantanea del intento (la de ahora o la guardada), no del estado actual de la cita; el reembolso es solo el que este
+        -- intento creo (un pago tardio), nunca el de una cancelacion posterior xd
         SELECT c.folio AS folio,
                @ev_resultado AS outcome,
-               ec.nombre AS appointmentStatus,
-               CAST(CASE WHEN l.estado = 'issued' AND ef.id_estado = 3 THEN 'expired' ELSE l.estado END AS varchar(12)) AS paymentState,
+               @r_estado AS appointmentStatus,
+               CAST(@r_pago AS varchar(12)) AS paymentState,
                l.monto AS amount,
-               pl.fecha_verificacion AS paidAt,
+               @r_pagado AS paidAt,
                pe.id_transaccion_proveedor AS transactionId,
                rf.monto AS refundAmount,
                CAST(CASE WHEN rf.monto IS NOT NULL THEN 'processing' END AS varchar(12)) AS refundState,
                @replayed AS replayed
         FROM dbo.cita AS c
-        CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
-        JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
         JOIN dbo.linea_captura AS l ON l.id_linea_captura = @id_linea
-        OUTER APPLY (SELECT p.fecha_verificacion FROM dbo.pago_en_linea AS p WHERE p.id_linea_captura = l.id_linea_captura AND l.estado = 'paid') AS pl
         OUTER APPLY (SELECT p.id_transaccion_proveedor FROM dbo.pago_en_linea AS p WHERE p.id_evento_proveedor_pago = @id_evento) AS pe
         OUTER APPLY (SELECT r.monto FROM dbo.solicitud_reembolso AS r JOIN dbo.pago_en_linea AS p ON p.id_pago_en_linea = r.id_pago_en_linea
-                     WHERE p.id_evento_proveedor_pago = @id_evento) AS rf
+                     WHERE p.id_evento_proveedor_pago = @id_evento AND @ev_resultado = 'late' AND r.origen = 'unapplied_payment') AS rf
         WHERE c.id_cita = @id_cita;
 
         COMMIT TRANSACTION;
@@ -8720,7 +8744,9 @@ BEGIN
     JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
     JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
     JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
-    JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = c.id_estado_cita
+    -- Estado efectivo en toda lectura (D-91): pasado inicio + 15 minutos sin llegada ni receta ya es 7, aunque el barrido no lo haya guardado xd
+    CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+    JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
     JOIN dbo.politica_cancelacion AS pc ON pc.id_politica_cancelacion = c.id_politica_cancelacion
     JOIN dbo.linea_captura AS l ON l.id_cita = c.id_cita
     JOIN dbo.pago_en_linea AS pg ON pg.id_linea_captura = l.id_linea_captura
