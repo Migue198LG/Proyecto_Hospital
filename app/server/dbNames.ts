@@ -74,3 +74,15 @@ export const VIEW_ADMIN_RECEPTIONIST_ACCOUNTS = 'vw_cuentas_recepcion_admin'; //
 export const PROC_PAY_APPOINTMENT = 'usp_pagar_cita_simulado'; // @folio varchar(20), @id_paciente int, @id_cuenta_actor int, @clave_idempotencia uniqueidentifier -> folio, outcome, appointmentStatus, paymentState, amount, paidAt (UTC or NULL), transactionId, refundAmount, refundState, replayed xd
 export const PROC_PAYMENT_DETAIL = 'usp_detalle_pago_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> folio, appointmentStatus, paymentState, paymentReference, paymentDeadline (UTC or NULL), amount, currency, paidAt (UTC or NULL), receiptAvailable, isFree xd
 export const PROC_RECEIPT_DATA = 'usp_datos_comprobante_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> receipt data without the PDF (the PDF and its route wait for the owner, PD-7); not used by a route yet xd
+
+// Consultation, prescription and incomplete care (M5, 018_consultas.sql). The doctor and the receptionist are the identifier of the session (never a number from the request) xd
+export const PROC_START_CONSULTATION = 'usp_iniciar_consulta'; // @folio_cita, @identificador_doctor -> set 1: the consultation (folio, patient, ..., revision, alreadyStarted), set 2: medications, set 3: services xd
+export const PROC_GET_CONSULTATION = 'usp_obtener_consulta'; // @folio_cita, @identificador_doctor -> the same three sets xd
+export const PROC_SAVE_CONSULTATION = 'usp_guardar_consulta'; // @folio_cita, @identificador_doctor, @revision varchar(18), @peso_kg, @estatura_m, @hallazgos, @diagnostico, @tratamiento, @duracion, @observaciones, @desenlace, @medicamentos (JSON), @servicios (JSON) -> revision, savedAt xd
+export const PROC_CLOSE_CONSULTATION = 'usp_cerrar_consulta'; // @folio_cita, @identificador_doctor, @revision, @ip_cliente -> prescriptionFolio, issuedAt, appointmentFolio, appointmentStatus xd
+export const PROC_DECLARE_INCOMPLETE = 'usp_declarar_consulta_incompleta'; // @folio_cita, @identificador_doctor, @motivo, @atencion, @ip_cliente -> caseId, appointmentFolio, appointmentStatus xd
+export const PROC_DECLARE_INCOMPLETE_RECEPTION = 'usp_declarar_consulta_incompleta_recepcion'; // @folio_cita, @identificador_recepcion, @motivo, @atencion, @ip_cliente -> the same row xd
+export const PROC_DOCTOR_PRESCRIPTION = 'usp_obtener_receta_doctor'; // @identificador_doctor, @folio (prescription or appointment folio) -> set 1: the prescription, set 2: medications, set 3: services xd
+export const PROC_PATIENT_PRESCRIPTION = 'usp_obtener_receta_paciente'; // @id_cuenta_actor, @id_paciente, @folio -> the same three sets xd
+export const PROC_LIST_PATIENT_PRESCRIPTIONS = 'usp_listar_recetas_paciente'; // @id_cuenta_actor, @id_paciente -> appointmentFolio, prescriptionFolio, issuedAt, doctor, specialty xd
+export const VIEW_RECEPTION_CONSULTATIONS_IN_PROGRESS = 'vw_consultas_en_curso_recepcion'; // folio, patient, doctor, room, startAt, startedAt, windowEndsAt, canDeclare (no clinical content) xd

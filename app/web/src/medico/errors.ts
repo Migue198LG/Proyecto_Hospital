@@ -59,6 +59,16 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   PAYMENT_KEY_REUSED: 'No se pudo enviar la solicitud.',
   PAYMENT_NOT_APPLICABLE: 'No se pudo enviar la solicitud.',
   RECEIPT_NOT_AVAILABLE: 'No se pudo enviar la solicitud.',
+  CONSULTATION_NOT_CHECKED_IN: 'Recepción aún no registra la llegada del paciente.',
+  CONSULTATION_WRONG_STATUS: 'La cita no está en estado de consulta.',
+  CONSULTATION_STALE_REVISION: 'Hay una versión más reciente de la consulta. Recárguela.',
+  CONSULTATION_NOT_IN_PROGRESS: 'La consulta ya no está en curso.',
+  CONSULTATION_WINDOW_CLOSED: 'Terminó la ventana de 24 horas: la consulta quedó incompleta.',
+  CONSULTATION_REQUIRED_FIELDS: 'Para cerrar faltan diagnóstico, tratamiento, duración o desenlace.',
+  INCOMPLETE_DECLARATION_NOT_ALLOWED: 'No se puede declarar incompleta esta consulta.',
+  CONSULTATION_PRESCRIPTION_NOT_FOUND: 'La receta no existe.',
+  PRESCRIPTION_IMMUTABLE: 'Una receta emitida no se puede cambiar.',
+  CONSULTATION_BEFORE_START: 'La consulta no puede empezar antes de la hora programada.',
   INTERNAL_ERROR: 'No se pudo cargar la agenda.',
 };
 

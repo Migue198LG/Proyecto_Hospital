@@ -13,6 +13,7 @@ import { appointmentsRouter } from './routes/appointments.js';
 import { authRouter } from './routes/auth.js';
 import { cancellationsRouter, staffCancellationsRouter } from './routes/cancellations.js';
 import { catalogRouter } from './routes/catalog.js';
+import { prescriptionsRouter, staffConsultationsRouter } from './routes/consultations.js';
 import { meRouter } from './routes/me.js';
 import { patientsRouter } from './routes/patients.js';
 import { paymentsRouter } from './routes/payments.js';
@@ -59,9 +60,9 @@ export function createApp(): express.Express {
   });
 
   // Staff routes are mounted first and guarded by the hospital-network check (D-03/D-09/D-41; D-99 for the doctor's off-site routes); each route then runs session and role xd
-  app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter);
+  app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, staffConsultationsRouter);
   app.use('/api/auth', authRouter);
-  app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter);
+  app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, prescriptionsRouter);
   // Unknown API paths answer JSON instead of falling through to the static files xd
   app.use('/api', (_req, _res, next) => next(new AppError('NOT_FOUND')));
 
