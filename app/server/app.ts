@@ -9,6 +9,8 @@ import { getPool } from './db.js';
 import { AppError, toApiError } from './errors.js';
 import { requireHospitalNetworkForStaff } from './network.js';
 import { accountsRouter } from './routes/accounts.js';
+import { adminRouter } from './routes/admin.js';
+import { cashierRouter } from './routes/cashier.js';
 import { appointmentsRouter } from './routes/appointments.js';
 import { authRouter } from './routes/auth.js';
 import { cancellationsRouter, staffCancellationsRouter } from './routes/cancellations.js';
@@ -64,6 +66,8 @@ export function createApp(): express.Express {
 
   // Staff routes are mounted first and guarded by the hospital-network check (D-03/D-09/D-41; D-99 for the doctor's off-site routes); each route then runs session and role xd
   app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter);
+  // L6: cashier under /api/staff/cashier/* and administrator log reads under /api/staff/admin/* (a deviation from the planned prefixes, recorded in SPEC-015 and SPEC-018) xd
+  app.use('/api/staff', cashierRouter, adminRouter);
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter);
   // Unknown API paths answer JSON instead of falling through to the static files xd

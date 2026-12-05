@@ -76,6 +76,17 @@ export type ErrorCode =
   | 'CONSULTATION_PRESCRIPTION_NOT_FOUND'
   | 'PRESCRIPTION_IMMUTABLE'
   | 'CONSULTATION_BEFORE_START'
+  | 'CATALOG_VALIDATION'
+  | 'CATALOG_NOT_FOUND'
+  | 'CATALOG_DUPLICATE'
+  | 'SPECIALTY_IN_USE'
+  | 'SERVICE_RULE'
+  | 'MEDICATION_RULE'
+  | 'ROOM_IN_USE'
+  | 'STOCK_RULE'
+  | 'PERIOD_INVALID'
+  | 'READ_FILTER_INVALID'
+  | 'METHOD_NOT_ALLOWED'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -671,4 +682,253 @@ export interface PrescriptionView {
   observations: string | null;
   medications: MedicationLine[];
   services: ServiceLine[];
+}
+
+// ---- Cashier, administrator and doctor-log routes (SPEC-015, SPEC-017, SPEC-018 minimum; migrations 011, 012 and 020), lane L6. Mounted under
+// /api/staff: /cashier/*, /admin/* and /doctor/patient-log (a deviation from the planned /api/admin paths, recorded in SPEC-017 and SPEC-018) xd
+
+/** GET /api/staff/cashier/prescriptions/:folio (only the folio and the medication names, RN-31; no diagnosis or instructions) */
+export interface CashierPrescription {
+  folio: string;
+  medications: Array<{ lineNumber: number; name: string }>;
+}
+
+/** GET /api/staff/cashier/buyers?q= (patients and walk-in customers; only id, full name and, for a patient, the login e-mail) */
+export interface CashierBuyer {
+  kind: 'patient' | 'walk_in';
+  id: number;
+  fullName: string;
+  email: string | null;
+}
+
+/** GET /api/staff/cashier/medications (active medications with stock; backed by vw_existencias_caja) */
+export interface CashierMedication {
+  medicationId: number;
+  name: string;
+  presentation: string;
+  saleUnit: string;
+  fraction: string;
+  prescriptionRequired: boolean;
+  antibiotic: boolean;
+  unitPrice: number;
+  stock: number;
+}
+
+/** POST /api/staff/cashier/sales body. Exactly one buyer field; lines are { medicationId, quantity }; collectionToken is the idempotency token of the attempt (1-40 chars of letters, digits, - and _) */
+export interface CashierSaleRequest {
+  collectionToken: string;
+  expectedTotal: number;
+  patientId?: number;
+  walkInCustomerId?: number;
+  buyerName?: string;
+  lines: Array<{ medicationId: number; quantity: number }>;
+  prescriptionSource?: 'hospital' | 'external';
+  prescriptionFolio?: string;
+  prescriptionConfirmed?: boolean;
+  antibioticRecorded?: boolean;
+  validityAndBalanceConfirmed?: boolean;
+  documentAction?: 'stamped_returned' | 'retained';
+}
+
+/** A receipt row (vw_recibos_caja) */
+export interface CashierReceipt {
+  saleId: number;
+  folio: string;
+  soldAt: string;
+  cashierId: string;
+  buyer: string;
+  buyerKind: 'patient' | 'walk_in' | 'name';
+  prescriptionSource: 'hospital' | 'external' | null;
+  prescriptionFolio: string | null;
+  documentAction: string | null;
+  lineCount: number;
+  total: number;
+  status: string;
+}
+/** POST /api/staff/cashier/sales: 201 the first time, 200 with alreadyCollected true for the same token and sale */
+export interface CashierSaleResponse extends CashierReceipt {
+  alreadyCollected: boolean;
+}
+export interface CashierReceiptLine {
+  lineNumber: number;
+  itemKind: 'medication' | 'service';
+  itemId: number;
+  itemName: string;
+  presentation: string | null;
+  saleUnit: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+/** GET /api/staff/cashier/receipts/:folio */
+export interface CashierReceiptDetail extends CashierReceipt {
+  lines: CashierReceiptLine[];
+}
+
+/** Administrator catalogs (SPEC-017; views vw_admin_*). Omitted fields of a PATCH go to the procedure as NULL; a specialty's code is never sent on edit */
+export interface AdminSpecialty {
+  specialtyId: number;
+  name: string;
+  code: string;
+  price: number;
+  active: boolean;
+  activeDoctors: number;
+}
+export interface AdminSpecialtyCreate {
+  name: string;
+  code: string;
+  price: number;
+}
+export interface AdminSpecialtyPatch {
+  name?: string;
+  price?: number;
+}
+export interface AdminService {
+  serviceId: number;
+  name: string;
+  description: string | null;
+  price: number;
+  scope: 'general' | 'specialty';
+  specialtyIds: number[];
+  specialties: string | null;
+  onlineBookable: boolean;
+  prescriptionRequired: boolean;
+  isCustom: boolean;
+  active: boolean;
+}
+export interface AdminServiceCreate {
+  name: string;
+  description?: string;
+  price: number;
+  scope: 'general' | 'specialty';
+  specialtyIds?: number[];
+  onlineBookable?: boolean;
+}
+export interface AdminServicePatch {
+  name?: string;
+  description?: string;
+  price?: number;
+  scope?: 'general' | 'specialty';
+  specialtyIds?: number[];
+  onlineBookable?: boolean;
+  active?: boolean;
+}
+export type Fraction = 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI';
+export interface AdminMedication {
+  medicationId: number;
+  name: string;
+  presentation: string;
+  saleUnit: string;
+  unitPrice: number;
+  stock: number;
+  fraction: Fraction;
+  prescriptionRequired: boolean;
+  antibiotic: boolean;
+  active: boolean;
+}
+export interface AdminMedicationCreate {
+  name: string;
+  presentation: string;
+  saleUnit: string;
+  unitPrice: number;
+  fraction: Fraction;
+  antibiotic?: boolean;
+}
+export interface AdminMedicationPatch {
+  unitPrice?: number;
+  saleUnit?: string;
+  fraction?: Fraction;
+  antibiotic?: boolean;
+}
+/** POST /api/staff/admin/medications/:id/stock-entries (quantity > 0) and /stock-adjustments (quantity != 0, reason mandatory) */
+export interface AdminStockChange {
+  quantity: number;
+  reason?: string;
+}
+export interface AdminStockResult {
+  medicationId: number;
+  stock: number;
+}
+export interface AdminStockMovement {
+  movementId: number;
+  medicationId: number;
+  medication: string;
+  type: string;
+  quantity: number;
+  reason: string | null;
+  creatorType: string;
+  actor: string | null;
+  createdAt: string;
+}
+export interface AdminRoom {
+  roomId: number;
+  code: string;
+  name: string;
+  floor: number | null;
+  active: boolean;
+  activeBlocks: number;
+}
+export interface AdminRoomCreate {
+  code: string;
+  name: string;
+  floor?: number;
+}
+export interface AdminRoomPatch {
+  code?: string;
+  name?: string;
+  floor?: number;
+}
+/** Body of the .../status routes */
+export interface AdminStatusChange {
+  active: boolean;
+}
+
+/** A page of a log read: total is the number of rows of the filter, items the requested page (newest first) */
+export interface LogPage<T> {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: T[];
+}
+/** GET /api/staff/admin/logs/appointment-status?from=&to=&folio=&page=&pageSize= (from and to are local dates, both included) */
+export interface AppointmentStatusLogItem {
+  logId: number;
+  loggedAt: string;
+  folio: string;
+  previousStatus: string;
+  newStatus: string;
+  cost: number;
+  policy: string;
+  band: string | null;
+  refundedAmount: number;
+  actor: string;
+  reason: string | null;
+}
+/** GET /api/staff/admin/logs/consultation-history (no clinical column, D-42; the prescription folio only for a completed, issued consultation) */
+export interface ConsultationHistoryLogItem {
+  logId: number;
+  loggedAt: string;
+  username: string | null;
+  role: string;
+  ip: string | null;
+  folio: string;
+  doctor: string;
+  patient: string;
+  prescriptionFolio: string | null;
+  outcome: 'completed' | 'incomplete' | 'no_show' | 'canceled_by_doctor' | 'request_rejected';
+  specialty: string;
+  room: string;
+}
+/** GET /api/staff/doctor/patient-log?patientId= or ?name= (hospital network only; the doctor sees only patients with whom they have or had appointments; diagnosis only from an issued prescription, D-42) */
+export interface DoctorPatientLogItem {
+  logId: number;
+  loggedAt: string;
+  folio: string;
+  appointmentAt: string;
+  status: string;
+  doctor: string;
+  specialty: string;
+  cost: number;
+  patient: string;
+  diagnosis: string | null;
 }

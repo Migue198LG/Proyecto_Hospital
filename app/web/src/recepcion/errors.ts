@@ -78,6 +78,17 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   CONSULTATION_PRESCRIPTION_NOT_FOUND: 'La receta no existe.',
   PRESCRIPTION_IMMUTABLE: 'Una receta emitida no se puede cambiar.',
   CONSULTATION_BEFORE_START: 'La consulta no puede empezar antes de la hora programada.',
+  CATALOG_VALIDATION: 'No se pudo decidir la solicitud.',
+  CATALOG_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  CATALOG_DUPLICATE: 'No se pudo decidir la solicitud.',
+  SPECIALTY_IN_USE: 'No se pudo decidir la solicitud.',
+  SERVICE_RULE: 'No se pudo decidir la solicitud.',
+  MEDICATION_RULE: 'No se pudo decidir la solicitud.',
+  ROOM_IN_USE: 'No se pudo decidir la solicitud.',
+  STOCK_RULE: 'No se pudo decidir la solicitud.',
+  PERIOD_INVALID: 'No se pudo decidir la solicitud.',
+  READ_FILTER_INVALID: 'No se pudo decidir la solicitud.',
+  METHOD_NOT_ALLOWED: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };
 

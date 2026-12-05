@@ -210,6 +210,8 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51151 | `CONSULTATION_BEFORE_START` (422) | La consulta no empieza ni se cierra antes de la hora programada (MED-21 PROVISIONAL) |
 | 51152 | `INTERNAL_ERROR` (500) | Interno: `usp_marcar_consulta_incompleta` se llamó sin transacción o sin los candados (error de programación) |
 | 51153 | `INTERNAL_ERROR` (500) | Interno: un nombre por congelar en la receta pasa de 180 caracteres |
+| 51180 | `PERIOD_INVALID` (400) | Lecturas de bitácoras (020): el fin del periodo es anterior a su inicio o una fecha queda fuera de 2000-01-01 a 2999-12-31 |
+| 51181 | `READ_FILTER_INVALID` (400) | Lecturas de bitácoras (020): folio con otro formato o en blanco, página o tamaño de página fuera de rango (página de 1 a 1 000 000, tamaño de 1 a 100), o paciente indicado por identificador y por nombre a la vez o por ninguno, o nombre de menos de 3 caracteres |
 
 Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, desactivado hasta Q-2). `51016`, `51022`, `51040` y `51037` significan, tras el corte de D-87, que la cuenta de la sesión dejó de ser válida (`SESSION_INVALID`); mientras no haya corte siguen siendo errores de configuración (500).
 

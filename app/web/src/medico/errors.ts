@@ -78,6 +78,17 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   CONSULTATION_PRESCRIPTION_NOT_FOUND: 'La receta no existe.',
   PRESCRIPTION_IMMUTABLE: 'Una receta emitida no se puede cambiar.',
   CONSULTATION_BEFORE_START: 'La consulta no puede empezar antes de la hora programada.',
+  CATALOG_VALIDATION: 'No se pudo enviar la solicitud.',
+  CATALOG_NOT_FOUND: 'No se pudo enviar la solicitud.',
+  CATALOG_DUPLICATE: 'No se pudo enviar la solicitud.',
+  SPECIALTY_IN_USE: 'No se pudo enviar la solicitud.',
+  SERVICE_RULE: 'No se pudo enviar la solicitud.',
+  MEDICATION_RULE: 'No se pudo enviar la solicitud.',
+  ROOM_IN_USE: 'No se pudo enviar la solicitud.',
+  STOCK_RULE: 'No se pudo enviar la solicitud.',
+  PERIOD_INVALID: 'No se pudo enviar la solicitud.',
+  READ_FILTER_INVALID: 'No se pudo enviar la solicitud.',
+  METHOD_NOT_ALLOWED: 'No se pudo enviar la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar la agenda.',
 };
 
