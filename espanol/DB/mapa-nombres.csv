@@ -318,6 +318,7 @@ prescription,height_cm,receta,estatura_cm
 prescription,findings,receta,hallazgos
 prescription,diagnosis,receta,diagnostico
 prescription,treatment,receta,tratamiento
+prescription,treatment_duration,receta,duracion_tratamiento
 prescription,observations,receta,observaciones
 prescription,outcome,receta,desenlace
 prescription,doctor_name_snapshot,receta,nombre_doctor_congelado

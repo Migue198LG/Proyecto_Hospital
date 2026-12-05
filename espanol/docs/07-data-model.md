@@ -907,6 +907,7 @@ Registro de una consulta y su receta (D-55): el doctor asignado la inicia con "I
 | findings | nvarchar(max) | sí | | | | Hallazgos clínicos de la visita (D-25), impresos primero en la receta (D-77) |
 | diagnosis | nvarchar(max) | sí | | | CK required when state = issued | Diagnóstico, impreso |
 | treatment | nvarchar(max) | sí | | | CK required when state = issued | Tratamiento, impreso |
+| treatment_duration | nvarchar(100) | sí | | | CK required when state = issued | Duración del tratamiento como texto corto, escrita por el doctor, autoguardada, congelada al cierre e impresa con el tratamiento (decisión del dueño de 2026-12-04; el integrador registra su número en docs/00-context.md) |
 | observations | nvarchar(max) | sí | | | | Observaciones, impresas |
 | outcome | nvarchar(300) | sí | | | CK required when state = issued | Resultado de la consulta registrado al cierre, por ejemplo seguimiento, referencia o alta (D-26) |
 | doctor_name_snapshot | nvarchar(180) | sí | | | CK present exactly when state = issued | Nombre del doctor tal como se imprime, congelado al emitir |

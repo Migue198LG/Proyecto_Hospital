@@ -1,6 +1,6 @@
 # Glosario y mapa de nombres (D-59, segunda evaluación)
 
-Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 493 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 51 tablas, 495 filas (las 493 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
+Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 494 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 51 tablas, 496 filas (las 494 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
 
 ## Reglas elegidas
 1. ASCII sin acentos ni enie (`anio`, `contrasena`); `snake_case`; tablas en singular.
@@ -97,6 +97,7 @@ Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 493 columnas). El archivo `map
 | Índices únicos | `uq_solicitud_reembolso_pago` (lectura provisional de la pregunta abierta (4) de SPEC-013, no una decisión) y `uq_venta_token_cobro` (índice filtrado de `012_ventas_caja.sql`, CA-09 de SPEC-015) |
 | Disparadores | `trg_<tabla>_solo_insercion` (bitácoras de solo inserción), `trg_cuenta_usuario_identificador_acceso` y, de `012_ventas_caja.sql`, `trg_movimiento_inventario_solo_insercion`, `trg_linea_venta_solo_insercion`, `trg_verificacion_receta_venta_solo_insercion` y `trg_venta_finalizada_inmutable`; de `013_identidad_sesiones.sql`, `trg_sesion_usuario_inmutable` |
 | Secuencias | `seq_folio_cita`, `seq_linea_captura`, `seq_folio_receta`, `seq_folio_reserva_servicio`, `seq_folio_recibo_venta`, `seq_acceso_doctor`, `seq_acceso_administrador`, `seq_acceso_recepcionista`, `seq_acceso_cajero` |
+| Consulta y receta (`018_consultas.sql`, M5) | Funciones `fn_texto_en_blanco`, `fn_folio_receta`, `fn_fin_ventana_clinica`, `fn_ventana_clinica_abierta` (P-05), `fn_inicio_consulta_permitido` (MED-21), `fn_recepcion_puede_declarar` (MED-07); disparadores `trg_receta_inmutable`, `trg_partida_receta_inmutable`, `trg_partida_servicio_receta_inmutable`; vista `vw_consultas_en_curso_recepcion`; procedimientos concedidos `usp_iniciar_consulta`, `usp_obtener_consulta`, `usp_guardar_consulta`, `usp_cerrar_consulta`, `usp_declarar_consulta_incompleta`, `usp_declarar_consulta_incompleta_recepcion`, `usp_listar_recetas_paciente`, `usp_obtener_receta_paciente`, `usp_obtener_receta_doctor`; internos no concedidos `*_con_referencia`, `usp_resolver_doctor_consulta`, `usp_candados_consulta`, `usp_marcar_consulta_incompleta`, `usp_aplicar_ventana_clinica`, `usp_resultado_consulta`, `usp_resultado_receta`, `usp_barrer_ventana_clinica` (lo conecta el integrador a `usp_ejecutar_barridos`) y `usp_recetas_emitidas_medico` (solo un objeto SQL, rúbrica 3P, sin GRANT ni ruta) |
 | Rol de base de datos | `rol_portal_paciente` |
 | Inicio de sesión y usuario | `app_hospital` |
 
@@ -186,6 +187,18 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51110 | `PAYMENT_KEY_REUSED` (422) | PROVISIONAL (014, bloque 51110 a 51119). La misma clave de idempotencia del pago se usó con otro contenido |
 | 51111 | `PAYMENT_NOT_APPLICABLE` (409) | PROVISIONAL. La cita no tiene pago pendiente (cita gratuita o sin línea de captura) |
 | 51112 | `RECEIPT_NOT_AVAILABLE` (409) | PROVISIONAL. El comprobante solo existe para una cita pagada |
+| 51140 | `CONSULTATION_NOT_CHECKED_IN` (422) | Recepción aún no registra la llegada del paciente; la consulta no se inicia (`018_consultas.sql`) |
+| 51141 | `CONSULTATION_WRONG_STATUS` (422) | La cita no está en estado 2 (de consulta) |
+| 51142 | `CONSULTATION_STALE_REVISION` (409) | Otro guardado llegó antes: la revisión es vieja y no se escribió nada (D-30, RN-45); también un cierre con revisión vieja |
+| 51143 | `CONSULTATION_NOT_IN_PROGRESS` (409) | No hay una consulta en curso: ya cerrada, ya incompleta o sin iniciar; nada reabre una receta cerrada |
+| 51144 | `CONSULTATION_WINDOW_CLOSED` (422) | Terminó la ventana clínica de 24 horas y la consulta quedó incompleta (D-57; P-05 PROVISIONAL: el límite exacto ya está fuera) |
+| 51145 | `CONSULTATION_REQUIRED_FIELDS` (422) | Para cerrar faltan diagnóstico, tratamiento o desenlace |
+| 51146 | `INCOMPLETE_DECLARATION_NOT_ALLOWED` (422) | La declaración de atención incompleta no procede: sin consulta iniciada (Q-8), «sin atención» con receta en curso (C-35) o fuera de lo que recepción puede declarar (MED-07/REC-30) |
+| 51147 | `CONSULTATION_PRESCRIPTION_NOT_FOUND` (404) | La receta final no existe para este lector (ajena, inexistente, en curso o incompleta dan lo mismo; RN-67) |
+| 51150 | `PRESCRIPTION_IMMUTABLE` (409) | Actualización o borrado de una receta emitida o incompleta o de sus líneas, por cualquier identidad (disparadores de `018`) |
+| 51151 | `CONSULTATION_BEFORE_START` (422) | La consulta no empieza ni se cierra antes de la hora programada (MED-21 PROVISIONAL) |
+| 51152 | `INTERNAL_ERROR` (500) | Interno: `usp_marcar_consulta_incompleta` se llamó sin transacción o sin los candados (error de programación) |
+| 51153 | `INTERNAL_ERROR` (500) | Interno: un nombre por congelar en la receta pasa de 180 caracteres |
 
 Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, desactivado hasta Q-2). `51016`, `51022`, `51040` y `51037` significan, tras el corte de D-87, que la cuenta de la sesión dejó de ser válida (`SESSION_INVALID`); mientras no haya corte siguen siendo errores de configuración (500).
 
