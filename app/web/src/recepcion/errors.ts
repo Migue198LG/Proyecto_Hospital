@@ -56,6 +56,9 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   CASHIER_ACTOR_UNAVAILABLE: 'No se pudo decidir la solicitud.',
   BUYER_NOT_FOUND: 'No se pudo decidir la solicitud.',
   IMMUTABLE_RECORD: 'No se pudo decidir la solicitud.',
+  PAYMENT_KEY_REUSED: 'No se pudo decidir la solicitud.',
+  PAYMENT_NOT_APPLICABLE: 'No se pudo decidir la solicitud.',
+  RECEIPT_NOT_AVAILABLE: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };
 

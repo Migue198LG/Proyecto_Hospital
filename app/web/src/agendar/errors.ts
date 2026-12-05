@@ -56,6 +56,9 @@ const TITLES: Record<ErrorCode, string> = {
   CASHIER_ACTOR_UNAVAILABLE: 'No se pudo completar la operación.',
   BUYER_NOT_FOUND: 'No se pudo completar la operación.',
   IMMUTABLE_RECORD: 'No se pudo completar la operación.',
+  PAYMENT_KEY_REUSED: 'No se pudo completar la operación.',
+  PAYMENT_NOT_APPLICABLE: 'No se pudo completar la operación.',
+  RECEIPT_NOT_AVAILABLE: 'No se pudo completar la operación.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };
 

@@ -23,6 +23,8 @@ export const PARAMS = {
   receptionId: 'identificador_recepcion',
   folio: 'folio',
   refundDelayMinutes: 'retraso_reembolso_minutos',
+  actorAccountId: 'id_cuenta_actor',
+  idempotencyKey: 'clave_idempotencia',
 } as const;
 
 // Views (SELECT only) xd
@@ -67,3 +69,8 @@ export const PROC_SET_STAFF_ACCOUNT_STATE = 'usp_cambiar_estado_cuenta_personal'
 export const PROC_LIST_PATIENT_APPOINTMENTS = 'usp_listar_citas_paciente'; // @id_cuenta_actor, @id_paciente -> the columns of vw_citas_paciente without id_paciente xd
 export const PROC_LIST_PATIENT_REFUNDS = 'usp_listar_reembolsos_paciente'; // @id_cuenta_actor, @id_paciente -> the columns of vw_reembolsos_paciente without id_paciente xd
 export const VIEW_ADMIN_RECEPTIONIST_ACCOUNTS = 'vw_cuentas_recepcion_admin'; // accountId, identifier, name, isActive, createdAt, deactivatedAt, reactivatedAt xd
+
+// Online payment (SPEC-012, M3; 014_pagos_en_linea.sql). The paying account is always the session's: @id_cuenta_actor is mandatory xd
+export const PROC_PAY_APPOINTMENT = 'usp_pagar_cita_simulado'; // @folio varchar(20), @id_paciente int, @id_cuenta_actor int, @clave_idempotencia uniqueidentifier -> folio, outcome, appointmentStatus, paymentState, amount, paidAt (UTC or NULL), transactionId, refundAmount, refundState, replayed xd
+export const PROC_PAYMENT_DETAIL = 'usp_detalle_pago_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> folio, appointmentStatus, paymentState, paymentReference, paymentDeadline (UTC or NULL), amount, currency, paidAt (UTC or NULL), receiptAvailable, isFree xd
+export const PROC_RECEIPT_DATA = 'usp_datos_comprobante_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> receipt data without the PDF (the PDF and its route wait for the owner, PD-7); not used by a route yet xd
