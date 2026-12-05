@@ -75,7 +75,8 @@ BEGIN
     SET NOCOUNT ON;
     EXEC #cd_leer @folio, @ref, @ident;
     DECLARE @c bit = CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE n = 1 AND consultationState = @estado) THEN 1 ELSE 0 END;
-    EXEC #verificar @caso, @c, CONCAT(N'filas ', (SELECT COUNT(*) FROM #cd), N' estado ', (SELECT TOP (1) consultationState FROM #cd));
+    DECLARE @det nvarchar(300) = CONCAT(N'filas ', (SELECT COUNT(*) FROM #cd), N' estado ', (SELECT TOP (1) consultationState FROM #cd));
+    EXEC #verificar @caso, @c, @det;
 END;
 GO
 
@@ -213,7 +214,7 @@ DECLARE @c1 int, @f1 varchar(20), @c2 int, @f2 varchar(20), @c3 int, @f3 varchar
 DECLARE @c7 int, @f7 varchar(20), @c8 int, @f8 varchar(20), @c9 int, @f9 varchar(20), @c10 int, @f10 varchar(20), @c11 int, @f11 varchar(20), @cm int, @fm varchar(20), @cx int, @fx varchar(20);
 DECLARE @s1 datetime2(3) = @s, @s2 datetime2(3) = DATEADD(minute, 30, @s), @s3 datetime2(3) = DATEADD(minute, 60, @s), @s4 datetime2(3) = DATEADD(minute, 90, @s), @s5 datetime2(3) = DATEADD(minute, 120, @s),
         @s6 datetime2(3) = DATEADD(minute, 150, @s), @s7 datetime2(3) = DATEADD(minute, 180, @s), @s8 datetime2(3) = DATEADD(minute, 210, @s), @s9 datetime2(3) = DATEADD(minute, 240, @s),
-        @s10 datetime2(3) = DATEADD(minute, 270, @s), @s11 datetime2(3) = DATEADD(minute, 300, @s), @sm = DATEADD(minute, 330, @s), @sx = DATEADD(minute, 360, @s);
+        @s10 datetime2(3) = DATEADD(minute, 270, @s), @s11 datetime2(3) = DATEADD(minute, 300, @s), @sm datetime2(3) = DATEADD(minute, 330, @s), @sx datetime2(3) = DATEADD(minute, 360, @s);
 EXEC #mk_cita @p1, @doc, @e_mge, @room, @s1, 2, @cta_pac, @c1 OUTPUT, @f1 OUTPUT;   -- pagada en linea, sin llegada xd
 EXEC #mk_cita @p2, @doc, @e_mge, @room, @s2, 2, @rec, @c2 OUTPUT, @f2 OUTPUT;       -- pagada, agendada por recepcion; recibe llegada xd
 EXEC #mk_cita @p3, @doc, @e_mge, @room, @s3, 1, @cta_pac, @c3 OUTPUT, @f3 OUTPUT;   -- pendiente de pago, plazo abierto xd
@@ -229,14 +230,19 @@ UPDATE dbo.cita SET precio = 0 WHERE id_cita = @c11;
 EXEC #mk_cita @pm, @doc, @e_mge, @room, @s11, 2, @cta_pac, @cm OUTPUT, @fm OUTPUT;   -- menor con tutor xd
 
 -- Instantes de referencia derivados xd
+DECLARE @t datetime2(3), @cc bit;
 DECLARE @r_dentro datetime2(3) = DATEADD(minute, 35, @s); -- dentro de la ventana de la cita 2 (inicio 10:30 local) xd
 
 -- ===== fn_registro_llegadas: ventana y estado efectivo de la cita 1 (inicio @s) =====
-EXEC #reg_estado N'Registro: 16 minutos antes del inicio, la cita pagada esta en before', @f1, DATEADD(minute, -16, @s1), '2', 'before';
-EXEC #reg_estado N'Registro: a 15 minutos antes, la ventana esta open', @f1, DATEADD(minute, -15, @s1), '2', 'open';
+SET @t = DATEADD(minute, -16, @s1);
+EXEC #reg_estado N'Registro: 16 minutos antes del inicio, la cita pagada esta en before', @f1, @t, '2', 'before';
+SET @t = DATEADD(minute, -15, @s1);
+EXEC #reg_estado N'Registro: a 15 minutos antes, la ventana esta open', @f1, @t, '2', 'open';
 EXEC #reg_estado N'Registro: al inicio, la ventana esta open', @f1, @s1, '2', 'open';
-EXEC #reg_estado N'Registro: a 15 minutos despues, la ventana sigue open (limite inclusivo)', @f1, DATEADD(minute, 15, @s1), '2', 'open';
-EXEC #reg_estado N'Registro: a 16 minutos sin llegada es inasistencia (estado 7) y la ventana no aplica (D-91)', @f1, DATEADD(minute, 16, @s1), '7', 'not_applicable';
+SET @t = DATEADD(minute, 15, @s1);
+EXEC #reg_estado N'Registro: a 15 minutos despues, la ventana sigue open (limite inclusivo)', @f1, @t, '2', 'open';
+SET @t = DATEADD(minute, 16, @s1);
+EXEC #reg_estado N'Registro: a 16 minutos sin llegada es inasistencia (estado 7) y la ventana no aplica (D-91)', @f1, @t, '7', 'not_applicable';
 
 -- ===== datos de la fila, con la cita 1 =====
 EXEC #rg_leer @f1, @s1;
@@ -255,7 +261,8 @@ EXEC dbo.usp_registrar_llegada_con_referencia @id_cita = @c2, @tipo_documento = 
 EXEC #rg_leer @f2, @r_dentro;
 SET @c = CASE WHEN EXISTS (SELECT 1 FROM #rg WHERE n = 1 AND windowState = 'arrived' AND arrivedAt IS NOT NULL AND statusCode = '2') THEN 1 ELSE 0 END;
 EXEC #verificar N'Registro: con llegada registrada la ventana es arrived, trae la hora de llegada y el estado sigue en 2', @c;
-EXEC #reg_estado N'Registro: una cita con llegada no pasa a inasistencia aunque pasen los 15 minutos', @f2, DATEADD(minute, 90, @s2), '2', 'arrived';
+SET @t = DATEADD(minute, 90, @s2);
+EXEC #reg_estado N'Registro: una cita con llegada no pasa a inasistencia aunque pasen los 15 minutos', @f2, @t, '2', 'arrived';
 
 -- ===== otros estados =====
 EXEC #reg_estado N'Registro: pendiente de pago con plazo abierto es estado 1 y la ventana no aplica', @f3, @s3, '1', 'not_applicable';
@@ -272,30 +279,37 @@ SET @c = CASE WHEN EXISTS (SELECT 1 FROM #rg WHERE isMinor = 1 AND guardianId = 
 EXEC #verificar N'Registro: un menor trae su tutor activo', @c;
 EXEC #rg_leer @f1, @s1;
 DECLARE @filas int = (SELECT COUNT(*) FROM dbo.fn_registro_llegadas(@s1) WHERE folio IN (@f1, @f2, @f3, @f4, @f5, @f6, @f7, @f8, @f9, @f10, @f11, @fm));
-EXEC #verificar N'Registro: las doce citas de la corrida salen una vez cada una', CASE WHEN @filas = 12 THEN 1 ELSE 0 END, @filas;
+SET @cc = CASE WHEN @filas = 12 THEN 1 ELSE 0 END;
+EXEC #verificar N'Registro: las doce citas de la corrida salen una vez cada una', @cc, @filas;
 
 -- ===== la lista no escribe nada =====
 DECLARE @antes bigint = (SELECT CHECKSUM_AGG(CHECKSUM(id_cita, id_estado_cita)) FROM dbo.cita) + (SELECT COUNT(*) FROM dbo.llegada) + (SELECT COUNT(*) FROM dbo.bitacora_estado_cita);
 DECLARE @tmp int = (SELECT COUNT(*) FROM dbo.fn_registro_llegadas(DATEADD(day, 1, @s))) + (SELECT COUNT(*) FROM dbo.fn_consultas_doctor(DATEADD(day, 1, @s)));
 DECLARE @despues bigint = (SELECT CHECKSUM_AGG(CHECKSUM(id_cita, id_estado_cita)) FROM dbo.cita) + (SELECT COUNT(*) FROM dbo.llegada) + (SELECT COUNT(*) FROM dbo.bitacora_estado_cita);
-EXEC #verificar N'Registro: leer las listas, incluso con un instante que derivaria inasistencias, no cambia estados, llegadas ni bitacora', CASE WHEN @antes = @despues THEN 1 ELSE 0 END;
+SET @cc = CASE WHEN @antes = @despues THEN 1 ELSE 0 END;
+EXEC #verificar N'Registro: leer las listas, incluso con un instante que derivaria inasistencias, no cambia estados, llegadas ni bitacora', @cc;
 
 -- ===== las vistas con el reloj y los permisos =====
 DECLARE @hoy int = (SELECT COUNT(*) FROM dbo.vw_registro_llegadas WHERE folio IN (@f1, @f2));
-EXEC #verificar N'Vista: vw_registro_llegadas responde con el reloj (las citas de 2027 no son de hoy, pero la vista las devuelve: no filtra periodo)', CASE WHEN @hoy = 2 THEN 1 ELSE 0 END, @hoy;
+SET @cc = CASE WHEN @hoy = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'Vista: vw_registro_llegadas responde con el reloj (las citas de 2027 no son de hoy, pero la vista las devuelve: no filtra periodo)', @cc, @hoy;
 DECLARE @vd int = (SELECT COUNT(*) FROM dbo.vw_consultas_doctor WHERE identificador_doctor = @ident);
-EXEC #verificar N'Vista: vw_consultas_doctor devuelve las citas del doctor de la sesion', CASE WHEN @vd >= 8 THEN 1 ELSE 0 END, @vd;
+SET @cc = CASE WHEN @vd >= 8 THEN 1 ELSE 0 END;
+EXEC #verificar N'Vista: vw_consultas_doctor devuelve las citas del doctor de la sesion', @cc, @vd;
 DECLARE @p_vista int = (SELECT COUNT(*) FROM sys.database_permissions AS dp JOIN sys.database_principals AS pr ON pr.principal_id = dp.grantee_principal_id
                         WHERE pr.name = N'rol_portal_paciente' AND dp.permission_name = N'SELECT' AND dp.state_desc = N'GRANT'
                           AND dp.major_id IN (OBJECT_ID(N'dbo.vw_registro_llegadas'), OBJECT_ID(N'dbo.vw_consultas_doctor')));
-EXEC #verificar N'Permisos: la aplicacion tiene SELECT sobre las dos vistas', CASE WHEN @p_vista = 2 THEN 1 ELSE 0 END, @p_vista;
+SET @cc = CASE WHEN @p_vista = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'Permisos: la aplicacion tiene SELECT sobre las dos vistas', @cc, @p_vista;
 DECLARE @p_fn int = (SELECT COUNT(*) FROM sys.database_permissions AS dp JOIN sys.database_principals AS pr ON pr.principal_id = dp.grantee_principal_id
                      WHERE pr.name = N'rol_portal_paciente' AND dp.major_id IN (OBJECT_ID(N'dbo.fn_registro_llegadas'), OBJECT_ID(N'dbo.fn_consultas_doctor')));
-EXEC #verificar N'Permisos: las funciones con referencia de tiempo no se conceden a la aplicacion', CASE WHEN @p_fn = 0 THEN 1 ELSE 0 END, @p_fn;
+SET @cc = CASE WHEN @p_fn = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Permisos: las funciones con referencia de tiempo no se conceden a la aplicacion', @cc, @p_fn;
 DECLARE @clin int = (SELECT COUNT(*) FROM sys.columns WHERE object_id IN (OBJECT_ID(N'dbo.vw_registro_llegadas'), OBJECT_ID(N'dbo.vw_consultas_doctor'))
                      AND (name LIKE N'%diagn%' OR name LIKE N'%hallazg%' OR name LIKE N'%tratam%' OR name LIKE N'%observ%' OR name LIKE N'%receta%' OR name LIKE N'%resultado%' OR name LIKE N'%expediente%'
                           OR name LIKE N'%alergia%' OR name LIKE N'%desenlace%' OR name LIKE N'%peso%' OR name LIKE N'%estatura%' OR name LIKE N'%medic%'));
-EXEC #verificar N'Sin datos clinicos: ninguna columna de las dos vistas es clinica (RN-14, SPEC-005/CA-13)', CASE WHEN @clin = 0 THEN 1 ELSE 0 END, @clin;
+SET @cc = CASE WHEN @clin = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Sin datos clinicos: ninguna columna de las dos vistas es clinica (RN-14, SPEC-005/CA-13)', @cc, @clin;
 
 -- ===== fn_consultas_doctor =====
 EXEC #doc_estado N'Doctor: una cita pagada sin receta esta en not_started', @f1, @s1, @ident, 'not_started';
@@ -303,34 +317,100 @@ EXEC #cd_leer @f1, @s1, @ident;
 SET @c = CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE n = 1 AND statusCode = '2' AND arrivedAt IS NULL AND isFree = 0 AND isMinor = 0 AND room = (SELECT codigo FROM dbo.consultorio WHERE id_consultorio = @room)) THEN 1 ELSE 0 END;
 EXEC #verificar N'Doctor: la fila trae estado, consultorio, sin llegada y sin costo falso', @c;
 EXEC #cd_leer @f1, @s1, @ident2;
-EXEC #verificar N'Doctor: otro doctor no ve la cita de este (filtro por identificador)', CASE WHEN (SELECT COUNT(*) FROM #cd) = 0 THEN 1 ELSE 0 END;
+SET @cc = CASE WHEN (SELECT COUNT(*) FROM #cd) = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: otro doctor no ve la cita de este (filtro por identificador)', @cc;
 EXEC #cd_leer @f10, @s1, @ident;
-EXEC #verificar N'Doctor: el doctor no ve la cita de otro doctor a la misma hora', CASE WHEN (SELECT COUNT(*) FROM #cd) = 0 THEN 1 ELSE 0 END;
+SET @cc = CASE WHEN (SELECT COUNT(*) FROM #cd) = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: el doctor no ve la cita de otro doctor a la misma hora', @cc;
 EXEC #doc_estado N'Doctor: el otro doctor si ve la suya', @f10, @s1, @ident2, 'not_started';
 EXEC #cd_leer @f2, @r_dentro, @ident;
-EXEC #verificar N'Doctor: la cita con llegada trae la hora de llegada', CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE arrivedAt IS NOT NULL AND statusCode = '2') THEN 1 ELSE 0 END;
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE arrivedAt IS NOT NULL AND statusCode = '2') THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: la cita con llegada trae la hora de llegada', @cc;
 EXEC #doc_estado N'Doctor: una cita cancelada sin receta es not_applicable', @f5, @s5, @ident, 'not_applicable';
 EXEC #doc_estado N'Doctor: una cita pendiente de pago vencida (3) sin receta es not_applicable', @f4, @s4, @ident, 'not_applicable';
 EXEC #cd_leer @f11, @s10, @ident;
-EXEC #verificar N'Doctor: una cita sin costo trae isFree', CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE isFree = 1) THEN 1 ELSE 0 END;
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE isFree = 1) THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: una cita sin costo trae isFree', @cc;
 EXEC #cd_leer @fm, @sm, @ident;
-EXEC #verificar N'Doctor: el menor trae isMinor', CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE isMinor = 1) THEN 1 ELSE 0 END;
-EXEC #doc_estado N'Doctor: sin llegada pasados los 15 minutos la cita es inasistencia (estado 7) y no aplica', @f9, DATEADD(minute, 16, @s9), @ident, 'not_applicable';
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE isMinor = 1) THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: el menor trae isMinor', @cc;
+SET @t = DATEADD(minute, 16, @s9);
+EXEC #doc_estado N'Doctor: sin llegada pasados los 15 minutos la cita es inasistencia (estado 7) y no aplica', @f9, @t, @ident, 'not_applicable';
 
 -- Recetas: en curso, emitida e incompleta; el estado de la consulta sigue a la receta xd
 EXEC #mk_receta @c6, @doc, @p6, 'in_progress', @s6;
 EXEC #mk_receta @c7, @doc, @p7, 'issued', @s7;
 EXEC #mk_receta @c8, @doc, @p8, 'incomplete', @s8;
-EXEC #doc_estado N'Doctor: con receta en curso y antes del fin, in_progress', @f6, DATEADD(minute, 60, @s6), @ident, 'in_progress';
-EXEC #doc_estado N'Doctor: justo al fin de la cita la receta en curso pasa a to_close (Por cerrar)', @f6, DATEADD(minute, 120, @s6), @ident, 'to_close';
-EXEC #doc_estado N'Doctor: a 24 horas menos un minuto del inicio sigue to_close', @f6, DATEADD(minute, -1, DATEADD(hour, 24, @s6)), @ident, 'to_close';
-EXEC #doc_estado N'Doctor: a 24 horas del inicio la receta en curso es window_expired (D-57)', @f6, DATEADD(hour, 24, @s6), @ident, 'window_expired';
-EXEC #doc_estado N'Doctor: una receta emitida es closed', @f7, DATEADD(minute, 200, @s7), @ident, 'closed';
-EXEC #doc_estado N'Doctor: una receta incompleta es incomplete', @f8, DATEADD(minute, 200, @s8), @ident, 'incomplete';
+SET @t = DATEADD(minute, 60, @s6);
+EXEC #doc_estado N'Doctor: con receta en curso y antes del fin, in_progress', @f6, @t, @ident, 'in_progress';
+SET @t = DATEADD(minute, 120, @s6);
+EXEC #doc_estado N'Doctor: justo al fin de la cita la receta en curso pasa a to_close (Por cerrar)', @f6, @t, @ident, 'to_close';
+SET @t = DATEADD(minute, -1, DATEADD(hour, 24, @s6));
+EXEC #doc_estado N'Doctor: a 24 horas menos un minuto del inicio sigue to_close', @f6, @t, @ident, 'to_close';
+SET @t = DATEADD(hour, 24, @s6);
+EXEC #doc_estado N'Doctor: a 24 horas del inicio la receta en curso es window_expired (D-57)', @f6, @t, @ident, 'window_expired';
+SET @t = DATEADD(minute, 200, @s7);
+EXEC #doc_estado N'Doctor: una receta emitida es closed', @f7, @t, @ident, 'closed';
+SET @t = DATEADD(minute, 200, @s8);
+EXEC #doc_estado N'Doctor: una receta incompleta es incomplete', @f8, @t, @ident, 'incomplete';
 EXEC #cd_leer @f8, @s8, @ident;
-EXEC #verificar N'Doctor: la atencion incompleta conserva el estado 8 de la cita', CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE statusCode = '8') THEN 1 ELSE 0 END;
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE statusCode = '8') THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: la atencion incompleta conserva el estado 8 de la cita', @cc;
 DECLARE @clin_dr int = (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.fn_consultas_doctor') AND name IN (N'diagnostico', N'hallazgos', N'tratamiento', N'observaciones'));
-EXEC #verificar N'Doctor: la lista no expone el contenido de la receta', CASE WHEN @clin_dr = 0 THEN 1 ELSE 0 END;
+SET @cc = CASE WHEN @clin_dr = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: la lista no expone el contenido de la receta', @cc;
+
+
+-- ===== Lecturas de la rubrica: citas por nombre de medico e historial del paciente xd
+DECLARE @nm1 nvarchar(200) = N'Prueba DoctorLista01' + CAST(@run AS nvarchar(4));
+DECLARE @err int = 0;
+CREATE TABLE #mc (folio varchar(20), fh datetime2(3), paciente nvarchar(200), especialidad nvarchar(80), consultorio varchar(10), estado nvarchar(60), ident varchar(20), medico nvarchar(200));
+INSERT INTO #mc EXEC dbo.usp_citas_por_nombre_medico @nm1;
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #mc WHERE folio = @f6) AND EXISTS (SELECT 1 FROM #mc WHERE folio = @f7 AND estado = N'Completada')
+               AND NOT EXISTS (SELECT 1 FROM #mc WHERE folio IN (@f3, @f4, @f5, @f8, @f10)) AND NOT EXISTS (SELECT 1 FROM #mc WHERE ident <> @ident) THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: citas del medico solo atendidas (Completada) y pagadas pendientes, sin las de otro medico ni canceladas', @cc;
+DELETE FROM #mc;
+SET @nm1 = UPPER(@nm1);
+INSERT INTO #mc EXEC dbo.usp_citas_por_nombre_medico @nm1;
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #mc WHERE folio = @f7) THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: el nombre del medico no distingue mayusculas', @cc;
+-- Homonimos: el segundo medico toma el nombre del primero; aparecen las citas de ambos con su identificador xd
+UPDATE dbo.empleado SET apellido_paterno = (SELECT apellido_paterno FROM dbo.empleado WHERE id_empleado = @doc) WHERE id_empleado = @doc2;
+DELETE FROM #mc;
+SET @nm1 = N'Prueba DoctorLista01' + CAST(@run AS nvarchar(4));
+INSERT INTO #mc EXEC dbo.usp_citas_por_nombre_medico @nm1;
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #mc WHERE ident = @ident) AND EXISTS (SELECT 1 FROM #mc WHERE ident = @ident2 AND folio = @f10) THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: con homonimos devuelve las citas de ambos medicos con su identificador', @cc;
+UPDATE dbo.empleado SET apellido_paterno = N'DoctorLista02' + CAST(@run AS nvarchar(4)) WHERE id_empleado = @doc2;
+BEGIN TRY EXEC dbo.usp_citas_por_nombre_medico N'   '; END TRY BEGIN CATCH SET @err = ERROR_NUMBER(); END CATCH;
+SET @cc = CASE WHEN @err = 51009 THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: un nombre de medico vacio da 51009', @cc;
+DELETE FROM #mc;
+INSERT INTO #mc EXEC dbo.usp_citas_por_nombre_medico N'Nadie Que No Existe';
+SET @cc = CASE WHEN NOT EXISTS (SELECT 1 FROM #mc) THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: un medico inexistente no devuelve filas', @cc;
+DROP TABLE #mc;
+
+CREATE TABLE #hp (id_paciente int, folio varchar(20), estado nvarchar(60), fh datetime2(3), medico nvarchar(200), especialidad nvarchar(80));
+INSERT INTO #hp EXEC dbo.usp_historial_citas_paciente @id_paciente = @p5;
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #hp WHERE folio = @f5 AND estado = N'Cancelada por el paciente') AND (SELECT COUNT(*) FROM #hp) = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: historial por id_paciente trae la cita con el nombre de su estado', @cc;
+DELETE FROM #hp;
+DECLARE @nmp nvarchar(200) = N'Prueba Pacientea5' + CAST(@run AS nvarchar(6));
+INSERT INTO #hp EXEC dbo.usp_historial_citas_paciente @nombre_completo = @nmp;
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #hp WHERE folio = @f5 AND id_paciente = @p5) THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: historial por nombre completo del paciente', @cc;
+SET @err = 0;
+BEGIN TRY EXEC dbo.usp_historial_citas_paciente; END TRY BEGIN CATCH SET @err = ERROR_NUMBER(); END CATCH;
+SET @cc = CASE WHEN @err = 51009 THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: historial sin id ni nombre da 51009', @cc;
+DECLARE @clin_h int = (SELECT COUNT(*) FROM sys.dm_exec_describe_first_result_set(N'EXEC dbo.usp_historial_citas_paciente @id_paciente = 1', NULL, 0) WHERE name IN (N'diagnostico', N'hallazgos', N'tratamiento', N'observaciones'))
+    + (SELECT COUNT(*) FROM sys.dm_exec_describe_first_result_set(N'EXEC dbo.usp_citas_por_nombre_medico N''x'' ', NULL, 0) WHERE name IN (N'diagnostico', N'hallazgos', N'tratamiento', N'observaciones'));
+SET @cc = CASE WHEN @clin_h = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: ninguna de las dos lecturas expone columnas clinicas', @cc;
+SET @cc = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.database_permissions WHERE major_id IN (OBJECT_ID(N'dbo.usp_citas_por_nombre_medico'), OBJECT_ID(N'dbo.usp_historial_citas_paciente'))) THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: las dos lecturas no se conceden a la aplicacion', @cc;
+DROP TABLE #hp;
 
 -- ===== Limpieza xd
 DELETE FROM dbo.receta WHERE id_cita IN (@c6, @c7, @c8);

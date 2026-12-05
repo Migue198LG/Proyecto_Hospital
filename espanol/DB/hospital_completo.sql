@@ -8887,6 +8887,73 @@ FROM dbo.fn_consultas_doctor(CAST(SYSUTCDATETIME() AS datetime2(3)));
 GO
 
 -- ============================================================ xd
+-- Lecturas de la rubrica final (solo SQL Server; ninguna se concede a la aplicacion porque no hay ruta que las use con la sesion) xd
+-- ============================================================ xd
+-- "Mostrar solo las citas del Medico": recibe el nombre completo (nombre y apellidos, sin distinguir mayusculas ni acentos) y devuelve las citas atendidas
+-- (estado 6, "Completada" de la rubrica) y las pendientes por atender (estado efectivo 2, pagadas). Si dos medicos tienen el mismo nombre completo,
+-- devuelve las citas de ambos con su identificador institucional (decision documentada: no lanza error). Sin columnas clinicas xd
+CREATE OR ALTER PROCEDURE dbo.usp_citas_por_nombre_medico
+    @nombre_completo nvarchar(200)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @nombre nvarchar(200) = LTRIM(RTRIM(@nombre_completo));
+    IF @nombre IS NULL OR @nombre = N'' THROW 51009, N'Escriba el nombre completo del médico.', 1;
+    DECLARE @ref datetime2(3) = CAST(SYSUTCDATETIME() AS datetime2(3));
+    SELECT c.folio AS folio,
+           dbo.fn_hora_local(c.fecha_inicio) AS fecha_hora_local,
+           p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS paciente,
+           esp.nombre AS especialidad,
+           co.codigo AS consultorio,
+           CASE WHEN ef.id_estado = 6 THEN N'Completada' ELSE ec.nombre END AS estado,
+           cd.identificador_institucional AS identificador_doctor,
+           e.nombre + N' ' + e.apellido_paterno + ISNULL(N' ' + e.apellido_materno, N'') AS medico
+    FROM dbo.empleado AS e
+    JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+    JOIN dbo.cuenta_usuario AS cd ON cd.id_cuenta_usuario = e.id_cuenta_usuario
+    JOIN dbo.cita AS c ON c.id_doctor = d.id_doctor
+    CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+    JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+    JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+    JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+    JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+    WHERE ef.id_estado IN (2, 6)
+      AND (e.nombre + N' ' + e.apellido_paterno + ISNULL(N' ' + e.apellido_materno, N'')) = @nombre COLLATE Latin1_General_CI_AI
+    ORDER BY c.fecha_inicio, c.folio;
+END;
+GO
+
+-- "Visualizar su historial de citas por parte del paciente": recibe id_paciente o el nombre completo (uno solo de los dos); devuelve todas sus citas con
+-- el nombre del estado. Con un nombre repetido devuelve las de todos los pacientes con ese nombre, con su id_paciente. Sin columnas clinicas.
+-- Para la sesion del paciente existe usp_listar_citas_paciente (013), que no se duplica xd
+CREATE OR ALTER PROCEDURE dbo.usp_historial_citas_paciente
+    @id_paciente int = NULL,
+    @nombre_completo nvarchar(200) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @nombre nvarchar(200) = NULLIF(LTRIM(RTRIM(@nombre_completo)), N'');
+    IF (@id_paciente IS NULL AND @nombre IS NULL) OR (@id_paciente IS NOT NULL AND @nombre IS NOT NULL)
+        THROW 51009, N'Indique el identificador del paciente o su nombre completo, solo uno de los dos.', 1;
+    DECLARE @ref datetime2(3) = CAST(SYSUTCDATETIME() AS datetime2(3));
+    SELECT p.id_paciente AS id_paciente,
+           c.folio AS folio,
+           ec.nombre AS estado,
+           dbo.fn_hora_local(c.fecha_inicio) AS fecha_hora_local,
+           dbo.fn_nombre_doctor(c.id_doctor) AS medico,
+           esp.nombre AS especialidad
+    FROM dbo.paciente AS p
+    JOIN dbo.cita AS c ON c.id_paciente = p.id_paciente
+    CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+    JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+    JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+    WHERE (@id_paciente IS NOT NULL AND p.id_paciente = @id_paciente)
+       OR (@nombre IS NOT NULL AND (p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'')) = @nombre COLLATE Latin1_General_CI_AI)
+    ORDER BY c.fecha_inicio, c.folio;
+END;
+GO
+
+-- ============================================================ xd
 -- Permisos de la aplicacion (al final, porque 006 corre antes). Solo las vistas; las funciones con referencia de tiempo no se conceden xd
 -- ============================================================ xd
 GRANT SELECT ON OBJECT::dbo.vw_registro_llegadas TO rol_portal_paciente;
