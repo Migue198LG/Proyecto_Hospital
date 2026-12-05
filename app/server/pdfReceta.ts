@@ -47,7 +47,7 @@ export function renderPrescriptionPdf(p: PrescriptionView): Promise<Buffer> {
       doc.font('Helvetica');
       p.services.forEach((s, i) => doc.text(`${i + 1}. ${s.text} - ${s.indication}`));
     }
-    section(doc, 'Observaciones', p.observations);
+    section(doc, 'Observaciones', p.observations === null || p.observations.trim() === '' ? 'Sin observaciones' : p.observations);
     doc.end();
   });
 }

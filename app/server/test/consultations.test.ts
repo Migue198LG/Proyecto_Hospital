@@ -253,19 +253,34 @@ describe('the final prescription: the patient, the guardian, the doctor and its 
 });
 
 describe('incomplete care (D-92, D-81)', () => {
-  it('the doctor declares a started consultation incomplete with partial care; none with a receta in progress or without start is 422', async () => {
+  it('the doctor declares a started consultation incomplete with partial care or with no care (D-92); without a started consultation it is 422', async () => {
     const cookie = await doctor();
     const none = await call('POST', `${D}/consultations/${C1}/incomplete`, { cookie, from: INSIDE, body: { reason: 'Urgencia', careProvided: 'partial' } });
     assert.equal(none.status, 422);
     assert.equal(none.body.code, 'INCOMPLETE_DECLARATION_NOT_ALLOWED');
     await start(cookie, C1);
-    const sinAtencion = await call('POST', `${D}/consultations/${C1}/incomplete`, { cookie, from: INSIDE, body: { reason: 'Urgencia', careProvided: 'none' } });
-    assert.equal(sinAtencion.body.code, 'INCOMPLETE_DECLARATION_NOT_ALLOWED');
     assert.equal((await call('POST', `${D}/consultations/${C1}/incomplete`, { cookie, from: INSIDE, body: { reason: '  ', careProvided: 'partial' } })).body.code, 'VALIDATION_ERROR');
     const ok = await call('POST', `${D}/consultations/${C1}/incomplete`, { cookie, from: INSIDE, body: { reason: 'Urgencia', careProvided: 'partial' } });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.appointmentStatus, 'Atención incompleta');
     assert.equal((await save(cookie, C1, '0x0000000000000001')).body.code, 'CONSULTATION_NOT_IN_PROGRESS');
+  });
+
+  it('Sin atención is valid with a prescription in progress (D-92)', async () => {
+    const cookie = await doctor();
+    await start(cookie, C1);
+    const ok = await call('POST', `${D}/consultations/${C1}/incomplete`, { cookie, from: INSIDE, body: { reason: 'Urgencia', careProvided: 'none' } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  });
+
+  it('a height of 170 (centimetres) is 400, and a demonstration prescription folio REC- is accepted by the route', async () => {
+    const cookie = await doctor();
+    const r0 = (await start(cookie, C1)).body.revision as string;
+    const bad = await save(cookie, C1, r0, { heightM: 170 });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.body.code, 'VALIDATION_ERROR');
+    const r = await call('GET', `${D}/prescriptions/REC-2026-000001`, { cookie, from: INSIDE });
+    assert.equal(r.status, 404); // valid folio shape, no such prescription in the mock: never 400 xd
   });
 
   it('reception sees consultations in progress without clinical content and declares one incomplete; it never reads a prescription', async () => {
