@@ -113,6 +113,7 @@ BEGIN
     DECLARE @id_evento bigint, @ev_resultado varchar(12), @ev_codigo char(20), @ev_monto decimal(12,2), @ev_moneda char(3);
     DECLARE @cod_ev char(20), @monto_ev decimal(12,2), @moneda_ev char(3), @codigo_ajeno bit, @otra_linea int;
     DECLARE @id_pago int, @id_reembolso int, @replayed bit = 0;
+    DECLARE @r_estado nvarchar(100), @r_pago varchar(12), @r_pagado datetime2(3), @carga_ev nvarchar(max);
     -- Siempre abre su propia transaccion (anidada si quien llama ya tenia una) y solo deshace si es suya, igual que usp_cancelar_cita_con_referencia xd
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
@@ -160,7 +161,7 @@ BEGIN
         SET @moneda_ev = ISNULL(@moneda_reportada, @moneda);
 
         SELECT @id_evento = e.id_evento_proveedor_pago, @ev_resultado = e.resultado_coincidencia, @ev_codigo = e.codigo_referencia,
-               @ev_monto = e.monto, @ev_moneda = e.moneda
+               @ev_monto = e.monto, @ev_moneda = e.moneda, @carga_ev = e.carga_cruda
         FROM dbo.evento_proveedor_pago AS e WHERE e.clave_deduplicacion = @clave;
 
         IF @id_evento IS NOT NULL
@@ -170,6 +171,10 @@ BEGIN
                OR @cod_ev <> ISNULL(@ev_codigo, '') OR @monto_ev <> ISNULL(@ev_monto, -1) OR @moneda_ev <> ISNULL(@ev_moneda, '')
                 THROW 51110, N'Esta solicitud de pago ya se usó con otros datos.', 1;
             SET @replayed = 1;
+            -- El resultado de un intento es estable (SPEC-012/CA-04): se lee de la instantanea guardada con el evento, nunca del estado actual de la cita xd
+            SET @r_estado = JSON_VALUE(@carga_ev, '$.respuesta.estadoCita');
+            SET @r_pago = JSON_VALUE(@carga_ev, '$.respuesta.estadoPago');
+            SET @r_pagado = TRY_CONVERT(datetime2(3), JSON_VALUE(@carga_ev, '$.respuesta.pagadoEn'), 126);
         END
         ELSE
         BEGIN
@@ -192,11 +197,25 @@ BEGIN
                 WHEN @estado_linea = 'issued' AND @estado = 1 AND @ref <= @limite THEN 'matched'
                 ELSE 'late' END;
 
+            -- Instantanea de la respuesta de ESTE intento (estado de la cita y del pago, y hora del pago, tal como quedan al terminar); el evento es de solo
+            -- insercion, por eso se calcula antes de insertarlo. Una transicion posterior de la cita (por ejemplo su cancelacion) no la cambia xd
+            SELECT @r_estado = CASE WHEN @ev_resultado = 'matched' THEN (SELECT nombre FROM dbo.estado_cita WHERE id_estado_cita = 2) ELSE ec.nombre END,
+                   @r_pago = CAST(CASE WHEN @ev_resultado = 'matched' THEN 'paid' WHEN l.estado = 'issued' AND ef.id_estado = 3 THEN 'expired' ELSE l.estado END AS varchar(12)),
+                   @r_pagado = CASE WHEN @ev_resultado = 'matched' THEN @ref ELSE pg.fecha_verificacion END
+            FROM dbo.cita AS c
+            CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+            JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+            JOIN dbo.linea_captura AS l ON l.id_linea_captura = @id_linea
+            OUTER APPLY (SELECT p.fecha_verificacion FROM dbo.pago_en_linea AS p WHERE p.id_linea_captura = l.id_linea_captura AND l.estado = 'paid') AS pg
+            WHERE c.id_cita = @id_cita;
+
             -- Transaccion simulada: unica por linea y llave, exactamente 60 caracteres xd
             SET @txn = 'SIMTXN-' + RTRIM(@codigo) + '-' + REPLACE(@guid, '-', '');
             -- Carga cruda del simulador, armada aqui y nunca devuelta al paciente xd
             SET @carga = N'{"simulador":"pago-en-linea","referencia":"' + RTRIM(@cod_ev) + N'","monto":' + CAST(@monto_ev AS nvarchar(20))
-                       + N',"estatus":"' + CASE WHEN @ev_resultado = 'declined' THEN N'rechazado' ELSE N'aprobado' END + N'"}';
+                       + N',"estatus":"' + CASE WHEN @ev_resultado = 'declined' THEN N'rechazado' ELSE N'aprobado' END
+                       + N'","respuesta":{"estadoCita":"' + STRING_ESCAPE(@r_estado, 'json') + N'","estadoPago":"' + @r_pago + N'","pagadoEn":'
+                       + ISNULL(N'"' + CONVERT(nvarchar(30), @r_pagado, 126) + N'"', N'null') + N'}}';
 
             -- fecha_recepcion se escribe siempre: su valor por defecto es el reloj real y rompe la restriccion de verificacion posterior con fechas fijas xd
             INSERT INTO dbo.evento_proveedor_pago
@@ -241,25 +260,23 @@ BEGIN
             END;
         END;
 
-        -- Resultado: el estado se informa con el estado efectivo en @ref, tambien en una reproduccion xd
+        -- Resultado: sale de la instantanea del intento (la de ahora o la guardada), no del estado actual de la cita; el reembolso es solo el que este
+        -- intento creo (un pago tardio), nunca el de una cancelacion posterior xd
         SELECT c.folio AS folio,
                @ev_resultado AS outcome,
-               ec.nombre AS appointmentStatus,
-               CAST(CASE WHEN l.estado = 'issued' AND ef.id_estado = 3 THEN 'expired' ELSE l.estado END AS varchar(12)) AS paymentState,
+               @r_estado AS appointmentStatus,
+               CAST(@r_pago AS varchar(12)) AS paymentState,
                l.monto AS amount,
-               pl.fecha_verificacion AS paidAt,
+               @r_pagado AS paidAt,
                pe.id_transaccion_proveedor AS transactionId,
                rf.monto AS refundAmount,
                CAST(CASE WHEN rf.monto IS NOT NULL THEN 'processing' END AS varchar(12)) AS refundState,
                @replayed AS replayed
         FROM dbo.cita AS c
-        CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
-        JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
         JOIN dbo.linea_captura AS l ON l.id_linea_captura = @id_linea
-        OUTER APPLY (SELECT p.fecha_verificacion FROM dbo.pago_en_linea AS p WHERE p.id_linea_captura = l.id_linea_captura AND l.estado = 'paid') AS pl
         OUTER APPLY (SELECT p.id_transaccion_proveedor FROM dbo.pago_en_linea AS p WHERE p.id_evento_proveedor_pago = @id_evento) AS pe
         OUTER APPLY (SELECT r.monto FROM dbo.solicitud_reembolso AS r JOIN dbo.pago_en_linea AS p ON p.id_pago_en_linea = r.id_pago_en_linea
-                     WHERE p.id_evento_proveedor_pago = @id_evento) AS rf
+                     WHERE p.id_evento_proveedor_pago = @id_evento AND @ev_resultado = 'late' AND r.origen = 'unapplied_payment') AS rf
         WHERE c.id_cita = @id_cita;
 
         COMMIT TRANSACTION;
