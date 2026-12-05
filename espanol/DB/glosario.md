@@ -113,6 +113,19 @@ Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 493 columnas). El archivo `map
 ## Registro de errores
 Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que les da la aplicación (`app/server/errors.ts`).
 
+**Bloques reservados (M0, 2026-12-04).** Cada migración nueva usa solo su bloque; los números ya usados no cambian. Los bloques marcados PROVISIONAL en 013 (51075–51083) y 014 (51110–51112) quedan como definitivos.
+
+| Bloque | Migración | Módulo |
+| --- | --- | --- |
+| 51050–51059 | `017_listas_llegadas.sql` | M4 listas |
+| 51060–51074 | `016_registro_personas.sql` | M1/M2 registro de pacientes y de personal |
+| 51084–51089 | `015_corte_identidad.sql` | M1 corte (si necesita números nuevos) |
+| 51113–51119 | `014_pagos_en_linea.sql` | M3 (reservados) |
+| 51120–51139, internos 50020–50022 | `021_d94_servicios_hospital.sql` | Fase 9 (D-94) |
+| 51140–51159 | `018_consultas.sql` | M5 consulta y receta |
+| 51160–51179 | `019_servicios.sql` | M6 servicios |
+| 51180–51189 | `020_administracion_lecturas.sql` | M8 lecturas |
+
 | Número | ErrorCode | Significado |
 | --- | --- | --- |
 | 51001 | `SLOT_TAKEN` (409) | El horario ya fue ocupado |
