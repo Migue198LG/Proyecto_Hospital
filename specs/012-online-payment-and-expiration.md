@@ -89,3 +89,7 @@ Open questions for the owner (none is decided here):
 - Pay-by-reference for an adult registered by reception without an account (REC-03): who pays online, since reception collects nothing (D-04).
 - Receipt PDF library (Q-4) and the error-code registry.
 - P-01/P-05 and P-07 stay open for production.
+
+### Receipt PDF (built 2026-12-04, provisional reading of the rest of Q-4, PD-6 and PD-7)
+
+`GET /api/appointments/:folio/receipt.pdf?patientId=` returns the receipt of a paid appointment as a PDF (D-52, D-76, UI-P05) for the patient, or the guardian of a linked minor, from `usp_datos_comprobante_cita` (014); a foreign folio is 404 (51019), an unpaid appointment is 409 `RECEIPT_NOT_AVAILABLE` (51112). The PDF is drawn with `pdfkit` in the shared module `app/server/pdf.ts` (`renderPdf`, `pdfHeader`, `pdfFieldTable`, `pdfNote`), which other documents reuse. It shows payment data and the cancellation policy, never clinical data. A paid-then-canceled appointment shows its receipt only while its payment line is `paid` (PD-6). Node tests check the `%PDF` header and the folio in the text (`app/server/test/lists.test.ts`).

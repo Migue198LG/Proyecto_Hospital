@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-import type { AdminReviewItem, AppointmentPaymentDetail, ArrivalItem, CancelAppointmentResponse, CancellationPreview, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, PayAppointmentResponse, PaymentState, Slot, Specialty } from '../shared/contract.js';
+import type { AdminReviewItem, AppointmentReceiptData, ArrivalRegistryItem, DoctorConsultationItem, AppointmentPaymentDetail, ArrivalItem, CancelAppointmentResponse, CancellationPreview, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, PayAppointmentResponse, PaymentState, Slot, Specialty } from '../shared/contract.js';
 import { config } from './config.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
@@ -533,5 +533,42 @@ export function appointmentDetail(folio: string, patientId: number): Appointment
     paidAt: state === 'paid' && paid !== undefined ? toOffsetIso(new Date(paid)) : null,
     receiptAvailable: state === 'paid',
     isFree: a.price === 0,
+  };
+}
+
+// ---- Lists of M4-C and the appointment receipt (mock mode) xd
+export function listArrivalRegistry(date: string): ArrivalRegistryItem[] {
+  return listArrivals()
+    .map((a): ArrivalRegistryItem => ({
+      kind: 'consultation', itemId: a.appointmentId, folio: a.folio, patient: a.patient, isMinor: a.isMinor, guardianId: a.guardianId, guardianName: a.guardianName,
+      doctor: a.doctor, service: null, place: a.room, technician: null, startAt: a.startAt, endAt: a.endAt, localDate: a.startAt.slice(0, 10), shift: 'Matutino',
+      statusCode: a.status === 'Pagada pendiente por atender' ? '2' : a.status === 'Agendada pendiente de pago' ? '1' : '3', status: a.status, paid: a.paid, isFree: false,
+      channel: 'online', arrivedAt: a.arrivedAt,
+      windowState: a.arrivedAt ? 'arrived' : a.status !== 'Pagada pendiente por atender' ? 'not_applicable' : a.windowOpen ? 'open' : 'before',
+    }))
+    .filter((r) => r.localDate === date);
+}
+
+export function listDoctorConsultations(date: string): DoctorConsultationItem[] {
+  return listArrivalRegistry(date)
+    .filter((r) => r.doctor === 'Dr. Demo Uno')
+    .map((r): DoctorConsultationItem => ({
+      appointmentId: r.itemId, folio: r.folio, patient: r.patient, isMinor: r.isMinor, startAt: r.startAt, endAt: r.endAt, localDate: r.localDate, room: r.place,
+      statusCode: r.statusCode, status: r.status, isFree: r.isFree, arrivedAt: r.arrivedAt,
+      consultationState: r.statusCode === '2' ? 'not_started' : 'not_applicable',
+    }));
+}
+
+// Receipt data of an own appointment; only a paid one has it (51112); a foreign or unknown folio is APPOINTMENT_NOT_FOUND (51019) xd
+export function receiptData(folio: string, patientId: number): AppointmentReceiptData {
+  const e = findOwn(folio, patientId);
+  const a = e.appointment;
+  if (paymentStateOf(a) !== 'paid') throw new AppError('RECEIPT_NOT_AVAILABLE');
+  const paid = paidAtMs.get(folio);
+  return {
+    folio, patient: patients.find((p) => p.id === e.patientId)?.name ?? '', specialty: a.specialty, doctor: a.doctor, startAt: a.startAt, endAt: a.endAt,
+    room: a.room ?? '', appointmentStatus: effectiveStatus(a), amount: a.price, currency: 'MXN', paidAt: paid !== undefined ? toOffsetIso(new Date(paid)) : null,
+    transactionId: 'SIMTXN-DEMO', paymentReference: null, policyName: 'Política de cancelación vigente', fullRefundHours: REFUND_BANDS_H.full, partialRefundHours: REFUND_BANDS_H.partial,
+    fullRefundPercent: 100, partialRefundPercent: 50, lateRefundPercent: 0,
   };
 }
