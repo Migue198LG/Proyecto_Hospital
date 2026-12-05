@@ -518,7 +518,9 @@ ELSE
 
 -- ===== Barrido con el reloj real bajo INSERT ... EXEC sin transaccion exterior: marca la cita pasada sin llegada y deja las demas xd
 -- Va al final porque confirma cambios en la copia de prueba (tambien marca las citas pasadas de la semilla) xd
-DECLARE @x_tc int = -1, @x_no int, @x_no2 int, @x_antes int = (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita IN (@cl, @cm, @co, @cq));
+-- Integracion (023): el barrido completo ahora tambien cierra la ventana clinica de 24 h (D-57), asi que las citas pasadas con llegada o con receta en curso
+-- pueden pasar a 8 (atencion incompleta); lo que este caso exige es que el barrido de inasistencias no las marque 7, y se cuenta solo el paso a 7 xd
+DECLARE @x_tc int = -1, @x_no int, @x_no2 int, @x_antes int = (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_estado_cita_nuevo = 7 AND id_cita IN (@cl, @cm, @co, @cq));
 SET @e = 0;
 BEGIN TRY
     DELETE FROM #bar;
@@ -534,16 +536,16 @@ END CATCH;
 SET @det = CONCAT(N'error ', @e, N' contador ', @x_tc, N' inasistencias ', @x_no);
 SET @ok = CASE WHEN @e = 0 AND @x_tc = 0 AND @x_no >= 1
                 AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cl) = 7
-                AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cm) = 2
-                AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @co) = 2
+                AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cm) IN (2, 8)
+                AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @co) IN (2, 8)
                 AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @cq) = 2
-                AND (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita IN (@cl, @cm, @co, @cq)) = @x_antes + 1
+                AND (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_estado_cita_nuevo = 7 AND id_cita IN (@cl, @cm, @co, @cq)) = @x_antes + 1
                 AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_reembolso WHERE id_cita IN (@cl, @cm, @co, @cq)) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-91: el barrido (INSERT ... EXEC, contador 0) marca la cita pasada sin llegada y no toca las de llegada, receta o futura; no crea reembolsos', @ok, @det;
 DELETE FROM #bar;
 INSERT INTO #bar (expiredCount, noShowCount, completedRefunds) EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 5;
 SELECT @x_no2 = noShowCount FROM #bar;
-SET @ok = CASE WHEN @x_no2 = 0 AND (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_cita IN (@cl, @cm, @co, @cq)) = @x_antes + 1 THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN @x_no2 = 0 AND (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE id_estado_cita_nuevo = 7 AND id_cita IN (@cl, @cm, @co, @cq)) = @x_antes + 1 THEN 1 ELSE 0 END;
 SET @det = CONCAT(N'segunda corrida ', @x_no2);
 EXEC #verificar N'D-91: un segundo barrido completo no marca nada mas', @ok, @det;
 

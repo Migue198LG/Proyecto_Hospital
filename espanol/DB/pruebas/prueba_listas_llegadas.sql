@@ -162,9 +162,9 @@ BEGIN
     IF @exp IS NULL BEGIN INSERT INTO dbo.expediente_medico (id_paciente) VALUES (@pac); SET @exp = SCOPE_IDENTITY(); END;
     IF @estado = 'issued'
         INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, estado, folio, fecha_inicio, fecha_ultimo_guardado, fecha_emision, diagnostico, tratamiento, desenlace,
-                                nombre_doctor_congelado, cedula_doctor_congelada, nombre_paciente_congelado, edad_paciente_anios)
+                                nombre_doctor_congelado, cedula_doctor_congelada, nombre_paciente_congelado, edad_paciente_anios, duracion_tratamiento)
         VALUES (@cita, @doc, @exp, 'issued', 'REC-' + RIGHT('000000000' + CAST(@cita AS varchar(9)), 9), DATEADD(minute, 5, @inicio), DATEADD(minute, 10, @inicio), DATEADD(minute, 30, @inicio),
-                N'Prueba', N'Prueba', N'Prueba', N'Dr. Prueba', 'CED0001', N'Paciente Prueba', 30);
+                N'Prueba', N'Prueba', N'Prueba', N'Dr. Prueba', 'CED0001', N'Paciente Prueba', 30, N'3 dias');
     ELSE
         INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, estado, fecha_inicio, fecha_ultimo_guardado)
         VALUES (@cita, @doc, @exp, @estado, DATEADD(minute, 5, @inicio), DATEADD(minute, 10, @inicio));
@@ -417,13 +417,13 @@ EXEC #verificar N'Rubrica: las dos lecturas no se conceden a la aplicacion', @cc
 DROP TABLE #hp;
 
 -- ===== Limpieza xd
+-- Integracion (018): una receta emitida o incompleta no se borra nunca (trg_receta_inmutable), asi que se conservan las recetas de prueba y sus citas c6 a c8 xd
 DELETE FROM dbo.cita WHERE id_cita = @cx;
-DELETE FROM dbo.receta WHERE id_cita IN (@c6, @c7, @c8);
 DELETE FROM dbo.llegada WHERE id_cita IN (@c1, @c2, @c3, @c4, @c5, @c6, @c7, @c8, @c9, @c10, @c11, @cm);
 DELETE FROM dbo.pago_en_linea WHERE id_linea_captura IN (SELECT id_linea_captura FROM dbo.linea_captura WHERE id_cita IN (@c1, @c2, @c3, @c4, @c5, @c6, @c7, @c8, @c9, @c10, @c11, @cm));
 DELETE FROM dbo.evento_proveedor_pago WHERE id_linea_captura IN (SELECT id_linea_captura FROM dbo.linea_captura WHERE id_cita IN (@c1, @c2, @c3, @c4, @c5, @c6, @c7, @c8, @c9, @c10, @c11, @cm));
 DELETE FROM dbo.linea_captura WHERE id_cita IN (@c1, @c2, @c3, @c4, @c5, @c6, @c7, @c8, @c9, @c10, @c11, @cm);
-DELETE FROM dbo.cita WHERE id_cita IN (@c1, @c2, @c3, @c4, @c5, @c6, @c7, @c8, @c9, @c10, @c11, @cm);
+DELETE FROM dbo.cita WHERE id_cita IN (@c1, @c2, @c3, @c4, @c5, @c9, @c10, @c11, @cm);
 UPDATE dbo.doctor SET activo = 0 WHERE id_doctor IN (@doc, @doc2);
 UPDATE dbo.empleado SET activo = 0 WHERE id_empleado IN (@doc, @doc2);
 UPDATE dbo.consultorio SET activo = 0 WHERE id_consultorio IN (@room, @room2);
