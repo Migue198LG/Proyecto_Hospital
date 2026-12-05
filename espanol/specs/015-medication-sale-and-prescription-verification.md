@@ -1,6 +1,6 @@
 # SPEC-015 — Venta de medicamentos y verificación de receta
 
-Estado: **borrador**. Responsable: propietario del proyecto con Claude/Codex. Fecha: 2026-12-01. Cubre el módulo M7 de `plans/2026-12-01-post-entrega-plan.md`: la venta de medicamentos en caja, la verificación de los medicamentos que requieren receta (fracciones I–IV), el folio del recibo, los movimientos de existencias y las pantallas de consulta del cajero. Las solicitudes de anulación y la decisión del administrador son SPEC-016; el cobro de las compras de servicios queda en pausa (fase 9).
+Estado: **borrador**. Responsable: propietario del proyecto con Claude/Codex. Fecha: 2026-12-01. Cubre el módulo M7 de `plans/2026-12-01-post-entrega-plan.md`: la venta de medicamentos en caja, la verificación de los medicamentos que requieren receta (fracciones I–IV), el folio del recibo, los movimientos de existencias y las pantallas de consulta del cajero. Las solicitudes de anulación y la decisión del administrador son SPEC-016; el cobro de las compras de servicios queda en pausa (fase 9), ya sin esperar al dueño desde D-94 y D-105–D-111 (2026-12-04).
 
 ## Necesidad y alcance
 
@@ -8,7 +8,7 @@ El cajero vende medicamentos del catálogo a un paciente registrado, a un regist
 
 Dentro del alcance: búsqueda de receta del hospital por folio (solo folio y nombres de medicamentos); la venta y su finalización atómica; el registro de verificación; el recibo; la lista de existencias y los movimientos que escribe una venta; la conciliación de existencias; la búsqueda de pacientes, la lista de recibos y el resumen del día del cajero (propuesto). Las incidencias de venta se cubren solo como objeto de datos (véase "Comportamiento", punto 9).
 
-Fuera del alcance: solicitudes de anulación y decisión del administrador (SPEC-016); entradas y ajustes de existencias y el catálogo de medicamentos (administrador, SPEC-017; quién los registra sigue abierto, P-02); pagos o reembolsos de consultas (D-04); el cobro de las compras de servicios registradas en recepción (RN-65; D-83), que sigue en pausa hasta que el dueño responda las preguntas abiertas de abajo y se especifica en el flujo de SPEC-007; el cierre de la receta y su PDF (SPEC-002); el inicio de sesión (SPEC-009).
+Fuera del alcance: solicitudes de anulación y decisión del administrador (SPEC-016); entradas y ajustes de existencias y el catálogo de medicamentos (administrador, SPEC-017; quién los registra sigue abierto, P-02); pagos o reembolsos de consultas (D-04); el cobro de las compras de servicios registradas en recepción (RN-65; D-83), que sigue en pausa para la fase 9 (D-94 y D-105–D-111 fijan sus reglas) y se especifica en el flujo de SPEC-007, que se reescribirá para ellas; el cierre de la receta y su PDF (SPEC-002); el inicio de sesión (SPEC-009).
 
 ## Referencias
 
@@ -39,7 +39,7 @@ Fuera del alcance: solicitudes de anulación y decisión del administrador (SPEC
 7. **Después de la venta:** una venta finalizada, sus líneas y sus movimientos de existencias nunca se editan ni se eliminan (D-38; RN-61). Cualquier error se atiende con una solicitud de anulación (SPEC-016); su efecto en dinero y existencias está abierto (P-07) y esta especificación no implementa ninguno.
 8. **Existencias y conciliación:** la lista de existencias muestra medicamento, unidad de venta, fracción, requisito de receta, marca de antibiótico, precio y existencias, solo lectura (UI-K06). `existencia` es igual a la suma de los movimientos del medicamento; una consulta de verificación informa cualquier diferencia. Las existencias nunca bajan de cero; las ventas concurrentes de la última unidad se serializan y exactamente una tiene éxito. No se rastrean caducidades ni lotes (D-38).
 9. **Incidencias de venta (D-24):** `incidencia_venta` se conserva solo con datos de prueba y la lee la cola de revisión del administrador; ninguna pantalla del cajero reporta una (CAJ-16). Conservarla o eliminarla es una confirmación del dueño en la fila C-30 del plan; esta especificación no construye un procedimiento de reporte.
-10. **Compras de servicios (en pausa, fase 9):** cobrar las compras de servicios de recepción es una rama del procedimiento de venta bajo D-83. Las lecturas del lienzo CAJ-01, CAJ-02, CAJ-03 y CAJ-05 revierten en parte D-83 y requieren la aprobación del dueño, así que no se construyen aquí. Esta especificación no agrega líneas de servicio, y la ruta de medicamentos no debe suponerlas.
+10. **Compras de servicios (en pausa, fase 9):** antes de D-94 y D-105–D-111, cobrar las compras de servicios de recepción era una rama del procedimiento de venta bajo D-83. Las lecturas del lienzo CAJ-01, CAJ-02, CAJ-03 y CAJ-05 revierten en parte D-83 y las adoptan D-94 y D-105–D-111 (2026-12-04); se construyen en la fase 9, no aquí. Ese trabajo incluye que el cajero cobre una compra "Pendiente de cobro" (D-94 punto 3; D-109), que cobre un servicio realizado sin pagar como "Pagada después" desde las 07:00 (D-106; D-107) y que agregue un servicio del catálogo o el servicio personalizado directo a una venta (D-94 punto 4; D-108; D-110). Esta especificación no agrega líneas de servicio, y la ruta de medicamentos no debe suponerlas. Pendientes, no son reglas: forzar los servicios sin pagar del comprador como líneas que no se pueden quitar, y el pago después para clientes sin cuenta.
 11. **Resumen del día (propuesto, CAJ-17):** conteos por contenido y total bruto por cajero y turno, marcado como propuesta.
 
 ## Criterios de aceptación
@@ -59,7 +59,7 @@ Fuera del alcance: solicitudes de anulación y decisión del administrador (SPEC
 - CA-13: Dada la identidad de la aplicación, cuando intenta actualizar o eliminar una venta finalizada, una línea o un movimiento de existencias, entonces la base de datos lo rechaza, y la identidad de la aplicación (o el rol del cajero, si la Q-6 del plan divide los roles) tiene solo `EXECUTE` y `SELECT` (D-51).
 - CA-14: Dados los datos de prueba y una serie de ventas, cuando se ejecuta la consulta de conciliación, entonces `existencia` es igual a la suma de los movimientos de cada medicamento.
 - CA-15: Dada una venta de medicamento para un menor, cuando se cobra, entonces se registra al tutor como comprador (D-70); no se afirma si el tutor se almacena (P-31).
-- CA-16: Dada cualquier operación de existencias o venta, cuando se pide para un pago o reembolso de consulta, entonces el sistema no la ofrece (RN-22; D-04).
+- CA-16: Dada cualquier operación de existencias o venta, cuando se pide para un pago o reembolso de consulta, entonces el sistema no la ofrece (RN-22; D-04). Este criterio trata solo de consultas: una línea de servicio en una venta (D-94 punto 4; D-108) no es un pago de consulta y pertenece a la fase 9, así que esta especificación sigue sin agregar ninguna.
 
 ## Plan técnico y tareas
 
@@ -84,5 +84,5 @@ Preguntas abiertas para el dueño:
 - P-07: el efecto en dinero y existencias de una anulación aprobada (SPEC-016).
 - P-31: si se registra al tutor en la venta de medicamento de un menor.
 - Fila C-30 del plan: conservar `incidencia_venta` solo con datos de prueba o eliminarla.
-- CAJ-01, CAJ-02, CAJ-03, CAJ-05 y C-27: las lecturas del cobro de servicios que revierten en parte D-83 (en pausa, fase 9).
+- CAJ-01, CAJ-02, CAJ-03, CAJ-05 y C-27: las lecturas del cobro de servicios que revierten en parte D-83, adoptadas por D-94 y D-105–D-111 (en pausa, fase 9).
 - División de roles de base de datos, prefijo de rutas y registro de folios y códigos de error, compartidos con los demás módulos.

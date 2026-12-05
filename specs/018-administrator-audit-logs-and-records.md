@@ -71,6 +71,6 @@ Not executed. This is a draft specification; nothing is built, tested, or connec
 
 - P-12: who else may read each log, and whether the administrator's reads are logged. The canvases print "por definir".
 - The canvas column "Equipo" of the history log has no source column; derive it from `ip_cliente` and role, or add a device-name column. Owner decision.
-- Which log tabs show service-payment incidents: none exist since D-83, so the feed omits them unless the owner reverses it (canvas readings C-01 and C-02 of the alignment plan are owner sign-offs).
+- Which log tabs show service-payment incidents: the incidents exist again (D-94; D-105–D-107), so only which log tab shows them stays open.
 - Paging size and the retention of old log pages are unspecified.
 - Initial threshold and exact metrics of the home cards are marked "to validate" in UI-A01.

@@ -15,7 +15,7 @@ Seven product modules plus a shared foundation and the security hardening:
 | M4 Check-in and no-shows | Consultation and service check-in with identity verification and the guardian of a minor (D-43, D-55, D-70, D-83), technician assignment (D-84), automatic consultation no-show (canvas reading PAC-01/MED-01/REC-13, against D-43; to record), service no-show (D-83) | Recepción R06, R08; Médico D02 (arrival state) |
 | M5 Consultation, prescription and follow-up | Start after check-in, server autosave with revision check, explicit atomic closure, final prescription PDF, incomplete consultation and the 24-hour sweep (D-30, D-55, D-57, D-76, D-77, D-81), follow-up and replacement booking modes (D-42, D-43, D-80, D-82), the patient's choice between refund and follow-up (D-79) | Médico D01–D04; Paciente P05 (prescription), P13, P03 follow-up mode; Recepción R08 |
 | M6 Services | Online service booking paid in the same step (D-26, D-83), realization states and simulated results (D-48; MED-16), the service history | Paciente P10, P11; Médico results tab |
-| M7 Cashier | Medication sales with prescription verification (RN-31, RN-60; D-49), receipt, stock movements, sale incidents and void requests (D-38; RN-62), collection of the service purchases reception registers (D-83) | Caja K01, K03, K04, K06, K07 |
+| M7 Cashier | Medication sales with prescription verification (RN-31, RN-60; D-49), receipt, stock movements, sale incidents and void requests (D-38; RN-62), collection of the service purchases reception registers, "Pendiente de cobro" until collected (D-94; D-109) | Caja K01, K03, K04, K06, K07 |
 | M8 Administration | Catalogs: specialties (D-62), services, medications, rooms, schedules review; the review queue (D-47: voids, incidents, repeated custom services; ADM-18); audit-log and records reading (D-35, D-42); void decisions | Administración A01–A09 |
 | M9 Security hardening | HTTPS and certificate validation, headers and size limits, rate limiting on login and booking, encryption at rest, secrets policy and the development `sa` rotation, a full Claude Security scan and dependency audit (`docs/09-roadmap.md`) | none |
 
@@ -33,7 +33,7 @@ Out of scope: a real payment provider (P-01), e-mail of any kind (D-76), the pro
 | 6 | M5 | Needs check-in and the refund helper. |
 | 7 | M6 | Reuses the payment simulator and check-in; no owner gate for the online part. |
 | 8 | M7, then M8 | Administration reads everything and decides voids. |
-| 9 | In-hospital service purchase and collection (R07, K03 services) | Parked until the owner answers the section 4 "Yes" and "Confirm" gates of the alignment plan (C-01, C-02, C-27; REC-23/CAJ-03, CAJ-05). |
+| 9 | In-hospital service purchase and collection (R07, K03 services) | No longer parked since 2026-12-04: the gates (C-01, C-02, C-27; REC-23/CAJ-03, CAJ-05) are answered by D-94 and D-105–D-111. Built after M8 and before M9 and to be finished by 2026-12-05 (owner instruction, 2026-12-04), because the final submission is 2026-12-08. Open points the decisions leave open, never to be written as rules: pay-after for walk-in customers, whether reception may register at night a purchase with a daytime start, whether the sale forces the buyer's unpaid services as lines that cannot be removed, the end state of a pay-after purchase that ends No acudió beyond owing nothing, the realization state of a registered purchase before collection (flag on and off), whether an uncollected prepaid purchase past start + 15 minutes is ever set to No acudió, P-24, and P-07. |
 | 10 | M9 | The roadmap defers it to the final submission; it hardens what phases 1–9 built. |
 
 ## 3. Specifications
@@ -48,7 +48,7 @@ Existing specifications to revise (status stays `draft`):
 | SPEC-004 | One sign-in field (ACC-10), mandatory reason when the administrator creates an account (ADM-14), staff own credentials move to SPEC-009, technical plan; sessions move to the new sessions spec |
 | SPEC-005 | System no-show for consultations (PAC-01/MED-01/REC-13), the service window under D-83, REC-14/15/16/36/38/41/42 |
 | SPEC-006 | INC folio, case states (REC-29, C-35), PAC-15/16, REC-30 |
-| SPEC-007 | Only after the owner answers the in-hospital purchase gates (phase 9) |
+| SPEC-007 | Rewrite for D-94 and D-105–D-111 (phase 9); the owner's gates are answered |
 | SPEC-008 | Current; add the ACC-06/07/08 readings |
 
 New specifications (scaffolded with `scripts/new_spec.sh` on 2026-12-01; drafts):
@@ -94,7 +94,7 @@ Answered by the owner on 2026-12-01 and recorded in `docs/00-context.md`: Q-1 (D
 | Q-6 | Split `rol_portal_paciente` into one database role per profile | D-51 |
 | Q-7 | Record D-87 onward for the canvas readings the build already follows: the automatic consultation no-show (PAC-01, against D-43) and no prescription addenda (MED-02). **Answered by D-91 and D-93 (2026-12-02):** the automatic no-show is adopted; addenda stay | D-86 |
 | Q-8 | A paid consultation with a recorded arrival that the doctor never starts: which status it ends in and who sets it | D-43; D-57; REC-30 |
-| Q-9 | The in-hospital service purchase readings that reverse D-83 in part (pay-after, night sales, purchases pending collection): C-01, C-02, C-27, REC-23/CAJ-03, CAJ-05. **Answered by D-94 (2026-12-02):** all adopted | alignment plan section 4 |
+| Q-9 | The in-hospital service purchase readings that reverse D-83 in part (pay-after, night sales, purchases pending collection): C-01, C-02, C-27, REC-23/CAJ-03, CAJ-05. **Answered by D-94 (2026-12-02):** all adopted; **refined by D-105–D-111 (2026-12-04)** | alignment plan section 4 |
 | Q-10 | The CURP CHECK accepts `[HMX]` in position 11 while the canvas reading ACC-05 says `[HM]` | ACC-05 |
 | Q-11 | The first password of a new staff account and how it reaches the person, since the system sends no e-mail | D-76; SPEC-004 |
 | Q-12 | Still open from the documents: P-02, P-03, P-05, P-07, P-08, P-12, P-28, P-30, P-31 (remainder), P-33, P-35 | `docs/00-context.md` |

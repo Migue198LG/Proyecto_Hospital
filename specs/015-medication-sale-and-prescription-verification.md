@@ -1,6 +1,6 @@
 # SPEC-015 — Medication sale and prescription verification
 
-Status: **draft**. Owner: project owner with Claude/Codex. Date: 2026-12-01. Covers module M7 of `plans/2026-12-01-post-entrega-plan.md`: the cashier's medication sale, the verification of prescription-required medications (fractions I–IV), the receipt folio, stock movements, and the cashier's reading screens. Void requests and the administrator's decision are SPEC-016; the collection of service purchases is parked (phase 9).
+Status: **draft**. Owner: project owner with Claude/Codex. Date: 2026-12-01. Covers module M7 of `plans/2026-12-01-post-entrega-plan.md`: the cashier's medication sale, the verification of prescription-required medications (fractions I–IV), the receipt folio, stock movements, and the cashier's reading screens. Void requests and the administrator's decision are SPEC-016; the collection of service purchases is parked (phase 9), no longer waiting for the owner since D-94 and D-105–D-111 (2026-12-04).
 
 ## Need and scope
 
@@ -8,7 +8,7 @@ The cashier sells catalog medications to a registered patient, a walk-in custome
 
 In scope: hospital prescription lookup by folio (folio and medication names only); the sale and its atomic finalization; the verification record; the receipt; the stock list and the stock movements written by a sale; stock reconciliation; the cashier's patient search, receipt list, and day summary (proposed). Sale incidents are covered only as a data object (see "Behavior", item 9).
 
-Out of scope: sale void requests and the administrator's decision (SPEC-016); stock entries and adjustments, and the medication catalog (administrator, SPEC-017; who records them is open, P-02); consultation payments or refunds (D-04); the collection of service purchases registered by reception (RN-65; D-83), which stays parked until the owner answers the open questions below and is specified in SPEC-007's flow; prescription closure and the PDF (SPEC-002); sign-in (SPEC-009).
+Out of scope: sale void requests and the administrator's decision (SPEC-016); stock entries and adjustments, and the medication catalog (administrator, SPEC-017; who records them is open, P-02); consultation payments or refunds (D-04); the collection of service purchases registered by reception (RN-65; D-83), which stays parked for phase 9 (D-94 and D-105–D-111 settle its rules) and is specified in SPEC-007's flow, to be rewritten for them; prescription closure and the PDF (SPEC-002); sign-in (SPEC-009).
 
 ## References
 
@@ -39,7 +39,7 @@ Out of scope: sale void requests and the administrator's decision (SPEC-016); st
 7. **After the sale:** a finalized sale, its lines, and its stock movements are never edited or deleted (D-38; RN-61). Any error is handled through a void request (SPEC-016); its money and stock effect is open (P-07) and this spec implements neither.
 8. **Stock and reconciliation:** the stock list shows medication, sellable unit, fraction, prescription requirement, antibiotic flag, price, and stock, read only (UI-K06). `existencia` equals the sum of the medication's movements; a verification query reports any difference. Stock never goes below zero; concurrent sales of the last unit serialize and exactly one succeeds. No expiry or batches are tracked (D-38).
 9. **Sale incidents (D-24):** `incidencia_venta` is kept with fixtures only and read by the administrator review queue; no cashier screen reports one (CAJ-16). Whether to keep or drop it is the owner's confirmation in plan row C-30; this spec builds no reporting procedure.
-10. **Service purchases (parked, phase 9):** collecting reception's service purchases is a branch of the sale procedure under D-83. The canvas readings CAJ-01, CAJ-02, CAJ-03, and CAJ-05 partly reverse D-83 and need the owner's sign-off, so they are not built here. This spec adds no service line, and the medication path must not assume one.
+10. **Service purchases (parked, phase 9):** before D-94 and D-105–D-111, collecting reception's service purchases was a branch of the sale procedure under D-83. The canvas readings CAJ-01, CAJ-02, CAJ-03, and CAJ-05 partly reverse D-83 and are adopted by D-94 and D-105–D-111 (2026-12-04); they are built in phase 9, not here. That work includes the cashier collecting a purchase "Pendiente de cobro" (D-94 point 3; D-109), collecting a performed unpaid service as "Pagada después" from 07:00 (D-106; D-107), and adding a catalog service or the custom service straight to a sale (D-94 point 4; D-108; D-110). This spec adds no service line, and the medication path must not assume one. Open, not rules: forcing the buyer's unpaid services as lines that cannot be removed, and pay-after for walk-in customers.
 11. **Day summary (proposed, CAJ-17):** counts by content and gross total per cashier and shift, labeled as a proposal.
 
 ## Acceptance criteria
@@ -59,7 +59,7 @@ Out of scope: sale void requests and the administrator's decision (SPEC-016); st
 - CA-13: Given the application identity, when it tries to update or delete a finalized sale, a line, or a stock movement, then the database refuses, and the application identity (or the cashier role, if plan Q-6 splits roles) has `EXECUTE` and `SELECT` only (D-51).
 - CA-14: Given the seeded data and a series of sales, when the reconciliation query runs, then `existencia` equals the sum of movements for every medication.
 - CA-15: Given a minor's medication sale, when it is collected, then it is recorded to the guardian as buyer (D-70); whether the guardian is stored is not asserted (P-31).
-- CA-16: Given any stock or sale operation, when it is requested for a consultation payment or refund, then the system offers none (RN-22; D-04).
+- CA-16: Given any stock or sale operation, when it is requested for a consultation payment or refund, then the system offers none (RN-22; D-04). This criterion is about consultations only: a service line in a sale (D-94 point 4; D-108) is not a consultation payment, and it belongs to phase 9, so this spec still adds none.
 
 ## Technical plan and tasks
 
@@ -84,5 +84,5 @@ Open questions for the owner:
 - P-07: the money and stock effect of an approved void (SPEC-016).
 - P-31: whether the guardian is recorded at a minor's medication sale.
 - Plan row C-30: keep `incidencia_venta` with fixtures only or drop it.
-- CAJ-01, CAJ-02, CAJ-03, CAJ-05, and C-27: the service collection readings that partly reverse D-83 (parked, phase 9).
+- CAJ-01, CAJ-02, CAJ-03, CAJ-05, and C-27: the service collection readings that partly reverse D-83, adopted by D-94 and D-105–D-111 (parked, phase 9).
 - Database role split, route prefix, and the folio and error-code registry, shared with the other modules.
