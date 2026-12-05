@@ -120,6 +120,7 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51050–51059 | `017_listas_llegadas.sql` | M4 listas |
 | 51060–51074 | `016_registro_personas.sql` | M1/M2 registro de pacientes y de personal |
 | 51084–51089 | `015_corte_identidad.sql` | M1 corte (si necesita números nuevos) |
+| 51090–51099 | `022_disparador_insercion_bitacora.sql` | Disparador de inserción de la bitácora (D-115, rúbrica 3P) |
 | 51113–51119 | `014_pagos_en_linea.sql` | M3 (reservados) |
 | 51120–51139, internos 50020–50022 | `021_d94_servicios_hospital.sql` | Fase 9 (D-94) |
 | 51140–51159 | `018_consultas.sql` | M5 consulta y receta |
@@ -183,6 +184,7 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51081 | `ACCOUNT_NOT_FOUND` (404) | PROVISIONAL. La cuenta o el empleado con cuenta no existe |
 | 51082 | `PATIENT_ACCESS_DENIED` (403) | PROVISIONAL. El paciente no pertenece a la cuenta ni a un menor con vínculo activo de tutor |
 | 51083 | `INTERNAL_ERROR` (500) | PROVISIONAL. Error de programación: se intentó cambiar el dueño, el token o la revocación de una sesión (`trg_sesion_usuario_inmutable`) |
+| 51090 | `INTERNAL_ERROR` (500) | D-115 (022). La fila de la bitácora de estado no corresponde a su cita (folio, especialidad o inicio distintos); solo la causa un error de programación o un INSERT directo |
 | 51110 | `PAYMENT_KEY_REUSED` (422) | PROVISIONAL (014, bloque 51110 a 51119). La misma clave de idempotencia del pago se usó con otro contenido |
 | 51111 | `PAYMENT_NOT_APPLICABLE` (409) | PROVISIONAL. La cita no tiene pago pendiente (cita gratuita o sin línea de captura) |
 | 51112 | `RECEIPT_NOT_AVAILABLE` (409) | PROVISIONAL. El comprobante solo existe para una cita pagada |
