@@ -82,3 +82,14 @@ export const VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN = 'identificador_doctor'; /
 // Registration of people (016_registro_personas.sql; D-116). The hash of the initial password is computed by the server (Argon2id, D-88) xd
 export const PROC_REGISTER_STAFF = 'usp_registrar_empleado'; // @hash_token, @codigo_rol, @nombre, @apellido_paterno, @apellido_materno, @curp, @numero_empleado, @fecha_contratacion, @correo_contacto, @telefono, @id_especialidad, @cedula_profesional, @atiende_menores, @hash_contrasena, @ip_cliente -> employeeId, accountId, role, identifier, fullName xd
 export const VIEW_RECEPTION_STAFF = 'vw_personal_recepcion'; // employeeId, kind, fullName, employeeNumber, identifier, active, specialtyId, specialty, professionalLicense, attendsMinors, laboratory, ... xd
+// Consultation, prescription and incomplete care (M5, 018_consultas.sql). The doctor and the receptionist are the identifier of the session (never a number from the request) xd
+export const PROC_START_CONSULTATION = 'usp_iniciar_consulta'; // @folio_cita, @identificador_doctor -> set 1: the consultation (folio, patient, ..., revision, alreadyStarted), set 2: medications, set 3: services xd
+export const PROC_GET_CONSULTATION = 'usp_obtener_consulta'; // @folio_cita, @identificador_doctor -> the same three sets xd
+export const PROC_SAVE_CONSULTATION = 'usp_guardar_consulta'; // @folio_cita, @identificador_doctor, @revision varchar(18), @peso_kg, @estatura_m, @hallazgos, @diagnostico, @tratamiento, @duracion, @observaciones, @desenlace, @medicamentos (JSON), @servicios (JSON) -> revision, savedAt xd
+export const PROC_CLOSE_CONSULTATION = 'usp_cerrar_consulta'; // @folio_cita, @identificador_doctor, @revision, @ip_cliente -> prescriptionFolio, issuedAt, appointmentFolio, appointmentStatus xd
+export const PROC_DECLARE_INCOMPLETE = 'usp_declarar_consulta_incompleta'; // @folio_cita, @identificador_doctor, @motivo, @atencion, @ip_cliente -> caseId, appointmentFolio, appointmentStatus xd
+export const PROC_DECLARE_INCOMPLETE_RECEPTION = 'usp_declarar_consulta_incompleta_recepcion'; // @folio_cita, @identificador_recepcion, @motivo, @atencion, @ip_cliente -> the same row xd
+export const PROC_DOCTOR_PRESCRIPTION = 'usp_obtener_receta_doctor'; // @identificador_doctor, @folio (prescription or appointment folio) -> set 1: the prescription, set 2: medications, set 3: services xd
+export const PROC_PATIENT_PRESCRIPTION = 'usp_obtener_receta_paciente'; // @id_cuenta_actor, @id_paciente, @folio -> the same three sets xd
+export const PROC_LIST_PATIENT_PRESCRIPTIONS = 'usp_listar_recetas_paciente'; // @id_cuenta_actor, @id_paciente -> appointmentFolio, prescriptionFolio, issuedAt, doctor, specialty xd
+export const VIEW_RECEPTION_CONSULTATIONS_IN_PROGRESS = 'vw_consultas_en_curso_recepcion'; // folio, patient, doctor, room, startAt, startedAt, windowEndsAt, canDeclare (no clinical content) xd

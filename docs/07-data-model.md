@@ -907,6 +907,7 @@ Record of a consultation and its prescription (D-55): the assigned doctor starts
 | findings | nvarchar(max) | yes | | | | Clinical findings of the visit (D-25), printed first on the prescription (D-77) |
 | diagnosis | nvarchar(max) | yes | | | CK required when state = issued | Diagnosis, printed |
 | treatment | nvarchar(max) | yes | | | CK required when state = issued | Treatment, printed |
+| treatment_duration | nvarchar(100) | yes | | | CK required when state = issued | Duration of the treatment as short text, written by the doctor, autosaved, frozen at closure and printed with the treatment (owner decision of 2026-12-04; the integrator records its number in docs/00-context.md) |
 | observations | nvarchar(max) | yes | | | | Observations, printed |
 | outcome | nvarchar(300) | yes | | | CK required when state = issued | Consultation outcome recorded at closure, for example follow-up, referral, or discharge (D-26) |
 | doctor_name_snapshot | nvarchar(180) | yes | | | CK present exactly when state = issued | Doctor name as printed, frozen at issue |

@@ -66,6 +66,16 @@ export type ErrorCode =
   | 'DOCTOR_DEACTIVATION_BLOCKED'
   | 'TECHNICIAN_LABORATORY_INVALID'
   | 'IDENTIFIER_SEQUENCE_EXHAUSTED'
+  | 'CONSULTATION_NOT_CHECKED_IN'
+  | 'CONSULTATION_WRONG_STATUS'
+  | 'CONSULTATION_STALE_REVISION'
+  | 'CONSULTATION_NOT_IN_PROGRESS'
+  | 'CONSULTATION_WINDOW_CLOSED'
+  | 'CONSULTATION_REQUIRED_FIELDS'
+  | 'INCOMPLETE_DECLARATION_NOT_ALLOWED'
+  | 'CONSULTATION_PRESCRIPTION_NOT_FOUND'
+  | 'PRESCRIPTION_IMMUTABLE'
+  | 'CONSULTATION_BEFORE_START'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -538,4 +548,127 @@ export interface RegisterStaffResponse {
   identifier: string;
   fullName: string;
   initialPassword: string;
+}
+
+// ---- Consultation, prescription and incomplete care (M5, SPEC-002; 018_consultas.sql) xd
+
+export type ConsultationState = 'in_progress' | 'issued' | 'incomplete';
+export interface MedicationLine {
+  text: string;
+  instructions: string;
+}
+/** Services the doctor indicates are plain text lines of the prescription, never an order (D-77) xd */
+export interface ServiceLine {
+  text: string;
+  indication: string;
+}
+
+/** The consultation of the assigned doctor. revision is an opaque text token ('0x' and 16 hex digits): the screen only echoes it back xd */
+export interface ConsultationDetail {
+  folio: string;
+  patient: string;
+  birthDate: string;
+  ageYears: number;
+  gender: string | null;
+  specialty: string;
+  room: string | null;
+  startAt: string;
+  endAt: string;
+  arrivedAt: string | null;
+  state: ConsultationState;
+  revision: string;
+  startedAt: string;
+  lastSavedAt: string;
+  windowEndsAt: string;
+  toClose: boolean;
+  weightKg: number | null;
+  /** In metres for the doctor (PROVISIONAL C-34); the database stores centimetres xd */
+  heightM: number | null;
+  findings: string | null;
+  diagnosis: string | null;
+  treatment: string | null;
+  /** Duration of the treatment (owner decision recorded as D-112 by the integrator): required to close xd */
+  treatmentDuration: string | null;
+  observations: string | null;
+  outcome: string | null;
+  prescriptionFolio: string | null;
+  issuedAt: string | null;
+  alreadyStarted: boolean | null;
+  medications: MedicationLine[];
+  services: ServiceLine[];
+}
+
+/** PUT /api/staff/doctor/consultations/:folio (autosave). A stale revision is 409 CONSULTATION_STALE_REVISION and nothing is written xd */
+export interface SaveConsultationRequest {
+  revision: string;
+  weightKg: number | null;
+  heightM: number | null;
+  findings: string | null;
+  diagnosis: string | null;
+  treatment: string | null;
+  treatmentDuration: string | null;
+  observations: string | null;
+  outcome: string | null;
+  medications: MedicationLine[];
+  services: ServiceLine[];
+}
+export interface SaveConsultationResponse {
+  revision: string;
+  savedAt: string;
+}
+export interface CloseConsultationRequest {
+  revision: string;
+}
+export interface CloseConsultationResponse {
+  prescriptionFolio: string;
+  issuedAt: string;
+  appointmentFolio: string;
+  appointmentStatus: string;
+}
+export interface DeclareIncompleteRequest {
+  reason: string;
+  careProvided: 'none' | 'partial';
+}
+export interface DeclareIncompleteResponse {
+  caseId: number;
+  appointmentFolio: string;
+  appointmentStatus: string;
+}
+/** Consultations in progress for reception: no clinical content xd */
+export interface ReceptionInProgressItem {
+  folio: string;
+  patient: string;
+  doctor: string;
+  room: string | null;
+  startAt: string;
+  startedAt: string;
+  windowEndsAt: string;
+  canDeclare: boolean;
+}
+export interface PatientPrescriptionItem {
+  appointmentFolio: string;
+  prescriptionFolio: string;
+  issuedAt: string;
+  doctor: string;
+  specialty: string;
+}
+/** The final prescription with the data frozen at closure (RN-67; D-77 section order: findings, diagnosis, treatment, medications, services, observations) xd */
+export interface PrescriptionView {
+  prescriptionFolio: string;
+  issuedAt: string;
+  appointmentFolio: string;
+  specialty: string;
+  doctor: string;
+  doctorLicense: string;
+  patient: string;
+  patientAgeYears: number;
+  weightKg: number | null;
+  heightM: number | null;
+  findings: string | null;
+  diagnosis: string;
+  treatment: string;
+  treatmentDuration: string;
+  observations: string | null;
+  medications: MedicationLine[];
+  services: ServiceLine[];
 }
