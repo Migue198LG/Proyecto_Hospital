@@ -90,7 +90,7 @@ The script creates the login `app_hospital` with a random password that nobody k
 ALTER LOGIN app_hospital WITH PASSWORD = N'choose-a-password';
 ```
 
-Never commit the password. This login can only run the app's stored procedures and read four views, `vw_pacientes_demo`, `vw_citas_paciente`, `vw_agenda_doctor` and `vw_seguimiento_recepcion` (D-51).
+Never commit the password. This login can only run the app's stored procedures and read the staff views, such as `vw_agenda_doctor` and `vw_seguimiento_recepcion`; since 015 it no longer reads `vw_pacientes_demo`, `vw_citas_paciente` or `vw_reembolsos_paciente` (D-51).
 
 ## 5. Configure the app
 
@@ -339,9 +339,9 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 
 ## 12. What this academic version does not implement
 
-- The cut-over of the patient procedures: the server takes the patient from the session, but `usp_agendar_cita`, `usp_cancelar_cita` and `usp_vista_previa_cancelacion` still receive the patient as a parameter and the demonstration views stay readable by the application login until the owner approves the cut-over (SPEC-009, "Verification and result"). The idle expiry and the final cookie attributes are open (Q-2); the throttle and the 8-hour lifetime are provisional (D-103).
+- The front-end half of the identity cut-over: the server and `espanol/DB/015_corte_identidad.sql` already take the account and the patient from the session (`usp_agendar_cita`, `usp_cancelar_cita` and `usp_vista_previa_cancelacion` require `@id_cuenta_actor`, and the application login cannot read `vw_pacientes_demo`, `vw_citas_paciente` or `vw_reembolsos_paciente`), but the screens send no sign-in until UI-C01, `api.ts` and the mock-only patient picker land (SPEC-009, "Verification and result"). The idle expiry and the final cookie attributes are open (Q-2); the throttle and the 8-hour lifetime are provisional (D-103).
 - Protection against abusive or repeated bookings (rate limiting).
-- An authenticated actor in the appointment status log: bookings from the app record the patient's or guardian's account automatically, and `usp_agendar_cita` receives no actor.
+- An authenticated actor in the appointment status log: bookings from the app record the session's account (the patient's or the guardian's) through the mandatory `@id_cuenta_actor` of `usp_agendar_cita` (015).
 - HTTPS between the browser and the server (`SESSION_COOKIE_SECURE=true` once the site uses it).
 
 All of this is deferred to the final submission (`docs/09-roadmap.md`, "Deferred to the final submission: security hardening"). `DB_TRUST_SERVER_CERTIFICATE=true` is acceptable only when the database runs on the same laptop as the server.
