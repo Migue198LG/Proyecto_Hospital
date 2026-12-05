@@ -2,6 +2,22 @@
 
 These instructions prepare a Windows laptop to present the app with the real database. Do each step in order. The complete guide is in [app/README.md](../../app/README.md).
 
+## Fastest way: Docker (recommended)
+
+Needs only **Docker Desktop** (open and running) and **Node.js LTS**; no SQL Server, SSMS or manual database steps.
+
+1. Get the project (section 2 of the manual way below).
+2. Type: `cd app`
+3. Type: `npm run demo` (the first run downloads SQL Server 2019 and builds everything; it takes a few minutes).
+4. Open http://localhost:3000/api/health. It must show `"db":"up"`, and then http://localhost:3000.
+5. Sign in with the accounts and the public demonstration password in [app/README.md](../../app/README.md), section "Demo accounts" (for example `REC-00001`).
+
+`npm run demo:down` stops it and `npm run demo:reset` rebuilds the database from zero. The command creates `.env` with random database passwords; never push `.env`. On Apple Silicon, set `MSSQL_IMAGE=mcr.microsoft.com/mssql/server:2022-latest` in `.env`. To change the hospital network for the denial demonstration, edit `HOSPITAL_NETWORK_CIDRS` in `.env` and run `npm run demo` again (see app/README.md, "Quick start with Docker"). If Docker fails, use the manual way below.
+
+## Manual way (without Docker)
+
+The numbered sections below are the manual way: they prepare a Windows laptop to present the app with the real database.
+
 ## 1. Install these (one time)
 
 1. Git: https://git-scm.com/downloads

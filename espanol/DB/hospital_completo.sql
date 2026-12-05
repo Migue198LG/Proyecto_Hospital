@@ -2557,7 +2557,7 @@ GO
 -- Cuentas del personal; las inactivas se desactivaron hace dos meses xd
 DECLARE @ahora datetime2(3) = SYSUTCDATETIME();
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion, fecha_desactivacion)
-SELECT id_rol, NULL, identificador, '$argon2id$v=19$m=19456,t=2,p=1$pliRpj8J/rsSEOk1MLaalw$e8brdYhdsPYWILZOdBmlBFuLG9lhtE884Y2feqRbQF0', activo, DATEADD(month, -8, @ahora),
+SELECT id_rol, NULL, identificador, '$argon2id$v=19$m=19456,t=2,p=1$fhQu09UXN3kVRrV/lrd/bA$MQkI5gIBGYCpw3ARpI/HlvST3SxzF7WbGMOfcvaDuQU', activo, DATEADD(month, -8, @ahora),
        CASE WHEN activo = 0 THEN DATEADD(month, -2, @ahora) END
 FROM #a_personal ORDER BY orden;
 GO
@@ -2809,7 +2809,7 @@ GO
 
 -- Cuentas de paciente (las de personas sin cuenta no existen); Rodrigo queda inactivo xd
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion, fecha_desactivacion)
-SELECT 1, correo, NULL, '$argon2id$v=19$m=19456,t=2,p=1$pliRpj8J/rsSEOk1MLaalw$e8brdYhdsPYWILZOdBmlBFuLG9lhtE884Y2feqRbQF0', activo, DATEADD(month, -7, SYSUTCDATETIME()),
+SELECT 1, correo, NULL, '$argon2id$v=19$m=19456,t=2,p=1$fhQu09UXN3kVRrV/lrd/bA$MQkI5gIBGYCpw3ARpI/HlvST3SxzF7WbGMOfcvaDuQU', activo, DATEADD(month, -7, SYSUTCDATETIME()),
        CASE WHEN activo = 0 THEN DATEADD(month, -1, SYSUTCDATETIME()) END
 FROM #a_pac WHERE correo IS NOT NULL ORDER BY clave;
 UPDATE p SET id_cuenta = c.id_cuenta_usuario FROM #a_pac p JOIN dbo.cuenta_usuario c ON c.correo_acceso = p.correo;
