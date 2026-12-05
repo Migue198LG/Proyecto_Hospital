@@ -410,6 +410,8 @@ export function createCancellationRequest(body: CreateCancellationRequest): Crea
   if (!entry) throw new AppError('APPOINTMENT_NOT_FOUND', 'La cita no existe para este doctor.');
   const a = entry.appointment;
   if (effectiveStatus(a) !== 'Pagada pendiente por atender' || Date.now() >= Date.parse(a.startAt)) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
+  // Accepted reading of 2026-12-05 (P-34 still open): a free follow-up or replacement appointment (D-80, price 0) takes no doctor request xd
+  if (a.price === 0) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
   if (cancelRequests.some((r) => r.folio === a.folio && r.state === 'pending')) throw new AppError('CANCEL_REQUEST_ALREADY_PENDING');
   const requestedAt = toOffsetIso(new Date());
   const patient = patients.find((p) => p.id === entry.patientId)?.name ?? '';
@@ -437,6 +439,8 @@ export function decideCancellationRequest(requestId: number, body: DecideCancell
   if (effectiveStatus(a) !== 'Pagada pendiente por atender') throw new AppError('CANCEL_REQUEST_APPOINTMENT_CHANGED');
   const startMs = Date.parse(a.startAt);
   if (Date.now() >= startMs) throw new AppError('CANCEL_REQUEST_TOO_LATE');
+  // A pending request on a free appointment (from before the change) can only be rejected: approving it is not allowed (P-34 reading) xd
+  if (body.decision === 'approve' && a.price === 0) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
   const now = toOffsetIso(new Date());
   r.decidedAt = now;
   r.decidedBy = decider.name; // the session's receptionist (M1), not a configured demo actor xd
