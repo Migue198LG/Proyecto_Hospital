@@ -113,7 +113,7 @@ Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 493 columnas). El archivo `map
 ## Registro de errores
 Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que les da la aplicación (`app/server/errors.ts`).
 
-**Bloques reservados (M0, 2026-12-04).** Cada migración nueva usa solo su bloque; los números ya usados no cambian. Los bloques marcados PROVISIONAL en 013 (51075–51083) y 014 (51110–51112) quedan como definitivos.
+**Bloques reservados (M0, 2026-12-04).** Cada migración nueva usa solo su bloque; los números ya usados no cambian. Los bloques de 013 (51075–51083) y 014 (51110–51112) conservan sus números; la marca PROVISIONAL de sus filas se refiere a su texto, no al número.
 
 | Bloque | Migración | Módulo |
 | --- | --- | --- |
