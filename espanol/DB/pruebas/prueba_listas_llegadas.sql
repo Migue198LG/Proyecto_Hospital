@@ -353,6 +353,10 @@ SET @t = DATEADD(minute, 200, @s7);
 EXEC #doc_estado N'Doctor: una receta emitida es closed', @f7, @t, @ident, 'closed';
 SET @t = DATEADD(minute, 200, @s8);
 EXEC #doc_estado N'Doctor: una receta incompleta es incomplete', @f8, @t, @ident, 'incomplete';
+-- Regresion (Codex P2): una cita en estado 8 sin fila en receta (como los datos 007) es incomplete, no not_started xd
+EXEC #mk_cita @p8, @doc, @e_mge, @room, @sx, 8, @cta_pac, @cx OUTPUT, @fx OUTPUT;
+SET @t = DATEADD(minute, 200, @sx);
+EXEC #doc_estado N'Doctor: una cita en estado 8 sin receta es incomplete y no not_started', @fx, @t, @ident, 'incomplete';
 EXEC #cd_leer @f8, @s8, @ident;
 SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE statusCode = '8') THEN 1 ELSE 0 END;
 EXEC #verificar N'Doctor: la atencion incompleta conserva el estado 8 de la cita', @cc;
@@ -413,6 +417,7 @@ EXEC #verificar N'Rubrica: las dos lecturas no se conceden a la aplicacion', @cc
 DROP TABLE #hp;
 
 -- ===== Limpieza xd
+DELETE FROM dbo.cita WHERE id_cita = @cx;
 DELETE FROM dbo.receta WHERE id_cita IN (@c6, @c7, @c8);
 DELETE FROM dbo.llegada WHERE id_cita IN (@c1, @c2, @c3, @c4, @c5, @c6, @c7, @c8, @c9, @c10, @c11, @cm);
 DELETE FROM dbo.pago_en_linea WHERE id_linea_captura IN (SELECT id_linea_captura FROM dbo.linea_captura WHERE id_cita IN (@c1, @c2, @c3, @c4, @c5, @c6, @c7, @c8, @c9, @c10, @c11, @cm));

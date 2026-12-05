@@ -151,6 +151,10 @@ describe('appointment receipt PDF (D-52, D-76, UI-P05)', () => {
     assert.equal(r.type, 'application/pdf');
     assert.equal(r.raw.subarray(0, 4).toString('latin1'), '%PDF');
     assert.ok(pdfText(r.raw).includes(folio), 'the folio is in the document');
+    // The refund bands are RN-07/D-75: 48 h for the full refund and 24 h for the partial one (Codex P2), never 72 h
+    const text = pdfText(r.raw);
+    assert.ok(text.includes('al menos 48 horas') && text.includes('al menos 24 horas'), text);
+    assert.equal(text.includes('72 horas'), false);
   });
 
   it('the guardian downloads the receipt of a linked minor with patientId', async () => {

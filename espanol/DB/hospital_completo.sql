@@ -8862,6 +8862,7 @@ SELECT c.id_cita AS appointmentId,
        CAST(CASE WHEN c.precio = 0 THEN 1 ELSE 0 END AS bit) AS isFree,
        l.fecha_llegada AS arrivedAt,
        CAST(CASE WHEN rc.estado IS NULL AND ef.id_estado IN (3, 4, 5, 7) THEN 'not_applicable'
+                 WHEN ef.id_estado = 8 AND rc.estado IS NULL THEN 'incomplete' -- atencion incompleta ya cerrada sin fila de receta (007) xd
                  WHEN rc.estado IS NULL THEN 'not_started'
                  WHEN rc.estado = 'issued' THEN 'closed'
                  WHEN rc.estado = 'incomplete' THEN 'incomplete'

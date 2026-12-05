@@ -558,7 +558,7 @@ export function receiptData(folio: string, patientId: number): AppointmentReceip
   return {
     folio, patient: patients.find((p) => p.id === e.patientId)?.name ?? '', specialty: a.specialty, doctor: a.doctor, startAt: a.startAt, endAt: a.endAt,
     room: a.room ?? '', appointmentStatus: effectiveStatus(a), amount: a.price, currency: 'MXN', paidAt: paid !== undefined ? toOffsetIso(new Date(paid)) : null,
-    transactionId: 'SIMTXN-DEMO', paymentReference: null, policyName: 'Política de cancelación vigente', fullRefundHours: 72, partialRefundHours: 24,
+    transactionId: 'SIMTXN-DEMO', paymentReference: null, policyName: 'Política de cancelación vigente', fullRefundHours: REFUND_BANDS_H.full, partialRefundHours: REFUND_BANDS_H.partial,
     fullRefundPercent: 100, partialRefundPercent: 50, lateRefundPercent: 0,
   };
 }
