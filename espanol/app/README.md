@@ -46,7 +46,7 @@ El script crea el login `app_hospital` con una contraseña aleatoria que nadie c
 ALTER LOGIN app_hospital WITH PASSWORD = N'elige-una-contraseña';
 ```
 
-Nunca la subas al repositorio. Este login solo puede ejecutar los procedimientos almacenados de la app y leer cuatro vistas, `vw_pacientes_demo`, `vw_citas_paciente`, `vw_agenda_doctor` y `vw_seguimiento_recepcion` (D-51).
+Nunca la subas al repositorio. Este login solo puede ejecutar los procedimientos almacenados de la app y leer las vistas del personal, como `vw_agenda_doctor` y `vw_seguimiento_recepcion`; desde 015 ya no lee `vw_pacientes_demo`, `vw_citas_paciente` ni `vw_reembolsos_paciente` (D-51).
 
 ## 5. Configurar la app
 
@@ -295,9 +295,9 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 
 ## 12. Lo que esta versión académica no implementa
 
-- El corte de los procedimientos del paciente: el servidor toma al paciente de la sesión, pero `usp_agendar_cita`, `usp_cancelar_cita` y `usp_vista_previa_cancelacion` todavía reciben al paciente como parámetro y las vistas de demostración siguen legibles por el inicio de sesión de la aplicación hasta que el propietario apruebe el corte (SPEC-009, «Verificación y resultado»). El vencimiento por inactividad y los atributos finales de la cookie están abiertos (Q-2); el límite de intentos y la vida de 8 horas son provisionales (D-103).
+- La mitad de frontend del corte de identidad: el servidor y `espanol/DB/015_corte_identidad.sql` ya toman la cuenta y al paciente de la sesión (`usp_agendar_cita`, `usp_cancelar_cita` y `usp_vista_previa_cancelacion` exigen `@id_cuenta_actor`, y el inicio de sesión de la aplicación no puede leer `vw_pacientes_demo`, `vw_citas_paciente` ni `vw_reembolsos_paciente`), pero las pantallas no envían inicio de sesión hasta que lleguen UI-C01, `api.ts` y el selector de pacientes solo simulado (SPEC-009, «Verificación y resultado»). El vencimiento por inactividad y los atributos finales de la cookie están abiertos (Q-2); el límite de intentos y la vida de 8 horas son provisionales (D-103).
 - Protección contra agendados abusivos o repetidos (límite de peticiones).
-- Un actor autenticado en el historial de estados de la cita: los agendados desde la app registran automáticamente la cuenta del paciente o del tutor, y `usp_agendar_cita` no recibe ningún actor.
+- Un actor autenticado en el historial de estados de la cita: los agendados desde la app registran la cuenta de la sesión (la del paciente o la del tutor) mediante el `@id_cuenta_actor` obligatorio de `usp_agendar_cita` (015).
 - HTTPS entre el navegador y el servidor (`SESSION_COOKIE_SECURE=true` cuando el sitio lo use); las cuentas de demostración sembradas todavía no tienen un hash de contraseña utilizable.
 
 Todo esto queda para la entrega final (`docs/09-roadmap.md`, "Deferred to the final submission: security hardening"). `DB_TRUST_SERVER_CERTIFICATE=true` es aceptable solo cuando la base de datos corre en la misma laptop que el servidor.

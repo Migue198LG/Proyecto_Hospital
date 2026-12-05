@@ -1,7 +1,7 @@
 // Owner: team api. Other teams change this file only through a reviewed PR. xd
 import { Router } from 'express';
 import type { BookAppointmentRequest, BookAppointmentResponse } from '../../shared/contract.js';
-import { requirePatient, resolvePatientSubject } from '../auth.js';
+import { assertCanActForPatient, requirePatient, resolvePatientSubject } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, sql } from '../db.js';
 import { PARAMS, PROC_BOOK_APPOINTMENT } from '../dbNames.js';
@@ -43,7 +43,10 @@ function parseBody(body: unknown): BookAppointmentRequest {
 appointmentsRouter.post('/appointments', requirePatient, async (req, res) => {
   const parsed = parseBody(req.body);
   const input = { ...parsed, patientId: resolvePatientSubject(req, parsed.patientId) }; // the patient comes from the session xd
-  if (config.useMocks) return res.status(201).json(mocks.bookAppointment(input));
+  if (config.useMocks) {
+    assertCanActForPatient(req.actor!, input.patientId, 'VALIDATION_ERROR'); // same rule as the database wrapper and the internal procedure (015) xd
+    return res.status(201).json(mocks.bookAppointment(input));
+  }
   // The booking account is the session's, never chosen by the client: the database checks again that it may see the patient (015 cut-over, D-87 ended) xd
   const [rows] = await execProc<Omit<BookAppointmentResponse, 'paymentDeadline'> & { paymentDeadline: Date }>(PROC_BOOK_APPOINTMENT, {
     [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId },
