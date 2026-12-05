@@ -74,3 +74,8 @@ export const VIEW_ADMIN_RECEPTIONIST_ACCOUNTS = 'vw_cuentas_recepcion_admin'; //
 export const PROC_PAY_APPOINTMENT = 'usp_pagar_cita_simulado'; // @folio varchar(20), @id_paciente int, @id_cuenta_actor int, @clave_idempotencia uniqueidentifier -> folio, outcome, appointmentStatus, paymentState, amount, paidAt (UTC or NULL), transactionId, refundAmount, refundState, replayed xd
 export const PROC_PAYMENT_DETAIL = 'usp_detalle_pago_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> folio, appointmentStatus, paymentState, paymentReference, paymentDeadline (UTC or NULL), amount, currency, paidAt (UTC or NULL), receiptAvailable, isFree xd
 export const PROC_RECEIPT_DATA = 'usp_datos_comprobante_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> receipt data without the PDF (the PDF and its route wait for the owner, PD-7); not used by a route yet xd
+
+// Lists of M4-C (017_listas_llegadas.sql): views with the clock; the route filters by localDate (and, for the doctor, by identificador_doctor) xd
+export const VIEW_ARRIVAL_REGISTRY = 'vw_registro_llegadas'; // kind, itemId, folio, patient, isMinor, guardianId, guardianName, doctor, service, place, technician, startAt, endAt (UTC), localDate, shift, statusCode, status, paid, isFree, channel, arrivedAt (UTC or NULL), windowState xd
+export const VIEW_DOCTOR_CONSULTATIONS = 'vw_consultas_doctor'; // appointmentId, folio, patient, isMinor, startAt, endAt (UTC), localDate, room (code), statusCode, status, isFree, arrivedAt (UTC or NULL), consultationState, identificador_doctor xd
+export const VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN = 'identificador_doctor'; // filter column of the view above xd

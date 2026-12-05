@@ -88,3 +88,7 @@ Preguntas abiertas para el propietario (ninguna se decide aquí):
 - Pago por referencia de un adulto registrado por recepción sin cuenta (REC-03): quién paga en línea, dado que recepción no cobra (D-04).
 - Biblioteca del PDF del comprobante (Q-4) y el registro de códigos de error.
 - P-01/P-05 y P-07 siguen abiertas para producción.
+
+### Comprobante PDF (construido el 2026-12-04, lectura provisional del resto de Q-4, PD-6 y PD-7)
+
+`GET /api/appointments/:folio/receipt.pdf?patientId=` devuelve el comprobante de una cita pagada como PDF (D-52, D-76, UI-P05) para el paciente, o el tutor de un menor con liga activa, a partir de `usp_datos_comprobante_cita` (014); un folio ajeno es 404 (51019) y una cita sin pagar es 409 `RECEIPT_NOT_AVAILABLE` (51112). El PDF se dibuja con `pdfkit` en el módulo compartido `app/server/pdf.ts` (`renderPdf`, `pdfHeader`, `pdfFieldTable`, `pdfNote`), que otros documentos reutilizan. Muestra datos de pago y la política de cancelación, nunca datos clínicos. Una cita pagada y luego cancelada muestra su comprobante solo mientras su línea de pago esté `paid` (PD-6). Las pruebas de Node revisan el encabezado `%PDF` y el folio en el texto (`app/server/test/lists.test.ts`).

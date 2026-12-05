@@ -423,3 +423,71 @@ export interface AppointmentPaymentDetail {
   receiptAvailable: boolean;
   isFree: boolean;
 }
+
+// ---- Lists of M4-C and the appointment receipt (SPEC-005, SPEC-011, D-52, D-76) xd
+
+/** GET /api/staff/arrival-registry?date=YYYY-MM-DD (reception, hospital network only): the day's consultations with arrival and no-show state; the service columns stay empty until M6; never clinical data (RN-14) xd */
+export interface ArrivalRegistryItem {
+  kind: 'consultation' | 'service';
+  itemId: number;
+  folio: string;
+  patient: string;
+  isMinor: boolean;
+  guardianId: number | null;
+  guardianName: string | null;
+  doctor: string | null;
+  service: string | null;
+  place: string | null;
+  technician: string | null;
+  startAt: string;
+  endAt: string;
+  localDate: string;
+  shift: string;
+  statusCode: string;
+  status: string;
+  paid: boolean;
+  isFree: boolean;
+  channel: 'online' | 'reception' | null;
+  arrivedAt: string | null;
+  windowState: 'arrived' | 'before' | 'open' | 'closed' | 'not_applicable';
+}
+
+/** GET /api/staff/doctor/consultations?date=YYYY-MM-DD (doctor of the session, hospital network only): "Por cerrar" is consultationState 'to_close' (D-57); no consultation content xd */
+export interface DoctorConsultationItem {
+  appointmentId: number;
+  folio: string;
+  patient: string;
+  isMinor: boolean;
+  startAt: string;
+  endAt: string;
+  localDate: string;
+  room: string | null;
+  statusCode: string;
+  status: string;
+  isFree: boolean;
+  arrivedAt: string | null;
+  consultationState: 'not_started' | 'in_progress' | 'to_close' | 'window_expired' | 'closed' | 'incomplete' | 'not_applicable';
+}
+
+/** Data of the receipt of a paid appointment (procedure usp_datos_comprobante_cita, 014); the PDF of GET /api/appointments/:folio/receipt.pdf is drawn from it xd */
+export interface AppointmentReceiptData {
+  folio: string;
+  patient: string;
+  specialty: string;
+  doctor: string;
+  startAt: string;
+  endAt: string;
+  room: string;
+  appointmentStatus: string;
+  amount: number;
+  currency: string;
+  paidAt: string | null;
+  transactionId: string | null;
+  paymentReference: string | null;
+  policyName: string;
+  fullRefundHours: number;
+  partialRefundHours: number;
+  fullRefundPercent: number;
+  partialRefundPercent: number;
+  lateRefundPercent: number;
+}
