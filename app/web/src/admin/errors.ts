@@ -59,6 +59,17 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   PAYMENT_KEY_REUSED: 'No se pudo cargar la revisión.',
   PAYMENT_NOT_APPLICABLE: 'No se pudo cargar la revisión.',
   RECEIPT_NOT_AVAILABLE: 'No se pudo cargar la revisión.',
+  CATALOG_VALIDATION: 'No se pudo cargar la revisión.',
+  CATALOG_NOT_FOUND: 'No se pudo cargar la revisión.',
+  CATALOG_DUPLICATE: 'No se pudo cargar la revisión.',
+  SPECIALTY_IN_USE: 'No se pudo cargar la revisión.',
+  SERVICE_RULE: 'No se pudo cargar la revisión.',
+  MEDICATION_RULE: 'No se pudo cargar la revisión.',
+  ROOM_IN_USE: 'No se pudo cargar la revisión.',
+  STOCK_RULE: 'No se pudo cargar la revisión.',
+  PERIOD_INVALID: 'No se pudo cargar la revisión.',
+  READ_FILTER_INVALID: 'No se pudo cargar la revisión.',
+  METHOD_NOT_ALLOWED: 'No se pudo cargar la revisión.',
   INTERNAL_ERROR: 'No se pudo cargar la revisión.',
 };
 

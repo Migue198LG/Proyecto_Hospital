@@ -59,6 +59,17 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   PAYMENT_KEY_REUSED: 'No se pudo decidir la solicitud.',
   PAYMENT_NOT_APPLICABLE: 'No se pudo decidir la solicitud.',
   RECEIPT_NOT_AVAILABLE: 'No se pudo decidir la solicitud.',
+  CATALOG_VALIDATION: 'No se pudo decidir la solicitud.',
+  CATALOG_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  CATALOG_DUPLICATE: 'No se pudo decidir la solicitud.',
+  SPECIALTY_IN_USE: 'No se pudo decidir la solicitud.',
+  SERVICE_RULE: 'No se pudo decidir la solicitud.',
+  MEDICATION_RULE: 'No se pudo decidir la solicitud.',
+  ROOM_IN_USE: 'No se pudo decidir la solicitud.',
+  STOCK_RULE: 'No se pudo decidir la solicitud.',
+  PERIOD_INVALID: 'No se pudo decidir la solicitud.',
+  READ_FILTER_INVALID: 'No se pudo decidir la solicitud.',
+  METHOD_NOT_ALLOWED: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };
 

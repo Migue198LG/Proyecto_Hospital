@@ -59,6 +59,17 @@ const TITLES: Record<ErrorCode, string> = {
   PAYMENT_KEY_REUSED: 'No se pudo completar la operación.',
   PAYMENT_NOT_APPLICABLE: 'No se pudo completar la operación.',
   RECEIPT_NOT_AVAILABLE: 'No se pudo completar la operación.',
+  CATALOG_VALIDATION: 'No se pudo completar la operación.',
+  CATALOG_NOT_FOUND: 'No se pudo completar la operación.',
+  CATALOG_DUPLICATE: 'No se pudo completar la operación.',
+  SPECIALTY_IN_USE: 'No se pudo completar la operación.',
+  SERVICE_RULE: 'No se pudo completar la operación.',
+  MEDICATION_RULE: 'No se pudo completar la operación.',
+  ROOM_IN_USE: 'No se pudo completar la operación.',
+  STOCK_RULE: 'No se pudo completar la operación.',
+  PERIOD_INVALID: 'No se pudo completar la operación.',
+  READ_FILTER_INVALID: 'No se pudo completar la operación.',
+  METHOD_NOT_ALLOWED: 'No se pudo completar la operación.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };
 

@@ -9048,13 +9048,70 @@ END;
 GO
 
 -- ============================================================ xd
--- Permisos (D-51): solo EXECUTE de los tres procedimientos y SELECT de la busqueda de clientes del cajero. Ni las bitacoras ni sus vistas se leen
--- directamente, y los ayudantes no se conceden xd
+-- Ticket del paciente (rubrica: funcion con el total a pagar) xd
+-- ============================================================ xd
+
+-- Desglose de lo que el paciente adquirio: los servicios (solicitud_servicio, con el precio congelado; 012 rechaza las lineas de servicio, asi que el
+-- precio sale de la solicitud y no de linea_venta) y los medicamentos (lineas de las ventas cuyo comprador es el paciente). payState: un servicio
+-- esta pagado si su reserva tiene pago en linea o si una linea de una venta finalizada lo cobra en caja, y adeudado si no; una linea de medicamento
+-- esta pagada si su venta esta finalizada y adeudada si sigue en borrador. @lectura: 'paid' (solo lo pagado), 'owed' (solo lo adeudado) o 'both'; otro
+-- valor no devuelve filas. PROVISIONAL (pregunta abierta): la lectura que usa el ticket la decide el dueno, por eso es un parametro. ticketTotal es la
+-- suma de lineTotal de las filas devueltas, repetida en cada una; sin filas el total es cero (usar fn_total_ticket_paciente) xd
+CREATE OR ALTER FUNCTION dbo.fn_ticket_paciente (@id_paciente int, @lectura varchar(8))
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH lineas AS (
+        SELECT CAST('service' AS varchar(10)) AS kind,
+               r.folio AS reference,
+               ss.nombre_servicio_congelado AS itemName,
+               CAST(ss.cantidad AS int) AS quantity,
+               ss.precio_unitario AS unitPrice,
+               CAST(ss.cantidad * ss.precio_unitario AS decimal(12,2)) AS lineTotal,
+               CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.pago_en_linea AS pl WHERE pl.id_reserva_servicio = ss.id_reserva_servicio)
+                           OR EXISTS (SELECT 1 FROM dbo.linea_venta AS l2 JOIN dbo.venta AS v2 ON v2.id_venta = l2.id_venta AND v2.estado = 'finalized'
+                                      WHERE l2.id_solicitud_servicio = ss.id_solicitud_servicio)
+                         THEN 'paid' ELSE 'owed' END AS varchar(4)) AS payState,
+               ss.fecha_creacion AS createdAt
+        FROM dbo.solicitud_servicio AS ss
+        JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio
+        WHERE r.id_paciente = @id_paciente
+        UNION ALL
+        SELECT 'medication', ISNULL(v.folio_recibo, N'Venta sin cobrar'), m.nombre, lv.cantidad, lv.precio_unitario,
+               CAST(lv.cantidad * lv.precio_unitario AS decimal(12,2)),
+               CAST(CASE WHEN v.estado = 'finalized' THEN 'paid' ELSE 'owed' END AS varchar(4)),
+               ISNULL(v.fecha_finalizacion, v.fecha_creacion)
+        FROM dbo.linea_venta AS lv
+        JOIN dbo.venta AS v ON v.id_venta = lv.id_venta
+        JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
+        WHERE v.id_paciente = @id_paciente AND lv.id_medicamento IS NOT NULL
+    )
+    SELECT l.kind, l.reference, l.itemName, l.quantity, l.unitPrice, l.lineTotal, l.payState, l.createdAt,
+           CAST(SUM(l.lineTotal) OVER () AS decimal(12,2)) AS ticketTotal
+    FROM lineas AS l
+    WHERE @lectura IN ('paid', 'owed', 'both') AND (@lectura = 'both' OR l.payState = @lectura)
+);
+GO
+
+-- Total a pagar del ticket: la suma del desglose segun la lectura; cero si no hay lineas y nulo si la lectura no es valida xd
+CREATE OR ALTER FUNCTION dbo.fn_total_ticket_paciente (@id_paciente int, @lectura varchar(8))
+RETURNS decimal(12,2)
+AS
+BEGIN
+    IF @lectura IS NULL OR @lectura NOT IN ('paid', 'owed', 'both') RETURN NULL;
+    RETURN ISNULL((SELECT SUM(t.lineTotal) FROM dbo.fn_ticket_paciente(@id_paciente, @lectura) AS t), 0);
+END;
+GO
+
+-- ============================================================ xd
+-- Permisos (D-51): solo EXECUTE de los dos procedimientos del administrador y SELECT de la busqueda de clientes del cajero. Ni las bitacoras ni sus
+-- vistas se leen directamente, y los ayudantes no se conceden. El historial de citas del doctor y las funciones del ticket quedan SIN concesion
+-- y sin ruta hasta que el dueno decida (prioridad de la rubrica) xd
 -- ============================================================ xd
 
 GRANT EXECUTE ON OBJECT::dbo.usp_listar_bitacora_estado_cita TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_listar_historial_consulta TO rol_portal_paciente;
-GRANT EXECUTE ON OBJECT::dbo.usp_listar_bitacora_citas_paciente TO rol_portal_paciente;
 GRANT SELECT ON OBJECT::dbo.vw_busqueda_cliente_caja TO rol_portal_paciente;
 GO
 

@@ -186,6 +186,8 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51110 | `PAYMENT_KEY_REUSED` (422) | PROVISIONAL (014, bloque 51110 a 51119). La misma clave de idempotencia del pago se usó con otro contenido |
 | 51111 | `PAYMENT_NOT_APPLICABLE` (409) | PROVISIONAL. La cita no tiene pago pendiente (cita gratuita o sin línea de captura) |
 | 51112 | `RECEIPT_NOT_AVAILABLE` (409) | PROVISIONAL. El comprobante solo existe para una cita pagada |
+| 51180 | `PERIOD_INVALID` (400) | Lecturas de bitácoras (020): el fin del periodo es anterior a su inicio o una fecha queda fuera de 2000-01-01 a 2999-12-31 |
+| 51181 | `READ_FILTER_INVALID` (400) | Lecturas de bitácoras (020): folio con otro formato o en blanco, página o tamaño de página fuera de rango (página de 1 a 1 000 000, tamaño de 1 a 100), o paciente indicado por identificador y por nombre a la vez o por ninguno, o nombre de menos de 3 caracteres |
 
 Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, desactivado hasta Q-2). `51016`, `51022`, `51040` y `51037` significan, tras el corte de D-87, que la cuenta de la sesión dejó de ser válida (`SESSION_INVALID`); mientras no haya corte siguen siendo errores de configuración (500).
 

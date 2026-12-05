@@ -59,6 +59,17 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   PAYMENT_KEY_REUSED: 'No se pudo enviar la solicitud.',
   PAYMENT_NOT_APPLICABLE: 'No se pudo enviar la solicitud.',
   RECEIPT_NOT_AVAILABLE: 'No se pudo enviar la solicitud.',
+  CATALOG_VALIDATION: 'No se pudo enviar la solicitud.',
+  CATALOG_NOT_FOUND: 'No se pudo enviar la solicitud.',
+  CATALOG_DUPLICATE: 'No se pudo enviar la solicitud.',
+  SPECIALTY_IN_USE: 'No se pudo enviar la solicitud.',
+  SERVICE_RULE: 'No se pudo enviar la solicitud.',
+  MEDICATION_RULE: 'No se pudo enviar la solicitud.',
+  ROOM_IN_USE: 'No se pudo enviar la solicitud.',
+  STOCK_RULE: 'No se pudo enviar la solicitud.',
+  PERIOD_INVALID: 'No se pudo enviar la solicitud.',
+  READ_FILTER_INVALID: 'No se pudo enviar la solicitud.',
+  METHOD_NOT_ALLOWED: 'No se pudo enviar la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar la agenda.',
 };
 
