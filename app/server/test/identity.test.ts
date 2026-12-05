@@ -594,11 +594,11 @@ describe('account states (CA-13, CA-29, CA-30, CA-33)', () => {
     assert.equal((await call('POST', '/api/staff/admin/receptionist-accounts/6/deactivate', { cookie: admin, body: { reason: 'no' } })).body.code, 'ACCOUNT_ACTION_NOT_ALLOWED'); // the administrator xd
   });
 
-  it('reception deactivates and reactivates a cashier by employee; a doctor deactivation waits for M2; a technician has no account', async () => {
+  it('reception deactivates and reactivates a cashier by employee; a doctor without appointments is deactivated (D-116); a technician has no account', async () => {
     const rec = await login('REC-00001');
     assert.equal((await call('POST', '/api/staff/reception/staff/7/status', { cookie: rec, body: { active: false, reason: 'Baja del cajero' } })).body.isActive, false);
     assert.equal((await call('POST', '/api/staff/reception/staff/7/status', { cookie: rec, body: { active: true, reason: 'Alta del cajero' } })).body.isActive, true);
-    assert.equal((await call('POST', '/api/staff/reception/staff/2/status', { cookie: rec, body: { active: false, reason: 'Baja del doctor' } })).body.code, 'ACCOUNT_ACTION_NOT_ALLOWED');
+    assert.equal((await call('POST', '/api/staff/reception/staff/2/status', { cookie: rec, body: { active: false, reason: 'Baja del doctor' } })).body.isActive, false); // no pending appointments in the mock: the deactivation goes through (D-116) xd
     assert.equal((await call('POST', '/api/staff/reception/staff/99/status', { cookie: rec, body: { active: false, reason: 'x' } })).body.code, 'ACCOUNT_NOT_FOUND');
     assert.equal((await call('POST', '/api/staff/reception/staff/7/status', { cookie: rec, body: { active: 'si', reason: 'x' } })).body.code, 'VALIDATION_ERROR');
   });

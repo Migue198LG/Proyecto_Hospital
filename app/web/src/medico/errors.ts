@@ -59,6 +59,15 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   PAYMENT_KEY_REUSED: 'No se pudo enviar la solicitud.',
   PAYMENT_NOT_APPLICABLE: 'No se pudo enviar la solicitud.',
   RECEIPT_NOT_AVAILABLE: 'No se pudo enviar la solicitud.',
+  CURP_TAKEN: 'Ya existe una cuenta de paciente ligada a esta CURP.',
+  CURP_FORMER_LINKED_MINOR: 'Esta CURP ya es de un adulto que fue menor; active su cuenta.',
+  REGISTRATION_UNDER_18: 'El registro es para adultos.',
+  CURP_RECORD_WITHOUT_ACCOUNT: 'Esta CURP ya está registrada en recepción.',
+  STAFF_DUPLICATE: 'Ya existe un empleado con esa CURP, número o cédula.',
+  PATIENT_ALREADY_REGISTERED: 'Este paciente ya está registrado.',
+  DOCTOR_DEACTIVATION_BLOCKED: 'El médico tiene citas asignadas pendientes; no se puede dar de baja.',
+  TECHNICIAN_LABORATORY_INVALID: 'El laboratorio del técnico no es válido.',
+  IDENTIFIER_SEQUENCE_EXHAUSTED: 'Se agotó la secuencia de identificadores.',
   INTERNAL_ERROR: 'No se pudo cargar la agenda.',
 };
 

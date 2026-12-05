@@ -186,6 +186,15 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51110 | `PAYMENT_KEY_REUSED` (422) | PROVISIONAL (014, bloque 51110 a 51119). La misma clave de idempotencia del pago se usó con otro contenido |
 | 51111 | `PAYMENT_NOT_APPLICABLE` (409) | PROVISIONAL. La cita no tiene pago pendiente (cita gratuita o sin línea de captura) |
 | 51112 | `RECEIPT_NOT_AVAILABLE` (409) | PROVISIONAL. El comprobante solo existe para una cita pagada |
+| 51060 | `CURP_TAKEN` (409) | 016. Ya existe una cuenta de paciente ligada a esa CURP (D-60) |
+| 51061 | `CURP_FORMER_LINKED_MINOR` (409) | 016. La CURP es de un menor que tuvo vínculo de tutor y ya es adulto: «Active su cuenta» (ACC-07) |
+| 51062 | `REGISTRATION_UNDER_18` (422) | 016. El registro es para adultos; un menor lo agrega su tutor |
+| 51063 | `CURP_RECORD_WITHOUT_ACCOUNT` (409) | 016. PROVISIONAL (P-31). La CURP ya está registrada en recepción sin cuenta; no se liga ni se duplica |
+| 51064 | `STAFF_DUPLICATE` (409) | 016. CURP, número de empleado o cédula repetidos |
+| 51065 | `PATIENT_ALREADY_REGISTERED` (409) | 016. Recepción: el paciente ya está registrado sin cuenta |
+| 51066 | `DOCTOR_DEACTIVATION_BLOCKED` (409) | 016. PROVISIONAL (decisión del dueño del 2026-12-04). La baja del médico se rechaza con citas en estado efectivo 1 o 2; los folios van en el mensaje de SQL y no llegan a la API |
+| 51067 | `TECHNICIAN_LABORATORY_INVALID` (422) | 016. Laboratorio del técnico no válido (Medicina general, especialidad inactiva o combinación incorrecta, REC-38) |
+| 51068 | `IDENTIFIER_SEQUENCE_EXHAUSTED` (500) | 016. Se agotó la secuencia del identificador institucional (D-27) |
 
 Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, desactivado hasta Q-2). `51016`, `51022`, `51040` y `51037` significan, tras el corte de D-87, que la cuenta de la sesión dejó de ser válida (`SESSION_INVALID`); mientras no haya corte siguen siendo errores de configuración (500).
 
