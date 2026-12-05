@@ -14,9 +14,17 @@ SELECT TOP (1) @folio = c.folio, @id_cita = c.id_cita, @id_paciente = c.id_pacie
 FROM dbo.cita AS c JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
 WHERE p.nombre = N'Demo C' AND p.apellido_paterno = N'Escenario'
 ORDER BY p.id_paciente DESC, c.id_cita DESC;
-IF @folio IS NULL THROW 51009, N'No hay escenario C: corre antes preparar_escenarios_demo.sql.', 1;
+-- Si el escenario no esta como se espera, el guion avisa y termina antes de su primer EXEC (no aborta con un error) xd
+IF @folio IS NULL
+BEGIN
+    PRINT N'AVISO: no hay escenario C: corre antes preparar_escenarios_demo.sql (con el servidor de la aplicacion detenido). xd';
+    RETURN;
+END;
 IF (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @id_cita) <> 1
-    PRINT N'AVISO: la cita ya fue barrida (el servidor de la aplicacion corre usp_ejecutar_barridos cada 60 s, o ya corriste este guion): detén el servidor y vuelve a preparar los escenarios. xd';
+BEGIN
+    PRINT N'AVISO: la cita C ya fue barrida (el servidor de la aplicacion corre usp_ejecutar_barridos cada 60 s, o ya corriste este guion): detén el servidor y vuelve a preparar los escenarios. xd';
+    RETURN;
+END;
 -- Una referencia fija nunca queda en el futuro (la bitacora no debe tener fechas futuras): si el plazo aun no vence, no se ejecuta nada xd
 IF SYSUTCDATETIME() <= @limite
 BEGIN

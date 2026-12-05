@@ -14,10 +14,19 @@ SELECT TOP (1) @folio = c.folio, @id_cita = c.id_cita, @id_paciente = c.id_pacie
 FROM dbo.cita AS c JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
 WHERE p.nombre = N'Demo E' AND p.apellido_paterno = N'Escenario'
 ORDER BY p.id_paciente DESC, c.id_cita DESC;
-IF @folio IS NULL THROW 51009, N'No hay escenario E: corre antes preparar_escenarios_demo.sql.', 1;
-IF @estado = 7 PRINT N'AVISO: la cita ya esta en No acudio (la marco el barrido del servidor, que corre usp_ejecutar_barridos cada 60 s, o una corrida anterior de este guion): detén el servidor y vuelve a preparar los escenarios. xd';
+-- Si el escenario no esta como se espera, el guion avisa y termina antes de su primer EXEC (no aborta con un error) xd
+IF @folio IS NULL
+BEGIN
+    PRINT N'AVISO: no hay escenario E: corre antes preparar_escenarios_demo.sql (con el servidor de la aplicacion detenido). xd';
+    RETURN;
+END;
+IF @estado <> 2
+BEGIN
+    PRINT N'AVISO: la cita E ya no esta pagada pendiente (la marco el barrido del servidor, que corre usp_ejecutar_barridos cada 60 s, o una corrida anterior de este guion): detén el servidor y vuelve a preparar los escenarios. xd';
+    RETURN;
+END;
 -- Una referencia fija nunca queda en el futuro: la cita solo se marca cuando ya pasaron mas de 15 minutos del inicio xd
-IF @estado = 2 AND SYSUTCDATETIME() <= DATEADD(minute, 15, @inicio)
+IF SYSUTCDATETIME() <= DATEADD(minute, 15, @inicio)
 BEGIN
     PRINT CONCAT(N'AVISO: aun no pasan 15 minutos del inicio; espera despues de las ', CONVERT(varchar(19), dbo.fn_hora_local(DATEADD(minute, 15, @inicio)), 120), N' (hora local) y vuelve a correr el guion. xd');
     RETURN;

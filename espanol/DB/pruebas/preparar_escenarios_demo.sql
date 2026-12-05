@@ -10,13 +10,16 @@
   usp_solicitar_cancelacion_doctor_con_referencia (todos con @fecha_referencia). Solo si la agenda de los doctores no cubre la hora pedida
   (por ejemplo, a las 11 de la noche no atiende nadie) la cita se inserta directo, como hace preparar_demo_llegadas.sql; la columna "via" del
   resultado final dice cual camino se uso en cada una xd
+  DETEN el servidor de la aplicacion antes de preparar y mantenlo detenido hasta terminar los guiones 01 a 06: su temporizador corre usp_ejecutar_barridos cada
+  60 s y consumiria C, C2, E y E2, que se dejan con los umbrales ya cumplidos (plazo vencido, mas de 16 min desde el inicio) para que los guiones muestren el cambio
+  en cuanto se preparan. Arrancalo despues y usa G (la receta) en la aplicacion xd
   Escenarios (A a I mas los dos extra C2 y E2, que dejan cada guion de demo_ssms/ independiente de los demas):
     A   cita pagada que empieza en unas 30 h: cancelarla da 50 % (03_cancelaciones.sql)
     B   cita pagada que empieza en unas 10 h: cancelarla da 0 % (03)
-    C   cita sin pagar creada hace 7 h 50 min: su plazo de 8 h vence 10 minutos despues de preparar (01_sp_vencer_citas.sql)
-    C2  igual que C, creada hace 7 h 55 min (03, caso de falta de pago)
+    C   cita sin pagar creada hace 8 h 10 min: su plazo de 8 h ya vencio al preparar y el barrido la cancela por falta de pago (01_sp_vencer_citas.sql)
+    C2  igual que C, creada hace 8 h 15 min (03, caso de falta de pago)
     D   cita sin pagar para pagarla en vivo (04_estatus.sql, de 1 a 2)
-    E   cita pagada que empezo hace menos de 30 minutos, sin llegada: pasa a No acudio con el barrido de D-91 (02_sp_marcar_inasistencias.sql)
+    E   cita pagada que empezo hace entre 17 y 60 minutos, sin llegada: pasa a No acudio con el barrido de D-91 (02_sp_marcar_inasistencias.sql)
     E2  igual que E (04_estatus.sql, de 2 a 7)
     F   cita pagada con una solicitud de cancelacion del doctor pendiente (03, recepcion aprueba y da 100 %)
     G   cita pagada de hoy con la llegada registrada, lista para que el doctor elabore la receta
@@ -133,23 +136,23 @@ FROM #slot AS s CROSS JOIN #doc AS d CROSS APPLY dbo.fn_bloque_para_inicio(d.id_
 -- Minutos desde ahora: ventana permitida (desde, hasta) y objetivo. ref_min: instante de agendar, en minutos desde ahora (nulo: 3 dias antes del inicio, ver abajo) xd
 -- TRUCO 1 xd: la reserva exige al menos 48 h de anticipacion, asi que una cita que hoy esta a 30 h, 10 h o ya empezo solo puede haberse agendado en el pasado:
 -- se agenda con @fecha_referencia = inicio menos 3 dias (o ahora, si eso cae en el futuro) y se paga con esa referencia mas 30 minutos, y la bitacora queda con esas fechas, asi que hoy la cita esta donde se pide xd
--- TRUCO 2 xd: C y C2 se agendan con la referencia de hace 7 h 50 min y 7 h 55 min (la cita sigue a mas de 48 h de esa referencia), de modo que el plazo de 8 h
--- (fecha_limite_pago = referencia + 8 h) vence 10 y 5 minutos despues de preparar xd
+-- TRUCO 2 xd: C y C2 se agendan con la referencia de hace 8 h 10 min y 8 h 15 min (la cita sigue a mas de 48 h de esa referencia), de modo que el plazo de 8 h
+-- (fecha_limite_pago = referencia + 8 h) ya esta vencido al terminar de preparar (hace 10 y 5 minutos). Se crean al final de la corrida porque cada reserva posterior venceria las citas pendientes de su doctor y consultorio xd
 DECLARE @esc TABLE (n int NOT NULL PRIMARY KEY, esc varchar(3) NOT NULL, pac varchar(3) NOT NULL, desde_min int NOT NULL, hasta_min int NOT NULL, obj_min int NOT NULL,
                     ref_min int NULL, pagar bit NOT NULL, post varchar(10) NULL, uso nvarchar(300) NOT NULL);
 INSERT INTO @esc (n, esc, pac, desde_min, hasta_min, obj_min, ref_min, pagar, post, uso) VALUES
  (1,  'A',  'A',  1560,  2820,  1800, NULL, 1, NULL,       N'Cancelar con menos de 48 h y mas de 24 h: banda del 50 % (03_cancelaciones, caso 2)'),
  (2,  'B',  'B',   120,  1320,   600, NULL, 1, NULL,       N'Cancelar con menos de 24 h: banda del 0 % (03_cancelaciones, caso 1)'),
- (3,  'C',  'C',  2460,  6000,  2460, -470, 0, NULL,       N'Sin pagar, creada hace 7 h 50 min: su plazo de 8 h vence en unos 10 minutos (01_sp_vencer_citas)'),
- (4,  'C2', 'C2', 2460,  6000,  2490, -475, 0, NULL,       N'Sin pagar, creada hace 7 h 55 min: cancelacion por falta de pago (03_cancelaciones, caso 4)'),
- (5,  'D',  'D',  3000,  9000,  3000,    0, 0, NULL,       N'Sin pagar, para pagarla en vivo y pasar de Agendada a Pagada (04_estatus, parte 1)'),
- (6,  'E',  'E',   -30,     0,   -10, NULL, 1, NULL,       N'Pagada, empezo hace menos de 30 min, sin llegada: pasa a No acudio con el barrido (02_sp_marcar_inasistencias)'),
- (7,  'E2', 'E2',  -30,     0,   -10, NULL, 1, NULL,       N'Igual que E, para pasar de Pagada a No acudio en 04_estatus (parte 2)'),
- (8,  'F',  'F',  3000,  9000,  5400, NULL, 1, 'solicitud', N'Pagada con solicitud de cancelacion del doctor pendiente: recepcion aprueba y da 100 % (03_cancelaciones, caso 5)'),
- (9,  'G',  'G',   -15,    15,     0, NULL, 1, 'llegada',   N'Pagada de hoy con la llegada registrada: lista para que el doctor elabore la receta'),
- (10, 'H1', 'H',  3000,  9000,  3600, NULL, 1, NULL,       N'Paciente H, primera cita (doctor 1): bitacora con dos medicos (05_trigger_update)'),
- (11, 'H2', 'H',  3000,  9000,  6000, NULL, 1, NULL,       N'Paciente H, segunda cita (doctor 2): bitacora con dos medicos (05_trigger_update)'),
- (12, 'I',  'I',  3000,  9000,  4320, NULL, 1, NULL,       N'Cancelar con mas de 48 h: banda del 100 % (03_cancelaciones, caso 3)');
+ (11, 'C',   'C',  2400,  6000,  2400, -490, 0, NULL,       N'Sin pagar, creada hace 8 h 10 min: el plazo de 8 h ya vencio y el barrido la pasa a Cancelada por falta de pago (01_sp_vencer_citas)'),
+ (12, 'C2', 'C2', 2400,  6000,  2430, -495, 0, NULL,       N'Sin pagar, creada hace 8 h 15 min: plazo vencido, cancelacion por falta de pago (03_cancelaciones, caso 4)'),
+ (3,  'D',   'D',  3000,  9000,  3000,    0, 0, NULL,       N'Sin pagar, para pagarla en vivo y pasar de Agendada a Pagada (04_estatus, parte 1)'),
+ (4,  'E',  'E',   -60,   -17,   -30, NULL, 1, NULL,       N'Pagada, empezo hace mas de 16 min (entre 17 y 60), sin llegada: pasa a No acudio con el barrido (02_sp_marcar_inasistencias)'),
+ (5,  'E2', 'E2',  -60,   -17,   -30, NULL, 1, NULL,       N'Igual que E, para pasar de Pagada a No acudio en 04_estatus (parte 2)'),
+ (6,  'F',   'F',  3000,  9000,  5400, NULL, 1, 'solicitud', N'Pagada con solicitud de cancelacion del doctor pendiente: recepcion aprueba y da 100 % (03_cancelaciones, caso 5)'),
+ (7,  'G',   'G',   -15,    15,     0, NULL, 1, 'llegada',   N'Pagada de hoy con la llegada registrada: lista para que el doctor elabore la receta'),
+ (8,  'H1', 'H',  3000,  9000,  3600, NULL, 1, NULL,       N'Paciente H, primera cita (doctor 1): bitacora con dos medicos (05_trigger_update)'),
+ (9,  'H2', 'H',  3000,  9000,  6000, NULL, 1, NULL,       N'Paciente H, segunda cita (doctor 2): bitacora con dos medicos (05_trigger_update)'),
+ (10, 'I',   'I',  3000,  9000,  4320, NULL, 1, NULL,       N'Cancelar con mas de 48 h: banda del 100 % (03_cancelaciones, caso 3)');
 
 DECLARE @pacs TABLE (pac varchar(3) NOT NULL PRIMARY KEY, id_paciente int NOT NULL, id_cuenta int NOT NULL);
 DECLARE @sal TABLE (n int NOT NULL PRIMARY KEY, esc varchar(3) NOT NULL, id_cita int NOT NULL, via varchar(40) NOT NULL, uso nvarchar(300) NOT NULL);
@@ -162,6 +165,7 @@ DECLARE @ll TABLE (folio varchar(20), patient nvarchar(300), doctor nvarchar(300
 DECLARE @i int = 1, @max int = (SELECT MAX(n) FROM @esc);
 DECLARE @e varchar(3), @pc varchar(3), @desde int, @hasta int, @obj int, @refm int, @pagar bit, @post varchar(10), @uso nvarchar(300);
 DECLARE @pac int, @cta int, @k int = 0, @letra char(1), @nac date, @inicio datetime2(3), @doc int, @room smallint, @turno tinyint, @esp smallint, @via varchar(40);
+DECLARE @ev_rec datetime2(3), @ev_ver datetime2(3);
 DECLARE @guid uniqueidentifier, @ref_ll datetime2(3);
 DECLARE @r0 datetime2(3), @rp datetime2(3), @id_cita int, @cta_doc int, @cubierto bit;
 DECLARE @precio decimal(12,2), @politica smallint, @creacion datetime2(3), @limite datetime2(3), @pago datetime2(3), @codigo char(20), @id_linea int, @id_evento bigint;
@@ -248,6 +252,9 @@ BEGIN
         IF @politica IS NULL THROW 51009, N'No hay una politica de cancelacion vigente.', 1;
         SET @precio = (SELECT precio_consulta FROM dbo.especialidad WHERE id_especialidad = @esp);
         SET @creacion = @r0; SET @limite = DATEADD(hour, 8, @creacion); SET @pago = @rp;
+        -- Ningun instante del pago directo queda despues de ahora: la bitacora no tiene filas futuras xd
+        SET @ev_rec = CASE WHEN DATEADD(second, 20, @pago) < @ahora THEN DATEADD(second, 20, @pago) ELSE @ahora END;
+        SET @ev_ver = CASE WHEN DATEADD(second, 45, @pago) < @ahora THEN DATEADD(second, 45, @pago) ELSE @ahora END;
         SET @folio = 'CIT-' + CAST(YEAR(dbo.fn_hora_local(@creacion)) AS char(4)) + '-' + RIGHT('000000' + CAST(NEXT VALUE FOR dbo.seq_folio_cita AS varchar(6)), 6);
         SET @codigo = '048261203301' + RIGHT('00000000' + CAST(NEXT VALUE FOR dbo.seq_linea_captura AS varchar(20)), 8);
         INSERT INTO dbo.cita
@@ -270,17 +277,17 @@ BEGIN
                 (id_linea_captura, clave_deduplicacion, id_transaccion_proveedor, codigo_referencia, monto, moneda, fecha_pago_proveedor,
                  fecha_recepcion, fecha_verificacion, carga_cruda, resultado_coincidencia, tipo_resuelve, id_cuenta_resuelve, fecha_resolucion, resultado_resolucion)
             VALUES (@id_linea, 'DEMO-ESC-' + @folio, 'SIMTXN-' + RIGHT(@codigo, 12), @codigo, @precio, 'MXN', @pago,
-                    DATEADD(second, 20, @pago), DATEADD(second, 45, @pago),
+                    @ev_rec, @ev_ver,
                     N'{"simulador":"pago-en-linea","referencia":"' + RTRIM(@codigo) + N'","monto":' + CAST(@precio AS nvarchar(20)) + N',"estatus":"aprobado"}',
-                    'matched', 'system', NULL, DATEADD(second, 45, @pago), 'applied');
+                    'matched', 'system', NULL, @ev_ver, 'applied');
             SET @id_evento = SCOPE_IDENTITY();
             INSERT INTO dbo.pago_en_linea
                 (id_linea_captura, id_evento_proveedor_pago, id_transaccion_proveedor, monto, moneda, fecha_pago_proveedor, fecha_verificacion, fecha_creacion)
-            VALUES (@id_linea, @id_evento, 'SIMTXN-' + RIGHT(@codigo, 12), @precio, 'MXN', @pago, DATEADD(second, 45, @pago), DATEADD(second, 45, @pago));
+            VALUES (@id_linea, @id_evento, 'SIMTXN-' + RIGHT(@codigo, 12), @precio, 'MXN', @pago, @ev_ver, @ev_ver);
             INSERT INTO dbo.bitacora_estado_cita
                 (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita,
                  id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo)
-            VALUES (@id_cita, @folio, DATEADD(second, 45, @pago), 1, 2, @inicio, @esp, @precio, @politica, 0, 'system', NULL, N'Verificación del pago en línea');
+            VALUES (@id_cita, @folio, @ev_ver, 1, 2, @inicio, @esp, @precio, @politica, 0, 'system', NULL, N'Verificación del pago en línea');
         END;
     END;
     SELECT @id_cita = c.id_cita FROM dbo.cita AS c WHERE c.folio = @folio;
