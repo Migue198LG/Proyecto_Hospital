@@ -387,6 +387,16 @@ EXEC #t N'Inmutable: insertar una linea en una receta emitida da 51150', @sql, 5
 SET @sql = N'INSERT INTO dbo.partida_servicio_receta (id_receta, numero_linea, texto_servicio, indicacion) SELECT id_receta, 9, N''X'', N''Y'' FROM dbo.receta WHERE folio = ''' + @fol + N''';';
 EXEC #t N'Inmutable: insertar una linea de servicio en una receta emitida da 51150', @sql, 51150;
 
+-- D-112: sin duracion del tratamiento no se cierra, aunque lo demas este completo xd
+SET @rv = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE c.folio = @f3);
+SET @sql = CONCAT(N'EXEC dbo.usp_guardar_consulta_con_referencia @folio_cita = ''', @f3, N''', @id_cuenta_doctor = ', @cta_doc, N', @revision = ''', @rv, N''', @diagnostico = N''Resfriado común'', @tratamiento = N''Reposo'', @desenlace = N''Seguimiento'', @medicamentos = N''[]'', @servicios = N''[]'', @fecha_referencia = ''', CONVERT(varchar(30), DATEADD(minute, 35, @i3), 126), N''';');
+EXEC #t N'Cierre (D-112): se guarda todo menos la duracion', @sql, 0;
+SET @rv = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE c.folio = @f3);
+SET @sql = CONCAT(N'EXEC dbo.usp_cerrar_consulta_con_referencia @folio_cita = ''', @f3, N''', @id_cuenta_doctor = ', @cta_doc, N', @revision = ''', @rv, N''', @ip_cliente = ''', @ip, N''', @fecha_referencia = ''', CONVERT(varchar(30), DATEADD(minute, 36, @i3), 126), N''';');
+EXEC #t N'Cierre (D-112): sin duracion del tratamiento da 51145', @sql, 51145;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.receta WHERE id_cita = @c3 AND estado = 'in_progress' AND folio IS NULL) AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_historial_consulta WHERE id_cita = @c3) THEN 1 ELSE 0 END;
+EXEC #verificar N'Cierre (D-112): el rechazo por duracion no escribe nada', @ok, N'el rechazo escribio algo';
+
 -- Una consulta sin medicamentos tambien se cierra (CA-20); la de @f3 ya tiene diagnostico en blanco: se completa y se cierra xd
 SET @rv = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE c.folio = @f3);
 SET @sql = CONCAT(N'EXEC dbo.usp_guardar_consulta_con_referencia @folio_cita = ''', @f3, N''', @id_cuenta_doctor = ', @cta_doc, N', @revision = ''', @rv, N''', @diagnostico = N''Resfriado común'', @tratamiento = N''Reposo e hidratación'',
@@ -627,7 +637,7 @@ EXEC #t N'Rubrica 3P: por la cedula profesional', @sql, 0;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM #mis) = 4
                 AND (SELECT COUNT(DISTINCT prescriptionFolio) FROM #mis) = 3
                 AND (SELECT COUNT(*) FROM #mis WHERE medication IS NULL) = 1
-                AND EXISTS (SELECT 1 FROM #mis WHERE prescriptionFolio = @fol AND appointmentFolio = @f2 AND medication = N'Naproxeno 500 mg' AND lineNumber = 1 AND diagnosis = N'Lumbalgia mecánica'
+                AND EXISTS (SELECT 1 FROM #mis WHERE prescriptionFolio = @fol AND appointmentFolio = @f2 AND medication = N'Naproxeno 500 mg' AND lineNumber = 1 AND diagnosis = N'Lumbalgia mecánica' AND treatmentDuration = N'5 días'
                             AND doctor = dbo.fn_nombre_doctor(@doc) AND patientAgeYears = 37)
                 AND NOT EXISTS (SELECT 1 FROM #mis WHERE prescriptionFolio = @fcm OR prescriptionFolio = (SELECT folio FROM dbo.receta WHERE id_cita = @cpb)) THEN 1 ELSE 0 END;
 EXEC #verificar N'Rubrica 3P: una fila por medicamento (4 filas de 3 recetas, una sin medicamento), datos congelados, sin las de otro doctor ni las que estan en curso', @ok, N'la lista del doctor no coincide';
