@@ -71,6 +71,6 @@ No ejecutada. Es una especificación en borrador; nada está construido, probado
 
 - P-12: quién más puede leer cada bitácora y si se registran las lecturas del administrador. Los lienzos dicen «por definir».
 - La columna «Equipo» de la bitácora de historial no tiene columna de origen; derivarla de `ip_cliente` y rol, o agregar una columna de nombre de equipo. Decisión del propietario.
-- Qué pestañas de bitácora muestran incidencias de pago de servicios: ya no existen desde D-83, por lo que el registro las omite salvo que el propietario lo revierta (las lecturas de lienzo C-01 y C-02 del plan de alineación son aprobaciones pendientes del propietario).
+- Qué pestañas de bitácora muestran incidencias de pago de servicios: las incidencias existen de nuevo (D-94; D-105–D-107), así que solo queda abierto qué pestaña de bitácora las muestra.
 - El tamaño de página y la retención de páginas antiguas de bitácora no están especificados.
 - El umbral inicial y las métricas exactas de las tarjetas de inicio están marcados «por validar» en UI-A01.
