@@ -11,8 +11,9 @@
   - MED-21 (iniciar antes de la hora): no antes del inicio programado aunque la llegada sea anticipada; fn_inicio_consulta_permitido xd
   - P-05 (limite exacto de 24 h): la ventana clinica termina a las 24 h exactas del inicio programado y el limite no se incluye; fn_ventana_clinica_abierta xd
   - Q-8 (llegada sin consulta iniciada): al vencer la ventana pasa a atencion incompleta (estado 8) sin atencion brindada; usp_aplicar_ventana_clinica xd
-  - MED-07 / REC-30 (recepcion declara): solo una consulta iniciada, el dia local del inicio y con la ventana abierta; fn_recepcion_puede_declarar xd
-  - C-35: una consulta con receta en curso se declara solo con atencion parcial (la CK de caso_seguimiento_consulta exige receta con 'partial') xd
+  - MED-07 / REC-30 (recepcion declara): solo una consulta iniciada, el dia local en que empezo la consulta (D-92) y con la ventana abierta; fn_recepcion_puede_declarar xd
+  - D-92 (resolvio C-35): quien declara elige Sin atencion o Atencion parcial, tambien con una receta en curso; el caso guarda id_receta siempre que haya receta y 018
+    reemplaza la CK que ataba la atencion parcial a la receta; una declaracion del sistema al terminar la ventana registra atencion parcial xd
   - C-34: el doctor lee y escribe la estatura en metros; la columna guarda centimetros xd
   - MED-04 (alergias), MED-05 (padecimientos) y MED-09 (contenido del PDF): fuera del cierre; el cierre no escribe alergias ni padecimientos xd
   - D-112: la receta lleva la duracion del tratamiento a nivel de receta (dbo.receta.duracion_tratamiento): la escribe el doctor en la consulta con el autoguardado,
@@ -37,13 +38,23 @@ IF COL_LENGTH(N'dbo.receta', N'duracion_tratamiento') IS NULL
     ALTER TABLE dbo.receta ADD duracion_tratamiento nvarchar(100) NULL;
 GO
 
--- Las recetas emitidas antes de D-112 no tienen duracion: se completan con un texto fijo antes de crear la restriccion. Solo corre si hay filas por completar;
+-- Las recetas emitidas antes de D-112 no tienen duracion: se completan con un texto neutral (dato de prueba de 007, no una indicacion real) antes de crear la restriccion xd
+-- Solo corre si hay filas por completar;
 -- en una segunda corrida ya no hay ninguna y el disparador de inmutabilidad (mas abajo) no se alcanza xd
 IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_receta_duracion_si_emitida' AND parent_object_id = OBJECT_ID(N'dbo.receta'))
 BEGIN
-    EXEC (N'UPDATE dbo.receta SET duracion_tratamiento = N''No registrada (anterior a D-112)'' WHERE estado = ''issued'' AND duracion_tratamiento IS NULL;');
+    EXEC (N'UPDATE dbo.receta SET duracion_tratamiento = N''Según indicación médica'' WHERE estado = ''issued'' AND duracion_tratamiento IS NULL;');
     EXEC (N'ALTER TABLE dbo.receta WITH CHECK ADD CONSTRAINT ck_receta_duracion_si_emitida CHECK (NOT (estado = ''issued'') OR duracion_tratamiento IS NOT NULL);');
 END;
+GO
+
+-- D-92: la atencion brindada ya no se ata a la receta (sin atencion o atencion parcial, con o sin receta en curso). Se reemplaza la CK de 001 por una que solo
+-- valida los valores; idempotente y sin deshabilitar nada xd
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_caso_seguimiento_consulta_atencion_parcial_con_receta' AND parent_object_id = OBJECT_ID(N'dbo.caso_seguimiento_consulta'))
+    ALTER TABLE dbo.caso_seguimiento_consulta DROP CONSTRAINT ck_caso_seguimiento_consulta_atencion_parcial_con_receta;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_caso_seguimiento_consulta_atencion_sin_ligar_receta' AND parent_object_id = OBJECT_ID(N'dbo.caso_seguimiento_consulta'))
+    ALTER TABLE dbo.caso_seguimiento_consulta WITH CHECK ADD CONSTRAINT ck_caso_seguimiento_consulta_atencion_sin_ligar_receta CHECK (atencion_brindada IN ('none', 'partial'));
 GO
 
 -- ============================================================ xd
@@ -95,12 +106,12 @@ BEGIN
 END;
 GO
 
--- PROVISIONAL (MED-07 / REC-30): recepcion declara el dia local del inicio y con la ventana abierta xd
-CREATE OR ALTER FUNCTION dbo.fn_recepcion_puede_declarar (@inicio datetime2(3), @ref datetime2(3))
+-- D-92 (MED-07 / REC-30): recepcion declara una consulta que empezo hoy (el dia local de receta.fecha_inicio) y con la ventana de 24 h abierta xd
+CREATE OR ALTER FUNCTION dbo.fn_recepcion_puede_declarar (@inicio datetime2(3), @inicio_consulta datetime2(3), @ref datetime2(3))
 RETURNS bit
 AS
 BEGIN
-    RETURN CASE WHEN CAST(dbo.fn_hora_local(@inicio) AS date) = CAST(dbo.fn_hora_local(@ref) AS date) AND dbo.fn_ventana_clinica_abierta(@inicio, @ref) = 1
+    RETURN CASE WHEN CAST(dbo.fn_hora_local(@inicio_consulta) AS date) = CAST(dbo.fn_hora_local(@ref) AS date) AND dbo.fn_ventana_clinica_abierta(@inicio, @ref) = 1
                 THEN 1 ELSE 0 END;
 END;
 GO
@@ -187,7 +198,6 @@ BEGIN
 
     UPDATE dbo.receta SET estado = 'incomplete' WHERE id_cita = @id_cita AND estado = 'in_progress';
     SELECT @id_receta = r.id_receta FROM dbo.receta AS r WHERE r.id_cita = @id_cita AND r.estado = 'incomplete';
-    IF @atencion = 'partial' AND @id_receta IS NULL THROW 51146, N'La atención parcial exige una consulta iniciada.', 1;
 
     UPDATE dbo.cita SET id_estado_cita = 8 WHERE id_cita = @id_cita AND id_estado_cita = 2;
     IF @@ROWCOUNT = 0 THROW 51141, N'La cita no está en estado de consulta.', 1;
@@ -199,7 +209,7 @@ BEGIN
     FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
 
     INSERT INTO dbo.caso_seguimiento_consulta (id_cita, id_receta, tipo_declara, id_cuenta_apertura, fecha_apertura, motivo, atencion_brindada)
-    VALUES (@id_cita, CASE WHEN @atencion = 'partial' THEN @id_receta END, @tipo_declara, @id_cuenta, @ref, @motivo, @atencion);
+    VALUES (@id_cita, @id_receta, @tipo_declara, @id_cuenta, @ref, @motivo, @atencion);
     SET @id_caso = SCOPE_IDENTITY();
 
     INSERT INTO dbo.bitacora_historial_consulta
@@ -695,7 +705,7 @@ GO
 -- ============================================================ xd
 
 -- Declara incompleta una consulta iniciada, por el doctor asignado (@tipo 'doctor') o por recepcion (@tipo 'receptionist', PROVISIONAL MED-07).
--- La cita pasa a estado 8 y se abre el caso; no se crean reembolsos (D-79). Con receta en curso solo procede la atencion parcial (PROVISIONAL C-35);
+-- La cita pasa a estado 8 y se abre el caso; no se crean reembolsos (D-79). Con receta en curso procede sin atencion o con atencion parcial (D-92);
 -- sin consulta iniciada no procede (51146; la llegada sin consulta la resuelve el barrido al vencer la ventana, Q-8). Interno; no se concede xd
 -- Resultado: caseId, appointmentFolio, appointmentStatus xd
 CREATE OR ALTER PROCEDURE dbo.usp_declarar_consulta_incompleta_con_referencia
@@ -749,8 +759,7 @@ BEGIN
         IF @estado_receta IS NOT NULL AND @estado_receta <> 'in_progress' THROW 51143, N'La consulta ya no está en curso.', 1;
         IF @estado <> 2 THROW 51141, N'La cita no está en estado de consulta.', 1;
         IF @estado_receta IS NULL THROW 51146, N'No hay una consulta iniciada que declarar incompleta.', 1;
-        IF @atencion = 'none' THROW 51146, N'Una consulta con receta en curso se declara con atención parcial.', 1;
-        IF @tipo = 'receptionist' AND dbo.fn_recepcion_puede_declarar(@inicio, @ref) = 0
+        IF @tipo = 'receptionist' AND dbo.fn_recepcion_puede_declarar(@inicio, (SELECT r.fecha_inicio FROM dbo.receta AS r WHERE r.id_cita = @id_cita), @ref) = 0
             THROW 51146, N'Recepción declara solo consultas iniciadas el día de la cita y dentro de la ventana clínica.', 1;
 
         EXEC dbo.usp_marcar_consulta_incompleta @id_cita = @id_cita, @tipo_declara = @tipo, @id_cuenta = @id_cuenta, @motivo = @motivo, @atencion = @atencion,
@@ -929,7 +938,7 @@ BEGIN
 END;
 GO
 
--- Rubrica 3P: todas las recetas EMITIDAS de un medico, por su cedula profesional o por su nombre completo (con o sin titulo). Solo un objeto SQL: sin GRANT
+-- Rubrica 3P: todas las recetas EMITIDAS de un medico (issuedAt en hora local, porque se lee en SSMS), por su cedula profesional o por su nombre completo (con o sin titulo). Solo un objeto SQL: sin GRANT
 -- ni ruta (la lee quien tiene acceso a SQL Server). Una fila por medicamento (un registro por medicamento); una receta sin medicamentos sale con una fila de
 -- medicamento nulo. Los datos son los congelados al emitir (doctor, cedula, paciente) mas diagnostico, tratamiento y observaciones. Nunca devuelve una
 -- consulta en curso ni una incompleta. PROVISIONAL: si el administrador ve recetas emitidas por esta via queda por decidir (D-42) xd
@@ -942,7 +951,7 @@ BEGIN
     SET @nombre_completo = NULLIF(LTRIM(RTRIM(@nombre_completo)), N'');
     SET @cedula = NULLIF(LTRIM(RTRIM(@cedula)), '');
     IF @nombre_completo IS NULL AND @cedula IS NULL THROW 51009, N'Indique la cédula del médico o su nombre completo.', 1;
-    SELECT r.folio AS prescriptionFolio, r.fecha_emision AS issuedAt, c.folio AS appointmentFolio, r.nombre_paciente_congelado AS patient, r.edad_paciente_anios AS patientAgeYears,
+    SELECT r.folio AS prescriptionFolio, dbo.fn_hora_local(r.fecha_emision) AS issuedAt, c.folio AS appointmentFolio, r.nombre_paciente_congelado AS patient, r.edad_paciente_anios AS patientAgeYears,
            r.nombre_doctor_congelado AS doctor, r.cedula_doctor_congelada AS doctorLicense, r.diagnostico AS diagnosis,
            pr.numero_linea AS lineNumber, pr.texto_medicamento AS medication, pr.instrucciones AS instructions,
            r.tratamiento AS treatment, r.duracion_tratamiento AS treatmentDuration, r.observaciones AS observations
@@ -972,7 +981,7 @@ SELECT c.folio AS folio,
        c.fecha_inicio AS startAt,
        r.fecha_inicio AS startedAt,
        dbo.fn_fin_ventana_clinica(c.fecha_inicio) AS windowEndsAt,
-       CAST(CASE WHEN c.id_estado_cita = 2 AND dbo.fn_recepcion_puede_declarar(c.fecha_inicio, SYSUTCDATETIME()) = 1 THEN 1 ELSE 0 END AS bit) AS canDeclare
+       CAST(CASE WHEN c.id_estado_cita = 2 AND dbo.fn_recepcion_puede_declarar(c.fecha_inicio, r.fecha_inicio, SYSUTCDATETIME()) = 1 THEN 1 ELSE 0 END AS bit) AS canDeclare
 FROM dbo.receta AS r
 JOIN dbo.cita AS c ON c.id_cita = r.id_cita
 JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente

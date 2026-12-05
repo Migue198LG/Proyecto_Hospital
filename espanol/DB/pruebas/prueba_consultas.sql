@@ -429,8 +429,6 @@ SET @sql = CONCAT(@pref, N'@motivo = N''', REPLICATE('m', 301), N''', @atencion 
 EXEC #t N'Declarar: un motivo de 301 caracteres da 51009', @sql, 51009;
 SET @sql = @pref + N'@motivo = N''Urgencia'', @atencion = ''full'';';
 EXEC #t N'Declarar: una atencion que no es none ni partial da 51009', @sql, 51009;
-SET @sql = @pref + N'@motivo = N''Urgencia'', @atencion = ''none'';';
-EXEC #t N'Declarar (C-35): sin atencion con receta en curso da 51146', @sql, 51146;
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.receta WHERE id_cita = @c4 AND estado = 'in_progress') AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @c4 AND id_estado_cita = 2)
                 AND NOT EXISTS (SELECT 1 FROM dbo.caso_seguimiento_consulta WHERE id_cita = @c4) THEN 1 ELSE 0 END;
 EXEC #verificar N'Declarar: los rechazos no cambian nada', @ok, N'un rechazo escribio algo';
@@ -467,12 +465,29 @@ SET @sql = CONCAT(N'EXEC dbo.usp_iniciar_consulta_con_referencia @folio_cita = '
 EXEC #t N'Declarar (recepcion): se inicia la consulta', @sql, 0;
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_consultas_en_curso_recepcion WHERE folio = @f5 AND startedAt = @i5) THEN 1 ELSE 0 END;
 EXEC #verificar N'Recepcion: la vista de consultas en curso muestra la consulta (sin contenido clinico)', @ok, N'la vista no la muestra';
-SET @sql = CONCAT(N'EXEC dbo.usp_declarar_consulta_incompleta_con_referencia @folio_cita = ''', @f5, N''', @id_cuenta = ', @rec, N', @tipo = ''receptionist'', @motivo = N''El doctor no puede atender'', @atencion = ''partial'', @ip_cliente = ''', @ip, N''', @fecha_referencia = ''', CONVERT(varchar(30), DATEADD(hour, 5, @i5), 126), N''';');
-EXEC #t N'Declarar (recepcion): declara una consulta iniciada el mismo dia dentro de la ventana', @sql, 0;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.caso_seguimiento_consulta WHERE id_cita = @c5 AND tipo_declara = 'receptionist' AND id_cuenta_apertura = @rec AND atencion_brindada = 'partial')
+SET @sql = CONCAT(N'EXEC dbo.usp_declarar_consulta_incompleta_con_referencia @folio_cita = ''', @f5, N''', @id_cuenta = ', @rec, N', @tipo = ''receptionist'', @motivo = N''El doctor no puede atender'', @atencion = ''none'', @ip_cliente = ''', @ip, N''', @fecha_referencia = ''', CONVERT(varchar(30), DATEADD(hour, 5, @i5), 126), N''';');
+EXEC #t N'Declarar (D-92): recepcion declara Sin atencion una consulta iniciada el mismo dia, con la receta en curso', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.caso_seguimiento_consulta WHERE id_cita = @c5 AND tipo_declara = 'receptionist' AND id_cuenta_apertura = @rec AND atencion_brindada = 'none' AND id_receta IS NOT NULL)
                 AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @c5 AND id_estado_cita = 8)
                 AND EXISTS (SELECT 1 FROM dbo.bitacora_historial_consulta WHERE id_cita = @c5 AND tipo_actor = 'receptionist' AND desenlace_consulta = 'incomplete' AND ip_cliente = @ip) THEN 1 ELSE 0 END;
-EXEC #verificar N'Declarar (recepcion): caso, cita en 8 e historial con el actor recepcion', @ok, N'la declaracion de recepcion no quedo como se esperaba';
+EXEC #verificar N'Declarar (D-92): el caso guarda sin atencion y la receta en curso, la cita queda en 8 y el historial lleva al actor recepcion', @ok, N'la declaracion de recepcion no quedo como se esperaba';
+
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.receta WHERE id_cita = @c5 AND estado = 'incomplete') THEN 1 ELSE 0 END;
+EXEC #verificar N'Declarar (D-92): la receta de la consulta declarada Sin atencion queda incompleta y se conserva', @ok, N'la receta no quedo incompleta';
+
+-- D-92: la atencion parcial ya no se ata a una receta: una declaracion Parcial sin receta es valida (la CK que lo exigia se reemplazo) xd
+DECLARE @pz int, @cz int, @fz varchar(20), @iz datetime2(3);
+EXEC #mk_pac @run, 30, '1996-06-06', 0, @pz OUTPUT, @pc OUTPUT;
+EXEC #nueva @run, 30, 2, @doc, @e_mge, @room, @s0, 1, @rec, @pz, @cz OUTPUT, @fz OUTPUT, @iz OUTPUT;
+SET @sql = CONCAT(N'DECLARE @i int; BEGIN TRANSACTION; EXEC dbo.usp_candados_consulta @folio_cita = ''', @fz, N''', @id_doctor = ', @doc,
+    N', @id_cita = @i OUTPUT; EXEC dbo.usp_marcar_consulta_incompleta @id_cita = @i, @tipo_declara = ''system'', @id_cuenta = NULL, @motivo = N''Prueba D-92'', @atencion = ''partial'', @ip_cliente = NULL, @ref = ''',
+    CONVERT(varchar(30), DATEADD(minute, 10, @iz), 126), N'''; COMMIT TRANSACTION;');
+EXEC #t N'Declarar (D-92): Atencion parcial sin receta es valida', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.caso_seguimiento_consulta WHERE id_cita = @cz AND atencion_brindada = 'partial' AND id_receta IS NULL)
+                AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @cz AND id_estado_cita = 8) THEN 1 ELSE 0 END;
+EXEC #verificar N'Declarar (D-92): el caso queda con atencion parcial y sin receta', @ok, N'el caso no quedo como se esperaba';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_caso_seguimiento_consulta_atencion_parcial_con_receta') THEN 1 ELSE 0 END;
+EXEC #verificar N'Declarar (D-92): la CK que ataba la atencion parcial a la receta ya no existe', @ok, N'la CK sigue';
 
 -- ===== Ventana clinica de 24 h (D-57; P-05 y Q-8 PROVISIONALES) xd
 -- El limite exacto ya esta fuera: antes pasa, en W da 51144 y marca la consulta (sistema, atencion parcial) xd
@@ -638,7 +653,8 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM #mis) = 4
                 AND (SELECT COUNT(DISTINCT prescriptionFolio) FROM #mis) = 3
                 AND (SELECT COUNT(*) FROM #mis WHERE medication IS NULL) = 1
                 AND EXISTS (SELECT 1 FROM #mis WHERE prescriptionFolio = @fol AND appointmentFolio = @f2 AND medication = N'Naproxeno 500 mg' AND lineNumber = 1 AND diagnosis = N'Lumbalgia mecánica' AND treatmentDuration = N'5 días'
-                            AND doctor = dbo.fn_nombre_doctor(@doc) AND patientAgeYears = 37)
+                            AND doctor = dbo.fn_nombre_doctor(@doc) AND patientAgeYears = 37
+                            AND issuedAt = (SELECT dbo.fn_hora_local(fecha_emision) FROM dbo.receta WHERE folio = @fol))
                 AND NOT EXISTS (SELECT 1 FROM #mis WHERE prescriptionFolio = @fcm OR prescriptionFolio = (SELECT folio FROM dbo.receta WHERE id_cita = @cpb)) THEN 1 ELSE 0 END;
 EXEC #verificar N'Rubrica 3P: una fila por medicamento (4 filas de 3 recetas, una sin medicamento), datos congelados, sin las de otro doctor ni las que estan en curso', @ok, N'la lista del doctor no coincide';
 SET @sql = CONCAT(N'DELETE FROM #mis; INSERT INTO #mis EXEC dbo.usp_recetas_emitidas_medico @nombre_completo = N''', dbo.fn_nombre_doctor(@doc), N''';');
@@ -660,6 +676,8 @@ SET @ok = CASE WHEN @ced_007 IS NOT NULL
                 AND (SELECT COUNT(*) FROM #mis) = (SELECT COUNT(*) FROM dbo.receta r LEFT JOIN dbo.partida_receta pr ON pr.id_receta = r.id_receta WHERE r.estado = 'issued' AND r.cedula_doctor_congelada = @ced_007)
                 AND NOT EXISTS (SELECT 1 FROM #mis WHERE doctorLicense <> @ced_007 OR diagnosis IS NULL) THEN 1 ELSE 0 END;
 EXEC #verificar N'Rubrica 3P (007): una fila por medicamento y una por receta sin medicamentos, solo emitidas y todas del doctor', @ok, N'las filas no coinciden con las recetas de 007';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.receta WHERE estado = 'issued' AND folio LIKE 'REC-%' AND duracion_tratamiento = N'Según indicación médica') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-112: las recetas de 007 reciben una duracion neutral (dato de prueba)', @ok, N'las recetas de 007 no tienen la duracion de relleno';
 -- El doctor lee su receta por el folio de la cita xd
 SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_doctor @identificador_doctor = ''', @id_doc, N''', @folio = ''', @f2, N''';');
 EXEC #t N'Lectura del doctor: la receta final por el folio de la cita', @sql, 0;

@@ -27,7 +27,7 @@ export const staffConsultationsRouter = Router();
 export const prescriptionsRouter = Router();
 
 const APPOINTMENT_FOLIO = /^CIT-\d{4}-\d{6}$/;
-const ANY_FOLIO = /^(CIT|RCT)-\d{4}-\d{6}$/;
+const ANY_FOLIO = /^(CIT|RCT|REC)-\d{4}-\d{6}$/;
 const REVISION = /^0x[0-9A-Fa-f]{16}$/;
 const MAX_LINES = 30;
 
@@ -44,9 +44,9 @@ const textOrNull = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string' || v.length > max) throw new AppError('VALIDATION_ERROR');
   return v;
 };
-const numberOrNull = (v: unknown): number | null => {
+const numberOrNull = (v: unknown, max = 1000): number | null => {
   if (v === null || v === undefined) return null;
-  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v >= 1000) throw new AppError('VALIDATION_ERROR');
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v >= max) throw new AppError('VALIDATION_ERROR');
   return v;
 };
 function lines<K extends string>(v: unknown, textKey: 'text', other: K): Array<{ text: string } & Record<K, string>> {
@@ -64,7 +64,7 @@ export function parseSaveBody(body: unknown): SaveConsultationRequest {
   return {
     revision: o.revision,
     weightKg: numberOrNull(o.weightKg),
-    heightM: numberOrNull(o.heightM),
+    heightM: numberOrNull(o.heightM, 10), // metres: under 10, so 170 (centimetres) is a 400 and never an overflow of Decimal(4,2) xd
     findings: textOrNull(o.findings, 20000),
     diagnosis: textOrNull(o.diagnosis, 20000),
     treatment: textOrNull(o.treatment, 20000),

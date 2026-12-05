@@ -150,7 +150,7 @@ export function closeConsultation(folio: string, doctor: string, revision: strin
 function declare(c: MockCase, careProvided: 'none' | 'partial'): DeclareIncompleteResponse {
   if (c.state !== 'none' && c.state !== 'in_progress') throw new AppError('CONSULTATION_NOT_IN_PROGRESS');
   if (c.status !== 2) throw new AppError('CONSULTATION_WRONG_STATUS');
-  if (c.state === 'none' || careProvided === 'none') throw new AppError('INCOMPLETE_DECLARATION_NOT_ALLOWED');
+  if (c.state === 'none') throw new AppError('INCOMPLETE_DECLARATION_NOT_ALLOWED');
   c.state = 'incomplete';
   c.status = 8;
   return { caseId: 1, appointmentFolio: c.folio, appointmentStatus: 'Atención incompleta' };
