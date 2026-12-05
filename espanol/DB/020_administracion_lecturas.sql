@@ -83,13 +83,15 @@ LEFT JOIN dbo.receta AS r ON r.folio = b.folio_receta AND r.estado = 'issued' AN
 GO
 
 -- Rubrica: historial de las citas de un paciente para su doctor (una vista en lugar de disparadores). Una fila por movimiento de estado de cita.
--- El diagnostico sale solo de la receta emitida de esa cita; con la consulta en curso o incompleta es nulo (D-42). doctorId es el doctor de la cita:
--- el procedimiento filtra por el doctor de la sesion, asi que solo se ven pacientes con los que se tiene o se tuvo cita xd
+-- D-114: el diagnostico solo aparece en las recetas EMITIDAS por el medico que consulta; en las demas se muestra el guion largo. D-42: nunca el de una
+-- consulta en curso ni el de una incompleta. La vista no decide quien consulta: expone el medico que emitio la receta (issuerId, nulo si la receta no esta
+-- emitida) y el diagnostico de una receta emitida, y el procedimiento los enmascara segun el doctor de la sesion; por eso la vista no se concede.
+-- PROVISIONAL (pregunta abierta, rubrica): el doctor ve los movimientos de TODAS las citas de un paciente con el que tiene o tuvo una cita (no solo las
+-- suyas), pero el diagnostico solo de sus propias recetas emitidas xd
 CREATE OR ALTER VIEW dbo.vw_doctor_bitacora_citas
 AS
 SELECT b.id_bitacora_estado_cita AS logId,
        b.fecha_registro AS loggedAt,
-       c.id_doctor AS doctorId,
        c.id_paciente AS patientId,
        b.folio_cita AS folio,
        b.fecha_inicio_cita AS appointmentAt,
@@ -98,7 +100,8 @@ SELECT b.id_bitacora_estado_cita AS logId,
        e.nombre AS specialty,
        b.precio AS cost,
        CONCAT(p.nombre, N' ', p.apellido_paterno, CASE WHEN p.apellido_materno IS NULL THEN N'' ELSE N' ' + p.apellido_materno END) AS patient,
-       CASE WHEN r.estado = 'issued' THEN r.diagnostico END AS diagnosis
+       CASE WHEN r.estado = 'issued' THEN r.id_doctor END AS issuerId,
+       CASE WHEN r.estado = 'issued' THEN r.diagnostico END AS issuedDiagnosis
 FROM dbo.bitacora_estado_cita AS b
 JOIN dbo.cita AS c ON c.id_cita = b.id_cita
 JOIN dbo.estado_cita AS en ON en.id_estado_cita = b.id_estado_cita_nuevo
@@ -248,27 +251,30 @@ BEGIN
         THROW 51181, N'Indique el paciente por su identificador o por su nombre completo, no por los dos.', 1;
     IF @id_paciente IS NOT NULL AND @id_paciente < 1 THROW 51181, N'El identificador del paciente no es válido.', 1;
     IF @nombre_paciente IS NOT NULL AND (LEN(@nombre_paciente) < 3 OR LEN(@nombre_paciente) > 200) THROW 51181, N'El nombre del paciente lleva de 3 a 200 caracteres.', 1;
+    -- Alcance: solo pacientes con los que el doctor tiene o tuvo una cita. D-114: el diagnostico solo de las recetas emitidas por este doctor; las demas, el guion largo xd
     SELECT @total = COUNT(*) FROM dbo.vw_doctor_bitacora_citas AS v
-    WHERE v.doctorId = @doctor AND (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI);
-    SELECT v.logId, v.loggedAt, v.folio, v.appointmentAt, v.status, v.doctor, v.specialty, v.cost, v.patient, v.diagnosis
+    WHERE (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI)
+      AND EXISTS (SELECT 1 FROM dbo.cita AS c WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor);
+    SELECT v.logId, v.loggedAt, v.folio, v.appointmentAt, v.status, v.doctor, v.specialty, v.cost, v.patient,
+           CASE WHEN v.issuerId = @doctor THEN v.issuedDiagnosis ELSE CAST(N'—' AS nvarchar(max)) END AS diagnosis
     FROM dbo.vw_doctor_bitacora_citas AS v
-    WHERE v.doctorId = @doctor AND (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI)
+    WHERE (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI)
+      AND EXISTS (SELECT 1 FROM dbo.cita AS c WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor)
     ORDER BY v.loggedAt DESC, v.logId DESC
     OFFSET (CAST(@pagina - 1 AS bigint) * @tamano) ROWS FETCH NEXT @tamano ROWS ONLY;
 END;
 GO
 
 -- ============================================================ xd
--- Ticket del paciente (rubrica: funcion con el total a pagar) xd
+-- Ticket del paciente (D-113: total ya pagado, solo lectura) xd
 -- ============================================================ xd
 
--- Desglose de lo que el paciente adquirio: los servicios (solicitud_servicio, con el precio congelado; 012 rechaza las lineas de servicio, asi que el
--- precio sale de la solicitud y no de linea_venta) y los medicamentos (lineas de las ventas cuyo comprador es el paciente). payState: un servicio
--- esta pagado si su reserva tiene pago en linea o si una linea de una venta finalizada lo cobra en caja, y adeudado si no; una linea de medicamento
--- esta pagada si su venta esta finalizada y adeudada si sigue en borrador. @lectura: 'paid' (solo lo pagado), 'owed' (solo lo adeudado) o 'both'; otro
--- valor no devuelve filas. PROVISIONAL (pregunta abierta): la lectura que usa el ticket la decide el dueno, por eso es un parametro. ticketTotal es la
--- suma de lineTotal de las filas devueltas, repetida en cada una; sin filas el total es cero (usar fn_total_ticket_paciente) xd
-CREATE OR ALTER FUNCTION dbo.fn_ticket_paciente (@id_paciente int, @lectura varchar(8))
+-- D-113: el ticket del paciente es de solo lectura y trae SOLO lo ya pagado: las compras de servicios pagadas (solicitud_servicio, con el precio
+-- congelado; 012 rechaza las lineas de servicio, asi que el precio sale de la solicitud y no de linea_venta) mas las lineas de las ventas de
+-- medicamentos finalizadas cuyo comprador es el paciente. Un servicio esta pagado si su reserva tiene pago en linea o si una linea de una venta
+-- finalizada lo cobra en caja; una venta en borrador y un servicio sin pago no cuentan. Lo adeudado bajo D-94 queda fuera mientras no exista la fase 9.
+-- ticketTotal es la suma de lineTotal de las filas, repetida en cada una; sin filas el total es cero (usar fn_total_ticket_paciente) xd
+CREATE OR ALTER FUNCTION dbo.fn_ticket_paciente (@id_paciente int)
 RETURNS TABLE
 AS
 RETURN
@@ -280,44 +286,56 @@ RETURN
                CAST(ss.cantidad AS int) AS quantity,
                ss.precio_unitario AS unitPrice,
                CAST(ss.cantidad * ss.precio_unitario AS decimal(12,2)) AS lineTotal,
-               CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.pago_en_linea AS pl WHERE pl.id_reserva_servicio = ss.id_reserva_servicio)
-                           OR EXISTS (SELECT 1 FROM dbo.linea_venta AS l2 JOIN dbo.venta AS v2 ON v2.id_venta = l2.id_venta AND v2.estado = 'finalized'
-                                      WHERE l2.id_solicitud_servicio = ss.id_solicitud_servicio)
-                         THEN 'paid' ELSE 'owed' END AS varchar(4)) AS payState,
                ss.fecha_creacion AS createdAt
         FROM dbo.solicitud_servicio AS ss
         JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio
         WHERE r.id_paciente = @id_paciente
+          AND (EXISTS (SELECT 1 FROM dbo.pago_en_linea AS pl WHERE pl.id_reserva_servicio = ss.id_reserva_servicio)
+               OR EXISTS (SELECT 1 FROM dbo.linea_venta AS l2 JOIN dbo.venta AS v2 ON v2.id_venta = l2.id_venta AND v2.estado = 'finalized'
+                          WHERE l2.id_solicitud_servicio = ss.id_solicitud_servicio))
         UNION ALL
-        SELECT 'medication', ISNULL(v.folio_recibo, N'Venta sin cobrar'), m.nombre, lv.cantidad, lv.precio_unitario,
-               CAST(lv.cantidad * lv.precio_unitario AS decimal(12,2)),
-               CAST(CASE WHEN v.estado = 'finalized' THEN 'paid' ELSE 'owed' END AS varchar(4)),
-               ISNULL(v.fecha_finalizacion, v.fecha_creacion)
+        SELECT 'medication', v.folio_recibo, m.nombre, lv.cantidad, lv.precio_unitario,
+               CAST(lv.cantidad * lv.precio_unitario AS decimal(12,2)), v.fecha_finalizacion
         FROM dbo.linea_venta AS lv
-        JOIN dbo.venta AS v ON v.id_venta = lv.id_venta
+        JOIN dbo.venta AS v ON v.id_venta = lv.id_venta AND v.estado = 'finalized'
         JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
         WHERE v.id_paciente = @id_paciente AND lv.id_medicamento IS NOT NULL
     )
-    SELECT l.kind, l.reference, l.itemName, l.quantity, l.unitPrice, l.lineTotal, l.payState, l.createdAt,
+    SELECT l.kind, l.reference, l.itemName, l.quantity, l.unitPrice, l.lineTotal, l.createdAt,
            CAST(SUM(l.lineTotal) OVER () AS decimal(12,2)) AS ticketTotal
     FROM lineas AS l
-    WHERE @lectura IN ('paid', 'owed', 'both') AND (@lectura = 'both' OR l.payState = @lectura)
 );
 GO
 
--- Total a pagar del ticket: la suma del desglose segun la lectura; cero si no hay lineas y nulo si la lectura no es valida xd
-CREATE OR ALTER FUNCTION dbo.fn_total_ticket_paciente (@id_paciente int, @lectura varchar(8))
+-- Total ya pagado del paciente: la suma del desglose; cero si no hay compras pagadas xd
+CREATE OR ALTER FUNCTION dbo.fn_total_ticket_paciente (@id_paciente int)
 RETURNS decimal(12,2)
 AS
 BEGIN
-    IF @lectura IS NULL OR @lectura NOT IN ('paid', 'owed', 'both') RETURN NULL;
-    RETURN ISNULL((SELECT SUM(t.lineTotal) FROM dbo.fn_ticket_paciente(@id_paciente, @lectura) AS t), 0);
+    RETURN ISNULL((SELECT SUM(t.lineTotal) FROM dbo.fn_ticket_paciente(@id_paciente) AS t), 0);
+END;
+GO
+
+-- Envoltorio del ticket: lo emite solo el administrador (usp_resolver_administrador: recepcion, caja y doctores reciben 51040) y devuelve el desglose
+-- con el total en cada fila. Sin concesion y sin ruta por ahora: no se llama desde la aplicacion xd
+CREATE OR ALTER PROCEDURE dbo.usp_ticket_paciente
+    @identificador_administrador varchar(20),
+    @id_paciente int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+    IF @id_paciente IS NULL OR @id_paciente < 1 THROW 51181, N'El identificador del paciente no es válido.', 1;
+    SELECT t.kind, t.reference, t.itemName, t.quantity, t.unitPrice, t.lineTotal, t.createdAt, t.ticketTotal
+    FROM dbo.fn_ticket_paciente(@id_paciente) AS t
+    ORDER BY t.createdAt, t.reference;
 END;
 GO
 
 -- ============================================================ xd
 -- Permisos (D-51): solo EXECUTE de los dos procedimientos del administrador y SELECT de la busqueda de clientes del cajero. Ni las bitacoras ni sus
--- vistas se leen directamente, y los ayudantes no se conceden. El historial de citas del doctor y las funciones del ticket quedan SIN concesion
+-- vistas se leen directamente, y los ayudantes no se conceden. El historial de citas del doctor, las funciones del ticket y su envoltorio quedan SIN concesion
 -- y sin ruta hasta que el dueno decida (prioridad de la rubrica) xd
 -- ============================================================ xd
 

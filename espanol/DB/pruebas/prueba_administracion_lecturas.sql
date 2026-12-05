@@ -29,6 +29,7 @@ CREATE TABLE #r_est (logId bigint, loggedAt datetime2(3), folio varchar(20), pre
                      policy nvarchar(100), band nvarchar(100), refundedAmount decimal(12,2), actor nvarchar(100), reason nvarchar(400));
 CREATE TABLE #r_his (logId bigint, loggedAt datetime2(3), username nvarchar(254), role nvarchar(100), ip varchar(45), folio varchar(20), doctor nvarchar(200),
                      patient nvarchar(300), prescriptionFolio varchar(20), outcome varchar(20), specialty nvarchar(100), room varchar(50));
+CREATE TABLE #r_tic (kind varchar(10), reference nvarchar(40), itemName nvarchar(200), quantity int, unitPrice decimal(12,2), lineTotal decimal(12,2), createdAt datetime2(3), ticketTotal decimal(12,2));
 CREATE TABLE #r_doc (logId bigint, loggedAt datetime2(3), folio varchar(20), appointmentAt datetime2(3), status nvarchar(100), doctor nvarchar(200),
                      specialty nvarchar(100), cost decimal(12,2), patient nvarchar(300), diagnosis nvarchar(max));
 GO
@@ -220,53 +221,82 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_I
               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.vw_busqueda_cliente_caja') AND name NOT IN (N'customerId', N'fullName')) THEN 1 ELSE 0 END;
 EXEC #verificar N'Cajero: vw_busqueda_cliente_caja trae solo identificador y nombre de cada cliente sin cuenta', @ok, N'vista de clientes';
 
--- ===== Doctor: historial de las citas de sus pacientes xd
+-- ===== Doctor: historial de las citas de sus pacientes (D-114) xd
+-- Un doctor A y un paciente P con una receta emitida por A y otra emitida por otro doctor: A ve todos los movimientos de P, pero el diagnostico solo de lo que emitio xd
+DECLARE @t3 int, @d2_id int, @d2 varchar(20), @p2 int, @p2_nombre nvarchar(300);
+SELECT TOP (1) @d2_id = c.id_doctor, @p2 = c.id_paciente
+FROM dbo.cita AS c
+JOIN dbo.empleado AS e ON e.id_empleado = c.id_doctor JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario
+WHERE cu.identificador_institucional LIKE 'DOC-%'
+  AND EXISTS (SELECT 1 FROM dbo.receta AS r JOIN dbo.cita AS c2 ON c2.id_cita = r.id_cita WHERE c2.id_paciente = c.id_paciente AND r.estado = 'issued' AND r.id_doctor = c.id_doctor)
+  AND EXISTS (SELECT 1 FROM dbo.receta AS r JOIN dbo.cita AS c2 ON c2.id_cita = r.id_cita WHERE c2.id_paciente = c.id_paciente AND r.estado = 'issued' AND r.id_doctor <> c.id_doctor)
+ORDER BY c.id_doctor, c.id_paciente;
+SET @d2 = (SELECT cu.identificador_institucional FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.id_empleado = @d2_id);
+SET @p2_nombre = (SELECT CONCAT(p.nombre, N' ', p.apellido_paterno, CASE WHEN p.apellido_materno IS NULL THEN N'' ELSE N' ' + p.apellido_materno END) FROM dbo.paciente AS p WHERE p.id_paciente = @p2);
+SET @ok = CASE WHEN @d2 IS NOT NULL AND @p2 IS NOT NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'D-114 preparacion: hay un doctor con un paciente que tiene recetas emitidas por el y por otro doctor', @ok, N'la semilla no tiene ese caso';
 DELETE FROM #r_doc;
-INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = @pac, @tamano = 100, @total = @t OUTPUT;
-SET @ok = CASE WHEN @t = (SELECT COUNT(*) FROM dbo.bitacora_estado_cita AS b JOIN dbo.cita AS c ON c.id_cita = b.id_cita WHERE c.id_doctor = @doc_id AND c.id_paciente = @pac)
-              AND @t > 0 AND (SELECT COUNT(*) FROM #r_doc) = CASE WHEN @t > 100 THEN 100 ELSE @t END THEN 1 ELSE 0 END;
-EXEC #verificar N'Doctor: por identificador de paciente devuelve los movimientos de sus citas con ese paciente', @ok, N'por identificador';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio WHERE c.id_doctor <> @doc_id OR c.id_paciente <> @pac)
-              AND NOT EXISTS (SELECT 1 FROM #r_doc WHERE doctor <> dbo.fn_nombre_doctor(@doc_id) OR patient <> @pac_nombre OR status IS NULL OR specialty IS NULL OR cost IS NULL) THEN 1 ELSE 0 END;
-EXEC #verificar N'Doctor: todas las filas son de citas del propio doctor, con medico, paciente, estado, especialidad y costo', @ok, N'alcance o columnas';
-DECLARE @t3 int;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = @p2, @tamano = 100, @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = (SELECT COUNT(*) FROM dbo.bitacora_estado_cita AS b JOIN dbo.cita AS c ON c.id_cita = b.id_cita WHERE c.id_paciente = @p2)
+              AND @t > 0 AND (SELECT COUNT(*) FROM #r_doc) = CASE WHEN @t > 100 THEN 100 ELSE @t END
+              AND EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio WHERE c.id_doctor <> @d2_id) THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: ve todos los movimientos de las citas del paciente con el que tiene cita, tambien las de otros doctores', @ok, N'por identificador';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio WHERE c.id_paciente <> @p2)
+              AND NOT EXISTS (SELECT 1 FROM #r_doc WHERE patient <> @p2_nombre OR status IS NULL OR specialty IS NULL OR cost IS NULL OR doctor IS NULL OR appointmentAt IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: todas las filas son del paciente pedido, con medico, paciente, fecha de la cita, estado, especialidad y costo', @ok, N'alcance o columnas';
+-- D-114: el diagnostico solo en las recetas emitidas por el doctor que consulta; en las demas, el guion largo; nunca el de una receta en curso o incompleta (D-42) xd
+SET @ok = CASE WHEN NOT EXISTS (
+        SELECT 1 FROM #r_doc AS x
+        OUTER APPLY (SELECT r.id_doctor, r.diagnostico, r.estado FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE c.folio = x.folio) AS q
+        WHERE (q.estado = 'issued' AND q.id_doctor = @d2_id AND x.diagnosis <> q.diagnostico)
+           OR NOT (q.estado = 'issued' AND q.id_doctor = @d2_id) AND ISNULL(x.diagnosis, N'') <> N'—')
+              AND EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio JOIN dbo.receta AS r ON r.id_cita = c.id_cita WHERE r.estado = 'issued' AND r.id_doctor = @d2_id AND x.diagnosis = r.diagnostico)
+              AND EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio JOIN dbo.receta AS r ON r.id_cita = c.id_cita WHERE r.estado = 'issued' AND r.id_doctor <> @d2_id AND x.diagnosis = N'—') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-114: el diagnostico aparece solo en las recetas emitidas por el doctor que consulta y en las demas sale "—"', @ok, N'diagnostico fuera de la regla';
+-- El mismo paciente visto por el otro doctor: el diagnostico de la receta emitida por el primero ya no se ve xd
+DECLARE @otro_id int = (SELECT TOP (1) c.id_doctor FROM dbo.cita AS c JOIN dbo.receta AS r ON r.id_cita = c.id_cita WHERE c.id_paciente = @p2 AND r.estado = 'issued' AND r.id_doctor <> @d2_id AND c.id_doctor = r.id_doctor);
+DECLARE @otro varchar(20) = (SELECT cu.identificador_institucional FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.id_empleado = @otro_id);
 DELETE FROM #r_doc;
-INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @nombre_paciente = @pac_nombre, @tamano = 100, @total = @t3 OUTPUT;
+IF @otro IS NOT NULL INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @otro, @id_paciente = @p2, @tamano = 100, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @otro IS NOT NULL AND NOT EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio JOIN dbo.receta AS r ON r.id_cita = c.id_cita
+                                                      WHERE r.estado = 'issued' AND r.id_doctor = @d2_id AND x.diagnosis <> N'—')
+              AND EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio JOIN dbo.receta AS r ON r.id_cita = c.id_cita WHERE r.estado = 'issued' AND r.id_doctor = @otro_id AND x.diagnosis = r.diagnostico) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-114: el otro doctor ve su propio diagnostico y "—" en el del primero', @ok, N'diagnostico del otro doctor';
+-- Por nombre, sin distinguir mayusculas xd
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @nombre_paciente = @p2_nombre, @tamano = 100, @total = @t3 OUTPUT;
 SET @ok = CASE WHEN @t3 = @t THEN 1 ELSE 0 END;
 EXEC #verificar N'Doctor: por nombre completo devuelve lo mismo que por identificador', @ok, N'por nombre';
-DECLARE @mayus nvarchar(300) = UPPER(@pac_nombre);
+DECLARE @mayus nvarchar(300) = UPPER(@p2_nombre);
 DELETE FROM #r_doc;
-INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @nombre_paciente = @mayus, @tamano = 100, @total = @t3 OUTPUT;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @nombre_paciente = @mayus, @tamano = 100, @total = @t3 OUTPUT;
 SET @ok = CASE WHEN @t3 = @t THEN 1 ELSE 0 END;
 EXEC #verificar N'Doctor: el nombre no distingue mayusculas', @ok, N'mayusculas';
+-- Alcance: un paciente con el que no tiene citas no devuelve filas, igual que uno inexistente xd
+DECLARE @p_sin int = (SELECT TOP (1) p.id_paciente FROM dbo.paciente AS p WHERE NOT EXISTS (SELECT 1 FROM dbo.cita AS c WHERE c.id_paciente = p.id_paciente AND c.id_doctor = @d2_id)
+                      AND EXISTS (SELECT 1 FROM dbo.bitacora_estado_cita AS b JOIN dbo.cita AS c ON c.id_cita = b.id_cita WHERE c.id_paciente = p.id_paciente) ORDER BY p.id_paciente);
 DELETE FROM #r_doc;
-INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = @pac_fuera, @total = @t3 OUTPUT;
-SET @ok = CASE WHEN @t3 = 0 AND NOT EXISTS (SELECT 1 FROM #r_doc) THEN 1 ELSE 0 END;
-EXEC #verificar N'Doctor: un paciente sin citas con el no devuelve filas ni error', @ok, N'paciente fuera de alcance';
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = @p_sin, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @p_sin IS NOT NULL AND @t3 = 0 AND NOT EXISTS (SELECT 1 FROM #r_doc) THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: un paciente con bitacora pero sin citas con el doctor no devuelve filas ni error', @ok, N'paciente fuera de alcance';
 DELETE FROM #r_doc;
-INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = 2147483647, @total = @t3 OUTPUT;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = 2147483647, @total = @t3 OUTPUT;
 SET @ok = CASE WHEN @t3 = 0 THEN 1 ELSE 0 END;
 EXEC #verificar N'Doctor: un paciente inexistente da la misma respuesta que uno fuera de alcance', @ok, N'paciente inexistente';
--- D-42: el diagnostico solo existe con la receta emitida de esa cita xd
+-- D-42: una consulta incompleta no muestra diagnostico, solo "—" xd
 DELETE FROM #r_doc;
 INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc_inc, @id_paciente = @pac_inc, @tamano = 100, @total = @t3 OUTPUT;
-SET @ok = CASE WHEN @t3 > 0 AND NOT EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.receta AS r ON r.id_cita = (SELECT id_cita FROM dbo.cita WHERE folio = x.folio)
-                                             WHERE r.estado <> 'issued' AND x.diagnosis IS NOT NULL)
-              AND EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.receta AS r ON r.id_cita = (SELECT id_cita FROM dbo.cita WHERE folio = x.folio) WHERE r.estado = 'incomplete') THEN 1 ELSE 0 END;
-EXEC #verificar N'D-42: en una consulta incompleta el diagnostico del doctor es nulo', @ok, N'diagnostico en incompleta';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.vw_doctor_bitacora_citas AS v JOIN dbo.receta AS r ON r.id_cita = (SELECT id_cita FROM dbo.cita WHERE folio = v.folio) WHERE r.estado <> 'issued' AND v.diagnosis IS NOT NULL)
-              AND EXISTS (SELECT 1 FROM dbo.vw_doctor_bitacora_citas AS v JOIN dbo.receta AS r ON r.id_cita = (SELECT id_cita FROM dbo.cita WHERE folio = v.folio) WHERE r.estado = 'issued' AND v.diagnosis = r.diagnostico) THEN 1 ELSE 0 END;
-EXEC #verificar N'D-42: la vista del doctor da el diagnostico solo de la receta emitida y nunca el de una receta en curso o incompleta', @ok, N'diagnostico de la vista';
-DECLARE @pac_dx int = (SELECT TOP (1) v.patientId FROM dbo.vw_doctor_bitacora_citas AS v WHERE v.doctorId = @doc_id AND v.diagnosis IS NOT NULL);
-DELETE FROM #r_doc;
-IF @pac_dx IS NOT NULL
-    INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = @pac_dx, @tamano = 100, @total = @t3 OUTPUT;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #r_doc WHERE diagnosis IS NOT NULL) THEN 1 ELSE 0 END;
-EXEC #verificar N'Doctor: con la receta emitida el diagnostico llega por el procedimiento', @ok, N'diagnostico emitido';
+SET @ok = CASE WHEN @t3 > 0 AND EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio JOIN dbo.receta AS r ON r.id_cita = c.id_cita WHERE r.estado = 'incomplete' AND x.diagnosis = N'—')
+              AND NOT EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio JOIN dbo.receta AS r ON r.id_cita = c.id_cita WHERE r.estado <> 'issued' AND x.diagnosis <> N'—') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-42: en una consulta incompleta el diagnostico del doctor es "—"', @ok, N'diagnostico en incompleta';
+-- Las diez columnas de la rubrica, en ese orden xd
+SET @ok = CASE WHEN (SELECT STRING_AGG(name, ',') WITHIN GROUP (ORDER BY column_ordinal) FROM sys.dm_exec_describe_first_result_set(N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''DOC-MGE-00001'', @id_paciente = 1', NULL, 0))
+                = N'logId,loggedAt,folio,appointmentAt,status,doctor,specialty,cost,patient,diagnosis' THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: el procedimiento devuelve exactamente las diez columnas pedidas (id, fecha del movimiento, folio, fecha de la cita, estado, medico, especialidad, costo, paciente, diagnostico)', @ok, N'columnas';
 -- Paginacion y orden xd
 DELETE FROM #r_doc;
-INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = @pac, @pagina = 1, @tamano = 1, @total = @t3 OUTPUT;
-SET @ok = CASE WHEN (SELECT COUNT(*) FROM #r_doc) = 1 AND @t3 = @t AND (SELECT logId FROM #r_doc) = (SELECT TOP (1) v.logId FROM dbo.vw_doctor_bitacora_citas AS v WHERE v.doctorId = @doc_id AND v.patientId = @pac ORDER BY v.loggedAt DESC, v.logId DESC) THEN 1 ELSE 0 END;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = @p2, @pagina = 1, @tamano = 1, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #r_doc) = 1 AND @t3 = @t AND (SELECT logId FROM #r_doc) = (SELECT TOP (1) v.logId FROM dbo.vw_doctor_bitacora_citas AS v WHERE v.patientId = @p2 ORDER BY v.loggedAt DESC, v.logId DESC) THEN 1 ELSE 0 END;
 EXEC #verificar N'Doctor: la pagina de una fila trae el movimiento mas reciente', @ok, N'orden del doctor';
 EXEC #esperar N'51181: ni identificador ni nombre', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}''', 51181;
 EXEC #esperar N'51181: identificador y nombre a la vez', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = 1, @nombre_paciente = N''Ana Perez''', 51181;
@@ -280,30 +310,32 @@ EXEC #esperar N'51009: sin identificador del doctor', N'EXEC dbo.usp_listar_bita
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.triggers AS t WHERE t.name LIKE N'%doctor%bitacora%' OR t.name LIKE N'%lectura%') THEN 1 ELSE 0 END;
 EXEC #verificar N'Rubrica: la lectura del doctor es una vista, sin disparadores nuevos', @ok, N'hay disparadores nuevos';
 
--- ===== Ticket del paciente: servicios adquiridos y medicamentos (rubrica) xd
--- Independiente de la funcion: la suma de las solicitudes de servicio del paciente y de las lineas de medicamento de sus ventas xd
+-- ===== Ticket del paciente (D-113): total ya pagado de servicios y medicamentos xd
+-- Independiente de la funcion: servicios con pago en linea o cobrados en una venta finalizada, y lineas de medicamento de ventas finalizadas xd
 SET @ok = CASE WHEN NOT EXISTS (
         SELECT 1 FROM dbo.paciente AS p
-        WHERE ISNULL(dbo.fn_total_ticket_paciente(p.id_paciente, 'both'), -1)
-              <> ISNULL((SELECT SUM(CAST(ss.cantidad * ss.precio_unitario AS decimal(12,2))) FROM dbo.solicitud_servicio AS ss JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio WHERE r.id_paciente = p.id_paciente), 0)
-                 + ISNULL((SELECT SUM(CAST(lv.cantidad * lv.precio_unitario AS decimal(12,2))) FROM dbo.linea_venta AS lv JOIN dbo.venta AS v ON v.id_venta = lv.id_venta WHERE v.id_paciente = p.id_paciente AND lv.id_medicamento IS NOT NULL), 0)) THEN 1 ELSE 0 END;
-EXEC #verificar N'Ticket: para cada paciente de la semilla el total "both" es la suma de sus servicios y de sus medicamentos', @ok, N'total distinto de la suma independiente';
+        WHERE dbo.fn_total_ticket_paciente(p.id_paciente)
+              <> ISNULL((SELECT SUM(CAST(ss.cantidad * ss.precio_unitario AS decimal(12,2))) FROM dbo.solicitud_servicio AS ss JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio
+                         WHERE r.id_paciente = p.id_paciente
+                           AND (r.id_reserva_servicio IN (SELECT id_reserva_servicio FROM dbo.pago_en_linea WHERE id_reserva_servicio IS NOT NULL)
+                                OR ss.id_solicitud_servicio IN (SELECT l.id_solicitud_servicio FROM dbo.linea_venta AS l JOIN dbo.venta AS v ON v.id_venta = l.id_venta WHERE v.estado = 'finalized' AND l.id_solicitud_servicio IS NOT NULL))), 0)
+                 + ISNULL((SELECT SUM(CAST(lv.cantidad * lv.precio_unitario AS decimal(12,2))) FROM dbo.linea_venta AS lv JOIN dbo.venta AS v ON v.id_venta = lv.id_venta
+                           WHERE v.id_paciente = p.id_paciente AND v.estado = 'finalized' AND lv.id_medicamento IS NOT NULL), 0)) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-113: para cada paciente de la semilla el total es la suma de sus servicios pagados y de sus medicamentos de ventas finalizadas', @ok, N'total distinto de la suma independiente';
 DECLARE @tp int = (SELECT TOP (1) p.id_paciente FROM dbo.paciente AS p
-                   WHERE EXISTS (SELECT 1 FROM dbo.reserva_servicio AS r WHERE r.id_paciente = p.id_paciente) AND EXISTS (SELECT 1 FROM dbo.venta AS v WHERE v.id_paciente = p.id_paciente)
-                   ORDER BY dbo.fn_total_ticket_paciente(p.id_paciente, 'both') DESC, p.id_paciente);
-DECLARE @pag_serv decimal(12,2) = dbo.fn_total_ticket_paciente(@tp, 'paid'), @deb_base decimal(12,2) = dbo.fn_total_ticket_paciente(@tp, 'owed');
-SET @ok = CASE WHEN @tp IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp, 'both') WHERE kind = 'service') AND EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp, 'both') WHERE kind = 'medication') THEN 1 ELSE 0 END;
-EXEC #verificar N'Ticket: hay un paciente de la semilla con servicios y con medicamentos', @ok, N'sin paciente con ambos';
-SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp, 'both') WHERE kind = 'service')
-                  = (SELECT COUNT(*) FROM dbo.solicitud_servicio AS ss JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio WHERE r.id_paciente = @tp)
-              AND (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp, 'both') WHERE kind = 'medication')
-                  = (SELECT COUNT(*) FROM dbo.linea_venta AS lv JOIN dbo.venta AS v ON v.id_venta = lv.id_venta WHERE v.id_paciente = @tp AND lv.id_medicamento IS NOT NULL) THEN 1 ELSE 0 END;
-EXEC #verificar N'Ticket: cada solicitud de servicio y cada linea de medicamento aparece una sola vez (un servicio cobrado en caja no se cuenta dos veces)', @ok, N'filas duplicadas o faltantes';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp, 'both') AS t WHERE t.ticketTotal <> dbo.fn_total_ticket_paciente(@tp, 'both') OR t.lineTotal <> t.quantity * t.unitPrice) THEN 1 ELSE 0 END;
-EXEC #verificar N'Ticket: el desglose lleva el total en cada fila y cada linea es cantidad por precio', @ok, N'desglose';
-SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(@tp, 'both') = @pag_serv + @deb_base AND @pag_serv > 0 THEN 1 ELSE 0 END;
-EXEC #verificar N'Ticket: pagado mas adeudado es el total de ambos', @ok, N'paid + owed <> both';
--- Servicio sin pago y venta en borrador del paciente: lo adeudado sube exactamente por sus montos xd
+                   WHERE EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(p.id_paciente) WHERE kind = 'service') AND EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(p.id_paciente) WHERE kind = 'medication')
+                   ORDER BY dbo.fn_total_ticket_paciente(p.id_paciente) DESC, p.id_paciente);
+DECLARE @tot_base decimal(12,2) = dbo.fn_total_ticket_paciente(@tp), @filas_base int = (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp));
+SET @ok = CASE WHEN @tp IS NOT NULL AND @tot_base > 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-113: hay un paciente de la semilla con servicios pagados y con medicamentos', @ok, N'sin paciente con ambos';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp) AS t WHERE t.ticketTotal <> @tot_base OR t.lineTotal <> t.quantity * t.unitPrice OR t.reference IS NULL)
+              AND (SELECT SUM(lineTotal) FROM dbo.fn_ticket_paciente(@tp)) = @tot_base THEN 1 ELSE 0 END;
+EXEC #verificar N'D-113: el desglose lleva el total en cada fila, cada linea es cantidad por precio y la suma de las lineas es el total', @ok, N'desglose';
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp) WHERE kind = 'medication')
+                  = (SELECT COUNT(*) FROM dbo.linea_venta AS lv JOIN dbo.venta AS v ON v.id_venta = lv.id_venta WHERE v.id_paciente = @tp AND v.estado = 'finalized' AND lv.id_medicamento IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp) AS t WHERE t.kind = 'service' AND NOT EXISTS (SELECT 1 FROM dbo.reserva_servicio AS r WHERE r.folio = t.reference AND r.id_paciente = @tp)) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-113: cada linea de medicamento de una venta finalizada aparece una vez y cada servicio es de una reserva del paciente (un servicio cobrado en caja no se cuenta como medicamento ni dos veces)', @ok, N'filas duplicadas o ajenas';
+-- Lo adeudado no cuenta (D-113): un servicio sin pago y una venta en borrador del paciente no cambian ni el total ni el desglose xd
 DECLARE @caj_cta int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = @caj), @med int = (SELECT TOP (1) id_medicamento FROM dbo.medicamento ORDER BY id_medicamento);
 DECLARE @t_serv smallint, @t_nombre nvarchar(80), @t_turno tinyint, @t_lab nvarchar(80), @t_res int, @t_venta int;
 SELECT TOP (1) @t_serv = id_servicio, @t_nombre = nombre_servicio_congelado, @t_turno = id_turno_programado, @t_lab = nombre_laboratorio_congelado FROM dbo.solicitud_servicio ORDER BY id_solicitud_servicio;
@@ -314,19 +346,32 @@ VALUES (@t_serv, @t_nombre, @t_res, 2, 77.00, '2095-01-01T21:00:00', '2095-01-01
 INSERT INTO dbo.venta (id_cuenta_cajero, id_paciente, estado) VALUES (@caj_cta, @tp, 'draft');
 SET @t_venta = SCOPE_IDENTITY();
 INSERT INTO dbo.linea_venta (id_venta, numero_linea, id_medicamento, cantidad, precio_unitario) VALUES (@t_venta, 1, @med, 3, 12.50);
-SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(@tp, 'owed') = @deb_base + 154.00 + 37.50 AND dbo.fn_total_ticket_paciente(@tp, 'paid') = @pag_serv
-              AND dbo.fn_total_ticket_paciente(@tp, 'both') = @pag_serv + @deb_base + 191.50 THEN 1 ELSE 0 END;
-EXEC #verificar N'Ticket: un servicio sin pago (2 x 77.00) y una linea de venta en borrador (3 x 12.50) suman 191.50 a lo adeudado y nada a lo pagado', @ok, N'lo adeudado no subio 191.50';
-SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp, 'owed') WHERE reference = 'SRV-2095-000001' AND kind = 'service' AND lineTotal = 154.00) = 1
-              AND (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp, 'owed') WHERE reference = N'Venta sin cobrar' AND kind = 'medication' AND lineTotal = 37.50) = 1
-              AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp, 'paid') WHERE reference IN ('SRV-2095-000001', N'Venta sin cobrar'))
-              AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp, 'owed') WHERE payState <> 'owed') THEN 1 ELSE 0 END;
-EXEC #verificar N'Ticket: la lectura owed solo trae lo adeudado y la lectura paid no trae esas dos lineas', @ok, N'lecturas mezcladas';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp, 'otra')) AND dbo.fn_total_ticket_paciente(@tp, 'otra') IS NULL AND dbo.fn_total_ticket_paciente(@tp, NULL) IS NULL
-              AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(2147483647, 'both')) AND dbo.fn_total_ticket_paciente(2147483647, 'both') = 0 THEN 1 ELSE 0 END;
-EXEC #verificar N'Ticket: una lectura no valida no devuelve filas ni total, y un paciente sin compras da cero', @ok, N'casos limite';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.fn_ticket_paciente') AND (name LIKE N'%diagn%' OR name LIKE N'%receta%' OR name LIKE N'%hallazg%' OR name LIKE N'%instruc%')) THEN 1 ELSE 0 END;
-EXEC #verificar N'Ticket: el desglose no trae columnas clinicas', @ok, N'columnas clinicas en el ticket';
+SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(@tp) = @tot_base AND (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp)) = @filas_base
+              AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp) WHERE reference = 'SRV-2095-000001') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-113: un servicio sin pago (2 x 77.00) y una linea de venta en borrador (3 x 12.50) no entran al total ya pagado', @ok, N'lo adeudado entro al total';
+-- Con pago: el mismo servicio pagado en caja (venta finalizada con su linea de servicio) si entra, una sola vez xd
+DECLARE @t_sol int = (SELECT id_solicitud_servicio FROM dbo.solicitud_servicio WHERE id_reserva_servicio = @t_res);
+INSERT INTO dbo.venta (folio_recibo, id_cuenta_cajero, id_paciente, estado, monto_total, fecha_finalizacion) VALUES ('VTA-2095-000001', @caj_cta, @tp, 'finalized', 154.00, '2095-01-01T20:00:00');
+SET @t_venta = SCOPE_IDENTITY();
+INSERT INTO dbo.linea_venta (id_venta, numero_linea, id_medicamento, id_servicio, id_solicitud_servicio, cantidad, precio_unitario) VALUES (@t_venta, 1, NULL, @t_serv, @t_sol, 1, 154.00);
+SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(@tp) = @tot_base + 154.00 AND (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp) WHERE reference = 'SRV-2095-000001') = 1
+              AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp) WHERE reference = 'VTA-2095-000001') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-113: el servicio cobrado en caja entra una vez por su solicitud (2 x 77.00) y su linea de servicio de la venta no se cuenta otra vez', @ok, N'servicio cobrado en caja';
+SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(2147483647) = 0 AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(2147483647)) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-113: un paciente sin compras pagadas da cero y ninguna fila', @ok, N'paciente sin compras';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.fn_ticket_paciente') AND (name LIKE N'%diagn%' OR name LIKE N'%receta%' OR name LIKE N'%hallazg%' OR name LIKE N'%instruc%'))
+              AND NOT EXISTS (SELECT 1 FROM sys.parameters WHERE object_id = OBJECT_ID(N'dbo.fn_ticket_paciente') AND name LIKE N'%lectura%') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-113: el desglose no trae columnas clinicas y la funcion ya no tiene parametro de lectura', @ok, N'columnas o parametros';
+-- Envoltorio: solo el administrador lo emite xd
+DELETE FROM #r_tic;
+INSERT INTO #r_tic EXEC dbo.usp_ticket_paciente @identificador_administrador = @adm, @id_paciente = @tp;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #r_tic) = (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp)) AND NOT EXISTS (SELECT 1 FROM #r_tic WHERE ticketTotal <> dbo.fn_total_ticket_paciente(@tp)) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-113: el administrador emite el ticket con el desglose y el total', @ok, N'envoltorio del administrador';
+EXEC #esperar N'D-113: recepcion no emite el ticket (51040)', N'EXEC dbo.usp_ticket_paciente @identificador_administrador = ''{rec}'', @id_paciente = 1', 51040;
+EXEC #esperar N'D-113: caja no emite el ticket (51040)', N'EXEC dbo.usp_ticket_paciente @identificador_administrador = ''{caj}'', @id_paciente = 1', 51040;
+EXEC #esperar N'D-113: un doctor no emite el ticket (51040)', N'EXEC dbo.usp_ticket_paciente @identificador_administrador = ''{doc}'', @id_paciente = 1', 51040;
+EXEC #esperar N'D-113: sin identificador (51041)', N'EXEC dbo.usp_ticket_paciente @identificador_administrador = NULL, @id_paciente = 1', 51041;
+EXEC #esperar N'D-113: paciente no valido (51181)', N'EXEC dbo.usp_ticket_paciente @identificador_administrador = ''{adm}'', @id_paciente = 0', 51181;
 
 -- ===== Permisos de la aplicacion (RN-17; D-51) xd
 EXEC #esperar N'Aplicacion: UPDATE sobre bitacora_estado_cita se rechaza', N'UPDATE dbo.bitacora_estado_cita SET motivo = N''x'' WHERE 1 = 0', 229, NULL, 1;
@@ -345,8 +390,9 @@ EXEC #esperar N'Aplicacion: no ejecuta los ayudantes internos', N'EXEC dbo.usp_v
 EXEC #esperar N'Aplicacion: ejecuta usp_listar_bitacora_estado_cita', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @tamano = 1', 0, NULL, 1;
 EXEC #esperar N'Aplicacion: ejecuta usp_listar_historial_consulta', N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''{adm}'', @tamano = 1', 0, NULL, 1;
 EXEC #esperar N'Aplicacion: aun no ejecuta usp_listar_bitacora_citas_paciente (sin concesion ni ruta hasta que el dueno decida)', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = {pac}, @tamano = 1', 229, NULL, 1;
-EXEC #esperar N'Aplicacion: no lee fn_ticket_paciente', N'SELECT * FROM dbo.fn_ticket_paciente(1, ''both'')', 229, NULL, 1;
-EXEC #esperar N'Aplicacion: no ejecuta fn_total_ticket_paciente', N'SELECT dbo.fn_total_ticket_paciente(1, ''both'')', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no lee fn_ticket_paciente', N'SELECT * FROM dbo.fn_ticket_paciente(1)', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no ejecuta usp_ticket_paciente', N'EXEC dbo.usp_ticket_paciente @identificador_administrador = ''{adm}'', @id_paciente = 1', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no ejecuta fn_total_ticket_paciente', N'SELECT dbo.fn_total_ticket_paciente(1)', 229, NULL, 1;
 EXEC #esperar N'Aplicacion: lee vw_busqueda_cliente_caja', N'SELECT customerId, fullName FROM dbo.vw_busqueda_cliente_caja', 0, NULL, 1;
 -- Cinturon y tirantes del esquema: ni siquiera quien es dueno cambia una fila de bitacora (disparador de solo insercion) xd
 EXEC #esperar N'Dueno: UPDATE de una fila de bitacora_estado_cita lo rechaza el disparador (51100)', N'UPDATE dbo.bitacora_estado_cita SET motivo = N''x'' WHERE id_bitacora_estado_cita = (SELECT MIN(id_bitacora_estado_cita) FROM dbo.bitacora_estado_cita)', 51100;
