@@ -82,7 +82,8 @@ CLOSE c_sol; DEALLOCATE c_sol;
 -- Citas activas y aun no comenzadas de corridas anteriores: las cancela el propio paciente (la banda de reembolso la decide la politica) xd
 DECLARE c_canc CURSOR LOCAL FAST_FORWARD FOR
     SELECT c.folio, c.id_paciente FROM dbo.cita AS c
-    WHERE c.id_paciente IN (SELECT id_paciente FROM @previos) AND c.id_estado_cita IN (1, 2) AND c.fecha_inicio > @ahora;
+    WHERE c.id_paciente IN (SELECT id_paciente FROM @previos) AND c.id_estado_cita IN (1, 2) AND c.fecha_inicio > @ahora
+      AND NOT EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = c.id_cita); -- una cita con la llegada ya registrada (G) no se cancela xd
 OPEN c_canc; FETCH NEXT FROM c_canc INTO @folio, @p;
 WHILE @@FETCH_STATUS = 0
 BEGIN
@@ -137,7 +138,7 @@ FROM #slot AS s CROSS JOIN #doc AS d CROSS APPLY dbo.fn_bloque_para_inicio(d.id_
 DECLARE @esc TABLE (n int NOT NULL PRIMARY KEY, esc varchar(3) NOT NULL, pac varchar(3) NOT NULL, desde_min int NOT NULL, hasta_min int NOT NULL, obj_min int NOT NULL,
                     ref_min int NULL, pagar bit NOT NULL, post varchar(10) NULL, uso nvarchar(300) NOT NULL);
 INSERT INTO @esc (n, esc, pac, desde_min, hasta_min, obj_min, ref_min, pagar, post, uso) VALUES
- (1,  'A',  'A',  1500,  2820,  1800, NULL, 1, NULL,       N'Cancelar con menos de 48 h y mas de 24 h: banda del 50 % (03_cancelaciones, caso 2)'),
+ (1,  'A',  'A',  1560,  2820,  1800, NULL, 1, NULL,       N'Cancelar con menos de 48 h y mas de 24 h: banda del 50 % (03_cancelaciones, caso 2)'),
  (2,  'B',  'B',   120,  1320,   600, NULL, 1, NULL,       N'Cancelar con menos de 24 h: banda del 0 % (03_cancelaciones, caso 1)'),
  (3,  'C',  'C',  2460,  6000,  2460, -470, 0, NULL,       N'Sin pagar, creada hace 7 h 50 min: su plazo de 8 h vence en unos 10 minutos (01_sp_vencer_citas)'),
  (4,  'C2', 'C2', 2460,  6000,  2490, -475, 0, NULL,       N'Sin pagar, creada hace 7 h 55 min: cancelacion por falta de pago (03_cancelaciones, caso 4)'),

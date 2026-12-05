@@ -15,9 +15,15 @@ FROM dbo.cita AS c JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
 WHERE p.nombre = N'Demo E' AND p.apellido_paterno = N'Escenario'
 ORDER BY p.id_paciente DESC, c.id_cita DESC;
 IF @folio IS NULL THROW 51009, N'No hay escenario E: corre antes preparar_escenarios_demo.sql.', 1;
-IF @estado = 7 PRINT N'AVISO: la cita ya esta en No acudio (la marco el barrido del servidor o una corrida anterior de este guion); vuelve a preparar los escenarios. xd';
+IF @estado = 7 PRINT N'AVISO: la cita ya esta en No acudio (la marco el barrido del servidor, que corre usp_ejecutar_barridos cada 60 s, o una corrida anterior de este guion): detén el servidor y vuelve a preparar los escenarios. xd';
+-- Una referencia fija nunca queda en el futuro: la cita solo se marca cuando ya pasaron mas de 15 minutos del inicio xd
+IF @estado = 2 AND SYSUTCDATETIME() <= DATEADD(minute, 15, @inicio)
+BEGIN
+    PRINT CONCAT(N'AVISO: aun no pasan 15 minutos del inicio; espera despues de las ', CONVERT(varchar(19), dbo.fn_hora_local(DATEADD(minute, 15, @inicio)), 120), N' (hora local) y vuelve a correr el guion. xd');
+    RETURN;
+END;
 
-DECLARE @ref_justo datetime2(3) = DATEADD(minute, 15, @inicio), @ref_pasada datetime2(3) = DATEADD(minute, 16, @inicio), @marcadas int;
+DECLARE @ref_justo datetime2(3) = DATEADD(minute, 15, @inicio), @ref_pasada datetime2(3) = CASE WHEN DATEADD(minute, 16, @inicio) > SYSUTCDATETIME() THEN SYSUTCDATETIME() ELSE DATEADD(minute, 16, @inicio) END, @marcadas int;
 
 PRINT N'=== ANTES: cita pagada (Pagada pendiente por atender), sin llegada y sin receta ===';
 SELECT c.folio, ec.nombre AS estado, CONVERT(varchar(19), dbo.fn_hora_local(c.fecha_inicio), 120) AS inicio_local,
@@ -30,7 +36,7 @@ PRINT N'=== PASO 1: referencia = inicio + 15 minutos exactos: todavia se puede r
 EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @ref_justo, @id_paciente = @id_paciente, @marcadas = @marcadas OUTPUT;
 SELECT N'inicio + 15 min' AS referencia, @marcadas AS marcadas, (SELECT ec.nombre FROM dbo.cita AS c JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = c.id_estado_cita WHERE c.id_cita = @id_cita) AS estado;
 
-PRINT N'=== PASO 2: referencia = inicio + 16 minutos: la cita pasa a No acudio ===';
+PRINT N'=== PASO 2: referencia = inicio + 16 minutos (o ahora, si eso es futuro): la cita pasa a No acudio ===';
 -- La referencia fija hace la demostracion repetible; sin @fecha_referencia el procedimiento usa la hora real xd
 EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @ref_pasada, @id_paciente = @id_paciente, @marcadas = @marcadas OUTPUT;
 SELECT N'inicio + 16 min' AS referencia, @marcadas AS marcadas;
