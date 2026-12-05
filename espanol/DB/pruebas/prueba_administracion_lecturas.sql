@@ -1,0 +1,313 @@
+/*
+  prueba_administracion_lecturas.sql xd
+  Prueba autocontenida de las lecturas de bitacoras de 020_administracion_lecturas.sql (SPEC-018 minimo, SPEC-015 busqueda de clientes y la rubrica del
+  historial de citas del doctor): periodo local con los dos extremos incluidos, folio exacto, pagina y total, orden, errores 51180 y 51181, ninguna columna
+  clinica, la receta solo si el desenlace es completed y esta emitida, el alcance del doctor, y los permisos de la aplicacion (UPDATE, DELETE y SELECT
+  directo sobre las bitacoras rechazados; solo EXECUTE) xd
+  Inserta filas de bitacora con fechas de los anios 2090 y 2091 (solo insercion: quedan en la copia de prueba, que se borra) xd
+  Uso: sqlcmd -b -I -d <base_de_prueba> -i prueba_administracion_lecturas.sql (termina con error si algun caso falla) xd
+  Corre solo en una COPIA de prueba: no lleva USE y rechaza Hospital, Hospital_tarea4, HospRevLleg y las bases del sistema. No desactiva disparadores
+  ni restricciones ni borra filas de bitacora xd
+*/
+-- Guardia: nunca en la base de presentacion ni en las del sistema; sin -d la conexion cae en master y se rechaza xd
+IF DB_NAME() COLLATE Latin1_General_CI_AS IN (N'Hospital', N'Hospital_tarea4', N'HospRevLleg', N'master', N'model', N'msdb', N'tempdb')
+BEGIN
+    -- NOEXEC detiene el resto del script tambien en SSMS o en sqlcmd sin -b xd
+    DECLARE @base nvarchar(128) = DB_NAME();
+    RAISERROR(N'Esta prueba no corre en la base %s; use -d con una copia de prueba.', 16, 1, @base) WITH NOWAIT;
+    SET NOEXEC ON;
+END;
+GO
+SET NOCOUNT ON;
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+GO
+
+CREATE TABLE #res (caso nvarchar(200) NOT NULL, ok bit NOT NULL);
+CREATE TABLE #ctx (k varchar(30) NOT NULL PRIMARY KEY, v nvarchar(200) NULL);
+CREATE TABLE #r_est (logId bigint, loggedAt datetime2(3), folio varchar(20), previousStatus nvarchar(100), newStatus nvarchar(100), cost decimal(12,2),
+                     policy nvarchar(100), band nvarchar(100), refundedAmount decimal(12,2), actor nvarchar(100), reason nvarchar(400));
+CREATE TABLE #r_his (logId bigint, loggedAt datetime2(3), username nvarchar(254), role nvarchar(100), ip varchar(45), folio varchar(20), doctor nvarchar(200),
+                     patient nvarchar(300), prescriptionFolio varchar(20), outcome varchar(20), specialty nvarchar(100), room varchar(50));
+CREATE TABLE #r_doc (logId bigint, loggedAt datetime2(3), folio varchar(20), appointmentAt datetime2(3), status nvarchar(100), doctor nvarchar(200),
+                     specialty nvarchar(100), cost decimal(12,2), patient nvarchar(300), diagnosis nvarchar(max));
+GO
+
+-- Registra el resultado de una comprobacion xd
+CREATE PROCEDURE #verificar @caso nvarchar(200), @cond bit, @detalle nvarchar(300) = N''
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO #res (caso, ok) VALUES (@caso, ISNULL(@cond, 0));
+    IF ISNULL(@cond, 0) = 1 PRINT N'OK  ' + @caso;
+    ELSE PRINT N'FALLA ' + @caso + N': ' + @detalle;
+END;
+GO
+
+-- Sustituye {clave} por su valor de #ctx (sin comillas: la sentencia las pone), ejecuta, compara el numero de error esperado (0 = exito)
+-- y, si se pide, que el mensaje contenga un texto. @como_app = 1 ejecuta como el usuario de la aplicacion xd
+CREATE PROCEDURE #esperar @caso nvarchar(200), @sql nvarchar(max), @esperado int, @contiene nvarchar(100) = NULL, @como_app bit = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @n int = 0, @msg nvarchar(2048) = N'', @usuario sysname = (SELECT v FROM #ctx WHERE k = 'usuario_app');
+    SELECT @sql = REPLACE(@sql, N'{' + k + N'}', ISNULL(v, N'NULL')) FROM #ctx;
+    BEGIN TRY
+        IF @como_app = 1 EXECUTE AS USER = @usuario;
+        EXEC sys.sp_executesql @sql;
+        IF @como_app = 1 REVERT;
+    END TRY
+    BEGIN CATCH
+        SET @n = ERROR_NUMBER();
+        SET @msg = ERROR_MESSAGE();
+        IF @como_app = 1 AND USER_NAME() = @usuario REVERT;
+    END CATCH;
+    DECLARE @ok bit = CASE WHEN @n = @esperado AND (@contiene IS NULL OR @msg LIKE N'%' + @contiene + N'%') THEN 1 ELSE 0 END;
+    DECLARE @det nvarchar(300) = CONCAT(N'esperado ', @esperado, N' obtenido ', @n, N' ', LEFT(@msg, 140));
+    EXEC #verificar @caso, @ok, @det;
+END;
+GO
+
+-- ===== Preparacion xd
+DECLARE @ok bit, @t int, @n int;
+DECLARE @adm varchar(20) = 'ADM-00001', @rec varchar(20) = 'REC-00001', @caj varchar(20) = 'CAJ-00001';
+DECLARE @usuario sysname = (SELECT TOP (1) dp.name FROM sys.database_role_members AS rm
+                            JOIN sys.database_principals AS r ON r.principal_id = rm.role_principal_id AND r.name = N'rol_portal_paciente'
+                            JOIN sys.database_principals AS dp ON dp.principal_id = rm.member_principal_id ORDER BY dp.name);
+-- El doctor y el paciente con mas movimientos de cita; un paciente sin citas con ese doctor; un doctor con una consulta incompleta xd
+DECLARE @doc_id int, @doc varchar(20), @pac int, @pac_nombre nvarchar(300), @pac_fuera int, @doc_inc varchar(20), @pac_inc int, @doc_inc_id int;
+SELECT TOP (1) @doc_id = c.id_doctor, @pac = c.id_paciente
+FROM dbo.bitacora_estado_cita AS b JOIN dbo.cita AS c ON c.id_cita = b.id_cita
+JOIN dbo.empleado AS e ON e.id_empleado = c.id_doctor JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario
+WHERE cu.identificador_institucional LIKE 'DOC-%'
+GROUP BY c.id_doctor, c.id_paciente ORDER BY COUNT(*) DESC, c.id_doctor, c.id_paciente;
+SET @doc = (SELECT cu.identificador_institucional FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.id_empleado = @doc_id);
+SET @pac_nombre = (SELECT CONCAT(p.nombre, N' ', p.apellido_paterno, CASE WHEN p.apellido_materno IS NULL THEN N'' ELSE N' ' + p.apellido_materno END) FROM dbo.paciente AS p WHERE p.id_paciente = @pac);
+SET @pac_fuera = (SELECT TOP (1) p.id_paciente FROM dbo.paciente AS p WHERE NOT EXISTS (SELECT 1 FROM dbo.cita AS c WHERE c.id_paciente = p.id_paciente AND c.id_doctor = @doc_id) ORDER BY p.id_paciente);
+SELECT TOP (1) @doc_inc_id = c.id_doctor, @pac_inc = c.id_paciente
+FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE r.estado = 'incomplete'
+  AND EXISTS (SELECT 1 FROM dbo.bitacora_estado_cita AS b WHERE b.id_cita = c.id_cita) ORDER BY c.id_doctor, c.id_paciente;
+SET @doc_inc = (SELECT cu.identificador_institucional FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.id_empleado = @doc_inc_id);
+INSERT INTO #ctx (k, v) VALUES ('adm', @adm), ('rec', @rec), ('caj', @caj), ('doc', @doc), ('doc_id', CAST(@doc_id AS nvarchar(10))), ('pac', CAST(@pac AS nvarchar(10))),
+    ('pac_fuera', CAST(@pac_fuera AS nvarchar(10))), ('doc_inc', @doc_inc), ('pac_inc', CAST(@pac_inc AS nvarchar(10))), ('usuario_app', @usuario);
+SET @ok = CASE WHEN @doc IS NOT NULL AND @pac IS NOT NULL AND @pac_fuera IS NOT NULL AND @doc_inc IS NOT NULL AND @usuario IS NOT NULL AND @pac_nombre IS NOT NULL
+              AND (SELECT COUNT(*) FROM dbo.bitacora_estado_cita) > 10 AND (SELECT COUNT(*) FROM dbo.bitacora_historial_consulta) > 10 THEN 1 ELSE 0 END;
+EXEC #verificar N'Preparacion: hay doctor, paciente dentro y fuera de su alcance, doctor con consulta incompleta, usuario de la aplicacion y bitacoras con datos', @ok, N'faltan datos de la semilla';
+
+-- ===== Bitacora de estado de cita (administrador) xd
+DELETE FROM #r_est;
+INSERT INTO #r_est EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = @adm, @pagina = 1, @tamano = 100, @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = (SELECT COUNT(*) FROM dbo.bitacora_estado_cita) AND (SELECT COUNT(*) FROM #r_est) = CASE WHEN @t > 100 THEN 100 ELSE @t END THEN 1 ELSE 0 END;
+EXEC #verificar N'Estado de cita: el total es el de la bitacora y la pagina trae hasta 100 filas', @ok, N'total o filas distintas';
+SET @ok = CASE WHEN (SELECT TOP (1) logId FROM #r_est ORDER BY loggedAt DESC, logId DESC) = (SELECT MAX(logId) FROM dbo.vw_admin_bitacora_estado_cita WHERE loggedAt = (SELECT MAX(loggedAt) FROM dbo.vw_admin_bitacora_estado_cita)) THEN 1 ELSE 0 END;
+EXEC #verificar N'Estado de cita: la pagina contiene el movimiento mas reciente', @ok, N'orden';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #r_est WHERE previousStatus = N'Sin estatus (cita nueva)') AND NOT EXISTS (SELECT 1 FROM #r_est WHERE newStatus IS NULL OR policy IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'Estado de cita: la creacion dice "Sin estatus (cita nueva)" y cada fila lleva estado nuevo y politica', @ok, N'textos de estado';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM #r_est AS x JOIN dbo.bitacora_estado_cita AS b ON b.id_bitacora_estado_cita = x.logId WHERE x.cost <> b.precio)
+              AND EXISTS (SELECT 1 FROM #r_est WHERE cost > 0) THEN 1 ELSE 0 END;
+EXEC #verificar N'Estado de cita: el costo de cada fila es el precio de la bitacora', @ok, N'costo';
+DECLARE @pag1 bigint, @pag2 bigint, @t2 int;
+DELETE FROM #r_est;
+INSERT INTO #r_est EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = @adm, @pagina = 1, @tamano = 5, @total = @t OUTPUT;
+SELECT @pag1 = MIN(logId), @n = COUNT(*) FROM #r_est;
+DELETE FROM #r_est;
+INSERT INTO #r_est EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = @adm, @pagina = 2, @tamano = 5, @total = @t2 OUTPUT;
+SELECT @pag2 = MAX(logId) FROM #r_est;
+SET @ok = CASE WHEN @n = 5 AND (SELECT COUNT(*) FROM #r_est) = 5 AND @t = @t2 AND @pag2 IS NOT NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'Estado de cita: la pagina 2 de tamano 5 trae cinco filas y el total no cambia', @ok, N'paginacion';
+DECLARE @folio_a varchar(20) = (SELECT TOP (1) folio_cita FROM dbo.bitacora_estado_cita GROUP BY folio_cita HAVING COUNT(*) > 1 ORDER BY folio_cita);
+DELETE FROM #r_est;
+INSERT INTO #r_est EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = @adm, @folio = @folio_a, @tamano = 100, @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = (SELECT COUNT(*) FROM dbo.bitacora_estado_cita WHERE folio_cita = @folio_a) AND @t > 1 AND NOT EXISTS (SELECT 1 FROM #r_est WHERE folio <> @folio_a) THEN 1 ELSE 0 END;
+EXEC #verificar N'Estado de cita: el folio exacto devuelve solo los movimientos de esa cita', @ok, N'filtro de folio';
+DELETE FROM #r_est;
+INSERT INTO #r_est EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = @adm, @folio = 'CIT-1999-000001', @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = 0 AND NOT EXISTS (SELECT 1 FROM #r_est) THEN 1 ELSE 0 END;
+EXEC #verificar N'Estado de cita: un folio sin movimientos da una lista vacia, no un error', @ok, N'folio vacio';
+
+-- CA-10: dos movimientos a un milisegundo de distancia que caen en dias locales distintos (la hora local es UTC-6) xd
+DECLARE @cita int, @folio_c varchar(20), @ini datetime2(3), @esp smallint, @pol smallint;
+SELECT TOP (1) @cita = c.id_cita, @folio_c = c.folio, @ini = c.fecha_inicio, @esp = c.id_especialidad, @pol = c.id_politica_cancelacion FROM dbo.cita AS c ORDER BY c.id_cita;
+INSERT INTO dbo.bitacora_estado_cita (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita, id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo)
+VALUES (@cita, @folio_c, '2090-01-01T05:59:59.999', NULL, 1, @ini, @esp, 321.50, @pol, 0, 'system', NULL, N'PruebaLecturas noche'),
+       (@cita, @folio_c, '2090-01-01T06:00:00.000', 1, 2, @ini, @esp, 321.50, @pol, 0, 'system', NULL, N'PruebaLecturas manana');
+DELETE FROM #r_est;
+INSERT INTO #r_est EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = @adm, @desde = '2090-01-01', @hasta = '2090-01-01', @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = 1 AND (SELECT COUNT(*) FROM #r_est) = 1 AND (SELECT reason FROM #r_est) = N'PruebaLecturas manana' AND (SELECT cost FROM #r_est) = 321.50 THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-10: el dia local 2090-01-01 solo trae el movimiento de las 00:00 locales, con su costo', @ok, N'dia local';
+DELETE FROM #r_est;
+INSERT INTO #r_est EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = @adm, @desde = '2089-12-31', @hasta = '2089-12-31', @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = 1 AND (SELECT reason FROM #r_est) = N'PruebaLecturas noche' THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-10: el dia local 2089-12-31 solo trae el movimiento de las 23:59:59.999 locales', @ok, N'dia local anterior';
+DELETE FROM #r_est;
+INSERT INTO #r_est EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = @adm, @desde = '2089-12-31', @hasta = '2090-01-01', @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = 2 AND (SELECT TOP (1) reason FROM #r_est ORDER BY loggedAt DESC) = N'PruebaLecturas manana' THEN 1 ELSE 0 END;
+EXEC #verificar N'Estado de cita: un periodo de dos dias incluye los dos extremos y lista lo mas reciente primero', @ok, N'extremos';
+DELETE FROM #r_est;
+INSERT INTO #r_est EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = @adm, @desde = '2090-01-01', @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'Estado de cita: solo el inicio del periodo filtra desde ese dia local', @ok, N'solo desde';
+
+EXEC #esperar N'51180: el fin antes del inicio', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @desde = ''2090-01-02'', @hasta = ''2090-01-01''', 51180;
+EXEC #esperar N'51180: un inicio fuera del intervalo (1999)', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @desde = ''1999-12-31''', 51180;
+EXEC #esperar N'51180: un fin fuera del intervalo (9999-12-31)', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @hasta = ''9999-12-31''', 51180;
+EXEC #esperar N'51180: el mismo periodo invalido en el historial de consultas', N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''{adm}'', @desde = ''2090-01-02'', @hasta = ''2090-01-01''', 51180;
+EXEC #esperar N'51181: pagina 0', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @pagina = 0', 51181;
+EXEC #esperar N'51181: pagina demasiado grande', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @pagina = 1000001', 51181;
+EXEC #esperar N'51181: tamano 0', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @tamano = 0', 51181;
+EXEC #esperar N'51181: tamano 101', N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''{adm}'', @tamano = 101', 51181;
+EXEC #esperar N'51181: folio con otro formato', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @folio = ''abc''', 51181;
+EXEC #esperar N'51181: folio en blanco', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @folio = ''   ''', 51181;
+EXEC #esperar N'51181: folio en minusculas (el formato es exacto)', N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''{adm}'', @folio = ''cit-2026-000001''', 51181;
+EXEC #esperar N'51040: una recepcionista no lee la bitacora de estado', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{rec}''', 51040;
+EXEC #esperar N'51040: un cajero no lee el historial de consultas', N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''{caj}''', 51040;
+EXEC #esperar N'51040: un identificador desconocido', N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''ADM-99999''', 51040;
+EXEC #esperar N'51041: sin identificador', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = NULL', 51041;
+
+-- ===== Historial de consultas (administrador) xd
+DELETE FROM #r_his;
+INSERT INTO #r_his EXEC dbo.usp_listar_historial_consulta @identificador_administrador = @adm, @tamano = 100, @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = (SELECT COUNT(*) FROM dbo.bitacora_historial_consulta) AND (SELECT COUNT(*) FROM #r_his) = CASE WHEN @t > 100 THEN 100 ELSE @t END THEN 1 ELSE 0 END;
+EXEC #verificar N'Historial: el total es el de la bitacora', @ok, N'total';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM #r_his WHERE doctor IS NULL OR patient IS NULL OR specialty IS NULL OR room IS NULL OR role IS NULL)
+              AND EXISTS (SELECT 1 FROM #r_his WHERE outcome = 'no_show' AND role = N'Sistema') THEN 1 ELSE 0 END;
+EXEC #verificar N'Historial: cada fila lleva medico, paciente, especialidad, consultorio y rol (Sistema si no hubo cuenta)', @ok, N'columnas';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM #r_his WHERE outcome <> 'completed' AND prescriptionFolio IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM #r_his AS x LEFT JOIN dbo.receta AS r ON r.folio = x.prescriptionFolio WHERE x.prescriptionFolio IS NOT NULL AND ISNULL(r.estado, '') <> 'issued')
+              AND EXISTS (SELECT 1 FROM #r_his WHERE outcome = 'completed' AND prescriptionFolio IS NOT NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'Historial: la receta solo aparece con el desenlace completed y emitida', @ok, N'receta';
+DECLARE @folio_h varchar(20) = (SELECT TOP (1) folio_cita FROM dbo.bitacora_historial_consulta ORDER BY id_bitacora_historial_consulta);
+DELETE FROM #r_his;
+INSERT INTO #r_his EXEC dbo.usp_listar_historial_consulta @identificador_administrador = @adm, @folio = @folio_h, @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = (SELECT COUNT(*) FROM dbo.bitacora_historial_consulta WHERE folio_cita = @folio_h) AND NOT EXISTS (SELECT 1 FROM #r_his WHERE folio <> @folio_h) THEN 1 ELSE 0 END;
+EXEC #verificar N'Historial: el folio exacto devuelve solo esa cita', @ok, N'folio';
+
+-- D-42: una fila de bitacora puede guardar el folio de una receta emitida aunque el desenlace no sea completed; la vista no la nombra xd
+DECLARE @h_cita int, @h_folio varchar(20), @h_fecha date, @h_hora time(0), @h_pac int, @h_rec varchar(20), @h_doc int, @h_esp smallint, @h_con smallint;
+SELECT TOP (1) @h_cita = id_cita, @h_folio = folio_cita, @h_fecha = fecha_cita, @h_hora = hora_cita, @h_pac = id_paciente, @h_rec = folio_receta, @h_doc = id_doctor, @h_esp = id_especialidad, @h_con = id_consultorio
+FROM dbo.bitacora_historial_consulta WHERE desenlace_consulta = 'completed' AND folio_receta IS NOT NULL ORDER BY id_bitacora_historial_consulta;
+INSERT INTO dbo.bitacora_historial_consulta (tipo_actor, id_cuenta_actor, ip_cliente, id_cita, folio_cita, fecha_cita, hora_cita, id_paciente, folio_receta, id_doctor, desenlace_consulta, id_especialidad, id_consultorio, fecha_registro)
+VALUES ('system', NULL, NULL, @h_cita, @h_folio, @h_fecha, @h_hora, @h_pac, @h_rec, @h_doc, 'completed', @h_esp, @h_con, '2091-01-01T10:00:00'),
+       ('system', NULL, NULL, @h_cita, @h_folio, @h_fecha, @h_hora, @h_pac, @h_rec, @h_doc, 'incomplete', @h_esp, @h_con, '2091-01-01T10:00:01'),
+       ('system', NULL, NULL, @h_cita, @h_folio, @h_fecha, @h_hora, @h_pac, 'REC-2099-999999', @h_doc, 'completed', @h_esp, @h_con, '2091-01-01T10:00:02'),
+       ('system', NULL, NULL, @h_cita, @h_folio, @h_fecha, @h_hora, @h_pac, @h_rec, @h_doc, 'no_show', @h_esp, @h_con, '2091-01-01T10:00:03');
+DELETE FROM #r_his;
+INSERT INTO #r_his EXEC dbo.usp_listar_historial_consulta @identificador_administrador = @adm, @desde = '2091-01-01', @hasta = '2091-01-01', @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = 4 AND (SELECT prescriptionFolio FROM #r_his WHERE outcome = 'completed' AND loggedAt = '2091-01-01T10:00:00') = @h_rec THEN 1 ELSE 0 END;
+EXEC #verificar N'D-42: un desenlace completed con receta emitida muestra su folio', @ok, N'completed con receta';
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #r_his WHERE outcome = 'incomplete') = 1 AND (SELECT prescriptionFolio FROM #r_his WHERE outcome = 'incomplete') IS NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'D-42: una consulta incompleta no muestra receta aunque la bitacora guarde un folio emitido', @ok, N'incompleta con receta';
+SET @ok = CASE WHEN (SELECT prescriptionFolio FROM #r_his WHERE loggedAt = '2091-01-01T10:00:02') IS NULL AND (SELECT prescriptionFolio FROM #r_his WHERE outcome = 'no_show') IS NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'D-42: un folio que no es de una receta emitida, o un desenlace no_show, no muestra receta', @ok, N'folio sin receta emitida';
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #r_his WHERE username IS NULL AND role = N'Sistema' AND ip IS NULL) = 4 THEN 1 ELSE 0 END;
+EXEC #verificar N'Historial: una fila del sistema no tiene usuario ni IP y su rol es Sistema', @ok, N'filas del sistema';
+
+-- ===== Ninguna columna clinica (D-42; RN-58) xd
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.columns AS c WHERE c.object_id IN (OBJECT_ID(N'dbo.vw_admin_bitacora_estado_cita'), OBJECT_ID(N'dbo.vw_admin_bitacora_historial_consulta'))
+                                AND (c.name LIKE N'%diagn%' OR c.name LIKE N'%hallazg%' OR c.name LIKE N'%tratam%' OR c.name LIKE N'%observ%' OR c.name LIKE N'%instruc%' OR c.name LIKE N'%finding%' OR c.name LIKE N'%treatment%' OR c.name LIKE N'%evolu%'))
+              AND (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.vw_admin_bitacora_historial_consulta')) = 13 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-42: las vistas de las bitacoras del administrador no tienen columnas clinicas', @ok, N'columnas clinicas en una vista';
+SET @ok = CASE WHEN NOT EXISTS (
+        SELECT 1 FROM (SELECT name FROM sys.dm_exec_describe_first_result_set(N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''ADM-00001''', NULL, 0)
+                       UNION ALL SELECT name FROM sys.dm_exec_describe_first_result_set(N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''ADM-00001''', NULL, 0)) AS x
+        WHERE x.name LIKE N'%diagn%' OR x.name LIKE N'%hallazg%' OR x.name LIKE N'%tratam%' OR x.name LIKE N'%observ%' OR x.name LIKE N'%instruc%' OR x.name LIKE N'%finding%' OR x.name LIKE N'%treatment%' OR x.name LIKE N'%evolu%')
+              AND (SELECT COUNT(*) FROM sys.dm_exec_describe_first_result_set(N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''ADM-00001''', NULL, 0)) = 12 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-42: los conjuntos de resultados de los procedimientos del administrador no tienen columnas clinicas', @ok, N'columnas clinicas en un procedimiento';
+
+-- ===== Busqueda de clientes del cajero xd
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.vw_busqueda_cliente_caja')) = 2
+              AND (SELECT COUNT(*) FROM dbo.vw_busqueda_cliente_caja) = (SELECT COUNT(*) FROM dbo.cliente_sin_cuenta)
+              AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.vw_busqueda_cliente_caja') AND name NOT IN (N'customerId', N'fullName')) THEN 1 ELSE 0 END;
+EXEC #verificar N'Cajero: vw_busqueda_cliente_caja trae solo identificador y nombre de cada cliente sin cuenta', @ok, N'vista de clientes';
+
+-- ===== Doctor: historial de las citas de sus pacientes xd
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = @pac, @tamano = 100, @total = @t OUTPUT;
+SET @ok = CASE WHEN @t = (SELECT COUNT(*) FROM dbo.bitacora_estado_cita AS b JOIN dbo.cita AS c ON c.id_cita = b.id_cita WHERE c.id_doctor = @doc_id AND c.id_paciente = @pac)
+              AND @t > 0 AND (SELECT COUNT(*) FROM #r_doc) = CASE WHEN @t > 100 THEN 100 ELSE @t END THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: por identificador de paciente devuelve los movimientos de sus citas con ese paciente', @ok, N'por identificador';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.cita AS c ON c.folio = x.folio WHERE c.id_doctor <> @doc_id OR c.id_paciente <> @pac)
+              AND NOT EXISTS (SELECT 1 FROM #r_doc WHERE doctor <> dbo.fn_nombre_doctor(@doc_id) OR patient <> @pac_nombre OR status IS NULL OR specialty IS NULL OR cost IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: todas las filas son de citas del propio doctor, con medico, paciente, estado, especialidad y costo', @ok, N'alcance o columnas';
+DECLARE @t3 int;
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @nombre_paciente = @pac_nombre, @tamano = 100, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @t3 = @t THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: por nombre completo devuelve lo mismo que por identificador', @ok, N'por nombre';
+DECLARE @mayus nvarchar(300) = UPPER(@pac_nombre);
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @nombre_paciente = @mayus, @tamano = 100, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @t3 = @t THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: el nombre no distingue mayusculas', @ok, N'mayusculas';
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = @pac_fuera, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @t3 = 0 AND NOT EXISTS (SELECT 1 FROM #r_doc) THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: un paciente sin citas con el no devuelve filas ni error', @ok, N'paciente fuera de alcance';
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = 2147483647, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @t3 = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: un paciente inexistente da la misma respuesta que uno fuera de alcance', @ok, N'paciente inexistente';
+-- D-42: el diagnostico solo existe con la receta emitida de esa cita xd
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc_inc, @id_paciente = @pac_inc, @tamano = 100, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @t3 > 0 AND NOT EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.receta AS r ON r.id_cita = (SELECT id_cita FROM dbo.cita WHERE folio = x.folio)
+                                             WHERE r.estado <> 'issued' AND x.diagnosis IS NOT NULL)
+              AND EXISTS (SELECT 1 FROM #r_doc AS x JOIN dbo.receta AS r ON r.id_cita = (SELECT id_cita FROM dbo.cita WHERE folio = x.folio) WHERE r.estado = 'incomplete') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-42: en una consulta incompleta el diagnostico del doctor es nulo', @ok, N'diagnostico en incompleta';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.vw_doctor_bitacora_citas AS v JOIN dbo.receta AS r ON r.id_cita = (SELECT id_cita FROM dbo.cita WHERE folio = v.folio) WHERE r.estado <> 'issued' AND v.diagnosis IS NOT NULL)
+              AND EXISTS (SELECT 1 FROM dbo.vw_doctor_bitacora_citas AS v JOIN dbo.receta AS r ON r.id_cita = (SELECT id_cita FROM dbo.cita WHERE folio = v.folio) WHERE r.estado = 'issued' AND v.diagnosis = r.diagnostico) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-42: la vista del doctor da el diagnostico solo de la receta emitida y nunca el de una receta en curso o incompleta', @ok, N'diagnostico de la vista';
+DECLARE @pac_dx int = (SELECT TOP (1) v.patientId FROM dbo.vw_doctor_bitacora_citas AS v WHERE v.doctorId = @doc_id AND v.diagnosis IS NOT NULL);
+DELETE FROM #r_doc;
+IF @pac_dx IS NOT NULL
+    INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = @pac_dx, @tamano = 100, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #r_doc WHERE diagnosis IS NOT NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: con la receta emitida el diagnostico llega por el procedimiento', @ok, N'diagnostico emitido';
+-- Paginacion y orden xd
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @doc, @id_paciente = @pac, @pagina = 1, @tamano = 1, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #r_doc) = 1 AND @t3 = @t AND (SELECT logId FROM #r_doc) = (SELECT TOP (1) v.logId FROM dbo.vw_doctor_bitacora_citas AS v WHERE v.doctorId = @doc_id AND v.patientId = @pac ORDER BY v.loggedAt DESC, v.logId DESC) THEN 1 ELSE 0 END;
+EXEC #verificar N'Doctor: la pagina de una fila trae el movimiento mas reciente', @ok, N'orden del doctor';
+EXEC #esperar N'51181: ni identificador ni nombre', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}''', 51181;
+EXEC #esperar N'51181: identificador y nombre a la vez', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = 1, @nombre_paciente = N''Ana Perez''', 51181;
+EXEC #esperar N'51181: nombre de menos de tres caracteres', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @nombre_paciente = N''Al''', 51181;
+EXEC #esperar N'51181: nombre en blanco', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @nombre_paciente = N''   ''', 51181;
+EXEC #esperar N'51181: identificador de paciente no positivo', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = 0', 51181;
+EXEC #esperar N'51181: pagina 0 del doctor', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = 1, @pagina = 0', 51181;
+EXEC #esperar N'51022: un administrador no es doctor', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{adm}'', @id_paciente = 1', 51022;
+EXEC #esperar N'51022: un identificador desconocido', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''DOC-ZZZ-99999'', @id_paciente = 1', 51022;
+EXEC #esperar N'51009: sin identificador del doctor', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = NULL, @id_paciente = 1', 51009;
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.triggers AS t WHERE t.name LIKE N'%doctor%bitacora%' OR t.name LIKE N'%lectura%') THEN 1 ELSE 0 END;
+EXEC #verificar N'Rubrica: la lectura del doctor es una vista, sin disparadores nuevos', @ok, N'hay disparadores nuevos';
+
+-- ===== Permisos de la aplicacion (RN-17; D-51) xd
+EXEC #esperar N'Aplicacion: UPDATE sobre bitacora_estado_cita se rechaza', N'UPDATE dbo.bitacora_estado_cita SET motivo = N''x'' WHERE 1 = 0', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: DELETE sobre bitacora_estado_cita se rechaza', N'DELETE FROM dbo.bitacora_estado_cita WHERE 1 = 0', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: UPDATE sobre bitacora_historial_consulta se rechaza', N'UPDATE dbo.bitacora_historial_consulta SET ip_cliente = NULL WHERE 1 = 0', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: DELETE sobre bitacora_historial_consulta se rechaza', N'DELETE FROM dbo.bitacora_historial_consulta WHERE 1 = 0', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: UPDATE sobre bitacora_evento_cuenta se rechaza', N'UPDATE dbo.bitacora_evento_cuenta SET id_cuenta_actor = NULL WHERE 1 = 0', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: DELETE sobre bitacora_solicitud_servicio se rechaza', N'DELETE FROM dbo.bitacora_solicitud_servicio WHERE 1 = 0', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no hay SELECT directo sobre bitacora_estado_cita', N'SELECT TOP (1) * FROM dbo.bitacora_estado_cita', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no hay SELECT directo sobre bitacora_historial_consulta', N'SELECT TOP (1) * FROM dbo.bitacora_historial_consulta', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no hay SELECT sobre vw_admin_bitacora_estado_cita', N'SELECT TOP (1) * FROM dbo.vw_admin_bitacora_estado_cita', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no hay SELECT sobre vw_admin_bitacora_historial_consulta', N'SELECT TOP (1) * FROM dbo.vw_admin_bitacora_historial_consulta', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no hay SELECT sobre vw_doctor_bitacora_citas', N'SELECT TOP (1) * FROM dbo.vw_doctor_bitacora_citas', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no hay SELECT directo sobre la receta ni su diagnostico', N'SELECT TOP (1) diagnostico FROM dbo.receta', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: no ejecuta los ayudantes internos', N'EXEC dbo.usp_validar_filtros_lectura @desde = NULL, @hasta = NULL, @pagina = 1, @tamano = 1, @desde_utc = NULL, @hasta_utc = NULL', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: ejecuta usp_listar_bitacora_estado_cita', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @tamano = 1', 0, NULL, 1;
+EXEC #esperar N'Aplicacion: ejecuta usp_listar_historial_consulta', N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''{adm}'', @tamano = 1', 0, NULL, 1;
+EXEC #esperar N'Aplicacion: ejecuta usp_listar_bitacora_citas_paciente', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = {pac}, @tamano = 1', 0, NULL, 1;
+EXEC #esperar N'Aplicacion: lee vw_busqueda_cliente_caja', N'SELECT customerId, fullName FROM dbo.vw_busqueda_cliente_caja', 0, NULL, 1;
+-- Cinturon y tirantes del esquema: ni siquiera quien es dueno cambia una fila de bitacora (disparador de solo insercion) xd
+EXEC #esperar N'Dueno: UPDATE de una fila de bitacora_estado_cita lo rechaza el disparador (51100)', N'UPDATE dbo.bitacora_estado_cita SET motivo = N''x'' WHERE id_bitacora_estado_cita = (SELECT MIN(id_bitacora_estado_cita) FROM dbo.bitacora_estado_cita)', 51100;
+EXEC #esperar N'Dueno: DELETE de una fila de bitacora_historial_consulta lo rechaza el disparador (51100)', N'DELETE FROM dbo.bitacora_historial_consulta WHERE id_bitacora_historial_consulta = (SELECT MIN(id_bitacora_historial_consulta) FROM dbo.bitacora_historial_consulta)', 51100;
+
+-- ===== Resumen: si algo fallo, termina con error para que sqlcmd -b devuelva un codigo distinto de cero xd
+DECLARE @total int = (SELECT COUNT(*) FROM #res), @fallas int = (SELECT COUNT(*) FROM #res WHERE ok = 0);
+IF @fallas > 0
+BEGIN
+    DECLARE @texto nvarchar(200) = CONCAT(@fallas, N' de ', @total, N' casos fallaron.');
+    THROW 50000, @texto, 1;
+END;
+PRINT CONCAT(N'TOTAL ', @total, N' casos OK, 0 FALLA');
+GO
