@@ -369,7 +369,9 @@ BEGIN
     JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
     JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
     JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
-    JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = c.id_estado_cita
+    -- Estado efectivo en toda lectura (D-91): pasado inicio + 15 minutos sin llegada ni receta ya es 7, aunque el barrido no lo haya guardado xd
+    CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+    JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
     JOIN dbo.politica_cancelacion AS pc ON pc.id_politica_cancelacion = c.id_politica_cancelacion
     JOIN dbo.linea_captura AS l ON l.id_cita = c.id_cita
     JOIN dbo.pago_en_linea AS pg ON pg.id_linea_captura = l.id_linea_captura

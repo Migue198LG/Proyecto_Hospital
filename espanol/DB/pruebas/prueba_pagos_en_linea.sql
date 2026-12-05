@@ -830,6 +830,14 @@ INSERT INTO #comp EXEC dbo.usp_datos_comprobante_cita @id_cuenta_actor = @a, @id
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #comp WHERE folio = @f AND amount = @m AND currency = 'MXN' AND paidAt = @r AND transactionId LIKE 'PGT-%' AND paymentReference = @cd
                             AND room = N'Consultorio ' + (SELECT codigo FROM dbo.consultorio WHERE id_consultorio = @room) AND fullRefundPercent = 100.00 AND doctor IS NOT NULL) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-10 (datos): una cita pagada devuelve su comprobante con el monto, la transaccion, el consultorio y la politica', @ok, N'los datos del comprobante no cumplen';
+-- Regresion (hallazgo de Codex): el comprobante dice el estado efectivo (D-91). Pasado inicio + 15 minutos sin llegada ni receta y antes de que el barrido guarde el 7, ya es No acudio xd
+DELETE FROM #comp;
+EXEC #nuevo @run, 72, 2, 'paid', @doc, @e_mge, @room, @r, @adulto, 1, @p3 OUTPUT, @a3 OUTPUT, @c3 OUTPUT, @f3 OUTPUT, @cd3 OUTPUT, @m3 OUTPUT, '2026-01-05T10:00:00';
+SET @ok = CASE WHEN (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @c3) = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-10 (datos): la cita pasada sigue guardada en 2 (el barrido no corrio)', @ok, N'la cita no esta en 2';
+INSERT INTO #comp EXEC dbo.usp_datos_comprobante_cita @id_cuenta_actor = @a3, @id_paciente = @p3, @folio = @f3;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #comp WHERE folio = @f3 AND appointmentStatus = (SELECT nombre FROM dbo.estado_cita WHERE id_estado_cita = 7)) THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-10 (datos): el comprobante de una cita pasada sin llegada ni receta dice No acudio antes del barrido (D-91)', @ok, N'el comprobante dice el estado guardado';
 EXEC #nuevo @run, 42, 1, 'issued', @doc, @e_mge, @room, @r, @adulto, 1, @p2 OUTPUT, @a2 OUTPUT, @c2 OUTPUT, @f2 OUTPUT, @cd2 OUTPUT, @m2 OUTPUT;
 SET @x = 0;
 BEGIN TRY
