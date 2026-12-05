@@ -684,9 +684,9 @@ EXEC #q N'PR 9: el cajero queda activo con las fechas de su ultimo ciclo', N'(SE
 EXEC #c N'CA-12: recepcion reactiva a un doctor desactivado', 0, N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empDI, 1, N''Alta del doctor'', NULL, @tm53;', 'S2';
 EXEC #q N'CA-12: cuenta, empleado y doctor activos', N'(SELECT activo FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaDI) = 1 AND (SELECT activo FROM dbo.empleado WHERE id_empleado = @empDI) = 1 AND (SELECT activo FROM dbo.doctor WHERE id_doctor = @empDI) = 1';
 EXEC #foto 'f22';
-EXEC #cn N'CA-22 (M2 pendiente): la baja de un doctor se rechaza hasta que exista fn_bloqueos_baja_doctor', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empDI, 0, N''Baja del doctor'', NULL, @tm54;', 'S2';
-EXEC #igual N'CA-22: la baja rechazada del doctor no cambio ninguna fila protegida', 'f22', ',sesion_usuario,';
-EXEC #q N'CA-22: el doctor sigue activo y sin evento de baja', N'(SELECT activo FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaDI) = 1 AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaDI AND tipo_evento = ''deactivated'' AND id_bitacora_evento_cuenta > @ev0)';
+EXEC #c N'CA-22 (016, REC-35): un doctor sin citas asignadas se da de baja', 0, N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empDI, 0, N''Baja del doctor'', NULL, @tm54;', 'S2';
+EXEC #q N'CA-22: el doctor quedo inactivo con su evento de baja y nada se borro', N'(SELECT activo FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @ctaDI) = 0 AND EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_cuenta_usuario = @ctaDI AND tipo_evento = ''deactivated'' AND id_bitacora_evento_cuenta > @ev0) AND (SELECT activo FROM dbo.doctor WHERE id_doctor = @empDI) = 0';
+-- (la baja ya no se rechaza: la fotografia f22 se retomo en el caso siguiente) xd
 EXEC #foto 'f22b';
 EXEC #cn N'CA-22: recepcion sobre una recepcionista', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empR2, 0, N''no'', NULL, @tm55;', 'S2';
 EXEC #cn N'CA-22: recepcion sobre un administrador', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @h, @empAd, 0, N''no'', NULL, @tm55;', 'S2';
