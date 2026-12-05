@@ -5544,7 +5544,7 @@ LEFT JOIN dbo.cuenta_usuario AS cr ON cr.id_cuenta_usuario = s.id_cuenta_decide;
 GO
 
 -- Solicitudes para recepcion (UI-R05): pendientes y decididas, sin datos clinicos, de pago ni de reembolso.
--- canDecide: pendiente, cita aun pagada (estado 2), sin receta y reloj antes del inicio, las mismas condiciones que el procedimiento xd
+-- canDecide: pendiente, cita aun pagada (estado 2), sin receta y reloj antes del inicio. En una cita gratuita (D-80) solo se puede rechazar: aprobarla da 51023 (lectura de P-34) xd
 CREATE OR ALTER VIEW dbo.vw_solicitudes_cancelacion_recepcion
 AS
 SELECT s.id_solicitud_cancelacion AS requestId,
