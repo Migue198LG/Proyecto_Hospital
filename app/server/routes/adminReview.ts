@@ -35,14 +35,24 @@ function bodyOf(value: unknown, allowed: string[]): Record<string, unknown> {
   return body;
 }
 
-// The content rules (blank reason, lengths, folio format) belong to the database; the route only checks the JSON types xd
-function text(value: unknown): string {
-  if (typeof value !== 'string') throw new AppError('VALIDATION_ERROR');
+// The content rules (blank reason, the 300 and 500 character limits, folio format) belong to the database; the route checks the JSON types and a ceiling equal to
+// the width of the procedure parameter (4000 characters, 8000 for the varchar ones), so an enormous text is a 400 and never a 500 from the driver xd
+function text(value: unknown, max = 4000): string {
+  if (typeof value !== 'string' || value.length > max) throw new AppError('VALIDATION_ERROR');
   return value;
 }
-function optionalText(value: unknown): string | null {
+function optionalText(value: unknown, max = 4000): string | null {
   if (value === undefined || value === null) return null;
-  return text(value);
+  return text(value, max);
+}
+
+const NOT_ALLOWED = 'Método no permitido.';
+// After session and role: only the listed verbs reach the route handlers, the rest is 405 with a neutral message xd
+function onlyVerbs(...allowed: string[]) {
+  return (req: Request, _res: unknown, next: (e?: unknown) => void): void => {
+    if (allowed.includes(req.method)) return next();
+    next(new AppError('METHOD_NOT_ALLOWED', NOT_ALLOWED));
+  };
 }
 
 function queryText(value: unknown): string | undefined {
@@ -54,6 +64,19 @@ function wholeNumber(value: unknown, fallback: number): number {
   const t = queryText(value);
   if (t === undefined) return fallback;
   if (!/^\d{1,7}$/.test(t)) throw new AppError('READ_FILTER_INVALID');
+  return Number(t);
+}
+// The same page rules as the database (page 1 to 1 000 000, size 1 to 100), checked here too so both modes answer alike xd
+function pageParams(req: Request): { page: number; pageSize: number } {
+  const page = wholeNumber(req.query.page, 1);
+  const pageSize = wholeNumber(req.query.pageSize, 25);
+  if (page < 1 || page > 1_000_000 || pageSize < 1 || pageSize > 100) throw new AppError('READ_FILTER_INVALID');
+  return { page, pageSize };
+}
+function serviceIdFilter(value: unknown): number | null {
+  const t = queryText(value);
+  if (t === undefined) return null;
+  if (!/^[1-9]\d{0,9}$/.test(t) || Number(t) > 2_147_483_647) throw new AppError('READ_FILTER_INVALID');
   return Number(t);
 }
 function periodDate(value: unknown): string | null {
@@ -72,10 +95,14 @@ type Row = Record<string, unknown>;
 
 // ---------------------------------------------------------------- Cashier xd
 
+adminReviewRouter.all('/cashier/void-requests', requireStaffRole('cashier'), onlyVerbs('GET', 'HEAD', 'POST'));
+adminReviewRouter.all('/admin/review', requireStaffRole('administrator'), onlyVerbs('GET', 'HEAD'));
+adminReviewRouter.all('/admin/review/*splat', requireStaffRole('administrator'), onlyVerbs('POST'));
+
 // POST /api/staff/cashier/void-requests: 201 with the ANU folio; the sale is never touched xd
 adminReviewRouter.post('/cashier/void-requests', requireStaffRole('cashier'), async (req, res) => {
   const b = bodyOf(req.body, ['saleFolio', 'reason', 'evidence']);
-  const input: VoidRequestInput = { saleFolio: text(b.saleFolio), reason: text(b.reason), evidence: optionalText(b.evidence) };
+  const input: VoidRequestInput = { saleFolio: text(b.saleFolio, 8000), reason: text(b.reason), evidence: optionalText(b.evidence) };
   const identifier = identifierOf(req);
   if (config.useMocks) return res.status(201).json(mock.requestVoid(identifier, input));
   const result = await (await getPool())
@@ -93,8 +120,7 @@ adminReviewRouter.post('/cashier/void-requests', requireStaffRole('cashier'), as
 
 // GET /api/staff/cashier/void-requests?page=&pageSize=: only the cashier's own requests (CA-10) xd
 adminReviewRouter.get('/cashier/void-requests', requireStaffRole('cashier'), async (req, res) => {
-  const page = wholeNumber(req.query.page, 1);
-  const pageSize = wholeNumber(req.query.pageSize, 25);
+  const { page, pageSize } = pageParams(req);
   const identifier = identifierOf(req);
   if (config.useMocks) return res.json(mock.listOwnVoids(identifier, page, pageSize));
   const result = await (await getPool())
@@ -124,8 +150,7 @@ const REVIEW_KINDS: ReviewQueueKind[] = ['void_request', 'sale_incident', 'custo
 adminReviewRouter.get('/admin/review', requireStaffRole('administrator'), async (req, res) => {
   const type = queryText(req.query.type);
   if (type !== undefined && !REVIEW_KINDS.includes(type as ReviewQueueKind)) throw new AppError('READ_FILTER_INVALID');
-  const page = wholeNumber(req.query.page, 1);
-  const pageSize = wholeNumber(req.query.pageSize, 25);
+  const { page, pageSize } = pageParams(req);
   const identifier = identifierOf(req);
   if (config.useMocks) return res.json(mock.reviewQueue((type as ReviewQueueKind | undefined) ?? null, page, pageSize));
   const result = await (await getPool())
@@ -152,8 +177,8 @@ adminReviewRouter.get('/admin/review', requireStaffRole('administrator'), async 
 // POST /api/staff/admin/review/voids/:folio/decision: once, with a reason; approving only marks the sale as voided (D-118; P-07 open) xd
 adminReviewRouter.post('/admin/review/voids/:folio/decision', requireStaffRole('administrator'), async (req, res) => {
   const b = bodyOf(req.body, ['decision', 'reason']);
-  const input: VoidDecisionInput = { decision: text(b.decision) as VoidDecisionInput['decision'], reason: text(b.reason) };
-  const folio = String(req.params.folio);
+  const input: VoidDecisionInput = { decision: text(b.decision, 8000) as VoidDecisionInput['decision'], reason: text(b.reason) };
+  const folio = text(String(req.params.folio), 8000);
   const identifier = identifierOf(req);
   if (config.useMocks) return res.json(mock.decideVoid(identifier, folio, input));
   const result = await (await getPool())
@@ -194,7 +219,7 @@ adminReviewRouter.post('/admin/review/sale-incidents/:id/review', requireStaffRo
 // GET /api/staff/admin/records/patients/:id: the patient record without a consultation in progress or the content of an incomplete one (D-42); read-only, no log row (P-12) xd
 adminReviewRouter.all(['/admin/records', '/admin/records/*splat'], requireStaffRole('administrator'), (req, _res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
-  next(new AppError('METHOD_NOT_ALLOWED'));
+  next(new AppError('METHOD_NOT_ALLOWED', NOT_ALLOWED));
 });
 adminReviewRouter.get('/admin/records/patients/:id', requireStaffRole('administrator'), async (req, res) => {
   const id = parseIdText(req.params.id);
@@ -239,7 +264,9 @@ adminReviewRouter.get('/admin/records/patients/:id', requireStaffRole('administr
 
 // GET /api/staff/admin/logs/catalog?from=&to=&serviceId=&page=&pageSize= (ADM-28). Other verbs under /admin/logs are already rejected with 405 by admin.ts xd
 adminReviewRouter.get('/admin/logs/catalog', requireStaffRole('administrator'), async (req, res) => {
-  const f = { from: periodDate(req.query.from), to: periodDate(req.query.to), serviceId: req.query.serviceId === undefined ? null : parseIdText(req.query.serviceId), page: wholeNumber(req.query.page, 1), pageSize: wholeNumber(req.query.pageSize, 25) };
+  const { page, pageSize } = pageParams(req);
+  const f = { from: periodDate(req.query.from), to: periodDate(req.query.to), serviceId: serviceIdFilter(req.query.serviceId), page, pageSize };
+  if (f.from !== null && f.to !== null && f.to < f.from) throw new AppError('PERIOD_INVALID');
   const identifier = identifierOf(req);
   if (config.useMocks) return res.json(mock.catalogChanges(f));
   const result = await (await getPool())

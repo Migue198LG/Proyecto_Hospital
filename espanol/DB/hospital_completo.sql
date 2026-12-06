@@ -11723,7 +11723,7 @@ GO
   se deriva del identificador y del ano local de la solicitud, sin secuencia ni columna nuevas (CAJ-12); (5) la cola lista solo lo pendiente y las
   repeticiones de servicio personalizado no tienen cierre ni folio REV todavia (ADM-18, no construido); (6) ADM-28 se registra con disparadores sobre
   servicio y especialidad_servicio y no con una copia de los procedimientos de 011, para no pisar los cambios de otras migraciones; el actor sale del
-  contexto de la conexion (CONTEXT_INFO) que fija usp_resolver_administrador, valido 120 segundos, y sin el queda nulo xd
+  contexto de la conexion (CONTEXT_INFO) que fija usp_resolver_administrador, valido 10 segundos, y sin el queda nulo xd
   Cola y D-107: las incidencias "Servicio realizado sin pagar" las construye 021. Para entrar en la cola se agrega una rama UNION ALL a
   vw_admin_cola_revision con kind = 'unpaid_service' y las mismas doce columnas (referenceId, folio, createdAt, description, occurrences, status
   'pending'); usp_listar_cola_revision acepta ese tipo anadiendolo a su lista de tipos validos. Esta migracion no depende de ellas xd
@@ -11771,7 +11771,7 @@ END;
 GO
 
 -- El actor del cambio: la cuenta que fijo usp_resolver_administrador en el contexto de la conexion (CONTEXT_INFO: 4 bytes de marca, la cuenta y los segundos desde
--- 2000-01-01), solo si la marca tiene menos de 120 segundos; si no, nulo. No se usa sp_set_session_context porque, al ser un procedimiento extendido, impide que
+-- 2000-01-01), solo si la marca tiene menos de 10 segundos (las escrituras de un procedimiento ocurren en milisegundos tras llamar al resolvedor); si no, nulo. No se usa sp_set_session_context porque, al ser un procedimiento extendido, impide que
 -- SQL Server describa el resultado de todo procedimiento que llame al resolvedor xd
 CREATE OR ALTER FUNCTION dbo.fn_actor_cambio_catalogo ()
 RETURNS int
@@ -11780,7 +11780,7 @@ BEGIN
     DECLARE @c varbinary(128) = CONTEXT_INFO();
     IF @c IS NULL OR SUBSTRING(@c, 1, 4) <> 0x41444D32 RETURN NULL;
     DECLARE @segundos bigint = CAST(SUBSTRING(@c, 9, 8) AS bigint);
-    IF DATEDIFF_BIG(second, '2000-01-01', SYSUTCDATETIME()) - @segundos NOT BETWEEN 0 AND 120 RETURN NULL;
+    IF DATEDIFF_BIG(second, '2000-01-01', SYSUTCDATETIME()) - @segundos NOT BETWEEN 0 AND 10 RETURN NULL;
     RETURN CAST(SUBSTRING(@c, 5, 4) AS int);
 END;
 GO
@@ -11828,8 +11828,8 @@ BEGIN
 END;
 GO
 
--- Ligas de un servicio con sus especialidades: una liga nueva (valor nuevo = codigo de la especialidad) o una liga que se retira (valor anterior = el
--- codigo). Un cambio de activo sin retiro no se registra: sigue al estado del servicio, que ya queda en su propia fila xd
+-- Ligas de un servicio con sus especialidades: una liga nueva o una liga que se vuelve a ligar (fecha_retiro vuelve a nulo) llevan el codigo de la
+-- especialidad como valor nuevo; una liga que se retira lo lleva como valor anterior. Un cambio de activo sin retiro no se registra: sigue al estado del servicio, que ya queda en su propia fila xd
 CREATE OR ALTER TRIGGER dbo.trg_especialidad_servicio_bitacora_catalogo ON dbo.especialidad_servicio AFTER INSERT, UPDATE
 AS
 BEGIN
@@ -11837,14 +11837,15 @@ BEGIN
     DECLARE @actor int = dbo.fn_actor_cambio_catalogo();
     INSERT INTO dbo.bitacora_cambio_catalogo (entidad, id_entidad, operacion, campo, valor_anterior, valor_nuevo, id_cuenta_actor)
     SELECT 'service', i.id_servicio, CASE WHEN d.id_especialidad_servicio IS NULL THEN 'insert' ELSE 'update' END, 'specialty_link',
-           CASE WHEN d.id_especialidad_servicio IS NULL THEN NULL ELSE CAST(e.codigo_institucional AS nvarchar(400)) END,
-           CASE WHEN d.id_especialidad_servicio IS NULL THEN CAST(e.codigo_institucional AS nvarchar(400)) ELSE NULL END,
+           CASE WHEN d.id_especialidad_servicio IS NULL OR i.fecha_retiro IS NULL THEN NULL ELSE CAST(e.codigo_institucional AS nvarchar(400)) END,
+           CASE WHEN d.id_especialidad_servicio IS NULL OR i.fecha_retiro IS NULL THEN CAST(e.codigo_institucional AS nvarchar(400)) ELSE NULL END,
            @actor
     FROM inserted AS i
     JOIN dbo.especialidad AS e ON e.id_especialidad = i.id_especialidad
     LEFT JOIN deleted AS d ON d.id_especialidad_servicio = i.id_especialidad_servicio
     WHERE d.id_especialidad_servicio IS NULL
-       OR (d.fecha_retiro IS NULL AND i.fecha_retiro IS NOT NULL);
+       OR (d.fecha_retiro IS NULL AND i.fecha_retiro IS NOT NULL)
+       OR (d.fecha_retiro IS NOT NULL AND i.fecha_retiro IS NULL);
 END;
 GO
 
@@ -11870,7 +11871,7 @@ BEGIN
       AND (@id_servicio IS NULL OR (b.entidad = 'service' AND b.id_entidad = @id_servicio));
     SELECT b.id_bitacora_cambio_catalogo AS logId, b.fecha_registro AS loggedAt, b.entidad AS entity, b.id_entidad AS entityId,
            sv.nombre AS entityName, b.operacion AS operation, b.campo AS field, b.valor_anterior AS previousValue, b.valor_nuevo AS newValue,
-           cu.identificador_institucional AS actor, b.motivo AS reason
+           ISNULL(CAST(cu.identificador_institucional AS nvarchar(60)), N'Sin actor (cambio fuera de la aplicación)') AS actor, b.motivo AS reason
     FROM dbo.bitacora_cambio_catalogo AS b
     LEFT JOIN dbo.servicio AS sv ON b.entidad = 'service' AND sv.id_servicio = b.id_entidad
     LEFT JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = b.id_cuenta_actor
@@ -11907,7 +11908,7 @@ CREATE OR ALTER FUNCTION dbo.fn_folio_anulacion (@id int, @fecha_solicitud datet
 RETURNS varchar(20)
 AS
 BEGIN
-    RETURN CONCAT('ANU-', YEAR(dbo.fn_hora_local(@fecha_solicitud)), '-', RIGHT(CONCAT('000000', @id), 6));
+    RETURN CONCAT('ANU-', YEAR(dbo.fn_hora_local(@fecha_solicitud)), '-', CASE WHEN @id > 999999 THEN CAST(@id AS varchar(10)) ELSE RIGHT(CONCAT('000000', @id), 6) END);
 END;
 GO
 
@@ -11977,9 +11978,13 @@ BEGIN
         SET @motivo = dbo.fn_texto_limpio(@motivo);
         IF @motivo IS NULL OR @motivo = N'' THROW 51237, N'Indique el motivo de la decisión.', 1;
         IF LEN(@motivo) > 500 THROW 51237, N'El motivo admite hasta 500 caracteres.', 1;
-        IF @folio_anulacion IS NULL OR @folio_anulacion COLLATE Latin1_General_BIN2 NOT LIKE 'ANU-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]'
+        -- El identificador sale de TODOS los digitos despues del ano (seis o mas), no de los ultimos seis, y el folio recalculado debe coincidir xd
+        IF @folio_anulacion IS NULL OR LEN(@folio_anulacion) > 19 OR @folio_anulacion COLLATE Latin1_General_BIN2 NOT LIKE 'ANU-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]%'
+           OR SUBSTRING(@folio_anulacion, 10, 20) LIKE '%[^0-9]%'
             THROW 51234, N'La solicitud de anulación no existe.', 1;
-        SET @id = CAST(RIGHT(@folio_anulacion, 6) AS int);
+        DECLARE @id_grande bigint = TRY_CAST(SUBSTRING(@folio_anulacion, 10, 20) AS bigint);
+        IF @id_grande IS NULL OR @id_grande > 2147483647 THROW 51234, N'La solicitud de anulación no existe.', 1;
+        SET @id = CAST(@id_grande AS int);
         BEGIN TRANSACTION;
         SELECT @estado = s.estado, @solicita = s.id_cuenta_solicita, @fecha_sol = s.fecha_solicitud, @id_venta = s.id_venta
         FROM dbo.solicitud_anulacion_venta AS s WITH (UPDLOCK, HOLDLOCK)

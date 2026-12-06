@@ -992,7 +992,7 @@ export interface VoidDecisionResult {
   saleVoided: boolean;
 }
 export type ReviewQueueKind = 'void_request' | 'sale_incident' | 'custom_service_repeat';
-/** GET /api/staff/admin/review?type=&page=&pageSize= (administrator): only pending items; the total is the count of the home screen */
+/** GET /api/staff/admin/review?type=&page=&pageSize= (administrator): only pending items; the total is the count of the home screen. It INCLUDES repeated custom-service descriptions (`custom_service_repeat`), which have no review or closing yet (ADM-18 not built), so they stay counted until the repetition stops existing */
 export interface ReviewQueueItem {
   kind: ReviewQueueKind;
   kindLabel: string;

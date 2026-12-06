@@ -43,7 +43,7 @@ CREATE TABLE #e6 (reservationFolio varchar(20), serviceRequestId int, serviceNam
 CREATE TABLE #e7 (kind varchar(24), reference varchar(20), amount decimal(12,2), occurredAt datetime2(3), [status] varchar(12));
 CREATE TABLE #e8 (folio varchar(20), soldAt datetime2(3), cashierId varchar(20), total decimal(12,2), voided bit);
 CREATE TABLE #log (logId bigint, loggedAt datetime2(3), entity varchar(24), entityId int, entityName nvarchar(80), operation varchar(10), field varchar(40),
-                   previousValue nvarchar(400), newValue nvarchar(400), actor varchar(20), reason nvarchar(300));
+                   previousValue nvarchar(400), newValue nvarchar(400), actor nvarchar(60), reason nvarchar(300));
 GO
 
 CREATE PROCEDURE #verificar @caso nvarchar(200), @cond bit, @detalle nvarchar(300) = N''
@@ -141,6 +141,10 @@ EXEC #verificar N'CA-01: la venta, sus lineas, los movimientos y las existencias
 SET @ok = CASE WHEN dbo.fn_venta_anulada((SELECT id_venta FROM #v WHERE n = 1)) = 0 AND (SELECT status FROM dbo.vw_recibos_caja WHERE folio = (SELECT v FROM #ctx WHERE k = 'f1')) = N'Anulación solicitada' THEN 1 ELSE 0 END;
 EXEC #verificar N'Pendiente: la venta aun no esta anulada y el recibo dice "Anulación solicitada"', @ok, N'estado del recibo';
 
+-- Un identificador de mas de seis cifras no repite el folio de otro (el folio no se trunca) xd
+SET @ok = CASE WHEN dbo.fn_folio_anulacion(1234567, '2026-12-05T12:00:00') = 'ANU-2026-1234567' AND dbo.fn_folio_anulacion(234567, '2026-12-05T12:00:00') = 'ANU-2026-234567'
+              AND dbo.fn_folio_anulacion(1234567, '2026-12-05T12:00:00') <> dbo.fn_folio_anulacion(234567, '2026-12-05T12:00:00') THEN 1 ELSE 0 END;
+EXEC #verificar N'El folio ANU de mas de seis cifras no se trunca ni se repite', @ok, N'folio truncado';
 -- Rechazos: ninguna escribe nada xd
 DECLARE @c0 int = (SELECT COUNT(*) FROM dbo.solicitud_anulacion_venta);
 EXEC #esperar N'CA-02: un motivo solo de espacios se rechaza (51230)', N'EXEC dbo.usp_solicitar_anulacion_venta @identificador_cajero = ''{caj}'', @folio_venta = ''{f2}'', @motivo = N''   '';', 51230;
@@ -170,6 +174,8 @@ EXEC #esperar N'CA-06: una decision sin motivo se rechaza al rechazar (51237)', 
 EXEC #esperar N'Una decision distinta de aprobar o rechazar se rechaza (51237)', N'EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''{anu1}'', @decision = ''pending'', @motivo = N''x'';', 51237;
 EXEC #esperar N'Un motivo de decision de 501 caracteres se rechaza (51237)', N'DECLARE @m nvarchar(600) = REPLICATE(N''m'', 501); EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''{anu1}'', @decision = ''approved'', @motivo = @m;', 51237;
 EXEC #esperar N'Un folio ANU mal formado no existe (51234)', N'EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''ANU-1'', @decision = ''approved'', @motivo = N''x'';', 51234;
+EXEC #esperar N'Un folio ANU con identificador de ocho cifras no existe y no se confunde con otro (51234)', N'EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''ANU-2026-99999999'', @decision = ''approved'', @motivo = N''x'';', 51234;
+EXEC #esperar N'Un folio ANU con letras al final no existe (51234)', N'EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''ANU-2026-000001x'', @decision = ''approved'', @motivo = N''x'';', 51234;
 EXEC #esperar N'Un folio ANU inexistente no existe (51234)', N'EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''ANU-2096-999999'', @decision = ''approved'', @motivo = N''x'';', 51234;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.solicitud_anulacion_venta s JOIN dbo.venta v ON v.id_venta = s.id_venta WHERE v.folio_recibo = @f1 AND s.estado = 'pending') = 1 THEN 1 ELSE 0 END;
 EXEC #verificar N'Los rechazos de la decision dejan la solicitud pendiente', @ok, N'estado cambiado';
@@ -345,14 +351,14 @@ BEGIN
     INSERT INTO #ci (n, id_cita, folio) VALUES (@k, @idc, @fc);
     SET @k += 1;
 END;
-INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, estado, peso_kg, estatura_cm, hallazgos, diagnostico, tratamiento, observaciones)
-SELECT id_cita, @doc, @exp, 'in_progress', 91.1, 181.1, N'SENTINELA-HALLAZGO-EN-CURSO', N'SENTINELA-DIAGNOSTICO-EN-CURSO', N'SENTINELA-TRATAMIENTO-EN-CURSO', N'SENTINELA-NOTAS-EN-CURSO' FROM #ci WHERE n = 1;
-INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, estado, peso_kg, estatura_cm, hallazgos, diagnostico, tratamiento, observaciones)
-SELECT id_cita, @doc, @exp, 'in_progress', 92.2, 182.2, N'SENTINELA-HALLAZGO-INCOMPLETA', N'SENTINELA-DIAGNOSTICO-INCOMPLETA', N'SENTINELA-TRATAMIENTO-INCOMPLETA', N'SENTINELA-NOTAS-INCOMPLETA' FROM #ci WHERE n = 2;
+INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, estado, peso_kg, estatura_cm, hallazgos, diagnostico, tratamiento, observaciones, duracion_tratamiento)
+SELECT id_cita, @doc, @exp, 'in_progress', 91.1, 181.1, N'SENTINELA-HALLAZGO-EN-CURSO', N'SENTINELA-DIAGNOSTICO-EN-CURSO', N'SENTINELA-TRATAMIENTO-EN-CURSO', N'SENTINELA-NOTAS-EN-CURSO', N'SENTINELA-DURACION-EN-CURSO' FROM #ci WHERE n = 1;
+INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, estado, peso_kg, estatura_cm, hallazgos, diagnostico, tratamiento, observaciones, duracion_tratamiento)
+SELECT id_cita, @doc, @exp, 'in_progress', 92.2, 182.2, N'SENTINELA-HALLAZGO-INCOMPLETA', N'SENTINELA-DIAGNOSTICO-INCOMPLETA', N'SENTINELA-TRATAMIENTO-INCOMPLETA', N'SENTINELA-NOTAS-INCOMPLETA', N'SENTINELA-DURACION-INCOMPLETA' FROM #ci WHERE n = 2;
 DECLARE @r_inc int = (SELECT r.id_receta FROM dbo.receta r JOIN #ci ON #ci.id_cita = r.id_cita AND #ci.n = 2);
 DECLARE @r_cur int = (SELECT r.id_receta FROM dbo.receta r JOIN #ci ON #ci.id_cita = r.id_cita AND #ci.n = 1);
 INSERT INTO dbo.partida_receta (id_receta, numero_linea, texto_medicamento, instrucciones) VALUES (@r_inc, 1, N'SENTINELA-MEDICAMENTO-INCOMPLETA', N'SENTINELA-INSTRUCCION-INCOMPLETA'), (@r_cur, 1, N'SENTINELA-MEDICAMENTO-EN-CURSO', N'SENTINELA-INSTRUCCION-EN-CURSO');
-INSERT INTO dbo.partida_servicio_receta (id_receta, numero_linea, texto_servicio, indicacion) VALUES (@r_inc, 1, N'SENTINELA-SERVICIO-INCOMPLETA', N'SENTINELA-INDICACION-INCOMPLETA');
+INSERT INTO dbo.partida_servicio_receta (id_receta, numero_linea, texto_servicio, indicacion) VALUES (@r_inc, 1, N'SENTINELA-SERVICIO-INCOMPLETA', N'SENTINELA-INDICACION-INCOMPLETA'), (@r_cur, 1, N'SENTINELA-SERVICIO-EN-CURSO', N'SENTINELA-INDICACION-EN-CURSO');
 UPDATE dbo.receta SET estado = 'incomplete' WHERE id_receta = @r_inc;
 INSERT INTO dbo.caso_seguimiento_consulta (id_cita, id_receta, tipo_declara, id_cuenta_apertura, fecha_apertura, motivo, atencion_brindada, estado_caso)
 SELECT id_cita, @r_inc, 'doctor', (SELECT TOP (1) cu.id_cuenta_usuario FROM dbo.empleado e JOIN dbo.cuenta_usuario cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.id_empleado = @doc), DATEADD(day, 2, CAST('2095-03-01T18:00:00' AS datetime2(3))), N'SENTINELA-MOTIVO-CASO', 'partial', 'awaiting_choice' FROM #ci WHERE n = 2;
@@ -396,7 +402,7 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM #e4) = 1 AND (SELECT diagnosis FROM #e
 EXEC #verificar N'CA-08: solo la receta emitida sale, con su diagnostico y sus lineas', @ok, N'receta emitida';
 SET @json = CONCAT((SELECT * FROM #e1 FOR JSON AUTO), (SELECT * FROM #e2 FOR JSON AUTO), (SELECT * FROM #e3 FOR JSON AUTO), (SELECT * FROM #e4 FOR JSON AUTO), (SELECT * FROM #e5 FOR JSON AUTO),
                    (SELECT * FROM #e6 FOR JSON AUTO), (SELECT * FROM #e7 FOR JSON AUTO), (SELECT * FROM #e8 FOR JSON AUTO));
-SET @ok = CASE WHEN @json NOT LIKE N'%SENTINELA%' AND @json LIKE N'%DIAGNOSTICO-EMITIDA%' THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN @json NOT LIKE N'%SENTINELA%' AND @json NOT LIKE N'%91.1%' AND @json NOT LIKE N'%92.2%' AND @json NOT LIKE N'%181.1%' AND @json NOT LIKE N'%182.2%' AND @json LIKE N'%DIAGNOSTICO-EMITIDA%' THEN 1 ELSE 0 END;
 EXEC #verificar N'D-42: ningun centinela de la consulta en curso ni de la incompleta aparece en ninguno de los ocho conjuntos', @ok, N'un centinela salio';
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM #e8) = 1 AND (SELECT voided FROM #e8) = 1 AND (SELECT total FROM #e8) = 101.00 THEN 1 ELSE 0 END;
 EXEC #verificar N'D-118: la venta anulada del paciente sale marcada y su total no se resta', @ok, N'ventas del expediente';
@@ -449,6 +455,26 @@ SET @n = (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo);
 EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @precio = 150.00;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo) = @n THEN 1 ELSE 0 END;
 EXEC #verificar N'ADM-28: una edicion sin cambios no registra nada', @ok, N'fila de una edicion sin cambios';
+-- Quitar y volver a ligar una especialidad (la liga conserva su fila): la liga 1 se retira, la 2 se agrega, y al volver a [1] la 1 se vuelve a ligar xd
+DECLARE @cod1 nvarchar(10) = (SELECT CAST(codigo_institucional AS nvarchar(10)) FROM dbo.especialidad WHERE id_especialidad = 1), @n_lig int = (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'specialty_link');
+EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @ids_especialidad = N'[2]';
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'specialty_link') = @n_lig + 2
+              AND EXISTS (SELECT 1 FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'specialty_link' AND operacion = 'update' AND valor_anterior = @cod1 AND valor_nuevo IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'ADM-28: cambiar la liga de la especialidad 1 a la 2 registra el retiro de la 1 y la liga nueva de la 2', @ok, N'retiro de la liga';
+EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @ids_especialidad = N'[1]';
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'specialty_link') = @n_lig + 4
+              AND EXISTS (SELECT 1 FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'specialty_link' AND operacion = 'update' AND valor_nuevo = @cod1 AND valor_anterior IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'ADM-28: volver a ligar la especialidad 1 (fecha_retiro vuelve a nulo) se registra con el codigo como valor nuevo', @ok, N'liga vuelta a ligar';
+-- Ningun otro modulo escribe en servicio ni en especialidad_servicio: los unicos son los procedimientos de catalogo de 011 (y los mismos nombres en 019) y los dos disparadores xd
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.sql_modules AS m JOIN sys.objects AS o ON o.object_id = m.object_id
+        WHERE o.name NOT IN (N'usp_crear_servicio', N'usp_editar_servicio', N'usp_cambiar_estado_especialidad_con_referencia', N'trg_servicio_bitacora_catalogo', N'trg_especialidad_servicio_bitacora_catalogo')
+          AND (m.definition LIKE N'%INSERT INTO dbo.servicio[ (]%' OR m.definition LIKE N'%UPDATE dbo.servicio[ ]%' OR m.definition LIKE N'%DELETE FROM dbo.servicio[ ]%' OR m.definition LIKE N'%DELETE dbo.servicio[ ]%'
+            OR m.definition LIKE N'%INSERT INTO dbo.especialidad_servicio[ (]%' OR m.definition LIKE N'%UPDATE dbo.especialidad_servicio[ ]%' OR m.definition LIKE N'%DELETE FROM dbo.especialidad_servicio[ ]%'
+            OR m.definition LIKE N'%MERGE dbo.servicio[ ]%' OR m.definition LIKE N'%MERGE dbo.especialidad_servicio[ ]%'
+            OR (m.definition LIKE N'%UPDATE [a-z]% SET %FROM dbo.especialidad_servicio%') OR (m.definition LIKE N'%UPDATE [a-z]% SET %FROM dbo.servicio %'))) THEN 1 ELSE 0 END;
+EXEC #verificar N'ADM-28: ningun modulo fuera de la lista permitida escribe en servicio o especialidad_servicio (sus cambios no quedarian en la bitacora)', @ok, N'hay un escritor no permitido';
+SET @ok = CASE WHEN OBJECT_DEFINITION(OBJECT_ID(N'dbo.usp_resolver_administrador')) LIKE N'%CONTEXT_INFO%' THEN 1 ELSE 0 END;
+EXEC #verificar N'ADM-28: usp_resolver_administrador conserva la marca de CONTEXT_INFO que lee el disparador (si otra migracion lo redefine sin ella, el actor se pierde)', @ok, N'sin CONTEXT_INFO';
 SET @n = (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo);
 EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @nombre = @prefx, @activo = 0;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo) >= @n + 2 AND EXISTS (SELECT 1 FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'active' AND valor_anterior = N'1' AND valor_nuevo = N'0')
@@ -478,6 +504,8 @@ DELETE FROM #log;
 INSERT INTO #log EXEC dbo.usp_listar_bitacora_catalogo @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @pagina = 1, @tamano = 100, @total = @t OUTPUT;
 SET @ok = CASE WHEN @t = (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc) AND NOT EXISTS (SELECT 1 FROM #log WHERE entityId <> @svc) AND EXISTS (SELECT 1 FROM #log WHERE actor = 'ADM-00001' AND entityName = @pref + N'x') THEN 1 ELSE 0 END;
 EXEC #verificar N'ADM-28: la lectura filtra por servicio y trae actor y nombre', @ok, N'lectura por servicio';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #log WHERE actor LIKE N'Sin actor (cambio fuera de la aplicaci%n)' AND field = 'description') AND NOT EXISTS (SELECT 1 FROM #log WHERE actor IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'ADM-28: un cambio sin actor se muestra como "Sin actor (cambio fuera de la aplicacion)"', @ok, N'actor nulo sin texto';
 SET @ok = CASE WHEN (SELECT TOP (1) logId FROM #log ORDER BY loggedAt DESC, logId DESC) = (SELECT MAX(logId) FROM #log) THEN 1 ELSE 0 END;
 EXEC #verificar N'ADM-28: lo mas reciente primero', @ok, N'orden';
 DELETE FROM #log;
@@ -496,6 +524,8 @@ SET @n = (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo);
 UPDATE dbo.medicamento SET existencia = existencia WHERE id_medicamento = (SELECT MIN(id_medicamento) FROM dbo.medicamento);
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo) = @n THEN 1 ELSE 0 END;
 EXEC #verificar N'ADM-28: tocar la existencia de un medicamento no escribe en la bitacora del catalogo de servicios', @ok, N'medicamento';
+-- El servicio de la prueba vuelve a quedar activo para no alterar las pruebas de catalogos que corran despues sobre la misma copia xd
+EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @activo = 1;
 GO
 
 -- ===== Resultado xd

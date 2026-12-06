@@ -175,7 +175,8 @@ describe('the decision and the review queue (CA-05 to CA-09, CA-12, CA-14)', () 
     const filtered = await call('GET', `${QUEUE}?type=void_request`, { cookie: a });
     assert.equal(filtered.body.total, 1);
     assert.equal((await call('GET', `${QUEUE}?type=otro`, { cookie: a })).body.code, 'READ_FILTER_INVALID');
-    assert.equal((await call('GET', `${QUEUE}?page=0`, { cookie: a })).status, 200); // page 0 is a database error (51181); the mock only slices
+    assert.equal((await call('GET', `${QUEUE}?page=0`, { cookie: a })).body.code, 'READ_FILTER_INVALID'); // the route checks the same page rules as the database
+    assert.equal((await call('GET', `${QUEUE}?pageSize=101`, { cookie: a })).body.code, 'READ_FILTER_INVALID');
   });
 
   it('approves with a reason, marks the sale and takes the item out of the queue; the first decision stays', async () => {
@@ -254,8 +255,29 @@ describe('the patient record and the catalog change log (SPEC-018, ADM-28)', () 
     assert.equal((await call('GET', '/api/staff/admin/logs/catalog?serviceId=3', { cookie: a })).body.total, 1);
     assert.equal((await call('GET', '/api/staff/admin/logs/catalog?from=2026-12-04&to=2026-12-04', { cookie: a })).body.total, 2);
     assert.equal((await call('GET', '/api/staff/admin/logs/catalog?from=2026-02-30', { cookie: a })).body.code, 'PERIOD_INVALID');
-    assert.equal((await call('GET', '/api/staff/admin/logs/catalog?serviceId=0', { cookie: a })).body.code, 'VALIDATION_ERROR');
+    assert.equal((await call('GET', '/api/staff/admin/logs/catalog?serviceId=0', { cookie: a })).body.code, 'READ_FILTER_INVALID');
+    assert.equal((await call('GET', '/api/staff/admin/logs/catalog?serviceId=99999999999', { cookie: a })).body.code, 'READ_FILTER_INVALID');
+    assert.equal((await call('GET', '/api/staff/admin/logs/catalog?from=2026-12-05&to=2026-12-04', { cookie: a })).body.code, 'PERIOD_INVALID');
+    assert.equal((await call('GET', '/api/staff/admin/logs/catalog?pageSize=101', { cookie: a })).body.code, 'READ_FILTER_INVALID');
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.equal((await call(method, '/api/staff/admin/logs/catalog', { cookie: a, body: {} })).status, 405, method);
+  });
+});
+
+describe('limits and verbs of the routes', () => {
+  it('answers 400 to an enormous text and 405 with a neutral message to other verbs', async () => {
+    const c = await cashier();
+    const huge = await call('POST', VOIDS, { cookie: c, body: { saleFolio: 'VTA-2026-000001', reason: 'x'.repeat(4001) } });
+    assert.equal(huge.status, 400);
+    assert.equal(huge.body.code, 'VALIDATION_ERROR');
+    const a = await admin();
+    assert.equal((await call('POST', decision('ANU-2026-000001'), { cookie: a, body: { decision: 'approved', reason: 'x'.repeat(4001) } })).body.code, 'VALIDATION_ERROR');
+    for (const [method, path, cookie] of [['DELETE', VOIDS, c], ['PUT', VOIDS, c], ['POST', QUEUE, a], ['DELETE', QUEUE, a], ['GET', '/api/staff/admin/review/sale-incidents/1/review', a], ['POST', '/api/staff/admin/records/patients/1', a]] as const) {
+      const r = await call(method, path, { cookie, body: method === 'GET' ? undefined : {} });
+      assert.equal(r.status, 405, `${method} ${path}`);
+      assert.equal(r.body.code, 'METHOD_NOT_ALLOWED');
+      assert.ok(!/bitácora/i.test(r.body.message), r.body.message);
+    }
+    assert.equal((await call('DELETE', VOIDS, { cookie: a })).body.code, 'FORBIDDEN_ROLE'); // role first, then verb
   });
 });
 
