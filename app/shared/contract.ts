@@ -86,6 +86,11 @@ export type ErrorCode =
   | 'STOCK_RULE'
   | 'PERIOD_INVALID'
   | 'READ_FILTER_INVALID'
+  | 'ALLERGY_NOT_FOUND'
+  | 'ALLERGY_NOT_WITHDRAWABLE'
+  | 'HEALTH_REPORT_NOT_ALLOWED'
+  | 'HEALTH_RECORD_BUSY'
+  | 'REGISTRATION_NOT_AVAILABLE'
   | 'FREE_APPOINTMENT_NOT_ELIGIBLE'
   | 'FREE_APPOINTMENT_ALREADY_USED'
   | 'FREE_APPOINTMENT_WINDOW_EXPIRED'
@@ -574,6 +579,126 @@ export interface RegisterStaffResponse {
   identifier: string;
   fullName: string;
   initialPassword: string;
+}
+
+// ---- Registration of people (SPEC-010, SPEC-011; routes/registration.ts) and the patient's health profile (028_perfil_alta_paciente.sql) xd
+
+/** POST /api/staff/registration/receptionists and /cashiers: the role comes from the route, never from the body (D-35, D-47). Same answer as the doctor's xd */
+export interface RegisterStaffMemberRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  curp: string;
+  employeeNumber: string;
+  hireDate: string;
+  contactEmail?: string | null;
+  phone?: string | null;
+}
+/** POST /api/staff/registration/technicians: a technician has no account (D-33) and belongs to one laboratory (D-84): general, or the laboratory of a specialty xd */
+export interface RegisterTechnicianRequest extends RegisterStaffMemberRequest {
+  laboratory: 'general' | 'specialty';
+  specialtyId?: number | null;
+  qualificationNote?: string | null;
+}
+export interface RegisterTechnicianResponse {
+  employeeId: number;
+  fullName: string;
+  employeeNumber: string;
+  laboratoryId: number | null;
+  laboratory: string;
+  active: boolean;
+}
+export type PatientGender = 'female' | 'male' | 'other' | 'undisclosed';
+/** POST /api/staff/registration/patients: an adult; with loginEmail the patient also gets an account whose initial password is shown once xd */
+export interface RegisterPatientByReceptionRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  birthDate: string;
+  curp: string;
+  gender?: PatientGender | null;
+  phone?: string | null;
+  contactEmail?: string | null;
+  loginEmail?: string | null;
+}
+export interface RegisterPatientByReceptionResponse {
+  patientId: number;
+  accountId: number | null;
+  hasAccount: boolean;
+  fullName: string;
+  initialPassword: string | null;
+}
+/** POST /api/auth/register (public): adult self-registration; a conflict never says which value clashed (PROVISIONAL, no enumeration of CURP or e-mail) xd */
+export interface RegisterPatientRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  birthDate: string;
+  curp: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  phone?: string | null;
+  gender?: PatientGender | null;
+}
+export interface RegisterPatientResponse {
+  registered: true;
+}
+
+/** Who reported a self-reported health value (D-61): the patient, or the guardian of a minor xd */
+export type HealthReporter = 'patient' | 'guardian' | 'doctor';
+export interface HealthAllergy {
+  allergyId: number;
+  description: string;
+  source: 'self_reported' | 'clinician';
+  reportedBy: HealthReporter;
+  recordedAt: string;
+  active: boolean;
+  deactivatedAt: string | null;
+  deactivationReason: string | null;
+  withdrawable: boolean;
+}
+export interface HealthMeasurement {
+  heightCm: number | null;
+  weightKg: number | null;
+  source: 'self_reported' | 'clinician';
+  reportedBy: HealthReporter;
+  recordedAt: string;
+}
+export interface HealthCondition {
+  description: string;
+  recordedBy: string;
+  recordedAt: string;
+  active: boolean;
+}
+/** GET /api/me/health and /api/patients/:id/health: the profile with source and date on every value (D-61, D-66); conditions are read-only xd */
+export interface HealthProfile {
+  patientId: number;
+  isOwn: boolean;
+  canReport: boolean;
+  phone: string | null;
+  gender: PatientGender | null;
+  bloodType: string | null;
+  allergiesStatus: 'unknown' | 'none_known' | 'recorded';
+  currentHeight: HealthMeasurement | null;
+  currentWeight: HealthMeasurement | null;
+  measurements: HealthMeasurement[];
+  allergies: HealthAllergy[];
+  conditions: HealthCondition[];
+}
+export interface ReportMeasurementRequest {
+  heightCm?: number | null;
+  weightKg?: number | null;
+}
+export interface AddAllergyRequest {
+  description: string;
+}
+export interface WithdrawAllergyRequest {
+  reason: string;
+}
+export interface UpdateContactRequest {
+  phone?: string | null;
+  gender?: PatientGender | null;
 }
 
 // ---- Consultation, prescription and incomplete care (M5, SPEC-002; 018_consultas.sql) xd

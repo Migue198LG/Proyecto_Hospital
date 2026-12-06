@@ -13,6 +13,7 @@ import { adminRouter } from './routes/admin.js';
 import { cashierRouter } from './routes/cashier.js';
 import { appointmentsRouter } from './routes/appointments.js';
 import { authRouter } from './routes/auth.js';
+import { healthRouter } from './routes/healthProfile.js';
 import { cancellationsRouter, staffCancellationsRouter } from './routes/cancellations.js';
 import { freeAppointmentsRouter, staffFreeAppointmentsRouter } from './routes/freeAppointments.js';
 import { catalogRouter } from './routes/catalog.js';
@@ -23,6 +24,7 @@ import { peopleRouter } from './routes/people.js';
 import { patientsRouter } from './routes/patients.js';
 import { paymentsRouter } from './routes/payments.js';
 import { receiptsRouter } from './routes/receipts.js';
+import { registrationRouter } from './routes/registration.js';
 import { schedulesRouter } from './routes/schedules.js';
 import { staffRouter } from './routes/staff.js';
 
@@ -72,6 +74,10 @@ export function createApp(): express.Express {
   app.use('/api/staff', cashierRouter, adminRouter, staffFreeAppointmentsRouter);
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter, freeAppointmentsRouter);
+  // Alta-perfil-paciente: registration of people (staff paths under /staff/registration keep the prefix-level network check above) and POST /auth/register xd
+  app.use('/api', registrationRouter);
+  // Alta-perfil-paciente: the patient's health profile (/me/health, /patients/:id/health, /me/profile) xd
+  app.use('/api', healthRouter);
   // Unknown API paths answer JSON instead of falling through to the static files xd
   app.use('/api', (_req, _res, next) => next(new AppError('NOT_FOUND')));
 

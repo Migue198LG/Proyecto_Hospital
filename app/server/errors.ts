@@ -96,6 +96,12 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   // Log reads (SPEC-018 minimum, 020_administracion_lecturas.sql, block 51180-51189) xd
   PERIOD_INVALID: { sqlNumber: 51180, status: 400, message: 'El periodo no es válido: el fin no puede ser anterior al inicio.' },
   READ_FILTER_INVALID: { sqlNumber: 51181, status: 400, message: 'El filtro, el folio o la página no son válidos.' },
+  // Patient profile and registration (SPEC-010, 028_perfil_alta_paciente.sql, block 51210-51219) xd
+  ALLERGY_NOT_FOUND: { sqlNumber: 51210, status: 404, message: 'La alergia no existe para este paciente.' },
+  ALLERGY_NOT_WITHDRAWABLE: { sqlNumber: 51211, status: 409, message: 'Esa alergia no se puede retirar: la registró el médico o ya está retirada.' },
+  HEALTH_REPORT_NOT_ALLOWED: { sqlNumber: 51212, status: 403, message: 'Solo se pueden reportar datos de salud propios o de un menor de 18 años con vínculo activo.' },
+  HEALTH_RECORD_BUSY: { sqlNumber: 51214, status: 409, message: 'Otra operación modificó el expediente al mismo tiempo; intente de nuevo.' },
+  REGISTRATION_NOT_AVAILABLE: { status: 409, message: 'No pudimos completar el registro con estos datos. Si ya tiene una cuenta, inicie sesión; si no, acuda a recepción.' },
   // Free follow-up and free replacement (SPEC-006, 029_reposicion_gratuita.sql, block 51220-51229) xd
   FREE_APPOINTMENT_NOT_ELIGIBLE: { sqlNumber: 51220, status: 422, message: 'Esta cita no da derecho a una cita gratuita.' },
   FREE_APPOINTMENT_ALREADY_USED: { sqlNumber: 51221, status: 409, message: 'El beneficio de la cita gratuita ya se usó o se perdió.' },

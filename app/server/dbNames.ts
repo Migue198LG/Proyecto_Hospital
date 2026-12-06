@@ -127,6 +127,15 @@ export const VIEW_ADMIN_ROOMS = 'vw_admin_consultorios'; // roomId, code, name, 
 export const PROC_ADMIN_APPOINTMENT_STATUS_LOG = 'usp_listar_bitacora_estado_cita'; // @identificador_administrador, @desde date, @hasta date, @folio, @pagina, @tamano, @total OUTPUT -> logId, loggedAt (UTC), folio, previousStatus, newStatus, cost, policy, band, refundedAmount, actor, reason xd
 export const PROC_ADMIN_CONSULTATION_HISTORY = 'usp_listar_historial_consulta'; // same parameters -> logId, loggedAt (UTC), username, role, ip, folio, doctor, patient, prescriptionFolio, outcome, specialty, room xd
 export const PROC_DOCTOR_PATIENT_LOG = 'usp_listar_bitacora_citas_paciente'; // @identificador_doctor, @id_paciente, @nombre_paciente, @pagina, @tamano, @total OUTPUT -> logId, loggedAt, folio, appointmentAt, status, doctor, specialty, cost, patient, diagnosis xd
+// Registration of people by reception and self-registration (016_registro_personas.sql) and the patient's health profile (028_perfil_alta_paciente.sql, SPEC-010) xd
+export const PROC_REGISTER_TECHNICIAN = 'usp_registrar_tecnico'; // @hash_token, @nombre, @apellido_paterno, @apellido_materno, @curp, @numero_empleado, @fecha_contratacion, @correo_contacto, @telefono, @tipo_laboratorio ('general'|'specialty'), @id_especialidad, @nota_calificacion, @ip_cliente -> employeeId, fullName, employeeNumber, laboratoryId, laboratory, active xd
+export const PROC_REGISTER_PATIENT_RECEPTION = 'usp_registrar_paciente_recepcion'; // @hash_token, @nombre, @apellido_paterno, @apellido_materno, @fecha_nacimiento, @curp, @telefono, @genero, @correo_contacto, @correo_acceso, @hash_contrasena, @ip_cliente -> patientId, accountId, hasAccount, fullName xd
+export const PROC_REGISTER_PATIENT_SELF = 'usp_registrar_paciente_con_cuenta'; // @nombre, @apellido_paterno, @apellido_materno, @fecha_nacimiento, @curp, @correo, @hash_contrasena, @telefono, @genero, @ip_cliente -> accountId, patientId (never sent to the client) xd
+export const PROC_PATIENT_HEALTH = 'usp_obtener_salud_paciente'; // @id_cuenta_actor, @id_paciente -> set 1: profile, set 2: allergies, set 3: measurements, set 4: conditions xd
+export const PROC_PATIENT_UPDATE_CONTACT = 'usp_actualizar_contacto_paciente'; // @id_cuenta_actor, @id_paciente, @telefono, @genero, @cambiar_telefono, @cambiar_genero -> phone, gender xd
+export const PROC_PATIENT_REPORT_MEASUREMENT = 'usp_registrar_medida_autorreportada'; // @id_cuenta_actor, @id_paciente, @estatura_cm, @peso_kg -> reportedAt xd
+export const PROC_PATIENT_ADD_ALLERGY = 'usp_agregar_alergia_autorreportada'; // @id_cuenta_actor, @id_paciente, @descripcion -> allergyId xd
+export const PROC_PATIENT_WITHDRAW_ALLERGY = 'usp_retirar_alergia_autorreportada'; // @id_cuenta_actor, @id_paciente, @id_alergia, @motivo -> allergyId, deactivatedAt xd
 
 // Free follow-up and free replacement (SPEC-006; 029_reposicion_gratuita.sql). The patient wrappers take the session account; the reception ones take the signed-in identifier xd
 export const PARAM_ORIGINAL_FOLIO = 'folio_original'; // @folio_original varchar(20): the original appointment (status 7 or 8) that gives the right xd

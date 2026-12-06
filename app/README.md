@@ -145,6 +145,7 @@ TRUSTED_PROXIES=
 
 - `HOSPITAL_NETWORK_CIDRS` is a comma-separated list of networks that count as "the hospital". `127.0.0.1/32,::1/128` is the laptop itself; add the classroom network (here `192.168.50.0/24`). If the list is empty, every staff route denies everything (fail closed).
 - To find the laptop's network on Windows, run `ipconfig` and look at the Wi-Fi or Ethernet adapter: "IPv4 Address" (for example `192.168.50.23`) and "Subnet Mask". With mask `255.255.255.0` the network is the first three numbers plus `/24`, so `192.168.50.0/24`.
+- If a reverse proxy sits in front of the server and is **not** listed in `TRUSTED_PROXIES`, every client shares the proxy's address, so the public registration limit (`POST /api/auth/register`, 20 attempts per address in 15 minutes) becomes one bucket for everybody. List only a proxy you control. IPv6 clients are grouped by /64.
 - Leave `TRUSTED_PROXIES` empty. Never list a proxy you do not control, because the server would believe the `X-Forwarded-For` header it sends.
 - Restart the server (`npm start`) after every change to `app/.env`.
 - The first time other devices connect, the Windows firewall may ask to allow Node.js on private networks: allow it for the demonstration.
