@@ -1,2 +1,2 @@
-# SHA-256 of every file in en/; source revision 07c4396 with uncommitted changes. xd
-f14f041e3f1ba38acee2a9eb2b900eed6d99ae65b6d9030d5beaa8f273504f4d  data-dictionary.xlsx
+# SHA-256 of every file in en/; source revision 93728e7 with uncommitted changes. xd
+f6ed188b8ec94ce5bf29573b00e3d54360d775e6a4df661bdb9198de2c6937ba  data-dictionary.xlsx

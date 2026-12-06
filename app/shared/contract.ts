@@ -86,6 +86,36 @@ export type ErrorCode =
   | 'STOCK_RULE'
   | 'PERIOD_INVALID'
   | 'READ_FILTER_INVALID'
+  // SPEC-016, SPEC-018 and ADM-28 (030_administracion_revision.sql, block 51230-51249) xd
+  | 'VOID_REQUEST_INVALID'
+  | 'VOID_SALE_NOT_FOUND'
+  | 'VOID_REQUEST_PENDING'
+  | 'SALE_ALREADY_VOIDED'
+  | 'VOID_REQUEST_NOT_FOUND'
+  | 'VOID_REQUEST_DECIDED'
+  | 'VOID_DECIDER_IS_REQUESTER'
+  | 'REVIEW_DECISION_INVALID'
+  | 'VOID_REQUEST_IMMUTABLE'
+  | 'SALE_INCIDENT_NOT_FOUND'
+  | 'SALE_INCIDENT_REVIEWED'
+  | 'PATIENT_RECORD_NOT_FOUND'
+  | 'CATALOG_LOG_IMMUTABLE'
+  | 'ALLERGY_NOT_FOUND'
+  | 'ALLERGY_NOT_WITHDRAWABLE'
+  | 'HEALTH_REPORT_NOT_ALLOWED'
+  | 'HEALTH_RECORD_BUSY'
+  | 'REGISTRATION_NOT_AVAILABLE'
+  | 'FREE_APPOINTMENT_NOT_ELIGIBLE'
+  | 'FREE_APPOINTMENT_ALREADY_USED'
+  | 'FREE_APPOINTMENT_WINDOW_EXPIRED'
+  | 'FREE_APPOINTMENT_REFUND_CHOSEN'
+  | 'FREE_APPOINTMENT_SPECIALTY_MISMATCH'
+  | 'SCHEDULE_RULE'
+  | 'SCHEDULE_ROOM_CONFLICT'
+  | 'SCHEDULE_STRANDS_APPOINTMENTS'
+  | 'SCHEDULE_UNCHANGED'
+  | 'ABSENCE_RULE'
+  | 'ABSENCE_OVERLAPS_APPOINTMENTS'
   | 'METHOD_NOT_ALLOWED'
   // Services, online part and check-in (019_servicios.sql, carril servicios-a; block 51160-51179) xd
   | 'ONLINE_SERVICE_NOT_BOOKABLE'
@@ -119,6 +149,8 @@ export interface ApiError {
   message: string;
   /** Only with RATE_LIMITED from the sign-in: whole minutes (rounded up, at least 1) left of the lock on the access value; the same Retry-After header carries seconds. */
   retryAfterMinutes?: number;
+  /** Only with SCHEDULE_STRANDS_APPOINTMENTS and ABSENCE_OVERLAPS_APPOINTMENTS (027): the folios of the appointments in the way, at most 20 xd */
+  folios?: string[];
 }
 
 /** GET /api/health */
@@ -586,6 +618,126 @@ export interface RegisterStaffResponse {
   identifier: string;
   fullName: string;
   initialPassword: string;
+}
+
+// ---- Registration of people (SPEC-010, SPEC-011; routes/registration.ts) and the patient's health profile (028_perfil_alta_paciente.sql) xd
+
+/** POST /api/staff/registration/receptionists and /cashiers: the role comes from the route, never from the body (D-35, D-47). Same answer as the doctor's xd */
+export interface RegisterStaffMemberRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  curp: string;
+  employeeNumber: string;
+  hireDate: string;
+  contactEmail?: string | null;
+  phone?: string | null;
+}
+/** POST /api/staff/registration/technicians: a technician has no account (D-33) and belongs to one laboratory (D-84): general, or the laboratory of a specialty xd */
+export interface RegisterTechnicianRequest extends RegisterStaffMemberRequest {
+  laboratory: 'general' | 'specialty';
+  specialtyId?: number | null;
+  qualificationNote?: string | null;
+}
+export interface RegisterTechnicianResponse {
+  employeeId: number;
+  fullName: string;
+  employeeNumber: string;
+  laboratoryId: number | null;
+  laboratory: string;
+  active: boolean;
+}
+export type PatientGender = 'female' | 'male' | 'other' | 'undisclosed';
+/** POST /api/staff/registration/patients: an adult; with loginEmail the patient also gets an account whose initial password is shown once xd */
+export interface RegisterPatientByReceptionRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  birthDate: string;
+  curp: string;
+  gender?: PatientGender | null;
+  phone?: string | null;
+  contactEmail?: string | null;
+  loginEmail?: string | null;
+}
+export interface RegisterPatientByReceptionResponse {
+  patientId: number;
+  accountId: number | null;
+  hasAccount: boolean;
+  fullName: string;
+  initialPassword: string | null;
+}
+/** POST /api/auth/register (public): adult self-registration; a conflict never says which value clashed (PROVISIONAL, no enumeration of CURP or e-mail) xd */
+export interface RegisterPatientRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  birthDate: string;
+  curp: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  phone?: string | null;
+  gender?: PatientGender | null;
+}
+export interface RegisterPatientResponse {
+  registered: true;
+}
+
+/** Who reported a self-reported health value (D-61): the patient, or the guardian of a minor xd */
+export type HealthReporter = 'patient' | 'guardian' | 'doctor';
+export interface HealthAllergy {
+  allergyId: number;
+  description: string;
+  source: 'self_reported' | 'clinician';
+  reportedBy: HealthReporter;
+  recordedAt: string;
+  active: boolean;
+  deactivatedAt: string | null;
+  deactivationReason: string | null;
+  withdrawable: boolean;
+}
+export interface HealthMeasurement {
+  heightCm: number | null;
+  weightKg: number | null;
+  source: 'self_reported' | 'clinician';
+  reportedBy: HealthReporter;
+  recordedAt: string;
+}
+export interface HealthCondition {
+  description: string;
+  recordedBy: string;
+  recordedAt: string;
+  active: boolean;
+}
+/** GET /api/me/health and /api/patients/:id/health: the profile with source and date on every value (D-61, D-66); conditions are read-only xd */
+export interface HealthProfile {
+  patientId: number;
+  isOwn: boolean;
+  canReport: boolean;
+  phone: string | null;
+  gender: PatientGender | null;
+  bloodType: string | null;
+  allergiesStatus: 'unknown' | 'none_known' | 'recorded';
+  currentHeight: HealthMeasurement | null;
+  currentWeight: HealthMeasurement | null;
+  measurements: HealthMeasurement[];
+  allergies: HealthAllergy[];
+  conditions: HealthCondition[];
+}
+export interface ReportMeasurementRequest {
+  heightCm?: number | null;
+  weightKg?: number | null;
+}
+export interface AddAllergyRequest {
+  description: string;
+}
+export interface WithdrawAllergyRequest {
+  reason: string;
+}
+export interface UpdateContactRequest {
+  phone?: string | null;
+  gender?: PatientGender | null;
 }
 
 // ---- Consultation, prescription and incomplete care (M5, SPEC-002; 018_consultas.sql) xd
@@ -1267,4 +1419,209 @@ export interface ServicePaymentIncident {
   reviewer: string | null;
   reviewedAt: string | null;
   reviewReason: string | null;
+}
+
+// ---- SPEC-016 sale void requests and review queue, SPEC-018 patient record, ADM-28 catalog change log (030_administracion_revision.sql) ----
+/** POST /api/staff/cashier/void-requests (cashier): a void request for one of the cashier's own finalized sales; an approved void only MARKS the sale (D-118; P-07 open) */
+export interface VoidRequestInput {
+  saleFolio: string;
+  reason: string;
+  evidence?: string | null;
+}
+export interface VoidRequestCreated {
+  requestId: number;
+  folio: string;
+  saleFolio: string;
+  status: 'pending';
+  requestedAt: string;
+}
+/** GET /api/staff/cashier/void-requests: only the cashier's own requests, newest first */
+export interface CashierVoidRequestItem {
+  requestId: number;
+  folio: string;
+  saleFolio: string;
+  saleTotal: number;
+  requestedAt: string;
+  reason: string;
+  evidence: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+/** POST /api/staff/admin/review/voids/:folio/decision (administrator): the reason is mandatory for approval and for rejection */
+export interface VoidDecisionInput {
+  decision: 'approved' | 'rejected';
+  reason: string;
+}
+export interface VoidDecisionResult {
+  requestId: number;
+  folio: string;
+  saleFolio: string;
+  status: 'approved' | 'rejected';
+  decidedAt: string;
+  decisionReason: string;
+  /** True when the latest request of the sale is approved; no money or stock moves (P-07) */
+  saleVoided: boolean;
+}
+export type ReviewQueueKind = 'void_request' | 'sale_incident' | 'custom_service_repeat';
+/** GET /api/staff/admin/review?type=&page=&pageSize= (administrator): only pending items; the total is the count of the home screen. It INCLUDES repeated custom-service descriptions (`custom_service_repeat`), which have no review or closing yet (ADM-18 not built), so they stay counted until the repetition stops existing */
+export interface ReviewQueueItem {
+  kind: ReviewQueueKind;
+  kindLabel: string;
+  referenceId: number;
+  folio: string | null;
+  createdAt: string;
+  description: string;
+  occurrences: number;
+  status: 'pending' | 'open' | 'repeated';
+  saleFolio: string | null;
+  saleTotal: number | null;
+  requester: string | null;
+  evidence: string | null;
+}
+/** POST /api/staff/admin/review/sale-incidents/:id/review */
+export interface SaleIncidentReviewResult {
+  incidentId: number;
+  status: 'reviewed';
+  reviewedAt: string;
+  reviewReason: string;
+}
+/** GET /api/staff/admin/records/patients/:id (administrator; D-35, D-42: never a consultation in progress or the content of an incomplete one; no log row, P-12) */
+export interface PatientRecord {
+  header: { patientId: number; fullName: string; birthDate: string; age: number; gender: string | null; email: string | null; phone: string | null; bloodType: string | null; hasAccount: boolean; active: boolean };
+  health: Array<{ kind: 'allergy' | 'condition' | 'measurement'; description: string; source: string; recordedAt: string; active: boolean }>;
+  appointments: Array<{
+    appointmentId: number; folio: string; startAt: string; doctor: string; specialty: string; status: string; statusCode: number; price: number;
+    consultationState: 'in_progress' | 'issued' | 'incomplete' | null; consultationNote: string | null; prescriptionFolio: string | null;
+    caseDeclaredBy: string | null; careProvided: string | null; patientChoice: string | null; caseState: string | null;
+  }>;
+  prescriptions: Array<{
+    prescriptionId: number; folio: string; appointmentFolio: string; issuedAt: string; doctor: string; weightKg: number | null; heightCm: number | null;
+    findings: string | null; diagnosis: string | null; treatment: string | null; treatmentDuration: string | null; notes: string | null;
+  }>;
+  prescriptionLines: Array<{ prescriptionFolio: string; kind: 'medication' | 'service'; lineNumber: number; itemText: string; instructions: string }>;
+  services: Array<{
+    reservationFolio: string; serviceRequestId: number; serviceName: string; laboratory: string; unitPrice: number; quantity: number; scheduledAt: string;
+    fulfillment: string; resultSummary: string | null;
+  }>;
+  payments: Array<{ kind: 'consultation_payment' | 'service_payment' | 'refund'; reference: string; amount: number; occurredAt: string; status: string }>;
+  sales: Array<{ folio: string; soldAt: string; cashierId: string; total: number; voided: boolean }>;
+}
+/** GET /api/staff/admin/logs/catalog?from=&to=&serviceId=&page=&pageSize= (ADM-28: service catalog changes, insert-only) */
+export interface CatalogChangeLogItem {
+  logId: number;
+  loggedAt: string;
+  entity: 'service';
+  entityId: number;
+  entityName: string | null;
+  operation: 'insert' | 'update';
+  field: string;
+  previousValue: string | null;
+  newValue: string | null;
+  actor: string | null;
+  reason: string | null;
+}
+
+// Free follow-up and free replacement appointments (SPEC-006; D-80, D-101, D-102; 029_reposicion_gratuita.sql) xd
+/** state: available (can be booked now), used (already booked), forfeited (booked and canceled by the patient: no second one, no refund), refund_chosen (the patient chose the refund of the incomplete consultation) or expired (past the 48 hours) */
+export type FreeBenefitState = 'available' | 'used' | 'forfeited' | 'refund_chosen' | 'expired';
+
+/** GET /api/patients/:id/free-appointments and GET /api/staff/patients/:id/free-appointments: one row per original appointment that gave the right to a free appointment, newest first */
+export interface FreeBenefitItem {
+  /** Folio of the original appointment (incomplete consultation, status 8, or No-show, status 7) */
+  folio: string;
+  reason: 'incomplete_consultation' | 'no_show';
+  patientId: number;
+  specialtyId: number;
+  specialty: string;
+  /** Doctor of the original appointment: preselected in the screen, changeable to another doctor of the same specialty */
+  originalDoctorId: number;
+  originalDoctor: string;
+  originalStartAt: string;
+  /** Case opening (incomplete consultation) or start + 15 minutes (No-show, D-102) */
+  openedAt: string;
+  /** Last instant to book it: openedAt + 48 hours */
+  deadline: string;
+  state: FreeBenefitState;
+  /** Folio of the free appointment when it was booked */
+  freeFolio: string | null;
+  /** True when the caller may book it now: state available and the caller is the patient, the guardian of a minor, or reception; the guardian of an adult only reads it */
+  canBook: boolean;
+}
+
+/** POST /api/appointments/:folio/free-appointment (the folio is the original's) and POST /api/staff/appointments/:folio/free-appointment: person and specialty come from the original; patientId is only a selector among the session's patients */
+export interface BookFreeAppointmentRequest {
+  patientId?: number;
+  doctorId: number;
+  startAt: string;
+}
+
+/** 201 response: no charge and no línea de captura; created in status 2 */
+export interface FreeAppointmentResponse {
+  folio: string;
+  status: 'Pagada pendiente por atender';
+  price: 0;
+  originalFolio: string;
+  reason: 'incomplete_consultation' | 'no_show';
+  startAt: string;
+}
+
+// Doctor schedules by blocks and absences (SPEC-011, 027_personal_horarios.sql). Times are local "HH:MM", dates local "YYYY-MM-DD" xd
+export interface ScheduleBlockItem {
+  blockId: number;
+  doctorId: number;
+  weekday: number;
+  weekdayName: string;
+  shift: 'morning' | 'afternoon';
+  startTime: string;
+  endTime: string;
+  roomId: number;
+  roomCode: string;
+  validFrom: string;
+  validTo: string | null;
+  isCurrent: boolean;
+  isFuture: boolean;
+}
+/** One block of the weekly schedule; two blocks of the same day and shift are separated by a break of at least 30 minutes (P-03, PROVISIONAL) */
+export interface ScheduleBlockInput {
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  roomId: number;
+}
+/** PUT /api/staff/reception/doctors/:doctorId/schedule: the complete list of blocks in force from effectiveFrom */
+export interface ChangeScheduleRequest {
+  effectiveFrom: string;
+  blocks: ScheduleBlockInput[];
+  reason?: string;
+}
+export interface ChangeScheduleResponse {
+  doctorId: number;
+  effectiveFrom: string;
+  openedBlocks: number;
+  closedBlocks: number;
+  blocks: ScheduleBlockItem[];
+}
+export interface RoomOption {
+  roomId: number;
+  code: string;
+  name: string;
+  floor: number | null;
+}
+export interface DoctorAbsenceItem {
+  absenceId: number;
+  doctorId: number;
+  startDate: string;
+  startTime: string | null;
+  endDate: string;
+  endTime: string | null;
+  reason: string | null;
+}
+/** POST /api/staff/reception/doctors/:doctorId/absences: without times the absence covers whole days */
+export interface AddAbsenceRequest {
+  startDate: string;
+  startTime?: string;
+  endDate: string;
+  endTime?: string;
+  reason?: string;
 }

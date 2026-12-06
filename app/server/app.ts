@@ -10,10 +10,13 @@ import { AppError, toApiError } from './errors.js';
 import { requireHospitalNetworkForStaff } from './network.js';
 import { accountsRouter } from './routes/accounts.js';
 import { adminRouter } from './routes/admin.js';
+import { adminReviewRouter } from './routes/adminReview.js';
 import { cashierRouter } from './routes/cashier.js';
 import { appointmentsRouter } from './routes/appointments.js';
 import { authRouter } from './routes/auth.js';
+import { healthRouter } from './routes/healthProfile.js';
 import { cancellationsRouter, staffCancellationsRouter } from './routes/cancellations.js';
+import { freeAppointmentsRouter, staffFreeAppointmentsRouter } from './routes/freeAppointments.js';
 import { catalogRouter } from './routes/catalog.js';
 import { listsRouter } from './routes/lists.js';
 import { prescriptionsRouter, staffConsultationsRouter } from './routes/consultations.js';
@@ -22,6 +25,8 @@ import { peopleRouter } from './routes/people.js';
 import { patientsRouter } from './routes/patients.js';
 import { paymentsRouter } from './routes/payments.js';
 import { receiptsRouter } from './routes/receipts.js';
+import { registrationRouter } from './routes/registration.js';
+import { schedulesRouter } from './routes/schedules.js';
 import { staffRouter } from './routes/staff.js';
 import { servicesHospitalRouter } from './routes/servicesHospital.js';
 import { servicesRouter } from './routes/services.js';
@@ -68,13 +73,19 @@ export function createApp(): express.Express {
   });
 
   // Staff routes are mounted first and guarded by the hospital-network check (D-03/D-09/D-41; D-99 for the doctor's off-site routes); each route then runs session and role xd
-  app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter);
+  app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter, schedulesRouter);
   // L6: cashier under /api/staff/cashier/* and administrator log reads under /api/staff/admin/* (a deviation from the planned prefixes, recorded in SPEC-015 and SPEC-018) xd
-  app.use('/api/staff', cashierRouter, adminRouter);
+  app.use('/api/staff', cashierRouter, adminRouter, staffFreeAppointmentsRouter);
+  // Void requests, review queue, patient record and catalog change log (030_administracion_revision.sql; SPEC-016, SPEC-018, ADM-28) xd
+  app.use('/api/staff', adminReviewRouter);
   app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception, cashier, administrator), lane servicios-c xd
   app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84, D-110) xd
   app.use('/api/auth', authRouter);
-  app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter);
+  app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter, freeAppointmentsRouter);
+  // Alta-perfil-paciente: registration of people (staff paths under /staff/registration keep the prefix-level network check above) and POST /auth/register xd
+  app.use('/api', registrationRouter);
+  // Alta-perfil-paciente: the patient's health profile (/me/health, /patients/:id/health, /me/profile) xd
+  app.use('/api', healthRouter);
   app.use('/api', servicesRouter); // carril servicios-a: catalog, slots, online purchase and reads of the patient (M6) xd
   // Unknown API paths answer JSON instead of falling through to the static files xd
   app.use('/api', (_req, _res, next) => next(new AppError('NOT_FOUND')));

@@ -96,6 +96,39 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   // Log reads (SPEC-018 minimum, 020_administracion_lecturas.sql, block 51180-51189) xd
   PERIOD_INVALID: { sqlNumber: 51180, status: 400, message: 'El periodo no es válido: el fin no puede ser anterior al inicio.' },
   READ_FILTER_INVALID: { sqlNumber: 51181, status: 400, message: 'El filtro, el folio o la página no son válidos.' },
+  // Sale void requests, review queue, patient record and catalog change log (030_administracion_revision.sql, block 51230-51249) xd
+  VOID_REQUEST_INVALID: { sqlNumber: 51230, status: 400, message: 'Indica el motivo de la anulación (hasta 300 caracteres) y un folio de venta válido.' },
+  VOID_SALE_NOT_FOUND: { sqlNumber: 51231, status: 404, message: 'La venta no existe, no está finalizada o no es tuya.' },
+  VOID_REQUEST_PENDING: { sqlNumber: 51232, status: 409, message: 'La venta ya tiene una solicitud de anulación pendiente.' },
+  SALE_ALREADY_VOIDED: { sqlNumber: 51233, status: 409, message: 'La venta ya está anulada.' },
+  VOID_REQUEST_NOT_FOUND: { sqlNumber: 51234, status: 404, message: 'La solicitud de anulación no existe.' },
+  VOID_REQUEST_DECIDED: { sqlNumber: 51235, status: 409, message: 'La solicitud ya fue decidida.' },
+  VOID_DECIDER_IS_REQUESTER: { sqlNumber: 51236, status: 403, message: 'Quien solicitó la anulación no puede decidirla.' },
+  REVIEW_DECISION_INVALID: { sqlNumber: 51237, status: 400, message: 'Indica la decisión y su motivo (hasta 500 caracteres).' },
+  VOID_REQUEST_IMMUTABLE: { sqlNumber: 51238, status: 409, message: 'La solicitud de anulación no se puede cambiar ni borrar.' },
+  SALE_INCIDENT_NOT_FOUND: { sqlNumber: 51239, status: 404, message: 'La incidencia de venta no existe.' },
+  SALE_INCIDENT_REVIEWED: { sqlNumber: 51240, status: 409, message: 'La incidencia de venta ya fue revisada.' },
+  PATIENT_RECORD_NOT_FOUND: { sqlNumber: 51242, status: 404, message: 'El paciente no existe.' },
+  CATALOG_LOG_IMMUTABLE: { sqlNumber: 51244, status: 409, message: 'La bitácora del catálogo es de solo inserción.' },
+  // Patient profile and registration (SPEC-010, 028_perfil_alta_paciente.sql, block 51210-51219) xd
+  ALLERGY_NOT_FOUND: { sqlNumber: 51210, status: 404, message: 'La alergia no existe para este paciente.' },
+  ALLERGY_NOT_WITHDRAWABLE: { sqlNumber: 51211, status: 409, message: 'Esa alergia no se puede retirar: la registró el médico o ya está retirada.' },
+  HEALTH_REPORT_NOT_ALLOWED: { sqlNumber: 51212, status: 403, message: 'Solo se pueden reportar datos de salud propios o de un menor de 18 años con vínculo activo.' },
+  HEALTH_RECORD_BUSY: { sqlNumber: 51214, status: 409, message: 'Otra operación modificó el expediente al mismo tiempo; intente de nuevo.' },
+  REGISTRATION_NOT_AVAILABLE: { status: 409, message: 'No pudimos completar el registro con estos datos. Si ya tiene una cuenta, inicie sesión; si no, acuda a recepción.' },
+  // Free follow-up and free replacement (SPEC-006, 029_reposicion_gratuita.sql, block 51220-51229) xd
+  FREE_APPOINTMENT_NOT_ELIGIBLE: { sqlNumber: 51220, status: 422, message: 'Esta cita no da derecho a una cita gratuita.' },
+  FREE_APPOINTMENT_ALREADY_USED: { sqlNumber: 51221, status: 409, message: 'El beneficio de la cita gratuita ya se usó o se perdió.' },
+  FREE_APPOINTMENT_WINDOW_EXPIRED: { sqlNumber: 51222, status: 422, message: 'Venció el plazo de 48 horas para agendar la cita gratuita.' },
+  FREE_APPOINTMENT_REFUND_CHOSEN: { sqlNumber: 51223, status: 409, message: 'Eligió el reembolso de la consulta incompleta; ya no hay cita gratuita de seguimiento.' },
+  FREE_APPOINTMENT_SPECIALTY_MISMATCH: { sqlNumber: 51224, status: 422, message: 'El médico debe ser de la misma especialidad de la cita original.' },
+  // Doctor schedules by blocks and absences (SPEC-011, 027_personal_horarios.sql, block 51190-51209) xd
+  SCHEDULE_RULE: { sqlNumber: 51190, status: 422, message: 'El horario no cumple las reglas de bloques, turnos, consultorios o fechas.' },
+  SCHEDULE_ROOM_CONFLICT: { sqlNumber: 51191, status: 409, message: 'Otro médico tiene ese consultorio en esas horas.' },
+  SCHEDULE_STRANDS_APPOINTMENTS: { sqlNumber: 51192, status: 409, message: 'El cambio dejaría citas fuera del horario.' },
+  SCHEDULE_UNCHANGED: { sqlNumber: 51193, status: 409, message: 'El horario ya es ese; no hay nada que cambiar.' },
+  ABSENCE_RULE: { sqlNumber: 51194, status: 422, message: 'La ausencia no cumple las reglas: no empieza en el pasado ni a más de un año, termina después de empezar y dura a lo más 366 días.' },
+  ABSENCE_OVERLAPS_APPOINTMENTS: { sqlNumber: 51195, status: 409, message: 'El médico tiene citas en ese intervalo.' },
   METHOD_NOT_ALLOWED: { status: 405, message: 'Las bitácoras son de solo lectura.' },
   // In-hospital service purchases (D-94 phase 9, 021_d94_servicios_hospital.sql, block 51120-51139), lane servicios-c; 51122 stays unused (the check-in of 019 uses 51167) xd
   SERVICE_NIGHT_IN_PERSON: { sqlNumber: 51120, status: 422, message: 'De noche la caja vende solo medicamentos; los servicios se registran y se cobran de día.' },
@@ -171,5 +204,11 @@ export function toApiError(err: unknown): { status: number; body: ApiError } {
   const alias = num === undefined ? undefined : SQL_NUMBER_ALIASES.get(num);
   const hit = (Object.keys(ERROR_TABLE) as ErrorCode[]).find((c) => num !== undefined && ERROR_TABLE[c].sqlNumber === num);
   const code: ErrorCode = alias ?? hit ?? 'INTERNAL_ERROR';
-  return { status: ERROR_TABLE[code].status, body: { code, message: ERROR_TABLE[code].message } };
+  const out: ApiError = { code, message: ERROR_TABLE[code].message };
+  // The folios of the appointments in the way go in the body; the SQL text itself is never returned xd
+  if (code === 'SCHEDULE_STRANDS_APPOINTMENTS' || code === 'ABSENCE_OVERLAPS_APPOINTMENTS') {
+    const folios = (e?.message ?? '').match(/CIT-\d{4}-\d{6}/g);
+    if (folios) out.folios = [...new Set(folios)].slice(0, 20);
+  }
+  return { status: ERROR_TABLE[code].status, body: out };
 }

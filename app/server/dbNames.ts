@@ -149,3 +149,35 @@ export const PROC_PATIENT_SERVICE_RESULT = 'usp_resultado_servicio_paciente'; //
 export const PROC_SERVICE_CHECK_IN = 'usp_registrar_llegada_servicio'; // @id_solicitud_servicio, @id_tecnico, @tipo_documento, @documento_otro, @id_tutor, @notas, @identificador_recepcion -> requestId, folio, customer, service, laboratory, technician, startAt, endAt, arrivedAt, slotAssigned xd
 export const VIEW_RECEPTION_SERVICES = 'vw_servicios_recepcion'; // requestId, folio, customer, customerKind, service, laboratory, startAt, endAt, localDate, state, stateLabel, paid, arrivedAt, technician xd
 export const VIEW_SERVICE_TECHNICIANS = 'vw_tecnicos_laboratorio'; // technicianId, name, laboratory (active technicians only) xd
+
+// Sale void requests, review queue, patient record and catalog change log (030_administracion_revision.sql). Procedures only; the tables and the queue view are never read directly (D-51) xd
+export const PROC_CASHIER_REQUEST_VOID = 'usp_solicitar_anulacion_venta'; // @identificador_cajero, @folio_venta, @motivo, @referencia_evidencia -> requestId, folio, saleFolio, status, requestedAt
+export const PROC_CASHIER_LIST_VOIDS = 'usp_listar_anulaciones_caja'; // @identificador_cajero, @pagina, @tamano, @total OUTPUT -> requestId, folio, saleFolio, saleTotal, requestedAt, reason, evidence, status, decidedAt, decisionReason
+export const PROC_ADMIN_DECIDE_VOID = 'usp_decidir_anulacion_venta'; // @identificador_administrador, @folio_anulacion, @decision, @motivo -> requestId, folio, saleFolio, status, decidedAt, decisionReason, saleVoided
+export const PROC_ADMIN_REVIEW_QUEUE = 'usp_listar_cola_revision'; // @identificador_administrador, @tipo, @pagina, @tamano, @total OUTPUT -> kind, kindLabel, referenceId, folio, createdAt, description, occurrences, status, saleFolio, saleTotal, requester, evidence
+export const PROC_ADMIN_REVIEW_INCIDENT = 'usp_revisar_incidencia_venta'; // @identificador_administrador, @id_incidencia, @motivo -> incidentId, status, reviewedAt, reviewReason
+export const PROC_ADMIN_PATIENT_RECORD = 'usp_expediente_paciente'; // @identificador_administrador, @id_paciente [, @conjunto 1-8] -> eight result sets (header, health, appointments, prescriptions, prescription lines, services, payments, sales)
+export const PROC_ADMIN_CATALOG_LOG = 'usp_listar_bitacora_catalogo'; // @identificador_administrador, @desde, @hasta, @id_servicio, @pagina, @tamano, @total OUTPUT -> logId, loggedAt, entity, entityId, entityName, operation, field, previousValue, newValue, actor, reason
+// Registration of people by reception and self-registration (016_registro_personas.sql) and the patient's health profile (028_perfil_alta_paciente.sql, SPEC-010) xd
+export const PROC_REGISTER_TECHNICIAN = 'usp_registrar_tecnico'; // @hash_token, @nombre, @apellido_paterno, @apellido_materno, @curp, @numero_empleado, @fecha_contratacion, @correo_contacto, @telefono, @tipo_laboratorio ('general'|'specialty'), @id_especialidad, @nota_calificacion, @ip_cliente -> employeeId, fullName, employeeNumber, laboratoryId, laboratory, active xd
+export const PROC_REGISTER_PATIENT_RECEPTION = 'usp_registrar_paciente_recepcion'; // @hash_token, @nombre, @apellido_paterno, @apellido_materno, @fecha_nacimiento, @curp, @telefono, @genero, @correo_contacto, @correo_acceso, @hash_contrasena, @ip_cliente -> patientId, accountId, hasAccount, fullName xd
+export const PROC_REGISTER_PATIENT_SELF = 'usp_registrar_paciente_con_cuenta'; // @nombre, @apellido_paterno, @apellido_materno, @fecha_nacimiento, @curp, @correo, @hash_contrasena, @telefono, @genero, @ip_cliente -> accountId, patientId (never sent to the client) xd
+export const PROC_PATIENT_HEALTH = 'usp_obtener_salud_paciente'; // @id_cuenta_actor, @id_paciente -> set 1: profile, set 2: allergies, set 3: measurements, set 4: conditions xd
+export const PROC_PATIENT_UPDATE_CONTACT = 'usp_actualizar_contacto_paciente'; // @id_cuenta_actor, @id_paciente, @telefono, @genero, @cambiar_telefono, @cambiar_genero -> phone, gender xd
+export const PROC_PATIENT_REPORT_MEASUREMENT = 'usp_registrar_medida_autorreportada'; // @id_cuenta_actor, @id_paciente, @estatura_cm, @peso_kg -> reportedAt xd
+export const PROC_PATIENT_ADD_ALLERGY = 'usp_agregar_alergia_autorreportada'; // @id_cuenta_actor, @id_paciente, @descripcion -> allergyId xd
+export const PROC_PATIENT_WITHDRAW_ALLERGY = 'usp_retirar_alergia_autorreportada'; // @id_cuenta_actor, @id_paciente, @id_alergia, @motivo -> allergyId, deactivatedAt xd
+
+// Free follow-up and free replacement (SPEC-006; 029_reposicion_gratuita.sql). The patient wrappers take the session account; the reception ones take the signed-in identifier xd
+export const PARAM_ORIGINAL_FOLIO = 'folio_original'; // @folio_original varchar(20): the original appointment (status 7 or 8) that gives the right xd
+export const PROC_BOOK_FREE_APPOINTMENT = 'usp_agendar_cita_gratuita'; // @id_cuenta_actor int, @folio_original varchar(20), @id_doctor int, @fecha_inicio datetimeoffset(3) -> folio, status, price, originalFolio, reason, startAt (UTC) xd
+export const PROC_BOOK_FREE_APPOINTMENT_RECEPTION = 'usp_agendar_cita_gratuita_recepcion'; // @identificador_recepcion varchar(20), @folio_original, @id_doctor, @fecha_inicio -> the same row xd
+export const PROC_LIST_FREE_BENEFITS = 'usp_listar_beneficios_gratuitos'; // @id_cuenta_actor, @id_paciente -> folio, reason, patientId, specialtyId, specialty, originalDoctorId, originalDoctor, originalStartAt, openedAt, deadline, state, freeFolio (UTC) xd
+export const PROC_LIST_FREE_BENEFITS_RECEPTION = 'usp_listar_beneficios_gratuitos_recepcion'; // @identificador_recepcion, @id_paciente -> the same rows xd
+
+// Doctor schedules by blocks and absences (027_personal_horarios.sql; reception only, D-51: wrappers and views)
+export const PROC_CHANGE_DOCTOR_SCHEDULE = 'usp_cambiar_horario_doctor'; // @hash_token, @id_doctor, @fecha_vigencia_inicio, @bloques (JSON), @motivo, @ip_cliente -> 2 result sets: summary, blocks xd
+export const PROC_ADD_DOCTOR_ABSENCE = 'usp_agregar_ausencia_doctor'; // @hash_token, @id_doctor, @fecha_inicio, @hora_inicio, @fecha_fin, @hora_fin, @motivo, @ip_cliente -> doctorId, absenceId, startDate, startTime, endDate, endTime, reason, createdAt xd
+export const VIEW_DOCTOR_SCHEDULE = 'vw_horario_doctor'; // doctorId, blockId, weekday, weekdayName, shift, startTime, endTime, roomId, roomCode, validFrom, validTo, isCurrent, isFuture (text times and dates) xd
+export const VIEW_RECEPTION_ROOMS = 'vw_consultorios_recepcion'; // roomId, code, name, floor (active rooms) xd
+export const VIEW_DOCTOR_ABSENCES = 'vw_ausencias_doctor'; // doctorId, absenceId, startDate, startTime, endDate, endTime, reason, createdAt (those not ended) xd
