@@ -22,7 +22,7 @@
   servicio y especialidad_servicio y no con una copia de los procedimientos de 011, para no pisar los cambios de otras migraciones; el actor sale del
   contexto de la conexion (CONTEXT_INFO) que fija usp_resolver_administrador, valido 120 segundos, y sin el queda nulo xd
   Cola y D-107: las incidencias "Servicio realizado sin pagar" las construye 021. Para entrar en la cola se agrega una rama UNION ALL a
-  vw_admin_cola_revision con kind = 'unpaid_service' y las mismas diez columnas (referenceId, folio, createdAt, description, occurrences, status
+  vw_admin_cola_revision con kind = 'unpaid_service' y las mismas doce columnas (referenceId, folio, createdAt, description, occurrences, status
   'pending'); usp_listar_cola_revision acepta ese tipo anadiendolo a su lista de tipos validos. Esta migracion no depende de ellas xd
 */
 USE Hospital;

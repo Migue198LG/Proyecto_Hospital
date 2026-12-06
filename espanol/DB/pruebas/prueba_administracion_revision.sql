@@ -164,7 +164,7 @@ GO
 
 -- ===== Decision xd
 DECLARE @ok bit;
-DECLARE @f1 varchar(20) = (SELECT v FROM #ctx WHERE k = 'f1'), @a1 varchar(20) = (SELECT v FROM #ctx WHERE k = 'anu1');
+DECLARE @f1 varchar(20) = (SELECT v FROM #ctx WHERE k = 'f1'), @a1 varchar(20) = (SELECT v FROM #ctx WHERE k = 'anu1'), @f5v varchar(20) = (SELECT v FROM #ctx WHERE k = 'f6');
 EXEC #esperar N'Una decision sin motivo se rechaza al aprobar (51237)', N'EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''{anu1}'', @decision = ''approved'', @motivo = N''  '';', 51237;
 EXEC #esperar N'CA-06: una decision sin motivo se rechaza al rechazar (51237)', N'EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''{anu1}'', @decision = ''rejected'', @motivo = NULL;', 51237;
 EXEC #esperar N'Una decision distinta de aprobar o rechazar se rechaza (51237)', N'EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''{anu1}'', @decision = ''pending'', @motivo = N''x'';', 51237;
@@ -228,6 +228,15 @@ EXEC #esperar N'CA-15: la aplicacion no borra solicitudes (229)', N'DELETE FROM 
 EXEC #esperar N'CA-15: la aplicacion no lee las tablas de solicitudes directo (229)', N'SELECT COUNT(*) FROM dbo.solicitud_anulacion_venta;', 229, NULL, 1;
 EXEC #esperar N'CA-15: la aplicacion no lee la vista de la cola directo (229)', N'SELECT COUNT(*) FROM dbo.vw_admin_cola_revision;', 229, NULL, 1;
 EXEC #esperar N'CA-15: la aplicacion si ejecuta la solicitud (envoltorio) como cajero', N'EXEC dbo.usp_solicitar_anulacion_venta @identificador_cajero = ''{caj}'', @folio_venta = ''{f4}'', @motivo = N''Desde la aplicacion'';', 0, NULL, 1;
+-- La decision tambien corre como la aplicacion: un cajero pide, el administrador decide, y la aplicacion no tiene permiso de UPDATE sobre la tabla xd
+DECLARE @a_app varchar(20);
+DELETE FROM #sol;
+INSERT INTO #sol EXEC dbo.usp_solicitar_anulacion_venta @identificador_cajero = 'CAJ-00001', @folio_venta = @f5v, @motivo = N'Para decidir como la aplicacion';
+SET @a_app = (SELECT folio FROM #sol);
+INSERT INTO #ctx (k, v) VALUES ('anu_app', @a_app);
+EXEC #esperar N'CA-15: la aplicacion si ejecuta la decision (envoltorio) como administrador', N'EXEC dbo.usp_decidir_anulacion_venta @identificador_administrador = ''{adm}'', @folio_anulacion = ''{anu_app}'', @decision = ''rejected'', @motivo = N''No procede'';', 0, NULL, 1;
+SET @ok = CASE WHEN (SELECT s.estado FROM dbo.solicitud_anulacion_venta s WHERE dbo.fn_folio_anulacion(s.id_solicitud_anulacion_venta, s.fecha_solicitud) = @a_app) = 'rejected' THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-15: la decision tomada como la aplicacion quedo guardada por el procedimiento', @ok, N'decision de la aplicacion';
 GO
 
 -- ===== Lista propia del cajero xd
