@@ -29,7 +29,7 @@ The compose file `docker-compose.yml` has three services: `db` (SQL Server 2019 
 
 **Network warning.** The app port is published on `127.0.0.1` only (`APP_BIND`, default `127.0.0.1`). Inside Docker Desktop every client reaches the app through the Docker gateway (for example 192.168.65.1), and that address is inside the default `HOSPITAL_NETWORK_CIDRS`, so every client counts as "the hospital network" (D-41) and the staff routes cannot tell computers apart. Setting `APP_BIND=0.0.0.0` to demonstrate from another computer therefore lets anyone on the same Wi-Fi sign in as administrator with the public demonstration password: do it only in a supervised demonstration, and unset it afterwards. The demonstration of the hospital-network denial needs the non-Docker way (section 7) or a narrowed `HOSPITAL_NETWORK_CIDRS`.
 
-**Interrupted build.** If the first start is interrupted while the database is being built, the next run stops with "run npm run demo:reset" instead of using the partial database. Run `npm run demo:reset` (it deletes the demo data and builds it again).
+**Interrupted build.** If the first start is interrupted while the database is being built, the next run stops with "run npm run demo:reset" instead of using the partial database. Run `npm run demo:reset` (it deletes the demo data and builds it again). If the database was built before this version (a volume created earlier has no build mark), run `npm run demo:reset` once.
 
 Never publish or commit `.env`: the `sa` and application passwords live only there (`.env.example` has markers).
 
