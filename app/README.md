@@ -25,7 +25,11 @@ npm run demo
 | `npm run demo:down` | Stops the stack and keeps the data. |
 | `npm run demo:reset` | Deletes the database volume and builds it again from zero (a clean demonstration). |
 
-The compose file `docker-compose.yml` has three services: `db` (SQL Server 2019 with a health check), `db-init` (runs once: builds the database and sets the password of the login `app_hospital` from `.env`) and `app` (the `app/Dockerfile` image). `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` (default 1433, published on `127.0.0.1` only) and `APP_HOST_PORT` (default 3000) in the environment or in `.env` change the project name and the host ports. On Apple Silicon set `MSSQL_IMAGE=mcr.microsoft.com/mssql/server:2022-latest`, because the 2019 image has no arm64 build.
+The compose file `docker-compose.yml` has three services: `db` (SQL Server 2019 with a health check), `db-init` (runs once: builds the database and sets the password of the login `app_hospital` from `.env`) and `app` (the `app/Dockerfile` image). `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` (default 1433, published on `127.0.0.1` only) and `APP_HOST_PORT` (default 3000) in the environment or in `.env` change the project name and the host ports. On Apple Silicon the SQL Server image (amd64 only, 2019 and 2022 alike) runs under Docker Desktop's emulation (Rosetta); enable it in Docker Desktop settings if the database does not start. `MSSQL_IMAGE` can select another image.
+
+**Network warning.** The app port is published on `127.0.0.1` only (`APP_BIND`, default `127.0.0.1`). Inside Docker Desktop every client reaches the app through the Docker gateway (for example 192.168.65.1), and that address is inside the default `HOSPITAL_NETWORK_CIDRS`, so every client counts as "the hospital network" (D-41) and the staff routes cannot tell computers apart. Setting `APP_BIND=0.0.0.0` to demonstrate from another computer therefore lets anyone on the same Wi-Fi sign in as administrator with the public demonstration password: do it only in a supervised demonstration, and unset it afterwards. The demonstration of the hospital-network denial needs the non-Docker way (section 7) or a narrowed `HOSPITAL_NETWORK_CIDRS`.
+
+**Interrupted build.** If the first start is interrupted while the database is being built, the next run stops with "run npm run demo:reset" instead of using the partial database. Run `npm run demo:reset` (it deletes the demo data and builds it again).
 
 Never publish or commit `.env`: the `sa` and application passwords live only there (`.env.example` has markers).
 
