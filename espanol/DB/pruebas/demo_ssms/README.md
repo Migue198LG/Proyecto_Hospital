@@ -5,7 +5,7 @@ Cada guion muestra un estado ANTES, un `EXEC` con `@fecha_referencia` y un estad
 ## Orden de ejecución
 
 1. **Detén el servidor de la aplicación.** Su temporizador ejecuta `usp_ejecutar_barridos` cada 60 s y barrería C, C2, E y E2 antes de que corran los guiones.
-2. **Preparar** (justo antes de la demostración, con la base `Hospital` ya construida, 001 a 022):
+2. **Preparar** (justo antes de la demostración, con la base `Hospital` ya construida con el script completo, `hospital_completo.sql`):
    `../preparar_escenarios_demo.sql`. Se puede volver a correr: cada corrida usa pacientes nuevos («Demo A», «Demo B», etc., apellido «Escenario») y deja en reposo lo de la corrida anterior sin borrar nada de la bitácora. La última tabla indica folio, paciente, médico, estado y para qué sirve cada escenario. C y C2 quedan con el plazo de pago ya vencido y E y E2 con más de 16 minutos desde el inicio, así que los guiones muestran el cambio en cuanto se prepara.
 3. **Guiones 01 a 06** (cualquier orden; cada uno usa su propio escenario). Si un escenario ya se consumió o lo barrió el servidor, el guion imprime un AVISO y termina antes de su primer `EXEC`; en ese caso vuelve a preparar:
 
