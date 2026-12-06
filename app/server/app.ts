@@ -23,6 +23,7 @@ import { patientsRouter } from './routes/patients.js';
 import { paymentsRouter } from './routes/payments.js';
 import { receiptsRouter } from './routes/receipts.js';
 import { staffRouter } from './routes/staff.js';
+import { servicesHospitalRouter } from './routes/servicesHospital.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -68,6 +69,7 @@ export function createApp(): express.Express {
   app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter);
   // L6: cashier under /api/staff/cashier/* and administrator log reads under /api/staff/admin/* (a deviation from the planned prefixes, recorded in SPEC-015 and SPEC-018) xd
   app.use('/api/staff', cashierRouter, adminRouter);
+  app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception, cashier, administrator), lane servicios-c xd
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter);
   // Unknown API paths answer JSON instead of falling through to the static files xd

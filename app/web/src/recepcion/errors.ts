@@ -89,6 +89,18 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   PERIOD_INVALID: 'No se pudo decidir la solicitud.',
   READ_FILTER_INVALID: 'No se pudo decidir la solicitud.',
   METHOD_NOT_ALLOWED: 'No se pudo decidir la solicitud.',
+  SERVICE_NIGHT_IN_PERSON: 'No se pudo decidir la solicitud.',
+  SERVICE_COLLECTION_EXPIRED: 'No se pudo decidir la solicitud.',
+  SERVICE_NOT_COLLECTIBLE: 'No se pudo decidir la solicitud.',
+  SERVICE_BUYER_MISMATCH: 'No se pudo decidir la solicitud.',
+  SERVICE_PURCHASE_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  SERVICE_REGISTRATION_KEY_CONFLICT: 'No se pudo decidir la solicitud.',
+  SERVICE_INCIDENT_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  SERVICE_INCIDENT_NOT_PENDING: 'No se pudo decidir la solicitud.',
+  SERVICE_RESCHEDULE_NOT_ALLOWED: 'No se pudo decidir la solicitud.',
+  SERVICE_NOT_SELLABLE: 'No se pudo decidir la solicitud.',
+  SERVICE_START_RULE: 'No se pudo decidir la solicitud.',
+  SERVICE_MANDATORY_CHARGE_MISSING: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };
 

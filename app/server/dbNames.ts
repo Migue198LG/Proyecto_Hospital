@@ -127,3 +127,14 @@ export const VIEW_ADMIN_ROOMS = 'vw_admin_consultorios'; // roomId, code, name, 
 export const PROC_ADMIN_APPOINTMENT_STATUS_LOG = 'usp_listar_bitacora_estado_cita'; // @identificador_administrador, @desde date, @hasta date, @folio, @pagina, @tamano, @total OUTPUT -> logId, loggedAt (UTC), folio, previousStatus, newStatus, cost, policy, band, refundedAmount, actor, reason xd
 export const PROC_ADMIN_CONSULTATION_HISTORY = 'usp_listar_historial_consulta'; // same parameters -> logId, loggedAt (UTC), username, role, ip, folio, doctor, patient, prescriptionFolio, outcome, specialty, room xd
 export const PROC_DOCTOR_PATIENT_LOG = 'usp_listar_bitacora_citas_paciente'; // @identificador_doctor, @id_paciente, @nombre_paciente, @pagina, @tamano, @total OUTPUT -> logId, loggedAt, folio, appointmentAt, status, doctor, specialty, cost, patient, diagnosis xd
+
+// In-hospital service purchases (D-94 phase 9; 021_d94_servicios_hospital.sql and 031), lane servicios-c. The actor is the session's identifier (D-87). The sale
+// with service lines reuses PROC_CASHIER_COLLECT_SALE (usp_cobrar_venta, extended by 021 without changing its signature or its result) xd
+export const PROC_RECEPTION_REGISTER_SERVICE_PURCHASE = 'usp_registrar_compra_servicios'; // @identificador_recepcion, @clave_registro, @id_paciente, @id_cliente_sin_cuenta, @lineas (JSON), @total_esperado -> purchase; requests xd
+export const PROC_RECEPTION_RESCHEDULE_SERVICE_REQUEST = 'usp_reprogramar_solicitud_pendiente'; // @identificador_recepcion, @id_solicitud_servicio, @nuevo_inicio datetimeoffset -> the request xd
+export const PROC_ADMIN_REVIEW_SERVICE_INCIDENT = 'usp_revisar_incidencia_servicio'; // @identificador_administrador, @id_incidencia, @motivo_revision -> the incident row xd
+export const VIEW_RECEPTION_SERVICE_PURCHASE_STATUS = 'vw_estado_compra_servicio'; // folio, registeredAt, patientId, customerId, customer, customerKind, bookedByRole, requestCount, total, status, paidAt xd
+export const VIEW_CASHIER_SERVICE_PURCHASES = 'vw_caja_compras_por_cobrar'; // folio, registeredAt, patientId, customerId, customer, customerKind, amount, pendingCount, mandatoryCount xd
+export const VIEW_CASHIER_SERVICE_LINES = 'vw_caja_lineas_por_cobrar'; // folio, requestId, patientId, customerId, customer, serviceId, service, laboratory, startAt, endAt, price, payBefore, state, stateLabel, collectibleUntil, incidentId, incidentState, mandatory xd
+export const VIEW_CASHIER_RECEIPT_SERVICE_LINES = 'vw_lineas_servicio_recibo_caja'; // saleId, folio, lineNumber, requestId, serviceFolio, service, laboratory, startAt, endAt, state, unitPrice xd
+export const VIEW_ADMIN_SERVICE_INCIDENTS = 'vw_admin_incidencias_servicio'; // incidentId, folio, requestId, customer, customerKind, service, laboratory, technician, performedAt, amount, state, stateLabel, recordedBy, recordedAt, reason, paidSaleFolio, paidAt, reviewer, reviewedAt, reviewReason xd

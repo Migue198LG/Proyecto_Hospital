@@ -89,6 +89,18 @@ const TITLES: Record<ErrorCode, string> = {
   PERIOD_INVALID: 'No se pudo completar la operación.',
   READ_FILTER_INVALID: 'No se pudo completar la operación.',
   METHOD_NOT_ALLOWED: 'No se pudo completar la operación.',
+  SERVICE_NIGHT_IN_PERSON: 'No se pudo completar la operación.',
+  SERVICE_COLLECTION_EXPIRED: 'No se pudo completar la operación.',
+  SERVICE_NOT_COLLECTIBLE: 'No se pudo completar la operación.',
+  SERVICE_BUYER_MISMATCH: 'No se pudo completar la operación.',
+  SERVICE_PURCHASE_NOT_FOUND: 'No se pudo completar la operación.',
+  SERVICE_REGISTRATION_KEY_CONFLICT: 'No se pudo completar la operación.',
+  SERVICE_INCIDENT_NOT_FOUND: 'No se pudo completar la operación.',
+  SERVICE_INCIDENT_NOT_PENDING: 'No se pudo completar la operación.',
+  SERVICE_RESCHEDULE_NOT_ALLOWED: 'No se pudo completar la operación.',
+  SERVICE_NOT_SELLABLE: 'No se pudo completar la operación.',
+  SERVICE_START_RULE: 'No se pudo completar la operación.',
+  SERVICE_MANDATORY_CHARGE_MISSING: 'No se pudo completar la operación.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };
 

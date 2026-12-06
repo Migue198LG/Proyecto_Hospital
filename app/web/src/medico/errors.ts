@@ -89,6 +89,18 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   PERIOD_INVALID: 'No se pudo enviar la solicitud.',
   READ_FILTER_INVALID: 'No se pudo enviar la solicitud.',
   METHOD_NOT_ALLOWED: 'No se pudo enviar la solicitud.',
+  SERVICE_NIGHT_IN_PERSON: 'No se pudo enviar la solicitud.',
+  SERVICE_COLLECTION_EXPIRED: 'No se pudo enviar la solicitud.',
+  SERVICE_NOT_COLLECTIBLE: 'No se pudo enviar la solicitud.',
+  SERVICE_BUYER_MISMATCH: 'No se pudo enviar la solicitud.',
+  SERVICE_PURCHASE_NOT_FOUND: 'No se pudo enviar la solicitud.',
+  SERVICE_REGISTRATION_KEY_CONFLICT: 'No se pudo enviar la solicitud.',
+  SERVICE_INCIDENT_NOT_FOUND: 'No se pudo enviar la solicitud.',
+  SERVICE_INCIDENT_NOT_PENDING: 'No se pudo enviar la solicitud.',
+  SERVICE_RESCHEDULE_NOT_ALLOWED: 'No se pudo enviar la solicitud.',
+  SERVICE_NOT_SELLABLE: 'No se pudo enviar la solicitud.',
+  SERVICE_START_RULE: 'No se pudo enviar la solicitud.',
+  SERVICE_MANDATORY_CHARGE_MISSING: 'No se pudo enviar la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar la agenda.',
 };
 

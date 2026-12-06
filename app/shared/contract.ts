@@ -87,6 +87,19 @@ export type ErrorCode =
   | 'PERIOD_INVALID'
   | 'READ_FILTER_INVALID'
   | 'METHOD_NOT_ALLOWED'
+  // In-hospital service purchases (D-94 phase 9, 021_d94_servicios_hospital.sql, block 51120-51139), lane servicios-c xd
+  | 'SERVICE_NIGHT_IN_PERSON'
+  | 'SERVICE_COLLECTION_EXPIRED'
+  | 'SERVICE_NOT_COLLECTIBLE'
+  | 'SERVICE_BUYER_MISMATCH'
+  | 'SERVICE_PURCHASE_NOT_FOUND'
+  | 'SERVICE_REGISTRATION_KEY_CONFLICT'
+  | 'SERVICE_INCIDENT_NOT_FOUND'
+  | 'SERVICE_INCIDENT_NOT_PENDING'
+  | 'SERVICE_RESCHEDULE_NOT_ALLOWED'
+  | 'SERVICE_NOT_SELLABLE'
+  | 'SERVICE_START_RULE'
+  | 'SERVICE_MANDATORY_CHARGE_MISSING'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -933,4 +946,172 @@ export interface DoctorPatientLogItem {
   cost: number;
   patient: string;
   diagnosis: string | null;
+}
+
+// ---- In-hospital service purchases (D-94 phase 9; D-105 to D-111; 021_d94_servicios_hospital.sql and 031), lane servicios-c. Mounted under /api/staff behind
+// the hospital network check: /reception/service-purchases, /reception/service-requests/:id/reschedule, /cashier/service-*, /admin/service-incidents.
+// Times are ISO 8601 with the -06:00 offset. Reception and the cashier never see results or clinical data xd
+
+/** One line of POST /api/staff/reception/service-purchases: a catalog service (never the custom one, D-108) at a 30-minute grid start; specialtyId only for a specialty service (D-96) */
+export interface ServicePurchaseLineRequest {
+  serviceId: number;
+  startAt: string;
+  specialtyId?: number;
+}
+
+/** POST /api/staff/reception/service-purchases: idempotent by registrationKey; exactly one of patientId or walkInCustomerId */
+export interface ServicePurchaseRequest {
+  registrationKey: string;
+  patientId?: number;
+  walkInCustomerId?: number;
+  lines: ServicePurchaseLineRequest[];
+  expectedTotal: number;
+}
+
+/** A service request of an in-hospital purchase. state: pending_collection («Pendiente de cobro»), to_perform, arrival_registered, performed or no_show */
+export interface ServicePurchaseRequestLine {
+  requestId: number;
+  serviceId: number;
+  service: string;
+  laboratory: string;
+  startAt: string | null;
+  endAt: string | null;
+  state: string;
+  price: number;
+  payBefore: boolean;
+  collectibleUntil: string | null;
+}
+
+/** 201 (new) or 200 (alreadyRegistered) of POST /api/staff/reception/service-purchases */
+export interface ServicePurchaseResponse {
+  folio: string;
+  registeredAt: string;
+  customer: string;
+  customerKind: 'patient' | 'walk_in';
+  total: number;
+  alreadyRegistered: boolean;
+  requests: ServicePurchaseRequestLine[];
+}
+
+/** GET /api/staff/reception/service-purchases (REC-23): the derived label of each in-hospital purchase; no stored state (D-109) */
+export interface ServicePurchaseStatus {
+  folio: string;
+  registeredAt: string;
+  patientId: number | null;
+  customerId: number | null;
+  customer: string;
+  customerKind: 'patient' | 'walk_in';
+  bookedByRole: string;
+  requestCount: number;
+  total: number;
+  /** Pendiente de cobro | Cobro vencido | Realizado, por cobrar | Cobrada | No acudió */
+  status: string;
+  paidAt: string | null;
+}
+
+/** POST /api/staff/reception/service-requests/:id/reschedule (D-109): same row, folio and frozen price */
+export interface ServiceRescheduleResponse {
+  requestId: number;
+  folio: string;
+  service: string;
+  laboratory: string;
+  startAt: string;
+  endAt: string;
+  state: string;
+  price: number;
+  collectibleUntil: string;
+}
+
+/** GET /api/staff/cashier/service-purchases (CAJ-03) */
+export interface CashierServicePurchase {
+  folio: string;
+  registeredAt: string;
+  patientId: number | null;
+  customerId: number | null;
+  customer: string;
+  customerKind: 'patient' | 'walk_in';
+  amount: number;
+  pendingCount: number;
+  mandatoryCount: number;
+}
+
+/** GET /api/staff/cashier/service-lines?patientId=|walkInCustomerId=: what the cashier may collect; mandatory = the day sale must include it (PROVISIONAL, no ID 16) */
+export interface CashierServiceLine {
+  folio: string;
+  requestId: number;
+  service: string;
+  laboratory: string;
+  startAt: string | null;
+  endAt: string | null;
+  price: number;
+  payBefore: boolean;
+  state: string;
+  stateLabel: string;
+  collectibleUntil: string | null;
+  incidentState: 'pending' | 'paid_later' | 'reviewed' | null;
+  mandatory: boolean;
+}
+
+/** One line of POST /api/staff/cashier/service-sales: a medication, the collection of an existing request, or a service the cashier adds (D-94 point 4; description and reason only for the custom service, D-108) */
+export type CashierServiceSaleLine =
+  | { medicationId: number; quantity: number }
+  | { requestId: number }
+  | { serviceId: number; specialtyId?: number; description?: string; reason?: string };
+
+/** POST /api/staff/cashier/service-sales: the sale of 012 extended with service lines; a buyer who only gives a name cannot buy services */
+export interface CashierServiceSaleRequest {
+  collectionToken: string;
+  expectedTotal: number;
+  patientId?: number;
+  walkInCustomerId?: number;
+  buyerName?: string;
+  lines: CashierServiceSaleLine[];
+  prescriptionSource?: 'hospital' | 'external';
+  prescriptionFolio?: string;
+  prescriptionConfirmed?: boolean;
+  antibioticRecorded?: boolean;
+  validityAndBalanceConfirmed?: boolean;
+  documentAction?: 'stamped_returned' | 'retained';
+}
+
+/** A service line of a receipt (vw_lineas_servicio_recibo_caja): startAt is null for a service the cashier added until check-in assigns its slot (D-110) */
+export interface CashierReceiptServiceLine {
+  lineNumber: number;
+  requestId: number;
+  serviceFolio: string;
+  service: string;
+  laboratory: string;
+  startAt: string | null;
+  endAt: string | null;
+  state: string;
+  unitPrice: number;
+}
+
+/** 201 or 200 (alreadyCollected) of POST /api/staff/cashier/service-sales */
+export interface CashierServiceSaleResponse extends CashierSaleResponse {
+  serviceLines: CashierReceiptServiceLine[];
+}
+
+/** GET /api/staff/admin/service-incidents and POST /api/staff/admin/service-incidents/:id/review (D-107): «Revisada» never forgives the debt */
+export interface ServicePaymentIncident {
+  incidentId: number;
+  folio: string;
+  requestId: number;
+  customer: string;
+  customerKind: 'patient' | 'walk_in';
+  service: string;
+  laboratory: string;
+  technician: string | null;
+  performedAt: string | null;
+  amount: number;
+  state: 'pending' | 'paid_later' | 'reviewed';
+  stateLabel: string;
+  recordedBy: string;
+  recordedAt: string;
+  reason: string;
+  paidSaleFolio: string | null;
+  paidAt: string | null;
+  reviewer: string | null;
+  reviewedAt: string | null;
+  reviewReason: string | null;
 }
