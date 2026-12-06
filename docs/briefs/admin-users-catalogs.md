@@ -2,6 +2,8 @@
 
 Status: draft v0.1, 2026-11-18. Producer: Claude Design (Design artifact type; the repository never renders visuals). Result: see the Result section.
 
+**Note, 2026-12-04:** service-payment incidents return under D-94 and D-105–D-107: the system registers them, only the administrator reviews them, and no role forgives the debt (it stays collectible). Whether unpaid services are forced onto a sale as non-removable lines stays open. Text below that says otherwise comes from the earlier design and is not rewritten here.
+
 ## Purpose
 
 Part of the owner's series of Claude Design canvases, one per process a role performs, requested on 2026-11-01 (see the [patient consultation booking brief](patient-consultation-booking.md)): one screen per canvas page, light and dark mode, responsive. This canvas covers the administrator's account and catalog maintenance from the hospital network: UI-A02 (users and employees), UI-A03 (catalogs), UI-A04 (pharmacy), UI-A05 (services), and UI-A07 (service catalog, incidents, and custom-service review), as listed in the [view inventory](../04-view-design.md). It traces to RF-03, RF-04, RF-13, RF-14, RF-22, RF-23; RN-15, RN-18, RN-32, RN-37, RN-38, RN-41–RN-44, RN-60, RN-61; and D-24, D-26, D-27, D-32, D-33, D-35, D-38, D-39, D-41, D-44, D-47, D-49, D-54, D-56, with the account behavior of [SPEC-004](../../specs/004-authentication-and-staff-identifiers.md). Readers: the team, to review the administrator's screens and their permission limits before any implementation. Not a deliverable of the first academic submission.
