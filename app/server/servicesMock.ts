@@ -145,6 +145,19 @@ const TECHNICIANS = [
   { technicianId: 60, name: 'Beatriz Ocampo Vite', specialtyId: 2, active: false },
 ];
 
+// Test helper: a paid, to_perform general service of patient 1 starting at the given instant (no grid rule), so the check-in can be tried at any hour xd
+export function seedRequestForCheckIn(start: Date): number {
+  const at = toOffsetIso(new Date(start.getTime() - 86_400_000));
+  const row: MockRequest = {
+    patientId: 1, laboratorySpecialtyId: null, requestId: nextRequest++, folio: `SRV-2026-${String(nextFolio++).padStart(6, '0')}`, service: 'Química sanguínea',
+    laboratory: 'Laboratorio de Servicios generales', startAt: toOffsetIso(start), endAt: toOffsetIso(new Date(start.getTime() + 3_600_000)), shift: 'Matutino',
+    state: 'to_perform', stateLabel: 'Por realizar', collectionOverdue: false, technician: null, arrivedAt: null, outcomeAt: null, paid: true,
+    paymentChannel: 'online', paidAt: at, price: 320, bookingChannel: 'online', purchasedAt: at, resultAvailable: false,
+  };
+  requests.push(row);
+  return row.requestId;
+}
+
 export const listTodayServices = (): StaffServiceTodayItem[] =>
   requests.map((r) => ({
     requestId: r.requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, startAt: r.startAt, endAt: r.endAt,

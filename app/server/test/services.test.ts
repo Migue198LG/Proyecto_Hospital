@@ -176,6 +176,52 @@ describe('online purchase paid in the same step (D-83)', () => {
   });
 });
 
+describe('reception check-in (hospital network and role receptionist)', () => {
+  it('outside the hospital network the staff routes answer 403 OUTSIDE_HOSPITAL_NETWORK', async () => {
+    const cookie = await login('REC-00001', INSIDE);
+    const r = await call('GET', '/api/staff/services/today?date=2027-07-05', { cookie, from: OUTSIDE });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  });
+
+  it('a cashier or a doctor gets 403 FORBIDDEN_ROLE; a bad date or body is 400', async () => {
+    for (const staff of ['CAJ-00001', 'DOC-MGE-00001']) {
+      const cookie = await login(staff, INSIDE);
+      const r = await call('POST', '/api/staff/services/1/check-in', { cookie, from: INSIDE, body: { technicianId: 56, documentType: 'ine' } });
+      assert.equal(r.status, 403, staff);
+      assert.equal(r.body.code, 'FORBIDDEN_ROLE', staff);
+    }
+    const cookie = await login('REC-00001', INSIDE);
+    assert.equal((await call('GET', '/api/staff/services/today?date=2027-13-01', { cookie, from: INSIDE })).status, 400);
+    for (const body of [{}, { technicianId: 56 }, { technicianId: 56, documentType: 'licencia' }, { technicianId: 'x', documentType: 'ine' }]) {
+      const r = await call('POST', '/api/staff/services/1/check-in', { cookie, from: INSIDE, body });
+      assert.equal(r.status, 400, JSON.stringify(body));
+    }
+  });
+
+  it('reception records the arrival with a technician of the laboratory; another laboratory is 422 SERVICE_TECHNICIAN_INVALID; a second time 409', async () => {
+    // A request starting five minutes from now, inside the +-15 minute window at any hour of the run xd
+    const id = servicesMock.seedRequestForCheckIn(new Date(Date.now() + 5 * 60_000));
+    const cookie = await login('REC-00001', INSIDE);
+    const wrong = await call('POST', `/api/staff/services/${id}/check-in`, { cookie, from: INSIDE, body: { technicianId: 49, documentType: 'ine' } });
+    assert.equal(wrong.status, 422);
+    assert.equal(wrong.body.code, 'SERVICE_TECHNICIAN_INVALID');
+    const ok = await call('POST', `/api/staff/services/${id}/check-in`, { cookie, from: INSIDE, body: { technicianId: 56, documentType: 'ine' } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.technician, 'Itzel Barragán Toro');
+    const again = await call('POST', `/api/staff/services/${id}/check-in`, { cookie, from: INSIDE, body: { technicianId: 56, documentType: 'ine' } });
+    assert.equal(again.status, 409);
+    assert.equal(again.body.code, 'SERVICE_CHECKIN_ALREADY_DONE');
+  });
+
+  it('the day list never carries result columns (RN-14)', async () => {
+    const cookie = await login('REC-00001', INSIDE);
+    const r = await call('GET', '/api/staff/services/today?date=2027-07-05', { cookie, from: INSIDE });
+    assert.equal(r.status, 200);
+    for (const item of r.body) for (const k of Object.keys(item)) assert.ok(!/result|summary|chart|report|diagn/i.test(k), k);
+  });
+});
+
 describe('error mapping of the block 51160-51179', () => {
   it('each SQL number maps to its code and status', () => {
     const cases: Array<[number, string, number]> = [

@@ -145,4 +145,7 @@ export const PROC_PURCHASE_SERVICES = 'usp_comprar_servicios_en_linea'; // @id_p
 export const PROC_PATIENT_SERVICES = 'usp_servicios_paciente'; // @id_paciente, @id_cuenta_actor -> PatientServiceItem columns xd
 export const PROC_PATIENT_SERVICE_PURCHASE = 'usp_compra_servicio_paciente'; // @folio, @id_paciente, @id_cuenta_actor -> one row per request with the purchase columns repeated xd
 export const PROC_PATIENT_SERVICE_RESULT = 'usp_resultado_servicio_paciente'; // @id_paciente, @id_cuenta_actor, @id_solicitud_servicio -> PatientServiceResult columns xd
-
+// Reception (stage 3): check-in with a technician of the laboratory (D-84, D-110), the day's services and the technicians; no result columns (RN-14) xd
+export const PROC_SERVICE_CHECK_IN = 'usp_registrar_llegada_servicio'; // @id_solicitud_servicio, @id_tecnico, @tipo_documento, @documento_otro, @id_tutor, @notas, @identificador_recepcion -> requestId, folio, customer, service, laboratory, technician, startAt, endAt, arrivedAt, slotAssigned xd
+export const VIEW_RECEPTION_SERVICES = 'vw_servicios_recepcion'; // requestId, folio, customer, customerKind, service, laboratory, startAt, endAt, localDate, state, stateLabel, paid, arrivedAt, technician xd
+export const VIEW_SERVICE_TECHNICIANS = 'vw_tecnicos_laboratorio'; // technicianId, name, laboratory (active technicians only) xd

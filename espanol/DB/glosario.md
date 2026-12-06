@@ -1,6 +1,6 @@
 # Glosario y mapa de nombres (D-59, segunda evaluación)
 
-Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 494 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 51 tablas, 496 filas (las 494 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
+Fuente: `docs/07-data-model.md` v0.15 más los cambios de `019_servicios.sql` (52 tablas, 510 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 52 tablas, 512 filas (las 510 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
 
 ## Reglas elegidas
 1. ASCII sin acentos ni enie (`anio`, `contrasena`); `snake_case`; tablas en singular.
@@ -66,6 +66,7 @@ Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 494 columnas). El archivo `map
 | `consultation_history_log` | `bitacora_historial_consulta` |
 | `account_event_log` | `bitacora_evento_cuenta` |
 | `user_session` | `sesion_usuario` |
+| `service_payment_incident` | `incidencia_servicio_sin_pagar` |
 
 ## Glosario de palabras frecuentes
 | Ingles | Espanol | Ingles | Espanol |

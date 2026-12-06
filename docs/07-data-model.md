@@ -17,7 +17,7 @@ Status: draft v0.15, 2026-12-02 (update for SPEC-009: `user_session` is added to
 
 ## 2. Entity inventory
 
-Basis legend: S1 = entity required by the source; S1\* = source entity whose shape follows a proposal; P = table that exists only because of a proposal. The count is 51 tables; it is a starting point, not a commitment.
+Basis legend: S1 = entity required by the source; S1\* = source entity whose shape follows a proposal; P = table that exists only because of a proposal. The count is 52 tables; it is a starting point, not a commitment.
 
 | Group | Table | Purpose | Basis |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ Basis legend: S1 = entity required by the source; S1\* = source entity whose sha
 | Catalog | `service` | Additional services with description, price, scope (general or specialty, which gives the laboratory where it is performed), online availability, prescription requirement, and the marker of the custom simple service, whose configured price is MXN 100.00 | S1; RN-18; D-25; D-26; D-39; D-83; RN-37/RN-38 |
 | Catalog | `specialty_service` | Link between a specialty and the specialty-scoped services of its catalog, loaded with the adopted catalog; each specialty service is linked to one or more specialties (D-96, superseding D-83 in part), and the laboratory that performs a booked one is that of the specialty chosen at booking; since D-77 it does not limit the services a doctor writes on a prescription | D-25; D-26 (resolved P-20); D-77; D-83; D-96 |
 | Catalog | `medication` | Name, presentation, explicit sellable unit, unit price, cached stock balance, dispensing class, prescription requirement derived from the class, antibiotic indicator; no expiration dates | S1\*; sellable unit D-24; D-38; classes D-49 (real-world validation P-08; IQ-12); stock balance proposed (P-08) |
-| Catalog | `hospital_shift` | Three fixed shifts in local time with the consultation and service flags; the cash desk collects services in every shift (D-83) | D-32; D-83; exemption (IQ-06) |
+| Catalog | `hospital_shift` | Three fixed shifts in local time with the consultation and service flags; the cash desk collects services in every shift (D-83); since D-94, only in the morning and afternoon (`cash_desk_sells_services`) | D-32; D-83; exemption (IQ-06) |
 | Scheduling | `schedule_block` | Weekly working block: doctor, weekday, local start and end, one room never assigned to two doctors at overlapping times, effective dates | S1\* working schedule; D-73; PRN-07 (P-03) |
 | Scheduling | `doctor_unavailability` | Dated intervals when a doctor is not available | P; PRN-07 |
 | Scheduling | `appointment_status` | Eight fixed statuses: the seven of S1 and 8 Incomplete care | S1; RN-09; D-81 (IQ-15); exemption (IQ-06) |
@@ -63,6 +63,7 @@ Basis legend: S1 = entity required by the source; S1\* = source entity whose sha
 | Services | `check_in` | In-person check-in with reception for one appointment or one service request: receptionist, instant, identity document verified, guardian present, required for a minor; for a consultation or a service, from 15 minutes before to 15 minutes after the start | D-33; D-43; D-55; D-70; D-83; RN-51; other details open (P-33) |
 | Services | `service_result` | Simulated result of a performed service as versions: template, PDF report reference, graph data; generated when the service hour ends with the arrival registered | D-33; D-48; D-83; RN-53; templates and the rest open (P-30) |
 | Services | `service_request_log` | Insert-only history of request, payment, fulfillment, and correction events with actor, reason, and time | D-26; RN-17/RN-39 |
+| Services | `service_payment_incident` | "Servicio realizado sin pagar" incident recorded by the system (D-105), with its amount, state (pending, paid later, reviewed), and the sale or review that closes it | D-94; D-105–D-107 |
 | Sales | `sale` | Cashier, registered patient, walk-in service customer, or named buyer of medications only, draft or finalized state, instant, receipt folio, collection token | S1; RN-16/RN-22; draft state D-24; D-45; no payment order D-56; SPEC-015 |
 | Sales | `sale_line` | Exactly one medication or one service, quantity, frozen unit price, and the service request it pays when it is a service | S1; D-26; RN-33; D-38; SPEC-015 |
 | Sales | `sale_prescription_verification` | The cashier's prescription verification of a sale (one row per sale): source, the hospital prescription when hospital, who verified and when, and for an antibiotic both checks and the document destination | D-38; D-49; RN-60; SPEC-015; evidence shape proposed (docs/12; P-08; IQ-12) |
@@ -81,7 +82,7 @@ Removed by D-78 (2026-11-29): the services version and the `applies_to` column o
 
 Removed by D-79 (2026-11-29): `consultation_follow_up_case.refund_decision`, `decided_by_account_id`, `decided_at`, and `decision_reason`, with their checks, the relationship of the deciding administrator to `user_account`, and the case states `follow_up_pending`, `refund_review`, and `refund_approved`, because the incomplete-consultation refund is created when the patient chooses it, with no administrator validation, approval, or rejection.
 
-Removed by D-83 (2026-11-29): `service_payment_incident`, because a service is always paid before it is performed, so a performed but unpaid service no longer exists; `payment_reference_item`, because services have no línea de captura and an appointment's reference charges only its consultation fee, kept in `payment_reference.amount`; `payment_reference.service_booking_id` and `refund_request.service_booking_id`, because a service booking has no reference and no refund; `service_booking.state` and `service_booking.payment_deadline_at`, because a booking is created already paid; the `origin`, `patient_id`, `walk_in_customer_id`, `payment_timing`, `payment_state`, `payment_channel`, `paid_at`, `requested_by_kind`, `requested_by_account_id`, `requested_at`, `scheduled_room_id`, `started_at`, `completed_at`, `location`, and `outcome_reason` columns of `service_request`, whose person, channel, and payment are reached through its booking, whose place is its laboratory (`laboratory_name_snapshot`), and whose final instant is `outcome_at`, together with the `canceled` and `failed` fulfillment states; `service.requires_scheduling` and `service.payment_before_fulfillment`, because every service has a date and time and is paid first; and `hospital_shift.cash_desk_sells_services`, because the cash desk collects services in every shift.
+Removed by D-83 (2026-11-29): `service_payment_incident`, because a service is always paid before it is performed, so a performed but unpaid service no longer exists; `payment_reference_item`, because services have no línea de captura and an appointment's reference charges only its consultation fee, kept in `payment_reference.amount`; `payment_reference.service_booking_id` and `refund_request.service_booking_id`, because a service booking has no reference and no refund; `service_booking.state` and `service_booking.payment_deadline_at`, because a booking is created already paid; the `origin`, `patient_id`, `walk_in_customer_id`, `payment_timing`, `payment_state`, `payment_channel`, `paid_at`, `requested_by_kind`, `requested_by_account_id`, `requested_at`, `scheduled_room_id`, `started_at`, `completed_at`, `location`, and `outcome_reason` columns of `service_request`, whose person, channel, and payment are reached through its booking, whose place is its laboratory (`laboratory_name_snapshot`), and whose final instant is `outcome_at`, together with the `canceled` and `failed` fulfillment states; `service.requires_scheduling` and `service.payment_before_fulfillment`, because every service has a date and time and is paid first; and `hospital_shift.cash_desk_sells_services`, because the cash desk collects services in every shift. Restored by D-94 in `019_servicios.sql` (2026-12-06): `service_payment_incident` with revised columns, `service.payment_before_fulfillment`, and `hospital_shift.cash_desk_sells_services`.
 
 Removed by D-84 (2026-11-29): `technician_qualification`, with its relationships to `technician`, `service`, `specialty`, and the granting and revoking accounts in `user_account`, because each technician belongs to exactly one laboratory, recorded in `technician.specialty_id` (null for the Laboratorio de Servicios generales), and that membership is the qualification checked at check-in, so there is no separate list of qualifications per service or per specialty.
 
@@ -212,9 +213,9 @@ Context tables (shown without attributes): `user_account`, `appointment`, `appoi
 
 ### Panel 4: service requests and fulfillment
 
-Home tables (shown with attributes): `service_request`, `service_request_log`, `check_in`, `service_result`, `walk_in_customer`.
+Home tables (shown with attributes): `service_request`, `service_request_log`, `check_in`, `service_result`, `walk_in_customer`, `service_payment_incident`.
 
-Context tables (shown without attributes): `guardian`, `user_account`, `service`, `service_booking`, `hospital_shift`, `technician`, `appointment`.
+Context tables (shown without attributes): `guardian`, `user_account`, `service`, `service_booking`, `hospital_shift`, `technician`, `appointment`, `sale`.
 
 | # | Parent | Child | Foreign-key column | Parent end | Child end |
 | --- | --- | --- | --- | --- | --- |
@@ -222,7 +223,7 @@ Context tables (shown without attributes): `guardian`, `user_account`, `service`
 | 2 | `user_account` | `walk_in_customer` | `registered_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 3 | `service` | `service_request` | `service_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 4 | `service_booking` | `service_request` | `service_booking_id` | exactly one (`\|\|`) | zero or more (`o{`) |
-| 5 | `hospital_shift` | `service_request` | `scheduled_shift_id` | exactly one (`\|\|`) | zero or more (`o{`) |
+| 5 | `hospital_shift` | `service_request` | `scheduled_shift_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 6 | `technician` | `service_request` | `performed_by_technician_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 7 | `user_account` | `service_request` | `technician_assigned_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 8 | `appointment` | `check_in` | `appointment_id` | zero or one (`\|o`) | zero or one (`o\|`) |
@@ -233,6 +234,10 @@ Context tables (shown without attributes): `guardian`, `user_account`, `service`
 | 13 | `user_account` | `service_result` | `generated_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 | 14 | `service_request` | `service_request_log` | `service_request_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 15 | `user_account` | `service_request_log` | `actor_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 16 | `service_request` | `service_payment_incident` | `service_request_id` | exactly one (`\|\|`) | zero or one (`o\|`) |
+| 17 | `user_account` | `service_payment_incident` | `recorded_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 18 | `sale` | `service_payment_incident` | `paid_by_sale_id` | zero or one (`\|o`) | zero or more (`o{`) |
+| 19 | `user_account` | `service_payment_incident` | `reviewed_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 
 ### Panel 5: sales and stock
 
@@ -262,7 +267,7 @@ Context tables (shown without attributes): `user_account`, `patient`, `walk_in_c
 | 18 | `user_account` | `sale_void_request` | `requested_by_account_id` | exactly one (`\|\|`) | zero or more (`o{`) |
 | 19 | `user_account` | `sale_void_request` | `decided_by_account_id` | zero or one (`\|o`) | zero or more (`o{`) |
 
-Coverage: 127 foreign keys in the dictionary, 127 relationships listed across the five panels (41 in er-logical-scheduling-payments, 33 in er-logical-people-clinical, 19 in er-logical-catalogs-audit, 15 in er-logical-service-fulfillment, 19 in er-logical-orders-sales).
+Coverage: 131 foreign keys in the dictionary, 131 relationships listed across the five panels (41 in er-logical-scheduling-payments, 33 in er-logical-people-clinical, 19 in er-logical-catalogs-audit, 19 in er-logical-service-fulfillment, 19 in er-logical-orders-sales).
 <!-- er-relationships:end -->
 
 ## 4. Composite and multivalued attributes
@@ -552,6 +557,7 @@ Additional hospital service, distinct from consultations and medications; at lea
 | requires_prescription | bit | no | 0 | | | 1 when the service administers or supplies a medication that requires a prescription; a valid prescription is verified before the service is performed (RN-36) |
 | is_custom | bit | no | 0 | | UQ uq_service_custom filtered (is_custom) where is_custom = 1 | 1 only for the row shown as Servicio personalizado; exactly one such row; its centrally configured fixed price is MXN 100.00 (D-39; RN-37), frozen per use; who may change it later is P-02 |
 | is_active | bit | no | 1 | | | Inactive services cannot be booked or sold |
+| payment_before_fulfillment | bit | no | 1 | | CK payment_before_fulfillment = 1 when is_custom = 1 | "Se paga antes de realizarse" (D-94 point 2): online it is always paid first; with 0 a purchase reception registers may be performed before it is paid and, if still unpaid, becomes an incident (D-105); fixed at 1 for the custom service (D-108); 0 only for Vacunación infantil, Examen de agudeza visual, and Antropometría completa in the test data (D-111) |
 
 ### specialty_service
 
@@ -585,7 +591,7 @@ Pharmacy catalog item with its explicit sellable unit (D-24), its dispensing cla
 
 ### hospital_shift
 
-Fixed catalog of the three hospital shifts in local time (D-32): morning 07:00–14:00, afternoon 14:00–21:00, and night 21:00–07:00 of the following day. Consultations are scheduled only in the morning and afternoon shifts and fit entirely within one of them; services may be scheduled in any shift, and a night service may cross midnight only inside the night window. The cash desk operates 24 hours and, in every shift, sells medications and collects the service purchases reception registers (D-83). Rows are seeded once; the row count is exempt from ten records (IQ-06).
+Fixed catalog of the three hospital shifts in local time (D-32): morning 07:00–14:00, afternoon 14:00–21:00, and night 21:00–07:00 of the following day. Consultations are scheduled only in the morning and afternoon shifts and fit entirely within one of them; services may be scheduled in any shift, and a night service may cross midnight only inside the night window. The cash desk operates 24 hours and sells medications in every shift; since D-94 it sells services only in the morning and afternoon shifts (`cash_desk_sells_services`), so at night it sells medications only and a night service exists only when booked and paid online (D-94 point 1; D-106). Rows are seeded once; the row count is exempt from ten records (IQ-06).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -597,6 +603,7 @@ Fixed catalog of the three hospital shifts in local time (D-32): morning 07:00�
 | crosses_midnight | bit | no | | | CK crosses_midnight = 1 exactly when end_local <= start_local | 1 only for the night shift (D-32) |
 | allows_consultations | bit | no | | | | 1 for the morning and afternoon shifts, 0 for the night shift (D-32) |
 | allows_services | bit | no | 1 | | | 1 for every shift (D-32) |
+| cash_desk_sells_services | bit | no | 1 | | CK cash_desk_sells_services = 0 when code = night | Whether the cash desk sells services in the shift: 1 for morning and afternoon, 0 for night, when the cash desk sells medications only and a night service is only booked and paid online (D-94 point 1; D-106) |
 
 ### schedule_block
 
@@ -826,7 +833,7 @@ Time-limited access for a minor's verified guardian to one appointment's payment
 
 ### service_booking
 
-Service booking (D-26; D-54; D-83), the only way to book services, which are never added to an appointment or linked to a consultation or prescription (D-77): the header that groups the booked services, each scheduled from the next 30-minute slot up to three months ahead, in any shift, for one hour (D-32; D-74; D-83). It is never a consultation, and it is created already paid. Online, the patient or a guardian chooses the services, date, and time, reviews, and pays in the same step through the simulated online payment (D-38); the booking, its service requests, and its `online_payment` are created in the same transaction from the verified event, so a failed payment creates nothing. In the hospital, reception registers the purchase, for a registered patient or a walk-in customer (D-45), and the cashier collects it at that moment, at any hour, so the booking and its requests are created in the same transaction that finalizes the sale, whose lines link each request (`sale_line.service_request_id`). There is no línea de captura, payment deadline, pending-payment state, or expiration (D-83). A booking is never canceled by the patient, a guardian, or reception and has no refund (D-78; D-83), so it freezes no cancellation policy and records no cancellation.
+Service booking (D-26; D-54; D-83), the only way to book services, which are never added to an appointment or linked to a consultation or prescription (D-77): the header that groups the booked services, each scheduled from the next 30-minute slot up to three months ahead, in any shift, for one hour (D-32; D-74; D-83). It is never a consultation, and it is created already paid. Online, the patient or a guardian chooses the services, date, and time, reviews, and pays in the same step through the simulated online payment (D-38); the booking, its service requests, and its `online_payment` are created in the same transaction from the verified event, so a failed payment creates nothing. In the hospital, reception registers the purchase, for a registered patient or a walk-in customer (D-45), and the cashier collects it at that moment, at any hour, so the booking and its requests are created in the same transaction that finalizes the sale, whose lines link each request (`sale_line.service_request_id`). There is no línea de captura, payment deadline, pending-payment state, or expiration (D-83). A booking is never canceled by the patient, a guardian, or reception and has no refund (D-78; D-83), so it freezes no cancellation policy and records no cancellation. Since D-94 (`019_servicios.sql`): a purchase reception registers is created before it is paid, each request in pending_collection when the service is paid before it is performed (until the cashier collects it) or in to_perform when it is paid after (PROVISIONAL, RN-39); the cashier may add a service straight to a sale, booked by a cashier account and paid in that sale; and whether a request is paid is derived (an online_payment of its booking or a line of a finalized sale, `fn_pago_solicitud`), never stored.
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -835,8 +842,9 @@ Service booking (D-26; D-54; D-83), the only way to book services, which are nev
 | booking_channel | varchar(10) | no | online | | CK booking_channel in (online, cashier); cross-table rule: online exactly when an online_payment row references the booking, and cashier exactly when every request of the booking is paid by a line of one finalized sale, both inserted in the same transaction as the booking (D-83) | How the booking was made and paid: online by the patient or a guardian, paid in the same step, or in the hospital, registered by reception and collected by the cashier at that moment (D-83) |
 | patient_id | int | yes | | FK → patient.patient_id | CK exactly one of patient_id, walk_in_customer_id is present | Registered patient the services are for, when applicable |
 | walk_in_customer_id | int | yes | | FK → walk_in_customer.walk_in_customer_id | CK walk_in_customer_id is null when booking_channel = online | Walk-in customer without an account whose purchase reception registered in the hospital (D-45; D-83) |
-| booked_by_account_id | int | no | | FK → user_account.user_account_id | Cross-table rule: a receptionist account exactly when booking_channel = cashier | Account that booked: the patient, or a guardian's account for a linked minor (D-34), online; the receptionist who registered the purchase in the hospital (D-83) |
+| booked_by_account_id | int | no | | FK → user_account.user_account_id | Cross-table rule: a receptionist or cashier account exactly when booking_channel = cashier (D-94 point 4; checked by 019 before migrating, 50020) | Account that booked: the patient, or a guardian's account for a linked minor (D-34), online; the receptionist who registered the purchase in the hospital (D-83) |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Booking and payment instant in UTC; the services start from the next 30-minute slot after it (D-83) |
+| registration_key | varchar(40) | yes | | | UQ uq_service_booking_registration_key filtered where not null; binary collation | Durable key of a purchase reception registers; a retry with the same key creates no second one (D-94 point 3) |
 
 ### medical_record
 
@@ -954,7 +962,7 @@ Service lines of a prescription (D-77): the doctor writes each indicated service
 
 ### service_request
 
-One additional service of a service booking (D-26; D-54; RF-22): the authoritative record of what was booked, what it cost, where it is performed, and how it ended. Every request belongs to a service booking, online or registered by reception and collected by the cashier, and is created already paid, so payment is not a state of the request (D-83); the person served is the booking's registered patient or walk-in customer (D-45), and a service is never linked to a consultation, appointment, or prescription (D-77). Each service lasts one hour, two 30-minute slots, from the next 30-minute slot up to three months ahead, in any shift, and a night service may cross midnight only inside the night window (D-32; D-83). There are no capacity limits, because each laboratory has several technicians (D-83); the booking procedure rejects only overlapping intervals for the same patient (proposed), and the check-in procedure never assigns a technician to two overlapping services. Its realization state is set as follows (D-83): to_perform (Por realizar) by the system when the booking is paid; arrival_registered (Llegada registrada) by reception, which records the check-in from 15 minutes before to 15 minutes after the start (`check_in`) and assigns an available technician of the service's laboratory as the performer of record (D-33); performed (Realizado) by the system when the service hour ends with the arrival registered, in the same operation that generates the simulated result (D-48; `service_result`); and no_show (No acudió) by the system once start + 15 minutes passes without a registered arrival, with no refund and no free rebooking (D-43; D-78). Every change is written to `service_request_log`.
+One additional service of a service booking (D-26; D-54; RF-22): the authoritative record of what was booked, what it cost, where it is performed, and how it ended. Every request belongs to a service booking, online or registered by reception and collected by the cashier, and is created already paid, so payment is not a state of the request (D-83); the person served is the booking's registered patient or walk-in customer (D-45), and a service is never linked to a consultation, appointment, or prescription (D-77). Each service lasts one hour, two 30-minute slots, from the next 30-minute slot up to three months ahead, in any shift, and a night service may cross midnight only inside the night window (D-32; D-83). There are no capacity limits, because each laboratory has several technicians (D-83); the booking procedure rejects only overlapping intervals for the same patient (proposed), and the check-in procedure never assigns a technician to two overlapping services. Its realization state is set as follows (D-83): to_perform (Por realizar) by the system when the booking is paid; arrival_registered (Llegada registrada) by reception, which records the check-in from 15 minutes before to 15 minutes after the start (`check_in`) and assigns an available technician of the service's laboratory as the performer of record (D-33); performed (Realizado) by the system when the service hour ends with the arrival registered, in the same operation that generates the simulated result (D-48; `service_result`); and no_show (No acudió) by the system once start + 15 minutes passes without a registered arrival, with no refund and no free rebooking (D-43; D-78). Every change is written to `service_request_log`. Since D-94 (`019_servicios.sql`): a request is not always created paid. Its payment is derived (`fn_pago_solicitud`); pending_collection precedes to_perform for a prepaid reception purchase and never becomes no_show (PROVISIONAL, D-109); a service the cashier adds has no schedule until check-in, which assigns the first grid start that fits a daytime shift (D-110); a pay-after service may be checked in and performed unpaid, and the system turns it into a `service_payment_incident` (D-105). The sweep sets performed at the end of the hour (outcome_at = scheduled_end_at) with the simulated result, and no_show one millisecond after start + 15 minutes.
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -966,11 +974,11 @@ One additional service of a service booking (D-26; D-54; RF-22): the authoritati
 | unit_price | decimal(12,2) | no | | | CK unit_price >= 0 | Catalog price frozen at booking and paid with it (RN-33; D-83) |
 | custom_description | nvarchar(300) | yes | | | CK present when the service row has is_custom = 1, enforced by the request procedure | Plain-language description of a Servicio personalizado (RN-37) |
 | custom_reason | nvarchar(300) | yes | | | CK present when the service row has is_custom = 1 | Why the catalog lacked the service (RN-37) |
-| scheduled_at | datetime2(3) | no | | | CK minutes in (0, 30) and seconds = 0; cross-table rule: from the next 30-minute slot after the booking's created_at up to three months ahead (D-74), enforced by the booking procedure (D-83) | Scheduled start in UTC on the 30-minute grid (D-32); every service has one, whether booked online or in the hospital (D-83) |
-| scheduled_end_at | datetime2(3) | no | | | CK scheduled_end_at = dateadd(minute, 60, scheduled_at) | Scheduled end in UTC, exclusive: one hour, two slots, after the start (D-32); when it arrives with the arrival registered, the system sets performed (D-83) |
-| scheduled_shift_id | tinyint | no | | FK → hospital_shift.hospital_shift_id | Cross-table rule: the interval lies within this shift, a night interval possibly crossing midnight, enforced by the scheduling procedure | Shift that contains the scheduled service, frozen at booking (proposed; D-32); whether a service may span two shifts is P-24 |
-| laboratory_name_snapshot | nvarchar(80) | no | | | | Laboratory where the service is performed, derived from the catalog at booking and frozen: Laboratorio de followed by the specialty chosen at booking among the current links of a specialty service (specialty_service), or Laboratorio de Servicios generales for a general service; shown to the patient (D-83; D-96) |
-| fulfillment_state | varchar(18) | no | to_perform | | CK fulfillment_state in (to_perform, arrival_registered, performed, no_show) | Realization state (RN-39; D-83): to_perform (Por realizar) once paid; arrival_registered (Llegada registrada) by reception at check-in; performed (Realizado) by the system when the service hour ends; no_show (No acudió) by the system after scheduled_at + 15 minutes without a check-in; there is no canceled or failed state (D-78; D-83) |
+| scheduled_at | datetime2(3) | yes | | | CK minutes in (0, 30) and seconds = 0; CK ck_service_request_schedule_complete: the three schedule columns are all null or all present; CK ck_service_request_unscheduled_to_perform: null only in to_perform; cross-table rule: from the next 30-minute slot after the booking's created_at up to three months ahead (D-74), enforced by the booking procedure (D-83) | Scheduled start in UTC on the 30-minute grid (D-32); every service has one, whether booked online or in the hospital (D-83); null only for a service the cashier adds to a sale, which gets its slot at check-in (D-94 point 4; D-110) |
+| scheduled_end_at | datetime2(3) | yes | | | CK scheduled_end_at = dateadd(minute, 60, scheduled_at) | Scheduled end in UTC, exclusive: one hour, two slots, after the start (D-32); when it arrives with the arrival registered, the system sets performed (D-83) |
+| scheduled_shift_id | tinyint | yes | | FK → hospital_shift.hospital_shift_id | Cross-table rule: the interval lies within this shift, a night interval possibly crossing midnight, enforced by the scheduling procedure | Shift that contains the scheduled service, frozen at booking (proposed; D-32); whether a service may span two shifts is P-24 |
+| laboratory_name_snapshot | nvarchar(100) | no | | | | Laboratory where the service is performed, derived from the catalog at booking and frozen: Laboratorio de followed by the specialty chosen at booking among the current links of a specialty service (specialty_service), or Laboratorio de Servicios generales for a general service; shown to the patient (D-83; D-96) |
+| fulfillment_state | varchar(18) | no | to_perform | | CK fulfillment_state in (pending_collection, to_perform, arrival_registered, performed, no_show) | Realization state (RN-39; D-83): to_perform (Por realizar) once paid; arrival_registered (Llegada registrada) by reception at check-in; performed (Realizado) by the system when the service hour ends; no_show (No acudió) by the system after scheduled_at + 15 minutes without a check-in; there is no canceled or failed state (D-78; D-83); pending_collection ("Pendiente de cobro", D-94 point 3): a reception purchase of a prepaid service until the cashier collects it; PROVISIONAL (RN-39): with the flag off it is born to_perform unpaid; PROVISIONAL (D-109): it never becomes no_show, and after start + 15 it reads with the derived label "Cobro vencido" |
 | performed_by_technician_id | int | yes | | FK → technician.technician_id | CK present exactly when fulfillment_state in (arrival_registered, performed); cross-table rule: an active technician of the service's laboratory, that is, whose technician.specialty_id is the specialty of the service's current specialty_service row (retired_at null), or is null for a general service (D-84), and not assigned to another service with an overlapping interval, enforced by the check-in procedure | Technician of the laboratory assigned by reception at check-in and recorded as the performer of record; the doctor never performs services (D-33; D-54; D-83) |
 | technician_assigned_at | datetime2(3) | yes | | | CK present exactly when performed_by_technician_id is present | Assignment instant in UTC, the check-in instant (D-83) |
 | technician_assigned_by_account_id | int | yes | | FK → user_account.user_account_id | CK present exactly when performed_by_technician_id is present | Receptionist who registered the arrival and assigned the technician (D-33; D-83) |
@@ -1018,7 +1026,7 @@ Insert-only history of every service request (RN-17; RN-39): the creation of the
 | --- | --- | --- | --- | --- | --- | --- |
 | service_request_log_id | bigint | no | identity | PK | | Surrogate key |
 | service_request_id | int | no | | FK → service_request.service_request_id | | Request concerned |
-| aspect | varchar(12) | no | | | CK aspect in (request, fulfillment, correction) | The creation of the paid request, a change of its realization state, or a correction (D-83) |
+| aspect | varchar(12) | no | | | CK aspect in (request, fulfillment, correction, payment) | The creation of the paid request, a change of its realization state, or a correction (D-83); or the payment: collection, the "Servicio realizado sin pagar" incident, later payment, and review (D-94; D-105–D-107) |
 | old_value | nvarchar(100) | yes | | | | Previous value or state |
 | new_value | nvarchar(100) | yes | | | | New value or state |
 | detail | nvarchar(500) | yes | | | | Free text: what was corrected, evidence reference, technician assignment |
@@ -1026,6 +1034,26 @@ Insert-only history of every service request (RN-17; RN-39): the creation of the
 | actor_account_id | int | yes | | FK → user_account.user_account_id | CK present when actor_kind <> system | Account of the actor |
 | reason | nvarchar(300) | yes | | | CK present when aspect = correction | Reason recorded with corrections |
 | logged_at | datetime2(3) | no | SYSUTCDATETIME() | | | Record instant in UTC |
+
+### service_payment_incident
+
+"Servicio realizado sin pagar" incident (D-94 point 2; D-105–D-107; `019_servicios.sql`): one per service request, forever. Only the system records it, at the first sweep from the start of the night shift (when the cash desk stops selling services) of the day the service became performed, or when it becomes performed if that moment already falls at night (D-105), and only for a purchase that reception registered of a service whose "Se paga antes de realizarse" flag is off and that is still unpaid. Before that moment reception and the cashier read "Realizado, por cobrar", a derived label with no incident. A no-show owes nothing. The daytime cash desk closes it by collecting it (`paid_later`, D-106) or the administrator reviews it (`reviewed`, D-107), and the review never forgives the debt: a later sale moves it from reviewed to paid later. The trigger `trg_incidencia_servicio_sin_pagar_transiciones` rejects every delete, every change of the request, amount, recording, and reason, and every transition other than pending → paid_later, pending → reviewed, and reviewed → paid_later; the application has no UPDATE or DELETE.
+
+| Column | Type | Null | Default | Key | Constraints | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| service_payment_incident_id | int | no | identity | PK | | Surrogate key |
+| service_request_id | int | no | | FK → service_request.service_request_id | UQ uq_service_payment_incident_request | Performed and unpaid service; one incident per request |
+| amount_due | decimal(12,2) | no | | | CK amount_due > 0 | Frozen price times quantity, in MXN |
+| recorded_by_kind | varchar(10) | no | system | | CK recorded_by_kind in (system) | Only the system records it; the cashier never does (D-105) |
+| recorded_by_account_id | int | yes | | FK → user_account.user_account_id | CK null when recorded_by_kind = system | Reserved; always null while only the system records |
+| recorded_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instant of the sweep that recorded it, in UTC |
+| reason | nvarchar(300) | no | | | CK not blank | Reason, for example "Servicio realizado sin pagar al cerrar la caja de servicios del día" |
+| state | varchar(12) | no | pending | | CK state in (pending, paid_later, reviewed) | Pending, paid later, or reviewed (D-107) |
+| paid_by_sale_id | int | yes | | FK → sale.sale_id | CK present exactly when state = paid_later | Sale that settled it |
+| paid_at | datetime2(3) | yes | | | CK present exactly with paid_by_sale_id; CK paid_at >= recorded_at | Collection instant |
+| reviewed_by_account_id | int | yes | | FK → user_account.user_account_id | CK the three review columns go together; present when state = reviewed | Administrator who reviewed it (D-107) |
+| reviewed_at | datetime2(3) | yes | | | CK reviewed_at >= recorded_at | Review instant |
+| review_reason | nvarchar(500) | yes | | | CK not blank when present | Mandatory review reason (D-107) |
 
 ### sale
 

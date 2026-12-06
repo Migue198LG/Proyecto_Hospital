@@ -51,7 +51,8 @@ PANELS = [
                                    "account_event_log", "user_session"]),  # hospital_shift per D-32; user_session (SPEC-009) is audit-adjacent identity state xd
     ("er-logical-service-fulfillment", ["service_request", "service_request_log",
                                         "check_in", "service_result",
-                                        "walk_in_customer"]),  # D-26 fulfillment chain; D-33 check-in and results; D-45 walk-in records; D-77 removed the service order xd
+                                        "walk_in_customer",
+                                        "service_payment_incident"]),  # D-26 fulfillment chain; D-33 check-in and results; D-45 walk-in records; D-77 removed the service order; D-94/D-105 unpaid-service incident xd
     ("er-logical-orders-sales", ["sale", "sale_line", "sale_prescription_verification", "stock_movement",
                                  "sale_incident", "sale_void_request"]),  # sales; D-38 voids; payment order removed by D-56; SPEC-015 verification per sale xd
 ]
