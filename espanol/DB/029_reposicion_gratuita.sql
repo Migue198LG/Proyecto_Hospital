@@ -12,14 +12,17 @@
   - plazo de 48 horas (51222): desde la apertura del caso (seguimiento, D-80) o desde inicio + 15 minutos de la original (reposicion, D-102; es el
     instante en que el No acudio surte efecto, D-91). Se aplica la inasistencia automatica antes de revisar, asi que no depende de que corra el barrido;
   - una sola por cita original (51221, uq_reemplazo_cita_original): si la gratuita termina en No acudio no hay otra (D-101), y si el paciente la cancela
-    pierde el beneficio sin reembolso (la fila de reemplazo se conserva); una cita gratuita nunca genera otra gratuita (51220, PROVISIONAL sin ID 1);
+    pierde el beneficio sin reembolso (la fila de reemplazo se conserva); una cita gratuita nunca genera otra gratuita (51220, PROVISIONAL sin ID 1, que ademas toca P-28: que una gratuita no pueda completarse esta abierto);
   - si el paciente ya eligio el reembolso del caso (D-79) no hay seguimiento (51223); un caso con seguimiento ya elegido da 51221;
   - siguen valiendo RN-01 (de 48 horas a 3 meses: 51003, 51004), RN-03 (una cita pendiente por medico: 51005), la rejilla y la agenda del medico (51002),
     el traslape (51001), la edad y la pediatria (51006) y los inactivos (51007, 51008); el candado agenda_citas va primero, como en 005 y 009;
   - una cuenta que no puede agendar por ese paciente recibe 51019, el mismo error de una cita inexistente, para no revelar su existencia.
   Errores: 51220 la cita no da derecho a una gratuita; 51221 el beneficio ya se uso o se perdio; 51222 vencio el plazo de 48 horas; 51223 el paciente eligio
   el reembolso del caso; 51224 el medico no es de la especialidad de la cita original xd
-  Lecturas PROVISIONALES: sin ID 1 (una gratuita no genera otra) y sin ID 2 (la lista de beneficios muestra tambien los usados, perdidos y vencidos;
+  Antes de leer el estado de la original el agendado aplica la ventana clinica (usp_aplicar_ventana_clinica, 018): una consulta en curso pasada de 24 h sin barrido
+  abre su caso bajo demanda. La lectura no escribe (una lectura no abre casos): puede mostrar el beneficio hasta que corra el barrido de la ventana clinica.
+  La lista trae canBook: 0 para el tutor de un paciente adulto (puede verla, D-67, pero no agendar: el agendado le da 51019) y 1 para el paciente, el tutor de un menor y recepcion.
+  Lecturas PROVISIONALES: sin ID 1 (una gratuita no genera otra; D-101 solo respalda el No acudio, el resto toca P-28) y sin ID 2 (la lista de beneficios muestra tambien los usados, perdidos y vencidos;
   el plazo vencido se muestra como 'expired' para que el portal explique por que ya no se ofrece). Depende de 005, 009, 013, 015 y 018 xd
 */
 USE Hospital;
@@ -29,7 +32,7 @@ GO
 -- Beneficios gratuitos de un paciente a una fecha de referencia xd
 -- ============================================================ xd
 
--- Una fila por cita original que da o dio derecho a una gratuita (estado efectivo 7 u 8 con caso, y que no sea ya una cita gratuita). state: available,
+-- (canBook lo agrega el procedimiento de lectura, que conoce la cuenta.) Una fila por cita original que da o dio derecho a una gratuita (estado efectivo 7 u 8 con caso, y que no sea ya una cita gratuita). state: available,
 -- used (ya agendada), forfeited (agendada y cancelada por el paciente: pierde el beneficio sin reembolso), refund_chosen (eligio el reembolso del caso) o
 -- expired (paso el plazo). deadline es el ultimo instante para agendarla; las fechas van en UTC xd
 CREATE OR ALTER FUNCTION dbo.fn_beneficios_gratuitos (@id_paciente int, @referencia_utc datetime2(3))
@@ -80,7 +83,17 @@ BEGIN
                        WHERE cu.id_cuenta_usuario = @id_cuenta_actor AND cu.activo = 1 AND r.codigo = 'receptionist')
         THROW 51082, N'No tiene acceso a este paciente.', 1;
     DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME());
-    SELECT b.folio, b.reason, b.patientId, b.specialtyId, b.specialty, b.originalDoctorId, b.originalDoctor, b.originalStartAt, b.openedAt, b.deadline, b.state, b.freeFolio
+    -- canBook: quien agenda es recepcion, el propio paciente o el tutor activo de un menor (la misma regla del agendado); el tutor de un adulto solo lee xd
+    DECLARE @puede bit = CASE WHEN EXISTS (
+        SELECT 1 FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol JOIN dbo.paciente AS p ON p.id_paciente = @id_paciente
+        WHERE cu.id_cuenta_usuario = @id_cuenta_actor AND cu.activo = 1
+          AND (r.codigo = 'receptionist'
+               OR p.id_cuenta_usuario = cu.id_cuenta_usuario
+               OR (dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(@ref) AS date)) < 18
+                   AND EXISTS (SELECT 1 FROM dbo.paciente_tutor AS pt JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor
+                               WHERE pt.id_paciente = @id_paciente AND pt.activo = 1 AND t.id_cuenta_usuario = cu.id_cuenta_usuario)))) THEN 1 ELSE 0 END;
+    SELECT b.folio, b.reason, b.patientId, b.specialtyId, b.specialty, b.originalDoctorId, b.originalDoctor, b.originalStartAt, b.openedAt, b.deadline, b.state, b.freeFolio,
+           CAST(CASE WHEN b.state = 'available' THEN @puede ELSE 0 END AS bit) AS canBook
     FROM dbo.fn_beneficios_gratuitos(@id_paciente, @ref) AS b
     ORDER BY b.openedAt DESC, b.folio;
 END;
@@ -141,7 +154,7 @@ BEGIN
     DECLARE @doc_especialidad smallint, @doc_activo bit, @emp_activo bit, @atiende_menores bit, @esp_codigo char(3), @esp_activa bit;
     DECLARE @id_caso int, @estado_caso varchar(18), @eleccion varchar(10), @fecha_apertura datetime2(3), @motivo varchar(24), @limite datetime2(3);
     DECLARE @fecha_local_inicio date, @edad_inicio int, @id_consultorio smallint, @id_turno tinyint, @id_politica smallint;
-    DECLARE @folio_previo varchar(20), @n int, @folio varchar(20), @id_cita int, @fin datetime2(3);
+    DECLARE @folio_previo varchar(20), @n int, @folio varchar(20), @id_cita int, @fin datetime2(3), @cerro bit;
     BEGIN TRY
         BEGIN TRANSACTION;
 
@@ -192,6 +205,8 @@ BEGIN
         IF @cuenta IS NULL THROW 51019, N'La cita no existe para este paciente.', 1;
 
         -- Derecho a la gratuita (D-80, D-101, D-102): la original esta en 7 o en 8 con su caso, no es ya gratuita, no se uso, y esta dentro de 48 horas xd
+        -- Una consulta en curso pasada de 24 h sin barrido abre su caso ahora (D-57; 018); con los candados de agenda y de la cita ya tomados xd
+        EXEC dbo.usp_aplicar_ventana_clinica @id_cita = @id_orig, @ref = @ref, @cerro = @cerro OUTPUT;
         SELECT @estado_orig = c.id_estado_cita, @inicio_orig = c.fecha_inicio FROM dbo.cita AS c WHERE c.id_cita = @id_orig;
         IF EXISTS (SELECT 1 FROM dbo.reemplazo_cita AS r WHERE r.id_reemplazo_cita = @id_orig)
             THROW 51220, N'Esta cita ya es una cita gratuita y no da derecho a otra.', 1;

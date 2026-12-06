@@ -22,7 +22,7 @@ GO
 CREATE TABLE #res (caso nvarchar(250) NOT NULL, ok bit NOT NULL);
 CREATE TABLE #ult (folio varchar(20) NULL, status nvarchar(60) NULL, price decimal(12,2) NULL, originalFolio varchar(20) NULL, reason varchar(24) NULL, startAt datetime2(3) NULL);
 CREATE TABLE #ben (folio varchar(20) NULL, reason varchar(24) NULL, patientId int NULL, specialtyId smallint NULL, specialty nvarchar(80) NULL, originalDoctorId int NULL,
-                   originalDoctor nvarchar(200) NULL, originalStartAt datetime2(3) NULL, openedAt datetime2(3) NULL, deadline datetime2(3) NULL, state varchar(14) NULL, freeFolio varchar(20) NULL);
+                   originalDoctor nvarchar(200) NULL, originalStartAt datetime2(3) NULL, openedAt datetime2(3) NULL, deadline datetime2(3) NULL, state varchar(14) NULL, freeFolio varchar(20) NULL, canBook bit NULL);
 CREATE TABLE #ordpac (n int IDENTITY(1,1) NOT NULL, x bit NULL);
 GO
 
@@ -126,7 +126,7 @@ BEGIN
     DECLARE @n int = 0, @msg nvarchar(2048) = N'';
     DELETE FROM #ben;
     BEGIN TRY
-        INSERT INTO #ben (folio, reason, patientId, specialtyId, specialty, originalDoctorId, originalDoctor, originalStartAt, openedAt, deadline, state, freeFolio)
+        INSERT INTO #ben (folio, reason, patientId, specialtyId, specialty, originalDoctorId, originalDoctor, originalStartAt, openedAt, deadline, state, freeFolio, canBook)
         EXEC dbo.usp_listar_beneficios_gratuitos_con_referencia @cuenta, @pac, @ref;
     END TRY
     BEGIN CATCH
@@ -496,6 +496,60 @@ EXEC #leer N'Lectura: recepcion lee los beneficios de un paciente', @rec, @p22, 
 EXEC #leer N'Lectura: otra cuenta no lee los beneficios del paciente (51082)', @c1, @p22, @r, 51082;
 EXEC #leer N'Lectura: sin cuenta (51009)', NULL, @p22, @r, 51009;
 EXEC #leer N'Lectura: el tutor lee los beneficios del menor', @tut, @p20, @r, 0;
+
+
+-- ===== Revision independiente: ventana clinica bajo demanda, tutor de un adulto y gratuita en estado 8 xd
+-- (1) Consulta con llegada, sin receta, pasada de 24 h y sin barrido: la lectura no escribe; el agendado abre el caso en el acto (D-57, Q-8) y agenda el seguimiento
+DECLARE @p25 int, @c25 int, @o25 int, @f25 varchar(20), @antes int;
+DECLARE @inicio25 datetime2(3) = DATEADD(day, -3, @r);
+EXEC #nuevo_orig @run, 25, 2, @inicio25, @d1, @mge, @r1, @rec, NULL, NULL, NULL, NULL, @p25 OUTPUT, @c25 OUTPUT, @o25 OUTPUT, @f25 OUTPUT;
+INSERT INTO dbo.llegada (id_cita, id_cuenta_registra, fecha_llegada, tipo_documento_identidad) VALUES (@o25, @rec, DATEADD(minute, -5, @inicio25), 'ine');
+EXEC #leer N'Ventana clinica: la lectura no abre casos (no escribe); el beneficio aun no se ve', @c25, @p25, @r, 0;
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM #ben) AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @o25) = 2
+                AND NOT EXISTS (SELECT 1 FROM dbo.caso_seguimiento_consulta WHERE id_cita = @o25) THEN 1 ELSE 0 END;
+EXEC #verificar N'Ventana clinica: tras la lectura la cita sigue en estado 2 y sin caso', @ok, N'la lectura escribio';
+DECLARE @x_v1 datetime2(3) = DATEADD(day, 21, @s0);
+EXEC #agendar N'Ventana clinica: el agendado abre el caso por la ventana de 24 h vencida y agenda el seguimiento', @f25, @d1, @x_v1, @r, @c25, 0;
+SET @ok = CASE WHEN (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @o25) = 8
+                AND EXISTS (SELECT 1 FROM dbo.caso_seguimiento_consulta WHERE id_cita = @o25 AND tipo_declara = 'system' AND fecha_apertura = @r AND eleccion_paciente = 'follow_up' AND estado_caso = 'closed')
+                AND EXISTS (SELECT 1 FROM dbo.reemplazo_cita WHERE id_cita_reemplazada = @o25 AND motivo_reemplazo = 'incomplete_consultation') THEN 1 ELSE 0 END;
+EXEC #verificar N'Ventana clinica: la original queda en estado 8, el caso abierto por el sistema en @ref y cerrado con follow_up', @ok, N'caso distinto';
+
+-- (2) Tutor de un paciente adulto: la lista no le ofrece agendar (canBook 0) y el agendado da 51019; el tutor de un menor, el propio paciente y recepcion si pueden
+DECLARE @p26 int, @c26 int, @o26 int, @f26 varchar(20), @tut26 int;
+EXEC #nuevo_orig @run, 26, 7, @orig_viejo, @d1, @mge, @r1, @rec, NULL, NULL, NULL, NULL, @p26 OUTPUT, @c26 OUTPUT, @o26 OUTPUT, @f26 OUTPUT;
+EXEC #mk_tutor 'trg26', @run, @p26, @rec, @tut26 OUTPUT;
+EXEC #leer N'Tutor de un adulto: puede leer los beneficios (D-67)', @tut26, @p26, @r, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #ben WHERE folio = @f26 AND state = 'available' AND canBook = 0) THEN 1 ELSE 0 END;
+EXEC #verificar N'Tutor de un adulto: la lista trae canBook 0', @ok, N'canBook distinto';
+DECLARE @x_t1 datetime2(3) = DATEADD(day, 22, @s0);
+EXEC #agendar N'Tutor de un adulto: el agendado le da 51019', @f26, @d1, @x_t1, @r, @tut26, 51019;
+EXEC #leer N'El propio paciente adulto: canBook 1', @c26, @p26, @r, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #ben WHERE folio = @f26 AND canBook = 1) THEN 1 ELSE 0 END;
+EXEC #verificar N'El propio paciente adulto lee canBook 1', @ok, N'canBook distinto';
+EXEC #leer N'Recepcion lee los beneficios del adulto', @rec, @p26, @r, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #ben WHERE folio = @f26 AND canBook = 1) THEN 1 ELSE 0 END;
+EXEC #verificar N'Recepcion lee canBook 1', @ok, N'canBook distinto';
+DECLARE @p27 int, @c27 int, @o27 int, @f27 varchar(20), @tut27 int;
+EXEC #nuevo_orig @run, 27, 7, @orig_viejo, @d1, @mge, @r1, @rec, '2018-06-01', NULL, NULL, NULL, @p27 OUTPUT, @c27 OUTPUT, @o27 OUTPUT, @f27 OUTPUT;
+EXEC #mk_tutor 'trg27', @run, @p27, @rec, @tut27 OUTPUT;
+EXEC #leer N'Tutor de un menor: lee los beneficios', @tut27, @p27, @r, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #ben WHERE folio = @f27 AND state = 'available' AND canBook = 1) THEN 1 ELSE 0 END;
+EXEC #verificar N'Tutor de un menor: canBook 1', @ok, N'canBook distinto';
+EXEC #leer N'Un beneficio ya usado trae canBook 0', @c1, @p1, @r, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #ben WHERE folio = @f1 AND state = 'used' AND canBook = 0) THEN 1 ELSE 0 END;
+EXEC #verificar N'canBook es 0 si el beneficio no esta available', @ok, N'canBook distinto';
+
+-- (4) Una gratuita (reemplazo) que termina en estado 8 con su propio caso no da otra: 51220 y no aparece en la lista
+DECLARE @caso_g int;
+UPDATE dbo.cita SET id_estado_cita = 8 WHERE id_cita = @free10_id;
+INSERT INTO dbo.caso_seguimiento_consulta (id_cita, id_receta, tipo_declara, id_cuenta_apertura, fecha_apertura, motivo, atencion_brindada)
+VALUES (@free10_id, NULL, 'receptionist', @rec, @r, N'Prueba: la gratuita termina incompleta', 'none');
+DECLARE @x_g1 datetime2(3) = DATEADD(day, 23, @s0);
+EXEC #agendar N'D-80: una gratuita en estado 8 con su caso no da otra gratuita (51220)', @free10, @d1, @x_g1, @r, @c10, 51220;
+EXEC #leer N'La gratuita en estado 8 no aparece como beneficio propio', @c10, @p10, @r, 0;
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM #ben WHERE folio = @free10) AND EXISTS (SELECT 1 FROM #ben WHERE folio = @f10) THEN 1 ELSE 0 END;
+EXEC #verificar N'fn_beneficios_gratuitos: la gratuita en estado 8 esta ausente y solo queda su original', @ok, N'aparece';
 
 -- ===== Un rechazo no escribe nada xd
 EXEC #huella @sfx, @h1 OUTPUT;

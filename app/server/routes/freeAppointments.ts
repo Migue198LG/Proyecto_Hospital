@@ -56,6 +56,7 @@ function toBenefit(r: Record<string, unknown>): FreeBenefitItem {
     deadline: iso(r.deadline),
     state: r.state as FreeBenefitItem['state'],
     freeFolio: r.freeFolio === null || r.freeFolio === undefined ? null : String(r.freeFolio),
+    canBook: Boolean(r.canBook),
   };
 }
 
@@ -67,7 +68,7 @@ function toBooked(r: Record<string, unknown> | undefined): FreeAppointmentRespon
 // GET /api/patients/1/free-appointments: the patient's free-appointment benefits (own record or a linked minor) xd
 freeAppointmentsRouter.get('/patients/:id/free-appointments', requirePatient, async (req, res) => {
   const patientId = resolvePatientSubject(req, parseIdText(req.params.id));
-  if (config.useMocks) return res.json(mock.listFreeBenefits(patientId));
+  if (config.useMocks) return res.json(mock.listFreeBenefits(patientId, req.actor!));
   const [rows] = await execProc<Record<string, unknown>>(PROC_LIST_FREE_BENEFITS, {
     [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId }, // the session's account, checked against the patient in SQL (51082) xd
     [PARAMS.patientId]: { type: sql.Int, value: patientId },
@@ -79,8 +80,8 @@ freeAppointmentsRouter.get('/patients/:id/free-appointments', requirePatient, as
 freeAppointmentsRouter.post('/appointments/:folio/free-appointment', requirePatient, async (req, res) => {
   const folio = parseFolio(req.params.folio);
   const body = parseBody(req.body);
-  const patientIds = body.patientId === undefined ? req.actor!.patients.map((p) => p.patientId) : [resolvePatientSubject(req, body.patientId)]; // a selector among the session's patients xd
-  if (config.useMocks) return res.status(201).json(mock.bookFreeAppointment(folio, body, patientIds));
+  if (body.patientId !== undefined) resolvePatientSubject(req, body.patientId); // a selector among the session's patients: another one is PATIENT_ACCESS_DENIED xd
+  if (config.useMocks) return res.status(201).json(mock.bookFreeAppointment(folio, body, req.actor!)); // same rule as the database: own record or guardian of a minor only xd
   // The booking account is the session's, never the client's: the database checks it may see the patient of the original appointment (51019 otherwise) xd
   const [rows] = await execProc<Record<string, unknown>>(PROC_BOOK_FREE_APPOINTMENT, {
     [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId },
@@ -95,7 +96,7 @@ freeAppointmentsRouter.use(onBadPathEncoding);
 // GET /api/staff/patients/1/free-appointments: reception reads a patient's benefits (folio, dates, specialty and doctor: no clinical data) xd
 staffFreeAppointmentsRouter.get('/patients/:id/free-appointments', requireStaffRole('receptionist'), async (req, res) => {
   const patientId = parseIdText(req.params.id);
-  if (config.useMocks) return res.json(mock.listFreeBenefits(patientId));
+  if (config.useMocks) return res.json(mock.listFreeBenefits(patientId, null));
   const [rows] = await execProc<Record<string, unknown>>(PROC_LIST_FREE_BENEFITS_RECEPTION, {
     [PARAMS.receptionId]: { type: sql.VarChar(20), value: req.actor!.identifier },
     [PARAMS.patientId]: { type: sql.Int, value: patientId },

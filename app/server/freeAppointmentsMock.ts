@@ -3,10 +3,12 @@
 // error order as 029_reposicion_gratuita.sql (benefit state before doctor before date rules). It does not check the doctor's schedule or overlaps: the database does,
 // and prueba_reposicion_gratuita.sql proves it. Mock answers do NOT prove the real behavior. xd
 import type { BookFreeAppointmentRequest, FreeAppointmentResponse, FreeBenefitItem, FreeBenefitState } from '../shared/contract.js';
+import { assertCanActForPatient } from './auth.js';
 import { AppError } from './errors.js';
+import type { Actor } from './identity.js';
 import { toOffsetIso } from './time.js';
 
-interface MockBenefit extends Omit<FreeBenefitItem, 'openedAt' | 'deadline' | 'originalStartAt' | 'state'> {
+interface MockBenefit extends Omit<FreeBenefitItem, 'openedAt' | 'deadline' | 'originalStartAt' | 'state' | 'canBook'> {
   hoursSinceOpened: number;
   state: FreeBenefitState;
 }
@@ -36,20 +38,38 @@ export function resetFreeAppointmentsMock(): void {
   lastFolio = 300;
 }
 
-function toItem(b: MockBenefit): FreeBenefitItem {
+// The caller books for the own record or a linked minor, never for an adult ward (reception, with no actor, books for anyone) xd
+function mayBook(actor: Actor | null, patientId: number): boolean {
+  if (actor === null) return true;
+  const entry = actor.patients.find((p) => p.patientId === patientId);
+  return entry !== undefined && (entry.isOwn || entry.isMinor);
+}
+
+function toItem(b: MockBenefit, actor: Actor | null): FreeBenefitItem {
   const opened = createdAt - b.hoursSinceOpened * HOUR;
   const { hoursSinceOpened: _h, ...rest } = b;
-  return { ...rest, originalStartAt: toOffsetIso(new Date(opened - 15 * 60_000)), openedAt: toOffsetIso(new Date(opened)), deadline: toOffsetIso(new Date(opened + 48 * HOUR)) };
+  // Past the 48 hours an available benefit reads as expired, like the database function xd
+  const state: FreeBenefitState = b.state === 'available' && opened + 48 * HOUR < Date.now() ? 'expired' : b.state;
+  return { ...rest, state, canBook: state === 'available' && mayBook(actor, b.patientId), originalStartAt: toOffsetIso(new Date(opened - 15 * 60_000)), openedAt: toOffsetIso(new Date(opened)), deadline: toOffsetIso(new Date(opened + 48 * HOUR)) };
 }
 
-export function listFreeBenefits(patientId: number): FreeBenefitItem[] {
-  return benefits.filter((b) => b.patientId === patientId).map(toItem);
+/** @param actor the session actor, or null for reception */
+export function listFreeBenefits(patientId: number, actor: Actor | null): FreeBenefitItem[] {
+  return benefits.filter((b) => b.patientId === patientId).map((b) => toItem(b, actor));
 }
 
-/** @param patientIds the patients the caller may act for: the session's, or null for reception (any patient) */
-export function bookFreeAppointment(folio: string, req: BookFreeAppointmentRequest, patientIds: number[] | null): FreeAppointmentResponse {
-  const b = benefits.find((x) => x.folio === folio && (patientIds === null || patientIds.includes(x.patientId)));
-  if (!b) throw new AppError('APPOINTMENT_NOT_FOUND'); // the same answer for another patient's folio, so existence is not revealed xd
+/** @param actor the session actor, or null for reception (any patient) */
+export function bookFreeAppointment(folio: string, req: BookFreeAppointmentRequest, actor: Actor | null): FreeAppointmentResponse {
+  const b = benefits.find((x) => x.folio === folio);
+  // The same answer for another patient's folio and for a guardian of an adult, so existence is not revealed (the database gives 51019 in both) xd
+  if (!b || (actor !== null && !actor.patients.some((p) => p.patientId === b.patientId))) throw new AppError('APPOINTMENT_NOT_FOUND');
+  if (actor !== null) {
+    try {
+      assertCanActForPatient(actor, b.patientId, 'VALIDATION_ERROR');
+    } catch {
+      throw new AppError('APPOINTMENT_NOT_FOUND');
+    }
+  }
   if (b.state === 'used' || b.state === 'forfeited') throw new AppError('FREE_APPOINTMENT_ALREADY_USED');
   if (b.state === 'refund_chosen') throw new AppError('FREE_APPOINTMENT_REFUND_CHOSEN');
   if (b.state === 'expired') throw new AppError('FREE_APPOINTMENT_WINDOW_EXPIRED');

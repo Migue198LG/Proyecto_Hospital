@@ -963,6 +963,8 @@ export interface FreeBenefitItem {
   state: FreeBenefitState;
   /** Folio of the free appointment when it was booked */
   freeFolio: string | null;
+  /** True when the caller may book it now: state available and the caller is the patient, the guardian of a minor, or reception; the guardian of an adult only reads it */
+  canBook: boolean;
 }
 
 /** POST /api/appointments/:folio/free-appointment (the folio is the original's) and POST /api/staff/appointments/:folio/free-appointment: person and specialty come from the original; patientId is only a selector among the session's patients */

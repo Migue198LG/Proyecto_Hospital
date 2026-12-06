@@ -72,7 +72,9 @@ La cita gratuita tras una consulta incompleta (seguimiento) y tras un No acudió
 - **Errores 51220-51224** (`FREE_APPOINTMENT_NOT_ELIGIBLE`, `_ALREADY_USED`, `_WINDOW_EXPIRED`, `_REFUND_CHOSEN`, `_SPECIALTY_MISMATCH`), más los existentes 51001-51008, 51009, 51019 (una cuenta que no puede agendar por ese paciente recibe la misma respuesta que un folio desconocido) y 51082.
 - **Rutas.** `GET /api/patients/:id/free-appointments` y `POST /api/appointments/:folio/free-appointment` (sesión de paciente); `GET /api/staff/patients/:id/free-appointments` y `POST /api/staff/appointments/:folio/free-appointment` (recepción, solo desde la red del hospital).
 
-Lecturas PROVISIONALES, no decisiones: sin ID 1, una cita gratuita nunca da otra gratuita, termine en No acudió o en atención incompleta (D-101 solo dice el caso del No acudió); sin ID 2, la lista también muestra los beneficios usados, perdidos, con reembolso elegido y vencidos para que el portal explique por qué ya no se ofrece la opción.
+El agendado aplica primero la ventana clínica (`usp_aplicar_ventana_clinica`): una consulta en curso pasada de 24 horas sin barrido abre su caso bajo demanda. La lista nunca escribe, así que puede mostrar el beneficio solo cuando ya corrió el barrido de la ventana clínica. La lista trae `canBook`: falso para el tutor de un adulto (lee, D-67, pero su agendado se rechaza con 51019, igual que en el simulado) y para todo beneficio que no esté disponible.
+
+Lecturas PROVISIONALES, no decisiones: sin ID 1, una cita gratuita nunca da otra gratuita, termine en No acudió o en atención incompleta (D-101 solo respalda el caso del No acudió; el resto toca P-28); sin ID 2, la lista también muestra los beneficios usados, perdidos, con reembolso elegido y vencidos para que el portal explique por qué ya no se ofrece la opción.
 
 ## Verificación y resultado
 

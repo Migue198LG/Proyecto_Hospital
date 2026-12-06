@@ -72,7 +72,9 @@ The free appointment after an incomplete consultation (follow-up) and after a No
 - **Errors 51220-51224** (`FREE_APPOINTMENT_NOT_ELIGIBLE`, `_ALREADY_USED`, `_WINDOW_EXPIRED`, `_REFUND_CHOSEN`, `_SPECIALTY_MISMATCH`), plus the existing 51001-51008, 51009, 51019 (an account that cannot book for that patient gets the same answer as an unknown folio) and 51082.
 - **Routes.** `GET /api/patients/:id/free-appointments` and `POST /api/appointments/:folio/free-appointment` (patient session); `GET /api/staff/patients/:id/free-appointments` and `POST /api/staff/appointments/:folio/free-appointment` (reception, hospital network only).
 
-PROVISIONAL readings, not decisions: sin ID 1, a free appointment never gives another free one, whether it ends in No-show or incomplete care (D-101 only states the No-show case); sin ID 2, the list also shows used, forfeited, refund-chosen and expired benefits so the portal can explain why the option is no longer offered.
+The booking applies the clinical window first (`usp_aplicar_ventana_clinica`): an in-progress consultation past 24 hours with no sweep opens its case on demand. The list never writes, so it can show the benefit only after the clinical-window sweep has run. The list carries `canBook`: false for the guardian of an adult ward (who reads, D-67, but whose booking is refused with 51019, as in the mock) and for any benefit that is not available.
+
+PROVISIONAL readings, not decisions: sin ID 1, a free appointment never gives another free one, whether it ends in No-show or incomplete care (D-101 only supports the No-show case; the rest touches P-28); sin ID 2, the list also shows used, forfeited, refund-chosen and expired benefits so the portal can explain why the option is no longer offered.
 
 ## Verification and result
 

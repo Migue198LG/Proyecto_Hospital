@@ -16,6 +16,7 @@ const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
 const { resetFreeAppointmentsMock } = await import('../freeAppointmentsMock.js');
 const { toOffsetIso } = await import('../time.js');
+const { listFreeBenefits, bookFreeAppointment } = await import('../freeAppointmentsMock.js');
 
 const INSIDE = '10.1.1.5';
 const OUTSIDE = '203.0.113.9';
@@ -146,6 +147,9 @@ describe('the benefit list (D-80, D-102)', () => {
     const b = byFolio[ORIGINAL_NO_SHOW];
     assert.equal(new Date(b.deadline).getTime() - new Date(b.openedAt).getTime(), 48 * 3_600_000);
     assert.equal(b.freeFolio, null);
+    assert.equal(b.canBook, true); // own record, available xd
+    assert.equal(byFolio[ORIGINAL_EXPIRED].canBook, false);
+    assert.equal(byFolio[ORIGINAL_REFUND].canBook, false);
   });
 
   it('the guardian reads the benefits of the linked minor with patientId 2', async () => {
@@ -262,5 +266,24 @@ describe('the request (validation before the data)', () => {
       assert.equal(r.status, 400, `${folio} ${JSON.stringify(body)}`);
       assert.equal(r.body.code, 'VALIDATION_ERROR');
     }
+  });
+});
+
+describe('the guardian of an adult ward only reads (D-67; same rule as the database)', () => {
+  // The mock identities have no adult ward, so the actor is built by hand: a linked guardian of patient 1, who is an adult xd
+  const guardianOfAdult = {
+    accountId: 99, role: 'patient' as const, identifier: null, displayName: 'Tutor de un adulto', patientId: null, employeeId: null, doctorId: null,
+    patients: [{ patientId: 1, name: 'Paciente Demo Adulto', birthDate: '1990-05-15', isOwn: false, isMinor: false }],
+  };
+
+  it('the list shows the benefit with canBook false and the booking answers APPOINTMENT_NOT_FOUND, like 51019', () => {
+    const item = listFreeBenefits(1, guardianOfAdult).find((b) => b.folio === ORIGINAL_NO_SHOW);
+    assert.equal(item?.state, 'available');
+    assert.equal(item?.canBook, false);
+    assert.throws(() => bookFreeAppointment(ORIGINAL_NO_SHOW, { doctorId: 1, startAt: startOn(10) }, guardianOfAdult), (e: any) => e.code === 'APPOINTMENT_NOT_FOUND');
+  });
+
+  it('reception (no actor) always may book an available benefit', () => {
+    assert.equal(listFreeBenefits(1, null).find((b) => b.folio === ORIGINAL_NO_SHOW)?.canBook, true);
   });
 });
