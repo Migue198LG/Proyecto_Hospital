@@ -14,7 +14,9 @@
   misma descripcion (sin distinguir mayusculas) no se agrega dos veces (51009); (c) estatura de 20 a 260 cm y peso de 0.5 a 500 kg; (d) el paciente adulto puede retirar
   una alergia autodeclarada aunque la haya reportado su tutor cuando era menor, y el tutor la retira mientras el menor tenga menos de 18 anos xd
   La alta propia del paciente (usp_registrar_paciente_con_cuenta, 016) no cambia aqui: la ruta publica unifica los errores de conflicto sin tocar el procedimiento,
-  y el detalle queda solo en el registro del servidor xd
+  y el detalle queda solo en el registro del servidor. PERMISOS REPUESTOS: 025 retiro de rol_portal_paciente el EXECUTE de usp_registrar_paciente_con_cuenta,
+  usp_registrar_paciente_recepcion y usp_registrar_tecnico porque ninguna ruta los usaba; este carril construye esas rutas (registration.ts), asi que 028 vuelve a
+  concederlos (no se concede vw_pacientes_recepcion: ninguna ruta de este carril la lee). Una migracion posterior que los vuelva a retirar rompe las rutas xd
   Interno que no llega a la aplicacion: los *_con_referencia y fn_puede_declarar_salud (no se conceden; la funcion devuelve una tabla y el rol no la lee) xd
 */
 USE Hospital;
@@ -374,6 +376,10 @@ GRANT EXECUTE ON OBJECT::dbo.usp_registrar_medida_autorreportada TO rol_portal_p
 GRANT EXECUTE ON OBJECT::dbo.usp_agregar_alergia_autorreportada TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_retirar_alergia_autorreportada TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_tipo_sangre_autorreportado TO rol_portal_paciente;
+-- Se reponen los tres de 016 que 025 retiro; la ruta publica y las de recepcion los llaman (routes/registration.ts) xd
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_paciente_con_cuenta TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_paciente_recepcion TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_tecnico TO rol_portal_paciente;
 GO
 PRINT N'028_perfil_alta_paciente: aplicada';
 GO
