@@ -1,6 +1,7 @@
 // Owner: team api. Other teams change this file only through a reviewed PR. xd
 import { Router } from 'express';
 import type { BookAppointmentRequest, BookAppointmentResponse } from '../../shared/contract.js';
+import { requirePatient, resolvePatientSubject } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, sql } from '../db.js';
 import { PARAMS, PROC_BOOK_APPOINTMENT } from '../dbNames.js';
@@ -27,19 +28,21 @@ function isStartAt(value: unknown): value is string {
   return isRealDate(year, month, day) && hour <= 23 && minute <= 59 && second <= 59;
 }
 
-// Checks the JSON body: the four fields must be present and of the right type. xd
+// Checks the JSON body: doctor, specialty and start must be present and of the right type; patientId is optional and is only a selector
+// among the patients of the session (the own record or a linked minor), never a subject the client chooses freely (SPEC-009/CA-08). xd
 function parseBody(body: unknown): BookAppointmentRequest {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new AppError('VALIDATION_ERROR');
   const b = body as Record<string, unknown>;
-  if (!isId(b.patientId) || !isId(b.doctorId) || !isId(b.specialtyId, MAX_SQL_SMALLINT) || !isStartAt(b.startAt)) {
+  if ((b.patientId !== undefined && !isId(b.patientId)) || !isId(b.doctorId) || !isId(b.specialtyId, MAX_SQL_SMALLINT) || !isStartAt(b.startAt)) {
     throw new AppError('VALIDATION_ERROR');
   }
   return { patientId: b.patientId, doctorId: b.doctorId, specialtyId: b.specialtyId, startAt: b.startAt };
 }
 
 // POST /api/appointments: books an appointment; the business rules are checked by the stored procedure. xd
-appointmentsRouter.post('/appointments', async (req, res) => {
-  const input = parseBody(req.body);
+appointmentsRouter.post('/appointments', requirePatient, async (req, res) => {
+  const parsed = parseBody(req.body);
+  const input = { ...parsed, patientId: resolvePatientSubject(req, parsed.patientId) }; // the patient comes from the session xd
   if (config.useMocks) return res.status(201).json(mocks.bookAppointment(input));
   const [rows] = await execProc<Omit<BookAppointmentResponse, 'paymentDeadline'> & { paymentDeadline: Date }>(PROC_BOOK_APPOINTMENT, {
     [PARAMS.patientId]: { type: sql.Int, value: input.patientId },

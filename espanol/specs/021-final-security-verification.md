@@ -33,7 +33,7 @@ Fuera del alcance: construir los controles mismos (SPEC-009, SPEC-019, SPEC-020)
 - **Colaboradores y sus agentes:** corrigen los hallazgos en los archivos que poseen (un responsable por archivo, `AGENTS.md`); nunca cierran un hallazgo sin la clasificación del dueño.
 - **Revisores:** una revisión independiente del diff de cada corrección; una revisión no aprueba nada en nombre del equipo.
 - **Datos:** el escaneo se ejecuta sobre el repositorio; su informe y su directorio de ejecución quedan fuera del repositorio salvo que el dueño pida otra cosa, y no contienen valores secretos. Las cuentas y contraseñas de prueba salen de los archivos semilla (`007_datos_prueba.sql`) o se generan para la ejecución de pruebas, y nunca se escriben en esta especificación. Las pruebas negativas que necesitan un rol de personal desde fuera de la red del hospital se ejecutan solo contra un host local o de pruebas.
-- **Restricción de red del hospital:** las pruebas la ejercen en cada ruta de recepción, caja y administración y en las funciones clínicas de consulta del médico (D-41); las funciones no clínicas del médico siguen la respuesta del dueño a la pregunta abierta sobre MED-20.
+- **Restricción de red del hospital:** las pruebas la ejercen en cada ruta de recepción, caja y administración y en las funciones clínicas de consulta del médico (D-41); las funciones no clínicas del médico (agenda, perfil, solicitudes de cancelación) se alcanzan desde fuera con sesión (D-99), y las pruebas comprueban que solo el médico tiene esa excepción.
 
 ## Comportamiento
 
@@ -87,7 +87,6 @@ Pendiente. Registrar aquí: el commit bajo prueba, la fecha, el escaneo ejecutad
 
 - Disponibilidad de Claude Security: requiere un plan de pago, consume muchos tokens y su CLI de shell no corre en macOS; el dueño lo confirma antes de que la compuerta dependa de él (el respaldo indicado arriba se registra, no se aplica en silencio).
 - Qué umbral de severidad y qué responsable de aceptar riesgos aplican a la entrega final; el plan no indica ninguno.
-- Las funciones no clínicas del médico (agenda, perfil) y la red del hospital: D-41 cubre solo las funciones clínicas de consulta, los lienzos (MED-20) atan toda función del médico, y P-10 guarda la política; la respuesta fija CA-06 para esas rutas.
 - P-10: las duraciones de sesión, el comportamiento ante la pérdida de red, la limitación de intentos o el bloqueo y el algoritmo de hash están abiertos; CA-08, CA-09 y CA-14 verifican el comportamiento que el dueño decida, no las propuestas del plan del proyecto.
 - La edición y el certificado de SQL Server del host del presentador, que determinan si las verificaciones de validación de certificado y de cifrado en reposo pueden ejecutarse contra el host final (SPEC-019, SPEC-020).
 - Si la compuerta exige además una revisión independiente (por ejemplo `codex-gate`) antes de la aprobación; nunca aprueba en nombre del equipo.

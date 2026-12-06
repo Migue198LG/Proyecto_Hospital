@@ -33,7 +33,7 @@ Out of scope: building the controls themselves (SPEC-009, SPEC-019, SPEC-020), a
 - **Collaborators and their agents:** fix findings in the files they own (one owner per file, `AGENTS.md`); they never close a finding without the owner's triage.
 - **Reviewers:** an independent review of the diff of each fix; a review approves nothing on the team's behalf.
 - **Data:** the scan runs on the repository; its report and run directory stay outside the repository unless the owner asks otherwise, and contain no secret values. Test accounts and passwords come from the seed files (`007_datos_prueba.sql`) or are generated for the test run and are never written into this specification. Negative tests that need a staff role from outside the hospital network run against a local or test host only.
-- **Hospital-network restriction:** the tests exercise it on every receptionist, cashier and administrator route and on the doctor's clinical functions (D-41); the doctor's non-clinical functions follow the owner's answer to the open question on MED-20.
+- **Hospital-network restriction:** the tests exercise it on every receptionist, cashier and administrator route and on the doctor's clinical functions (D-41); the doctor's non-clinical functions (agenda, profile, cancellation requests) are reachable from outside with a session (D-99), and the tests check that only the doctor gets that exception.
 
 ## Behavior
 
@@ -87,7 +87,6 @@ Pending. Record here: the commit under test, the date, the scan run (or the fall
 
 - Claude Security availability: it needs a paid plan, is token-heavy and its shell CLI does not run on macOS; the owner confirms before the gate relies on it (the fallback above is recorded, not silent).
 - Which severity threshold and which accepted-risk owner apply to the final submission; the plan states none.
-- The doctor's non-clinical functions (agenda, profile) and the hospital network: D-41 covers only the clinical consultation functions, the canvases (MED-20) bind every doctor function, and P-10 holds the policy; the answer sets CA-06 for those routes.
 - P-10: session lifetimes, behavior on network loss, throttling or lockout and the hash algorithm are open; CA-08, CA-09 and CA-14 check the behavior the owner decides, not the proposals in the project plan.
 - The SQL Server edition and certificate of the presenter's host, which decide whether the certificate-validation and encryption-at-rest checks can be run against the final host (SPEC-019, SPEC-020).
 - Whether the gate also requires an independent review (for example `codex-gate`) before sign-off; it never approves on the team's behalf.

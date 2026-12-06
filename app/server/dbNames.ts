@@ -23,6 +23,8 @@ export const PARAMS = {
   receptionId: 'identificador_recepcion',
   folio: 'folio',
   refundDelayMinutes: 'retraso_reembolso_minutos',
+  actorAccountId: 'id_cuenta_actor',
+  idempotencyKey: 'clave_idempotencia',
 } as const;
 
 // Views (SELECT only) xd
@@ -41,3 +43,34 @@ export const PROC_CANCEL_APPOINTMENT_RECEPTION = 'usp_cancelar_cita_recepcion'; 
 export const PROC_RUN_SWEEPS = 'usp_ejecutar_barridos'; // @retraso_reembolso_minutos int (1-1440) -> expiredCount, noShowCount, completedRefunds xd
 export const VIEW_PATIENT_REFUNDS = 'vw_reembolsos_paciente'; // id_paciente, refundId, folio, specialty, doctor, paidAmount, percent, amount, origin, state, requestedAt, executedAt xd
 export const VIEW_RECENT_CANCELLATIONS = 'vw_cancelaciones_recientes'; // folio, status, patient, doctor, startAt, canceledAt, canceledBy, refundAmount xd
+
+// Doctor cancellation requests (SPEC-014) xd
+export const PROC_REQUEST_DOCTOR_CANCELLATION = 'usp_solicitar_cancelacion_doctor'; // @folio varchar(20), @motivo nvarchar(4000), @identificador_doctor varchar(20) -> requestId, folio, state, requestedAt (UTC) xd
+export const PROC_DECIDE_CANCELLATION_REQUEST = 'usp_resolver_solicitud_cancelacion'; // @id_solicitud int, @decision varchar(10), @motivo nvarchar(4000) NULL, @identificador_recepcion varchar(20) -> requestId, state, folio, appointmentStatus, refundAmount, refundState xd
+export const VIEW_DOCTOR_CANCELLATION_REQUESTS = 'vw_solicitudes_cancelacion_doctor'; // id_doctor, requestId, folio, patient, startAt, reason, state, requestedAt, decidedAt, decidedBy, decidedByIdentifier, rejectionReason, isOpen, identificador_doctor xd
+export const VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN = 'identificador_doctor'; // filter column of the view above xd
+export const VIEW_RECEPTION_CANCELLATION_REQUESTS = 'vw_solicitudes_cancelacion_recepcion'; // requestId, folio, patient, doctor, startAt, reason, state, requestedAt, decidedAt, decidedBy, rejectionReason, canDecide xd
+
+// Identity and sessions (SPEC-009, M1; 013_identidad_sesiones.sql). The session token never reaches the database: only its SHA-256 (binary(32)) xd
+export const PROC_GET_CREDENTIAL = 'usp_obtener_credencial'; // @acceso nvarchar(254) -> 0 or 1 row: accountId, role, passwordHash, isActive xd
+export const PROC_RECORD_FAILED_LOGIN = 'usp_registrar_intento_fallido'; // @id_cuenta int NULL, @acceso nvarchar(254), @ip_cliente varchar(45) NULL xd
+export const PROC_ACCESS_LOCK_KEY = 'usp_clave_candado_acceso'; // @acceso -> lockKey int: CHECKSUM of the normalized value under the database collation (D-103) xd
+export const PROC_ACCESS_LOCK = 'usp_consultar_bloqueo_acceso'; // @acceso, @max_intentos int, @minutos_bloqueo int -> failedCount, lockRemainingMs (D-103) xd
+export const PROC_COUNT_FAILED_LOGINS = 'usp_contar_intentos_fallidos'; // @acceso, @ip_cliente, @ventana_minutos int -> failedCount xd
+export const PROC_START_SESSION = 'usp_iniciar_sesion'; // @id_cuenta, @hash_verificado, @hash_token, @ip_cliente, @minutos_vida_maxima, @hash_nuevo -> set 1: sessionId, accountId, role, identifier, displayName, patientId, employeeId, doctorId; set 2: patientId, name, birthDate, isOwn, isMinor xd
+export const PROC_VALIDATE_SESSION = 'usp_validar_sesion'; // @hash_token, @minutos_inactividad -> the same two sets xd
+export const PROC_END_SESSION = 'usp_cerrar_sesion'; // @hash_token -> ended xd
+export const PROC_GET_SESSION_CREDENTIAL = 'usp_obtener_credencial_sesion'; // @hash_token -> accountId, passwordHash xd
+export const PROC_CHANGE_OWN_PASSWORD = 'usp_cambiar_contrasena_propia'; // @hash_token, @hash_actual_verificado, @hash_nuevo, @revocar_otras -> changedAt xd
+export const PROC_CHANGE_OWN_LOGIN_EMAIL = 'usp_cambiar_correo_acceso_propio'; // @hash_token, @hash_actual_verificado, @correo_nuevo -> loginEmail, changedAt xd
+export const PROC_UPDATE_OWN_STAFF_CONTACT = 'usp_actualizar_contacto_propio_personal'; // @hash_token, @correo_contacto, @telefono -> contactEmail, phone xd
+export const PROC_SET_RECEPTIONIST_ACCOUNT_STATE = 'usp_cambiar_estado_cuenta_recepcionista'; // @hash_token, @id_cuenta_objetivo, @activar, @motivo, @ip_cliente -> accountId, isActive, changedAt, revokedSessions xd
+export const PROC_SET_STAFF_ACCOUNT_STATE = 'usp_cambiar_estado_cuenta_personal'; // @hash_token, @id_empleado, @activar, @motivo, @ip_cliente -> accountId, employeeId, isActive, changedAt, revokedSessions xd
+export const PROC_LIST_PATIENT_APPOINTMENTS = 'usp_listar_citas_paciente'; // @id_cuenta_actor, @id_paciente -> the columns of vw_citas_paciente without id_paciente xd
+export const PROC_LIST_PATIENT_REFUNDS = 'usp_listar_reembolsos_paciente'; // @id_cuenta_actor, @id_paciente -> the columns of vw_reembolsos_paciente without id_paciente xd
+export const VIEW_ADMIN_RECEPTIONIST_ACCOUNTS = 'vw_cuentas_recepcion_admin'; // accountId, identifier, name, isActive, createdAt, deactivatedAt, reactivatedAt xd
+
+// Online payment (SPEC-012, M3; 014_pagos_en_linea.sql). The paying account is always the session's: @id_cuenta_actor is mandatory xd
+export const PROC_PAY_APPOINTMENT = 'usp_pagar_cita_simulado'; // @folio varchar(20), @id_paciente int, @id_cuenta_actor int, @clave_idempotencia uniqueidentifier -> folio, outcome, appointmentStatus, paymentState, amount, paidAt (UTC or NULL), transactionId, refundAmount, refundState, replayed xd
+export const PROC_PAYMENT_DETAIL = 'usp_detalle_pago_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> folio, appointmentStatus, paymentState, paymentReference, paymentDeadline (UTC or NULL), amount, currency, paidAt (UTC or NULL), receiptAvailable, isFree xd
+export const PROC_RECEIPT_DATA = 'usp_datos_comprobante_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> receipt data without the PDF (the PDF and its route wait for the owner, PD-7); not used by a route yet xd

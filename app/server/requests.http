@@ -328,12 +328,49 @@ Content-Type: application/json
 {"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"9999-12-31T23:00:00-06:00"}
 
 ###############################################################################
-# 4. Staff routes (hospital network only, D-03/D-09/D-41) xd
+# 3b. Sign in and out (SPEC-009). The Origin header is required on every POST/PATCH (CSRF defense); the REST client keeps the session cookie. xd
+# Mock mode (USE_MOCKS=true) accounts, all with the demo password written in app/README.md: paciente.demo@correo.demo, REC-00001, DOC-MGE-00001, CAJ-00001, ADM-00001 xd
+###############################################################################
+
+### Sign in as reception. Expected: 200 {role: "receptionist", displayName, identifier, patients: []} and Set-Cookie (HttpOnly)
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{ "access": "REC-00001", "password": "<demo password, see app/README.md>" }
+
+### Who is signed in. Expected: 200 SessionInfo, or 401 SESSION_INVALID without a cookie
+GET {{base}}/auth/session
+
+### Wrong password or unknown account. Expected: 401 LOGIN_FAILED (the same answer for both)
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{ "access": "REC-00001", "password": "incorrecta" }
+
+### Malformed access. Expected: 400 LOGIN_FORMAT_INVALID
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{ "access": "abc", "password": "x" }
+
+### Sign out. Expected: 204 and the cookie cleared
+POST {{base}}/auth/logout
+Origin: http://localhost:3000
+
+### Patient routes use the patient of the session: another patient. Expected: 403 PATIENT_ACCESS_DENIED (sign in as a patient first)
+GET {{base}}/patients/999/appointments
+
+###############################################################################
+# 4. Staff routes (hospital network only, D-03/D-09/D-41; the doctor's agenda, profile and cancellation requests also work off site with a doctor session, D-99) xd
 ###############################################################################
 
 # The server answers these only when the request comes from HOSPITAL_NETWORK_CIDRS in app/.env. xd
 # The default value 127.0.0.1/32,::1/128 is the laptop itself, so they answer 200 here. xd
-# Login and roles are not implemented in this version; the network check runs first on every staff route. xd
+# Every staff route needs a signed-in account of the right role (SPEC-009): sign in first with section 3b, then send these with the same cookie. xd
+# The network check runs first, then the session, then the role. xd
 # If every staff request answers 403, your app/.env has no HOSPITAL_NETWORK_CIDRS line: copy it from app/.env.example. xd
 
 ### Doctor agenda for one day (shows the booking of section 2). Expected: 200
@@ -358,6 +395,39 @@ GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}
 GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}&date=2026-02-30
 
 ###############################################################################
+# Doctor cancellation requests (SPEC-014, D-36). Actors: the signed-in doctor and the signed-in receptionist (sign in first, section 3b). xd
+# Use a paid future appointment of the demo doctor (mock: "Dr. Demo Uno"); replace the folio and the request id. xd
+
+### Doctor requests a cancellation. Expected: 201 {requestId, folio, state: "pending", requestedAt}
+POST {{base}}/staff/doctor/cancellation-requests
+Content-Type: application/json
+
+{ "folio": "CIT-2026-000001", "reason": "Asunto personal urgente" }
+
+### Doctor lists their requests. Expected: 200 list, isOpen true while pending and the appointment is still paid
+GET {{base}}/staff/doctor/cancellation-requests
+
+### Reception lists the requests. Expected: 200 list, canDecide true for the ones that can still be decided
+GET {{base}}/staff/reception/cancellation-requests
+
+### Reception rejects without a reason. Expected: 400 VALIDATION_ERROR
+POST {{base}}/staff/reception/cancellation-requests/1/decision
+Content-Type: application/json
+
+{ "decision": "reject" }
+
+### Reception approves. Expected: 200 {state: "approved", appointmentStatus: "Cancelada por el doctor", refundState: "processing"}
+POST {{base}}/staff/reception/cancellation-requests/1/decision
+Content-Type: application/json
+
+{ "decision": "approve" }
+
+### Unknown request. Expected: 404 APPOINTMENT_NOT_FOUND "La solicitud no existe."
+POST {{base}}/staff/reception/cancellation-requests/999999/decision
+Content-Type: application/json
+
+{ "decision": "approve" }
+
 # 5. Unknown API path xd
 ###############################################################################
 

@@ -25,6 +25,38 @@ export type ErrorCode =
   | 'APPOINTMENT_NOT_FOUND'
   | 'REFUND_ALREADY_EXISTS'
   | 'CANCEL_ACCOUNT_UNAUTHORIZED'
+  | 'CANCEL_REQUEST_NOT_ALLOWED'
+  | 'CANCEL_REQUEST_ALREADY_PENDING'
+  | 'CANCEL_REQUEST_NOT_PENDING'
+  | 'CANCEL_REQUEST_APPOINTMENT_CHANGED'
+  | 'CANCEL_REQUEST_TOO_LATE'
+  | 'LOGIN_FORMAT_INVALID'
+  | 'LOGIN_FAILED'
+  | 'ACCOUNT_INACTIVE'
+  | 'SESSION_INVALID'
+  | 'FORBIDDEN_ROLE'
+  | 'PATIENT_ACCESS_DENIED'
+  | 'PASSWORD_STALE'
+  | 'CURRENT_PASSWORD_WRONG'
+  | 'EMAIL_TAKEN'
+  | 'ACCOUNT_ACTION_NOT_ALLOWED'
+  | 'ACCOUNT_STATE_UNCHANGED'
+  | 'ACCOUNT_NOT_FOUND'
+  | 'ORIGIN_REJECTED'
+  | 'RATE_LIMITED'
+  | 'SALE_TOTAL_CHANGED'
+  | 'INSUFFICIENT_STOCK'
+  | 'PRESCRIPTION_VERIFICATION_INVALID'
+  | 'PRESCRIPTION_NOT_FOUND'
+  | 'MEDICATION_UNAVAILABLE'
+  | 'COLLECTION_TOKEN_CONFLICT'
+  | 'SALE_NOT_FOUND'
+  | 'CASHIER_ACTOR_UNAVAILABLE'
+  | 'BUYER_NOT_FOUND'
+  | 'IMMUTABLE_RECORD'
+  | 'PAYMENT_KEY_REUSED'
+  | 'PAYMENT_NOT_APPLICABLE'
+  | 'RECEIPT_NOT_AVAILABLE'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -67,9 +99,9 @@ export interface DemoPatient {
   birthDate: string;
 }
 
-/** POST /api/appointments body */
+/** POST /api/appointments body. patientId is only a selector among the patients of the session (itself or a linked minor); it is optional and the server never trusts it without checking the session (SPEC-009/CA-08) */
 export interface BookAppointmentRequest {
-  patientId: number;
+  patientId?: number;
   doctorId: number;
   specialtyId: number;
   startAt: string;
@@ -220,4 +252,174 @@ export interface RecentCancellationItem {
   canceledAt: string;
   canceledBy: string;
   refundAmount: number;
+}
+
+/** GET /api/staff/doctor/cancellation-requests (doctor, hospital network; backed by vw_solicitudes_cancelacion_doctor). A row in state 'pending' is the "Cancelación solicitada" marker of the agenda (UI-D01). No payment or refund fields (SPEC-014/CA-13). Instants ISO 8601 with offset -06:00 */
+export interface DoctorCancellationRequestItem {
+  requestId: number;
+  folio: string;
+  patient: string;
+  startAt: string;
+  reason: string;
+  state: 'pending' | 'approved' | 'rejected';
+  requestedAt: string;
+  decidedAt: string | null;
+  /** Name of the receptionist who decided; null while pending (SPEC-014 outputs; MED-18) */
+  decidedBy: string | null;
+  /** That receptionist's institutional identifier (REC-00000); null while pending (MED-18) */
+  decidedByIdentifier: string | null;
+  /** Reception's reason; only present for a rejected request */
+  rejectionReason: string | null;
+  /** True while the request is pending and the appointment is still paid, without a prescription and before its start; the agenda marker follows this, not the state alone (a pending request of an appointment the patient canceled stays pending but is not open) */
+  isOpen: boolean;
+}
+
+/** GET /api/staff/reception/cancellation-requests (receptionist, hospital network; backed by vw_solicitudes_cancelacion_recepcion), pending first. No payment, refund or clinical fields */
+export interface ReceptionCancellationRequestItem extends Omit<DoctorCancellationRequestItem, 'isOpen' | 'decidedByIdentifier'> {
+  doctor: string;
+  decidedBy: string | null;
+  /** True while the request is pending, the appointment is still paid without a prescription and the start has not come (the same conditions as the decision procedure) */
+  canDecide: boolean;
+}
+
+/** POST /api/staff/doctor/cancellation-requests body (201 answers a DoctorCancellationRequestItem-like row: requestId, folio, state, requestedAt). Reason trimmed, 1-300 chars (MED-18) */
+export interface CreateCancellationRequest {
+  folio: string;
+  reason: string;
+}
+
+/** POST /api/staff/doctor/cancellation-requests 201 response */
+export interface CreateCancellationResponse {
+  requestId: number;
+  folio: string;
+  state: 'pending';
+  requestedAt: string;
+}
+
+/** POST /api/staff/reception/cancellation-requests/:id/decision body; a rejection needs a reason of 1-300 chars (REC-31) */
+export interface DecideCancellationRequest {
+  decision: 'approve' | 'reject';
+  reason?: string;
+}
+
+/** POST /api/staff/reception/cancellation-requests/:id/decision 200 response; refundAmount and refundState are the patient's money, shown to reception only as the outcome of the decision */
+export interface DecideCancellationResponse {
+  requestId: number;
+  state: 'approved' | 'rejected';
+  folio: string;
+  appointmentStatus: string;
+  refundAmount: number;
+  refundState: 'processing' | null;
+}
+
+// ---- Identity and sessions (SPEC-009, M1) xd
+
+export type Role = 'patient' | 'doctor' | 'receptionist' | 'cashier' | 'administrator';
+
+/** POST /api/auth/login body: one field, a patient e-mail or a staff institutional identifier (ACC-10) */
+export interface LoginRequest {
+  access: string;
+  password: string;
+}
+
+/** A patient the session may act for: its own record or a minor with an active guardian link (D-67) */
+export interface SessionPatient {
+  patientId: number;
+  name: string;
+  birthDate: string;
+  isOwn: boolean;
+  isMinor: boolean;
+}
+
+/** POST /api/auth/login 200 and GET /api/auth/session: who is signed in; never a hash or a token */
+export interface SessionInfo {
+  role: Role;
+  displayName: string;
+  identifier: string | null;
+  patients: SessionPatient[];
+}
+
+/** PATCH /api/me/email body (patient only, D-64) */
+export interface ChangeLoginEmailRequest {
+  currentPassword: string;
+  newEmail: string;
+}
+
+/** PATCH /api/me/password and PATCH /api/staff/me/password body (D-64; MED-10) */
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+/** PATCH /api/staff/me/contact body: only these two fields, nothing else is accepted (MED-10; SPEC-009/CA-16) */
+export interface UpdateStaffContactRequest {
+  contactEmail: string | null;
+  phone: string | null;
+}
+
+/** POST /api/staff/admin/receptionist-accounts/:accountId/deactivate and /reactivate body (D-47) */
+export interface AccountStateRequest {
+  reason: string;
+}
+
+/** POST /api/staff/reception/staff/:employeeId/status body (D-35) */
+export interface StaffAccountStateRequest {
+  active: boolean;
+  reason: string;
+}
+
+/** Result of an account state change */
+export interface AccountStateResponse {
+  accountId: number;
+  isActive: boolean;
+  changedAt: string;
+}
+
+/** GET /api/staff/admin/receptionist-accounts item (backed by vw_cuentas_recepcion_admin) */
+export interface ReceptionistAccountItem {
+  accountId: number;
+  identifier: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+  deactivatedAt: string | null;
+  reactivatedAt: string | null;
+}
+
+/** Outcome of one use of the simulated payment button. unmatched/untrusted never come from the button (the server pays the appointment's own line with its own amount); a declined outcome has no trigger until the owner decides it (PAC-14), so the server always sends approved xd */
+export type PaymentOutcome = 'matched' | 'declined' | 'duplicate' | 'late';
+export type PaymentState = 'issued' | 'paid' | 'expired' | 'canceled' | 'none';
+
+/** POST /api/appointments/:folio/payment, header Idempotency-Key (UUID, required). patientId only selects among the patients of the session (itself or a linked minor); the paying account is always the signed-in one (SPEC-012, SPEC-009/CA-08) xd */
+export interface PayAppointmentRequest {
+  patientId?: number;
+}
+
+/** POST /api/appointments/:folio/payment 200 for every business outcome, including declined, duplicate and late (D-24: a late payment is refunded in full, never reactivates the appointment). The same key with the same content returns the stored result with replayed true xd */
+export interface PayAppointmentResponse {
+  folio: string;
+  outcome: PaymentOutcome;
+  appointmentStatus: string;
+  paymentState: PaymentState;
+  amount: number;
+  paidAt: string | null;
+  transactionId: string | null;
+  refundAmount: number | null;
+  refundState: 'processing' | null;
+  replayed: boolean;
+}
+
+/** GET /api/appointments/:folio?patientId= (procedure usp_detalle_pago_cita; the status is computed without writing, so an unpaid hold past its deadline already reads as expired, D-89) xd */
+export interface AppointmentPaymentDetail {
+  folio: string;
+  appointmentStatus: string;
+  paymentState: PaymentState;
+  paymentReference: string | null;
+  paymentDeadline: string | null;
+  amount: number;
+  currency: 'MXN';
+  paidAt: string | null;
+  receiptAvailable: boolean;
+  isFree: boolean;
 }

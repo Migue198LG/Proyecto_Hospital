@@ -62,7 +62,7 @@ In development, Vite sends the requests to the server from the same laptop. So t
 
 ## 7. Demonstrate hospital-network-only access
 
-The Médico, Recepción, and Administración screens use staff routes (`/api/staff/...`). The server compares the requester's address with the `HOSPITAL_NETWORK_CIDRS` list in `app/.env`. If the address is not in the list, it answers 403 "Disponible solo desde la red del hospital" and reads no data. The patient screens have no such restriction.
+The Recepción and Administración screens, and the doctor's consultation functions, use staff routes (`/api/staff/...`) that answer only from the hospital network; the doctor's agenda, profile and cancellation requests work from outside with a session (D-99), so this demonstration uses the Recepción screen. The server compares the requester's address with the `HOSPITAL_NETWORK_CIDRS` list in `app/.env`. If the address is not in the list, it answers 403 "Disponible solo desde la red del hospital" and reads no data. The patient screens have no such restriction.
 
 **Way A: with two laptops (recommended).**
 
@@ -70,15 +70,15 @@ The Médico, Recepción, and Administración screens use staff routes (`/api/sta
 2. Start the demo way: `npm run build` and then `npm start`.
 3. If Windows asks about the firewall for Node.js, allow access on private networks.
 4. Find this laptop's IP: type `ipconfig` and copy "IPv4 Address" (for example `192.168.1.20`).
-5. On this laptop, open http://localhost:3000/medico.html. The agenda works.
-6. On ANOTHER laptop on the same Wi-Fi, open `http://<IP from step 4>:3000/medico.html`. It must say "Disponible solo desde la red del hospital".
+5. On this laptop, open http://localhost:3000/recepcion.html. The reception screen works.
+6. On ANOTHER laptop on the same Wi-Fi, open `http://<IP from step 4>:3000/recepcion.html`. It must say "Disponible solo desde la red del hospital".
 7. On that other laptop, open `http://<IP from step 4>:3000/`. The patient screens work.
 
 **Way B: with one laptop.**
 
 1. Stop the server (Ctrl+C).
 2. In `app/.env`, change the line to `HOSPITAL_NETWORK_CIDRS=10.99.99.0/24` (a network that is not yours).
-3. Type `npm start` again and open http://localhost:3000/medico.html. It must say "Disponible solo desde la red del hospital".
+3. Type `npm start` again and open http://localhost:3000/recepcion.html. It must say "Disponible solo desde la red del hospital".
 4. Set the line back to `HOSPITAL_NETWORK_CIDRS=127.0.0.1/32,::1/128` and start again.
 
 What to say: "Staff functions only answer from the hospital network. The server checks the requester's address before reading any data. A VPN does not count as being in the hospital (decision D-41)."

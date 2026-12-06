@@ -1,9 +1,10 @@
 // Owner: team api. Other teams change this file only through a reviewed PR. xd
 import { Router, type ErrorRequestHandler } from 'express';
-import type { DemoPatient, Doctor, Slot, Specialty } from '../../shared/contract.js';
-import { execProc, query, sql } from '../db.js';
+import type { Doctor, Slot, Specialty } from '../../shared/contract.js';
+import { optionalPatientSubject } from '../auth.js';
+import { execProc, sql } from '../db.js';
 import { config } from '../config.js';
-import { PARAMS, PROC_DOCTOR_SLOTS, PROC_LIST_DOCTORS, PROC_LIST_SPECIALTIES, VIEW_DEMO_PATIENTS } from '../dbNames.js';
+import { PARAMS, PROC_DOCTOR_SLOTS, PROC_LIST_DOCTORS, PROC_LIST_SPECIALTIES } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { toOffsetIso } from '../time.js';
@@ -53,7 +54,8 @@ export function parseDateText(value: unknown): string {
 
 // GET /api/specialties?patientId=1 (patientId is optional) xd
 catalogRouter.get('/specialties', async (req, res) => {
-  const patientId = req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId);
+  // Public without patientId; with one it needs a patient session and the patient must be one of the session's (SPEC-009/CA-08) xd
+  const patientId = optionalPatientSubject(req, req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId));
   if (config.useMocks) return res.json(mocks.listSpecialties(patientId));
   const [rows] = await execProc<Specialty>(PROC_LIST_SPECIALTIES, { [PARAMS.patientId]: { type: sql.Int, value: patientId ?? null } });
   // Map explicitly to the contract so no extra column reaches the JSON. xd
@@ -63,7 +65,7 @@ catalogRouter.get('/specialties', async (req, res) => {
 // GET /api/doctors?specialtyId=1&patientId=2 (specialtyId is required, patientId is optional) xd
 catalogRouter.get('/doctors', async (req, res) => {
   const specialtyId = parseIdText(req.query.specialtyId, MAX_SQL_SMALLINT);
-  const patientId = req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId);
+  const patientId = optionalPatientSubject(req, req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId));
   // With patientId of a minor, only doctors who may attend minors are listed (D-69). xd
   if (config.useMocks) return res.json(mocks.listDoctors(specialtyId, patientId));
   const [rows] = await execProc<{ id: number; name: string; shift: Doctor['shift']; days: string | null }>(PROC_LIST_DOCTORS, {
@@ -88,12 +90,10 @@ catalogRouter.get('/doctors/:id/slots', async (req, res) => {
   res.json(slots);
 });
 
-// GET /api/demo/patients (no input; demo only, there is no login yet) xd
+// GET /api/demo/patients: demo only, answered only with USE_MOCKS=true; with a database the patient comes from the session (SPEC-009/CA-20) xd
 catalogRouter.get('/demo/patients', async (_req, res) => {
-  if (config.useMocks) return res.json(mocks.listDemoPatients());
-  const rows = await query<DemoPatient>(`SELECT id, name, birthDate FROM ${VIEW_DEMO_PATIENTS} ORDER BY id`); // no user input in this SQL text xd
-  const patients: DemoPatient[] = rows.map((r) => ({ id: r.id, name: r.name, birthDate: r.birthDate }));
-  res.json(patients);
+  if (!config.useMocks) throw new AppError('NOT_FOUND');
+  res.json(mocks.listDemoPatients());
 });
 
 // A broken percent-encoding in a path id (for example %E0) makes Express throw a URIError; answer 400, not 500. xd

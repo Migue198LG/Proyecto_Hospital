@@ -28,11 +28,56 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   APPOINTMENT_NOT_FOUND: { sqlNumber: 51019, status: 404, message: 'La cita no existe para este paciente.' },
   REFUND_ALREADY_EXISTS: { sqlNumber: 51020, status: 409, message: 'Ya existe un reembolso para este pago.' },
   CANCEL_ACCOUNT_UNAUTHORIZED: { sqlNumber: 51021, status: 403, message: 'No hay una cuenta autorizada para cancelar esta cita.' },
+  CANCEL_REQUEST_NOT_ALLOWED: { sqlNumber: 51023, status: 422, message: 'Solo se puede solicitar la cancelación de una cita pagada que no ha comenzado.' },
+  CANCEL_REQUEST_ALREADY_PENDING: { sqlNumber: 51024, status: 409, message: 'Ya hay una solicitud de cancelación pendiente para esta cita.' },
+  CANCEL_REQUEST_NOT_PENDING: { sqlNumber: 51025, status: 409, message: 'La solicitud ya no está pendiente.' },
+  CANCEL_REQUEST_APPOINTMENT_CHANGED: { sqlNumber: 51026, status: 409, message: 'La cita ya no está en un estado que permita esta decisión.' },
+  CANCEL_REQUEST_TOO_LATE: { sqlNumber: 51027, status: 422, message: 'La cita ya comenzó; la solicitud no puede decidirse.' },
+  // Identity and sessions (SPEC-009, M1); the numbers are the PROVISIONAL block 51075-51083 of 013_identidad_sesiones.sql xd
+  SESSION_INVALID: { sqlNumber: 51075, status: 401, message: 'Su sesión venció. Inicie sesión de nuevo.' },
+  ACCOUNT_INACTIVE: { sqlNumber: 51076, status: 403, message: 'La cuenta está inactiva. Acuda a recepción.' },
+  PASSWORD_STALE: { sqlNumber: 51077, status: 409, message: 'La contraseña cambió mientras se procesaba la solicitud. Intente de nuevo.' },
+  EMAIL_TAKEN: { sqlNumber: 51078, status: 409, message: 'Ya existe una cuenta con este correo.' },
+  ACCOUNT_ACTION_NOT_ALLOWED: { sqlNumber: 51079, status: 403, message: 'Su cuenta no puede hacer este cambio.' },
+  ACCOUNT_STATE_UNCHANGED: { sqlNumber: 51080, status: 409, message: 'La cuenta ya está en ese estado.' },
+  ACCOUNT_NOT_FOUND: { sqlNumber: 51081, status: 404, message: 'La cuenta no existe.' },
+  PATIENT_ACCESS_DENIED: { sqlNumber: 51082, status: 403, message: 'No tiene acceso a este paciente.' },
+  // Application-only codes (no SQL number) xd
+  LOGIN_FORMAT_INVALID: { status: 400, message: 'Escriba un correo válido o su identificador de personal.' },
+  LOGIN_FAILED: { status: 401, message: 'El acceso o la contraseña no son correctos.' },
+  CURRENT_PASSWORD_WRONG: { status: 403, message: 'La contraseña actual no es correcta.' },
+  FORBIDDEN_ROLE: { status: 403, message: 'Su cuenta no tiene permiso para esta función.' },
+  ORIGIN_REJECTED: { status: 403, message: 'La solicitud no se aceptó.' },
+  RATE_LIMITED: { status: 429, message: 'Demasiados intentos. Intente de nuevo más tarde.' },
+  SALE_TOTAL_CHANGED: { sqlNumber: 51028, status: 409, message: 'El total cambió respecto del que mostró la pantalla; revisa los precios y confirma de nuevo.' },
+  INSUFFICIENT_STOCK: { sqlNumber: 51030, status: 409, message: 'No hay existencias suficientes para uno de los artículos.' },
+  PRESCRIPTION_VERIFICATION_INVALID: { sqlNumber: 51031, status: 422, message: 'La verificación de la receta falta o está incompleta.' },
+  PRESCRIPTION_NOT_FOUND: { sqlNumber: 51032, status: 404, message: 'La receta no se encontró o no está emitida.' },
+  MEDICATION_UNAVAILABLE: { sqlNumber: 51033, status: 422, message: 'El medicamento no existe o está inactivo.' },
+  COLLECTION_TOKEN_CONFLICT: { sqlNumber: 51034, status: 409, message: 'Este cobro ya se registró con otra venta.' },
+  SALE_NOT_FOUND: { sqlNumber: 51035, status: 404, message: 'La venta no existe.' },
+  CASHIER_ACTOR_UNAVAILABLE: { sqlNumber: 51037, status: 500, message: 'La cuenta del cajero de la demostración no está disponible.' },
+  BUYER_NOT_FOUND: { sqlNumber: 51038, status: 404, message: 'El comprador no existe.' },
+  IMMUTABLE_RECORD: { sqlNumber: 51039, status: 409, message: 'Este registro ya no se puede cambiar ni borrar.' },
+  // Online payment (SPEC-012, M3); the numbers are the PROVISIONAL block 51110-51119 of 014_pagos_en_linea.sql xd
+  PAYMENT_KEY_REUSED: { sqlNumber: 51110, status: 422, message: 'Esta solicitud de pago ya se usó con otros datos.' },
+  PAYMENT_NOT_APPLICABLE: { sqlNumber: 51111, status: 409, message: 'Esta cita no tiene pago pendiente.' },
+  RECEIPT_NOT_AVAILABLE: { sqlNumber: 51112, status: 409, message: 'El comprobante está disponible cuando la cita está pagada.' },
   DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },
   OUTSIDE_HOSPITAL_NETWORK: { status: 403, message: 'Disponible solo desde la red del hospital.' },
   NOT_FOUND: { status: 404, message: 'La ruta solicitada no existe.' },
   INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error interno. Intenta de nuevo más tarde.' },
 };
+
+// Several SQL numbers that mean "the session's account is no longer valid" after the cut-over (D-87 ends): the demo-actor errors 51016, 51022 and
+// 51040 (and 51037 of the cashier module) become SESSION_INVALID, because the actor is now the signed-in account. Consulted BEFORE ERROR_TABLE,
+// so the alias wins if one of these numbers is later registered there xd
+export const SQL_NUMBER_ALIASES: ReadonlyMap<number, ErrorCode> = new Map<number, ErrorCode>([
+  [51016, 'SESSION_INVALID'],
+  [51022, 'SESSION_INVALID'],
+  [51040, 'SESSION_INVALID'],
+  [51037, 'SESSION_INVALID'],
+]);
 
 export class AppError extends Error {
   constructor(public code: ErrorCode, message?: string) {
@@ -62,7 +107,8 @@ export function toApiError(err: unknown): { status: number; body: ApiError } {
     return toApiError(new AppError('DB_UNAVAILABLE'));
   }
   const num = (err as { number?: number } | null)?.number;
+  const alias = num === undefined ? undefined : SQL_NUMBER_ALIASES.get(num);
   const hit = (Object.keys(ERROR_TABLE) as ErrorCode[]).find((c) => num !== undefined && ERROR_TABLE[c].sqlNumber === num);
-  const code: ErrorCode = hit ?? 'INTERNAL_ERROR';
+  const code: ErrorCode = alias ?? hit ?? 'INTERNAL_ERROR';
   return { status: ERROR_TABLE[code].status, body: { code, message: ERROR_TABLE[code].message } };
 }
