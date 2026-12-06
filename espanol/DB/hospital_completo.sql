@@ -11723,7 +11723,7 @@ GO
   se deriva del identificador y del ano local de la solicitud, sin secuencia ni columna nuevas (CAJ-12); (5) la cola lista solo lo pendiente y las
   repeticiones de servicio personalizado no tienen cierre ni folio REV todavia (ADM-18, no construido); (6) ADM-28 se registra con disparadores sobre
   servicio y especialidad_servicio y no con una copia de los procedimientos de 011, para no pisar los cambios de otras migraciones; el actor sale del
-  contexto de sesion que fija usp_resolver_administrador, valido 120 segundos, y sin el queda nulo xd
+  contexto de la conexion (CONTEXT_INFO) que fija usp_resolver_administrador, valido 120 segundos, y sin el queda nulo xd
   Cola y D-107: las incidencias "Servicio realizado sin pagar" las construye 021. Para entrar en la cola se agrega una rama UNION ALL a
   vw_admin_cola_revision con kind = 'unpaid_service' y las mismas diez columnas (referenceId, folio, createdAt, description, occurrences, status
   'pending'); usp_listar_cola_revision acepta ese tipo anadiendolo a su lista de tipos validos. Esta migracion no depende de ellas xd
@@ -11770,15 +11770,18 @@ BEGIN
 END;
 GO
 
--- El actor del cambio: la cuenta que fijo usp_resolver_administrador, solo si la marca tiene menos de 120 segundos; si no, nulo xd
+-- El actor del cambio: la cuenta que fijo usp_resolver_administrador en el contexto de la conexion (CONTEXT_INFO: 4 bytes de marca, la cuenta y los segundos desde
+-- 2000-01-01), solo si la marca tiene menos de 120 segundos; si no, nulo. No se usa sp_set_session_context porque, al ser un procedimiento extendido, impide que
+-- SQL Server describa el resultado de todo procedimiento que llame al resolvedor xd
 CREATE OR ALTER FUNCTION dbo.fn_actor_cambio_catalogo ()
 RETURNS int
 AS
 BEGIN
-    DECLARE @cuenta int = TRY_CONVERT(int, CONVERT(varchar(20), SESSION_CONTEXT(N'cuenta_catalogo')));
-    DECLARE @marca datetime2(3) = TRY_CONVERT(datetime2(3), CONVERT(varchar(30), SESSION_CONTEXT(N'cuenta_catalogo_en')), 126);
-    IF @cuenta IS NULL OR @marca IS NULL OR DATEDIFF(second, @marca, SYSUTCDATETIME()) NOT BETWEEN 0 AND 120 RETURN NULL;
-    RETURN @cuenta;
+    DECLARE @c varbinary(128) = CONTEXT_INFO();
+    IF @c IS NULL OR SUBSTRING(@c, 1, 4) <> 0x41444D32 RETURN NULL;
+    DECLARE @segundos bigint = CAST(SUBSTRING(@c, 9, 8) AS bigint);
+    IF DATEDIFF_BIG(second, '2000-01-01', SYSUTCDATETIME()) - @segundos NOT BETWEEN 0 AND 120 RETURN NULL;
+    RETURN CAST(SUBSTRING(@c, 5, 4) AS int);
 END;
 GO
 
@@ -11793,9 +11796,8 @@ BEGIN
     IF @identificador IS NULL THROW 51041, N'Falta el identificador del administrador.', 1;
     SET @cuenta = dbo.fn_cuenta_administrador(@identificador);
     IF @cuenta IS NULL THROW 51040, N'La cuenta no está autorizada para cambiar los catálogos.', 1;
-    DECLARE @marca varchar(30) = CONVERT(varchar(30), SYSUTCDATETIME(), 126);
-    EXEC sys.sp_set_session_context @key = N'cuenta_catalogo', @value = @cuenta;
-    EXEC sys.sp_set_session_context @key = N'cuenta_catalogo_en', @value = @marca;
+    DECLARE @contexto varbinary(128) = 0x41444D32 + CAST(@cuenta AS binary(4)) + CAST(DATEDIFF_BIG(second, '2000-01-01', SYSUTCDATETIME()) AS binary(8));
+    SET CONTEXT_INFO @contexto;
 END;
 GO
 

@@ -453,7 +453,8 @@ EXEC #verificar N'ADM-28: el rechazo no escribio en la bitacora', @ok, N'fila de
 -- El cajero no cambia el catalogo; la edicion con otro actor se registra con ese actor xd
 EXEC #esperar N'ADM-28: recepcion no edita servicios (51040)', N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{rec}'', @id_servicio = {svc}, @precio = 1;', 51040;
 -- Sin marca vigente el actor queda nulo xd
-EXEC sys.sp_set_session_context @key = N'cuenta_catalogo_en', @value = N'2000-01-01T00:00:00.000';
+DECLARE @vieja varbinary(128) = 0x41444D32 + CAST(1 AS binary(4)) + CAST(CAST(0 AS bigint) AS binary(8));
+SET CONTEXT_INFO @vieja;
 SET @n = (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo);
 UPDATE dbo.servicio SET descripcion = N'Cambio sin marca' WHERE id_servicio = @svc;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo) = @n + 1 AND (SELECT TOP (1) id_cuenta_actor FROM dbo.bitacora_cambio_catalogo ORDER BY id_bitacora_cambio_catalogo DESC) IS NULL THEN 1 ELSE 0 END;
