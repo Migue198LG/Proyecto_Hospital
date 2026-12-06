@@ -127,3 +127,12 @@ export const VIEW_ADMIN_ROOMS = 'vw_admin_consultorios'; // roomId, code, name, 
 export const PROC_ADMIN_APPOINTMENT_STATUS_LOG = 'usp_listar_bitacora_estado_cita'; // @identificador_administrador, @desde date, @hasta date, @folio, @pagina, @tamano, @total OUTPUT -> logId, loggedAt (UTC), folio, previousStatus, newStatus, cost, policy, band, refundedAmount, actor, reason xd
 export const PROC_ADMIN_CONSULTATION_HISTORY = 'usp_listar_historial_consulta'; // same parameters -> logId, loggedAt (UTC), username, role, ip, folio, doctor, patient, prescriptionFolio, outcome, specialty, room xd
 export const PROC_DOCTOR_PATIENT_LOG = 'usp_listar_bitacora_citas_paciente'; // @identificador_doctor, @id_paciente, @nombre_paciente, @pagina, @tamano, @total OUTPUT -> logId, loggedAt, folio, appointmentAt, status, doctor, specialty, cost, patient, diagnosis xd
+
+// Services, online part (M6; 019_servicios.sql, carril servicios-a). The account of the session is always @id_cuenta_actor, never a value from the client xd
+export const VIEW_ONLINE_SERVICES = 'vw_servicios_en_linea'; // serviceId, name, description, price, scope, specialtyId (NULL for general), area, laboratory xd
+export const PROC_SERVICE_SLOTS = 'usp_horarios_servicio'; // @fecha date -> startAt, endAt (UTC), shiftId, shift xd
+export const PROC_PURCHASE_SERVICES = 'usp_comprar_servicios_en_linea'; // @id_paciente, @id_cuenta_actor, @lineas nvarchar(max) JSON [{idServicio, idEspecialidad, inicio}], @clave_idempotencia uniqueidentifier -> one row per request: outcome, folio, paidAt, total, transactionId, alreadyProcessed, requestId, service, laboratory, startAt, endAt, shift, price xd
+export const PROC_PATIENT_SERVICES = 'usp_servicios_paciente'; // @id_paciente, @id_cuenta_actor -> PatientServiceItem columns xd
+export const PROC_PATIENT_SERVICE_PURCHASE = 'usp_compra_servicio_paciente'; // @folio, @id_paciente, @id_cuenta_actor -> one row per request with the purchase columns repeated xd
+export const PROC_PATIENT_SERVICE_RESULT = 'usp_resultado_servicio_paciente'; // @id_paciente, @id_cuenta_actor, @id_solicitud_servicio -> PatientServiceResult columns xd
+

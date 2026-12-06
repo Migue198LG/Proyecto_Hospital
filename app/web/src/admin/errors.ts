@@ -89,6 +89,17 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   PERIOD_INVALID: 'No se pudo cargar la revisión.',
   READ_FILTER_INVALID: 'No se pudo cargar la revisión.',
   METHOD_NOT_ALLOWED: 'No se pudo cargar la revisión.',
+  ONLINE_SERVICE_NOT_BOOKABLE: 'No se pudo cargar la revisión.',
+  ONLINE_SERVICE_START_INVALID: 'No se pudo cargar la revisión.',
+  ONLINE_SERVICE_KEY_REUSED: 'No se pudo cargar la revisión.',
+  PATIENT_SERVICE_NOT_FOUND: 'No se pudo cargar la revisión.',
+  SERVICE_RESULT_NOT_READY: 'No se pudo cargar la revisión.',
+  SERVICE_CHECKIN_PENDING_COLLECTION: 'No se pudo cargar la revisión.',
+  SERVICE_CHECKIN_ALREADY_DONE: 'No se pudo cargar la revisión.',
+  SERVICE_CHECKIN_WRONG_STATE: 'No se pudo cargar la revisión.',
+  SERVICE_CHECKIN_OUTSIDE_WINDOW: 'No se pudo cargar la revisión.',
+  SERVICE_CHECKIN_NO_SLOT_TODAY: 'No se pudo cargar la revisión.',
+  SERVICE_TECHNICIAN_INVALID: 'No se pudo cargar la revisión.',
   INTERNAL_ERROR: 'No se pudo cargar la revisión.',
 };
 

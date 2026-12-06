@@ -450,7 +450,200 @@ EXEC #verificar N'H3: la especialidad sin compras vigentes quedo inactiva', @ok,
 GO
 
 -- ============================================================ xd
--- Etapa 1. Permisos (D-51) xd
+-- Etapa 2. Catalogo en linea y horarios (D-83, D-96, RN-48) xd
+-- ============================================================ xd
+DECLARE @ok bit;
+DECLARE @car smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'CAR');
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_servicios_en_linea WHERE name = N'Electrocardiograma' AND specialtyId = @car AND laboratory = N'Laboratorio de ' + (SELECT nombre FROM dbo.especialidad WHERE id_especialidad = @car))
+                AND (SELECT COUNT(*) FROM dbo.vw_servicios_en_linea WHERE name = N'Química sanguínea' AND specialtyId IS NULL AND laboratory = N'Laboratorio de Servicios generales') = 1
+                AND NOT EXISTS (SELECT 1 FROM dbo.vw_servicios_en_linea WHERE name IN (N'Crioterapia', N'Servicio personalizado')) THEN 1 ELSE 0 END;
+EXEC #verificar N'M6: el catalogo en linea da un laboratorio por especialidad ligada, uno general y omite el inactivo y el personalizado', @ok, N'catalogo incorrecto';
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.fn_horarios_servicio('2027-03-10', '2027-03-01T12:00:00')) = 45
+                AND NOT EXISTS (SELECT 1 FROM dbo.fn_horarios_servicio('2027-03-10', '2027-03-01T12:00:00') WHERE startAt IN (dbo.fn_utc_desde_local('2027-03-10T13:30:00'), dbo.fn_utc_desde_local('2027-03-10T20:30:00'), dbo.fn_utc_desde_local('2027-03-10T06:30:00')))
+                AND (SELECT MIN(startAt) FROM dbo.fn_horarios_servicio('2027-03-10', dbo.fn_utc_desde_local('2027-03-10T10:00:00'))) = dbo.fn_utc_desde_local('2027-03-10T10:30:00')
+                AND NOT EXISTS (SELECT 1 FROM dbo.fn_horarios_servicio('2027-06-11', '2027-03-10T12:00:00')) THEN 1 ELSE 0 END;
+EXEC #verificar N'M6: 45 horarios en un dia (sin 06:30, 13:30 ni 20:30), desde el siguiente espacio y no mas alla de tres meses', @ok, N'horarios incorrectos';
+GO
+
+-- ============================================================ xd
+-- Etapa 2. Compra en linea pagada en el mismo paso (D-83, D-38, D-50) xd
+-- ============================================================ xd
+CREATE TABLE #compra (outcome varchar(12), folio varchar(20), paidAt datetime2(3), total decimal(12,2), transactionId varchar(60), alreadyProcessed bit,
+                      requestId int, service nvarchar(80), laboratory nvarchar(100), startAt datetime2(3), endAt datetime2(3), shift nvarchar(30), price decimal(12,2));
+GO
+CREATE PROCEDURE #comprar @caso nvarchar(250), @pac int, @cta int, @lineas nvarchar(max), @clave uniqueidentifier, @res varchar(10), @ref datetime2(3), @esperado int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @n int = 0, @msg nvarchar(2048) = N'';
+    DELETE FROM #compra;
+    BEGIN TRY
+        IF @esperado = 0
+            INSERT INTO #compra EXEC dbo.usp_comprar_servicios_en_linea_con_referencia @id_paciente = @pac, @id_cuenta_actor = @cta, @lineas = @lineas,
+                 @clave_idempotencia = @clave, @resultado_simulado = @res, @fecha_referencia = @ref;
+        ELSE
+            EXEC dbo.usp_comprar_servicios_en_linea_con_referencia @id_paciente = @pac, @id_cuenta_actor = @cta, @lineas = @lineas,
+                 @clave_idempotencia = @clave, @resultado_simulado = @res, @fecha_referencia = @ref;
+    END TRY
+    BEGIN CATCH
+        SET @n = ERROR_NUMBER(); SET @msg = ERROR_MESSAGE();
+    END CATCH;
+    EXEC #comparar @caso, @n, @msg, @esperado;
+END;
+GO
+INSERT INTO #ctx (k, v) SELECT 'pac_cta', id_cuenta_usuario FROM dbo.paciente WHERE id_paciente = (SELECT v FROM #ctx WHERE k = 'pac');
+INSERT INTO #ctx (k, v) SELECT TOP (1) 'otra_cta', p.id_cuenta_usuario FROM dbo.paciente AS p
+WHERE p.id_cuenta_usuario IS NOT NULL AND p.id_paciente <> (SELECT v FROM #ctx WHERE k = 'pac')
+  AND NOT EXISTS (SELECT 1 FROM dbo.paciente_tutor AS pt JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor WHERE pt.id_paciente = (SELECT v FROM #ctx WHERE k = 'pac') AND t.id_cuenta_usuario = p.id_cuenta_usuario)
+ORDER BY p.id_paciente;
+-- Un menor con tutor de vinculo activo y cuenta del tutor (la semilla tiene a Mateo con Lucia) xd
+INSERT INTO #ctx (k, v) SELECT TOP (1) 'menor', pt.id_paciente FROM dbo.paciente_tutor AS pt JOIN dbo.paciente AS p ON p.id_paciente = pt.id_paciente JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor
+WHERE pt.activo = 1 AND p.activo = 1 AND t.id_cuenta_usuario IS NOT NULL AND dbo.fn_edad_paciente(p.fecha_nacimiento, '20270301') < 18 ORDER BY pt.id_paciente;
+INSERT INTO #ctx (k, v) SELECT TOP (1) 'tutor_cta', t.id_cuenta_usuario FROM dbo.paciente_tutor AS pt JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor
+WHERE pt.id_paciente = (SELECT v FROM #ctx WHERE k = 'menor') AND pt.activo = 1 ORDER BY pt.id_paciente_tutor;
+GO
+DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @cta int = (SELECT v FROM #ctx WHERE k = 'pac_cta'), @otra int = (SELECT v FROM #ctx WHERE k = 'otra_cta');
+DECLARE @car smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'CAR'), @der smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'DER');
+DECLARE @qs smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Química sanguínea'), @ecg smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Electrocardiograma');
+DECLARE @crio smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Crioterapia'), @pers smallint = (SELECT id_servicio FROM dbo.servicio WHERE es_personalizado = 1);
+DECLARE @ref datetime2(3) = '2027-03-01T18:00:00', @h1 varchar(400), @h2 varchar(400), @l nvarchar(max);
+EXEC #huella @h1 OUTPUT;
+EXEC #comprar N'Compra: lineas que no son JSON (51009)', @pac, @cta, N'no es json', '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51009;
+EXEC #comprar N'Compra: arreglo vacio (51009)', @pac, @cta, N'[]', '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51009;
+SET @l = N'[' + REPLICATE(CONCAT(N'{"idServicio":', @qs, N',"inicio":"2027-03-10T16:30:00Z"},'), 10) + CONCAT(N'{"idServicio":', @qs, N',"inicio":"2027-03-10T17:30:00Z"}]');
+EXEC #comprar N'Compra: mas de 10 lineas (51009)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51009;
+EXEC #comprar N'Compra: linea sin idServicio (51009)', @pac, @cta, N'[{"inicio":"2027-03-10T16:30:00Z"}]', '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51009;
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T16:30:00"}]');
+EXEC #comprar N'Compra: inicio sin zona horaria (51009)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51009;
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T16:15:00Z"}]');
+EXEC #comprar N'Compra: inicio fuera de la rejilla (51009)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51009;
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T16:30:00Z"},{"idServicio":', @qs, N',"inicio":"2027-03-10T10:30:00-06:00"}]');
+EXEC #comprar N'Compra: el mismo servicio en el mismo inicio con otra zona (51009)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51009;
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T16:30:00Z"}]');
+EXEC #comprar N'Compra: una cuenta que no ve al paciente (51082)', @pac, @otra, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51082;
+SET @l = CONCAT(N'[{"idServicio":', @crio, N',"idEspecialidad":', @der, N',"inicio":"2027-03-10T16:30:00Z"}]');
+EXEC #comprar N'Compra: un servicio inactivo (51160)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51160;
+SET @l = CONCAT(N'[{"idServicio":', @pers, N',"inicio":"2027-03-10T16:30:00Z"}]');
+EXEC #comprar N'Compra: el servicio personalizado no se compra en linea (51160)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51160;
+SET @l = CONCAT(N'[{"idServicio":', @ecg, N',"idEspecialidad":', @der, N',"inicio":"2027-03-10T16:30:00Z"}]');
+EXEC #comprar N'Compra: una especialidad que no ofrece el servicio (D-96, 51160)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51160;
+SET @l = CONCAT(N'[{"idServicio":', @ecg, N',"inicio":"2027-03-10T16:30:00Z"}]');
+EXEC #comprar N'Compra: un servicio de especialidad sin especialidad elegida (51160)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51160;
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"idEspecialidad":', @car, N',"inicio":"2027-03-10T16:30:00Z"}]');
+EXEC #comprar N'Compra: un servicio general con especialidad (51160)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51160;
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-01T18:00:00Z"}]');
+EXEC #comprar N'Compra: el espacio de la referencia ya no se ofrece (estrictamente posterior, 51161)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51161;
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-06-02T16:00:00Z"}]');
+EXEC #comprar N'Compra: mas alla de tres meses (51161)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51161;
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T13:30:00-06:00"}]');
+EXEC #comprar N'Compra: 13:30 abarca dos turnos (PROVISIONAL P-24, 51161)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51161;
+EXEC #huella @h2 OUTPUT;
+DECLARE @okh bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
+EXEC #verificar N'Compra: ninguno de los rechazos escribe nada, ni el evento (huella igual)', @okh, N'la huella cambio';
+-- Aprobada: un servicio general de dia y uno de especialidad de noche (en linea si se reserva de noche, D-94 punto 1) xd
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T10:30:00-06:00"},{"idServicio":', @ecg, N',"idEspecialidad":', @car, N',"inicio":"2027-03-11T03:00:00Z"}]');
+EXEC #comprar N'Compra: aprobada con dos lineas (una de noche)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000002', 'approved', @ref, 0;
+DECLARE @folio varchar(20) = (SELECT TOP (1) folio FROM #compra), @r int;
+SELECT @r = id_reserva_servicio FROM dbo.reserva_servicio WHERE folio = @folio;
+INSERT INTO #ctx (k, v) VALUES ('m6_res', @r);
+DECLARE @ok bit = CASE WHEN (SELECT COUNT(*) FROM #compra WHERE outcome = 'matched' AND alreadyProcessed = 0 AND total = 770.00) = 2
+                AND EXISTS (SELECT 1 FROM dbo.reserva_servicio WHERE id_reserva_servicio = @r AND canal_reserva = 'online' AND id_paciente = @pac AND id_cuenta_reserva = @cta AND fecha_creacion = @ref)
+                AND (SELECT COUNT(*) FROM dbo.solicitud_servicio WHERE id_reserva_servicio = @r AND estado_cumplimiento = 'to_perform') = 2
+                AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio WHERE id_reserva_servicio = @r AND id_servicio = @qs AND fecha_inicio_programado = '2027-03-10T16:30:00' AND id_turno_programado = 1
+                            AND nombre_laboratorio_congelado = N'Laboratorio de Servicios generales' AND precio_unitario = 320.00)
+                AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio WHERE id_reserva_servicio = @r AND id_servicio = @ecg AND id_turno_programado = 3
+                            AND nombre_laboratorio_congelado = N'Laboratorio de ' + (SELECT nombre FROM dbo.especialidad WHERE id_especialidad = @car))
+                AND EXISTS (SELECT 1 FROM dbo.pago_en_linea AS p JOIN dbo.evento_proveedor_pago AS e ON e.id_evento_proveedor_pago = p.id_evento_proveedor_pago
+                            WHERE p.id_reserva_servicio = @r AND p.monto = 770.00 AND e.resultado_coincidencia = 'matched' AND e.clave_deduplicacion = 'SRV:6f1c1d2e-0000-4000-8000-000000000002')
+                AND (SELECT COUNT(*) FROM dbo.bitacora_solicitud_servicio AS b JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = b.id_solicitud_servicio
+                     WHERE ss.id_reserva_servicio = @r AND b.aspecto = 'request' AND b.tipo_actor = 'patient' AND b.id_cuenta_actor = @cta) = 2
+                AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss CROSS APPLY dbo.fn_pago_solicitud(ss.id_solicitud_servicio) AS p WHERE ss.id_reserva_servicio = @r AND (p.pagada = 0 OR p.canal_pago <> 'online'))
+                THEN 1 ELSE 0 END;
+EXEC #verificar N'Compra (D-83, RN-33): una reserva en linea, dos solicitudes por realizar con nombre, precio, turno y laboratorio congelados, un pago verificado y su bitacora', @ok, N'compra incorrecta';
+EXEC #huella @h1 OUTPUT;
+EXEC #comprar N'Compra: la misma clave con el mismo contenido devuelve lo guardado', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000002', 'approved', '2027-03-02T00:00:00', 0;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #compra WHERE alreadyProcessed = 1 AND folio = @folio) = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'Compra: la repeticion trae alreadyProcessed = 1 y el mismo folio', @ok, N'repeticion incorrecta';
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T17:30:00Z"}]');
+EXEC #comprar N'Compra: la misma clave con otro contenido (51162)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000002', 'approved', @ref, 51162;
+EXEC #huella @h2 OUTPUT;
+SET @okh = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
+EXEC #verificar N'Compra: la repeticion y la clave reusada no escriben nada (huella igual)', @okh, N'la huella cambio';
+-- Rechazada (D-50): queda el evento y nada mas xd
+DECLARE @res0 int = (SELECT COUNT(*) FROM dbo.reserva_servicio);
+EXEC #comprar N'Compra: el pago rechazado no crea la compra', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000003', 'declined', @ref, 0;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #compra WHERE outcome = 'declined' AND folio IS NULL) = 1 AND (SELECT COUNT(*) FROM dbo.reserva_servicio) = @res0
+                AND EXISTS (SELECT 1 FROM dbo.evento_proveedor_pago WHERE clave_deduplicacion = 'SRV:6f1c1d2e-0000-4000-8000-000000000003' AND resultado_coincidencia = 'declined' AND fecha_verificacion IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'Compra (D-50): el rechazo deja solo el evento, sin reserva ni pago', @ok, N'rechazo incorrecto';
+-- El tutor compra para su menor (D-34, D-45) xd
+DECLARE @menor int = (SELECT v FROM #ctx WHERE k = 'menor'), @tutor int = (SELECT v FROM #ctx WHERE k = 'tutor_cta');
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-12T16:00:00Z"}]');
+EXEC #comprar N'Compra: el tutor del vinculo activo compra para el menor', @menor, @tutor, @l, '6f1c1d2e-0000-4000-8000-000000000004', 'approved', @ref, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.reserva_servicio WHERE folio = (SELECT TOP (1) folio FROM #compra) AND id_paciente = @menor AND id_cuenta_reserva = @tutor) THEN 1 ELSE 0 END;
+EXEC #verificar N'Compra: la reserva del menor queda a su nombre y la hace la cuenta del tutor', @ok, N'reserva incorrecta';
+GO
+
+-- ============================================================ xd
+-- Etapa 2. Lecturas del paciente (pago derivado, estado efectivo, D-109) xd
+-- ============================================================ xd
+CREATE TABLE #lista (requestId int, folio varchar(20), service nvarchar(80), laboratory nvarchar(100), startAt datetime2(3), endAt datetime2(3), shift nvarchar(30),
+                     state varchar(18), stateLabel nvarchar(30), collectionOverdue bit, technician nvarchar(200), arrivedAt datetime2(3), outcomeAt datetime2(3), paid bit,
+                     paymentChannel varchar(10), paidAt datetime2(3), price decimal(12,2), bookingChannel varchar(10), purchasedAt datetime2(3), resultAvailable bit);
+GO
+DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @cta int = (SELECT v FROM #ctx WHERE k = 'pac_cta'), @r int = (SELECT v FROM #ctx WHERE k = 'm6_res'), @ok bit;
+DECLARE @g1 int = (SELECT v FROM #ctx WHERE k = 'g_sol1'), @h1 varchar(400), @h2 varchar(400);
+EXEC #huella @h1 OUTPUT;
+INSERT INTO #lista EXEC dbo.usp_servicios_paciente_con_referencia @id_paciente = @pac, @id_cuenta_actor = @cta, @fecha_referencia = '2027-03-10T16:45:00';
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #lista AS l JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = l.requestId
+                     WHERE ss.id_reserva_servicio = @r AND l.state = 'to_perform' AND l.paid = 1 AND l.paymentChannel = 'online' AND l.bookingChannel = 'online') = 2
+                AND EXISTS (SELECT 1 FROM #lista WHERE requestId = @g1 AND state = 'pending_collection' AND stateLabel = N'Pendiente de cobro' AND collectionOverdue = 0 AND paid = 0) THEN 1 ELSE 0 END;
+EXEC #verificar N'Lecturas: la compra en linea se lee pagada en linea y por realizar; la pendiente de cobro, sin pagar', @ok, N'lectura incorrecta';
+DELETE FROM #lista;
+INSERT INTO #lista EXEC dbo.usp_servicios_paciente_con_referencia @id_paciente = @pac, @id_cuenta_actor = @cta, @fecha_referencia = '2027-03-10T16:45:00.001';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #lista AS l JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = l.requestId
+                            WHERE ss.id_reserva_servicio = @r AND ss.fecha_inicio_programado = '2027-03-10T16:30:00' AND l.state = 'no_show' AND l.stateLabel = N'No acudió') THEN 1 ELSE 0 END;
+EXEC #verificar N'Lecturas (D-89): pasado inicio + 15 sin llegada se lee No acudio sin escribir', @ok, N'estado efectivo incorrecto';
+DELETE FROM #lista;
+INSERT INTO #lista EXEC dbo.usp_servicios_paciente_con_referencia @id_paciente = @pac, @id_cuenta_actor = @cta, @fecha_referencia = '2027-05-10T16:15:00.001';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #lista WHERE requestId = @g1 AND state = 'pending_collection' AND stateLabel = N'Cobro vencido' AND collectionOverdue = 1) THEN 1 ELSE 0 END;
+EXEC #verificar N'Lecturas PROVISIONAL (D-109): una compra prepagada no cobrada pasado inicio + 15 sigue pendiente de cobro con la etiqueta Cobro vencido', @ok, N'etiqueta incorrecta';
+EXEC #huella @h2 OUTPUT;
+DECLARE @okh bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
+EXEC #verificar N'Lecturas: leer no escribe (huella igual)', @okh, N'la huella cambio';
+GO
+CREATE TABLE #detalle (folio varchar(20), patientName nvarchar(200), purchasedAt datetime2(3), bookingChannel varchar(10), total decimal(12,2), transactionId varchar(60),
+                       requestId int, service nvarchar(80), laboratory nvarchar(100), startAt datetime2(3), endAt datetime2(3), shift nvarchar(30), state varchar(18),
+                       stateLabel nvarchar(30), collectionOverdue bit, paid bit, paymentChannel varchar(10), paidAt datetime2(3), price decimal(12,2));
+CREATE TABLE #resultado (requestId int, folio varchar(20), service nvarchar(80), laboratory nvarchar(100), technician nvarchar(200), startAt datetime2(3), endAt datetime2(3),
+                         arrivedAt datetime2(3), generatedAt datetime2(3), version smallint, summary nvarchar(500), isSimulated bit, reportReference nvarchar(260), chartData nvarchar(max));
+GO
+DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @cta int = (SELECT v FROM #ctx WHERE k = 'pac_cta'), @r int = (SELECT v FROM #ctx WHERE k = 'm6_res'), @ok bit, @sql nvarchar(max);
+DECLARE @folio varchar(20) = (SELECT folio FROM dbo.reserva_servicio WHERE id_reserva_servicio = @r);
+INSERT INTO #detalle EXEC dbo.usp_compra_servicio_paciente_con_referencia @folio = @folio, @id_paciente = @pac, @id_cuenta_actor = @cta, @fecha_referencia = '2027-03-02T00:00:00';
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #detalle WHERE folio = @folio AND total = 770.00 AND transactionId LIKE 'SIM-SRV-%' AND bookingChannel = 'online' AND paid = 1) = 2 THEN 1 ELSE 0 END;
+EXEC #verificar N'Detalle: la compra trae su total, la transaccion simulada y sus dos solicitudes', @ok, N'detalle incorrecto';
+DECLARE @ajeno varchar(20) = (SELECT TOP (1) folio FROM dbo.reserva_servicio WHERE id_paciente <> @pac AND id_paciente IS NOT NULL ORDER BY id_reserva_servicio);
+SET @sql = CONCAT(N'EXEC dbo.usp_compra_servicio_paciente_con_referencia @folio = ''', @ajeno, N''', @id_paciente = ', @pac, N', @id_cuenta_actor = ', @cta, N';');
+EXEC #ejecutar N'Detalle: un folio de otro paciente da el mismo error que uno inexistente (51165)', @sql, 51165;
+-- Resultado: solo de un servicio propio y realizado con resultado; la version mas alta xd
+DECLARE @e8 int = (SELECT v FROM #ctx WHERE k = 'e8_sol'), @una int = (SELECT MIN(ss.id_solicitud_servicio) FROM dbo.solicitud_servicio AS ss WHERE ss.id_reserva_servicio = @r);
+SET @sql = CONCAT(N'EXEC dbo.usp_resultado_servicio_paciente_con_referencia @id_paciente = ', @pac, N', @id_cuenta_actor = ', @cta, N', @id_solicitud_servicio = ', @e8, N';');
+EXEC #ejecutar N'Resultado: un realizado sin resultado todavia (51166)', @sql, 51166;
+SET @sql = CONCAT(N'EXEC dbo.usp_resultado_servicio_paciente_con_referencia @id_paciente = ', @pac, N', @id_cuenta_actor = ', @cta, N', @id_solicitud_servicio = ', @una, N';');
+EXEC #ejecutar N'Resultado: un servicio por realizar no tiene resultado (51166)', @sql, 51166;
+DECLARE @otro int = (SELECT MIN(ss.id_solicitud_servicio) FROM dbo.solicitud_servicio AS ss JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio WHERE r.id_paciente <> @pac);
+SET @sql = CONCAT(N'EXEC dbo.usp_resultado_servicio_paciente_con_referencia @id_paciente = ', @pac, N', @id_cuenta_actor = ', @cta, N', @id_solicitud_servicio = ', @otro, N';');
+EXEC #ejecutar N'Resultado: el servicio de otro paciente (51165)', @sql, 51165;
+INSERT INTO dbo.resultado_servicio (id_solicitud_servicio, numero_version, resumen_resultado, es_simulado, tipo_genera, fecha_generacion) VALUES (@e8, 1, N'Resultado simulado v1', 1, 'system', '2027-03-01T17:30:00');
+INSERT INTO dbo.resultado_servicio (id_solicitud_servicio, numero_version, resumen_resultado, es_simulado, tipo_genera, fecha_generacion) VALUES (@e8, 2, N'Resultado simulado v2', 1, 'system', '2027-03-02T17:30:00');
+INSERT INTO #resultado EXEC dbo.usp_resultado_servicio_paciente_con_referencia @id_paciente = @pac, @id_cuenta_actor = @cta, @id_solicitud_servicio = @e8;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #resultado WHERE requestId = @e8 AND version = 2 AND summary = N'Resultado simulado v2' AND isSimulated = 1 AND technician IS NOT NULL) = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'Resultado: la persona de la reserva lee la version mas alta, con el tecnico', @ok, N'resultado incorrecto';
+GO
+
+
+-- ============================================================ xd
+-- Permisos (D-51) xd
 -- ============================================================ xd
 IF EXISTS (SELECT 1 FROM #cfg WHERE usuario IS NOT NULL)
 BEGIN
@@ -459,6 +652,11 @@ BEGIN
     EXEC #como_app N'D-51: la aplicacion no actualiza incidencias (229)', N'UPDATE dbo.incidencia_servicio_sin_pagar SET motivo = N''x'' WHERE 1 = 0;', 229;
     EXEC #como_app N'D-51: la aplicacion no borra incidencias (229)', N'DELETE FROM dbo.incidencia_servicio_sin_pagar WHERE 1 = 0;', 229;
     EXEC #como_app N'D-51: la aplicacion no lee las funciones internas (229)', N'SELECT * FROM dbo.fn_pago_solicitud(1);', 229;
+    EXEC #como_app N'D-51: la aplicacion lee el catalogo en linea', N'SELECT COUNT(*) FROM dbo.vw_servicios_en_linea;', 0;
+    EXEC #como_app N'D-51: la aplicacion lee los horarios por la envoltura', N'EXEC dbo.usp_horarios_servicio @fecha = ''2027-03-10'';', 0;
+    EXEC #como_app N'D-51: la aplicacion no ejecuta la compra interna (229)', N'EXEC dbo.usp_comprar_servicios_en_linea_con_referencia @id_paciente = 1, @id_cuenta_actor = 1, @lineas = N''[]'', @clave_idempotencia = ''6f1c1d2e-0000-4000-8000-0000000000ff'';', 229;
+    EXEC #como_app N'D-51: la aplicacion no lee fn_servicios_paciente (229)', N'SELECT COUNT(*) FROM dbo.fn_servicios_paciente(1, SYSUTCDATETIME());', 229;
+    EXEC #como_app N'D-51: la envoltura de lectura revisa la cuenta (51082)', N'EXEC dbo.usp_servicios_paciente @id_paciente = 1, @id_cuenta_actor = -1;', 51082;
 END
 ELSE
     EXEC #verificar N'D-51: hay un usuario de la aplicacion en rol_portal_paciente para comprobar los permisos', 0, N'sin usuario de la aplicacion';

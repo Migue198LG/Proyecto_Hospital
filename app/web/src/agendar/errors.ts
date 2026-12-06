@@ -89,6 +89,17 @@ const TITLES: Record<ErrorCode, string> = {
   PERIOD_INVALID: 'No se pudo completar la operación.',
   READ_FILTER_INVALID: 'No se pudo completar la operación.',
   METHOD_NOT_ALLOWED: 'No se pudo completar la operación.',
+  ONLINE_SERVICE_NOT_BOOKABLE: 'No se pudo completar la operación.',
+  ONLINE_SERVICE_START_INVALID: 'No se pudo completar la operación.',
+  ONLINE_SERVICE_KEY_REUSED: 'No se pudo completar la operación.',
+  PATIENT_SERVICE_NOT_FOUND: 'No se pudo completar la operación.',
+  SERVICE_RESULT_NOT_READY: 'No se pudo completar la operación.',
+  SERVICE_CHECKIN_PENDING_COLLECTION: 'No se pudo completar la operación.',
+  SERVICE_CHECKIN_ALREADY_DONE: 'No se pudo completar la operación.',
+  SERVICE_CHECKIN_WRONG_STATE: 'No se pudo completar la operación.',
+  SERVICE_CHECKIN_OUTSIDE_WINDOW: 'No se pudo completar la operación.',
+  SERVICE_CHECKIN_NO_SLOT_TODAY: 'No se pudo completar la operación.',
+  SERVICE_TECHNICIAN_INVALID: 'No se pudo completar la operación.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };
 

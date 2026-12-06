@@ -1,0 +1,169 @@
+// Owner: server/DB team (project owner), carril servicios-a. Changes through a reviewed PR. xd
+// In-memory services for USE_MOCKS=true (M6 online purchase and reads; reception check-in): the same rules as 019_servicios.sql in a reduced form.
+// Fictional data; the real behavior is proved in espanol/DB/pruebas/prueba_servicios.sql, not here. xd
+import type {
+  OnlineServiceItem, PatientServiceItem, PatientServicePurchase, PatientServiceResult, PurchaseServicesRequest, PurchaseServicesResponse,
+  ServiceCheckInRequest, ServiceCheckInResponse, ServiceSlot, StaffServiceTodayItem,
+} from '../shared/contract.js';
+import { AppError } from './errors.js';
+import { toOffsetIso } from './time.js';
+
+const OFFSET_MS = 6 * 3_600_000; // America/Mexico_City, fixed UTC-6 (fn_hora_local) xd
+const HALF_HOUR = 30 * 60_000;
+
+const CATALOG: OnlineServiceItem[] = [
+  { serviceId: 1, name: 'Química sanguínea', description: 'Glucosa, urea, creatinina y colesterol.', price: 320, scope: 'general', specialtyId: null, area: 'Servicios generales', laboratory: 'Laboratorio de Servicios generales' },
+  { serviceId: 2, name: 'Electrocardiograma', description: 'Registro de la actividad eléctrica del corazón.', price: 450, scope: 'specialty', specialtyId: 2, area: 'Cardiología', laboratory: 'Laboratorio de Cardiología' },
+  { serviceId: 3, name: 'Vacunación infantil', description: 'Aplicación del esquema de vacunación.', price: 400, scope: 'specialty', specialtyId: 7, area: 'Pediatría', laboratory: 'Laboratorio de Pediatría' },
+];
+
+interface MockRequest extends PatientServiceItem {
+  patientId: number;
+  laboratorySpecialtyId: number | null;
+}
+interface StoredPurchase {
+  key: string;
+  hash: string;
+  response: PurchaseServicesResponse;
+}
+
+let requests: MockRequest[] = [];
+let purchases: StoredPurchase[] = [];
+let nextRequest = 1;
+let nextFolio = 900;
+
+export function resetServicesMock(): void {
+  requests = [];
+  purchases = [];
+  nextRequest = 1;
+  nextFolio = 900;
+}
+
+export const listOnlineServices = (): OnlineServiceItem[] => CATALOG.map((c) => ({ ...c }));
+
+// Local midnight (UTC instant) of a YYYY-MM-DD date xd
+const localMidnight = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + OFFSET_MS);
+const localMinutes = (d: Date) => {
+  const l = new Date(d.getTime() - OFFSET_MS);
+  return l.getUTCHours() * 60 + l.getUTCMinutes();
+};
+// Shift of a one-hour service start: morning [07:00, 14:00), afternoon [14:00, 21:00), night [21:00, 07:00); null when it spans two (P-24) xd
+function shiftOf(start: Date): { id: number; name: string } | null {
+  const m = localMinutes(start);
+  if (m >= 420 && m + 60 <= 840) return { id: 1, name: 'Matutino' };
+  if (m >= 840 && m + 60 <= 1260) return { id: 2, name: 'Vespertino' };
+  const m2 = m < 420 ? m + 1440 : m;
+  if (m2 >= 1260 && m2 + 60 <= 1860) return { id: 3, name: 'Nocturno' };
+  return null;
+}
+const firstStart = (now: Date) => new Date((Math.floor(now.getTime() / HALF_HOUR) + 1) * HALF_HOUR);
+function threeMonthLimit(now: Date): Date {
+  const l = new Date(now.getTime() - OFFSET_MS);
+  const last = new Date(Date.UTC(l.getUTCFullYear(), l.getUTCMonth() + 3, l.getUTCDate() + 1));
+  return new Date(last.getTime() + OFFSET_MS);
+}
+
+export function listSlots(date: string, now = new Date()): ServiceSlot[] {
+  const out: ServiceSlot[] = [];
+  const base = localMidnight(date).getTime();
+  for (let k = 0; k < 48; k++) {
+    const start = new Date(base + k * HALF_HOUR);
+    const shift = shiftOf(start);
+    if (!shift || start < firstStart(now) || start >= threeMonthLimit(now)) continue;
+    out.push({ startAt: toOffsetIso(start), endAt: toOffsetIso(new Date(start.getTime() + 3_600_000)), shiftId: shift.id, shift: shift.name });
+  }
+  return out;
+}
+
+export function purchase(patientId: number, body: PurchaseServicesRequest, key: string, now = new Date()): PurchaseServicesResponse {
+  const hash = JSON.stringify([patientId, [...body.lines].map((l) => [l.serviceId, l.specialtyId ?? null, Date.parse(l.startAt)]).sort()]);
+  const stored = purchases.find((p) => p.key === key);
+  if (stored) {
+    if (stored.hash !== hash) throw new AppError('ONLINE_SERVICE_KEY_REUSED');
+    return { ...stored.response, alreadyProcessed: true };
+  }
+  const lines = body.lines.map((l) => {
+    const item = CATALOG.find((c) => c.serviceId === l.serviceId && (c.specialtyId ?? null) === (l.specialtyId ?? null));
+    if (!item) throw new AppError('ONLINE_SERVICE_NOT_BOOKABLE');
+    const start = new Date(l.startAt);
+    const shift = shiftOf(start);
+    if (!shift || start < firstStart(now) || start >= threeMonthLimit(now)) throw new AppError('ONLINE_SERVICE_START_INVALID');
+    return { item, start, shift };
+  });
+  const folio = `SRV-${new Date(now.getTime() - OFFSET_MS).getUTCFullYear()}-${String(nextFolio++).padStart(6, '0')}`;
+  const paidAt = toOffsetIso(now);
+  const total = lines.reduce((s, l) => s + l.item.price, 0);
+  const transactionId = `SIM-SRV-${key.replace(/-/g, '')}`;
+  const out: PurchaseServicesResponse = { outcome: 'matched', folio, paidAt, total, transactionId, alreadyProcessed: false, lines: [] };
+  for (const l of lines) {
+    const row: MockRequest = {
+      patientId, laboratorySpecialtyId: l.item.specialtyId, requestId: nextRequest++, folio, service: l.item.name, laboratory: l.item.laboratory,
+      startAt: toOffsetIso(l.start), endAt: toOffsetIso(new Date(l.start.getTime() + 3_600_000)), shift: l.shift.name, state: 'to_perform', stateLabel: 'Por realizar',
+      collectionOverdue: false, technician: null, arrivedAt: null, outcomeAt: null, paid: true, paymentChannel: 'online', paidAt, price: l.item.price,
+      bookingChannel: 'online', purchasedAt: paidAt, resultAvailable: false,
+    };
+    requests.push(row);
+    out.lines.push({ requestId: row.requestId, service: row.service, laboratory: row.laboratory, startAt: row.startAt!, endAt: row.endAt!, shift: row.shift, price: row.price });
+  }
+  purchases.push({ key, hash, response: out });
+  return out;
+}
+
+const strip = (r: MockRequest): PatientServiceItem => {
+  const { patientId: _p, laboratorySpecialtyId: _l, ...rest } = r;
+  return { ...rest };
+};
+
+export const listPatientServices = (patientId: number): PatientServiceItem[] => requests.filter((r) => r.patientId === patientId).map(strip).reverse();
+
+export function purchaseDetail(folio: string, patientId: number): PatientServicePurchase {
+  const rows = requests.filter((r) => r.folio === folio && r.patientId === patientId);
+  if (rows.length === 0) throw new AppError('PATIENT_SERVICE_NOT_FOUND');
+  const stored = purchases.find((p) => p.response.folio === folio);
+  return {
+    folio, patientName: 'Paciente Demo', purchasedAt: rows[0].purchasedAt, bookingChannel: rows[0].bookingChannel,
+    total: rows.reduce((s, r) => s + r.price, 0), transactionId: stored?.response.transactionId ?? null,
+    lines: rows.map((r) => ({ requestId: r.requestId, service: r.service, laboratory: r.laboratory, startAt: r.startAt, endAt: r.endAt, shift: r.shift, state: r.state,
+      stateLabel: r.stateLabel, collectionOverdue: r.collectionOverdue, paid: r.paid, paymentChannel: r.paymentChannel, paidAt: r.paidAt, price: r.price })),
+  };
+}
+
+export function result(patientId: number, requestId: number): PatientServiceResult {
+  const r = requests.find((x) => x.requestId === requestId && x.patientId === patientId);
+  if (!r) throw new AppError('PATIENT_SERVICE_NOT_FOUND');
+  if (r.state !== 'performed') throw new AppError('SERVICE_RESULT_NOT_READY');
+  return {
+    requestId, folio: r.folio, service: r.service, laboratory: r.laboratory, technician: r.technician, startAt: r.startAt, endAt: r.endAt, arrivedAt: r.arrivedAt,
+    generatedAt: r.outcomeAt ?? toOffsetIso(new Date()), version: 1, summary: `Resultado simulado de ${r.service}.`, isSimulated: true, reportReference: null, chartData: null,
+  };
+}
+
+// ---- Reception (stage 3): today's services and the check-in with a technician of the laboratory (D-84) xd
+const TECHNICIANS = [
+  { technicianId: 56, name: 'Itzel Barragán Toro', specialtyId: null as number | null, active: true },
+  { technicianId: 49, name: 'Daniel Fierro Lozano', specialtyId: 2, active: true },
+  { technicianId: 60, name: 'Beatriz Ocampo Vite', specialtyId: 2, active: false },
+];
+
+export const listTodayServices = (): StaffServiceTodayItem[] =>
+  requests.map((r) => ({
+    requestId: r.requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, startAt: r.startAt, endAt: r.endAt,
+    state: r.state, stateLabel: r.stateLabel, paid: r.paid, arrivedAt: r.arrivedAt, technician: r.technician,
+  }));
+
+export function checkIn(requestId: number, body: ServiceCheckInRequest, now = new Date()): ServiceCheckInResponse {
+  const r = requests.find((x) => x.requestId === requestId);
+  if (!r) throw new AppError('VALIDATION_ERROR');
+  if (r.state === 'pending_collection') throw new AppError('SERVICE_CHECKIN_PENDING_COLLECTION');
+  if (r.arrivedAt) throw new AppError('SERVICE_CHECKIN_ALREADY_DONE');
+  if (r.state !== 'to_perform') throw new AppError('SERVICE_CHECKIN_WRONG_STATE');
+  const start = r.startAt ? Date.parse(r.startAt) : null;
+  if (start !== null && (now.getTime() < start - 15 * 60_000 || now.getTime() > start + 15 * 60_000)) throw new AppError('SERVICE_CHECKIN_OUTSIDE_WINDOW');
+  const tech = TECHNICIANS.find((t) => t.technicianId === body.technicianId);
+  if (!tech || !tech.active || tech.specialtyId !== r.laboratorySpecialtyId) throw new AppError('SERVICE_TECHNICIAN_INVALID');
+  r.state = 'arrival_registered';
+  r.stateLabel = 'Llegada registrada';
+  r.arrivedAt = toOffsetIso(now);
+  r.technician = tech.name;
+  return { requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, technician: tech.name, startAt: r.startAt!, endAt: r.endAt!, arrivedAt: r.arrivedAt, slotAssigned: false };
+}
