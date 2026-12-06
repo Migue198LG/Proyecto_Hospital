@@ -49,7 +49,11 @@ function ensureEnv() {
 function compose(args) {
   const r = spawnSync('docker', ['compose', ...args], { cwd: root, stdio: 'inherit' });
   if (r.error) { console.error('Docker is not available: install and start Docker Desktop.'); process.exit(1); }
-  if (r.status !== 0) process.exit(r.status ?? 1);
+  if (r.status !== 0) {
+    // Show why the one-shot setup stopped (for example an interrupted build: run npm run demo:reset) xd
+    if (args[0] === 'up') spawnSync('docker', ['compose', 'logs', '--no-log-prefix', '--tail', '5', 'db-init'], { cwd: root, stdio: 'inherit' });
+    process.exit(r.status ?? 1);
+  }
 }
 
 if (cmd === 'down') compose(['down']);
