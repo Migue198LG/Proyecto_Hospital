@@ -3,7 +3,7 @@
   Prueba autocontenida de la compra de servicios en el hospital (021_d94_servicios_hospital.sql y 031, D-94 fase 9, D-105 a D-111, SPEC-007 seccion
   «Compra en el hospital (D-94)»): registro por recepcion (P1), reprogramacion (P2), venta de caja con servicios (P3), revision de la incidencia (P5),
   lecturas de caja, recepcion y administracion, y permisos de la aplicacion (D-51) xd
-  Crea sus propios servicios, medicamento, pacientes y cliente con el prefijo 'PruebaD94' y un numero de corrida nuevo, asi que se puede correr varias
+  Crea sus propios servicios, especialidad, medicamento, pacientes y cliente con el prefijo 'PruebaCatD94' (prueba_catalogos_admin tolera los servicios inactivos 'PruebaCat%') y un numero de corrida nuevo, asi que se puede correr varias
   veces. Toda regla de tiempo se prueba por los procedimientos _con_referencia con instantes fijos en UTC (dia local 2030-03-04 y siguientes, hora
   local = UTC - 6), nunca con el reloj de pared. La llegada, el Realizado y la incidencia del sistema se siembran como dbo: son del carril servicios-a xd
   Uso: sqlcmd -b -I -d <base_de_prueba> -i prueba_compras_servicios_hospital.sql (termina con error si algun caso falla) xd
@@ -150,9 +150,9 @@ GO
 -- ===== Preparacion xd
 DECLARE @ok bit, @sql nvarchar(max);
 DECLARE @run int = ABS(CHECKSUM(NEWID())) % 9000 + 1000;
-WHILE EXISTS (SELECT 1 FROM dbo.servicio WHERE nombre LIKE N'PruebaD94' + CAST(@run AS nvarchar(4)) + N'%')
+WHILE EXISTS (SELECT 1 FROM dbo.servicio WHERE nombre LIKE N'PruebaCatD94' + CAST(@run AS nvarchar(4)) + N'%')
     SET @run = ABS(CHECKSUM(NEWID())) % 9000 + 1000;
-DECLARE @pref nvarchar(20) = N'PruebaD94' + CAST(@run AS nvarchar(4));
+DECLARE @pref nvarchar(20) = N'PruebaCatD94' + CAST(@run AS nvarchar(4));
 DECLARE @usuario sysname = (SELECT TOP (1) dp.name FROM sys.database_role_members AS rm
                             JOIN sys.database_principals AS r ON r.principal_id = rm.role_principal_id AND r.name = N'rol_portal_paciente'
                             JOIN sys.database_principals AS dp ON dp.principal_id = rm.member_principal_id ORDER BY dp.name);
@@ -160,7 +160,12 @@ DECLARE @rc int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identi
 DECLARE @cj int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'CAJ-00001' AND activo = 1);
 DECLARE @ad int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'ADM-00001' AND activo = 1);
 DECLARE @tec int = (SELECT TOP (1) t.id_tecnico FROM dbo.tecnico AS t JOIN dbo.empleado AS e ON e.id_empleado = t.id_tecnico WHERE e.activo = 1 ORDER BY t.id_tecnico);
-DECLARE @esp int = (SELECT TOP (1) id_especialidad FROM dbo.especialidad WHERE activo = 1 ORDER BY id_especialidad);
+-- Especialidad propia de la corrida (activa durante la prueba, inactiva al final) para no ligar servicios de prueba a una de la semilla; @esp2 es de la semilla xd
+DECLARE @codigo char(3) = CHAR(65 + @run % 26) + CHAR(65 + (@run / 26) % 26) + 'Q';
+WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @codigo)
+    SET @codigo = CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + 'Q';
+INSERT INTO dbo.especialidad (nombre, codigo_institucional, precio_consulta, activo) VALUES (@pref + N'E', @codigo, 500.00, 1);
+DECLARE @esp int = SCOPE_IDENTITY();
 DECLARE @esp2 int = (SELECT TOP (1) id_especialidad FROM dbo.especialidad WHERE activo = 1 AND id_especialidad <> @esp ORDER BY id_especialidad);
 DECLARE @sp int = (SELECT id_servicio FROM dbo.servicio WHERE es_personalizado = 1 AND activo = 1);
 INSERT INTO #ctx (k, v) VALUES ('run', CAST(@run AS nvarchar(10))), ('pref', @pref), ('usuario_app', @usuario), ('rc', CAST(@rc AS nvarchar(20))),
@@ -537,6 +542,15 @@ SET @sql = N'DECLARE @x int; SELECT TOP (1) @x = requestId FROM dbo.vw_caja_line
 EXEC #esperar N'D-51: la aplicacion lee las seis vistas', @sql, 0, 1;
 SET @sql = N'DECLARE @x int; SELECT TOP (1) @x = requestId FROM dbo.fn_caja_lineas_por_cobrar(SYSUTCDATETIME());';
 EXEC #esperar N'D-51: la aplicacion no llama las funciones con referencia (229)', @sql, 229, 1;
+GO
+
+-- ===== Limpieza de la bandera: S0 vuelve a la bandera encendida para que la regla de D-111 (solo tres servicios de la semilla con la bandera apagada) siga
+-- valiendo en la copia de prueba si otra prueba la comprueba despues; sus solicitudes conservan el estado con que nacieron (sin ID 12) xd
+UPDATE dbo.servicio SET se_paga_antes = 1 WHERE nombre = (SELECT v FROM #ctx WHERE k = 'pref') + N'S0';
+-- prueba_catalogos_admin cuenta diez especialidades activas, los servicios activos de la semilla (RN-18) y tolera solo los servicios inactivos 'PruebaCat%':
+-- la especialidad y los servicios de la corrida quedan inactivos xd
+UPDATE dbo.especialidad SET activo = 0 WHERE id_especialidad = CAST((SELECT v FROM #ctx WHERE k = 'esp') AS int);
+UPDATE dbo.servicio SET activo = 0 WHERE nombre LIKE (SELECT v FROM #ctx WHERE k = 'pref') + N'S_';
 GO
 
 -- ===== Resultado xd

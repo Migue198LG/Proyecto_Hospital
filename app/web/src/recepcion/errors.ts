@@ -101,6 +101,17 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   SERVICE_NOT_SELLABLE: 'No se pudo decidir la solicitud.',
   SERVICE_START_RULE: 'No se pudo decidir la solicitud.',
   SERVICE_MANDATORY_CHARGE_MISSING: 'No se pudo decidir la solicitud.',
+  ONLINE_SERVICE_NOT_BOOKABLE: 'No se pudo decidir la solicitud.',
+  ONLINE_SERVICE_START_INVALID: 'No se pudo decidir la solicitud.',
+  ONLINE_SERVICE_KEY_REUSED: 'No se pudo decidir la solicitud.',
+  PATIENT_SERVICE_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  SERVICE_RESULT_NOT_READY: 'No se pudo decidir la solicitud.',
+  SERVICE_CHECKIN_PENDING_COLLECTION: 'No se pudo decidir la solicitud.',
+  SERVICE_CHECKIN_ALREADY_DONE: 'No se pudo decidir la solicitud.',
+  SERVICE_CHECKIN_WRONG_STATE: 'No se pudo decidir la solicitud.',
+  SERVICE_CHECKIN_OUTSIDE_WINDOW: 'No se pudo decidir la solicitud.',
+  SERVICE_CHECKIN_NO_SLOT_TODAY: 'No se pudo decidir la solicitud.',
+  SERVICE_TECHNICIAN_INVALID: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };
 

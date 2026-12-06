@@ -24,6 +24,7 @@ import { paymentsRouter } from './routes/payments.js';
 import { receiptsRouter } from './routes/receipts.js';
 import { staffRouter } from './routes/staff.js';
 import { servicesHospitalRouter } from './routes/servicesHospital.js';
+import { servicesRouter } from './routes/services.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -72,6 +73,7 @@ export function createApp(): express.Express {
   app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception, cashier, administrator), lane servicios-c xd
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter);
+  app.use('/api', servicesRouter); // carril servicios-a: catalog, slots, online purchase and reads of the patient (M6) xd
   // Unknown API paths answer JSON instead of falling through to the static files xd
   app.use('/api', (_req, _res, next) => next(new AppError('NOT_FOUND')));
 

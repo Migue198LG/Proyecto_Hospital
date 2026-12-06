@@ -87,6 +87,18 @@ export type ErrorCode =
   | 'PERIOD_INVALID'
   | 'READ_FILTER_INVALID'
   | 'METHOD_NOT_ALLOWED'
+  // Services, online part and check-in (019_servicios.sql, carril servicios-a; block 51160-51179) xd
+  | 'ONLINE_SERVICE_NOT_BOOKABLE'
+  | 'ONLINE_SERVICE_START_INVALID'
+  | 'ONLINE_SERVICE_KEY_REUSED'
+  | 'PATIENT_SERVICE_NOT_FOUND'
+  | 'SERVICE_RESULT_NOT_READY'
+  | 'SERVICE_CHECKIN_PENDING_COLLECTION'
+  | 'SERVICE_CHECKIN_ALREADY_DONE'
+  | 'SERVICE_CHECKIN_WRONG_STATE'
+  | 'SERVICE_CHECKIN_OUTSIDE_WINDOW'
+  | 'SERVICE_CHECKIN_NO_SLOT_TODAY'
+  | 'SERVICE_TECHNICIAN_INVALID'
   // In-hospital service purchases (D-94 phase 9, 021_d94_servicios_hospital.sql, block 51120-51139), lane servicios-c xd
   | 'SERVICE_NIGHT_IN_PERSON'
   | 'SERVICE_COLLECTION_EXPIRED'
@@ -946,6 +958,145 @@ export interface DoctorPatientLogItem {
   cost: number;
   patient: string;
   diagnosis: string | null;
+}
+
+// ---- Services, online part (M6; D-83, D-94, D-96; 019_servicios.sql, carril servicios-a) xd
+/** GET /api/services/catalog: one row per service and laboratory offered online (a specialty service once per linked active specialty, D-96) */
+export interface OnlineServiceItem {
+  serviceId: number;
+  name: string;
+  description: string | null;
+  price: number;
+  scope: 'general' | 'specialty';
+  specialtyId: number | null;
+  area: string;
+  laboratory: string;
+}
+/** GET /api/services/slots?date=YYYY-MM-DD: one-hour starts on the 30-minute grid, from the next slot up to three months (no capacity limit, D-83) */
+export interface ServiceSlot {
+  startAt: string;
+  endAt: string;
+  shiftId: number;
+  shift: string;
+}
+/** POST /api/services/purchases (header Idempotency-Key: UUID): paid in the same step (D-83); 1 to 10 lines */
+export interface PurchaseServicesRequest {
+  patientId?: number;
+  lines: Array<{ serviceId: number; specialtyId?: number | null; startAt: string }>;
+}
+export interface PurchasedServiceLine {
+  requestId: number;
+  service: string;
+  laboratory: string;
+  startAt: string;
+  endAt: string;
+  shift: string | null;
+  price: number;
+}
+export interface PurchaseServicesResponse {
+  outcome: 'matched' | 'declined';
+  folio: string | null;
+  paidAt: string | null;
+  total: number | null;
+  transactionId: string | null;
+  alreadyProcessed: boolean;
+  lines: PurchasedServiceLine[];
+}
+/** Realization state (RN-39, D-94): pending_collection is a reception purchase not yet collected; stateLabel carries the derived "Cobro vencido" (D-109) */
+export type ServiceRequestState = 'pending_collection' | 'to_perform' | 'arrival_registered' | 'performed' | 'no_show';
+/** GET /api/services?patientId=: the patient's services with the effective state (D-89) and the derived payment (no result content, RN-14) */
+export interface PatientServiceItem {
+  requestId: number;
+  folio: string;
+  service: string;
+  laboratory: string;
+  startAt: string | null;
+  endAt: string | null;
+  shift: string | null;
+  state: ServiceRequestState;
+  stateLabel: string;
+  collectionOverdue: boolean;
+  technician: string | null;
+  arrivedAt: string | null;
+  outcomeAt: string | null;
+  paid: boolean;
+  paymentChannel: 'online' | 'cashier' | null;
+  paidAt: string | null;
+  price: number;
+  bookingChannel: 'online' | 'cashier';
+  purchasedAt: string;
+  resultAvailable: boolean;
+}
+/** GET /api/services/purchases/:folio?patientId=: the purchase receipt data (UI-P10 step 4) */
+export interface PatientServicePurchase {
+  folio: string;
+  patientName: string;
+  purchasedAt: string;
+  bookingChannel: 'online' | 'cashier';
+  total: number;
+  transactionId: string | null;
+  lines: Array<Pick<PatientServiceItem, 'requestId' | 'service' | 'laboratory' | 'startAt' | 'endAt' | 'shift' | 'state' | 'stateLabel' | 'collectionOverdue' | 'paid' | 'paymentChannel' | 'paidAt' | 'price'>>;
+}
+/** GET /api/services/:requestId/result?patientId=: simulated result, only for the person of the booking (RN-14, RN-53, D-48) */
+export interface PatientServiceResult {
+  requestId: number;
+  folio: string;
+  service: string;
+  laboratory: string;
+  technician: string | null;
+  startAt: string | null;
+  endAt: string | null;
+  arrivedAt: string | null;
+  generatedAt: string;
+  version: number;
+  summary: string | null;
+  isSimulated: boolean;
+  reportReference: string | null;
+  chartData: string | null;
+}
+
+// ---- Services, reception check-in (D-83, D-84, D-110; 019_servicios.sql, carril servicios-a). Hospital network and role receptionist; no result or clinical data (RN-14) xd
+/** GET /api/staff/services/today?date=YYYY-MM-DD: the day's services (a service the cashier added without a slot is listed while it waits, D-110) */
+export interface StaffServiceTodayItem {
+  requestId: number;
+  folio: string;
+  customer: string;
+  service: string;
+  laboratory: string;
+  startAt: string | null;
+  endAt: string | null;
+  state: ServiceRequestState;
+  stateLabel: string;
+  paid: boolean;
+  arrivedAt: string | null;
+  technician: string | null;
+}
+/** GET /api/staff/services/technicians?requestId=: active technicians of the request's laboratory (D-84) */
+export interface ServiceTechnicianItem {
+  technicianId: number;
+  name: string;
+  laboratory: string;
+}
+/** POST /api/staff/services/:requestId/check-in: reception records the arrival and assigns a technician of the laboratory */
+export interface ServiceCheckInRequest {
+  technicianId: number;
+  documentType: 'ine' | 'passport' | 'other';
+  documentOtherName?: string | null;
+  guardianId?: number | null;
+  notes?: string | null;
+}
+export interface ServiceCheckInResponse {
+  requestId: number;
+  folio: string;
+  customer: string;
+  service: string;
+  laboratory: string;
+  technician: string;
+  startAt: string;
+  endAt: string;
+  arrivedAt: string;
+  /** true when the check-in assigned the slot of a service the cashier added (D-110) */
+  slotAssigned: boolean;
 }
 
 // ---- In-hospital service purchases (D-94 phase 9; D-105 to D-111; 021_d94_servicios_hospital.sql and 031), lane servicios-c. Mounted under /api/staff behind
