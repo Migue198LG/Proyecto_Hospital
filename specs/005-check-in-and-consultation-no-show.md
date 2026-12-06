@@ -106,4 +106,4 @@ Consultation check-in: `prueba_llegadas.sql` passes with 66 OK and 0 FALLA, and 
 
 - `fn_consultas_doctor` reports an unpaid appointment (status 1) as `not_applicable`: there is no consultation to start. `GET /api/staff/doctor/consultations` adds the `to_close` rows that started within the last 24 hours when the requested day is today (the D-57 window), so a consultation left to close the day before does not disappear at midnight.
 - `prueba_listas_llegadas.sql` adds the unpaid case; `lists.test.ts` tests the carry-over lower bound and that no status 1 row reads `not_started`.
-- Verification (temporary database, `025_revision_final.sql` run twice without error): `prueba_corte_identidad` 62, `prueba_listas_llegadas` 54, `prueba_registro_personas` 198, `prueba_administracion_lecturas` 108 cases, 0 failures; Node tests 152 pass.
+- Verification (temporary database, `025_revision_final.sql` run twice without error): `prueba_corte_identidad` 62, `prueba_listas_llegadas` 54, `prueba_registro_personas` 198, `prueba_administracion_lecturas` 109 cases, 0 failures (2026-12-05, after the D-117 effective-state fix; the other 11 suites also green); Node tests 152 pass.
