@@ -88,6 +88,12 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   STOCK_RULE: 'No se pudo decidir la solicitud.',
   PERIOD_INVALID: 'No se pudo decidir la solicitud.',
   READ_FILTER_INVALID: 'No se pudo decidir la solicitud.',
+  SCHEDULE_RULE: 'No se pudo decidir la solicitud.',
+  SCHEDULE_ROOM_CONFLICT: 'No se pudo decidir la solicitud.',
+  SCHEDULE_STRANDS_APPOINTMENTS: 'No se pudo decidir la solicitud.',
+  SCHEDULE_UNCHANGED: 'No se pudo decidir la solicitud.',
+  ABSENCE_RULE: 'No se pudo decidir la solicitud.',
+  ABSENCE_OVERLAPS_APPOINTMENTS: 'No se pudo decidir la solicitud.',
   METHOD_NOT_ALLOWED: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };

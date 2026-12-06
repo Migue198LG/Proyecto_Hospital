@@ -628,6 +628,8 @@ Intervalo con fechas durante el cual un doctor no está disponible pese a los bl
 | reason | nvarchar(200) | sí |  |  |  | Motivo opcional |
 | created_by_account_id | int | no |  | FK → user_account.user_account_id |  | Recepcionista o administrador que lo registró |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante de creación en UTC |
+| start_time_local | time(0) | sí |  |  | CK las dos horas nulas o las dos con valor, en la rejilla de 30 minutos, y el intervalo no es vacío (`ck_indisponibilidad_doctor_horas`) | Hora local en que empieza el primer día; nulo significa días completos (027, SPEC-011; PROVISIONAL, sin ID: lectura del dueño de que una ausencia lleva hora de inicio y de fin) |
+| end_time_local | time(0) | sí |  |  | Mismo CK | Hora local en que termina el último día, exclusiva; nulo significa días completos (027) |
 
 ### appointment_status
 

@@ -86,6 +86,12 @@ export type ErrorCode =
   | 'STOCK_RULE'
   | 'PERIOD_INVALID'
   | 'READ_FILTER_INVALID'
+  | 'SCHEDULE_RULE'
+  | 'SCHEDULE_ROOM_CONFLICT'
+  | 'SCHEDULE_STRANDS_APPOINTMENTS'
+  | 'SCHEDULE_UNCHANGED'
+  | 'ABSENCE_RULE'
+  | 'ABSENCE_OVERLAPS_APPOINTMENTS'
   | 'METHOD_NOT_ALLOWED'
   | 'INTERNAL_ERROR';
 
@@ -94,6 +100,8 @@ export interface ApiError {
   message: string;
   /** Only with RATE_LIMITED from the sign-in: whole minutes (rounded up, at least 1) left of the lock on the access value; the same Retry-After header carries seconds. */
   retryAfterMinutes?: number;
+  /** Only with SCHEDULE_STRANDS_APPOINTMENTS and ABSENCE_OVERLAPS_APPOINTMENTS (027): the folios of the appointments in the way, at most 20 xd */
+  folios?: string[];
 }
 
 /** GET /api/health */
@@ -933,4 +941,64 @@ export interface DoctorPatientLogItem {
   cost: number;
   patient: string;
   diagnosis: string | null;
+}
+
+// Doctor schedules by blocks and absences (SPEC-011, 027_personal_horarios.sql). Times are local "HH:MM", dates local "YYYY-MM-DD" xd
+export interface ScheduleBlockItem {
+  blockId: number;
+  doctorId: number;
+  weekday: number;
+  weekdayName: string;
+  shift: 'morning' | 'afternoon';
+  startTime: string;
+  endTime: string;
+  roomId: number;
+  roomCode: string;
+  validFrom: string;
+  validTo: string | null;
+  isCurrent: boolean;
+  isFuture: boolean;
+}
+/** One block of the weekly schedule; two blocks of the same day and shift are separated by a break of at least 30 minutes (P-03, PROVISIONAL) */
+export interface ScheduleBlockInput {
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  roomId: number;
+}
+/** PUT /api/staff/reception/doctors/:doctorId/schedule: the complete list of blocks in force from effectiveFrom */
+export interface ChangeScheduleRequest {
+  effectiveFrom: string;
+  blocks: ScheduleBlockInput[];
+  reason?: string;
+}
+export interface ChangeScheduleResponse {
+  doctorId: number;
+  effectiveFrom: string;
+  openedBlocks: number;
+  closedBlocks: number;
+  blocks: ScheduleBlockItem[];
+}
+export interface RoomOption {
+  roomId: number;
+  code: string;
+  name: string;
+  floor: number | null;
+}
+export interface DoctorAbsenceItem {
+  absenceId: number;
+  doctorId: number;
+  startDate: string;
+  startTime: string | null;
+  endDate: string;
+  endTime: string | null;
+  reason: string | null;
+}
+/** POST /api/staff/reception/doctors/:doctorId/absences: without times the absence covers whole days */
+export interface AddAbsenceRequest {
+  startDate: string;
+  startTime?: string;
+  endDate: string;
+  endTime?: string;
+  reason?: string;
 }

@@ -127,3 +127,10 @@ export const VIEW_ADMIN_ROOMS = 'vw_admin_consultorios'; // roomId, code, name, 
 export const PROC_ADMIN_APPOINTMENT_STATUS_LOG = 'usp_listar_bitacora_estado_cita'; // @identificador_administrador, @desde date, @hasta date, @folio, @pagina, @tamano, @total OUTPUT -> logId, loggedAt (UTC), folio, previousStatus, newStatus, cost, policy, band, refundedAmount, actor, reason xd
 export const PROC_ADMIN_CONSULTATION_HISTORY = 'usp_listar_historial_consulta'; // same parameters -> logId, loggedAt (UTC), username, role, ip, folio, doctor, patient, prescriptionFolio, outcome, specialty, room xd
 export const PROC_DOCTOR_PATIENT_LOG = 'usp_listar_bitacora_citas_paciente'; // @identificador_doctor, @id_paciente, @nombre_paciente, @pagina, @tamano, @total OUTPUT -> logId, loggedAt, folio, appointmentAt, status, doctor, specialty, cost, patient, diagnosis xd
+
+// Doctor schedules by blocks and absences (027_personal_horarios.sql; reception only, D-51: wrappers and views)
+export const PROC_CHANGE_DOCTOR_SCHEDULE = 'usp_cambiar_horario_doctor'; // @hash_token, @id_doctor, @fecha_vigencia_inicio, @bloques (JSON), @motivo, @ip_cliente -> 2 result sets: summary, blocks xd
+export const PROC_ADD_DOCTOR_ABSENCE = 'usp_agregar_ausencia_doctor'; // @hash_token, @id_doctor, @fecha_inicio, @hora_inicio, @fecha_fin, @hora_fin, @motivo, @ip_cliente -> doctorId, absenceId, startDate, startTime, endDate, endTime, reason, createdAt xd
+export const VIEW_DOCTOR_SCHEDULE = 'vw_horario_doctor'; // doctorId, blockId, weekday, weekdayName, shift, startTime, endTime, roomId, roomCode, validFrom, validTo, isCurrent, isFuture (text times and dates) xd
+export const VIEW_RECEPTION_ROOMS = 'vw_consultorios_recepcion'; // roomId, code, name, floor (active rooms) xd
+export const VIEW_DOCTOR_ABSENCES = 'vw_ausencias_doctor'; // doctorId, absenceId, startDate, startTime, endDate, endTime, reason, createdAt (those not ended) xd

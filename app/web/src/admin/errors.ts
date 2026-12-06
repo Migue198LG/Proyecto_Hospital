@@ -88,6 +88,12 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   STOCK_RULE: 'No se pudo cargar la revisión.',
   PERIOD_INVALID: 'No se pudo cargar la revisión.',
   READ_FILTER_INVALID: 'No se pudo cargar la revisión.',
+  SCHEDULE_RULE: 'No se pudo cargar la revisión.',
+  SCHEDULE_ROOM_CONFLICT: 'No se pudo cargar la revisión.',
+  SCHEDULE_STRANDS_APPOINTMENTS: 'No se pudo cargar la revisión.',
+  SCHEDULE_UNCHANGED: 'No se pudo cargar la revisión.',
+  ABSENCE_RULE: 'No se pudo cargar la revisión.',
+  ABSENCE_OVERLAPS_APPOINTMENTS: 'No se pudo cargar la revisión.',
   METHOD_NOT_ALLOWED: 'No se pudo cargar la revisión.',
   INTERNAL_ERROR: 'No se pudo cargar la revisión.',
 };
