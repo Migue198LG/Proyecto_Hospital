@@ -397,8 +397,6 @@ SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cue
 EXEC #esperar N'P2: un horario nuevo que abarca dos turnos (51131)', @sql, 51131;
 SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {ae}, @nuevo_inicio = ''2030-03-04T13:00:00-06:00'', @fecha_referencia = ''2030-03-04T19:20:00'';';
 EXEC #esperar N'P2: un horario nuevo antes del siguiente espacio (51131)', @sql, 51131;
-SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {ae}, @nuevo_inicio = ''2030-03-05T15:00:00-06:00'', @fecha_referencia = ''2030-03-05T04:00:00'';';
-EXEC #esperar N'P2 N1: recepcion no reprograma de noche (51120)', @sql, 51120;
 EXEC #igual N'P2: ningun rechazo escribio nada', 'f5';
 SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {ae}, @nuevo_inicio = ''2030-03-04T15:00:00-06:00'', @fecha_referencia = ''2030-03-04T19:15:00.001'';';
 EXEC #esperar N'D-109: recepcion reprograma la compra vencida al mismo renglon', @sql, 0;
@@ -410,6 +408,37 @@ EXEC #verificar N'D-109: mismo folio, precio congelado, horario nuevo y bitacora
 EXEC #cobro N'D-94-5: la compra reprogramada se cobra en su horario nuevo', 0, N'{run}-v4', N'@id_paciente = {p}', N'[{"idSolicitudServicio":{ae}}]', N'200.00', N'2030-03-04T20:50:00';
 -- La compra B (S1 de 12:00) vencida no se cobra; reprogramada si xd
 EXEC #cobro N'D-94-5: la compra B vencida no se cobra (51121)', 51121, N'{run}-v5', N'@id_paciente = {p}', N'[{"idSolicitudServicio":{b1}}]', N'150.00', N'2030-03-04T20:50:00';
+GO
+
+-- ===== Revision 2026-12-06: una compra Cobro vencido protege su laboratorio (D-109), la especialidad con compras vivas no se renombra, y la
+-- reprogramacion valida el laboratorio y ya no depende de la hora de la referencia xd
+DECLARE @sql nvarchar(max), @ok bit, @clave_e nvarchar(60) = (SELECT v FROM #ctx WHERE k = 'run') + N'-E';
+EXEC #registro N'Revision: recepcion registra la compra E de P2 (SE a las 12:00)', 0, N'{run}-E', N'@id_paciente = {p2}',
+    N'[{"idServicio":{se},"inicio":"2030-03-04T12:00:00-06:00","idEspecialidad":{esp}}]', N'200.00', N'2030-03-04T16:00:00';
+EXEC #solicitud 'e1', @clave_e, 'se';
+SET @ok = CASE WHEN dbo.fn_solicitud_ocupa_laboratorio('pending_collection', '2030-03-04T18:00:00', '2030-03-04T19:00:00', '2030-06-01T00:00:00') = 1
+                AND dbo.fn_solicitud_ocupa_laboratorio('to_perform', '2030-03-04T18:00:00', '2030-03-04T19:00:00', '2030-03-04T18:15:00.001') = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Revision 2 (D-109): un Pendiente de cobro protege su laboratorio aunque el cobro haya vencido; un por realizar vencido no', @ok, N'proteccion';
+-- Una segunda liga activa del servicio SE, para que la desactivacion no se rechace por ser su unica liga (D-104) xd
+INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo) VALUES (CAST((SELECT v FROM #ctx WHERE k = 'esp2') AS int), CAST((SELECT v FROM #ctx WHERE k = 'se') AS int), 1);
+EXEC #foto 'f5b';
+SET @sql = N'EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''ADM-00001'', @id_especialidad = {esp}, @activo = 0, @fecha_referencia = ''2030-03-05T16:00:00'';';
+EXEC #esperar N'Revision 2 (D-109): con una compra Cobro vencido en su laboratorio la especialidad no se desactiva (51044)', @sql, 51044;
+UPDATE dbo.especialidad_servicio SET activo = 0 WHERE id_servicio = CAST((SELECT v FROM #ctx WHERE k = 'se') AS int) AND id_especialidad = CAST((SELECT v FROM #ctx WHERE k = 'esp2') AS int);
+SET @sql = N'EXEC dbo.usp_editar_especialidad @identificador_administrador = ''ADM-00001'', @id_especialidad = {esp}, @nombre = N''{pref}Renombrada'';';
+EXEC #esperar N'Revision 1: con compras vivas en su laboratorio la especialidad no se renombra (51045)', @sql, 51045;
+SET @ok = CASE WHEN (SELECT nombre FROM dbo.especialidad WHERE id_especialidad = CAST((SELECT v FROM #ctx WHERE k = 'esp') AS int)) = (SELECT v FROM #ctx WHERE k = 'pref') + N'E' THEN 1 ELSE 0 END;
+EXEC #verificar N'Revision 1: el nombre de la especialidad no cambio', @ok, N'se renombro';
+EXEC #igual N'Revision 1 y 2: los rechazos no escribieron nada', 'f5b';
+-- Sin liga vigente el laboratorio congelado ya no ofrece el servicio: la reprogramacion se rechaza (51130) xd
+UPDATE dbo.especialidad_servicio SET activo = 0 WHERE id_servicio = CAST((SELECT v FROM #ctx WHERE k = 'se') AS int) AND id_especialidad = CAST((SELECT v FROM #ctx WHERE k = 'esp') AS int);
+SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {e1}, @nuevo_inicio = ''2030-03-05T10:00:00-06:00'', @fecha_referencia = ''2030-03-04T19:20:00'';';
+EXEC #esperar N'Revision 5: sin liga vigente a su laboratorio la compra no se reprograma (51130)', @sql, 51130;
+UPDATE dbo.especialidad_servicio SET activo = 1 WHERE id_servicio = CAST((SELECT v FROM #ctx WHERE k = 'se') AS int) AND id_especialidad = CAST((SELECT v FROM #ctx WHERE k = 'esp') AS int);
+SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {e1}, @nuevo_inicio = ''2030-03-05T10:00:00-06:00'', @fecha_referencia = ''2030-03-05T04:00:00'';';
+EXEC #esperar N'Revision 5: recepcion reprograma de noche (22:00 local) una compra vencida a un inicio de dia', @sql, 0;
+SET @ok = CASE WHEN (SELECT fecha_inicio_programado FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = CAST((SELECT v FROM #ctx WHERE k = 'e1') AS int)) = '2030-03-05T16:00:00' THEN 1 ELSE 0 END;
+EXEC #verificar N'Revision 5: la compra E quedo en su horario nuevo', @ok, N'horario';
 GO
 
 -- ===== D-94 punto 2, D-105, D-107: servicio de pago despues, Realizado, por cobrar, incidencia, cargo obligatorio y revision xd

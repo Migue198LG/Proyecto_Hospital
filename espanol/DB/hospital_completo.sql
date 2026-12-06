@@ -11112,14 +11112,15 @@ END;
 GO
 
 -- Si una solicitud ocupa todavia su laboratorio (guardas del catalogo, H3 de la nota de D-94): por realizarse sin horario (la agrego la caja, D-110;
--- no vence); por realizarse o pendiente de cobro hasta inicio + 15 minutos inclusive (PROVISIONAL (D-109): un pendiente de cobro vencido no
--- protege); con la llegada registrada hasta el fin de su hora xd
+-- no vence); pendiente de cobro siempre, tambien con el cobro vencido (D-109: la compra nunca vence ni se cancela y recepcion la reprograma en
+-- su laboratorio); por realizarse hasta inicio + 15 minutos inclusive; con la llegada registrada hasta el fin de su hora xd
 CREATE OR ALTER FUNCTION dbo.fn_solicitud_ocupa_laboratorio (@estado varchar(18), @inicio datetime2(3), @fin datetime2(3), @ref datetime2(3))
 RETURNS bit
 AS
 BEGIN
     RETURN CAST(CASE WHEN @estado = 'to_perform' AND @inicio IS NULL THEN 1
-                     WHEN @estado IN ('to_perform', 'pending_collection') AND DATEADD(minute, 15, @inicio) >= @ref THEN 1
+                     WHEN @estado = 'pending_collection' THEN 1
+                     WHEN @estado = 'to_perform' AND DATEADD(minute, 15, @inicio) >= @ref THEN 1
                      WHEN @estado = 'arrival_registered' AND @fin > @ref THEN 1
                      ELSE 0 END AS bit);
 END;
@@ -11287,6 +11288,15 @@ BEGIN
                          AND ss.nombre_laboratorio_congelado <> N'Laboratorio de ' + @nombre_ant
                          AND dbo.fn_solicitud_ocupa_laboratorio(ss.estado_cumplimiento, ss.fecha_inicio_programado, ss.fecha_fin_programado, @ref) = 1)
                 THROW 51043, N'Ese nombre es el de un laboratorio con servicios pagados por realizarse; no se usa hasta que se realicen.', 1;
+            -- Revision 2026-12-06: la llegada compara el laboratorio VIGENTE del tecnico con el CONGELADO de la solicitud; renombrar la especialidad
+            -- con compras vivas en su laboratorio las dejaria sin llegada posible (51172) y el barrido las volveria No acudio. Se rechaza el
+            -- renombre (51045, regla de servicios) mientras alguna solicitud viva tenga congelado el laboratorio con el nombre anterior; un cambio
+            -- solo de mayusculas o acentos sigue permitido porque la comparacion de la llegada no los distingue xd
+            IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
+                       WHERE ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre_ant
+                         AND ss.nombre_laboratorio_congelado <> N'Laboratorio de ' + @nombre
+                         AND dbo.fn_solicitud_ocupa_laboratorio(ss.estado_cumplimiento, ss.fecha_inicio_programado, ss.fecha_fin_programado, @ref) = 1)
+                THROW 51045, N'La especialidad tiene servicios por realizarse o pendientes de cobro en su laboratorio; no se renombra hasta que se realicen.', 1;
         END;
 
         IF @cambia_nombre = 1
@@ -12096,7 +12106,9 @@ GO
 -- resultado guardado; con otro contenido es 51162 (SKILLS.md "Durable operation identifiers"). @lineas es un arreglo JSON de 1 a 10 objetos
 -- {"idServicio":5,"idEspecialidad":3,"inicio":"2027-03-10T16:30:00Z"} (idEspecialidad nulo u omitido para un servicio general). La compra no lee requiere_receta
 -- (lectura del lienzo PAC-31: sin aviso de receta en linea; RN-36 se verifica antes de realizar el servicio, PROVISIONAL (RN-36) en la llegada). Candados: la clave
--- (servicio_pago_<clave>) y luego el paciente (servicio_paciente_<id>); nunca agenda_citas, porque solo inserta solicitudes que empiezan en el futuro.
+-- (servicio_pago_<clave>), luego agenda_citas (revision 2026-12-06: el mismo protocolo que las guardas del catalogo de 011/019 y que 021, D-104,
+-- para que una desactivacion de especialidad o de liga no se cruce con la lectura del catalogo) y luego el paciente (servicio_paciente_<id>).
+-- @total_esperado es el total que vio la pantalla: tras congelar los precios, si difiere es 51028 y no se escribe nada; entra en la huella de la clave.
 -- Un solo conjunto de resultados, una fila por solicitud con los datos de la compra repetidos (con declined, una fila sin solicitud) xd
 CREATE OR ALTER PROCEDURE dbo.usp_comprar_servicios_en_linea_con_referencia
     @id_paciente int,
@@ -12104,7 +12116,8 @@ CREATE OR ALTER PROCEDURE dbo.usp_comprar_servicios_en_linea_con_referencia
     @lineas nvarchar(max),
     @clave_idempotencia uniqueidentifier,
     @resultado_simulado varchar(10) = 'approved',
-    @fecha_referencia datetime2(3) = NULL
+    @fecha_referencia datetime2(3) = NULL,
+    @total_esperado decimal(12,2) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -12149,7 +12162,8 @@ BEGIN
         IF EXISTS (SELECT 1 FROM @l GROUP BY id_servicio, inicio HAVING COUNT(*) > 1)
             THROW 51009, N'La compra repite el mismo servicio en el mismo inicio.', 1;
         -- Huella del contenido normalizado (paciente y lineas en orden), para reconocer la repeticion de una misma compra xd
-        SET @hash = CONVERT(varchar(64), HASHBYTES('SHA2_256', CONCAT(@id_paciente, N'|',
+        IF @total_esperado IS NOT NULL AND @total_esperado <= 0 THROW 51009, N'El total que mostró la pantalla no es válido.', 1;
+        SET @hash = CONVERT(varchar(64), HASHBYTES('SHA2_256', CONCAT(@id_paciente, N'|', ISNULL(CAST(@total_esperado AS nvarchar(20)), N'-'), N'|',
                         (SELECT STRING_AGG(CONCAT(id_servicio, N':', ISNULL(CAST(id_especialidad AS nvarchar(6)), N'-'), N':', CONVERT(nvarchar(30), inicio, 126)), N';')
                                 WITHIN GROUP (ORDER BY id_servicio, inicio, id_especialidad) FROM @l))), 2);
         SET @guid = LOWER(CONVERT(char(36), @clave_idempotencia));
@@ -12176,7 +12190,9 @@ BEGIN
         END
         ELSE
         BEGIN
-            -- 5. Candado del paciente y reloj, despues de los candados xd
+            -- 5. Candado de la agenda (antes de leer el catalogo), del paciente y reloj, despues de los candados xd
+            EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+            IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
             SET @recurso = N'servicio_paciente_' + CAST(@id_paciente AS nvarchar(12));
             EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
             IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
@@ -12197,6 +12213,9 @@ BEGIN
             IF EXISTS (SELECT 1 FROM @l WHERE inicio < dbo.fn_primer_inicio_servicio(@ref) OR inicio >= dbo.fn_limite_tres_meses(@ref) OR id_turno IS NULL)
                 THROW 51161, N'El horario elegido ya no está disponible: va desde el siguiente espacio hasta tres meses, en un solo turno.', 1;
             SET @total = (SELECT SUM(precio) FROM @l);
+            -- Revision 2026-12-06: el precio vivo se compara con el total que vio la pantalla, como la venta de caja (51028); nada se escribe xd
+            IF @total_esperado IS NOT NULL AND @total <> @total_esperado
+                THROW 51028, N'El total cambió respecto del que mostró la pantalla; no se cobró nada.', 1;
 
             -- 8. Pago simulado: un evento por intento (D-50); un rechazo no se verifica xd
             SET @ev_resultado = CASE WHEN @resultado_simulado = 'declined' THEN 'declined' ELSE 'matched' END;
@@ -12215,6 +12234,7 @@ BEGIN
             BEGIN
                 -- 9. Folio SRV por compra (C-32), reserva, solicitudes congeladas (nombre, precio, laboratorio), pago y bitacora xd
                 SET @num = NEXT VALUE FOR dbo.seq_folio_reserva_servicio;
+                IF @num > 999999 THROW 50021, N'La secuencia de folios de servicio pasó de 999999.', 1;
                 SET @folio = 'SRV-' + CAST(YEAR(dbo.fn_hora_local(@ref)) AS char(4)) + '-' + RIGHT('000000' + CAST(@num AS varchar(6)), 6);
                 INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cliente_sin_cuenta, id_cuenta_reserva, fecha_creacion)
                 VALUES (@folio, 'online', @id_paciente, NULL, @id_cuenta_actor, @ref);
@@ -12267,13 +12287,16 @@ CREATE OR ALTER PROCEDURE dbo.usp_comprar_servicios_en_linea
     @id_paciente int,
     @id_cuenta_actor int,
     @lineas nvarchar(max),
-    @clave_idempotencia uniqueidentifier
+    @clave_idempotencia uniqueidentifier,
+    @total_esperado decimal(12,2) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
+    -- La aplicacion siempre manda el total que vio la pantalla (revision 2026-12-06); sin el es dato faltante xd
+    IF @total_esperado IS NULL THROW 51009, N'Falta el total que mostró la pantalla.', 1;
     EXEC dbo.usp_comprar_servicios_en_linea_con_referencia
         @id_paciente = @id_paciente, @id_cuenta_actor = @id_cuenta_actor, @lineas = @lineas, @clave_idempotencia = @clave_idempotencia,
-        @resultado_simulado = 'approved', @fecha_referencia = NULL;
+        @resultado_simulado = 'approved', @fecha_referencia = NULL, @total_esperado = @total_esperado;
 END;
 GO
 
@@ -13176,6 +13199,7 @@ BEGIN
     SET LOCK_TIMEOUT 5000;
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     DECLARE @rc int, @ref datetime2(3), @recurso nvarchar(255), @num_error int, @inicio datetime2(3), @estado varchar(18), @viejo datetime2(3), @turno tinyint;
+    DECLARE @id_servicio int, @lab nvarchar(100);
     BEGIN TRY
         IF @id_cuenta_recepcion IS NULL OR @id_solicitud_servicio IS NULL OR @nuevo_inicio IS NULL THROW 51009, N'Faltan datos obligatorios de la reprogramación.', 1;
         SET @inicio = CAST(SWITCHOFFSET(@nuevo_inicio, '+00:00') AS datetime2(3));
@@ -13191,15 +13215,19 @@ BEGIN
         SET @recurso = N'solicitud_servicio_' + CAST(@id_solicitud_servicio AS nvarchar(20));
         EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
         IF @rc < 0 THROW 51010, N'La solicitud está ocupada; intente de nuevo.', 1;
-        SELECT @estado = ss.estado_cumplimiento, @viejo = ss.fecha_inicio_programado
+        SELECT @estado = ss.estado_cumplimiento, @viejo = ss.fecha_inicio_programado, @id_servicio = ss.id_servicio, @lab = ss.nombre_laboratorio_congelado
         FROM dbo.solicitud_servicio AS ss WITH (UPDLOCK, HOLDLOCK) WHERE ss.id_solicitud_servicio = @id_solicitud_servicio;
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
 
         IF @estado IS NULL THROW 51125, N'La solicitud de servicio no existe.', 1;
         IF @estado <> 'pending_collection' THROW 51129, N'Solo se reprograma una compra Pendiente de cobro.', 1;
         IF @ref <= DATEADD(minute, 15, @viejo) THROW 51129, N'La compra todavía se puede cobrar en su horario; se reprograma cuando el cobro vence.', 1;
-        IF EXISTS (SELECT 1 FROM dbo.fn_turno_de_instante(@ref) AS t WHERE t.caja_vende_servicios = 0)
-            THROW 51120, N'De noche la caja vende solo medicamentos: la compra se reprograma de día.', 1;
+        -- Revision 2026-12-06: se quito el rechazo por la hora de la referencia (de noche): ninguna decision lo pide; el inicio nuevo de noche sigue
+        -- rechazado (N2). El laboratorio congelado debe seguir saliendo del catalogo con alguna liga vigente (D-96, D-104); si no, 51130 xd
+        IF NOT EXISTS (SELECT 1 WHERE dbo.fn_laboratorio_servicio(CAST(@id_servicio AS smallint), NULL) = @lab)
+           AND NOT EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es
+                           WHERE es.id_servicio = @id_servicio AND dbo.fn_laboratorio_servicio(CAST(@id_servicio AS smallint), es.id_especialidad) = @lab)
+            THROW 51130, N'El laboratorio de la compra ya no ofrece este servicio; no se reprograma.', 1;
         IF @inicio < dbo.fn_primer_inicio_servicio(@ref) OR @inicio >= dbo.fn_limite_tres_meses(@ref)
             THROW 51131, N'El inicio debe ser desde el siguiente espacio de 30 minutos y hasta tres meses adelante.', 1;
         IF EXISTS (SELECT 1 FROM dbo.fn_turno_de_instante(@inicio) AS t WHERE t.caja_vende_servicios = 0)

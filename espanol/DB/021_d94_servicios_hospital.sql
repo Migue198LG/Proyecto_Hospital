@@ -307,6 +307,7 @@ BEGIN
     SET LOCK_TIMEOUT 5000;
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     DECLARE @rc int, @ref datetime2(3), @recurso nvarchar(255), @num_error int, @inicio datetime2(3), @estado varchar(18), @viejo datetime2(3), @turno tinyint;
+    DECLARE @id_servicio int, @lab nvarchar(100);
     BEGIN TRY
         IF @id_cuenta_recepcion IS NULL OR @id_solicitud_servicio IS NULL OR @nuevo_inicio IS NULL THROW 51009, N'Faltan datos obligatorios de la reprogramación.', 1;
         SET @inicio = CAST(SWITCHOFFSET(@nuevo_inicio, '+00:00') AS datetime2(3));
@@ -322,15 +323,19 @@ BEGIN
         SET @recurso = N'solicitud_servicio_' + CAST(@id_solicitud_servicio AS nvarchar(20));
         EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
         IF @rc < 0 THROW 51010, N'La solicitud está ocupada; intente de nuevo.', 1;
-        SELECT @estado = ss.estado_cumplimiento, @viejo = ss.fecha_inicio_programado
+        SELECT @estado = ss.estado_cumplimiento, @viejo = ss.fecha_inicio_programado, @id_servicio = ss.id_servicio, @lab = ss.nombre_laboratorio_congelado
         FROM dbo.solicitud_servicio AS ss WITH (UPDLOCK, HOLDLOCK) WHERE ss.id_solicitud_servicio = @id_solicitud_servicio;
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
 
         IF @estado IS NULL THROW 51125, N'La solicitud de servicio no existe.', 1;
         IF @estado <> 'pending_collection' THROW 51129, N'Solo se reprograma una compra Pendiente de cobro.', 1;
         IF @ref <= DATEADD(minute, 15, @viejo) THROW 51129, N'La compra todavía se puede cobrar en su horario; se reprograma cuando el cobro vence.', 1;
-        IF EXISTS (SELECT 1 FROM dbo.fn_turno_de_instante(@ref) AS t WHERE t.caja_vende_servicios = 0)
-            THROW 51120, N'De noche la caja vende solo medicamentos: la compra se reprograma de día.', 1;
+        -- Revision 2026-12-06: se quito el rechazo por la hora de la referencia (de noche): ninguna decision lo pide; el inicio nuevo de noche sigue
+        -- rechazado (N2). El laboratorio congelado debe seguir saliendo del catalogo con alguna liga vigente (D-96, D-104); si no, 51130 xd
+        IF NOT EXISTS (SELECT 1 WHERE dbo.fn_laboratorio_servicio(CAST(@id_servicio AS smallint), NULL) = @lab)
+           AND NOT EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es
+                           WHERE es.id_servicio = @id_servicio AND dbo.fn_laboratorio_servicio(CAST(@id_servicio AS smallint), es.id_especialidad) = @lab)
+            THROW 51130, N'El laboratorio de la compra ya no ofrece este servicio; no se reprograma.', 1;
         IF @inicio < dbo.fn_primer_inicio_servicio(@ref) OR @inicio >= dbo.fn_limite_tres_meses(@ref)
             THROW 51131, N'El inicio debe ser desde el siguiente espacio de 30 minutos y hasta tres meses adelante.', 1;
         IF EXISTS (SELECT 1 FROM dbo.fn_turno_de_instante(@inicio) AS t WHERE t.caja_vende_servicios = 0)

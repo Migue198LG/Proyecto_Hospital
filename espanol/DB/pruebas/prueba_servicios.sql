@@ -444,9 +444,13 @@ EXEC #huella @h2 OUTPUT;
 DECLARE @okc4 bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
 EXEC #verificar N'H3: los dos rechazos no escriben nada (huella igual)', @okc4, N'la huella cambio';
 SET @sql = CONCAT(N'EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''ADM-00001'', @id_especialidad = ', @e1, N', @activo = 0, @fecha_referencia = ''2027-05-10T16:15:00.001'';');
-EXEC #ejecutar N'H3: PROVISIONAL (D-109) una compra pendiente de cobro vencida ya no protege su laboratorio', @sql, 0;
+EXEC #ejecutar N'H3 (revision 2026-12-06, D-109): una compra pendiente de cobro vencida sigue protegiendo su laboratorio (51044)', @sql, 51044;
+SET @sql = CONCAT(N'EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''ADM-00001'', @id_especialidad = ', @e1, N', @activo = 0, @fecha_referencia = ''2030-01-01T00:00:00'';');
+EXEC #ejecutar N'H3 (D-109): la compra pendiente nunca vence; meses despues sigue protegiendo (51044)', @sql, 51044;
+-- La especialidad de la prueba queda inactiva como antes, ahora como dbo, para no cambiar las cuentas de especialidades activas de otras pruebas xd
+UPDATE dbo.especialidad SET activo = 0 WHERE id_especialidad = @e1;
 SET @ok = CASE WHEN (SELECT activo FROM dbo.especialidad WHERE id_especialidad = @e1) = 0 THEN 1 ELSE 0 END;
-EXEC #verificar N'H3: la especialidad sin compras vigentes quedo inactiva', @ok, N'sigue activa';
+EXEC #verificar N'H3: la especialidad de la prueba queda inactiva al final', @ok, N'sigue activa';
 GO
 
 -- ============================================================ xd
