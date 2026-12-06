@@ -32,10 +32,19 @@ async function load(patientId: number): Promise<void> {
   }
 }
 
-const patientId = getDemoPatientId();
-if (patientId === undefined) {
-  live.textContent = 'Elija un paciente de demostración en Inicio para ver sus citas. ';
-  live.append(homeLink);
-} else {
-  void load(patientId);
-}
+// The patient comes from the session: the one chosen in Inicio when it belongs to the session, else its own record xd
+api
+  .sessionPatients()
+  .then((patients) => {
+    const chosen = getDemoPatientId();
+    const patient = patients.find((p) => p.id === chosen) ?? patients[0];
+    if (patient === undefined) {
+      live.textContent = 'Esta cuenta no tiene pacientes asociados. ';
+      live.append(homeLink);
+    } else {
+      void load(patient.id);
+    }
+  })
+  .catch((error: unknown) => {
+    live.textContent = error instanceof Error ? error.message : 'No se pudieron cargar las citas.';
+  });

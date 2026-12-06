@@ -22,9 +22,9 @@ function update(): void {
 async function loadPatients(): Promise<void> {
   state.patientsStatus = 'loading'; update();
   try {
-    state.patients = await api.demoPatients();
+    state.patients = await api.sessionPatients();
     state.patientsStatus = 'ready';
-    if (!state.patients.some((patient) => patient.id === state.patientId)) state.patientId = undefined;
+    if (!state.patients.some((patient) => patient.id === state.patientId)) state.patientId = state.patients.length === 1 ? state.patients[0]?.id : undefined; // one person in the session: no question to ask xd
     if (state.patientId !== undefined) await loadSpecialties();
   } catch {
     state.patientsStatus = 'failed';

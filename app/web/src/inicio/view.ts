@@ -20,7 +20,7 @@ function patientsBlock(actions: HomeActions): HTMLElement {
 
 export function render(body: HTMLElement, actions: HomeActions): void {
   const children: HTMLElement[] = [
-    el('p', { class: 'mt-4 text-sm text-ink-soft', text: 'Demostración: sin inicio de sesión. Elija quién usa el sistema.' }),
+    el('p', { class: 'mt-4 text-sm text-ink-soft', text: 'Elija a la persona para quien agenda: usted o un menor a su cargo.' }),
     patientsBlock(actions),
     el('a', {
       class: 'mt-6 inline-block bg-mint px-6 py-3 font-semibold text-white hover:opacity-90',
