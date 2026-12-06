@@ -11348,7 +11348,7 @@ GO
 /*
   025_revision_final.sql xd
   Arreglos de la revision final del proyecto (SPEC-009, SPEC-011 y SPEC-005). No edita las migraciones 001-024: todo es CREATE OR ALTER, GRANT y REVOKE
-  idempotentes, asi que se puede correr dos veces. No abre errores nuevos. Depende de 009, 013, 015, 016 y 017. xd
+  idempotentes, asi que se puede correr dos veces. No abre errores nuevos. Depende de 009, 012, 013, 015, 016, 017 y 020. xd
   1) Retira de rol_portal_paciente lo concedido en 016 a funciones que el dueno recorto y que ninguna ruta usa: la autoalta (usp_registrar_paciente_con_cuenta, que
      ademas dejaba enumerar CURP por sus errores distintos), el alta de paciente por recepcion, el alta de tecnico y vw_pacientes_recepcion. Los procedimientos
      siguen existiendo y los llama dbo en las pruebas; vw_personal_recepcion y usp_registrar_empleado se quedan. xd
@@ -11357,6 +11357,8 @@ GO
   4) D-117: usp_listar_bitacora_citas_paciente y vw_doctor_bitacora_citas (020); 5) D-118: fn_ticket_paciente, fn_total_ticket_paciente, usp_ticket_paciente y fn_venta_anulada.
   3) fn_consultas_doctor: una cita sin pagar (estado 1) sale not_applicable, no not_started, porque no hay consulta que iniciar. xd
 */
+USE Hospital;
+GO
 
 -- ============================================================ xd
 -- 1) Concesiones de lo recortado xd
@@ -11550,7 +11552,7 @@ CREATE OR ALTER PROCEDURE dbo.usp_listar_bitacora_citas_paciente
 AS
 BEGIN
     SET NOCOUNT ON;
-    DECLARE @doctor int, @desde_utc datetime2(3), @hasta_utc datetime2(3);
+    DECLARE @doctor int, @desde_utc datetime2(3), @hasta_utc datetime2(3), @ref datetime2(3) = SYSUTCDATETIME();
     IF @identificador_doctor IS NULL THROW 51009, N'Falta el identificador del doctor.', 1;
     SET @doctor = dbo.fn_doctor_activo(@identificador_doctor);
     IF @doctor IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
@@ -11561,15 +11563,17 @@ BEGIN
         THROW 51181, N'Indique el paciente por su identificador o por su nombre completo, no por los dos.', 1;
     IF @id_paciente IS NOT NULL AND @id_paciente < 1 THROW 51181, N'El identificador del paciente no es válido.', 1;
     IF @nombre_paciente IS NOT NULL AND (LEN(@nombre_paciente) < 3 OR LEN(@nombre_paciente) > 200) THROW 51181, N'El nombre del paciente lleva de 3 a 200 caracteres.', 1;
-    -- Alcance (D-117): solo pacientes con los que el doctor tiene al menos una cita en estado 2, 5, 6 u 8; una cita en estado 1 o 3 no abre el historial. D-114: el diagnostico solo de las recetas emitidas por este doctor; las demas, el guion largo xd
+    -- Alcance (D-117): solo pacientes con los que el doctor tiene al menos una cita en estado efectivo 2, 5, 6 u 8 (D-91: una cita en 2 vencida sin llegada ni receta ya es 7); una cita en estado 1 o 3 no abre el historial. D-114: el diagnostico solo de las recetas emitidas por este doctor; las demas, el guion largo xd
     SELECT @total = COUNT(*) FROM dbo.vw_doctor_bitacora_citas AS v
     WHERE (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI)
-      AND EXISTS (SELECT 1 FROM dbo.cita AS c WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor AND c.id_estado_cita IN (2, 5, 6, 8));
+      AND EXISTS (SELECT 1 FROM dbo.cita AS c CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+                  WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor AND ef.id_estado IN (2, 5, 6, 8));
     SELECT v.logId, v.loggedAt, v.folio, v.appointmentAt, v.status, v.doctor, v.specialty, v.cost, v.patient,
            CASE WHEN v.issuerId = @doctor THEN v.issuedDiagnosis ELSE CAST(N'—' AS nvarchar(max)) END AS diagnosis
     FROM dbo.vw_doctor_bitacora_citas AS v
     WHERE (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI)
-      AND EXISTS (SELECT 1 FROM dbo.cita AS c WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor AND c.id_estado_cita IN (2, 5, 6, 8))
+      AND EXISTS (SELECT 1 FROM dbo.cita AS c CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+                  WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor AND ef.id_estado IN (2, 5, 6, 8))
     ORDER BY v.loggedAt DESC, v.logId DESC
     OFFSET (CAST(@pagina - 1 AS bigint) * @tamano) ROWS FETCH NEXT @tamano ROWS ONLY;
 END;

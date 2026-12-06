@@ -368,6 +368,23 @@ DELETE FROM #r_doc;
 INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = @p117_1, @total = @t3 OUTPUT;
 SET @ok = CASE WHEN @t3 = 0 THEN 1 ELSE 0 END;
 EXEC #verificar N'D-117: una cita en estado 4 tampoco abre el historial, aunque el paciente tenga otra en estado 1', @ok, N'estado 4 abrio el historial';
+-- D-117 usa el estado efectivo (D-91): una cita guardada en 2, ya pasada de inicio + 15 min sin llegada ni receta, es 7 aunque el barrido no haya corrido xd
+INSERT INTO dbo.paciente (nombre, apellido_paterno, fecha_nacimiento) VALUES (N'Prueba', CONCAT(N'Efectivo117x', @run117), '1990-01-01');
+DECLARE @p117_ef int = SCOPE_IDENTITY(), @ini117_ef datetime2(3) = '2020-01-06T16:00:00', @id117_ef int;
+INSERT INTO dbo.cita (folio, id_paciente, id_doctor, id_especialidad, id_consultorio, id_turno, id_politica_cancelacion, id_estado_cita, fecha_inicio, fecha_fin, precio, fecha_limite_pago, id_cuenta_agenda, fecha_creacion)
+SELECT CONCAT('CIT-2020-', RIGHT('000000' + CAST(NEXT VALUE FOR dbo.seq_folio_cita AS varchar(6)), 6)), @p117_ef, @d2_id, @esp117, @room117, (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'),
+       (SELECT TOP (1) id_politica_cancelacion FROM dbo.politica_cancelacion ORDER BY fecha_vigencia_inicio DESC), 2, @ini117_ef, DATEADD(minute, 120, @ini117_ef), e.precio_consulta,
+       DATEADD(hour, 8, DATEADD(day, -3, @ini117_ef)), @cta117, DATEADD(day, -3, @ini117_ef)
+FROM dbo.especialidad AS e WHERE e.id_especialidad = @esp117;
+SET @id117_ef = SCOPE_IDENTITY();
+INSERT INTO dbo.bitacora_estado_cita (id_cita, folio_cita, id_estado_cita_nuevo, fecha_inicio_cita, id_especialidad, precio, id_politica_cancelacion, tipo_actor, id_cuenta_actor)
+SELECT c.id_cita, c.folio, c.id_estado_cita, c.fecha_inicio, c.id_especialidad, c.precio, c.id_politica_cancelacion, 'receptionist', @cta117 FROM dbo.cita AS c WHERE c.id_cita = @id117_ef;
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = @p117_ef, @tamano = 100, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @t3 = 0 AND NOT EXISTS (SELECT 1 FROM #r_doc)
+                    AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @id117_ef) = 2
+                    AND EXISTS (SELECT 1 FROM dbo.vw_doctor_bitacora_citas AS v WHERE v.patientId = @p117_ef) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-117: una cita guardada en 2 pero ya No acudio en efectivo (D-91) no abre el historial antes del barrido', @ok, N'el estado almacenado abrio el historial';
 DROP TABLE #d117;
 EXEC #esperar N'51181: ni identificador ni nombre', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}''', 51181;
 EXEC #esperar N'51181: identificador y nombre a la vez', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = 1, @nombre_paciente = N''Ana Perez''', 51181;
