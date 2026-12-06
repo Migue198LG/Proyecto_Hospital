@@ -28,6 +28,9 @@ import { receiptsRouter } from './routes/receipts.js';
 import { registrationRouter } from './routes/registration.js';
 import { schedulesRouter } from './routes/schedules.js';
 import { staffRouter } from './routes/staff.js';
+import { servicesHospitalRouter } from './routes/servicesHospital.js';
+import { servicesRouter } from './routes/services.js';
+import { servicesStaffRouter } from './routes/servicesStaff.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -75,12 +78,15 @@ export function createApp(): express.Express {
   app.use('/api/staff', cashierRouter, adminRouter, staffFreeAppointmentsRouter);
   // Void requests, review queue, patient record and catalog change log (030_administracion_revision.sql; SPEC-016, SPEC-018, ADM-28) xd
   app.use('/api/staff', adminReviewRouter);
+  app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception, cashier, administrator), lane servicios-c xd
+  app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84, D-110) xd
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter, freeAppointmentsRouter);
   // Alta-perfil-paciente: registration of people (staff paths under /staff/registration keep the prefix-level network check above) and POST /auth/register xd
   app.use('/api', registrationRouter);
   // Alta-perfil-paciente: the patient's health profile (/me/health, /patients/:id/health, /me/profile) xd
   app.use('/api', healthRouter);
+  app.use('/api', servicesRouter); // carril servicios-a: catalog, slots, online purchase and reads of the patient (M6) xd
   // Unknown API paths answer JSON instead of falling through to the static files xd
   app.use('/api', (_req, _res, next) => next(new AppError('NOT_FOUND')));
 

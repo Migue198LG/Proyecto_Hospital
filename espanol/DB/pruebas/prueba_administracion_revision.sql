@@ -437,11 +437,11 @@ SET @b0 = (SELECT ISNULL(MAX(id_bitacora_cambio_catalogo), 0) FROM dbo.bitacora_
 INSERT INTO #sv EXEC dbo.usp_crear_servicio @identificador_administrador = 'ADM-00001', @nombre = @pref, @descripcion = N'Servicio de prueba', @precio = 120.00, @ambito = 'specialty', @ids_especialidad = N'[1]', @reservable_en_linea = 1;
 SET @svc = (SELECT serviceId FROM #sv);
 INSERT INTO #ctx (k, v) VALUES ('svc', CAST(@svc AS nvarchar(10)));
-SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND operacion = 'insert' AND campo <> 'specialty_link') = 8
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND operacion = 'insert' AND campo <> 'specialty_link') = 9
               AND (SELECT valor_nuevo FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'name') = @pref
               AND (SELECT valor_nuevo FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'price') = N'120.00'
               AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND operacion = 'insert' AND campo <> 'specialty_link' AND valor_anterior IS NOT NULL) THEN 1 ELSE 0 END;
-EXEC #verificar N'ADM-28: dar de alta un servicio registra sus ocho campos con el valor nuevo', @ok, N'filas del alta';
+EXEC #verificar N'ADM-28: dar de alta un servicio registra sus nueve campos con el valor nuevo', @ok, N'filas del alta';
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'specialty_link' AND operacion = 'insert' AND valor_nuevo IS NOT NULL AND valor_anterior IS NULL) >= 1 THEN 1 ELSE 0 END;
 EXEC #verificar N'ADM-28: la liga con la especialidad del alta tambien se registra', @ok, N'liga del alta';
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND id_cuenta_actor IS NULL)
@@ -455,6 +455,12 @@ SET @n = (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo);
 EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @precio = 150.00;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo) = @n THEN 1 ELSE 0 END;
 EXEC #verificar N'ADM-28: una edicion sin cambios no registra nada', @ok, N'fila de una edicion sin cambios';
+-- La bandera «Se paga antes de realizarse» (D-94, 019) tambien se registra al cambiarla xd
+SET @n = (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo);
+EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @se_paga_antes = 0;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo) = @n + 1 AND EXISTS (SELECT 1 FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'payment_before_fulfillment' AND operacion = 'update' AND valor_anterior = N'1' AND valor_nuevo = N'0') THEN 1 ELSE 0 END;
+EXEC #verificar N'ADM-28: cambiar la bandera Se paga antes registra una sola fila con el valor anterior y el nuevo', @ok, N'fila del cambio de la bandera';
+EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @se_paga_antes = 1;
 -- Quitar y volver a ligar una especialidad (la liga conserva su fila): la liga 1 se retira, la 2 se agrega, y al volver a [1] la 1 se vuelve a ligar xd
 DECLARE @cod1 nvarchar(10) = (SELECT CAST(codigo_institucional AS nvarchar(10)) FROM dbo.especialidad WHERE id_especialidad = 1), @n_lig int = (SELECT COUNT(*) FROM dbo.bitacora_cambio_catalogo WHERE id_entidad = @svc AND campo = 'specialty_link');
 EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @svc, @ids_especialidad = N'[2]';

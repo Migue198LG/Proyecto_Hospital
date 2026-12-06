@@ -117,7 +117,9 @@ BEGIN
         ('bookable_online', CONVERT(nvarchar(400), d.reservable_en_linea), CONVERT(nvarchar(400), i.reservable_en_linea)),
         ('requires_prescription', CONVERT(nvarchar(400), d.requiere_receta), CONVERT(nvarchar(400), i.requiere_receta)),
         ('is_custom', CONVERT(nvarchar(400), d.es_personalizado), CONVERT(nvarchar(400), i.es_personalizado)),
-        ('active', CONVERT(nvarchar(400), d.activo), CONVERT(nvarchar(400), i.activo))
+        ('active', CONVERT(nvarchar(400), d.activo), CONVERT(nvarchar(400), i.activo)),
+        -- La bandera «Se paga antes de realizarse» de D-94 (columna de 019); la agrega el integrador al fusionar con servicios xd
+        ('payment_before_fulfillment', CONVERT(nvarchar(400), d.se_paga_antes), CONVERT(nvarchar(400), i.se_paga_antes))
     ) AS c (campo, anterior, nuevo)
     WHERE d.id_servicio IS NULL
        OR ISNULL(c.anterior, N'') COLLATE Latin1_General_BIN2 <> ISNULL(c.nuevo, N'') COLLATE Latin1_General_BIN2

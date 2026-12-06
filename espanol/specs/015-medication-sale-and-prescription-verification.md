@@ -235,3 +235,9 @@ Preguntas abiertas para el dueño:
 - CAJ-01, CAJ-02, CAJ-03, CAJ-05 y C-27: las lecturas de cobro de servicios que revierten en parte D-83, adoptadas por D-94 y D-105–D-111 (en pausa, fase 9).
 - Los borradores guardados por el cajero no se construyen; el estado borrador queda solo para los datos de prueba.
 - El prefijo de ruta compartido con los demás módulos de personal.
+
+## Líneas de servicio (D-94, migración 021)
+
+`021_d94_servicios_hospital.sql` (carril `servicios-c`, 2026-12-06) extiende `usp_cobrar_venta_con_referencia` con `CREATE OR ALTER`: la misma firma, el mismo resultado (una fila de `vw_recibos_caja` más `alreadyCollected`), los mismos permisos y el mismo camino de solo medicamentos, que no toma ningún candado nuevo. El punto 10 del comportamiento y la parte de SPEC-015/CA-16 que rechaza las líneas de servicio quedan superados por la sección de compra en el hospital citada abajo: ahora se acepta una línea `{idSolicitudServicio}` o `{idServicio[, idEspecialidad][, descripcion, motivo]}`; cualquier otra combinación, como `{idServicio, cantidad}` o una línea de medicamento con una llave de servicio, sigue rechazándose con 51009. El único paso nuevo que corre una venta solo de medicamentos es una lectura: de día, un comprador con servicios realizados y sin pagar cuya incidencia está pendiente o revisada recibe 51132 (PROVISIONAL, sin ID 16). Un token repetido ahora compara también los servicios cobrados y agregados (51034). `prueba_ventas_caja.sql` sigue pasando sin cambios (277 casos). No se agregó la CHECK de `cantidad = 1` en las líneas de servicio (CAJ-23); el procedimiento siempre escribe 1.
+
+Las reglas de esas líneas están en SPEC-007, sección «Compra en el hospital (D-94)».
