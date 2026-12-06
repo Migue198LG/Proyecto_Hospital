@@ -936,8 +936,8 @@ RETURN
                COUNT(*) AS requestCount, CAST(SUM(ss.cantidad * ss.precio_unitario) AS decimal(12,2)) AS total,
                SUM(CASE WHEN p.pagada = 1 THEN 1 ELSE 0 END) AS pagadas,
                SUM(CASE WHEN p.pagada = 0 AND ss.estado_cumplimiento = 'pending_collection' AND @ref > DATEADD(minute, 15, ss.fecha_inicio_programado) THEN 1 ELSE 0 END) AS vencidas,
-               SUM(CASE WHEN p.pagada = 0 AND ss.estado_cumplimiento IN ('performed', 'arrival_registered') THEN 1 ELSE 0 END) AS realizadas,
-               SUM(CASE WHEN p.pagada = 0 AND ((ss.estado_cumplimiento = 'pending_collection' AND @ref <= DATEADD(minute, 15, ss.fecha_inicio_programado))
+               SUM(CASE WHEN p.pagada = 0 AND ss.estado_cumplimiento = 'performed' THEN 1 ELSE 0 END) AS realizadas,
+               SUM(CASE WHEN p.pagada = 0 AND (ss.estado_cumplimiento = 'arrival_registered' OR (ss.estado_cumplimiento = 'pending_collection' AND @ref <= DATEADD(minute, 15, ss.fecha_inicio_programado))
                                                OR (ss.estado_cumplimiento = 'to_perform' AND ss.fecha_inicio_programado IS NOT NULL AND @ref <= DATEADD(minute, 15, ss.fecha_inicio_programado)))
                         THEN 1 ELSE 0 END) AS pendientes,
                MAX(p.fecha_pago) AS ultimoPago

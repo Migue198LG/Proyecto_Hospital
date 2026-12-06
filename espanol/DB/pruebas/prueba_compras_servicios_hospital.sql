@@ -478,6 +478,29 @@ EXEC #cobro N'D-105: un servicio de pago despues en No acudio no se cobra (51123
 EXEC #cobro N'P3: el cliente sin cuenta paga su compra Pendiente de cobro', 0, N'{run}-vc', N'@id_cliente_sin_cuenta = {c}', N'[{"idSolicitudServicio":{c1}}]', N'150.00', N'2030-03-04T19:00:00';
 GO
 
+-- ===== D-105: el mismo dia, el servicio de pago despues en atencion y luego Realizado, por cobrar, se cobra sin incidencia xd
+DECLARE @ok bit, @rc int = (SELECT v FROM #ctx WHERE k = 'rc');
+DECLARE @tec int = (SELECT TOP (1) t.id_tecnico FROM dbo.tecnico AS t JOIN dbo.empleado AS e ON e.id_empleado = t.id_tecnico WHERE e.activo = 1 ORDER BY t.id_tecnico);
+DECLARE @clave_d nvarchar(60) = (SELECT v FROM #ctx WHERE k = 'run') + N'-D';
+EXEC #registro N'D-94-2: recepcion registra la compra D de P2 (S0 de pago despues a las 15:00)', 0, N'{run}-D', N'@id_paciente = {p2}', N'[{"idServicio":{s0},"inicio":"2030-03-04T15:00:00-06:00"}]', N'80.00', N'2030-03-04T16:00:00';
+EXEC #solicitud 'd0', @clave_d, 's0';
+DECLARE @d0 int = (SELECT v FROM #ctx WHERE k = 'd0');
+DECLARE @folioD varchar(20) = (SELECT folio FROM dbo.reserva_servicio WHERE clave_registro = @clave_d COLLATE Latin1_General_BIN2);
+UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'arrival_registered', id_tecnico_realiza = @tec, fecha_asignacion_tecnico = '2030-03-04T20:55:00', id_cuenta_asigna_tecnico = @rc
+WHERE id_solicitud_servicio = @d0;
+SET @ok = CASE WHEN (SELECT status FROM dbo.fn_estado_compra_servicio('2030-03-04T21:05:00') WHERE folio = @folioD) = N'Pendiente de cobro' THEN 1 ELSE 0 END;
+EXEC #verificar N'D-105: en atencion y sin pagar la etiqueta de recepcion es Pendiente de cobro, no Realizado, por cobrar', @ok, N'etiqueta en atencion';
+UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'performed', fecha_desenlace = '2030-03-04T22:00:00' WHERE id_solicitud_servicio = @d0;
+SET @ok = CASE WHEN (SELECT status FROM dbo.fn_estado_compra_servicio('2030-03-04T22:10:00') WHERE folio = @folioD) = N'Realizado, por cobrar' THEN 1 ELSE 0 END;
+EXEC #verificar N'D-105: ya Realizado y sin pagar la etiqueta es Realizado, por cobrar', @ok, N'etiqueta realizado';
+EXEC #cobro N'D-105: el mismo dia (16:30 local) la caja cobra el servicio Realizado, por cobrar sin incidencia', 0, N'{run}-vd', N'@id_paciente = {p2}', N'[{"idSolicitudServicio":{d0}}]', N'80.00', N'2030-03-04T22:30:00';
+SET @ok = CASE WHEN (SELECT pagada FROM dbo.fn_pago_solicitud(@d0)) = 1
+                AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @d0) = 'performed'
+                AND NOT EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio = @d0)
+                AND (SELECT status FROM dbo.fn_estado_compra_servicio('2030-03-04T22:40:00') WHERE folio = @folioD) = N'Cobrada' THEN 1 ELSE 0 END;
+EXEC #verificar N'D-105: cobrado el mismo dia queda pagado, Realizado, sin incidencia y la compra Cobrada', @ok, N'efectos del cobro del mismo dia';
+GO
+
 -- ===== D-94 punto 4, D-108, D-110: servicios que agrega la caja xd
 DECLARE @ok bit, @cj int = (SELECT v FROM #ctx WHERE k = 'cj');
 EXEC #foto 'f8';
