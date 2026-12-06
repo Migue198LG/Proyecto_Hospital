@@ -24,6 +24,7 @@ import { paymentsRouter } from './routes/payments.js';
 import { receiptsRouter } from './routes/receipts.js';
 import { staffRouter } from './routes/staff.js';
 import { servicesRouter } from './routes/services.js';
+import { servicesStaffRouter } from './routes/servicesStaff.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -69,6 +70,7 @@ export function createApp(): express.Express {
   app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter);
   // L6: cashier under /api/staff/cashier/* and administrator log reads under /api/staff/admin/* (a deviation from the planned prefixes, recorded in SPEC-015 and SPEC-018) xd
   app.use('/api/staff', cashierRouter, adminRouter);
+  app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84, D-110) xd
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter);
   app.use('/api', servicesRouter); // carril servicios-a: catalog, slots, online purchase and reads of the patient (M6) xd
