@@ -102,6 +102,19 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   HEALTH_REPORT_NOT_ALLOWED: { sqlNumber: 51212, status: 403, message: 'Solo se pueden reportar datos de salud propios o de un menor de 18 años con vínculo activo.' },
   HEALTH_RECORD_BUSY: { sqlNumber: 51214, status: 409, message: 'Otra operación modificó el expediente al mismo tiempo; intente de nuevo.' },
   REGISTRATION_NOT_AVAILABLE: { status: 409, message: 'No pudimos completar el registro con estos datos. Si ya tiene una cuenta, inicie sesión; si no, acuda a recepción.' },
+  // Free follow-up and free replacement (SPEC-006, 029_reposicion_gratuita.sql, block 51220-51229) xd
+  FREE_APPOINTMENT_NOT_ELIGIBLE: { sqlNumber: 51220, status: 422, message: 'Esta cita no da derecho a una cita gratuita.' },
+  FREE_APPOINTMENT_ALREADY_USED: { sqlNumber: 51221, status: 409, message: 'El beneficio de la cita gratuita ya se usó o se perdió.' },
+  FREE_APPOINTMENT_WINDOW_EXPIRED: { sqlNumber: 51222, status: 422, message: 'Venció el plazo de 48 horas para agendar la cita gratuita.' },
+  FREE_APPOINTMENT_REFUND_CHOSEN: { sqlNumber: 51223, status: 409, message: 'Eligió el reembolso de la consulta incompleta; ya no hay cita gratuita de seguimiento.' },
+  FREE_APPOINTMENT_SPECIALTY_MISMATCH: { sqlNumber: 51224, status: 422, message: 'El médico debe ser de la misma especialidad de la cita original.' },
+  // Doctor schedules by blocks and absences (SPEC-011, 027_personal_horarios.sql, block 51190-51209) xd
+  SCHEDULE_RULE: { sqlNumber: 51190, status: 422, message: 'El horario no cumple las reglas de bloques, turnos, consultorios o fechas.' },
+  SCHEDULE_ROOM_CONFLICT: { sqlNumber: 51191, status: 409, message: 'Otro médico tiene ese consultorio en esas horas.' },
+  SCHEDULE_STRANDS_APPOINTMENTS: { sqlNumber: 51192, status: 409, message: 'El cambio dejaría citas fuera del horario.' },
+  SCHEDULE_UNCHANGED: { sqlNumber: 51193, status: 409, message: 'El horario ya es ese; no hay nada que cambiar.' },
+  ABSENCE_RULE: { sqlNumber: 51194, status: 422, message: 'La ausencia no cumple las reglas: no empieza en el pasado ni a más de un año, termina después de empezar y dura a lo más 366 días.' },
+  ABSENCE_OVERLAPS_APPOINTMENTS: { sqlNumber: 51195, status: 409, message: 'El médico tiene citas en ese intervalo.' },
   METHOD_NOT_ALLOWED: { status: 405, message: 'Las bitácoras son de solo lectura.' },
   DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },
   OUTSIDE_HOSPITAL_NETWORK: { status: 403, message: 'Disponible solo desde la red del hospital.' },
@@ -152,5 +165,11 @@ export function toApiError(err: unknown): { status: number; body: ApiError } {
   const alias = num === undefined ? undefined : SQL_NUMBER_ALIASES.get(num);
   const hit = (Object.keys(ERROR_TABLE) as ErrorCode[]).find((c) => num !== undefined && ERROR_TABLE[c].sqlNumber === num);
   const code: ErrorCode = alias ?? hit ?? 'INTERNAL_ERROR';
-  return { status: ERROR_TABLE[code].status, body: { code, message: ERROR_TABLE[code].message } };
+  const out: ApiError = { code, message: ERROR_TABLE[code].message };
+  // The folios of the appointments in the way go in the body; the SQL text itself is never returned xd
+  if (code === 'SCHEDULE_STRANDS_APPOINTMENTS' || code === 'ABSENCE_OVERLAPS_APPOINTMENTS') {
+    const folios = (e?.message ?? '').match(/CIT-\d{4}-\d{6}/g);
+    if (folios) out.folios = [...new Set(folios)].slice(0, 20);
+  }
+  return { status: ERROR_TABLE[code].status, body: out };
 }

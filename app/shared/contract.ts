@@ -91,6 +91,17 @@ export type ErrorCode =
   | 'HEALTH_REPORT_NOT_ALLOWED'
   | 'HEALTH_RECORD_BUSY'
   | 'REGISTRATION_NOT_AVAILABLE'
+  | 'FREE_APPOINTMENT_NOT_ELIGIBLE'
+  | 'FREE_APPOINTMENT_ALREADY_USED'
+  | 'FREE_APPOINTMENT_WINDOW_EXPIRED'
+  | 'FREE_APPOINTMENT_REFUND_CHOSEN'
+  | 'FREE_APPOINTMENT_SPECIALTY_MISMATCH'
+  | 'SCHEDULE_RULE'
+  | 'SCHEDULE_ROOM_CONFLICT'
+  | 'SCHEDULE_STRANDS_APPOINTMENTS'
+  | 'SCHEDULE_UNCHANGED'
+  | 'ABSENCE_RULE'
+  | 'ABSENCE_OVERLAPS_APPOINTMENTS'
   | 'METHOD_NOT_ALLOWED'
   | 'INTERNAL_ERROR';
 
@@ -99,6 +110,8 @@ export interface ApiError {
   message: string;
   /** Only with RATE_LIMITED from the sign-in: whole minutes (rounded up, at least 1) left of the lock on the access value; the same Retry-After header carries seconds. */
   retryAfterMinutes?: number;
+  /** Only with SCHEDULE_STRANDS_APPOINTMENTS and ABSENCE_OVERLAPS_APPOINTMENTS (027): the folios of the appointments in the way, at most 20 xd */
+  folios?: string[];
 }
 
 /** GET /api/health */
@@ -1058,4 +1071,108 @@ export interface DoctorPatientLogItem {
   cost: number;
   patient: string;
   diagnosis: string | null;
+}
+
+// Free follow-up and free replacement appointments (SPEC-006; D-80, D-101, D-102; 029_reposicion_gratuita.sql) xd
+/** state: available (can be booked now), used (already booked), forfeited (booked and canceled by the patient: no second one, no refund), refund_chosen (the patient chose the refund of the incomplete consultation) or expired (past the 48 hours) */
+export type FreeBenefitState = 'available' | 'used' | 'forfeited' | 'refund_chosen' | 'expired';
+
+/** GET /api/patients/:id/free-appointments and GET /api/staff/patients/:id/free-appointments: one row per original appointment that gave the right to a free appointment, newest first */
+export interface FreeBenefitItem {
+  /** Folio of the original appointment (incomplete consultation, status 8, or No-show, status 7) */
+  folio: string;
+  reason: 'incomplete_consultation' | 'no_show';
+  patientId: number;
+  specialtyId: number;
+  specialty: string;
+  /** Doctor of the original appointment: preselected in the screen, changeable to another doctor of the same specialty */
+  originalDoctorId: number;
+  originalDoctor: string;
+  originalStartAt: string;
+  /** Case opening (incomplete consultation) or start + 15 minutes (No-show, D-102) */
+  openedAt: string;
+  /** Last instant to book it: openedAt + 48 hours */
+  deadline: string;
+  state: FreeBenefitState;
+  /** Folio of the free appointment when it was booked */
+  freeFolio: string | null;
+  /** True when the caller may book it now: state available and the caller is the patient, the guardian of a minor, or reception; the guardian of an adult only reads it */
+  canBook: boolean;
+}
+
+/** POST /api/appointments/:folio/free-appointment (the folio is the original's) and POST /api/staff/appointments/:folio/free-appointment: person and specialty come from the original; patientId is only a selector among the session's patients */
+export interface BookFreeAppointmentRequest {
+  patientId?: number;
+  doctorId: number;
+  startAt: string;
+}
+
+/** 201 response: no charge and no línea de captura; created in status 2 */
+export interface FreeAppointmentResponse {
+  folio: string;
+  status: 'Pagada pendiente por atender';
+  price: 0;
+  originalFolio: string;
+  reason: 'incomplete_consultation' | 'no_show';
+  startAt: string;
+}
+
+// Doctor schedules by blocks and absences (SPEC-011, 027_personal_horarios.sql). Times are local "HH:MM", dates local "YYYY-MM-DD" xd
+export interface ScheduleBlockItem {
+  blockId: number;
+  doctorId: number;
+  weekday: number;
+  weekdayName: string;
+  shift: 'morning' | 'afternoon';
+  startTime: string;
+  endTime: string;
+  roomId: number;
+  roomCode: string;
+  validFrom: string;
+  validTo: string | null;
+  isCurrent: boolean;
+  isFuture: boolean;
+}
+/** One block of the weekly schedule; two blocks of the same day and shift are separated by a break of at least 30 minutes (P-03, PROVISIONAL) */
+export interface ScheduleBlockInput {
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  roomId: number;
+}
+/** PUT /api/staff/reception/doctors/:doctorId/schedule: the complete list of blocks in force from effectiveFrom */
+export interface ChangeScheduleRequest {
+  effectiveFrom: string;
+  blocks: ScheduleBlockInput[];
+  reason?: string;
+}
+export interface ChangeScheduleResponse {
+  doctorId: number;
+  effectiveFrom: string;
+  openedBlocks: number;
+  closedBlocks: number;
+  blocks: ScheduleBlockItem[];
+}
+export interface RoomOption {
+  roomId: number;
+  code: string;
+  name: string;
+  floor: number | null;
+}
+export interface DoctorAbsenceItem {
+  absenceId: number;
+  doctorId: number;
+  startDate: string;
+  startTime: string | null;
+  endDate: string;
+  endTime: string | null;
+  reason: string | null;
+}
+/** POST /api/staff/reception/doctors/:doctorId/absences: without times the absence covers whole days */
+export interface AddAbsenceRequest {
+  startDate: string;
+  startTime?: string;
+  endDate: string;
+  endTime?: string;
+  reason?: string;
 }
