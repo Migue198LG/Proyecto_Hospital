@@ -88,6 +88,11 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   STOCK_RULE: 'No se pudo decidir la solicitud.',
   PERIOD_INVALID: 'No se pudo decidir la solicitud.',
   READ_FILTER_INVALID: 'No se pudo decidir la solicitud.',
+  ALLERGY_NOT_FOUND: 'No se pudo decidir la solicitud.',
+  ALLERGY_NOT_WITHDRAWABLE: 'No se pudo decidir la solicitud.',
+  HEALTH_REPORT_NOT_ALLOWED: 'No se pudo decidir la solicitud.',
+  BLOOD_TYPE_ALREADY_RECORDED: 'No se pudo decidir la solicitud.',
+  REGISTRATION_NOT_AVAILABLE: 'No se pudo decidir la solicitud.',
   METHOD_NOT_ALLOWED: 'No se pudo decidir la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar el seguimiento.',
 };

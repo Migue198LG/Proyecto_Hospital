@@ -88,6 +88,11 @@ const TITLES: Record<ErrorCode, string> = {
   STOCK_RULE: 'No se pudo completar la operación.',
   PERIOD_INVALID: 'No se pudo completar la operación.',
   READ_FILTER_INVALID: 'No se pudo completar la operación.',
+  ALLERGY_NOT_FOUND: 'No se pudo completar la operación.',
+  ALLERGY_NOT_WITHDRAWABLE: 'No se pudo completar la operación.',
+  HEALTH_REPORT_NOT_ALLOWED: 'No se pudo completar la operación.',
+  BLOOD_TYPE_ALREADY_RECORDED: 'No se pudo completar la operación.',
+  REGISTRATION_NOT_AVAILABLE: 'No se pudo completar la operación.',
   METHOD_NOT_ALLOWED: 'No se pudo completar la operación.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };

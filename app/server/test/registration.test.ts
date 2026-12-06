@@ -1,0 +1,289 @@
+// Owner: server/DB team (project owner). Changes through a reviewed PR. xd
+// Registration of people in mock mode (SPEC-010, SPEC-011; routes/registration.ts): who creates which account (D-35, D-47), the technician and his laboratory
+// (D-84), the patient registered by reception, and the public self-registration without enumeration of CURP or e-mail (PROVISIONAL). The SQL side is in
+// espanol/DB/pruebas/prueba_registro_personas.sql and prueba_perfil_alta_paciente.sql. xd
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import { after, before, beforeEach, describe, it } from 'node:test';
+
+process.env.USE_MOCKS = 'true';
+process.env.HOSPITAL_NETWORK_CIDRS = '10.0.0.0/8';
+process.env.TRUSTED_PROXIES = '127.0.0.1/32, ::1/128';
+process.env.APP_ORIGIN = 'http://localhost:3000';
+process.env.SESSION_IDLE_MINUTES = '';
+
+const { createApp } = await import('../app.js');
+const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
+const reg = await import('../registrationMock.js');
+const { resetRegistrationLimiter, registrationLimits } = await import('../routes/registration.js');
+
+const INSIDE = '10.1.1.5';
+const OUTSIDE = '203.0.113.9';
+const ORIGIN = 'http://localhost:3000';
+let base = '';
+let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+let ipCounter = 0;
+
+before(async () => {
+  server = createApp().listen(0);
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+after(() => {
+  server.close();
+  server.closeAllConnections?.();
+});
+beforeEach(() => {
+  resetMockIdentity();
+  reg.resetRegistrationMock();
+  resetRegistrationLimiter();
+  ipCounter = 0;
+});
+
+interface Reply {
+  status: number;
+  body: any;
+  headers: Headers;
+}
+
+async function call(method: string, path: string, opts: { body?: unknown; cookie?: string | null; from?: string } = {}): Promise<Reply> {
+  const headers: Record<string, string> = { 'X-Forwarded-For': opts.from ?? INSIDE, Origin: ORIGIN };
+  if (opts.cookie) headers.Cookie = opts.cookie;
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(base + path, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null, headers: res.headers };
+}
+
+async function login(access: string, from = INSIDE): Promise<string> {
+  const res = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-Forwarded-For': from }, body: JSON.stringify({ access, password: MOCK_PASSWORD }) });
+  assert.equal(res.status, 200);
+  return res.headers.get('set-cookie')!.split(';')[0]!;
+}
+
+const staff = (n: number, extra: Record<string, unknown> = {}) => ({
+  firstName: 'Rita', lastNamePaternal: 'Mora', lastNameMaternal: 'Soto', curp: `MOSR800101MDFRRA0${n}`, employeeNumber: `EMP-7${n}`, hireDate: '2021-03-01', ...extra,
+});
+const patient = (n: number, extra: Record<string, unknown> = {}) => ({
+  firstName: 'Pablo', lastNamePaternal: 'Rey', lastNameMaternal: 'Lara', birthDate: '1988-04-12', curp: `RELP880412HDFRRA0${n}`, gender: 'male', phone: '55 1234 5678', ...extra,
+});
+const self = (n: number, extra: Record<string, unknown> = {}) => ({
+  firstName: 'Sara', lastNamePaternal: 'Nava', lastNameMaternal: 'Paz', birthDate: '1992-09-30', curp: `NAPS920930MDFRRA0${n}`, email: `sara${n}@correo.demo`,
+  password: 'una-clave-larga-123', confirmPassword: 'una-clave-larga-123', gender: 'female', ...extra,
+});
+// A new address for every call, so the per-address limit does not hide what a test checks xd
+const fresh = () => `198.51.100.${(ipCounter += 1)}`;
+
+describe('staff registration: who creates which account (D-35, D-47)', () => {
+  it('reception creates a receptionist and a cashier: identifier from the system, password shown once, not cached', async () => {
+    const rec = await login('REC-00001');
+    const a = await call('POST', '/api/staff/registration/receptionists', { cookie: rec, body: staff(1) });
+    assert.equal(a.status, 201, JSON.stringify(a.body));
+    assert.match(a.body.identifier, /^REC-\d{5}$/);
+    assert.equal(a.body.role, 'receptionist');
+    assert.ok(a.body.initialPassword.length >= 16);
+    assert.equal(a.headers.get('cache-control'), 'no-store');
+    const c = await call('POST', '/api/staff/registration/cashiers', { cookie: rec, body: staff(2) });
+    assert.equal(c.status, 201);
+    assert.match(c.body.identifier, /^CAJ-\d{5}$/);
+    assert.equal(c.body.role, 'cashier');
+  });
+
+  it('the administrator creates receptionists only (D-47): a cashier is refused', async () => {
+    const adm = await login('ADM-00001');
+    const ok = await call('POST', '/api/staff/registration/receptionists', { cookie: adm, body: staff(3) });
+    assert.equal(ok.status, 201);
+    const no = await call('POST', '/api/staff/registration/cashiers', { cookie: adm, body: staff(4) });
+    assert.equal(no.status, 403);
+    assert.equal(no.body.code, 'FORBIDDEN_ROLE');
+  });
+
+  it('nobody creates an administrator or changes a role: the role comes from the route, never from the body', async () => {
+    const rec = await login('REC-00001');
+    assert.equal((await call('POST', '/api/staff/registration/administrators', { cookie: rec, body: staff(5) })).status, 404);
+    const r = await call('POST', '/api/staff/registration/receptionists', { cookie: rec, body: staff(5, { role: 'administrator', codigo_rol: 'administrator' }) });
+    assert.equal(r.status, 201);
+    assert.equal(r.body.role, 'receptionist');
+    assert.match(r.body.identifier, /^REC-/);
+  });
+
+  it('cashier, doctor and patient are refused on every staff registration route; no session is 401', async () => {
+    const paths = ['receptionists', 'cashiers', 'technicians', 'patients'];
+    for (const acc of ['CAJ-00001', 'DOC-MGE-00001']) {
+      const c = await login(acc);
+      for (const p of paths) {
+        const r = await call('POST', `/api/staff/registration/${p}`, { cookie: c, body: {} });
+        assert.equal(r.status, 403, `${acc} ${p}`);
+        assert.equal(r.body.code, 'FORBIDDEN_ROLE');
+      }
+    }
+    const pat = await login('paciente.demo@correo.demo', OUTSIDE);
+    const r = await call('POST', '/api/staff/registration/patients', { cookie: pat, from: OUTSIDE, body: patient(1) });
+    assert.equal(r.status, 403);
+    for (const p of paths) assert.equal((await call('POST', `/api/staff/registration/${p}`, { body: {} })).status, 401);
+    const adm = await login('ADM-00001');
+    for (const p of ['technicians', 'patients']) assert.equal((await call('POST', `/api/staff/registration/${p}`, { cookie: adm, body: {} })).body.code, 'FORBIDDEN_ROLE');
+  });
+
+  it('outside the hospital network every route answers OUTSIDE_HOSPITAL_NETWORK even with a valid session (D-41)', async () => {
+    const rec = await login('REC-00001');
+    for (const p of ['receptionists', 'cashiers', 'technicians', 'patients']) {
+      const r = await call('POST', `/api/staff/registration/${p}`, { cookie: rec, from: OUTSIDE, body: staff(6) });
+      assert.equal(r.status, 403, p);
+      assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    }
+  });
+
+  it('repeated CURP or employee number is STAFF_DUPLICATE; bad values are 400 and nothing is created', async () => {
+    const rec = await login('REC-00001');
+    await call('POST', '/api/staff/registration/cashiers', { cookie: rec, body: staff(7) });
+    for (const dup of [{ employeeNumber: 'EMP-99' }, { curp: 'MOSR800101MDFRRA08' }]) {
+      const r = await call('POST', '/api/staff/registration/cashiers', { cookie: rec, body: staff(7, dup) });
+      assert.equal(r.status, 409);
+      assert.equal(r.body.code, 'STAFF_DUPLICATE');
+    }
+    for (const bad of [{ curp: 'corta' }, { hireDate: '2999-01-01' }, { hireDate: '2026-02-30' }, { firstName: '' }, { employeeNumber: 'x'.repeat(21) }, { contactEmail: 'no' }, { phone: 'abc' }]) {
+      assert.equal((await call('POST', '/api/staff/registration/cashiers', { cookie: rec, body: staff(9, bad) })).status, 400, JSON.stringify(bad));
+    }
+    assert.equal((await call('POST', '/api/staff/registration/cashiers', { cookie: rec, body: [] })).status, 400);
+  });
+});
+
+describe('technician registration (D-33, D-84)', () => {
+  it('a technician is a staff record without account or password, in the general laboratory or in the one of a specialty', async () => {
+    const rec = await login('REC-00001');
+    const g = await call('POST', '/api/staff/registration/technicians', { cookie: rec, body: staff(1, { laboratory: 'general', qualificationNote: 'Toma de muestras' }) });
+    assert.equal(g.status, 201, JSON.stringify(g.body));
+    assert.equal(g.body.laboratory, 'Laboratorio de Servicios generales');
+    assert.equal(g.body.laboratoryId, null);
+    assert.equal(g.body.initialPassword, undefined);
+    assert.equal(g.body.identifier, undefined);
+    const s = await call('POST', '/api/staff/registration/technicians', { cookie: rec, body: staff(2, { laboratory: 'specialty', specialtyId: 4 }) });
+    assert.equal(s.status, 201);
+    assert.equal(s.body.laboratory, 'Laboratorio de Cardiología');
+    assert.equal(s.body.laboratoryId, 4);
+  });
+
+  it('the laboratory must match: general with a specialty, specialty without one, general medicine and an unknown specialty are 422', async () => {
+    const rec = await login('REC-00001');
+    const cases: Array<Record<string, unknown>> = [
+      { laboratory: 'general', specialtyId: 4 }, { laboratory: 'specialty' }, { laboratory: 'specialty', specialtyId: 1 }, { laboratory: 'specialty', specialtyId: 999 },
+    ];
+    for (const c of cases) {
+      const r = await call('POST', '/api/staff/registration/technicians', { cookie: rec, body: staff(3, c) });
+      assert.equal(r.status, 422, JSON.stringify(c));
+      assert.equal(r.body.code, 'TECHNICIAN_LABORATORY_INVALID');
+    }
+    for (const c of [{}, { laboratory: 'otro' }, { laboratory: 'specialty', specialtyId: 'x' }, { laboratory: 'general', qualificationNote: 'x'.repeat(301) }]) {
+      assert.equal((await call('POST', '/api/staff/registration/technicians', { cookie: rec, body: staff(3, c) })).status, 400, JSON.stringify(c));
+    }
+  });
+});
+
+describe('patient registered by reception', () => {
+  it('without account there is no password; with a login e-mail the account is created and the password is shown once', async () => {
+    const rec = await login('REC-00001');
+    const a = await call('POST', '/api/staff/registration/patients', { cookie: rec, body: patient(1) });
+    assert.equal(a.status, 201, JSON.stringify(a.body));
+    assert.equal(a.body.hasAccount, false);
+    assert.equal(a.body.initialPassword, null);
+    const b = await call('POST', '/api/staff/registration/patients', { cookie: rec, body: patient(2, { loginEmail: 'pablo2@correo.demo' }) });
+    assert.equal(b.status, 201);
+    assert.equal(b.body.hasAccount, true);
+    assert.ok(b.body.initialPassword.length >= 16);
+    assert.equal(b.headers.get('cache-control'), 'no-store');
+  });
+
+  it('reception sees the distinct codes: under 18, account exists, former minor, already registered, e-mail taken', async () => {
+    const rec = await login('REC-00001');
+    const code = async (extra: Record<string, unknown>) => (await call('POST', '/api/staff/registration/patients', { cookie: rec, body: patient(3, extra) })).body.code;
+    assert.equal(await code({ birthDate: '2015-01-01' }), 'REGISTRATION_UNDER_18');
+    assert.equal(await code({ curp: reg.MOCK_CURP_WITH_ACCOUNT }), 'CURP_TAKEN');
+    assert.equal(await code({ curp: reg.MOCK_CURP_FORMER_MINOR }), 'CURP_FORMER_LINKED_MINOR');
+    assert.equal(await code({ curp: reg.MOCK_CURP_WITHOUT_ACCOUNT }), 'PATIENT_ALREADY_REGISTERED');
+    assert.equal(await code({ loginEmail: reg.MOCK_EMAIL_TAKEN }), 'EMAIL_TAKEN');
+    assert.equal(await code({ gender: 'x' }), 'VALIDATION_ERROR');
+    assert.equal(await code({ birthDate: '2999-01-01' }), 'VALIDATION_ERROR');
+  });
+});
+
+describe('public self-registration without enumeration (PROVISIONAL)', () => {
+  it('a valid adult registers: 201, no session cookie, no ids and no hash in the answer', async () => {
+    const r = await call('POST', '/api/auth/register', { from: fresh(), body: self(1) });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.deepEqual(r.body, { registered: true });
+    assert.equal(r.headers.get('set-cookie'), null);
+  });
+
+  it('a clash on the CURP, on a former minor, on a record without account, on a minor with guardian or on the e-mail gives one identical answer', async () => {
+    const answers: Reply[] = [];
+    for (const extra of [
+      { curp: reg.MOCK_CURP_WITH_ACCOUNT },
+      { curp: reg.MOCK_CURP_FORMER_MINOR },
+      { curp: reg.MOCK_CURP_WITHOUT_ACCOUNT },
+      { curp: reg.MOCK_CURP_LINKED_MINOR },
+      { email: reg.MOCK_EMAIL_TAKEN },
+    ]) {
+      answers.push(await call('POST', '/api/auth/register', { from: fresh(), body: self(2, extra) }));
+    }
+    const first = answers[0]!;
+    assert.equal(first.status, 409);
+    assert.equal(first.body.code, 'REGISTRATION_NOT_AVAILABLE');
+    for (const a of answers) {
+      assert.equal(a.status, first.status);
+      assert.deepEqual(a.body, first.body);
+      assert.equal(a.headers.get('content-type'), first.headers.get('content-type'));
+      assert.equal(a.headers.get('cache-control'), first.headers.get('cache-control'));
+      assert.equal(a.headers.get('retry-after'), null);
+    }
+    // The message names neither the CURP nor the e-mail xd
+    const text = JSON.stringify(first.body).toLowerCase();
+    assert.ok(!text.includes('curp') && !text.includes('correo'));
+  });
+
+  it('a second registration with the CURP just registered is the same answer', async () => {
+    assert.equal((await call('POST', '/api/auth/register', { from: fresh(), body: self(3) })).status, 201);
+    const again = await call('POST', '/api/auth/register', { from: fresh(), body: self(3, { email: 'otro3@correo.demo' }) });
+    assert.equal(again.status, 409);
+    assert.equal(again.body.code, 'REGISTRATION_NOT_AVAILABLE');
+  });
+
+  it('a submitted birth date under 18 is the caller\'s own input and answers REGISTRATION_UNDER_18; bad input is 400', async () => {
+    assert.equal((await call('POST', '/api/auth/register', { from: fresh(), body: self(4, { birthDate: '2015-01-01' }) })).body.code, 'REGISTRATION_UNDER_18');
+    for (const bad of [{ confirmPassword: 'otra' }, { password: '', confirmPassword: '' }, { curp: 'corta' }, { email: 'sin-arroba' }, { birthDate: '2999-01-01' }, { gender: 'x' }, { phone: 'abc' }, { firstName: '' }]) {
+      assert.equal((await call('POST', '/api/auth/register', { from: fresh(), body: self(5, bad) })).status, 400, JSON.stringify(bad));
+    }
+  });
+
+  it('attempts per CURP are limited and the limit answers alike whether the CURP exists or not', async () => {
+    const limit = registrationLimits.perValue;
+    const run = async (curp: string) => {
+      let last!: Reply;
+      for (let i = 0; i <= limit; i += 1) last = await call('POST', '/api/auth/register', { from: fresh(), body: self(6, { curp, email: `x${i}${curp}@correo.demo` }) });
+      return last;
+    };
+    const existing = await run(reg.MOCK_CURP_WITH_ACCOUNT);
+    const unknown = await run('ZZZZ900101HDFRRA06');
+    for (const r of [existing, unknown]) {
+      assert.equal(r.status, 429);
+      assert.equal(r.body.code, 'RATE_LIMITED');
+      assert.ok(Number(r.headers.get('retry-after')) > 0);
+    }
+    assert.deepEqual(existing.body, unknown.body);
+  });
+
+  it('attempts per e-mail are limited, and per address too', async () => {
+    const limit = registrationLimits.perValue;
+    let last!: Reply;
+    for (let i = 0; i <= limit; i += 1) last = await call('POST', '/api/auth/register', { from: fresh(), body: self(7, { curp: `NAPS920930MDFRRB${i}1`, email: reg.MOCK_EMAIL_TAKEN }) });
+    assert.equal(last.status, 429);
+    const ip = fresh();
+    for (let i = 0; i < registrationLimits.perAddress; i += 1) await call('POST', '/api/auth/register', { from: ip, body: self(8, { curp: `NAPS920930MDFRRC${i % 10}1`, email: `e${i}@correo.demo` }) });
+    assert.equal((await call('POST', '/api/auth/register', { from: ip, body: self(8, { email: 'otro@correo.demo' }) })).status, 429);
+  });
+
+  it('a request from another origin is refused before the body is read (CSRF)', async () => {
+    const res = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://evil.example', 'X-Forwarded-For': fresh() }, body: JSON.stringify(self(9)) });
+    assert.equal(res.status, 403);
+  });
+});

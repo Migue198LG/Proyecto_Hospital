@@ -22,6 +22,7 @@ import { peopleRouter } from './routes/people.js';
 import { patientsRouter } from './routes/patients.js';
 import { paymentsRouter } from './routes/payments.js';
 import { receiptsRouter } from './routes/receipts.js';
+import { registrationRouter } from './routes/registration.js';
 import { staffRouter } from './routes/staff.js';
 
 export function createApp(): express.Express {
@@ -70,6 +71,8 @@ export function createApp(): express.Express {
   app.use('/api/staff', cashierRouter, adminRouter);
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter);
+  // Alta-perfil-paciente: registration of people (staff paths under /staff/registration keep the prefix-level network check above) and POST /auth/register xd
+  app.use('/api', registrationRouter);
   // Unknown API paths answer JSON instead of falling through to the static files xd
   app.use('/api', (_req, _res, next) => next(new AppError('NOT_FOUND')));
 

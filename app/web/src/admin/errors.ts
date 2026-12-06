@@ -88,6 +88,11 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   STOCK_RULE: 'No se pudo cargar la revisión.',
   PERIOD_INVALID: 'No se pudo cargar la revisión.',
   READ_FILTER_INVALID: 'No se pudo cargar la revisión.',
+  ALLERGY_NOT_FOUND: 'No se pudo cargar la revisión.',
+  ALLERGY_NOT_WITHDRAWABLE: 'No se pudo cargar la revisión.',
+  HEALTH_REPORT_NOT_ALLOWED: 'No se pudo cargar la revisión.',
+  BLOOD_TYPE_ALREADY_RECORDED: 'No se pudo cargar la revisión.',
+  REGISTRATION_NOT_AVAILABLE: 'No se pudo cargar la revisión.',
   METHOD_NOT_ALLOWED: 'No se pudo cargar la revisión.',
   INTERNAL_ERROR: 'No se pudo cargar la revisión.',
 };
