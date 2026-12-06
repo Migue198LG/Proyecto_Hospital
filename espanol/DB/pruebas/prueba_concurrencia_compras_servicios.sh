@@ -9,7 +9,8 @@
 # servicios y con la bandera encendida el de pago despues xd
 # Escenarios: K1 dos cajeros cobran la misma compra Pendiente de cobro con fichas distintas (candado agenda_citas): un recibo y un 51123; K4 la revision
 # del administrador contra el cobro de la misma incidencia pendiente (fila de la incidencia): el cobro siempre gana y la revision llega primero o da 51128;
-# K5 la misma clave de registro dos veces (candado compra_servicio_clave_<clave>): una compra nueva y una repeticion idempotente xd
+# K5 la misma clave de registro dos veces (candado compra_servicio_clave_<clave>): una compra nueva y una repeticion idempotente; K8 (revision
+# 2026-12-06) la compra en linea contra la desactivacion de la especialidad de su laboratorio (candado agenda_citas): gana una sola, nunca las dos xd
 set -u
 
 DB="${1:-}"
@@ -91,6 +92,34 @@ WAITFOR DELAY '00:00:00.300';
 PRINT 'T0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 DECLARE @c int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'ADM-00001');
 EXEC dbo.usp_revisar_incidencia_servicio_con_referencia @id_cuenta_administrador = @c, @id_incidencia = $1, @motivo_revision = N'Revision de prueba de concurrencia', @fecha_referencia = '2030-03-05T16:00:00';
+SQL
+}
+
+# La compra en linea de un servicio de especialidad por el procedimiento interno, con un instante fijo y el total de la pantalla xd
+sesion_compra_linea() {
+    sql -W -s '|' -h -1 <<SQL
+SET NOCOUNT ON;
+SET QUOTED_IDENTIFIER ON;
+IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
+ELSE PRINT 'BARRERA PERDIDA';
+WAITFOR DELAY '00:00:00.300';
+PRINT 'T0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
+EXEC dbo.usp_comprar_servicios_en_linea_con_referencia @id_paciente = $1, @id_cuenta_actor = $2, @lineas = N'$3', @clave_idempotencia = '$4',
+     @resultado_simulado = 'approved', @fecha_referencia = '2030-03-04T16:00:00', @total_esperado = 200.00;
+SQL
+}
+
+# La desactivacion de una especialidad por el procedimiento interno, con un instante fijo xd
+sesion_desactivar() {
+    sql -W -s '|' -h -1 <<SQL
+SET NOCOUNT ON;
+SET QUOTED_IDENTIFIER ON;
+IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
+ELSE PRINT 'BARRERA PERDIDA';
+WAITFOR DELAY '00:00:00.300';
+PRINT 'T0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
+EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = 'ADM-00001', @id_especialidad = $1, @activo = 0, @fecha_referencia = '2030-03-04T16:00:00';
+PRINT 'OKDESACTIVA';
 SQL
 }
 
@@ -273,11 +302,54 @@ SQL
         fi
     fi
 
+    # ---- K8: la compra en linea contra la desactivacion de la especialidad de su laboratorio ---- xd
+    sql > "$TMP/prep8.out" 2>&1 <<SQL
+SET NOCOUNT ON;
+SET QUOTED_IDENTIFIER ON;
+SET XACT_ABORT ON;
+DECLARE @codigo char(3) = CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + 'W';
+WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @codigo)
+    SET @codigo = CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + 'W';
+INSERT INTO dbo.especialidad (nombre, codigo_institucional, precio_consulta, activo) VALUES (N'${PREF}E', @codigo, 500.00, 1);
+DECLARE @e int = SCOPE_IDENTITY(), @e2 int = (SELECT TOP (1) id_especialidad FROM dbo.especialidad WHERE activo = 1 AND nombre NOT LIKE N'Prueba%' ORDER BY id_especialidad);
+INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, se_paga_antes, activo) VALUES (N'${PREF}SL', 200.00, 'specialty', 1, 1, 1);
+DECLARE @s int = SCOPE_IDENTITY();
+-- Dos ligas: la desactivacion no se rechaza por ser la unica liga del servicio (D-104), solo por la compra viva en su laboratorio xd
+INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo) VALUES (@e, @s, 1), (@e2, @s, 1);
+INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, hash_contrasena) VALUES (1, 'ccs${RUN}@prueba.local', 'x');
+INSERT INTO dbo.paciente (id_cuenta_usuario, nombre, apellido_paterno, fecha_nacimiento, curp) VALUES (SCOPE_IDENTITY(), N'Prueba', N'${PREF}L', '1990-01-01', 'PRCL${RUN}01HABCDEA0');
+SQL
+    if [ $? -ne 0 ]; then echo "FALLA ronda $ronda: la preparacion de K8 fallo"; sed 's/^/  /' "$TMP/prep8.out" | head -10; RONDA_OK=0
+    else
+        E8=$(q "SELECT id_especialidad FROM dbo.especialidad WHERE nombre = N'${PREF}E'")
+        S8=$(q "SELECT id_servicio FROM dbo.servicio WHERE nombre = N'${PREF}SL'")
+        P8=$(q "SELECT id_paciente FROM dbo.paciente WHERE apellido_paterno = N'${PREF}L'")
+        C8=$(q "SELECT id_cuenta_usuario FROM dbo.paciente WHERE apellido_paterno = N'${PREF}L'")
+        G8=$(q "SELECT LOWER(CONVERT(char(36), NEWID()))")
+        HOLDER_CMD="retener_candado agenda_citas"
+        A_CMD="sesion_compra_linea $P8 $C8 '[{\"idServicio\":$S8,\"idEspecialidad\":$E8,\"inicio\":\"2030-03-05T10:00:00-06:00\"}]' $G8"
+        B_CMD="sesion_desactivar $E8"
+        A_OK='^matched\|SRV-'; B_OK='^OKDESACTIVA'; A_RECH=51160; B_RECH=51044
+        lanzar
+        COMPRA=$(con "$TMP/a.out" "$A_OK"); DESACT=$(con "$TMP/b.out" "$B_OK")
+        [ "$COMPRA" = "1" ] && A_RECH=''
+        [ "$DESACT" = "1" ] && B_RECH=''
+        if ! comunes "$ronda" K8; then RONDA_OK=0; volcar
+        else
+            ACTIVA=$(q "SELECT CAST(activo AS int) FROM dbo.especialidad WHERE id_especialidad = $E8")
+            RESERVAS=$(q "SELECT COUNT(*) FROM dbo.solicitud_servicio WHERE id_servicio = $S8")
+            if [ $((COMPRA + DESACT)) -ne 1 ] || { [ "$COMPRA" = "1" ] && { [ "$ACTIVA" != "1" ] || [ "$RESERVAS" != "1" ]; }; } || { [ "$DESACT" = "1" ] && { [ "$ACTIVA" != "0" ] || [ "$RESERVAS" != "0" ]; }; }; then
+                echo "FALLA ronda $ronda escenario K8: compra=$COMPRA desactivacion=$DESACT activa=$ACTIVA solicitudes=$RESERVAS (se esperaba exactamente una de las dos y el estado que le corresponde)"; volcar; RONDA_OK=0
+            fi
+        fi
+        q "UPDATE dbo.especialidad_servicio SET activo = 0 WHERE id_servicio = $S8; UPDATE dbo.especialidad SET activo = 0 WHERE id_especialidad = $E8; SELECT 1" > /dev/null
+    fi
+
     # Limpieza de la corrida: servicios inactivos y la bandera encendida (prueba_catalogos_admin y la regla de D-111 de prueba_servicios) xd
     q "UPDATE dbo.servicio SET se_paga_antes = 1, activo = 0 WHERE nombre LIKE N'${PREF}S_'; SELECT 1" > /dev/null
 
     if [ "$RONDA_OK" -eq 1 ]; then
-        echo "OK  ronda $ronda: K1 (dos cajeros, la misma compra), K4 (revision contra cobro) y K5 (la misma clave de registro)"
+        echo "OK  ronda $ronda: K1 (dos cajeros, la misma compra), K4 (revision contra cobro), K5 (la misma clave de registro) y K8 (compra en linea contra desactivacion)"
     else
         FALLAS=$((FALLAS + 1))
     fi
