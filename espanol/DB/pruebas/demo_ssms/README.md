@@ -30,7 +30,7 @@ docker compose stop app            # o, desde app/: npm run demo -- stop-app
 
 # 2. Copiar las pruebas al contenedor de la base.
 DB=$(docker compose ps -q db)
-docker cp espanol/DB/pruebas "$DB":/tmp/pruebas
+docker cp espanol/DB/pruebas/. "$DB":/tmp/pruebas   # con /. copia el contenido, aunque /tmp/pruebas ya exista
 
 # 3. Preparar los escenarios y correr los guiones (la contraseña la toma el contenedor de su propia variable).
 SQLCMD='/opt/mssql-tools18/bin/sqlcmd -C -b -I -d Hospital -U sa -P "$MSSQL_SA_PASSWORD" -i'
@@ -43,7 +43,7 @@ done
 docker compose start app           # o, desde app/: npm run demo -- start-app
 ```
 
-El orden es el de la sección anterior: primero la preparación y después los guiones 01 a 06 (cualquier orden entre sí; el 03 conviene correrlo dentro de las 2 horas siguientes a la preparación). `-b` detiene el guion ante un error; `-I` es obligatorio (activa `QUOTED_IDENTIFIER`). Para repetir la demostración, vuelve a copiar la carpeta si cambió y repite el paso 3. Si no usas `docker compose` desde la raíz, sustituye `$DB` por el nombre del contenedor (`docker ps`).
+El orden es el de la sección anterior: primero la preparación y después los guiones 01 a 06 (cualquier orden entre sí; el 03 conviene correrlo dentro de las 2 horas siguientes a la preparación). `-b` detiene el guion ante un error; `-I` es obligatorio (activa `QUOTED_IDENTIFIER`). Para repetir la demostración, vuelve a copiar la carpeta si cambió y repite el paso 3. Si no usas `docker compose` desde la raíz, sustituye `$DB` por el nombre del contenedor (`docker ps`). En Windows, corre el bloque en WSL o en Git Bash con `MSYS_NO_PATHCONV=1` (para que no reescriba las rutas `/tmp/...` y `/opt/...`), o abre los archivos en SSMS conectado a `127.0.0.1,<DB_HOST_PORT>` con el orden de la sección anterior (detén antes el servidor con `docker compose stop app`).
 
 ## Notas
 

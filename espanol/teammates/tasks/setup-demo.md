@@ -49,7 +49,7 @@ Las secciones numeradas de abajo son la forma manual: preparan una laptop con Wi
 3. Revisa la pestaña "Messages". No debe haber errores en rojo.
 4. En una consulta nueva, escribe y ejecuta: `ALTER LOGIN app_hospital WITH PASSWORD = N'tu-contraseña';`
 
-No ejecutes los archivos de `espanol/DB/pruebas/` en esta base. Cambian los datos de la demo.
+No ejecutes los archivos de prueba de `espanol/DB/pruebas/` en esta base: cambian los datos de la demo. Los únicos archivos de esa carpeta pensados para ella son `preparar_demo_llegadas.sql`, `preparar_escenarios_demo.sql` y los guiones de `demo_ssms/`.
 
 ## 5. Configura la app
 

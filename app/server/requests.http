@@ -11,7 +11,7 @@
 #    Write only the value, without the text in parentheses. The database-mode ids come from a build xd
 #    from zero of espanol/DB/hospital_completo.sql (ids checked on 2026-11-30; dates moved on 2026-12-05); rebuild before each full run. xd
 # 4. okStart, secondStart, takenStart, outsideStart and halfStart were moved on 2026-12-05 to the week of xd
-#    2026-12-14 and work from 2026-12-05 to 2026-12-13 (each start must stay at least 48 hours ahead and less xd
+#    2026-12-14 and work from 2026-12-05 to 2026-12-12 (each start must stay at least 48 hours ahead and less xd
 #    than 3 months ahead); after that move them to a later day with the same weekday. soonStart must stay xd
 #    less than 48 hours ahead (a past date works if it is on farDoctor's weekday, shift and 30-minute grid) xd
 #    and farStart more than 3 months ahead (2027-06-09 works until 2027-03-08). xd
