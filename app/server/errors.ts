@@ -114,7 +114,7 @@ export const SQL_NUMBER_ALIASES: ReadonlyMap<number, ErrorCode> = new Map<number
 ]);
 
 export class AppError extends Error {
-  constructor(public code: ErrorCode, message?: string) {
+  constructor(public code: ErrorCode, message?: string, public retryAfterSeconds?: number) {
     super(message ?? ERROR_TABLE[code].message);
   }
 }
@@ -124,7 +124,9 @@ const DB_DOWN_CODES = new Set(['ESOCKET', 'ELOGIN', 'EINSTLOOKUP', 'ETIMEOUT', '
 // Maps any thrown value to an API error without leaking SQL details xd
 export function toApiError(err: unknown): { status: number; body: ApiError } {
   if (err instanceof AppError) {
-    return { status: ERROR_TABLE[err.code].status, body: { code: err.code, message: err.message } };
+    const body: ApiError = { code: err.code, message: err.message };
+    if (err.retryAfterSeconds !== undefined) body.retryAfterMinutes = Math.max(1, Math.ceil(err.retryAfterSeconds / 60));
+    return { status: ERROR_TABLE[err.code].status, body };
   }
   const bodyErr = err as { type?: string; status?: number } | null;
   // Body-parser failures: malformed JSON, body too large (413), unsupported encoding or charset (415) xd

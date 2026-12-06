@@ -102,3 +102,7 @@ Lecturas PROVISIONALES usadas: MED-21 (una consulta no empieza ni se cierra ante
 No construido: el seguimiento y las citas de reposición (D-80, D-101, D-102, P-34), el folio `INC-` del caso, las listas de agenda, expediente e historial del doctor y la bitácora de lecturas de recetas (P-12).
 
 Verificación (2026-12-04, base temporal): `prueba_consultas.sql` 153 casos OK; `prueba_concurrencia_consulta.sh` 3 rondas OK (doble autoguardado con la misma revisión, guardado contra cierre, doble cierre); `prueba_llegadas` 66, `prueba_inasistencia` 35, `prueba_ventas_caja` 277 (la búsqueda de caja lee el folio y los nombres de los medicamentos de las recetas nuevas), `prueba_solicitudes_cancelacion` 136, `prueba_cancelaciones` 168 y `prueba_agendar_cita` 71 OK; la migración corre dos veces sin error; 91 pruebas de Node OK (12 de ellas de estas rutas, en modo simulado, que no demuestra el comportamiento real). Las recetas de `007_datos_prueba.sql` conservan sus folios `REC-` (no se agregó una restricción de formato) y reciben un texto fijo de duración para que la nueva restricción se cumpla.
+
+## Límite abierto: atención incompleta sin consulta iniciada (2026-12-05)
+
+Una cita cuya consulta nunca se inició no la puede declarar incompleta el médico (51146); solo la registra el barrido de 24 horas. Es una lectura aceptada para la entrega, NO una decisión: Q-8 y P-28 siguen abiertas.

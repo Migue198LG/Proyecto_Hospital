@@ -43,6 +43,7 @@ interface Reply {
   status: number;
   body: any;
   cookie: string | null;
+  retryAfter: string | null;
   setCookie: string | null;
 }
 
@@ -54,7 +55,7 @@ async function call(method: string, path: string, opts: { body?: unknown; cookie
   const res = await fetch(base + path, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
   const text = await res.text();
   const setCookie = res.headers.get('set-cookie');
-  return { status: res.status, body: text ? JSON.parse(text) : null, cookie: setCookie?.split(';')[0] ?? null, setCookie };
+  return { status: res.status, body: text ? JSON.parse(text) : null, cookie: setCookie?.split(';')[0] ?? null, setCookie, retryAfter: res.headers.get('retry-after') };
 }
 
 // Signs in and returns the cookie ("name=token") of the session xd
@@ -235,6 +236,24 @@ describe('sign-in protection (D-103): 5 consecutive failures lock the access val
     assert.equal(locked.status, 429);
     assert.equal(locked.body.code, 'RATE_LIMITED');
     assert.equal(locked.setCookie, null);
+  });
+
+  it('the lock answer carries the minutes left (body and Retry-After) and is the same for a value that does not exist', async () => {
+    for (let i = 0; i < 5; i++) await bad('REC-00001');
+    for (let i = 0; i < 5; i++) await bad('REC-99999');
+    const known = await good('REC-00001');
+    const unknown = await good('REC-99999');
+    for (const r of [known, unknown]) {
+      assert.equal(r.status, 429);
+      assert.equal(r.body.code, 'RATE_LIMITED');
+      assert.equal(r.body.retryAfterMinutes, 15);
+      assert.ok(Number(r.retryAfter) > 14 * 60 && Number(r.retryAfter) <= 15 * 60);
+    }
+    await withClock(10, async () => {
+      const later = await good('REC-00001');
+      assert.equal(later.status, 429);
+      assert.equal(later.body.retryAfterMinutes, 5);
+    });
   });
 
   it('four failures do not lock', async () => {

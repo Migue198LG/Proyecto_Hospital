@@ -32,9 +32,11 @@ import { clearPatientState } from './shared/session.js';
 
 export class ApiClientError extends Error implements ApiError {
   code: ApiError['code'];
+  retryAfterMinutes?: number;
   constructor(e: ApiError) {
     super(e.message);
     this.code = e.code;
+    if (typeof e.retryAfterMinutes === 'number') this.retryAfterMinutes = e.retryAfterMinutes;
   }
 }
 

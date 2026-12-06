@@ -165,12 +165,13 @@ EXEC #verificar N'Infraestructura: hay un doctor de medicina general y uno de pe
 
 -- Cuentas y pacientes: A y B adultos con cuenta propia; M un menor sin cuenta con el tutor T (cuenta propia) y vinculo activo; M2 un menor con el vinculo inactivo;
 -- AT un adulto con el vinculo activo del mismo tutor; la recepcionista y el doctor de los datos de prueba xd
-DECLARE @pa int, @ca int, @pb int, @cb int, @pm int, @cm int, @pm2 int, @cm2 int, @pat int, @cat int;
+DECLARE @pa int, @ca int, @pb int, @cb int, @pm int, @cm int, @pm2 int, @cm2 int, @pat int, @cat int, @pad int, @cad int;
 EXEC #paciente @run, 1, @adulto, 1, @pa OUTPUT, @ca OUTPUT;
 EXEC #paciente @run, 2, @adulto, 1, @pb OUTPUT, @cb OUTPUT;
 EXEC #paciente @run, 3, @menor, 0, @pm OUTPUT, @cm OUTPUT;
 EXEC #paciente @run, 4, @menor, 0, @pm2 OUTPUT, @cm2 OUTPUT;
 EXEC #paciente @run, 5, @adulto, 0, @pat OUTPUT, @cat OUTPUT;
+EXEC #paciente @run, 6, @adulto, 1, @pad OUTPUT, @cad OUTPUT; -- adulto con cuenta propia y vinculo activo del tutor T (revision final) xd
 DECLARE @cta_t int, @tut int;
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, hash_contrasena) VALUES ((SELECT id_rol FROM dbo.rol WHERE codigo = 'patient'), 'co' + CAST(@run AS varchar(4)) + '-tutor@prueba.local', 'x');
 SET @cta_t = SCOPE_IDENTITY();
@@ -178,6 +179,7 @@ INSERT INTO dbo.tutor (id_cuenta_usuario, nombre, apellido_paterno, fecha_nacimi
 SET @tut = SCOPE_IDENTITY();
 INSERT INTO dbo.paciente_tutor (id_paciente, id_tutor, parentesco, id_cuenta_vincula) VALUES (@pm, @tut, N'Madre', @cta_t);
 INSERT INTO dbo.paciente_tutor (id_paciente, id_tutor, parentesco, id_cuenta_vincula) VALUES (@pat, @tut, N'Madre', @cta_t);
+INSERT INTO dbo.paciente_tutor (id_paciente, id_tutor, parentesco, id_cuenta_vincula) VALUES (@pad, @tut, N'Madre', @cta_t);
 INSERT INTO dbo.paciente_tutor (id_paciente, id_tutor, parentesco, id_cuenta_vincula, activo, fecha_desvinculacion, id_cuenta_desvincula, motivo_fin)
 VALUES (@pm2, @tut, N'Madre', @cta_t, 0, DATEADD(second, 1, SYSUTCDATETIME()), @cta_t, 'unlinked');
 DECLARE @rec int = (SELECT TOP (1) cu.id_cuenta_usuario FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol WHERE ro.codigo = 'receptionist' AND cu.activo = 1 ORDER BY cu.id_cuenta_usuario);
@@ -261,6 +263,37 @@ BEGIN TRY EXEC dbo.usp_vista_previa_cancelacion @id_cuenta_actor = @cta_t, @foli
 SET @ok = CASE WHEN @e = 0 THEN 1 ELSE 0 END;
 EXEC #verificar N'Vista previa: el tutor con vinculo activo ve la de su menor', @ok, N'sin fila o con error';
 EXEC #igual N'Vista previa: ninguna llamada escribio una cita, una bitacora, una linea de captura ni un reembolso', 'previa';
+
+-- ===== Vista previa y cancelacion del tutor de un adulto con cuenta propia (revision final): el tutor no la cancela, asi que la vista previa no la ofrece xd
+DECLARE @fad varchar(20);
+DELETE FROM @bk;
+SET @inicio = (SELECT inicio FROM @slots_g WHERE n = 5);
+INSERT INTO @bk EXEC dbo.usp_agendar_cita @id_cuenta_actor = @cad, @id_paciente = @pad, @id_doctor = @dg, @id_especialidad = @e_mge, @fecha_inicio = @inicio;
+SET @fad = (SELECT TOP (1) folio FROM @bk);
+SET @ok = CASE WHEN @fad IS NOT NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'Vista previa adulto: el adulto con cuenta propia agenda su cita (base de los casos del tutor)', @ok, N'no se creo la cita';
+CREATE TABLE #vp (folio varchar(20), status nvarchar(100), cancelable bit, reason nvarchar(120), startAt datetime2(3), paidAmount decimal(12,2), refundable bit, currentPercent decimal(5,2), estimatedRefund decimal(12,2));
+DECLARE @cn bit, @cn_t bit, @rz nvarchar(120);
+INSERT INTO #vp EXEC dbo.usp_vista_previa_cancelacion_con_referencia @folio = @fad, @id_paciente = @pad, @fecha_referencia = NULL, @conjunto = 1, @id_cuenta_actor = @cad;
+SET @cn = (SELECT TOP (1) cancelable FROM #vp);
+DELETE FROM #vp;
+INSERT INTO #vp EXEC dbo.usp_vista_previa_cancelacion_con_referencia @folio = @fad, @id_paciente = @pad, @fecha_referencia = NULL, @conjunto = 1, @id_cuenta_actor = @cta_t;
+SELECT @cn_t = cancelable, @rz = reason FROM #vp;
+SET @ok = CASE WHEN @cn = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'Vista previa adulto: la cuenta propia del adulto ve cancelable = 1', @ok, N'no es cancelable para su dueno';
+SET @ok = CASE WHEN @cn_t = 0 AND @rz IS NOT NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'Vista previa adulto: el tutor con vinculo activo de un adulto con cuenta propia ve cancelable = 0 con motivo', @ok, N'sigue ofreciendo la cancelacion';
+EXEC #foto 'tutor_adulto';
+SET @e = 0;
+BEGIN TRY EXEC dbo.usp_vista_previa_cancelacion @id_cuenta_actor = @cta_t, @folio = @fad, @id_paciente = @pad; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+SET @ok = CASE WHEN @e = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'Vista previa adulto: el envoltorio responde al tutor sin error (la vista previa es de lectura)', @ok, N'error en el envoltorio';
+SET @s = CONCAT(N'EXEC dbo.usp_cancelar_cita @id_cuenta_actor = ', @cta_t, N', @folio = ''', @fad, N''', @id_paciente = ', @pad, N';');
+EXEC #ejec N'Cancelar adulto: el tutor de un adulto con cuenta propia no cancela (51021)', @s, 51021;
+EXEC #igual N'Cancelar adulto: la vista previa y el rechazo del tutor no escribieron nada', 'tutor_adulto';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.cita WHERE folio = @fad AND id_estado_cita = 1 AND fecha_cancelacion IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'Cancelar adulto: la cita del adulto sigue en estado 1', @ok, N'la cita cambio';
+DROP TABLE #vp;
 
 -- ===== Cancelar xd
 EXEC #foto 'cancelar1';

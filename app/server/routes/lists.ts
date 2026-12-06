@@ -57,6 +57,12 @@ listsRouter.get('/arrival-registry', requireStaffRole('receptionist'), async (re
   res.json(items);
 });
 
+// Lower bound (UTC) for the "to close" consultations carried over from the previous day: only when the requested day is today in the hospital's offset, rows still
+// in to_close whose start falls within the last 24 hours (D-57 window) are added to the list; any other day gets null (no carry-over) xd
+export function carryOverSince(date: string, now: Date = new Date()): Date | null {
+  return toOffsetIso(now).slice(0, 10) === date ? new Date(now.getTime() - 24 * 60 * 60 * 1000) : null;
+}
+
 // GET /api/staff/doctor/consultations?date=YYYY-MM-DD: only the consultations of the doctor of the session, filtered by the session's institutional identifier,
 // never by a value from the client (D-87) xd
 listsRouter.get('/doctor/consultations', requireStaffRole('doctor'), async (req, res) => {
@@ -66,8 +72,9 @@ listsRouter.get('/doctor/consultations', requireStaffRole('doctor'), async (req,
     .request()
     .input('identificador', sql.VarChar(20), req.actor!.identifier)
     .input('fecha', sql.Date, day(date))
+    .input('desde', sql.DateTime2, carryOverSince(date))
     .query(
-      `SELECT appointmentId, folio, patient, isMinor, startAt, endAt, localDate, room, statusCode, [status], isFree, arrivedAt, consultationState FROM ${VIEW_DOCTOR_CONSULTATIONS} WHERE ${VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN} = @identificador AND localDate = @fecha ORDER BY startAt, appointmentId`,
+      `SELECT appointmentId, folio, patient, isMinor, startAt, endAt, localDate, room, statusCode, [status], isFree, arrivedAt, consultationState FROM ${VIEW_DOCTOR_CONSULTATIONS} WHERE ${VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN} = @identificador AND (localDate = @fecha OR (@desde IS NOT NULL AND localDate < @fecha AND consultationState = 'to_close' AND startAt >= @desde)) ORDER BY startAt, appointmentId`,
     );
   const items: DoctorConsultationItem[] = result.recordset.map((r) => ({
     appointmentId: Number(r.appointmentId),

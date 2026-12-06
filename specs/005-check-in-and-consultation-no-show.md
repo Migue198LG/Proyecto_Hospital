@@ -101,3 +101,9 @@ Consultation check-in: `prueba_llegadas.sql` passes with 66 OK and 0 FALLA, and 
 - Rubric reads, SQL Server only and granted to no one: `usp_citas_por_nombre_medico(@nombre_completo)` (completed and paid-pending appointments of a doctor by full name, case and accent insensitive; two doctors with the same full name both appear, each with its institutional identifier, instead of an error) and `usp_historial_citas_paciente(@id_paciente | @nombre_completo)` (all of a patient's appointments with the status name; no clinical column). The patient's session read stays `usp_listar_citas_paciente` (013). Both raise 51009 for missing or ambiguous input.
 - Verification: `prueba_listas_llegadas.sql` 52 cases OK, 0 failures; `prueba_llegadas.sql` 66 and `prueba_inasistencia.sql` 35 still pass; Node tests 87 pass (`app/server/test/lists.test.ts`).
 - Provisional readings: none new; the block 51050-51059 is unused by this migration.
+
+## Final review fixes (2026-12-05, `025_revision_final.sql`)
+
+- `fn_consultas_doctor` reports an unpaid appointment (status 1) as `not_applicable`: there is no consultation to start. `GET /api/staff/doctor/consultations` adds the `to_close` rows that started within the last 24 hours when the requested day is today (the D-57 window), so a consultation left to close the day before does not disappear at midnight.
+- `prueba_listas_llegadas.sql` adds the unpaid case; `lists.test.ts` tests the carry-over lower bound and that no status 1 row reads `not_started`.
+- Verification (temporary database, `025_revision_final.sql` run twice without error): `prueba_corte_identidad` 62, `prueba_listas_llegadas` 54, `prueba_registro_personas` 198, `prueba_administracion_lecturas` 108 cases, 0 failures; Node tests 152 pass.

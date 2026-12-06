@@ -60,8 +60,10 @@ authRouter.post('/login', async (req, res) => {
   // Admission, account lookup, password verification and outcome recording run one at a time per key, so concurrent guesses cannot all pass the
   // check before any failure is recorded (D-103). In-process: valid for one Node process (D-85) xd
   const { token, actor } = await withAccessLock(`key:${lockKey}`, async () => {
-    if (maxAttempts !== null && windowMinutes !== null && (await identity.accessLockRemainingMs(parsed.access, maxAttempts, windowMinutes)) > 0) {
-      throw new AppError('RATE_LIMITED'); // before any account lookup or hash: an unknown value answers the same way xd
+    const lockedMs = maxAttempts !== null && windowMinutes !== null ? await identity.accessLockRemainingMs(parsed.access, maxAttempts, windowMinutes) : 0;
+    if (lockedMs > 0) {
+      // Before any account lookup or hash: an unknown value answers the same way, remaining time included, so nothing reveals whether the account exists xd
+      throw new AppError('RATE_LIMITED', undefined, Math.ceil(lockedMs / 1000));
     }
     const credential = await identity.getCredential(parsed.access);
     // An unknown account is verified against a dummy hash, so the answer takes about the same time either way (CA-02) xd

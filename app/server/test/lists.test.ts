@@ -16,6 +16,7 @@ const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
 const { toOffsetIso } = await import('../time.js');
 const mocks = await import('../mocks.js');
+const { carryOverSince } = await import('../routes/lists.js');
 const { renderPdf, pdfHeader, pdfFieldTable } = await import('../pdf.js');
 
 const INSIDE = '10.1.1.5';
@@ -130,6 +131,21 @@ describe('doctor consultations (MED-22, D-57)', () => {
     const ok = await call('GET', `/api/staff/doctor/consultations?date=${date}`, { cookie: doctor, from: INSIDE });
     assert.equal(ok.status, 200);
     for (const row of ok.body) assert.ok(['not_started', 'in_progress', 'to_close', 'window_expired', 'closed', 'incomplete', 'not_applicable'].includes(row.consultationState));
+  });
+
+  it('carries over the to-close consultations of the last 24 hours only on the requested day of today', () => {
+    const now = new Date('2026-12-05T15:00:00Z'); // 09:00 at -06:00
+    assert.equal(carryOverSince('2026-12-05', now)?.toISOString(), '2026-12-04T15:00:00.000Z');
+    assert.equal(carryOverSince('2026-12-04', now), null);
+    assert.equal(carryOverSince('2026-12-06', now), null);
+    // 02:00 UTC is still the previous day at -06:00: the hospital's today decides, not the server's
+    assert.equal(carryOverSince('2026-12-04', new Date('2026-12-05T02:00:00Z'))?.toISOString(), '2026-12-04T02:00:00.000Z');
+  });
+
+  it('an unpaid appointment is not_applicable, never not_started', async () => {
+    const doctor = await login('DOC-MGE-00001', INSIDE);
+    const ok = await call('GET', `/api/staff/doctor/consultations?date=${today()}`, { cookie: doctor, from: INSIDE });
+    for (const row of ok.body) if (row.statusCode === '1') assert.equal(row.consultationState, 'not_applicable');
   });
 
   it('a receptionist gets 403 FORBIDDEN_ROLE', async () => {
