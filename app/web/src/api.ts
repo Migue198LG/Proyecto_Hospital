@@ -28,6 +28,7 @@ import type {
   Slot,
   Specialty,
 } from '../../shared/contract.js';
+import { clearPatientState } from './shared/session.js';
 
 export class ApiClientError extends Error implements ApiError {
   code: ApiError['code'];
@@ -82,6 +83,7 @@ async function request<T>(path: string, init?: RequestInit, canTimeOut = true, o
 
 // Leaves the page for the sign-in screen, remembering nothing sensitive; a no-op when already there xd
 function goToLogin(): void {
+  clearPatientState(); // the session is gone: forget the patient and the last booking too xd
   if (location.pathname !== '/login.html') location.assign('/login.html');
 }
 

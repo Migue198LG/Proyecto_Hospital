@@ -1,6 +1,7 @@
 // Role landing pages and the session of the current tab (SPEC-009, UI-C01/UI-C03). xd
 import type { Role, SessionInfo } from '../../../shared/contract.js';
 import { api } from '../api.js';
+import { clearPatientState } from './session.js';
 
 // Screen each role lands on after signing in (the screens that exist today) xd
 const ROLE_HOME: Record<Role, string> = {
@@ -34,5 +35,6 @@ export function currentSession(): Promise<SessionInfo> {
 // Ends the session on the server and goes to the sign-in screen; a network failure keeps the person on the page xd
 export async function signOut(): Promise<void> {
   await api.logout();
+  clearPatientState();
   location.assign('/login.html');
 }

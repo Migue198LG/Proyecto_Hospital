@@ -3,6 +3,7 @@
 import '../style.css';
 import { api } from '../api.js';
 import { getDemoPatientId } from '../shared/session.js';
+import { currentSession, homeFor } from '../shared/auth.js';
 import { el } from '../ui/dom.js';
 import { renderPage } from '../ui/layout.js';
 import { renderAppointmentRow } from './components/appointment-row.js';
@@ -31,6 +32,9 @@ async function load(patientId: number): Promise<void> {
     live.append(retry);
   }
 }
+
+// Staff have no appointments of their own: send them to their own screen xd
+void currentSession().then((info) => { if (info.role !== 'patient') location.replace(homeFor(info.role)); }).catch(() => undefined);
 
 // The patient comes from the session: the one chosen in Inicio when it belongs to the session, else its own record xd
 api

@@ -2,6 +2,7 @@
 import '../style.css';
 import { api } from '../api.js';
 import { getDemoPatientId, saveLastBooking, setDemoPatientId } from '../shared/session.js';
+import { currentSession, homeFor } from '../shared/auth.js';
 import { el } from '../ui/dom.js';
 import { renderPage } from '../ui/layout.js';
 import { getErrorCode, getErrorMessage } from './errors.js';
@@ -13,6 +14,8 @@ const main = renderPage('Agendar consulta');
 const live = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite', 'aria-atomic': 'true' } });
 main.before(live);
 state.patientId = getDemoPatientId();
+// Staff do not book consultations: send them to their own screen xd
+void currentSession().then((info) => { if (info.role !== 'patient') location.replace(homeFor(info.role)); }).catch(() => undefined);
 
 function update(): void {
   live.textContent = state.patientsStatus === 'loading' || state.specialtiesStatus === 'loading' || state.doctorsStatus === 'loading' || state.slotsStatus === 'loading' ? 'Cargando...' : '';
@@ -114,7 +117,7 @@ async function confirm(): Promise<void> {
     const response = await api.bookAppointment({
       patientId: patient.id, doctorId: state.doctorId, specialtyId: specialty.id, startAt: state.slot.startAt,
     });
-    saveLastBooking(response);
+    saveLastBooking(response, patient.id);
     location.href = '/comprobante.html';
   } catch (error) {
     state.bookingError = { code: getErrorCode(error), message: getErrorMessage(error) };
