@@ -113,7 +113,7 @@ What to say: "Staff functions only answer from the hospital network. The server 
 ## 9. What works and what is missing (2026-12-05)
 
 **Works (on main, with the real database):**
-- Complete database: scripts `001`–`024` (tables, functions, views, procedures for booking, arrivals, cancellations, consultations, services, payments, cashier, identity and administration, `app_hospital` permissions, and test data).
+- Complete database: scripts `001`–`025` (tables, functions, views, procedures for booking, arrivals, cancellations, consultations, services, payments, cashier, identity and administration, `app_hospital` permissions, and test data).
 - Sign-in and sessions (`/login.html`), the identity cutover and the remaining modules, merged on 2026-12-05 (PR 24). Sign in with the accounts and the public demonstration password in [app/README.md](../../app/README.md), section "Demo accounts".
 - Hospital-network-only access on staff routes (section 7).
 - Demonstration scenarios for SSMS (`espanol/DB/pruebas/demo_ssms/`).

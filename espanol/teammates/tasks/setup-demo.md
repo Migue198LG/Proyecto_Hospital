@@ -113,7 +113,7 @@ Qué decir: "Las funciones del personal solo responden desde la red del hospital
 ## 9. Qué funciona y qué falta (2026-12-05)
 
 **Funciona (en main, con la base real):**
-- Base de datos completa: scripts `001`–`024` (tablas, funciones, vistas, procedimientos de agendado, llegadas, cancelaciones, consultas, servicios, pagos, caja, identidad y administración, permisos de `app_hospital` y datos de prueba).
+- Base de datos completa: scripts `001`–`025` (tablas, funciones, vistas, procedimientos de agendado, llegadas, cancelaciones, consultas, servicios, pagos, caja, identidad y administración, permisos de `app_hospital` y datos de prueba).
 - Inicio de sesión y sesiones (`/login.html`), el corte de identidad y los módulos restantes, fusionados el 2026-12-05 (PR 24). Entra con las cuentas y la contraseña pública de demostración de [app/README.md](../../app/README.md), sección «Cuentas de demostración».
 - Acceso solo desde la red del hospital en las rutas del personal (sección 7).
 - Escenarios de demostración para SSMS (`espanol/DB/pruebas/demo_ssms/`).

@@ -1,6 +1,6 @@
 # App del hospital: ejecutarla con la base de datos real
 
-> **Estado (2026-12-05):** los scripts de la base `001`–`024` están en `main`; constrúyelos con `hospital_completo.sql`. El inicio de sesión (`/login.html`), el corte de identidad y los módulos restantes (personas, listas de llegadas, consultas, servicios, cancelaciones, pagos, caja, administración) se fusionaron el 2026-12-05 (PR 24). Las secciones 7 y 8 se escribieron antes y todavía pueden describir el flujo anterior (por ejemplo el selector de pacientes de demostración); donde no coincidan con la pantalla de inicio de sesión, entra con las cuentas de «Cuentas de demostración».
+> **Estado (2026-12-05):** los scripts de la base `001`–`025` están en `main` (`025`, la revisión final, con el PR 27); constrúyelos con `hospital_completo.sql`. El inicio de sesión (`/login.html`), el corte de identidad y los módulos restantes (personas, listas de llegadas, consultas, servicios, cancelaciones, pagos, caja, administración) se fusionaron el 2026-12-05 (PR 24). Las secciones 7 y 8 se escribieron antes y todavía pueden describir el flujo anterior (por ejemplo el selector de pacientes de demostración); donde no coincidan con la pantalla de inicio de sesión, entra con las cuentas de «Cuentas de demostración».
 
 ## 1. Qué es
 

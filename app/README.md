@@ -1,6 +1,6 @@
 # Hospital app: run it with the real database
 
-> **Status (2026-12-05):** the database scripts `001`–`024` are on `main`; build them with `hospital_completo.sql`. Sign-in (`/login.html`), the identity cutover and the remaining modules (people, arrivals lists, consultations, services, cancellations, payments, cashier, administration) were merged on 2026-12-05 (PR 24). Sections 7 and 8 were written before that and may still describe the older flow (for example the demonstration patient selector); where they disagree with the sign-in screen, sign in with the accounts of "Demo accounts".
+> **Status (2026-12-05):** the database scripts `001`–`025` are on `main` (`025`, the final review, with PR 27); build them with `hospital_completo.sql`. Sign-in (`/login.html`), the identity cutover and the remaining modules (people, arrivals lists, consultations, services, cancellations, payments, cashier, administration) were merged on 2026-12-05 (PR 24). Sections 7 and 8 were written before that and may still describe the older flow (for example the demonstration patient selector); where they disagree with the sign-in screen, sign in with the accounts of "Demo accounts".
 
 ## 1. What this is
 
