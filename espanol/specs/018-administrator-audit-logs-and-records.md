@@ -86,3 +86,10 @@ Construido y ejecutado en copias de prueba de SQL Server (2026-12-04). `espanol/
 - Qué pestañas de bitácora muestran incidencias de pago de servicios: las incidencias existen de nuevo (D-94; D-105–D-107), así que solo queda abierto qué pestaña de bitácora las muestra.
 - El tamaño de página y la retención de páginas antiguas de bitácora no están especificados.
 - El umbral inicial y las métricas exactas de las tarjetas de inicio están marcados «por validar» en UI-A01.
+
+## Decisiones de la revisión final (2026-12-05, `025_revision_final.sql`)
+
+- **D-117:** `usp_listar_bitacora_citas_paciente` y `vw_doctor_bitacora_citas` se redefinen para que el médico vea el historial de un paciente solo si tiene con él al menos una cita en estado efectivo 2, 5, 6 u 8 (D-91: una cita en estado 2 pasada de su inicio más 15 minutos, sin llegada ni receta, cuenta como 7 aunque el barrido no haya corrido); con solo estados 1 y 3 no ve nada (ni con el 4). Se conserva D-114: el diagnóstico solo de las recetas emitidas por el médico que consulta, «—» en las demás. Esto reemplaza la lectura provisional de alcance anotada arriba.
+- **D-118:** `fn_ticket_paciente` agrega la columna `voided bit` (`fn_venta_anulada`: la última solicitud de anulación de la venta está aprobada); `fn_total_ticket_paciente` y `usp_ticket_paciente` la siguen. Una venta anulada permanece en el desglose marcada como anulada y NO se resta del total mientras P-07 siga abierta; el total no cambia.
+- `prueba_administracion_lecturas.sql` cubre ambos: un médico con solo una cita en estado 1 o 3 no ve nada, con una en 2, 5, 6 u 8 sí la ve, y una guardada en 2 pero ya en 7 en efectivo (D-91, antes del barrido) no lo abre; una venta con anulación aprobada (una de prueba y las de la semilla de `007`) sale marcada y el total la conserva.
+- Verificación (base temporal, `025_revision_final.sql` corrida dos veces sin error): `prueba_corte_identidad` 62, `prueba_listas_llegadas` 54, `prueba_registro_personas` 198, `prueba_administracion_lecturas` 109 casos, 0 fallas (2026-12-05, tras el arreglo de D-117 sobre el estado efectivo; las otras 11 suites también en verde); pruebas de Node 152 en verde.

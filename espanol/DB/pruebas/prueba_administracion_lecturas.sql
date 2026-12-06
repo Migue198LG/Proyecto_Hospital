@@ -29,7 +29,7 @@ CREATE TABLE #r_est (logId bigint, loggedAt datetime2(3), folio varchar(20), pre
                      policy nvarchar(100), band nvarchar(100), refundedAmount decimal(12,2), actor nvarchar(100), reason nvarchar(400));
 CREATE TABLE #r_his (logId bigint, loggedAt datetime2(3), username nvarchar(254), role nvarchar(100), ip varchar(45), folio varchar(20), doctor nvarchar(200),
                      patient nvarchar(300), prescriptionFolio varchar(20), outcome varchar(20), specialty nvarchar(100), room varchar(50));
-CREATE TABLE #r_tic (kind varchar(10), reference nvarchar(40), itemName nvarchar(200), quantity int, unitPrice decimal(12,2), lineTotal decimal(12,2), createdAt datetime2(3), ticketTotal decimal(12,2));
+CREATE TABLE #r_tic (kind varchar(10), reference nvarchar(40), itemName nvarchar(200), quantity int, unitPrice decimal(12,2), lineTotal decimal(12,2), createdAt datetime2(3), ticketTotal decimal(12,2), voided bit);
 CREATE TABLE #r_doc (logId bigint, loggedAt datetime2(3), folio varchar(20), appointmentAt datetime2(3), status nvarchar(100), doctor nvarchar(200),
                      specialty nvarchar(100), cost decimal(12,2), patient nvarchar(300), diagnosis nvarchar(max));
 GO
@@ -298,6 +298,94 @@ DELETE FROM #r_doc;
 INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = @p2, @pagina = 1, @tamano = 1, @total = @t3 OUTPUT;
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM #r_doc) = 1 AND @t3 = @t AND (SELECT logId FROM #r_doc) = (SELECT TOP (1) v.logId FROM dbo.vw_doctor_bitacora_citas AS v WHERE v.patientId = @p2 ORDER BY v.loggedAt DESC, v.logId DESC) THEN 1 ELSE 0 END;
 EXEC #verificar N'Doctor: la pagina de una fila trae el movimiento mas reciente', @ok, N'orden del doctor';
+-- D-117: el historial exige al menos una cita del doctor con el paciente en estado 2, 5, 6 u 8; con solo una en estado 1 o 3 no se ve nada xd
+-- Seis pacientes nuevos, cada uno con una sola cita del doctor @d2_id en el estado indicado (un indice unico permite una activa por paciente y doctor) xd
+CREATE TABLE #d117 (estado tinyint NOT NULL PRIMARY KEY, id_paciente int NOT NULL);
+DECLARE @e117 tinyint, @n117 int = 0, @pac117 int, @esp117 smallint = (SELECT id_especialidad FROM dbo.doctor WHERE id_doctor = @d2_id),
+        @room117 smallint = (SELECT TOP (1) id_consultorio FROM dbo.consultorio ORDER BY id_consultorio), @run117 int = ABS(CHECKSUM(NEWID())) % 100000;
+DECLARE @cta117 int = (SELECT TOP (1) id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = @rec);
+DECLARE c117 CURSOR LOCAL FAST_FORWARD FOR SELECT v FROM (VALUES (CAST(1 AS tinyint)), (3), (2), (5), (6), (8)) AS x(v);
+OPEN c117;
+FETCH NEXT FROM c117 INTO @e117;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    SET @n117 += 1;
+    INSERT INTO dbo.paciente (nombre, apellido_paterno, fecha_nacimiento) VALUES (N'Prueba', CONCAT(N'Alcance117e', @e117, N'x', @run117), '1990-01-01');
+    SET @pac117 = SCOPE_IDENTITY();
+    DECLARE @ini117 datetime2(3) = DATEADD(minute, 30 * @n117, CAST('2096-01-01T16:00:00' AS datetime2(3))), @id117 int;
+    INSERT INTO dbo.cita (folio, id_paciente, id_doctor, id_especialidad, id_consultorio, id_turno, id_politica_cancelacion, id_estado_cita, fecha_inicio, fecha_fin, precio, fecha_limite_pago, id_cuenta_agenda, fecha_creacion)
+    SELECT CONCAT('CIT-2096-', RIGHT('000000' + CAST(NEXT VALUE FOR dbo.seq_folio_cita AS varchar(6)), 6)), @pac117, @d2_id, @esp117, @room117, (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'),
+           (SELECT TOP (1) id_politica_cancelacion FROM dbo.politica_cancelacion ORDER BY fecha_vigencia_inicio DESC), @e117, @ini117, DATEADD(minute, 120, @ini117), e.precio_consulta,
+           DATEADD(hour, 8, DATEADD(day, -3, @ini117)), @cta117, DATEADD(day, -3, @ini117)
+    FROM dbo.especialidad AS e WHERE e.id_especialidad = @esp117;
+    SET @id117 = SCOPE_IDENTITY();
+    -- Un movimiento de la bitacora por cita (los datos de la cita directo no lo generan) xd
+    INSERT INTO dbo.bitacora_estado_cita (id_cita, folio_cita, id_estado_cita_nuevo, fecha_inicio_cita, id_especialidad, precio, id_politica_cancelacion, tipo_actor, id_cuenta_actor)
+    SELECT c.id_cita, c.folio, c.id_estado_cita, c.fecha_inicio, c.id_especialidad, c.precio, c.id_politica_cancelacion, 'receptionist', @cta117 FROM dbo.cita AS c WHERE c.id_cita = @id117;
+    IF @e117 IN (2, 6)
+    BEGIN
+        DECLARE @lc117 int, @ev117 bigint, @mo117 decimal(12,2) = (SELECT precio FROM dbo.cita WHERE id_cita = @id117);
+        INSERT INTO dbo.linea_captura (id_cita, codigo_referencia, monto, fecha_emision, fecha_vencimiento, estado)
+        VALUES (@id117, '8' + RIGHT('0000000000000000000' + CAST(@id117 AS varchar(19)), 19), @mo117, DATEADD(day, -3, @ini117), DATEADD(hour, -64, @ini117), 'paid');
+        SET @lc117 = SCOPE_IDENTITY();
+        INSERT INTO dbo.evento_proveedor_pago (id_linea_captura, clave_deduplicacion, carga_cruda, resultado_coincidencia, fecha_recepcion, fecha_verificacion)
+        VALUES (@lc117, 'p117-' + CAST(NEWID() AS varchar(36)), N'{}', 'matched', DATEADD(day, -3, @ini117), DATEADD(day, -3, @ini117));
+        SET @ev117 = SCOPE_IDENTITY();
+        INSERT INTO dbo.pago_en_linea (id_linea_captura, id_evento_proveedor_pago, id_transaccion_proveedor, monto, fecha_pago_proveedor, fecha_verificacion)
+        VALUES (@lc117, @ev117, 'P117-' + CAST(NEWID() AS varchar(36)), @mo117, DATEADD(day, -3, @ini117), DATEADD(day, -3, @ini117));
+    END;
+    INSERT INTO #d117 (estado, id_paciente) VALUES (@e117, @pac117);
+    FETCH NEXT FROM c117 INTO @e117;
+END;
+CLOSE c117;
+DEALLOCATE c117;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM #d117) = 6 AND NOT EXISTS (SELECT 1 FROM #d117 AS x WHERE NOT EXISTS (SELECT 1 FROM dbo.vw_doctor_bitacora_citas AS v WHERE v.patientId = x.id_paciente)) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-117 preparacion: seis pacientes con una cita del doctor en los estados 1, 3, 2, 5, 6 y 8, cada uno con movimientos en la bitacora', @ok, N'sin fixture o sin movimientos';
+DECLARE @pe tinyint, @pp int;
+DECLARE c117b CURSOR LOCAL FAST_FORWARD FOR SELECT estado, id_paciente FROM #d117 ORDER BY estado;
+OPEN c117b;
+FETCH NEXT FROM c117b INTO @pe, @pp;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    DELETE FROM #r_doc;
+    INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = @pp, @tamano = 100, @total = @t3 OUTPUT;
+    SET @ok = CASE WHEN @pe IN (1, 3) THEN CASE WHEN @t3 = 0 AND NOT EXISTS (SELECT 1 FROM #r_doc) THEN 1 ELSE 0 END
+                                      ELSE CASE WHEN @t3 > 0 AND EXISTS (SELECT 1 FROM #r_doc) THEN 1 ELSE 0 END END;
+    DECLARE @caso117 nvarchar(200) = CONCAT(N'D-117: con solo una cita en estado ', @pe, CASE WHEN @pe IN (1, 3) THEN N' el doctor no ve nada' ELSE N' el doctor ve el historial' END);
+    EXEC #verificar @caso117, @ok, N'alcance del historial';
+    FETCH NEXT FROM c117b INTO @pe, @pp;
+END;
+CLOSE c117b;
+DEALLOCATE c117b;
+-- Una cita en estado 4 (cancelada por el paciente) tampoco abre el historial, aunque el paciente tenga otra en estado 1 xd
+DECLARE @p117_1 int = (SELECT id_paciente FROM #d117 WHERE estado = 1);
+INSERT INTO dbo.cita (folio, id_paciente, id_doctor, id_especialidad, id_consultorio, id_turno, id_politica_cancelacion, id_estado_cita, fecha_inicio, fecha_fin, precio, fecha_limite_pago, id_cuenta_agenda, fecha_creacion)
+SELECT CONCAT('CIT-2096-', RIGHT('000000' + CAST(NEXT VALUE FOR dbo.seq_folio_cita AS varchar(6)), 6)), @p117_1, @d2_id, @esp117, @room117, (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'),
+       (SELECT TOP (1) id_politica_cancelacion FROM dbo.politica_cancelacion ORDER BY fecha_vigencia_inicio DESC), 4, DATEADD(day, 1, CAST('2096-01-01T16:00:00' AS datetime2(3))), DATEADD(minute, 120, DATEADD(day, 1, CAST('2096-01-01T16:00:00' AS datetime2(3)))),
+       e.precio_consulta, DATEADD(hour, 8, SYSUTCDATETIME()), @cta117, SYSUTCDATETIME()
+FROM dbo.especialidad AS e WHERE e.id_especialidad = @esp117;
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = @p117_1, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @t3 = 0 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-117: una cita en estado 4 tampoco abre el historial, aunque el paciente tenga otra en estado 1', @ok, N'estado 4 abrio el historial';
+-- D-117 usa el estado efectivo (D-91): una cita guardada en 2, ya pasada de inicio + 15 min sin llegada ni receta, es 7 aunque el barrido no haya corrido xd
+INSERT INTO dbo.paciente (nombre, apellido_paterno, fecha_nacimiento) VALUES (N'Prueba', CONCAT(N'Efectivo117x', @run117), '1990-01-01');
+DECLARE @p117_ef int = SCOPE_IDENTITY(), @ini117_ef datetime2(3) = '2020-01-06T16:00:00', @id117_ef int;
+INSERT INTO dbo.cita (folio, id_paciente, id_doctor, id_especialidad, id_consultorio, id_turno, id_politica_cancelacion, id_estado_cita, fecha_inicio, fecha_fin, precio, fecha_limite_pago, id_cuenta_agenda, fecha_creacion)
+SELECT CONCAT('CIT-2020-', RIGHT('000000' + CAST(NEXT VALUE FOR dbo.seq_folio_cita AS varchar(6)), 6)), @p117_ef, @d2_id, @esp117, @room117, (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'),
+       (SELECT TOP (1) id_politica_cancelacion FROM dbo.politica_cancelacion ORDER BY fecha_vigencia_inicio DESC), 2, @ini117_ef, DATEADD(minute, 120, @ini117_ef), e.precio_consulta,
+       DATEADD(hour, 8, DATEADD(day, -3, @ini117_ef)), @cta117, DATEADD(day, -3, @ini117_ef)
+FROM dbo.especialidad AS e WHERE e.id_especialidad = @esp117;
+SET @id117_ef = SCOPE_IDENTITY();
+INSERT INTO dbo.bitacora_estado_cita (id_cita, folio_cita, id_estado_cita_nuevo, fecha_inicio_cita, id_especialidad, precio, id_politica_cancelacion, tipo_actor, id_cuenta_actor)
+SELECT c.id_cita, c.folio, c.id_estado_cita, c.fecha_inicio, c.id_especialidad, c.precio, c.id_politica_cancelacion, 'receptionist', @cta117 FROM dbo.cita AS c WHERE c.id_cita = @id117_ef;
+DELETE FROM #r_doc;
+INSERT INTO #r_doc EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = @d2, @id_paciente = @p117_ef, @tamano = 100, @total = @t3 OUTPUT;
+SET @ok = CASE WHEN @t3 = 0 AND NOT EXISTS (SELECT 1 FROM #r_doc)
+                    AND (SELECT id_estado_cita FROM dbo.cita WHERE id_cita = @id117_ef) = 2
+                    AND EXISTS (SELECT 1 FROM dbo.vw_doctor_bitacora_citas AS v WHERE v.patientId = @p117_ef) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-117: una cita guardada en 2 pero ya No acudio en efectivo (D-91) no abre el historial antes del barrido', @ok, N'el estado almacenado abrio el historial';
+DROP TABLE #d117;
 EXEC #esperar N'51181: ni identificador ni nombre', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}''', 51181;
 EXEC #esperar N'51181: identificador y nombre a la vez', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = 1, @nombre_paciente = N''Ana Perez''', 51181;
 EXEC #esperar N'51181: nombre de menos de tres caracteres', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @nombre_paciente = N''Al''', 51181;
@@ -357,6 +445,24 @@ INSERT INTO dbo.linea_venta (id_venta, numero_linea, id_medicamento, id_servicio
 SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(@tp) = @tot_base + 154.00 AND (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp) WHERE reference = 'SRV-2095-000001') = 1
               AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp) WHERE reference = 'VTA-2095-000001') THEN 1 ELSE 0 END;
 EXEC #verificar N'D-113: el servicio cobrado en caja entra una vez por su solicitud (2 x 77.00) y su linea de servicio de la venta no se cuenta otra vez', @ok, N'servicio cobrado en caja';
+-- D-118: una venta con la anulacion aprobada sigue en el desglose marcada voided = 1 y no se resta del total mientras P-07 siga abierta xd
+DECLARE @anul_total decimal(12,2) = dbo.fn_total_ticket_paciente(@tp), @anul_filas int = (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp));
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp) WHERE voided = 1 AND reference = 'SRV-2095-000001') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-118: antes de anular, la fila del servicio cobrado en caja no esta marcada', @ok, N'fila marcada sin anulacion';
+INSERT INTO dbo.solicitud_anulacion_venta (id_venta, id_cuenta_solicita, fecha_solicitud, motivo, estado, id_cuenta_decide, fecha_decision, nota_decision)
+VALUES (@t_venta, @caj_cta, DATEADD(minute, -5, SYSUTCDATETIME()), N'Duplicidad de cobro de la prueba', 'approved', (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = @adm), SYSUTCDATETIME(), N'Aprobada en la prueba');
+SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(@tp) = @anul_total AND (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp)) = @anul_filas
+              AND (SELECT voided FROM dbo.fn_ticket_paciente(@tp) WHERE reference = 'SRV-2095-000001') = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-118: la venta con la anulacion aprobada (servicio cobrado en caja) queda en el desglose marcada voided = 1 y el total no cambia', @ok, N'marca o total';
+-- Con la semilla: las lineas de medicamento de las ventas de 007 con la anulacion aprobada salen marcadas, y solo esas; el total sigue incluyendolas xd
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.paciente AS p CROSS APPLY dbo.fn_ticket_paciente(p.id_paciente) AS t WHERE t.voided = 1 AND t.kind = 'medication') > 0
+              AND (SELECT COUNT(*) FROM dbo.paciente AS p CROSS APPLY dbo.fn_ticket_paciente(p.id_paciente) AS t WHERE t.voided = 1 AND t.kind = 'medication')
+                  = (SELECT COUNT(*) FROM dbo.linea_venta AS lv JOIN dbo.venta AS v ON v.id_venta = lv.id_venta
+                     WHERE v.estado = 'finalized' AND v.id_paciente IS NOT NULL AND lv.id_medicamento IS NOT NULL
+                       AND (SELECT TOP (1) s.estado FROM dbo.solicitud_anulacion_venta AS s WHERE s.id_venta = v.id_venta ORDER BY s.fecha_solicitud DESC, s.id_solicitud_anulacion_venta DESC) = 'approved') THEN 1 ELSE 0 END;
+EXEC #verificar N'D-118: en la semilla hay lineas de medicamento de ventas con la anulacion aprobada y exactamente esas salen marcadas', @ok, N'marcas de la semilla';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.paciente AS p CROSS APPLY dbo.fn_ticket_paciente(p.id_paciente) AS t WHERE t.voided = 1 AND t.ticketTotal <> dbo.fn_total_ticket_paciente(p.id_paciente)) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-118: el total de un ticket con ventas anuladas incluye esas lineas (no se resta mientras P-07 siga abierta)', @ok, N'total distinto';
 SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(2147483647) = 0 AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(2147483647)) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-113: un paciente sin compras pagadas da cero y ninguna fila', @ok, N'paciente sin compras';
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.fn_ticket_paciente') AND (name LIKE N'%diagn%' OR name LIKE N'%receta%' OR name LIKE N'%hallazg%' OR name LIKE N'%instruc%'))

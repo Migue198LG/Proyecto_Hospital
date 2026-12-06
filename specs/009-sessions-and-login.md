@@ -123,3 +123,11 @@ Argon2 cost is now equal for an unknown account, a placeholder or malformed stor
 - Password hash algorithm and parameters (RNF-06; D-85 leaves it open), password rules (minimum length), and the first password of a new staff account (shared with SPEC-011).
 - Stateful session table versus a session-version column; whether to record a D-* for the session mechanism.
 - Whether a password change revokes the other sessions; whether the demo selector survives in mock mode only; P-02 (administrator account deactivation stays rejected).
+
+## Final review fixes (2026-12-05, `025_revision_final.sql`)
+
+- **Cancellation preview with the session account:** `usp_vista_previa_cancelacion_con_referencia` takes an optional `@id_cuenta_actor` and applies the rule of `usp_cancelar_cita_con_referencia` (the patient's own account, or the active guardian's account only for a minor); the wrapper of `015` passes it. The guardian of an adult with an account of their own now sees `cancelable = 0` instead of `1` followed by 51021.
+- **Trimmed features:** `rol_portal_paciente` loses `EXECUTE` on `usp_registrar_paciente_con_cuenta` (self-registration, whose distinct errors allowed enumerating CURP values), `usp_registrar_paciente_recepcion` and `usp_registrar_tecnico`, and `SELECT` on `vw_pacientes_recepcion`; no route used them.
+- **Sign-in lock wait:** `POST /api/auth/login` answers `RATE_LIMITED` with `retryAfterMinutes` (whole minutes, rounded up) and a `Retry-After` header in seconds; the value is computed the same way for any access value, existing or not, so it reveals nothing about the account. The sign-in screen shows the minutes. Node test in `identity.test.ts`.
+- **Error 51041 not aliased:** `011` and `020` also throw 51041 for "administrator without identifier", but the catalog rejections throw it for invalid data and only the message text tells them apart; it keeps mapping to `CATALOG_VALIDATION`, and the administrator case cannot be reached with a validated session.
+- Verification (temporary database, `025_revision_final.sql` run twice without error): `prueba_corte_identidad` 62, `prueba_listas_llegadas` 54, `prueba_registro_personas` 198, `prueba_administracion_lecturas` 109 cases, 0 failures (2026-12-05, after the D-117 effective-state fix; the other 11 suites also green); Node tests 152 pass.

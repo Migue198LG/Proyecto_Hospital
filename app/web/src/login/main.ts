@@ -13,13 +13,19 @@ const MESSAGES: Partial<Record<string, string>> = {
   LOGIN_FORMAT_INVALID: 'Escriba un correo válido o un identificador del personal (por ejemplo REC-00001).',
   VALIDATION_ERROR: 'Escriba su correo o identificador y su contraseña.',
   ACCOUNT_INACTIVE: 'Esta cuenta está desactivada. Comuníquese con recepción.',
-  RATE_LIMITED: 'Demasiados intentos. Espere unos 15 minutos antes de intentar de nuevo.',
+  RATE_LIMITED: 'Demasiados intentos. Espere unos minutos antes de intentar de nuevo.',
   OUTSIDE_HOSPITAL_NETWORK: 'Esta cuenta solo puede entrar desde la red del hospital.',
   ORIGIN_REJECTED: 'No se pudo iniciar sesión desde esta página. Abra el sitio desde su dirección normal.',
 };
 
+// The lock message names the minutes the server still counts; without them (older answer) it keeps the generic text xd
+function lockMessage(minutes: number | undefined): string {
+  if (minutes === undefined) return MESSAGES.RATE_LIMITED ?? '';
+  return `Demasiados intentos. Espere ${minutes === 1 ? '1 minuto' : `${minutes} minutos`} antes de intentar de nuevo.`;
+}
+
 function message(error: unknown): string {
-  if (error instanceof ApiClientError) return MESSAGES[error.code] ?? error.message;
+  if (error instanceof ApiClientError) return error.code === 'RATE_LIMITED' ? lockMessage(error.retryAfterMinutes) : (MESSAGES[error.code] ?? error.message);
   return 'Ocurrió un error inesperado.';
 }
 

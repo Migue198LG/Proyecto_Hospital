@@ -481,7 +481,12 @@ EXEC #venta N'CA-23: un total distinto del de los precios actuales (51028)', 510
 EXEC #venta N'CA-12: recepcion no cobra (51037)', 51037, N'{tk}-u1', @l_m5, N'10.00', @cajero = N'''REC-00001''';
 EXEC #venta N'CA-12: un administrador no cobra (51037)', 51037, N'{tk}-u2', @l_m5, N'10.00', @cajero = N'''ADM-00001''';
 EXEC #venta N'CA-12: un cajero inactivo no cobra (51037)', 51037, N'{tk}-u3', @l_m5, N'10.00', @cajero = N'''CAJ-00003''';
-EXEC #venta N'CA-12: un identificador desconocido no cobra (51037)', 51037, N'{tk}-u4', @l_m5, N'10.00', @cajero = N'''CAJ-99999''';
+-- El identificador desconocido se elige libre en esta base (de 99999 hacia abajo), porque otras suites corridas antes sobre la misma copia pueden
+-- haber creado cajeros; asi el caso no depende del orden de las suites xd
+DECLARE @caj_n int = 99999;
+WHILE EXISTS (SELECT 1 FROM dbo.cuenta_usuario WHERE identificador_institucional = 'CAJ-' + RIGHT('0000' + CAST(@caj_n AS varchar(5)), 5)) SET @caj_n -= 1;
+DECLARE @caj_libre nvarchar(40) = N'''CAJ-' + RIGHT(N'0000' + CAST(@caj_n AS nvarchar(5)), 5) + N'''';
+EXEC #venta N'CA-12: un identificador desconocido no cobra (51037)', 51037, N'{tk}-u4', @l_m5, N'10.00', @cajero = @caj_libre;
 EXEC #venta N'CA-12: sin identificador es dato faltante (51009)', 51009, N'{tk}-u5', @l_m5, N'10.00', @cajero = N'NULL';
 EXEC #venta N'CA-12: un identificador de paciente no es un cajero (51037)', 51037, N'{tk}-u6', @l_m5, N'10.00', @cajero = N'''PAC-00001''';
 SET @sql = N'DECLARE @c int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = ''{adm}''); EXEC dbo.usp_cobrar_venta_con_referencia @id_cuenta_cajero = @c, @token_cobro = ''{tk}-u7'', @id_paciente = {pac}, @lineas = N''[{"idMedicamento":{m5},"cantidad":1}]'', @total_esperado = 10.00;';

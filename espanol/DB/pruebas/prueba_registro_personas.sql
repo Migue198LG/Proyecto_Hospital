@@ -444,12 +444,18 @@ BEGIN
     DECLARE @r int = 1;
     -- Se comprueba como el usuario de la aplicacion: EXECUTE en los envoltorios y SELECT en las vistas; nada en los internos ni en las tablas xd
     EXECUTE AS USER = @u;
-    SET @ok = CASE WHEN HAS_PERMS_BY_NAME('dbo.usp_registrar_paciente_con_cuenta', 'OBJECT', 'EXECUTE') = 1
-                    AND HAS_PERMS_BY_NAME('dbo.usp_registrar_paciente_recepcion', 'OBJECT', 'EXECUTE') = 1
-                    AND HAS_PERMS_BY_NAME('dbo.usp_registrar_empleado', 'OBJECT', 'EXECUTE') = 1
-                    AND HAS_PERMS_BY_NAME('dbo.usp_registrar_tecnico', 'OBJECT', 'EXECUTE') = 1
-                    AND HAS_PERMS_BY_NAME('dbo.vw_pacientes_recepcion', 'OBJECT', 'SELECT') = 1
+    SET @ok = CASE WHEN HAS_PERMS_BY_NAME('dbo.usp_registrar_empleado', 'OBJECT', 'EXECUTE') = 1
                     AND HAS_PERMS_BY_NAME('dbo.vw_personal_recepcion', 'OBJECT', 'SELECT') = 1 THEN 1 ELSE 0 END;
+    -- Revision final (025): lo recortado ya no se concede a la aplicacion: autoalta, alta de paciente por recepcion, alta de tecnico y lista de pacientes xd
+    DECLARE @ok3 bit = CASE WHEN HAS_PERMS_BY_NAME('dbo.usp_registrar_paciente_con_cuenta', 'OBJECT', 'EXECUTE') = 0
+                    AND HAS_PERMS_BY_NAME('dbo.usp_registrar_paciente_recepcion', 'OBJECT', 'EXECUTE') = 0
+                    AND HAS_PERMS_BY_NAME('dbo.usp_registrar_tecnico', 'OBJECT', 'EXECUTE') = 0
+                    AND HAS_PERMS_BY_NAME('dbo.vw_pacientes_recepcion', 'OBJECT', 'SELECT') = 0 THEN 1 ELSE 0 END;
+    DECLARE @n229 int = 0, @n229b int = 0, @n229c int = 0, @n229d int = 0;
+    BEGIN TRY EXEC dbo.usp_registrar_paciente_con_cuenta @nombre = N'Ana', @apellido_paterno = N'Prueba', @fecha_nacimiento = '1990-05-15', @curp = 'AAAA900515HDFRRN09', @correo = N'x@prueba.local', @hash_contrasena = '$argon2id$x'; END TRY BEGIN CATCH SET @n229 = ERROR_NUMBER(); END CATCH;
+    BEGIN TRY EXEC dbo.usp_registrar_paciente_recepcion @hash_token = 0x00, @nombre = N'Ana', @apellido_paterno = N'Prueba', @fecha_nacimiento = '1990-05-15', @curp = 'AAAA900515HDFRRN09'; END TRY BEGIN CATCH SET @n229b = ERROR_NUMBER(); END CATCH;
+    BEGIN TRY EXEC dbo.usp_registrar_tecnico @hash_token = 0x00, @nombre = N'Ana', @apellido_paterno = N'Prueba', @curp = 'AAAA900515HDFRRN09', @numero_empleado = 'X1', @fecha_contratacion = '2021-01-01', @tipo_laboratorio = 'general'; END TRY BEGIN CATCH SET @n229c = ERROR_NUMBER(); END CATCH;
+    BEGIN TRY EXEC sys.sp_executesql N'SELECT COUNT(*) FROM dbo.vw_pacientes_recepcion'; END TRY BEGIN CATCH SET @n229d = ERROR_NUMBER(); END CATCH;
     DECLARE @ok2 bit = CASE WHEN HAS_PERMS_BY_NAME('dbo.usp_crear_cuenta_personal', 'OBJECT', 'EXECUTE') = 0
                     AND HAS_PERMS_BY_NAME('dbo.usp_registrar_empleado_con_referencia', 'OBJECT', 'EXECUTE') = 0
                     AND HAS_PERMS_BY_NAME('dbo.usp_registrar_paciente_con_cuenta_con_referencia', 'OBJECT', 'EXECUTE') = 0
@@ -457,7 +463,10 @@ BEGIN
                     AND HAS_PERMS_BY_NAME('dbo.paciente', 'OBJECT', 'SELECT') = 0
                     AND HAS_PERMS_BY_NAME('dbo.empleado', 'OBJECT', 'INSERT') = 0 THEN 1 ELSE 0 END;
     REVERT;
-    EXEC #verificar N'D-51: la aplicacion ejecuta los envoltorios y lee las vistas', @ok, N'falta un permiso';
+    EXEC #verificar N'D-51: la aplicacion ejecuta usp_registrar_empleado y lee vw_personal_recepcion', @ok, N'falta un permiso';
+    EXEC #verificar N'Revision final: la aplicacion ya no tiene EXECUTE de la autoalta, del alta de paciente ni del alta de tecnico, ni SELECT de vw_pacientes_recepcion', @ok3, N'sobra un permiso recortado';
+    SET @ok = CASE WHEN @n229 = 229 AND @n229b = 229 AND @n229c = 229 AND @n229d = 229 THEN 1 ELSE 0 END;
+    EXEC #verificar N'Revision final: llamarlos como la aplicacion da 229 (permiso denegado)', @ok, N'no dio 229';
     EXEC #verificar N'D-51: la aplicacion no ejecuta los internos ni toca las tablas', @ok2, N'sobra un permiso';
 END;
 GO

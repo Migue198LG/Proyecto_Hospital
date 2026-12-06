@@ -82,6 +82,7 @@ export function createApp(): express.Express {
     if (res.headersSent || (err as { type?: string } | null)?.type === 'request.aborted') return; // nothing left to answer xd
     const { status, body } = toApiError(err);
     if (body.code === 'INTERNAL_ERROR') console.error(err);
+    if (body.retryAfterMinutes !== undefined && (err as AppError).retryAfterSeconds !== undefined) res.setHeader('Retry-After', String((err as AppError).retryAfterSeconds));
     res.status(status).json(body);
   };
   app.use(onError);

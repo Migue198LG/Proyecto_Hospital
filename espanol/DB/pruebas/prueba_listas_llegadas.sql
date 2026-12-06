@@ -328,6 +328,7 @@ SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE arrivedAt IS NOT NULL AND st
 EXEC #verificar N'Doctor: la cita con llegada trae la hora de llegada', @cc;
 EXEC #doc_estado N'Doctor: una cita cancelada sin receta es not_applicable', @f5, @s5, @ident, 'not_applicable';
 EXEC #doc_estado N'Doctor: una cita pendiente de pago vencida (3) sin receta es not_applicable', @f4, @s4, @ident, 'not_applicable';
+EXEC #doc_estado N'Doctor: una cita pendiente de pago con plazo abierto (1) es not_applicable y no not_started (revision final)', @f3, @s3, @ident, 'not_applicable';
 EXEC #cd_leer @f11, @s10, @ident;
 SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #cd WHERE isFree = 1) THEN 1 ELSE 0 END;
 EXEC #verificar N'Doctor: una cita sin costo trae isFree', @cc;

@@ -101,3 +101,9 @@ Registro de llegada a consulta: `prueba_llegadas.sql` pasa con 66 OK y 0 FALLA, 
 - Lecturas de la rúbrica, solo en SQL Server y sin concesión: `usp_citas_por_nombre_medico(@nombre_completo)` (citas completadas y pagadas pendientes de un médico por nombre completo, sin distinguir mayúsculas ni acentos; si dos médicos tienen el mismo nombre completo aparecen ambos, cada uno con su identificador institucional, en lugar de un error) y `usp_historial_citas_paciente(@id_paciente | @nombre_completo)` (todas las citas de un paciente con el nombre del estado; sin columnas clínicas). La lectura del paciente por sesión sigue siendo `usp_listar_citas_paciente` (013). Ambas lanzan 51009 con datos faltantes o ambiguos.
 - Verificación: `prueba_listas_llegadas.sql` 52 casos OK, 0 fallas; `prueba_llegadas.sql` 66 y `prueba_inasistencia.sql` 35 siguen pasando; 87 pruebas de Node pasan (`app/server/test/lists.test.ts`).
 - Lecturas provisionales: ninguna nueva; el bloque 51050-51059 no lo usa esta migración.
+
+## Arreglos de la revisión final (2026-12-05, `025_revision_final.sql`)
+
+- `fn_consultas_doctor` reporta una cita sin pagar (estado 1) como `not_applicable`: no hay consulta que iniciar. `GET /api/staff/doctor/consultations` agrega las filas `to_close` cuyo inicio cayó en las últimas 24 horas cuando el día pedido es hoy (la ventana de D-57), para que una consulta por cerrar del día anterior no desaparezca a la medianoche.
+- `prueba_listas_llegadas.sql` agrega el caso de la cita sin pagar; `lists.test.ts` prueba el límite inferior del arrastre y que ninguna fila de estado 1 salga `not_started`.
+- Verificación (base temporal, `025_revision_final.sql` corrida dos veces sin error): `prueba_corte_identidad` 62, `prueba_listas_llegadas` 54, `prueba_registro_personas` 198, `prueba_administracion_lecturas` 109 casos, 0 fallas (2026-12-05, tras el arreglo de D-117 sobre el estado efectivo; las otras 11 suites también en verde); pruebas de Node 152 en verde.

@@ -102,3 +102,7 @@ PROVISIONAL readings used: MED-21 (a consultation neither starts nor closes befo
 Not built: the follow-up and the replacement appointments (D-80, D-101, D-102, P-34), the case folio `INC-`, the doctor's agenda, record and history lists, and the audit of prescription reads (P-12).
 
 Verification (2026-12-04, temporary database): `prueba_consultas.sql` 153 cases OK; `prueba_concurrencia_consulta.sh` 3 rounds OK (double autosave with the same revision, save against close, double close); `prueba_llegadas` 66, `prueba_inasistencia` 35, `prueba_ventas_caja` 277 (the cashier lookup reads folio and medication names of the new prescriptions), `prueba_solicitudes_cancelacion` 136, `prueba_cancelaciones` 168 and `prueba_agendar_cita` 71 OK; the migration runs twice without error; 91 Node tests OK (12 of them for these routes, in mock mode, which does not prove the real behavior). The seed prescriptions of `007_datos_prueba.sql` keep their `REC-` folios (no format CHECK was added) and receive a fixed duration text so that the new constraint holds.
+
+## Open limit: incomplete care without a started consultation (2026-12-05)
+
+An appointment whose consultation was never started cannot be declared incomplete by the doctor (51146); only the 24-hour sweep registers it. This is an accepted reading for the delivery, NOT a decision: Q-8 and P-28 stay open.
