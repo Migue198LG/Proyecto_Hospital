@@ -1,12 +1,61 @@
 # App del hospital: ejecutarla con la base de datos real
 
-> **Estado (2026-11-30):** los scripts de la base `001`–`007` están completos; constrúyelos con `hospital_completo.sql`.
->
-> **Pantallas del front:** las pantallas del paciente (selector de paciente, asistente de agendado, confirmación y "Mis citas") pertenecen a los equipos del front. Si todavía no están integradas cuando ensayes, demuestra el mismo flujo con solicitudes directas (sección 8, "Demostración sin las pantallas").
+> **Estado (2026-12-05):** los scripts de la base `001`–`025` están en `main` (`025`, la revisión final, con el PR 27); constrúyelos con `hospital_completo.sql`. El inicio de sesión (`/login.html`), el corte de identidad y los módulos restantes (personas, listas de llegadas, consultas, servicios, cancelaciones, pagos, caja, administración) se fusionaron el 2026-12-05 (PR 24). Las secciones 7 y 8 se escribieron antes y todavía pueden describir el flujo anterior (por ejemplo el selector de pacientes de demostración); donde no coincidan con la pantalla de inicio de sesión, entra con las cuentas de «Cuentas de demostración».
 
 ## 1. Qué es
 
-La aplicación web del hospital (D-85): Node.js + TypeScript + Express + `mssql` en el servidor; HTML + Tailwind CSS + TypeScript en el navegador. Funciona en dos modos: con datos falsos (`USE_MOCKS=true`, sin base de datos) o con la base de datos real de SQL Server (`USE_MOCKS=false`). La base se construye con `espanol/DB/hospital_completo.sql`, que se genera a partir de `001`–`007` con `python3 scripts/db_build_script.py`. Nunca edites `hospital_completo.sql` a mano.
+La aplicación web del hospital (D-85): Node.js + TypeScript + Express + `mssql` en el servidor; HTML + Tailwind CSS + TypeScript en el navegador. Funciona en dos modos: con datos falsos (`USE_MOCKS=true`, sin base de datos) o con la base de datos real de SQL Server (`USE_MOCKS=false`). La base se construye con `espanol/DB/hospital_completo.sql`, que se genera a partir de `001`–`009` con `python3 scripts/db_build_script.py`. Nunca edites `hospital_completo.sql` a mano.
+
+## Inicio rápido con Docker (un comando)
+
+Es la forma de correr todo el sistema en otra máquina que solo tiene **Docker Desktop** (encendido) y **Node.js**. SQL Server 2019 corre en un contenedor (D-85), así que no se instala nada más.
+
+```bash
+cd app
+npm run demo
+```
+
+(`node scripts/demo.mjs` desde la raíz del repositorio hace lo mismo.) La primera vez crea `.env` en la raíz del repositorio con contraseñas aleatorias para `sa` y para el login de la aplicación (fuera de Git y nunca se imprimen), construye las imágenes, crea una sola vez la base `Hospital` desde `espanol/DB/hospital_completo.sql` y arranca la aplicación. Después abre http://localhost:3000 y revisa http://localhost:3000/api/health (`{"ok":true,"db":"up"}`).
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run demo` | Crea `.env` si falta, luego construye y arranca la pila. Los datos persisten entre ejecuciones. |
+| `npm run demo:down` | Detiene la pila y conserva los datos. |
+| `npm run demo:reset` | Borra el volumen de la base y la construye de nuevo desde cero (demostración limpia). |
+| `npm run demo -- stop-app` / `npm run demo -- start-app` | Detiene o arranca solo el contenedor de la aplicación (la base sigue corriendo), para los escenarios de SSMS de abajo. |
+
+El archivo `docker-compose.yml` tiene tres servicios: `db` (SQL Server 2019 con verificación de salud), `db-init` (corre una sola vez: construye la base y pone la contraseña del login `app_hospital` desde `.env`) y `app` (la imagen de `app/Dockerfile`). `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` (1433 por omisión, publicado solo en `127.0.0.1`) y `APP_HOST_PORT` (3000 por omisión), en el entorno o en `.env`, cambian el nombre del proyecto y los puertos del anfitrión. En Apple Silicon la imagen de SQL Server (solo amd64, tanto la 2019 como la 2022) corre con la emulación de Docker Desktop (Rosetta); actívala en los ajustes de Docker Desktop si la base no arranca. `MSSQL_IMAGE` permite elegir otra imagen.
+
+**Las mismas variables en cada comando.** `npm run demo:down` y `npm run demo:reset` deben recibir las mismas `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` y `APP_HOST_PORT` (en el entorno o en `.env`) que el `npm run demo` que arrancó la pila: con otros valores actúan sobre otro proyecto y dejan el tuyo corriendo o sus datos intactos. Si el puerto 1433 ya está ocupado en la computadora (por ejemplo por un SQL Server local), `up` falla al publicar el puerto de la base; fija `DB_HOST_PORT` en uno libre (por ejemplo `DB_HOST_PORT=14330 npm run demo`) y usa ese mismo valor después. La aplicación llega a la base dentro de Docker, así que solo herramientas del anfitrión como SSMS necesitan ese puerto.
+
+**Advertencia de red.** El puerto de la aplicación se publica solo en `127.0.0.1` (`APP_BIND`, por omisión `127.0.0.1`). Dentro de Docker Desktop todo cliente llega a la aplicación por la puerta de enlace de Docker (por ejemplo 192.168.65.1), y esa dirección está dentro de `HOSPITAL_NETWORK_CIDRS` por omisión, así que todo cliente cuenta como «la red del hospital» (D-41) y las rutas del personal no distinguen equipos. Poner `APP_BIND=0.0.0.0` para mostrar desde otra computadora deja entrar como administrador a cualquiera de la misma Wi-Fi con la contraseña pública de demostración: hazlo solo en una demostración supervisada y quítalo después. La demostración de la negación por red del hospital necesita la forma sin Docker (sección 7) o un `HOSPITAL_NETWORK_CIDRS` reducido.
+
+**Construcción interrumpida.** Si el primer arranque se interrumpe mientras se construye la base, la siguiente corrida se detiene con «corre npm run demo:reset» en lugar de usar la base parcial. Corre `npm run demo:reset` (borra los datos de la demostración y los construye de nuevo). Si la base se construyó antes de esta versión (un volumen anterior no tiene la marca de construcción), corre `npm run demo:reset` una vez.
+
+Nunca publiques ni subas `.env`: las contraseñas de `sa` y de la aplicación viven solo ahí (`.env.example` trae marcadores).
+
+Ajustes de la pila (todos en `.env`; `.env.example` los explica):
+
+| Variable | Significado |
+| --- | --- |
+| `HOSPITAL_NETWORK_CIDRS` | Direcciones y rangos, separados por comas, que cuentan como «la red del hospital» para las rutas del personal (D-41; vacío niega todo). Dentro de Docker el navegador llega a la aplicación por la puerta de enlace de Docker, así que el valor por omisión lista `127.0.0.1/32`, `::1/128`, `172.16.0.0/12` (Linux y Windows) y `192.168.65.0/24` (Docker Desktop para Mac). Para demostrar la negación, redúcelo a un rango que no sea tuyo (por ejemplo `10.99.99.0/24`) y corre `npm run demo` otra vez. |
+| `DB_TRUST_SERVER_CERTIFICATE` | `true` por omisión: la base del contenedor usa un certificado autofirmado, así que la aplicación debe confiar en él. Con una base de certificado real, pon `false`. |
+
+### Cuentas de demostración
+
+Todas las cuentas sembradas comparten una contraseña de demostración pública y ficticia: **`demo-hospital-2026`**. Es la única credencial que puede publicarse; solo sirve en las cuentas sembradas de esta versión académica. Las cuentas están en `espanol/DB/007_datos_prueba.sql`; cada una se guarda como un hash Argon2id (D-88).
+
+| Rol | Valor de acceso (escríbelo tal cual) | Notas |
+| --- | --- | --- |
+| Administrador | `ADM-00001` | Rutas del personal: solo desde la red del hospital. |
+| Recepcionista | `REC-00001`, `REC-00002` | `REC-00003` está inactiva (para mostrar el estado desactivado). |
+| Cajero | `CAJ-00001`, `CAJ-00002` | `CAJ-00003` está inactivo. |
+| Médico | `DOC-CAR-00001` a `DOC-CAR-00004` (Cardiología) y los otros 36 médicos activos, con un identificador por código de especialidad (`DOC-PED-...`, `DOC-DER-...`, etcétera) | `DOC-DER-00013` está inactivo. |
+| Paciente | `anapaula.ibanez@correo.demo`, `camila.rios@correo.demo`, `diego.salazar@correo.demo`, `emilio.castaneda@correo.demo`, `fernanda.castaneda@correo.demo`, `hugo.barajas@correo.demo`, `javier.ramirez@correo.demo`, `lucia.hernandez@correo.demo`, `sofia.mendoza@correo.demo` | `rodrigo.paredes@correo.demo` está inactivo. Los menores no tienen cuenta propia: reserva por ellos un tutor con cuenta. |
+
+Las personas que crea `espanol/DB/pruebas/preparar_demo_llegadas.sql` («Demo Llegada») usan la misma contraseña. Los hashes de token de `acceso_tutor` en la siembra conservan su marcador porque son tokens, no contraseñas.
+
+Para generar un hash de otra contraseña (por ejemplo en una copia de pruebas), corre `DEMO_PASSWORD='<contraseña>' npx tsx scripts/hash-demo-password.ts` desde `app/`.
 
 ## 2. Preparar SQL Server en Windows (una sola vez)
 
@@ -30,6 +79,14 @@ Con `sqlcmd` en lugar de SSMS (`-I` es obligatorio: activa QUOTED_IDENTIFIER):
 sqlcmd -S localhost -E -C -I -i espanol\DB\hospital_completo.sql
 ```
 
+### Actualizar una base existente
+
+Si `Hospital` se construyó con `001`–`007` y quieres conservarla, vuelve a ejecutar primero `espanol/DB/005_procedimientos.sql` (D-91 cambió el procedimiento de reserva), después ejecuta `espanol/DB/008_llegadas.sql` y después `espanol/DB/009_cancelaciones.sql`, en ese orden y cada uno solo, en SSMS o con `sqlcmd -I -i espanol\DB\008_llegadas.sql` y `sqlcmd -I -i espanol\DB\009_cancelaciones.sql` (agrega `-S`, `-E`, `-C` como arriba). Si la base ya tiene `008` y `009` de antes de D-91, vuelve a ejecutar `005_procedimientos.sql`, `008_llegadas.sql` y `009_cancelaciones.sql`, en ese orden y cada uno solo: D-91 cambió el procedimiento de reserva (005), el de registro de llegada (008) y el barrido, las vistas y el historial (009). Ejecutar cualquiera de los dos de nuevo no cambia nada. El script único `hospital_completo.sql` se niega a tocar una base existente, así que no sirve para actualizar. La otra opción es reconstruir: ejecuta `000_reiniciar_base.sql` (borra la base) y luego `hospital_completo.sql`. `008_llegadas.sql` define sus vistas con la lectura del estado anterior a D-91 y `009_cancelaciones.sql` las redefine, así que nunca se vuelve a correr 008 sin correr 009 justo después, y 005 necesita 009 porque el procedimiento de reserva llama a su `usp_marcar_inasistencias`. Después ejecuta `espanol/DB/010_solicitudes_cancelacion.sql`, solo, después de `009`; ejecutarlo de nuevo no cambia nada. Omitir `010` hace que las rutas de solicitud del médico fallen con un 500 `INTERNAL_ERROR`, porque sus procedimientos almacenados no existen.
+
+### Datos de demostración de llegadas
+
+Ejecuta `espanol/DB/pruebas/preparar_demo_llegadas.sql` solo en la base desde la que presentas, justo antes de mostrar las llegadas: `sqlcmd -b -I -d Hospital -i espanol\DB\pruebas\preparar_demo_llegadas.sql`. Crea a las personas "Demo Llegada" y cuatro citas pagadas para hoy, e imprime el folio, el inicio y la ventana de llegada de cada una en hora local. Si lo ejecutas de nuevo el mismo día, no hace nada.
+
 ## 4. Poner la contraseña del usuario de la app
 
 El script crea el login `app_hospital` con una contraseña aleatoria que nadie conoce. Pon la tuya en SSMS (New Query):
@@ -38,7 +95,7 @@ El script crea el login `app_hospital` con una contraseña aleatoria que nadie c
 ALTER LOGIN app_hospital WITH PASSWORD = N'elige-una-contraseña';
 ```
 
-Nunca la subas al repositorio. Este login solo puede ejecutar los procedimientos almacenados de la app y leer cuatro vistas, `vw_pacientes_demo`, `vw_citas_paciente`, `vw_agenda_doctor` y `vw_seguimiento_recepcion` (D-51).
+Nunca la subas al repositorio. Este login solo puede ejecutar los procedimientos almacenados de la app y leer las vistas del personal, como `vw_agenda_doctor` y `vw_seguimiento_recepcion`; desde 015 ya no lee `vw_pacientes_demo`, `vw_citas_paciente` ni `vw_reembolsos_paciente` (D-51).
 
 ## 5. Configurar la app
 
@@ -73,9 +130,11 @@ npm start
 
 Abre http://localhost:3000. Revisa http://localhost:3000/api/health: debe mostrar `{"ok":true,"db":"up"}`.
 
+En modo base de datos el servidor también ejecuta un barrido cada 60 segundos (D-89): vence las citas sin pagar que pasaron su plazo de 8 horas, marca como No acudió las consultas pagadas sin llegada 15 minutos después de su inicio y sin consulta iniciada (D-91; sin reembolso, y recepción no la registra) y completa los reembolsos simulados después de `REFUND_SIMULATED_DELAY_MINUTES` (5 por omisión; el retraso es una pregunta abierta en SPEC-013). Por eso la base cambia sola mientras el servidor corre: un reembolso "en proceso" pasa a "completado" unos minutos después. Las lecturas y las cancelaciones aplican por su cuenta la misma inasistencia, así que una cita que ya rebasó ese punto se lee como No acudió antes de que corra el barrido.
+
 ## 7. Demostrar el acceso solo desde la red del hospital
 
-D-03, D-09 y D-41 establecen que la recepcionista, el cajero, el administrador y las funciones de consulta del médico funcionan solo desde la red del hospital, nunca por acceso remoto ni VPN. El servidor revisa la dirección de cada petición en todas las rutas de personal (`/api/staff/...`) antes de leer cualquier dato. Esta revisión complementa las de inicio de sesión y rol, y nunca las sustituye; el inicio de sesión no está implementado en esta versión académica. Las rutas de pacientes no tienen esta restricción.
+D-03, D-09 y D-41 establecen que la recepcionista, el cajero, el administrador y las funciones de consulta del médico funcionan solo desde la red del hospital, nunca por acceso remoto ni VPN. El servidor revisa la dirección de cada petición en todas las rutas de personal (`/api/staff/...`) antes de leer cualquier dato. Esta revisión complementa las de inicio de sesión y rol, y nunca las sustituye; el inicio de sesión está implementado (pantalla `/login.html`, sección 10). En modo simulado (`USE_MOCKS=true`) se entra con las cuentas de demostración y su contraseña (apartado «Cuentas de demostración»); con `HOSPITAL_NETWORK_CIDRS` vacío toda ruta del personal rechaza todas las peticiones, así que liste las direcciones que cuentan como red del hospital (por ejemplo `127.0.0.1/32,::1/128` en una sola laptop) antes de mostrar las pantallas del personal. Las rutas de pacientes no tienen restricción de red.
 
 Se configura en `app/.env`:
 
@@ -86,6 +145,7 @@ TRUSTED_PROXIES=
 
 - `HOSPITAL_NETWORK_CIDRS` es una lista separada por comas de las redes que cuentan como "el hospital". `127.0.0.1/32,::1/128` es la propia laptop; agrega la red del salón (aquí `192.168.50.0/24`). Si la lista está vacía, todas las rutas de personal lo niegan todo (falla cerrado).
 - Para saber la red de la laptop en Windows, ejecuta `ipconfig` y mira el adaptador Wi-Fi o Ethernet: "Dirección IPv4" (por ejemplo `192.168.50.23`) y "Máscara de subred". Con la máscara `255.255.255.0` la red son los tres primeros números más `/24`, es decir `192.168.50.0/24`.
+- Si hay un proxy inverso delante del servidor y **no** está en `TRUSTED_PROXIES`, todos los clientes comparten la dirección del proxy, así que el límite del alta pública (`POST /api/auth/register`, 20 intentos por dirección en 15 minutos) pasa a ser un solo cubo para todos. Lista solo un proxy que controles. Los clientes IPv6 se agrupan por /64.
 - Deja `TRUSTED_PROXIES` vacío. Nunca pongas un proxy que no controles, porque el servidor creería el encabezado `X-Forwarded-For` que envíe.
 - Reinicia el servidor (`npm start`) después de cada cambio en `app/.env`.
 - La primera vez que otros dispositivos se conecten, el firewall de Windows puede pedir permiso para Node.js en redes privadas: permítelo para la demostración.
@@ -94,17 +154,17 @@ Usa un `doctorId` que exista (`8` es la Dra. Treviño; mira los ids de demostrac
 
 | # | Desde | Petición | ¿La LAN está en la lista? | Esperado |
 | --- | --- | --- | --- | --- |
-| 1 | La laptop | `http://localhost:3000/api/staff/doctor-agenda?doctorId=8&date=<día-hábil-agendado>` | no hace falta (el loopback está en la lista) | 200 con JSON |
-| 2 | Un teléfono u otra computadora en el mismo Wi-Fi | `http://<IP-LAN>:3000/api/staff/doctor-agenda?doctorId=8&date=<día-hábil-agendado>` | No | 403 `{"code":"OUTSIDE_HOSPITAL_NETWORK","message":"Disponible solo desde la red del hospital."}` |
+| 1 | La laptop | `http://localhost:3000/api/staff/arrivals` | no hace falta (el loopback está en la lista) | 401 `SESSION_INVALID`: la verificación de red pasó; con sesión de recepción es 200 |
+| 2 | Un teléfono u otra computadora en el mismo Wi-Fi | `http://<IP-LAN>:3000/api/staff/arrivals` | No | 403 `{"code":"OUTSIDE_HOSPITAL_NETWORK","message":"Disponible solo desde la red del hospital."}` |
 | 3 | La otra computadora, con un encabezado falsificado (abajo), con la LAN todavía sin agregar | la misma URL | No | Sigue el 403: el encabezado solo se cree si viene de un proxy de la lista |
 | 4 | Igual que 2, después de agregar `192.168.50.0/24` a `HOSPITAL_NETWORK_CIDRS` y reiniciar | la misma URL | Sí | 200 con JSON |
 | 5 | La otra computadora | `http://<IP-LAN>:3000/api/specialties` | Cualquiera | 200: las rutas de pacientes no tienen restricción |
-| 6 | Los casos 1 a 4 otra vez | `/api/staff/reception-follow-up` | según cada caso | Los mismos resultados que `doctor-agenda` |
+| 6 | Los casos 1 a 4 otra vez | `/api/staff/reception-follow-up` | según cada caso | Los mismos resultados que `arrivals` (la agenda del médico no sirve de prueba: una sesión de médico la alcanza fuera del sitio, D-99) |
 
 Ejecuta el caso 3 antes del caso 4. Encabezado falsificado del caso 3, en PowerShell de la otra computadora:
 
 ```bash
-Invoke-WebRequest -Uri "http://<IP-LAN>:3000/api/staff/doctor-agenda?doctorId=8&date=<día-hábil-agendado>" -Headers @{"X-Forwarded-For"="127.0.0.1"}
+Invoke-WebRequest -Uri "http://<IP-LAN>:3000/api/staff/arrivals" -Headers @{"X-Forwarded-For"="127.0.0.1"}
 ```
 
 PowerShell muestra un 403 como error; el cuerpo de la respuesta trae el código de arriba. Esto muestra que la revisión del servidor funciona en un escenario; no prueba la topología real de un hospital (ver `docs/11-hospital-network-access.md`).
@@ -185,7 +245,9 @@ node -e "fetch('http://localhost:3000/api/appointments',{method:'POST',headers:{
 node -e "fetch('http://localhost:3000/api/patients/12/appointments').then(async r=>console.log(r.status,await r.text()))"
 ```
 
-1. `GET /api/demo/patients`: los 16 pacientes de demostración.
+> Desde el módulo de identidad (SPEC-009), estas peticiones necesitan un paciente con sesión iniciada (sección 10, «Identidad y sesiones»): `GET /api/demo/patients` ahora responde solo con `USE_MOCKS=true` (404 con base de datos) y un `patientId` debe ser el paciente de la sesión o un menor vinculado.
+
+1. `GET /api/demo/patients`: los 16 pacientes de demostración (solo en modo simulado).
 2. `GET /api/specialties?patientId=12`: las especialidades que Lucía puede agendar.
 3. `GET /api/doctors?specialtyId=1&patientId=12`: los médicos de Cardiología.
 4. `GET /api/doctors/8/slots?date=...`: los horarios libres de la Dra. Treviño ese día.
@@ -245,6 +307,8 @@ GROUP BY t.name ORDER BY t.name;
 4. El modelo normalizado: abre `espanol/DB/normalizacion.md`.
 5. Las citas sin pagar vencen a las 8 horas. Antes de la demostración, ejecuta como administrador (el login `sa` o tu usuario de Windows): `EXEC usp_vencer_citas;`. Las vistas ya muestran las vencidas como "Cancelada por falta de pago".
 
+**Escenarios de demostración para SSMS.** Para mostrar los barridos, las cancelaciones, los cambios de estado y los disparadores de la bitácora con datos preparados, corre `espanol/DB/pruebas/preparar_escenarios_demo.sql` y después los guiones de `espanol/DB/pruebas/demo_ssms/`; su orden, lo que muestra cada uno y cómo correrlos contra el contenedor de Docker están en [espanol/DB/pruebas/demo_ssms/README.md](../../espanol/DB/pruebas/demo_ssms/README.md). Detén antes la aplicación (`npm run demo -- stop-app`): su temporizador correría los barridos antes que los guiones.
+
 Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosario.md` o en `espanol/DB/003_funciones.sql`.
 
 ## 10. Para desarrolladores (mapeo de rutas)
@@ -254,9 +318,17 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 - Las columnas del resultado ya usan los nombres del contrato (`id`, `code`, `name`, `price`, `shift`, `days`, `startAt`, `endAt`, `folio`, `status`, `paymentReference`, `paymentDeadline`).
 - Los instantes llegan de SQL Server como `datetime2` en UTC; las rutas los formatean con `toOffsetIso` (`-06:00`).
 - Códigos de error (`app/server/errors.ts`): `51001`–`51009` vienen de los procedimientos almacenados (las 9 validaciones de la sección 8), más `NOT_FOUND` (404, ruta `/api` desconocida), `OUTSIDE_HOSPITAL_NETWORK` (403), `DB_UNAVAILABLE` (503, base de datos caída), `AGENDA_BUSY` (503, bloqueo de agendado ocupado, SQL 51010) e `INTERNAL_ERROR` (500).
-- Endpoints de personal (solo desde la red del hospital, sección 7): `GET /api/staff/doctor-agenda?doctorId=&date=` (vista `vw_agenda_doctor`) y `GET /api/staff/reception-follow-up` (vista `vw_seguimiento_recepcion`).
+- Endpoints de personal (solo desde la red del hospital, sección 7, salvo las rutas no clínicas del médico, que una sesión de médico alcanza desde cualquier lugar: D-99): `GET /api/staff/doctor-agenda?doctorId=&date=` (vista `vw_agenda_doctor`; un médico fuera del sitio lee su propia agenda, una recepcionista solo desde la red) y `GET /api/staff/reception-follow-up` (vista `vw_seguimiento_recepcion`; solo con sesión de recepción, porque lista a los pacientes de todos los médicos; el médico lee su propia agenda).
+- Llegadas (módulo M4, script de la base `008_llegadas.sql`): `GET /api/staff/arrivals` y `POST /api/staff/arrivals`, solo desde la red del hospital. Quien llama debe ser una recepcionista con sesión iniciada (sesión y rol, SPEC-009); el actor registrado es el identificador de la sesión. Códigos: `CHECKIN_NOT_PAID` (51011, 422), `CHECKIN_ALREADY_DONE` (51012, 409), `CHECKIN_WRONG_STATUS` (51013, 422), `CHECKIN_OUTSIDE_WINDOW` (51014, 422), `CHECKIN_GUARDIAN_REQUIRED` (51015, 422); un error de formulario es 51009 (400) y una agenda ocupada 51010 (503). Si la cuenta de la sesión deja de ser válida a mitad de la petición, 51016 se responde como 401 `SESSION_INVALID`. Las pantallas de Recepción las construye el bloque 3.
+- Cancelaciones (script de la base `009_cancelaciones.sql`, SPEC-013). Rutas del paciente, sin verificación de red, que exigen una sesión de paciente y toman al paciente de ella (SPEC-009): `GET /api/appointments/:folio/cancellation` (vista previa del reembolso: `CancellationPreview`), `POST /api/appointments/:folio/cancel` (`CancelAppointmentResponse`) y `GET /api/patients/:id/refunds` (`RefundItem[]`, del más reciente al más antiguo); un `patientId` en la consulta o el cuerpo (o el `:id` de la ruta) es solo un selector y debe ser el paciente de la sesión o un menor vinculado, si no, 403 `PATIENT_ACCESS_DENIED`. Rutas del personal, solo desde la red del hospital, para una recepcionista con sesión: `POST /api/staff/appointments/:folio/cancel` (sin cuerpo; el actor es la recepcionista de la sesión) y `GET /api/staff/cancellations/recent` (`RecentCancellationItem[]`). Bandas de reembolso (RN-07): 48 horas o más antes del inicio, 100%; de 24 a menos de 48 horas, 50%; menos de 24 horas, 0%; en el momento del inicio o después la cita no se puede cancelar. Los seguimientos y reemplazos gratuitos (D-80) no dan reembolso y recepción no puede cancelarlos. Códigos: `CANCEL_NOT_ALLOWED` (51017, 409), `CANCEL_AFTER_START` (51018, 422), `APPOINTMENT_NOT_FOUND` (51019, 404), `REFUND_ALREADY_EXISTS` (51020, 409) y `CANCEL_ACCOUNT_UNAUTHORIZED` (51021, 403).
+- Solicitudes de cancelación del médico (script de la base `010_solicitudes_cancelacion.sql`, SPEC-014, D-36): el médico solicita y recepción decide; las rutas del médico funcionan desde cualquier lugar con sesión de médico (D-99) y las de recepción solo desde la red del hospital. El médico y recepción son las cuentas con sesión iniciada de cada rol (SPEC-009). Rutas: `POST /api/staff/doctor/cancellation-requests` con `{"folio":"CIT-2026-000001","reason":"..."}` (201, de 1 a 300 caracteres), `GET /api/staff/doctor/cancellation-requests` (`DoctorCancellationRequestItem[]`; `isOpen` da la marca de la agenda), `GET /api/staff/reception/cancellation-requests` (`ReceptionCancellationRequestItem[]`, `canDecide`) y `POST /api/staff/reception/cancellation-requests/:id/decision` con `{"decision":"approve"}` o `{"decision":"reject","reason":"..."}` (rechazar exige motivo; aprobar cancela la cita al estatus 5 y crea el reembolso del 100 % en proceso; en una cita gratuita de seguimiento o de reemplazo (D-80) la solicitud se rechaza y aprobar una pendiente responde `CANCEL_REQUEST_NOT_ALLOWED` (51023), así que recepción solo puede rechazarla: lectura de P-34 aceptada por el dueño el 2026-12-05 para fusionar, la pregunta sigue abierta). Códigos: `CANCEL_REQUEST_NOT_ALLOWED` (51023, 422), `CANCEL_REQUEST_ALREADY_PENDING` (51024, 409), `CANCEL_REQUEST_NOT_PENDING` (51025, 409), `CANCEL_REQUEST_APPOINTMENT_CHANGED` (51026, 409) y `CANCEL_REQUEST_TOO_LATE` (51027, 422); un folio o una solicitud desconocidos dan `APPOINTMENT_NOT_FOUND` (51019, 404) con un texto propio del rol. Si la cuenta de la sesión deja de ser válida a mitad de la petición, 51022 se responde como 401 `SESSION_INVALID`; los roles se aplican, así que un médico no puede aprobar y recepción no puede solicitar.
+- Identidad y sesiones (módulo M1, script de la base `013_identidad_sesiones.sql`, SPEC-009): `POST /api/auth/login` (cuerpo `{"access":"<correo o identificador del personal>","password":"..."}`), `POST /api/auth/logout`, `GET /api/auth/session`, `PATCH /api/me/email` y `PATCH /api/me/password` (paciente), `PATCH /api/staff/me/contact` y `PATCH /api/staff/me/password` (médico), `GET /api/staff/admin/receptionist-accounts` con `POST .../:accountId/deactivate` y `/reactivate` (administración) y `POST /api/staff/reception/staff/:employeeId/status` (recepción; la baja de un médico se rechaza hasta que el módulo M2 aporte la revisión de las citas futuras, REC-35). La sesión es un token opaco en una cookie `HttpOnly`; la base solo guarda su SHA-256 y las contraseñas se procesan con Argon2id en el servidor (D-88). Todo POST, PATCH, PUT y DELETE necesita un `Origin` que esté en `APP_ORIGIN` o que sea igual al `Host` de la petición (un navegador de otro dispositivo por HTTP simple no envía `Sec-Fetch-Site`, así que la demostración desde una dirección de la red local funciona sin listarla; el servidor de desarrollo de Vite alcanzado por dirección de la red local sí debe listarse) o `Sec-Fetch-Site: same-origin`, si no, 403 `ORIGIN_REJECTED`. El orden en las rutas del personal es red, sesión y rol. Códigos (los números 51075 a 51083 son un bloque provisional): `SESSION_INVALID` (51075, 401), `ACCOUNT_INACTIVE` (51076, 403), `PASSWORD_STALE` (51077, 409), `EMAIL_TAKEN` (51078, 409), `ACCOUNT_ACTION_NOT_ALLOWED` (51079, 403), `ACCOUNT_STATE_UNCHANGED` (51080, 409), `ACCOUNT_NOT_FOUND` (51081, 404) y `PATIENT_ACCESS_DENIED` (51082, 403); solo de la aplicación: `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, el bloqueo de D-103, provisional hasta Q-2).
+- Variables de entorno del módulo de identidad (todas en `app/.env.example`): `APP_ORIGIN`, `SESSION_COOKIE_NAME`, `SESSION_COOKIE_SAMESITE`, `SESSION_COOKIE_SECURE`, `SESSION_IDLE_MINUTES` (vacío, el valor por omisión, significa sin vencimiento por inactividad, Q-2) y `SESSION_MAX_MINUTES` (vida absoluta desde el inicio de sesión, por omisión 480 minutos = 8 horas, D-103; vacío significa sin límite), `PASSWORD_REVOKE_OTHER_SESSIONS`, `LOGIN_THROTTLE_MAX_ATTEMPTS` y `LOGIN_THROTTLE_WINDOW_MINUTES` (por omisión 5 y 15, D-103: 5 fallos consecutivos (desde el último éxito, sin límite de tiempo) del mismo valor de acceso, desde cualquier dirección, rechazan ese valor durante los 15 minutos completos contados desde el 5.º fallo con `RATE_LIMITED`, y cada 5.º fallo de la racha inicia un bloqueo nuevo; los intentos concurrentes se serializan por valor de acceso dentro del proceso; vacío significa apagado) y `STAFF_ROLES_NETWORK_ONLY`. `DEMO_RECEPTIONIST_LOGIN` y `DEMO_DOCTOR_LOGIN` ya no existen (D-87 terminó). La pantalla de inicio de sesión (UI-C01, `/login.html`) y las funciones de sesión de `api.ts` ya están: cada pantalla muestra el nombre y «Cerrar sesión», un 401 `SESSION_INVALID` lleva al navegador a la pantalla de inicio de sesión y cerrar sesión borra el paciente y la última cita guardados en el navegador. En modo simulado se entra con las cuentas de demostración (por ejemplo `paciente.demo@correo.demo` o `REC-00001`, contraseña `demo-hospital-2026`); los roles del personal también necesitan que `HOSPITAL_NETWORK_CIDRS` incluya la dirección del navegador.
+- Cuentas de demostración: con `USE_MOCKS=true` hay cuentas ficticias que siguen las mismas reglas que las de la base: `paciente.demo@correo.demo` (paciente 1 y el menor vinculado 2), `otro.demo@correo.demo` (paciente 3), `REC-00001`, `REC-00002` (destino para la administración), `REC-00003` (inactiva), `DOC-MGE-00001`, `CAJ-00001`, `CAJ-00002` y `ADM-00001`, todas con la contraseña ficticia de demostración `demo-hospital-2026` (no es un secreto). Con la base de datos, las cuentas sembradas llevan el hash Argon2id de la misma contraseña pública de demostración (sección «Cuentas de demostración», arriba).
+- Pruebas de Node: `npm test` en `app/` (modo simulado, sin base de datos): hash de contraseñas, formato del acceso, dirección del cliente, la cadena red, sesión y rol, el sujeto tomado de la sesión y las rutas de credenciales propias y estado de cuentas.
 - Al arrancar, el servidor se niega a iniciar si `USE_MOCKS` no es exactamente `true` o `false`, y avisa si el login de la base es `sysadmin` o `db_owner`.
 - Pruebas de agendado: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Ejecútalo solo en una base reconstruida para el ensayo: agrega filas con el prefijo "Prueba".
+- Todos los archivos de `espanol/DB/pruebas/` excepto los de demostración deben ejecutarse en una copia de prueba de la base, con `-d <copia>`, y se niegan a correr en `Hospital`. Las excepciones son para la base desde la que presentas: `preparar_demo_llegadas.sql` (sección 3), `preparar_escenarios_demo.sql` y los guiones de `demo_ssms/` (sección 9), que corren en `Hospital`; los guiones 05 y 06 de `demo_ssms/` deshacen lo que intentan. Los tres scripts de concurrencia, `prueba_concurrencia.sh`, `prueba_concurrencia_cancelacion.sh` y `prueba_concurrencia_solicitud.sh`, reciben el nombre de la base de prueba como primer argumento.
 
 ## 11. Lista de verificación del ensayo
 
@@ -275,10 +347,10 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 
 ## 12. Lo que esta versión académica no implementa
 
-- Autenticación y autorización de pacientes: el selector de la demostración elige un paciente sin inicio de sesión, así que cualquiera puede elegir a cualquier paciente de la lista.
+- La mitad de frontend del corte de identidad: el servidor y `espanol/DB/015_corte_identidad.sql` ya toman la cuenta y al paciente de la sesión (`usp_agendar_cita`, `usp_cancelar_cita` y `usp_vista_previa_cancelacion` exigen `@id_cuenta_actor`, y el inicio de sesión de la aplicación no puede leer `vw_pacientes_demo`, `vw_citas_paciente` ni `vw_reembolsos_paciente`), y las pantallas ya inician sesión con UI-C01 y toman los pacientes de la sesión (SPEC-009, «Verificación y resultado»). El vencimiento por inactividad y los atributos finales de la cookie están abiertos (Q-2); el límite de intentos y la vida de 8 horas son provisionales (D-103).
 - Protección contra agendados abusivos o repetidos (límite de peticiones).
-- Un actor autenticado en el historial de estados de la cita: los agendados desde la app registran automáticamente la cuenta del paciente o del tutor, y `usp_agendar_cita` no recibe ningún actor.
-- HTTPS entre el navegador y el servidor, y el cifrado de contraseñas con hash (todavía no hay contraseñas).
+- Un actor autenticado en el historial de estados de la cita: los agendados desde la app registran la cuenta de la sesión (la del paciente o la del tutor) mediante el `@id_cuenta_actor` obligatorio de `usp_agendar_cita` (015).
+- HTTPS entre el navegador y el servidor (`SESSION_COOKIE_SECURE=true` cuando el sitio lo use).
 
 Todo esto queda para la entrega final (`docs/09-roadmap.md`, "Deferred to the final submission: security hardening"). `DB_TRUST_SERVER_CERTIFICATE=true` es aceptable solo cuando la base de datos corre en la misma laptop que el servidor.
 

@@ -15,11 +15,103 @@ export type ErrorCode =
   | 'OUTSIDE_HOSPITAL_NETWORK'
   | 'DB_UNAVAILABLE'
   | 'AGENDA_BUSY'
+  | 'CHECKIN_NOT_PAID'
+  | 'CHECKIN_ALREADY_DONE'
+  | 'CHECKIN_WRONG_STATUS'
+  | 'CHECKIN_OUTSIDE_WINDOW'
+  | 'CHECKIN_GUARDIAN_REQUIRED'
+  | 'CANCEL_NOT_ALLOWED'
+  | 'CANCEL_AFTER_START'
+  | 'APPOINTMENT_NOT_FOUND'
+  | 'REFUND_ALREADY_EXISTS'
+  | 'CANCEL_ACCOUNT_UNAUTHORIZED'
+  | 'CANCEL_REQUEST_NOT_ALLOWED'
+  | 'CANCEL_REQUEST_ALREADY_PENDING'
+  | 'CANCEL_REQUEST_NOT_PENDING'
+  | 'CANCEL_REQUEST_APPOINTMENT_CHANGED'
+  | 'CANCEL_REQUEST_TOO_LATE'
+  | 'LOGIN_FORMAT_INVALID'
+  | 'LOGIN_FAILED'
+  | 'ACCOUNT_INACTIVE'
+  | 'SESSION_INVALID'
+  | 'FORBIDDEN_ROLE'
+  | 'PATIENT_ACCESS_DENIED'
+  | 'PASSWORD_STALE'
+  | 'CURRENT_PASSWORD_WRONG'
+  | 'EMAIL_TAKEN'
+  | 'ACCOUNT_ACTION_NOT_ALLOWED'
+  | 'ACCOUNT_STATE_UNCHANGED'
+  | 'ACCOUNT_NOT_FOUND'
+  | 'ORIGIN_REJECTED'
+  | 'RATE_LIMITED'
+  | 'SALE_TOTAL_CHANGED'
+  | 'INSUFFICIENT_STOCK'
+  | 'PRESCRIPTION_VERIFICATION_INVALID'
+  | 'PRESCRIPTION_NOT_FOUND'
+  | 'MEDICATION_UNAVAILABLE'
+  | 'COLLECTION_TOKEN_CONFLICT'
+  | 'SALE_NOT_FOUND'
+  | 'CASHIER_ACTOR_UNAVAILABLE'
+  | 'BUYER_NOT_FOUND'
+  | 'IMMUTABLE_RECORD'
+  | 'PAYMENT_KEY_REUSED'
+  | 'PAYMENT_NOT_APPLICABLE'
+  | 'RECEIPT_NOT_AVAILABLE'
+  | 'CURP_TAKEN'
+  | 'CURP_FORMER_LINKED_MINOR'
+  | 'REGISTRATION_UNDER_18'
+  | 'CURP_RECORD_WITHOUT_ACCOUNT'
+  | 'STAFF_DUPLICATE'
+  | 'PATIENT_ALREADY_REGISTERED'
+  | 'DOCTOR_DEACTIVATION_BLOCKED'
+  | 'TECHNICIAN_LABORATORY_INVALID'
+  | 'IDENTIFIER_SEQUENCE_EXHAUSTED'
+  | 'CONSULTATION_NOT_CHECKED_IN'
+  | 'CONSULTATION_WRONG_STATUS'
+  | 'CONSULTATION_STALE_REVISION'
+  | 'CONSULTATION_NOT_IN_PROGRESS'
+  | 'CONSULTATION_WINDOW_CLOSED'
+  | 'CONSULTATION_REQUIRED_FIELDS'
+  | 'INCOMPLETE_DECLARATION_NOT_ALLOWED'
+  | 'CONSULTATION_PRESCRIPTION_NOT_FOUND'
+  | 'PRESCRIPTION_IMMUTABLE'
+  | 'CONSULTATION_BEFORE_START'
+  | 'CATALOG_VALIDATION'
+  | 'CATALOG_NOT_FOUND'
+  | 'CATALOG_DUPLICATE'
+  | 'SPECIALTY_IN_USE'
+  | 'SERVICE_RULE'
+  | 'MEDICATION_RULE'
+  | 'ROOM_IN_USE'
+  | 'STOCK_RULE'
+  | 'PERIOD_INVALID'
+  | 'READ_FILTER_INVALID'
+  | 'ALLERGY_NOT_FOUND'
+  | 'ALLERGY_NOT_WITHDRAWABLE'
+  | 'HEALTH_REPORT_NOT_ALLOWED'
+  | 'HEALTH_RECORD_BUSY'
+  | 'REGISTRATION_NOT_AVAILABLE'
+  | 'FREE_APPOINTMENT_NOT_ELIGIBLE'
+  | 'FREE_APPOINTMENT_ALREADY_USED'
+  | 'FREE_APPOINTMENT_WINDOW_EXPIRED'
+  | 'FREE_APPOINTMENT_REFUND_CHOSEN'
+  | 'FREE_APPOINTMENT_SPECIALTY_MISMATCH'
+  | 'SCHEDULE_RULE'
+  | 'SCHEDULE_ROOM_CONFLICT'
+  | 'SCHEDULE_STRANDS_APPOINTMENTS'
+  | 'SCHEDULE_UNCHANGED'
+  | 'ABSENCE_RULE'
+  | 'ABSENCE_OVERLAPS_APPOINTMENTS'
+  | 'METHOD_NOT_ALLOWED'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
   code: ErrorCode;
   message: string;
+  /** Only with RATE_LIMITED from the sign-in: whole minutes (rounded up, at least 1) left of the lock on the access value; the same Retry-After header carries seconds. */
+  retryAfterMinutes?: number;
+  /** Only with SCHEDULE_STRANDS_APPOINTMENTS and ABSENCE_OVERLAPS_APPOINTMENTS (027): the folios of the appointments in the way, at most 20 xd */
+  folios?: string[];
 }
 
 /** GET /api/health */
@@ -57,9 +149,9 @@ export interface DemoPatient {
   birthDate: string;
 }
 
-/** POST /api/appointments body */
+/** POST /api/appointments body. patientId is only a selector among the patients of the session (itself or a linked minor); it is optional and the server never trusts it without checking the session (SPEC-009/CA-08) */
 export interface BookAppointmentRequest {
-  patientId: number;
+  patientId?: number;
   doctorId: number;
   specialtyId: number;
   startAt: string;
@@ -117,4 +209,970 @@ export interface AdminReviewItem {
   description: string;
   occurrences: number;
   status: string;
+}
+
+/** GET /api/staff/arrivals (receptionist, hospital network; backed by the view vw_llegadas_recepcion). Instants are ISO 8601 with offset -06:00 */
+export interface ArrivalItem {
+  appointmentId: number;
+  folio: string;
+  patient: string;
+  isMinor: boolean;
+  guardianId: number | null;
+  guardianName: string | null;
+  doctor: string;
+  room: string | null;
+  startAt: string;
+  endAt: string;
+  status: string;
+  paid: boolean;
+  arrivedAt: string | null;
+  windowOpen: boolean;
+}
+
+/** POST /api/staff/arrivals body (reception verifies the identity document, D-55; a minor needs the guardian, D-70) */
+export interface RegisterArrivalRequest {
+  appointmentId: number;
+  documentType: 'ine' | 'passport' | 'other';
+  /** Name of the identity document; required (1-60 chars after trim) when documentType is 'other', rejected otherwise (REC-14) */
+  documentOtherName?: string;
+  guardianId?: number;
+  notes?: string;
+}
+
+/** POST /api/staff/arrivals 201 response */
+export interface RegisterArrivalResponse {
+  folio: string;
+  patient: string;
+  doctor: string;
+  room: string | null;
+  arrivedAt: string;
+}
+
+/** GET /api/appointments/:folio/cancellation?patientId= (demo: patientId from the selector until login, SPEC-009). Refund bands of RN-07; unknown or foreign folio → 404 APPOINTMENT_NOT_FOUND. Instants ISO 8601 with offset -06:00 */
+export interface CancellationPreview {
+  folio: string;
+  status: string;
+  cancelable: boolean;
+  /** Spanish reason when the appointment cannot be canceled; null when it can */
+  reason: string | null;
+  startAt: string;
+  paidAmount: number;
+  /** True when a verified online payment exists, so a refund can be created; false for an unpaid hold or a free follow-up/replacement (D-80), where canceling refunds nothing and `bands` is empty */
+  refundable: boolean;
+  /** Percent refunded if canceled now (0, 50 or 100); 0 when not cancelable or not refundable */
+  currentPercent: number;
+  estimatedRefund: number;
+  /** fromAt is null for the first band (it has no lower bound); toAt of the last band is the start of the appointment */
+  bands: { percent: number; fromAt: string | null; toAt: string; isCurrent: boolean }[];
+}
+
+/** POST /api/appointments/:folio/cancel body { patientId } (demo: patientId from the selector until login, SPEC-009). 200 response; a second cancel answers 409 CANCEL_NOT_ALLOWED, after the start 422 CANCEL_AFTER_START */
+export interface CancelAppointmentResponse {
+  folio: string;
+  status: string;
+  refundPercent: number;
+  refundAmount: number;
+  /** 'processing' when a refund was created (paid appointment); null when nothing was paid or the percent is 0 */
+  refundState: 'processing' | null;
+}
+
+/** GET /api/patients/:id/refunds (demo: patientId from the selector until login, SPEC-009; backed by the view vw_reembolsos_paciente), newest first */
+export interface RefundItem {
+  refundId: number;
+  folio: string;
+  specialty: string;
+  doctor: string;
+  paidAmount: number;
+  percent: number;
+  amount: number;
+  origin: 'patient_cancellation' | 'doctor_cancellation' | 'incomplete_consultation' | 'unapplied_payment';
+  state: 'processing' | 'completed';
+  requestedAt: string;
+  executedAt: string | null;
+}
+
+/** GET /api/staff/cancellations/recent (receptionist, hospital network; backed by the view vw_cancelaciones_recientes). POST /api/staff/appointments/:folio/cancel answers a CancelAppointmentResponse */
+export interface RecentCancellationItem {
+  folio: string;
+  /** Appointment status name: 'Cancelada por el paciente' or 'Cancelada por el doctor', so reception can separate patient cancellations from doctor ones (UI-R05) */
+  status: string;
+  patient: string;
+  doctor: string;
+  startAt: string;
+  canceledAt: string;
+  canceledBy: string;
+  refundAmount: number;
+}
+
+/** GET /api/staff/doctor/cancellation-requests (doctor, hospital network; backed by vw_solicitudes_cancelacion_doctor). A row in state 'pending' is the "Cancelación solicitada" marker of the agenda (UI-D01). No payment or refund fields (SPEC-014/CA-13). Instants ISO 8601 with offset -06:00 */
+export interface DoctorCancellationRequestItem {
+  requestId: number;
+  folio: string;
+  patient: string;
+  startAt: string;
+  reason: string;
+  state: 'pending' | 'approved' | 'rejected';
+  requestedAt: string;
+  decidedAt: string | null;
+  /** Name of the receptionist who decided; null while pending (SPEC-014 outputs; MED-18) */
+  decidedBy: string | null;
+  /** That receptionist's institutional identifier (REC-00000); null while pending (MED-18) */
+  decidedByIdentifier: string | null;
+  /** Reception's reason; only present for a rejected request */
+  rejectionReason: string | null;
+  /** True while the request is pending and the appointment is still paid, without a prescription and before its start; the agenda marker follows this, not the state alone (a pending request of an appointment the patient canceled stays pending but is not open) */
+  isOpen: boolean;
+}
+
+/** GET /api/staff/reception/cancellation-requests (receptionist, hospital network; backed by vw_solicitudes_cancelacion_recepcion), pending first. No payment, refund or clinical fields */
+export interface ReceptionCancellationRequestItem extends Omit<DoctorCancellationRequestItem, 'isOpen' | 'decidedByIdentifier'> {
+  doctor: string;
+  decidedBy: string | null;
+  /** True while the request is pending, the appointment is still paid without a prescription and the start has not come (the same conditions as the decision procedure) */
+  canDecide: boolean;
+}
+
+/** POST /api/staff/doctor/cancellation-requests body (201 answers a DoctorCancellationRequestItem-like row: requestId, folio, state, requestedAt). Reason trimmed, 1-300 chars (MED-18) */
+export interface CreateCancellationRequest {
+  folio: string;
+  reason: string;
+}
+
+/** POST /api/staff/doctor/cancellation-requests 201 response */
+export interface CreateCancellationResponse {
+  requestId: number;
+  folio: string;
+  state: 'pending';
+  requestedAt: string;
+}
+
+/** POST /api/staff/reception/cancellation-requests/:id/decision body; a rejection needs a reason of 1-300 chars (REC-31) */
+export interface DecideCancellationRequest {
+  decision: 'approve' | 'reject';
+  reason?: string;
+}
+
+/** POST /api/staff/reception/cancellation-requests/:id/decision 200 response; refundAmount and refundState are the patient's money, shown to reception only as the outcome of the decision */
+export interface DecideCancellationResponse {
+  requestId: number;
+  state: 'approved' | 'rejected';
+  folio: string;
+  appointmentStatus: string;
+  refundAmount: number;
+  refundState: 'processing' | null;
+}
+
+// ---- Identity and sessions (SPEC-009, M1) xd
+
+export type Role = 'patient' | 'doctor' | 'receptionist' | 'cashier' | 'administrator';
+
+/** POST /api/auth/login body: one field, a patient e-mail or a staff institutional identifier (ACC-10) */
+export interface LoginRequest {
+  access: string;
+  password: string;
+}
+
+/** A patient the session may act for: its own record or a minor with an active guardian link (D-67) */
+export interface SessionPatient {
+  patientId: number;
+  name: string;
+  birthDate: string;
+  isOwn: boolean;
+  isMinor: boolean;
+}
+
+/** POST /api/auth/login 200 and GET /api/auth/session: who is signed in; never a hash or a token */
+export interface SessionInfo {
+  role: Role;
+  displayName: string;
+  identifier: string | null;
+  patients: SessionPatient[];
+}
+
+/** PATCH /api/me/email body (patient only, D-64) */
+export interface ChangeLoginEmailRequest {
+  currentPassword: string;
+  newEmail: string;
+}
+
+/** PATCH /api/me/password and PATCH /api/staff/me/password body (D-64; MED-10) */
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+/** PATCH /api/staff/me/contact body: only these two fields, nothing else is accepted (MED-10; SPEC-009/CA-16) */
+export interface UpdateStaffContactRequest {
+  contactEmail: string | null;
+  phone: string | null;
+}
+
+/** POST /api/staff/admin/receptionist-accounts/:accountId/deactivate and /reactivate body (D-47) */
+export interface AccountStateRequest {
+  reason: string;
+}
+
+/** POST /api/staff/reception/staff/:employeeId/status body (D-35) */
+export interface StaffAccountStateRequest {
+  active: boolean;
+  reason: string;
+}
+
+/** Result of an account state change */
+export interface AccountStateResponse {
+  accountId: number;
+  isActive: boolean;
+  changedAt: string;
+}
+
+/** GET /api/staff/admin/receptionist-accounts item (backed by vw_cuentas_recepcion_admin) */
+export interface ReceptionistAccountItem {
+  accountId: number;
+  identifier: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+  deactivatedAt: string | null;
+  reactivatedAt: string | null;
+}
+
+/** Outcome of one use of the simulated payment button. unmatched/untrusted never come from the button (the server pays the appointment's own line with its own amount); a declined outcome has no trigger until the owner decides it (PAC-14), so the server always sends approved xd */
+export type PaymentOutcome = 'matched' | 'declined' | 'duplicate' | 'late';
+export type PaymentState = 'issued' | 'paid' | 'expired' | 'canceled' | 'none';
+
+/** POST /api/appointments/:folio/payment, header Idempotency-Key (UUID, required). patientId only selects among the patients of the session (itself or a linked minor); the paying account is always the signed-in one (SPEC-012, SPEC-009/CA-08) xd */
+export interface PayAppointmentRequest {
+  patientId?: number;
+}
+
+/** POST /api/appointments/:folio/payment 200 for every business outcome, including declined, duplicate and late (D-24: a late payment is refunded in full, never reactivates the appointment). The same key with the same content returns the stored result with replayed true xd */
+export interface PayAppointmentResponse {
+  folio: string;
+  outcome: PaymentOutcome;
+  appointmentStatus: string;
+  paymentState: PaymentState;
+  amount: number;
+  paidAt: string | null;
+  transactionId: string | null;
+  refundAmount: number | null;
+  refundState: 'processing' | null;
+  replayed: boolean;
+}
+
+/** GET /api/appointments/:folio?patientId= (procedure usp_detalle_pago_cita; the status is computed without writing, so an unpaid hold past its deadline already reads as expired, D-89) xd */
+export interface AppointmentPaymentDetail {
+  folio: string;
+  appointmentStatus: string;
+  paymentState: PaymentState;
+  paymentReference: string | null;
+  paymentDeadline: string | null;
+  amount: number;
+  currency: 'MXN';
+  paidAt: string | null;
+  receiptAvailable: boolean;
+  isFree: boolean;
+}
+
+// ---- Lists of M4-C and the appointment receipt (SPEC-005, SPEC-011, D-52, D-76) xd
+
+/** GET /api/staff/arrival-registry?date=YYYY-MM-DD (reception, hospital network only): the day's consultations with arrival and no-show state; the service columns stay empty until M6; never clinical data (RN-14) xd */
+export interface ArrivalRegistryItem {
+  kind: 'consultation' | 'service';
+  itemId: number;
+  folio: string;
+  patient: string;
+  isMinor: boolean;
+  guardianId: number | null;
+  guardianName: string | null;
+  doctor: string | null;
+  service: string | null;
+  place: string | null;
+  technician: string | null;
+  startAt: string;
+  endAt: string;
+  localDate: string;
+  shift: string;
+  statusCode: string;
+  status: string;
+  paid: boolean;
+  isFree: boolean;
+  channel: 'online' | 'reception' | null;
+  arrivedAt: string | null;
+  windowState: 'arrived' | 'before' | 'open' | 'closed' | 'not_applicable';
+}
+
+/** GET /api/staff/doctor/consultations?date=YYYY-MM-DD (doctor of the session, hospital network only): "Por cerrar" is consultationState 'to_close' (D-57); no consultation content xd */
+export interface DoctorConsultationItem {
+  appointmentId: number;
+  folio: string;
+  patient: string;
+  isMinor: boolean;
+  startAt: string;
+  endAt: string;
+  localDate: string;
+  room: string | null;
+  statusCode: string;
+  status: string;
+  isFree: boolean;
+  arrivedAt: string | null;
+  consultationState: 'not_started' | 'in_progress' | 'to_close' | 'window_expired' | 'closed' | 'incomplete' | 'not_applicable';
+}
+
+/** Data of the receipt of a paid appointment (procedure usp_datos_comprobante_cita, 014); the PDF of GET /api/appointments/:folio/receipt.pdf is drawn from it xd */
+export interface AppointmentReceiptData {
+  folio: string;
+  patient: string;
+  specialty: string;
+  doctor: string;
+  startAt: string;
+  endAt: string;
+  room: string;
+  appointmentStatus: string;
+  amount: number;
+  currency: string;
+  paidAt: string | null;
+  transactionId: string | null;
+  paymentReference: string | null;
+  policyName: string;
+  fullRefundHours: number;
+  partialRefundHours: number;
+  fullRefundPercent: number;
+  partialRefundPercent: number;
+  lateRefundPercent: number;
+}
+
+// Registration of people (SPEC-010, SPEC-011; 016_registro_personas.sql). The doctor registration is firm (D-116); the rest is proposed for cut by the owner xd
+export type StaffKind = 'doctor' | 'receptionist' | 'cashier' | 'technician';
+/** GET /api/staff/reception/staff?kind= : no clinical, sales or payment data (RN-14), no hash xd */
+export interface StaffListItem {
+  employeeId: number;
+  kind: StaffKind;
+  fullName: string;
+  employeeNumber: string;
+  identifier: string | null;
+  active: boolean;
+  specialtyId: number | null;
+  specialty: string | null;
+  professionalLicense: string | null;
+  attendsMinors: boolean | null;
+  laboratory: string | null;
+}
+/** POST /api/staff/reception/doctors. The server generates the initial password, shows it once to whoever creates the account and never stores it in clear (PROVISIONAL reading of Q-11/P-02) xd */
+export interface RegisterDoctorRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  curp: string;
+  employeeNumber: string;
+  hireDate: string;
+  specialtyId: number;
+  professionalLicense: string;
+  attendsMinors?: boolean;
+  contactEmail?: string | null;
+  phone?: string | null;
+}
+export interface RegisterStaffResponse {
+  employeeId: number;
+  accountId: number;
+  role: 'doctor' | 'receptionist' | 'cashier';
+  identifier: string;
+  fullName: string;
+  initialPassword: string;
+}
+
+// ---- Registration of people (SPEC-010, SPEC-011; routes/registration.ts) and the patient's health profile (028_perfil_alta_paciente.sql) xd
+
+/** POST /api/staff/registration/receptionists and /cashiers: the role comes from the route, never from the body (D-35, D-47). Same answer as the doctor's xd */
+export interface RegisterStaffMemberRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  curp: string;
+  employeeNumber: string;
+  hireDate: string;
+  contactEmail?: string | null;
+  phone?: string | null;
+}
+/** POST /api/staff/registration/technicians: a technician has no account (D-33) and belongs to one laboratory (D-84): general, or the laboratory of a specialty xd */
+export interface RegisterTechnicianRequest extends RegisterStaffMemberRequest {
+  laboratory: 'general' | 'specialty';
+  specialtyId?: number | null;
+  qualificationNote?: string | null;
+}
+export interface RegisterTechnicianResponse {
+  employeeId: number;
+  fullName: string;
+  employeeNumber: string;
+  laboratoryId: number | null;
+  laboratory: string;
+  active: boolean;
+}
+export type PatientGender = 'female' | 'male' | 'other' | 'undisclosed';
+/** POST /api/staff/registration/patients: an adult; with loginEmail the patient also gets an account whose initial password is shown once xd */
+export interface RegisterPatientByReceptionRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  birthDate: string;
+  curp: string;
+  gender?: PatientGender | null;
+  phone?: string | null;
+  contactEmail?: string | null;
+  loginEmail?: string | null;
+}
+export interface RegisterPatientByReceptionResponse {
+  patientId: number;
+  accountId: number | null;
+  hasAccount: boolean;
+  fullName: string;
+  initialPassword: string | null;
+}
+/** POST /api/auth/register (public): adult self-registration; a conflict never says which value clashed (PROVISIONAL, no enumeration of CURP or e-mail) xd */
+export interface RegisterPatientRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  birthDate: string;
+  curp: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  phone?: string | null;
+  gender?: PatientGender | null;
+}
+export interface RegisterPatientResponse {
+  registered: true;
+}
+
+/** Who reported a self-reported health value (D-61): the patient, or the guardian of a minor xd */
+export type HealthReporter = 'patient' | 'guardian' | 'doctor';
+export interface HealthAllergy {
+  allergyId: number;
+  description: string;
+  source: 'self_reported' | 'clinician';
+  reportedBy: HealthReporter;
+  recordedAt: string;
+  active: boolean;
+  deactivatedAt: string | null;
+  deactivationReason: string | null;
+  withdrawable: boolean;
+}
+export interface HealthMeasurement {
+  heightCm: number | null;
+  weightKg: number | null;
+  source: 'self_reported' | 'clinician';
+  reportedBy: HealthReporter;
+  recordedAt: string;
+}
+export interface HealthCondition {
+  description: string;
+  recordedBy: string;
+  recordedAt: string;
+  active: boolean;
+}
+/** GET /api/me/health and /api/patients/:id/health: the profile with source and date on every value (D-61, D-66); conditions are read-only xd */
+export interface HealthProfile {
+  patientId: number;
+  isOwn: boolean;
+  canReport: boolean;
+  phone: string | null;
+  gender: PatientGender | null;
+  bloodType: string | null;
+  allergiesStatus: 'unknown' | 'none_known' | 'recorded';
+  currentHeight: HealthMeasurement | null;
+  currentWeight: HealthMeasurement | null;
+  measurements: HealthMeasurement[];
+  allergies: HealthAllergy[];
+  conditions: HealthCondition[];
+}
+export interface ReportMeasurementRequest {
+  heightCm?: number | null;
+  weightKg?: number | null;
+}
+export interface AddAllergyRequest {
+  description: string;
+}
+export interface WithdrawAllergyRequest {
+  reason: string;
+}
+export interface UpdateContactRequest {
+  phone?: string | null;
+  gender?: PatientGender | null;
+}
+
+// ---- Consultation, prescription and incomplete care (M5, SPEC-002; 018_consultas.sql) xd
+
+export type ConsultationState = 'in_progress' | 'issued' | 'incomplete';
+export interface MedicationLine {
+  text: string;
+  instructions: string;
+}
+/** Services the doctor indicates are plain text lines of the prescription, never an order (D-77) xd */
+export interface ServiceLine {
+  text: string;
+  indication: string;
+}
+
+/** The consultation of the assigned doctor. revision is an opaque text token ('0x' and 16 hex digits): the screen only echoes it back xd */
+export interface ConsultationDetail {
+  folio: string;
+  patient: string;
+  birthDate: string;
+  ageYears: number;
+  gender: string | null;
+  specialty: string;
+  room: string | null;
+  startAt: string;
+  endAt: string;
+  arrivedAt: string | null;
+  state: ConsultationState;
+  revision: string;
+  startedAt: string;
+  lastSavedAt: string;
+  windowEndsAt: string;
+  toClose: boolean;
+  weightKg: number | null;
+  /** In metres for the doctor (PROVISIONAL C-34); the database stores centimetres xd */
+  heightM: number | null;
+  findings: string | null;
+  diagnosis: string | null;
+  treatment: string | null;
+  /** Duration of the treatment (owner decision recorded as D-112 by the integrator): required to close xd */
+  treatmentDuration: string | null;
+  observations: string | null;
+  outcome: string | null;
+  prescriptionFolio: string | null;
+  issuedAt: string | null;
+  alreadyStarted: boolean | null;
+  medications: MedicationLine[];
+  services: ServiceLine[];
+}
+
+/** PUT /api/staff/doctor/consultations/:folio (autosave). A stale revision is 409 CONSULTATION_STALE_REVISION and nothing is written xd */
+export interface SaveConsultationRequest {
+  revision: string;
+  weightKg: number | null;
+  heightM: number | null;
+  findings: string | null;
+  diagnosis: string | null;
+  treatment: string | null;
+  treatmentDuration: string | null;
+  observations: string | null;
+  outcome: string | null;
+  medications: MedicationLine[];
+  services: ServiceLine[];
+}
+export interface SaveConsultationResponse {
+  revision: string;
+  savedAt: string;
+}
+export interface CloseConsultationRequest {
+  revision: string;
+}
+export interface CloseConsultationResponse {
+  prescriptionFolio: string;
+  issuedAt: string;
+  appointmentFolio: string;
+  appointmentStatus: string;
+}
+export interface DeclareIncompleteRequest {
+  reason: string;
+  careProvided: 'none' | 'partial';
+}
+export interface DeclareIncompleteResponse {
+  caseId: number;
+  appointmentFolio: string;
+  appointmentStatus: string;
+}
+/** Consultations in progress for reception: no clinical content xd */
+export interface ReceptionInProgressItem {
+  folio: string;
+  patient: string;
+  doctor: string;
+  room: string | null;
+  startAt: string;
+  startedAt: string;
+  windowEndsAt: string;
+  canDeclare: boolean;
+}
+export interface PatientPrescriptionItem {
+  appointmentFolio: string;
+  prescriptionFolio: string;
+  issuedAt: string;
+  doctor: string;
+  specialty: string;
+}
+/** The final prescription with the data frozen at closure (RN-67; D-77 section order: findings, diagnosis, treatment, medications, services, observations) xd */
+export interface PrescriptionView {
+  prescriptionFolio: string;
+  issuedAt: string;
+  appointmentFolio: string;
+  specialty: string;
+  doctor: string;
+  doctorLicense: string;
+  patient: string;
+  patientAgeYears: number;
+  weightKg: number | null;
+  heightM: number | null;
+  findings: string | null;
+  diagnosis: string;
+  treatment: string;
+  treatmentDuration: string;
+  observations: string | null;
+  medications: MedicationLine[];
+  services: ServiceLine[];
+}
+
+// ---- Cashier, administrator and doctor-log routes (SPEC-015, SPEC-017, SPEC-018 minimum; migrations 011, 012 and 020), lane L6. Mounted under
+// /api/staff: /cashier/*, /admin/* and /doctor/patient-log (a deviation from the planned /api/admin paths, recorded in SPEC-017 and SPEC-018) xd
+
+/** GET /api/staff/cashier/prescriptions/:folio (only the folio and the medication names, RN-31; no diagnosis or instructions) */
+export interface CashierPrescription {
+  folio: string;
+  medications: Array<{ lineNumber: number; name: string }>;
+}
+
+/** GET /api/staff/cashier/buyers?q= (patients and walk-in customers; only id, full name and, for a patient, the login e-mail) */
+export interface CashierBuyer {
+  kind: 'patient' | 'walk_in';
+  id: number;
+  fullName: string;
+  email: string | null;
+}
+
+/** GET /api/staff/cashier/medications (active medications with stock; backed by vw_existencias_caja) */
+export interface CashierMedication {
+  medicationId: number;
+  name: string;
+  presentation: string;
+  saleUnit: string;
+  fraction: string;
+  prescriptionRequired: boolean;
+  antibiotic: boolean;
+  unitPrice: number;
+  stock: number;
+}
+
+/** POST /api/staff/cashier/sales body. Exactly one buyer field; lines are { medicationId, quantity }; collectionToken is the idempotency token of the attempt (1-40 chars of letters, digits, - and _) */
+export interface CashierSaleRequest {
+  collectionToken: string;
+  expectedTotal: number;
+  patientId?: number;
+  walkInCustomerId?: number;
+  buyerName?: string;
+  lines: Array<{ medicationId: number; quantity: number }>;
+  prescriptionSource?: 'hospital' | 'external';
+  prescriptionFolio?: string;
+  prescriptionConfirmed?: boolean;
+  antibioticRecorded?: boolean;
+  validityAndBalanceConfirmed?: boolean;
+  documentAction?: 'stamped_returned' | 'retained';
+}
+
+/** A receipt row (vw_recibos_caja) */
+export interface CashierReceipt {
+  saleId: number;
+  folio: string;
+  soldAt: string;
+  cashierId: string;
+  buyer: string;
+  buyerKind: 'patient' | 'walk_in' | 'name';
+  prescriptionSource: 'hospital' | 'external' | null;
+  prescriptionFolio: string | null;
+  documentAction: string | null;
+  lineCount: number;
+  total: number;
+  status: string;
+}
+/** POST /api/staff/cashier/sales: 201 the first time, 200 with alreadyCollected true for the same token and sale */
+export interface CashierSaleResponse extends CashierReceipt {
+  alreadyCollected: boolean;
+}
+export interface CashierReceiptLine {
+  lineNumber: number;
+  itemKind: 'medication' | 'service';
+  itemId: number;
+  itemName: string;
+  presentation: string | null;
+  saleUnit: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+/** GET /api/staff/cashier/receipts/:folio */
+export interface CashierReceiptDetail extends CashierReceipt {
+  lines: CashierReceiptLine[];
+}
+
+/** Administrator catalogs (SPEC-017; views vw_admin_*). Omitted fields of a PATCH go to the procedure as NULL; a specialty's code is never sent on edit */
+export interface AdminSpecialty {
+  specialtyId: number;
+  name: string;
+  code: string;
+  price: number;
+  active: boolean;
+  activeDoctors: number;
+}
+export interface AdminSpecialtyCreate {
+  name: string;
+  code: string;
+  price: number;
+}
+export interface AdminSpecialtyPatch {
+  name?: string;
+  price?: number;
+}
+export interface AdminService {
+  serviceId: number;
+  name: string;
+  description: string | null;
+  price: number;
+  scope: 'general' | 'specialty';
+  specialtyIds: number[];
+  specialties: string | null;
+  onlineBookable: boolean;
+  prescriptionRequired: boolean;
+  isCustom: boolean;
+  active: boolean;
+}
+export interface AdminServiceCreate {
+  name: string;
+  description?: string;
+  price: number;
+  scope: 'general' | 'specialty';
+  specialtyIds?: number[];
+  onlineBookable?: boolean;
+}
+export interface AdminServicePatch {
+  name?: string;
+  description?: string;
+  price?: number;
+  scope?: 'general' | 'specialty';
+  specialtyIds?: number[];
+  onlineBookable?: boolean;
+  active?: boolean;
+}
+export type Fraction = 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI';
+export interface AdminMedication {
+  medicationId: number;
+  name: string;
+  presentation: string;
+  saleUnit: string;
+  unitPrice: number;
+  stock: number;
+  fraction: Fraction;
+  prescriptionRequired: boolean;
+  antibiotic: boolean;
+  active: boolean;
+}
+export interface AdminMedicationCreate {
+  name: string;
+  presentation: string;
+  saleUnit: string;
+  unitPrice: number;
+  fraction: Fraction;
+  antibiotic?: boolean;
+}
+export interface AdminMedicationPatch {
+  unitPrice?: number;
+  saleUnit?: string;
+  fraction?: Fraction;
+  antibiotic?: boolean;
+}
+/** POST /api/staff/admin/medications/:id/stock-entries (quantity > 0) and /stock-adjustments (quantity != 0, reason mandatory) */
+export interface AdminStockChange {
+  quantity: number;
+  reason?: string;
+}
+export interface AdminStockResult {
+  medicationId: number;
+  stock: number;
+}
+export interface AdminStockMovement {
+  movementId: number;
+  medicationId: number;
+  medication: string;
+  type: string;
+  quantity: number;
+  reason: string | null;
+  creatorType: string;
+  actor: string | null;
+  createdAt: string;
+}
+export interface AdminRoom {
+  roomId: number;
+  code: string;
+  name: string;
+  floor: number | null;
+  active: boolean;
+  activeBlocks: number;
+}
+export interface AdminRoomCreate {
+  code: string;
+  name: string;
+  floor?: number;
+}
+export interface AdminRoomPatch {
+  code?: string;
+  name?: string;
+  floor?: number;
+}
+/** Body of the .../status routes */
+export interface AdminStatusChange {
+  active: boolean;
+}
+
+/** A page of a log read: total is the number of rows of the filter, items the requested page (newest first) */
+export interface LogPage<T> {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: T[];
+}
+/** GET /api/staff/admin/logs/appointment-status?from=&to=&folio=&page=&pageSize= (from and to are local dates, both included) */
+export interface AppointmentStatusLogItem {
+  logId: number;
+  loggedAt: string;
+  folio: string;
+  previousStatus: string;
+  newStatus: string;
+  cost: number;
+  policy: string;
+  band: string | null;
+  refundedAmount: number;
+  actor: string;
+  reason: string | null;
+}
+/** GET /api/staff/admin/logs/consultation-history (no clinical column, D-42; the prescription folio only for a completed, issued consultation) */
+export interface ConsultationHistoryLogItem {
+  logId: number;
+  loggedAt: string;
+  username: string | null;
+  role: string;
+  ip: string | null;
+  folio: string;
+  doctor: string;
+  patient: string;
+  prescriptionFolio: string | null;
+  outcome: 'completed' | 'incomplete' | 'no_show' | 'canceled_by_doctor' | 'request_rejected';
+  specialty: string;
+  room: string;
+}
+/** GET /api/staff/doctor/patient-log?patientId= or ?name= (hospital network only; the doctor sees only patients with whom they have or had appointments; diagnosis only from an issued prescription, D-42) */
+export interface DoctorPatientLogItem {
+  logId: number;
+  loggedAt: string;
+  folio: string;
+  appointmentAt: string;
+  status: string;
+  doctor: string;
+  specialty: string;
+  cost: number;
+  patient: string;
+  diagnosis: string | null;
+}
+
+// Free follow-up and free replacement appointments (SPEC-006; D-80, D-101, D-102; 029_reposicion_gratuita.sql) xd
+/** state: available (can be booked now), used (already booked), forfeited (booked and canceled by the patient: no second one, no refund), refund_chosen (the patient chose the refund of the incomplete consultation) or expired (past the 48 hours) */
+export type FreeBenefitState = 'available' | 'used' | 'forfeited' | 'refund_chosen' | 'expired';
+
+/** GET /api/patients/:id/free-appointments and GET /api/staff/patients/:id/free-appointments: one row per original appointment that gave the right to a free appointment, newest first */
+export interface FreeBenefitItem {
+  /** Folio of the original appointment (incomplete consultation, status 8, or No-show, status 7) */
+  folio: string;
+  reason: 'incomplete_consultation' | 'no_show';
+  patientId: number;
+  specialtyId: number;
+  specialty: string;
+  /** Doctor of the original appointment: preselected in the screen, changeable to another doctor of the same specialty */
+  originalDoctorId: number;
+  originalDoctor: string;
+  originalStartAt: string;
+  /** Case opening (incomplete consultation) or start + 15 minutes (No-show, D-102) */
+  openedAt: string;
+  /** Last instant to book it: openedAt + 48 hours */
+  deadline: string;
+  state: FreeBenefitState;
+  /** Folio of the free appointment when it was booked */
+  freeFolio: string | null;
+  /** True when the caller may book it now: state available and the caller is the patient, the guardian of a minor, or reception; the guardian of an adult only reads it */
+  canBook: boolean;
+}
+
+/** POST /api/appointments/:folio/free-appointment (the folio is the original's) and POST /api/staff/appointments/:folio/free-appointment: person and specialty come from the original; patientId is only a selector among the session's patients */
+export interface BookFreeAppointmentRequest {
+  patientId?: number;
+  doctorId: number;
+  startAt: string;
+}
+
+/** 201 response: no charge and no línea de captura; created in status 2 */
+export interface FreeAppointmentResponse {
+  folio: string;
+  status: 'Pagada pendiente por atender';
+  price: 0;
+  originalFolio: string;
+  reason: 'incomplete_consultation' | 'no_show';
+  startAt: string;
+}
+
+// Doctor schedules by blocks and absences (SPEC-011, 027_personal_horarios.sql). Times are local "HH:MM", dates local "YYYY-MM-DD" xd
+export interface ScheduleBlockItem {
+  blockId: number;
+  doctorId: number;
+  weekday: number;
+  weekdayName: string;
+  shift: 'morning' | 'afternoon';
+  startTime: string;
+  endTime: string;
+  roomId: number;
+  roomCode: string;
+  validFrom: string;
+  validTo: string | null;
+  isCurrent: boolean;
+  isFuture: boolean;
+}
+/** One block of the weekly schedule; two blocks of the same day and shift are separated by a break of at least 30 minutes (P-03, PROVISIONAL) */
+export interface ScheduleBlockInput {
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  roomId: number;
+}
+/** PUT /api/staff/reception/doctors/:doctorId/schedule: the complete list of blocks in force from effectiveFrom */
+export interface ChangeScheduleRequest {
+  effectiveFrom: string;
+  blocks: ScheduleBlockInput[];
+  reason?: string;
+}
+export interface ChangeScheduleResponse {
+  doctorId: number;
+  effectiveFrom: string;
+  openedBlocks: number;
+  closedBlocks: number;
+  blocks: ScheduleBlockItem[];
+}
+export interface RoomOption {
+  roomId: number;
+  code: string;
+  name: string;
+  floor: number | null;
+}
+export interface DoctorAbsenceItem {
+  absenceId: number;
+  doctorId: number;
+  startDate: string;
+  startTime: string | null;
+  endDate: string;
+  endTime: string | null;
+  reason: string | null;
+}
+/** POST /api/staff/reception/doctors/:doctorId/absences: without times the absence covers whole days */
+export interface AddAbsenceRequest {
+  startDate: string;
+  startTime?: string;
+  endDate: string;
+  endTime?: string;
+  reason?: string;
 }

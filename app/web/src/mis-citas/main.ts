@@ -3,6 +3,7 @@
 import '../style.css';
 import { api } from '../api.js';
 import { getDemoPatientId } from '../shared/session.js';
+import { currentSession, homeFor } from '../shared/auth.js';
 import { el } from '../ui/dom.js';
 import { renderPage } from '../ui/layout.js';
 import { renderAppointmentRow } from './components/appointment-row.js';
@@ -32,10 +33,22 @@ async function load(patientId: number): Promise<void> {
   }
 }
 
-const patientId = getDemoPatientId();
-if (patientId === undefined) {
-  live.textContent = 'Elija un paciente de demostración en Inicio para ver sus citas. ';
-  live.append(homeLink);
-} else {
-  void load(patientId);
-}
+// Staff have no appointments of their own: send them to their own screen xd
+void currentSession().then((info) => { if (info.role !== 'patient') location.replace(homeFor(info.role)); }).catch(() => undefined);
+
+// The patient comes from the session: the one chosen in Inicio when it belongs to the session, else its own record xd
+api
+  .sessionPatients()
+  .then((patients) => {
+    const chosen = getDemoPatientId();
+    const patient = patients.find((p) => p.id === chosen) ?? patients[0];
+    if (patient === undefined) {
+      live.textContent = 'Esta cuenta no tiene pacientes asociados. ';
+      live.append(homeLink);
+    } else {
+      void load(patient.id);
+    }
+  })
+  .catch((error: unknown) => {
+    live.textContent = error instanceof Error ? error.message : 'No se pudieron cargar las citas.';
+  });

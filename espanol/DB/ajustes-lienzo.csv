@@ -4,3 +4,6 @@ indisponibilidad_doctor,fecha_inicio,date,no,ADM-10,"Ausencias por días complet
 indisponibilidad_doctor,fecha_fin,date,no,ADM-10,"Ausencias por días completos inclusivos"
 linea_captura,codigo_referencia,char(20),no,PAC-04,"Línea de captura de 20 dígitos"
 evento_proveedor_pago,codigo_referencia,char(20),yes,PAC-04,"Línea de captura de 20 dígitos"
+llegada,documento_identidad_otro,nvarchar(60),yes,REC-14,"Nombre de la identificación oficial cuando el tipo es otro"
+indisponibilidad_doctor,hora_inicio,time(0),yes,sin ID,"Ausencia con hora local de inicio (027); nulo = días completos"
+indisponibilidad_doctor,hora_fin,time(0),yes,sin ID,"Ausencia con hora local de fin, exclusiva (027); nulo = días completos"

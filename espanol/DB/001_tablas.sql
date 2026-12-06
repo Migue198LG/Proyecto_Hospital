@@ -1039,6 +1039,7 @@ CREATE TABLE dbo.llegada
     id_cuenta_registra int NOT NULL,
     fecha_llegada datetime2(3) NOT NULL CONSTRAINT df_llegada_fecha_llegada DEFAULT SYSUTCDATETIME(),
     tipo_documento_identidad varchar(10) NOT NULL,
+    documento_identidad_otro nvarchar(60) NULL, -- Ajuste de lienzo REC-14 xd
     id_tutor int NULL,
     notas nvarchar(300) NULL,
     CONSTRAINT pk_llegada PRIMARY KEY (id_llegada),
@@ -1047,7 +1048,8 @@ CREATE TABLE dbo.llegada
     CONSTRAINT fk_llegada_id_cuenta_registra FOREIGN KEY (id_cuenta_registra) REFERENCES dbo.cuenta_usuario (id_cuenta_usuario),
     CONSTRAINT fk_llegada_id_tutor FOREIGN KEY (id_tutor) REFERENCES dbo.tutor (id_tutor),
     CONSTRAINT ck_llegada_un_solo_destino CHECK ((id_cita IS NULL AND id_solicitud_servicio IS NOT NULL) OR (id_cita IS NOT NULL AND id_solicitud_servicio IS NULL)),
-    CONSTRAINT ck_llegada_documento_valido CHECK (tipo_documento_identidad IN ('ine', 'passport', 'other'))
+    CONSTRAINT ck_llegada_documento_valido CHECK (tipo_documento_identidad IN ('ine', 'passport', 'other')),
+    CONSTRAINT ck_llegada_documento_otro CHECK ((tipo_documento_identidad = 'other' AND documento_identidad_otro IS NOT NULL AND LEN(LTRIM(RTRIM(documento_identidad_otro))) > 0) OR (tipo_documento_identidad <> 'other' AND documento_identidad_otro IS NULL)) -- Ajuste de lienzo REC-14 xd
 );
 GO
 CREATE UNIQUE NONCLUSTERED INDEX uq_llegada_cita ON dbo.llegada (id_cita) WHERE id_cita IS NOT NULL;

@@ -11,7 +11,7 @@ GO
 -- 007 (fragmento A): datos de prueba de personas, personal, catalogos y agenda xd
 -- Datos ficticios y deterministas anclados a la fecha de ejecucion (hoy en hora local). xd
 -- Correr una sola vez sobre una base con 001 a 006 y sin filas de prueba; si ya existe EMP-00001 se aborta. xd
--- Convenciones: contrasena ficticia 'demo-hash-no-valido'; numero_empleado EMP-00001 a EMP-00048 (ADM, REC, CAJ y 41 doctores). xd
+-- Convenciones: todas las cuentas comparten el hash Argon2id de la contrasena de demostracion publicada en el README (app/README.md, seccion de cuentas); el token de acceso_tutor conserva su marcador; numero_empleado EMP-00001 a EMP-00048 (ADM, REC, CAJ y 41 doctores). xd
 -- Existencias finales de medicamento (el modulo C escribe movimientos que suman exactamente esto): ver el INSERT de medicamento. xd
 -- El CURP de pacientes se arma con su prefijo de 4 letras + fecha de nacimiento relativa a hoy, por eso se busca por LEFT(curp,4) o por correo. xd
 -- ============================================================ xd
@@ -112,7 +112,7 @@ GO
 -- Cuentas del personal; las inactivas se desactivaron hace dos meses xd
 DECLARE @ahora datetime2(3) = SYSUTCDATETIME();
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion, fecha_desactivacion)
-SELECT id_rol, NULL, identificador, 'demo-hash-no-valido', activo, DATEADD(month, -8, @ahora),
+SELECT id_rol, NULL, identificador, '$argon2id$v=19$m=19456,t=2,p=1$fhQu09UXN3kVRrV/lrd/bA$MQkI5gIBGYCpw3ARpI/HlvST3SxzF7WbGMOfcvaDuQU', activo, DATEADD(month, -8, @ahora),
        CASE WHEN activo = 0 THEN DATEADD(month, -2, @ahora) END
 FROM #a_personal ORDER BY orden;
 GO
@@ -364,7 +364,7 @@ GO
 
 -- Cuentas de paciente (las de personas sin cuenta no existen); Rodrigo queda inactivo xd
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion, fecha_desactivacion)
-SELECT 1, correo, NULL, 'demo-hash-no-valido', activo, DATEADD(month, -7, SYSUTCDATETIME()),
+SELECT 1, correo, NULL, '$argon2id$v=19$m=19456,t=2,p=1$fhQu09UXN3kVRrV/lrd/bA$MQkI5gIBGYCpw3ARpI/HlvST3SxzF7WbGMOfcvaDuQU', activo, DATEADD(month, -7, SYSUTCDATETIME()),
        CASE WHEN activo = 0 THEN DATEADD(month, -1, SYSUTCDATETIME()) END
 FROM #a_pac WHERE correo IS NOT NULL ORDER BY clave;
 UPDATE p SET id_cuenta = c.id_cuenta_usuario FROM #a_pac p JOIN dbo.cuenta_usuario c ON c.correo_acceso = p.correo;
@@ -981,10 +981,10 @@ SELECT c.id_receta, c.id_doctor, N'Se aclara que la indicación del medicamento 
        N'Aclaración de la duración del tratamiento', DATEADD(hour, 2 + c.k % 5, c.emision)
 FROM #b_c AS c WHERE c.estado = 6 AND (c.k % 2 = 0 OR c.k = 1);
 
--- Llegadas verificadas por recepcion (adultos con INE; menores con su tutor) xd
-INSERT INTO dbo.llegada (id_cita, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, id_tutor, notas)
+-- Llegadas verificadas por recepcion (la INE del paciente adulto o, de un menor, la de su tutor presente) xd
+INSERT INTO dbo.llegada (id_cita, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, documento_identidad_otro, id_tutor, notas)
 SELECT c.id_cita, (SELECT id_cuenta FROM #b_cta WHERE clave = CASE WHEN c.k % 2 = 0 THEN 'REC-00001' ELSE 'REC-00002' END),
-       c.llegada_en, CASE WHEN pa.es_menor = 1 THEN 'other' ELSE 'ine' END, CASE WHEN pa.es_menor = 1 THEN pa.id_tutor END,
+       c.llegada_en, 'ine', NULL, CASE WHEN pa.es_menor = 1 THEN pa.id_tutor END,
        CASE WHEN c.k % 5 = 0 THEN N'Llegó acompañado de un familiar.' END
 FROM #b_c AS c JOIN #b_pac AS pa ON pa.id_paciente = c.id_paciente
 WHERE c.estado IN (6, 8) ORDER BY c.llegada_en, c.k;
@@ -1389,8 +1389,9 @@ FROM #c_res r WHERE r.canal = 'online' ORDER BY r.rk;
 GO
 
 -- Llegadas de servicio: dentro de 15 minutos del inicio; el menor llega con su tutor y el documento rota entre INE, pasaporte y otro xd
-INSERT INTO dbo.llegada (id_cita, id_solicitud_servicio, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, id_tutor, notas)
+INSERT INTO dbo.llegada (id_cita, id_solicitud_servicio, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, documento_identidad_otro, id_tutor, notas)
 SELECT NULL, s.id_solicitud, s.id_cta_recep, s.llegada_utc, CASE s.k % 3 WHEN 0 THEN 'ine' WHEN 1 THEN 'passport' ELSE 'other' END,
+       CASE WHEN s.k % 3 = 2 THEN N'Licencia de conducir' END,
        CASE WHEN s.pac = 'mateo' THEN (SELECT t.id_tutor FROM dbo.tutor t JOIN #c_pac p ON p.clave = 'lucia' AND t.id_cuenta_usuario = p.id_cuenta) END,
        CASE WHEN s.pac = 'mateo' THEN N'Acude con su madre' END
 FROM #c_sol s WHERE s.estado IN ('arrival_registered', 'performed') ORDER BY s.k;
