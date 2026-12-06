@@ -6,12 +6,18 @@ SQLCMD=$(ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/nul
 case "$APP_DB_PASSWORD" in *\'*|*\"*|*\$*|*\\*) echo "APP_DB_PASSWORD must not contain quotes, \$ or backslash"; exit 1;; esac
 run() { "$SQLCMD" -S "$DB_HOST" -U sa -P "$MSSQL_SA_PASSWORD" -C -b "$@"; }
 exists=$(run -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.databases WHERE name = N'Hospital'" | tr -d '[:space:]')
+# A completed build leaves the extended property build_complete on the database; without it the database is partial (interrupted build). xd
+marked() { run -d Hospital -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.extended_properties WHERE class = 0 AND name = N'build_complete'" | tr -d '[:space:]'; }
 if [ "$exists" = "0" ]; then
   echo "Building Hospital from hospital_completo.sql ..."
-  run -I -i /db/hospital_completo.sql > /tmp/build.out 2>&1 || { tail -30 /tmp/build.out; echo "Build failed"; exit 1; }
+  run -I -i /db/hospital_completo.sql > /tmp/build.out 2>&1 || { tail -30 /tmp/build.out; echo "Build failed: run npm run demo:reset"; exit 1; }
+  run -d Hospital -Q "EXEC sys.sp_addextendedproperty @name = N'build_complete', @value = N'1'"
   echo "Hospital built."
+elif [ "$(marked)" = "1" ]; then
+  echo "Hospital already built; build skipped."
 else
-  echo "Hospital already exists; build skipped."
+  echo "ERROR: the Hospital database exists but its build was not completed (interrupted build). Run: npm run demo:reset"
+  exit 1
 fi
 run -I -v APP_PW="$APP_DB_PASSWORD" -Q "ALTER LOGIN app_hospital WITH PASSWORD = N'\$(APP_PW)'"
 echo "Login app_hospital ready."
