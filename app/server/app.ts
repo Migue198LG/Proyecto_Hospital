@@ -10,6 +10,7 @@ import { AppError, toApiError } from './errors.js';
 import { requireHospitalNetworkForStaff } from './network.js';
 import { accountsRouter } from './routes/accounts.js';
 import { adminRouter } from './routes/admin.js';
+import { adminReviewRouter } from './routes/adminReview.js';
 import { cashierRouter } from './routes/cashier.js';
 import { appointmentsRouter } from './routes/appointments.js';
 import { authRouter } from './routes/auth.js';
@@ -68,6 +69,8 @@ export function createApp(): express.Express {
   app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter);
   // L6: cashier under /api/staff/cashier/* and administrator log reads under /api/staff/admin/* (a deviation from the planned prefixes, recorded in SPEC-015 and SPEC-018) xd
   app.use('/api/staff', cashierRouter, adminRouter);
+  // Void requests, review queue, patient record and catalog change log (030_administracion_revision.sql; SPEC-016, SPEC-018, ADM-28) xd
+  app.use('/api/staff', adminReviewRouter);
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter);
   // Unknown API paths answer JSON instead of falling through to the static files xd

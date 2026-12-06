@@ -216,6 +216,19 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51153 | `INTERNAL_ERROR` (500) | Interno: un nombre por congelar en la receta pasa de 180 caracteres |
 | 51180 | `PERIOD_INVALID` (400) | Lecturas de bitácoras (020): el fin del periodo es anterior a su inicio o una fecha queda fuera de 2000-01-01 a 2999-12-31 |
 | 51181 | `READ_FILTER_INVALID` (400) | Lecturas de bitácoras (020): folio con otro formato o en blanco, página o tamaño de página fuera de rango (página de 1 a 1 000 000, tamaño de 1 a 100), o paciente indicado por identificador y por nombre a la vez o por ninguno, o nombre de menos de 3 caracteres |
+| 51230 | `VOID_REQUEST_INVALID` (400) | Solicitud de anulación de venta (030): motivo en blanco o de más de 300 caracteres, evidencia de más de 300, o folio de venta mal formado |
+| 51231 | `VOID_SALE_NOT_FOUND` (404) | La venta no existe, no está finalizada o no es del cajero que la solicita (se responden igual; lectura PROVISIONAL de SPEC-016: solo ventas propias) |
+| 51232 | `VOID_REQUEST_PENDING` (409) | La venta ya tiene una solicitud de anulación pendiente (también la carrera de dos solicitudes simultáneas) |
+| 51233 | `SALE_ALREADY_VOIDED` (409) | La venta ya está anulada: su última solicitud está aprobada y no admite otra (lectura PROVISIONAL de SPEC-016; D-118) |
+| 51234 | `VOID_REQUEST_NOT_FOUND` (404) | La solicitud de anulación (folio ANU-AAAA-NNNNNN) no existe |
+| 51235 | `VOID_REQUEST_DECIDED` (409) | La solicitud ya fue decidida; la primera decisión se conserva (CA-07, CA-08) |
+| 51236 | `VOID_DECIDER_IS_REQUESTER` (403) | Quien solicitó la anulación no puede decidirla (CA-09) |
+| 51237 | `REVIEW_DECISION_INVALID` (400) | Decisión distinta de aprobar o rechazar, o motivo en blanco o de más de 500 caracteres, al decidir una anulación o revisar una incidencia de venta |
+| 51238 | `VOID_REQUEST_IMMUTABLE` (409) | Una solicitud de anulación no se borra y una decidida no cambia; una pendiente solo pasa a aprobada o rechazada (RN-17; disparador `trg_solicitud_anulacion_venta_inmutable`) |
+| 51239 | `SALE_INCIDENT_NOT_FOUND` (404) | La incidencia de venta no existe |
+| 51240 | `SALE_INCIDENT_REVIEWED` (409) | La incidencia de venta ya fue revisada |
+| 51242 | `PATIENT_RECORD_NOT_FOUND` (404) | El paciente del expediente no existe (SPEC-018) |
+| 51244 | `CATALOG_LOG_IMMUTABLE` (409) | La bitácora de cambios del catálogo es de solo inserción (ADM-28; RN-17) |
 
 Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, desactivado hasta Q-2). `51016`, `51022`, `51040` y `51037` significan, tras el corte de D-87, que la cuenta de la sesión dejó de ser válida (`SESSION_INVALID`); mientras no haya corte siguen siendo errores de configuración (500).
 
