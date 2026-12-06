@@ -243,11 +243,13 @@ registrationRouter.post('/staff/registration/patients', requireStaffRole('recept
 
 // ---- Public adult self-registration (UI-C02) xd
 
-// PROVISIONAL (sin ID; plan del domingo 2026-12-06, lane alta-perfil-paciente): one answer for "CURP taken", "former linked minor", "registered by reception
-// without account" and "e-mail taken", so the route cannot be used to ask whether a CURP or an e-mail is registered. Success still differs from a conflict
-// (an e-mail confirmation would close that, and D-76 sends no e-mail), so the attempts are limited per address and per value. SPEC-010/CA-02 and CA-03 keep
-// their distinct messages in the owner documents; this is a reading to confirm. xd
-const CLASH_CODES = new Set(['CURP_TAKEN', 'CURP_FORMER_LINKED_MINOR', 'CURP_RECORD_WITHOUT_ACCOUNT', 'EMAIL_TAKEN']);
+// PROVISIONAL (sin ID; review of 2026-12-06): the route keeps the distinct answers of SPEC-010 (D-60, D-68; CA-02, CA-03) for "CURP taken" (51060), "e-mail
+// taken" (51078) and "former linked minor, activate your account" (51061). Only two answers stay generic and are not told apart: a record that reception
+// registered without an account (51063; P-31 is open) and a CURP that already belongs to a minor with a guardian (the 51062 the database raises for an adult's
+// submitted date; D-60 does not accept revealing it). The idea of not enumerating CURP or e-mail at all is a proposal for the owner, not built: it would contradict
+// D-60, D-68 and CA-02/CA-03, and a success still differs from a conflict (an e-mail confirmation would close that, and D-76 sends no e-mail). The attempt limit below
+// is what slows enumeration down. xd
+const CLASH_CODES = new Set(['CURP_RECORD_WITHOUT_ACCOUNT']);
 
 const toInt = (raw: string | undefined, fallback: number) => (raw !== undefined && /^\d{1,6}$/.test(raw) && Number(raw) > 0 ? Number(raw) : fallback);
 // PROVISIONAL (D-103 pattern, values open under P-10): per address 20 attempts, per CURP or e-mail 5 attempts, in a 15-minute window; in process (D-85) xd
@@ -267,6 +269,8 @@ export function resetRegistrationLimiter(): void {
 function hit(key: string, max: number, now: number): void {
   const fresh = (attempts.get(key) ?? []).filter((t) => now - t < registrationLimits.windowMs);
   if (fresh.length >= max) {
+    // Re-inserted at the end, so a blocked key is the last to be evicted when the map is full
+    attempts.delete(key);
     attempts.set(key, fresh);
     const oldest = fresh[0] ?? now;
     throw new AppError('RATE_LIMITED', undefined, Math.max(1, Math.ceil((oldest + registrationLimits.windowMs - now) / 1000)));
@@ -279,10 +283,20 @@ function hit(key: string, max: number, now: number): void {
 
 const digest = (v: string) => createHash('sha256').update(v).digest('hex');
 
+// One bucket per IPv4 address and per IPv6 /64 (a single subscriber holds a whole /64) xd
+function addressBucket(address: string): string {
+  if (!address.includes(':')) return address;
+  const [head = '', tail] = address.split('::');
+  const first = head === '' ? [] : head.split(':');
+  const last = tail === undefined || tail === '' ? [] : tail.split(':');
+  const groups = tail === undefined ? first : [...first, ...Array(Math.max(0, 8 - first.length - last.length)).fill('0'), ...last];
+  return `${groups.slice(0, 4).map((g) => g.toLowerCase().padStart(4, '0')).join(':')}::/64`;
+}
+
 function parseSelfBody(raw: unknown): RegisterPatientRequest & { lastNameMaternal: string | null; phone: string | null; gender: PatientGender | null } {
   const b = bodyOf(raw);
   const password = b.password;
-  if (typeof password !== 'string' || password.length === 0 || password.length > PASSWORD_MAX_LENGTH || b.confirmPassword !== password) throw new AppError('VALIDATION_ERROR');
+  if (typeof password !== 'string' || password.length < 8 || password.length > PASSWORD_MAX_LENGTH || b.confirmPassword !== password) throw new AppError('VALIDATION_ERROR');
   return {
     firstName: text(b.firstName, 60)!,
     lastNamePaternal: text(b.lastNamePaternal, 60)!,
@@ -307,7 +321,7 @@ registrationRouter.post('/auth/register', async (req, res) => {
   noStore(res);
   const now = Date.now();
   const address = clientAddress(req) ?? 'unknown';
-  hit(`ip:${address}`, registrationLimits.perAddress, now);
+  hit(`ip:${addressBucket(address)}`, registrationLimits.perAddress, now);
   const p = parseSelfBody(req.body);
   hit(`curp:${digest(p.curp)}`, registrationLimits.perValue, now);
   hit(`mail:${digest(p.email)}`, registrationLimits.perValue, now);
@@ -335,7 +349,7 @@ registrationRouter.post('/auth/register', async (req, res) => {
     const code = toApiError(e).body.code;
     // 51062 here means the CURP already belongs to a minor with a guardian: the submitted date was an adult's, so it is a clash like the others xd
     if (CLASH_CODES.has(code) || code === 'REGISTRATION_UNDER_18') {
-      console.warn(`registration clash: ${code} (curp ${digest(p.curp).slice(0, 8)}, mail ${digest(p.email).slice(0, 8)})`);
+      console.warn(`registration clash: ${code}`); // never a value of the request, not even a hash of it
       throw new AppError('REGISTRATION_NOT_AVAILABLE');
     }
     throw e;

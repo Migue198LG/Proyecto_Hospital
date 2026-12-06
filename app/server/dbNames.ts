@@ -136,4 +136,3 @@ export const PROC_PATIENT_UPDATE_CONTACT = 'usp_actualizar_contacto_paciente'; /
 export const PROC_PATIENT_REPORT_MEASUREMENT = 'usp_registrar_medida_autorreportada'; // @id_cuenta_actor, @id_paciente, @estatura_cm, @peso_kg -> reportedAt xd
 export const PROC_PATIENT_ADD_ALLERGY = 'usp_agregar_alergia_autorreportada'; // @id_cuenta_actor, @id_paciente, @descripcion -> allergyId xd
 export const PROC_PATIENT_WITHDRAW_ALLERGY = 'usp_retirar_alergia_autorreportada'; // @id_cuenta_actor, @id_paciente, @id_alergia, @motivo -> allergyId, deactivatedAt xd
-export const PROC_PATIENT_RECORD_BLOOD_TYPE = 'usp_registrar_tipo_sangre_autorreportado'; // @id_cuenta_actor, @id_paciente, @tipo_sangre -> bloodType (only when empty, PROVISIONAL) xd

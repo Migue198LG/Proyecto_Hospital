@@ -100,7 +100,7 @@ describe('who never reaches the health profile (RN-14: reception and cash desk n
       const c = await login(acc, INSIDE);
       const calls: Array<[string, string, unknown?]> = [
         ['GET', '/api/me/health'], ['GET', '/api/patients/1/health'], ['POST', '/api/me/health/measurements', { weightKg: 60 }], ['POST', '/api/me/health/allergies', { description: 'Polen' }],
-        ['POST', '/api/me/health/allergies/400/withdraw', { reason: 'x' }], ['PUT', '/api/me/health/blood-type', { bloodType: 'O+' }], ['PATCH', '/api/me/profile', { phone: '5555' }],
+        ['POST', '/api/me/health/allergies/400/withdraw', { reason: 'x' }], ['PATCH', '/api/me/profile', { phone: '5555' }],
       ];
       for (const [m, p, b] of calls) {
         const r = await call(m, p, { cookie: c, from: INSIDE, body: b });
@@ -205,20 +205,6 @@ describe('allergies: add, withdraw with a reason, never delete (D-61, D-66, CA-0
     for (const bad of [{}, { description: '' }, { description: '   ' }, { description: 'x'.repeat(201) }, { description: 7 }]) {
       assert.equal((await call('POST', '/api/me/health/allergies', { cookie: c, body: bad })).status, 400, JSON.stringify(bad));
     }
-  });
-});
-
-describe('blood type (PROVISIONAL): only when empty, never overwritten', () => {
-  it('the first value is kept, a second is 409 and an invalid one is 400', async () => {
-    const c = await login(PATIENT);
-    const a = await call('PUT', '/api/me/health/blood-type', { cookie: c, body: { bloodType: 'o+' } });
-    assert.equal(a.status, 200);
-    assert.equal(a.body.bloodType, 'O+');
-    const b = await call('PUT', '/api/me/health/blood-type', { cookie: c, body: { bloodType: 'A-' } });
-    assert.equal(b.status, 409);
-    assert.equal(b.body.code, 'BLOOD_TYPE_ALREADY_RECORDED');
-    assert.equal((await call('GET', '/api/me/health', { cookie: c })).body.bloodType, 'O+');
-    assert.equal((await call('PUT', '/api/me/health/blood-type', { cookie: await login(OTHER), body: { bloodType: 'Z+' } })).status, 400);
   });
 });
 

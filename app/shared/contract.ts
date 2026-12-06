@@ -89,7 +89,7 @@ export type ErrorCode =
   | 'ALLERGY_NOT_FOUND'
   | 'ALLERGY_NOT_WITHDRAWABLE'
   | 'HEALTH_REPORT_NOT_ALLOWED'
-  | 'BLOOD_TYPE_ALREADY_RECORDED'
+  | 'HEALTH_RECORD_BUSY'
   | 'REGISTRATION_NOT_AVAILABLE'
   | 'METHOD_NOT_ALLOWED'
   | 'INTERNAL_ERROR';
@@ -686,9 +686,6 @@ export interface WithdrawAllergyRequest {
 export interface UpdateContactRequest {
   phone?: string | null;
   gender?: PatientGender | null;
-}
-export interface RecordBloodTypeRequest {
-  bloodType: string;
 }
 
 // ---- Consultation, prescription and incomplete care (M5, SPEC-002; 018_consultas.sql) xd

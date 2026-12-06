@@ -1,6 +1,6 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // In-memory health profile of the patient for USE_MOCKS=true (routes/healthProfile.ts): the same rules as 028_perfil_alta_paciente.sql (labels by reporter,
-// withdrawal with a reason, nothing deleted, the guardian declares only until 18, blood type only when empty). Never used with a database. xd
+// withdrawal with a reason, nothing deleted, the guardian declares only until 18). Never used with a database. xd
 import type { HealthAllergy, HealthCondition, HealthMeasurement, HealthProfile, PatientGender } from '../shared/contract.js';
 import { AppError } from './errors.js';
 import type { Actor } from './identity.js';
@@ -21,7 +21,6 @@ let nextAllergyId = 500;
 let allergies: MockAllergy[] = [];
 let measurements: MockMeasurement[] = [];
 let contacts = new Map<number, Contact>();
-let bloodTypes = new Map<number, string>();
 let conditions: Array<HealthCondition & { patientId: number }> = [];
 
 // Fictional starting state of patient 1 (the adult demo patient): one allergy and one measurement recorded by a doctor, one previous condition xd
@@ -30,7 +29,6 @@ function seed(): void {
   allergies = [{ patientId: 1, allergyId: 400, description: 'Sulfas', source: 'clinician', reportedBy: 'doctor', recordedAt: T0, active: true, deactivatedAt: null, deactivationReason: null, withdrawable: false }];
   measurements = [{ patientId: 1, heightCm: 172, weightKg: 70, source: 'clinician', reportedBy: 'doctor', recordedAt: T0 }];
   contacts = new Map();
-  bloodTypes = new Map();
   conditions = [{ patientId: 1, description: 'Hipertensión', recordedBy: 'Dr. Demo Uno', recordedAt: T0, active: true }];
 }
 seed();
@@ -66,7 +64,7 @@ export function getProfile(actor: Actor, patientId: number): HealthProfile {
     canReport: can,
     phone: contact.phone,
     gender: contact.gender,
-    bloodType: bloodTypes.get(patientId) ?? null,
+    bloodType: null,
     allergiesStatus: mine.length > 0 ? 'recorded' : 'unknown',
     currentHeight: null,
     currentWeight: null,
@@ -113,12 +111,4 @@ export function withdrawAllergy(actor: Actor, patientId: number, allergyId: numb
   a.deactivatedAt = new Date().toISOString();
   a.deactivationReason = reason;
   return { allergyId, deactivatedAt: a.deactivatedAt };
-}
-
-export function recordBloodType(actor: Actor, patientId: number, bloodType: string): string {
-  entryOf(actor, patientId);
-  assertReport(actor, patientId);
-  if (bloodTypes.has(patientId)) throw new AppError('BLOOD_TYPE_ALREADY_RECORDED');
-  bloodTypes.set(patientId, bloodType);
-  return bloodType;
 }

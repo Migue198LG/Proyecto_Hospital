@@ -8,9 +8,8 @@
   Se puede volver a correr: todo es CREATE OR ALTER y no hay cambios de esquema xd
   Errores (bloque 51210 a 51219): 51210 la alergia no existe para este paciente, 51211 la alergia no se puede retirar (la registro un medico o ya esta retirada),
   51212 la cuenta puede ver al paciente pero no declarar sus datos (un tutor sobre alguien de 18 anos o mas, o un tutor sin vinculo: el vinculo termina o el menor cumple
-  18; CA-13), 51213 el tipo de sangre ya esta registrado. Se reusan 51009 (datos no validos), 51010 (candado) y 51082 (la cuenta no puede ver al paciente) xd
-  Lecturas PROVISIONALES (sin ID; el dueno autorizo construir sobre ellas en el plan del 2026-12-06): (a) el tipo de sangre no tiene origen ni historial en el esquema,
-  asi que el paciente solo lo ve y lo registra UNA vez cuando esta vacio; despues este carril no lo cambia (ningun procedimiento lo escribe todavia: un valor mal capturado no tiene correccion hasta que el dueno decida quien lo corrige) y nunca se sobrescribe; (b) una alergia autodeclarada activa con la
+  18; CA-13), 51213 SIN USO (lo tenia el tipo de sangre autodeclarado, quitado: D-34, D-46, D-61 y D-66 solo permiten declarar alergias, estatura y peso), 51214 otra operacion modifico el expediente al mismo tiempo (llave duplicada en una carrera). Se reusan 51009 (datos no validos), 51082 (la cuenta no puede ver al paciente) xd
+  Lecturas PROVISIONALES (sin ID; el dueno autorizo construir sobre ellas en el plan del 2026-12-06): (a) una alergia autodeclarada activa con la
   misma descripcion (sin distinguir mayusculas) no se agrega dos veces (51009); (c) estatura de 20 a 260 cm y peso de 0.5 a 500 kg; (d) el paciente adulto puede retirar
   una alergia autodeclarada aunque la haya reportado su tutor cuando era menor, y el tutor la retira mientras el menor tenga menos de 18 anos xd
   La alta propia del paciente (usp_registrar_paciente_con_cuenta, 016) no cambia aqui: la ruta publica unifica los errores de conflicto sin tocar el procedimiento,
@@ -233,7 +232,8 @@ BEGIN
         INSERT INTO dbo.alergia_paciente (id_expediente_medico, numero_linea, descripcion, origen, id_cuenta_reporta, fecha_registro, activo)
         VALUES (@id_expediente, @linea, @descripcion, 'self_reported', @id_cuenta_actor, @ref, 1);
         SET @id_alergia = SCOPE_IDENTITY();
-        UPDATE dbo.expediente_medico SET estado_alergias = 'recorded' WHERE id_expediente_medico = @id_expediente;
+        -- PROVISIONAL (sin ID): solo pasa de 'unknown' a 'recorded'; un 'none_known' que puso el medico no se pisa xd
+        UPDATE dbo.expediente_medico SET estado_alergias = 'recorded' WHERE id_expediente_medico = @id_expediente AND estado_alergias = 'unknown';
         COMMIT TRANSACTION;
         SELECT @id_alergia AS allergyId;
     END TRY
@@ -241,7 +241,7 @@ BEGIN
         SET @numero = ERROR_NUMBER();
         IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
         -- Una llave duplicada solo puede venir de una carrera por el mismo expediente xd
-        IF @numero IN (2601, 2627) THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        IF @numero IN (2601, 2627) THROW 51214, N'Otra operación modificó el expediente al mismo tiempo; intente de nuevo.', 1;
         THROW;
     END CATCH;
 END;
@@ -310,64 +310,6 @@ END;
 GO
 
 -- ============================================================ xd
--- Tipo de sangre (PROVISIONAL, sin ID) xd
--- ============================================================ xd
-
--- El tipo de sangre no tiene origen ni historial, asi que solo se registra cuando el expediente no lo tiene (51213 si ya hay uno) y nunca se sobrescribe; no hay
--- todavia un procedimiento que lo corrija (pregunta para el dueno). Crea el expediente si falta, con el mismo candado que las alergias xd
-CREATE OR ALTER PROCEDURE dbo.usp_registrar_tipo_sangre_autorreportado_con_referencia
-    @id_cuenta_actor int,
-    @id_paciente int,
-    @tipo_sangre varchar(3),
-    @fecha_referencia datetime2(3) = NULL
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME()), @hoy date, @id_expediente int, @actual varchar(3), @numero int;
-    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
-    SET @hoy = CAST(dbo.fn_hora_local(@ref) AS date);
-    SET @tipo_sangre = UPPER(LTRIM(RTRIM(@tipo_sangre)));
-    IF @id_cuenta_actor IS NULL OR @id_paciente IS NULL OR @tipo_sangre IS NULL OR @tipo_sangre NOT IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')
-        THROW 51009, N'El tipo de sangre no es válido.', 1;
-    IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente)) THROW 51082, N'No tiene acceso a este paciente.', 1;
-    IF NOT EXISTS (SELECT 1 FROM dbo.fn_puede_declarar_salud(@id_cuenta_actor, @id_paciente, @hoy))
-        THROW 51212, N'Solo se pueden declarar datos propios o de un menor de 18 años con vínculo activo.', 1;
-    BEGIN TRY
-        BEGIN TRANSACTION;
-        SELECT @id_expediente = em.id_expediente_medico, @actual = em.tipo_sangre FROM dbo.expediente_medico AS em WITH (UPDLOCK, HOLDLOCK) WHERE em.id_paciente = @id_paciente;
-        IF @id_expediente IS NULL
-        BEGIN
-            INSERT INTO dbo.expediente_medico (id_paciente, tipo_sangre, fecha_creacion) VALUES (@id_paciente, @tipo_sangre, @ref);
-        END
-        ELSE
-        BEGIN
-            IF @actual IS NOT NULL THROW 51213, N'El tipo de sangre ya está registrado.', 1;
-            UPDATE dbo.expediente_medico SET tipo_sangre = @tipo_sangre WHERE id_expediente_medico = @id_expediente;
-        END;
-        COMMIT TRANSACTION;
-        SELECT @tipo_sangre AS bloodType;
-    END TRY
-    BEGIN CATCH
-        SET @numero = ERROR_NUMBER();
-        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
-        IF @numero IN (2601, 2627) THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
-        THROW;
-    END CATCH;
-END;
-GO
-CREATE OR ALTER PROCEDURE dbo.usp_registrar_tipo_sangre_autorreportado
-    @id_cuenta_actor int,
-    @id_paciente int,
-    @tipo_sangre varchar(3)
-AS
-BEGIN
-    SET NOCOUNT ON;
-    EXEC dbo.usp_registrar_tipo_sangre_autorreportado_con_referencia @id_cuenta_actor = @id_cuenta_actor, @id_paciente = @id_paciente, @tipo_sangre = @tipo_sangre, @fecha_referencia = NULL;
-END;
-GO
-
--- ============================================================ xd
 -- Permisos (D-51): solo EXECUTE sobre los envoltorios xd
 -- ============================================================ xd
 GRANT EXECUTE ON OBJECT::dbo.usp_obtener_salud_paciente TO rol_portal_paciente;
@@ -375,7 +317,6 @@ GRANT EXECUTE ON OBJECT::dbo.usp_actualizar_contacto_paciente TO rol_portal_paci
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_medida_autorreportada TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_agregar_alergia_autorreportada TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_retirar_alergia_autorreportada TO rol_portal_paciente;
-GRANT EXECUTE ON OBJECT::dbo.usp_registrar_tipo_sangre_autorreportado TO rol_portal_paciente;
 -- Se reponen los tres de 016 que 025 retiro; la ruta publica y las de recepcion los llaman (routes/registration.ts) xd
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_paciente_con_cuenta TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_registrar_paciente_recepcion TO rol_portal_paciente;

@@ -12,7 +12,6 @@ import type {
   HealthProfile,
   HealthReporter,
   PatientGender,
-  RecordBloodTypeRequest,
   ReportMeasurementRequest,
   UpdateContactRequest,
   WithdrawAllergyRequest,
@@ -23,7 +22,6 @@ import { execProc, sql } from '../db.js';
 import {
   PROC_PATIENT_ADD_ALLERGY,
   PROC_PATIENT_HEALTH,
-  PROC_PATIENT_RECORD_BLOOD_TYPE,
   PROC_PATIENT_REPORT_MEASUREMENT,
   PROC_PATIENT_UPDATE_CONTACT,
   PROC_PATIENT_WITHDRAW_ALLERGY,
@@ -36,7 +34,6 @@ import { onBadPathEncoding, parseIdText } from './catalog.js';
 export const healthRouter = Router();
 
 const GENDERS: PatientGender[] = ['female', 'male', 'other', 'undisclosed'];
-const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const PHONE = /^[0-9 +-]{1,20}$/;
 
 function bodyOf(value: unknown): Record<string, unknown> {
@@ -176,23 +173,6 @@ healthRouter.post(BASES.map((b) => `${b}/allergies/:allergyId/withdraw`), requir
       id_paciente: { type: sql.Int, value: patientId },
       id_alergia: { type: sql.Int, value: allergyId },
       motivo: { type: sql.NVarChar(4000), value: reason },
-    });
-  }
-  res.json(await readProfile(req, patientId));
-});
-
-// PUT .../blood-type: PROVISIONAL (no ID): only when the record has none, never overwritten; no procedure corrects it afterwards (question for the owner) xd
-healthRouter.put(BASES.map((b) => `${b}/blood-type`), requirePatient, async (req, res) => {
-  const patientId = subject(req);
-  const b = bodyOf(req.body) as Partial<Record<keyof RecordBloodTypeRequest, unknown>>;
-  const bloodType = text(b.bloodType, 3).toUpperCase();
-  if (!BLOOD_TYPES.includes(bloodType)) throw new AppError('VALIDATION_ERROR');
-  if (config.useMocks) mock.recordBloodType(req.actor!, patientId, bloodType);
-  else {
-    await execProc(PROC_PATIENT_RECORD_BLOOD_TYPE, {
-      ...actor(req),
-      id_paciente: { type: sql.Int, value: patientId },
-      tipo_sangre: { type: sql.VarChar(3), value: bloodType },
     });
   }
   res.json(await readProfile(req, patientId));

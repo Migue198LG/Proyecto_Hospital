@@ -145,6 +145,7 @@ TRUSTED_PROXIES=
 
 - `HOSPITAL_NETWORK_CIDRS` es una lista separada por comas de las redes que cuentan como "el hospital". `127.0.0.1/32,::1/128` es la propia laptop; agrega la red del salón (aquí `192.168.50.0/24`). Si la lista está vacía, todas las rutas de personal lo niegan todo (falla cerrado).
 - Para saber la red de la laptop en Windows, ejecuta `ipconfig` y mira el adaptador Wi-Fi o Ethernet: "Dirección IPv4" (por ejemplo `192.168.50.23`) y "Máscara de subred". Con la máscara `255.255.255.0` la red son los tres primeros números más `/24`, es decir `192.168.50.0/24`.
+- Si hay un proxy inverso delante del servidor y **no** está en `TRUSTED_PROXIES`, todos los clientes comparten la dirección del proxy, así que el límite del alta pública (`POST /api/auth/register`, 20 intentos por dirección en 15 minutos) pasa a ser un solo cubo para todos. Lista solo un proxy que controles. Los clientes IPv6 se agrupan por /64.
 - Deja `TRUSTED_PROXIES` vacío. Nunca pongas un proxy que no controles, porque el servidor creería el encabezado `X-Forwarded-For` que envíe.
 - Reinicia el servidor (`npm start`) después de cada cambio en `app/.env`.
 - La primera vez que otros dispositivos se conecten, el firewall de Windows puede pedir permiso para Node.js en redes privadas: permítelo para la demostración.

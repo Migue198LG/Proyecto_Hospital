@@ -91,7 +91,7 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   ALLERGY_NOT_FOUND: 'No se pudo enviar la solicitud.',
   ALLERGY_NOT_WITHDRAWABLE: 'No se pudo enviar la solicitud.',
   HEALTH_REPORT_NOT_ALLOWED: 'No se pudo enviar la solicitud.',
-  BLOOD_TYPE_ALREADY_RECORDED: 'No se pudo enviar la solicitud.',
+  HEALTH_RECORD_BUSY: 'No se pudo enviar la solicitud.',
   REGISTRATION_NOT_AVAILABLE: 'No se pudo enviar la solicitud.',
   METHOD_NOT_ALLOWED: 'No se pudo enviar la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar la agenda.',

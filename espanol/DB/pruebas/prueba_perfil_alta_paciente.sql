@@ -26,7 +26,7 @@ CREATE TABLE #cod (nombre varchar(40) NOT NULL PRIMARY KEY, numero int NOT NULL)
 CREATE TABLE #k (nombre varchar(40) NOT NULL PRIMARY KEY, valor nvarchar(400) NOT NULL);
 INSERT INTO #cod (nombre, numero) VALUES
     ('VALIDATION_ERROR', 51009), ('AGENDA_BUSY', 51010), ('PATIENT_ACCESS_DENIED', 51082),
-    ('ALLERGY_NOT_FOUND', 51210), ('ALLERGY_NOT_WITHDRAWABLE', 51211), ('HEALTH_REPORT_NOT_ALLOWED', 51212), ('BLOOD_TYPE_ALREADY_RECORDED', 51213);
+    ('ALLERGY_NOT_FOUND', 51210), ('ALLERGY_NOT_WITHDRAWABLE', 51211), ('HEALTH_REPORT_NOT_ALLOWED', 51212);
 GO
 
 CREATE PROCEDURE #verificar @caso nvarchar(200), @cond bit, @detalle nvarchar(300) = N''
@@ -301,23 +301,20 @@ EXEC #rej 'recepcion no edita por esta via (51082)', 'PATIENT_ACCESS_DENIED', N'
 GO
 
 -- ============================================================ xd
--- Tipo de sangre (PROVISIONAL): solo si esta vacio, nunca se sobrescribe xd
+-- Estado de alergias del expediente: un none_known del medico no se pisa (PROVISIONAL, sin ID) xd
 -- ============================================================ xd
-EXEC #rej 'tipo de sangre invalido (51009)', 'VALIDATION_ERROR', N'EXEC dbo.usp_registrar_tipo_sangre_autorreportado @id_cuenta_actor = [[cA]], @id_paciente = [[pA]], @tipo_sangre = ''Z+'';';
-EXEC #rej 'un ajeno no registra el tipo de sangre (51082)', 'PATIENT_ACCESS_DENIED', N'EXEC dbo.usp_registrar_tipo_sangre_autorreportado @id_cuenta_actor = [[cB]], @id_paciente = [[pA]], @tipo_sangre = ''O+'';';
-EXEC #c 'A registra su tipo de sangre (vacio)', 0, N'EXEC dbo.usp_registrar_tipo_sangre_autorreportado @id_cuenta_actor = [[cA]], @id_paciente = [[pA]], @tipo_sangre = ''o+'';';
-EXEC #q 'quedo O+', N'(SELECT COUNT(*) FROM dbo.expediente_medico WHERE id_paciente = [[pA]] AND tipo_sangre = ''O+'') = 1';
-EXEC #rej 'registrarlo otra vez no lo sobrescribe (51213)', 'BLOOD_TYPE_ALREADY_RECORDED', N'EXEC dbo.usp_registrar_tipo_sangre_autorreportado @id_cuenta_actor = [[cA]], @id_paciente = [[pA]], @tipo_sangre = ''A-'';';
-EXEC #c 'B registra el suyo sin expediente previo (se crea)', 0, N'EXEC dbo.usp_registrar_tipo_sangre_autorreportado @id_cuenta_actor = [[cB]], @id_paciente = [[pB]], @tipo_sangre = ''AB-'';';
-EXEC #q 'el expediente de B existe con AB-', N'(SELECT COUNT(*) FROM dbo.expediente_medico WHERE id_paciente = [[pB]] AND tipo_sangre = ''AB-'') = 1';
+INSERT INTO dbo.expediente_medico (id_paciente, estado_alergias) SELECT CAST(valor AS int), 'none_known' FROM #k WHERE nombre = 'pB';
+GO
+EXEC #c 'B agrega una alergia con el expediente en none_known', 0, N'EXEC dbo.usp_agregar_alergia_autorreportada @id_cuenta_actor = [[cB]], @id_paciente = [[pB]], @descripcion = N''Mariscos'';';
+EXEC #q 'la alergia quedo y el estado del medico (none_known) no se piso', N'(SELECT COUNT(*) FROM dbo.expediente_medico AS em JOIN dbo.alergia_paciente AS a ON a.id_expediente_medico = em.id_expediente_medico WHERE em.id_paciente = [[pB]] AND em.estado_alergias = ''none_known'' AND a.descripcion = N''Mariscos'') = 1';
 GO
 
 -- ============================================================ xd
 -- Permisos (D-51): solo los envoltorios, nada de tablas ni internos xd
 -- ============================================================ xd
-EXEC #q 'rol_portal_paciente ejecuta los seis envoltorios', N'(SELECT COUNT(*) FROM sys.database_permissions AS dp WHERE dp.grantee_principal_id = DATABASE_PRINCIPAL_ID(N''rol_portal_paciente'') AND dp.permission_name = ''EXECUTE'' AND dp.state IN (''G'', ''W'') AND dp.major_id IN (OBJECT_ID(N''dbo.usp_obtener_salud_paciente''), OBJECT_ID(N''dbo.usp_actualizar_contacto_paciente''), OBJECT_ID(N''dbo.usp_registrar_medida_autorreportada''), OBJECT_ID(N''dbo.usp_agregar_alergia_autorreportada''), OBJECT_ID(N''dbo.usp_retirar_alergia_autorreportada''), OBJECT_ID(N''dbo.usp_registrar_tipo_sangre_autorreportado''))) = 6';
+EXEC #q 'rol_portal_paciente ejecuta los cinco envoltorios', N'(SELECT COUNT(*) FROM sys.database_permissions AS dp WHERE dp.grantee_principal_id = DATABASE_PRINCIPAL_ID(N''rol_portal_paciente'') AND dp.permission_name = ''EXECUTE'' AND dp.state IN (''G'', ''W'') AND dp.major_id IN (OBJECT_ID(N''dbo.usp_obtener_salud_paciente''), OBJECT_ID(N''dbo.usp_actualizar_contacto_paciente''), OBJECT_ID(N''dbo.usp_registrar_medida_autorreportada''), OBJECT_ID(N''dbo.usp_agregar_alergia_autorreportada''), OBJECT_ID(N''dbo.usp_retirar_alergia_autorreportada''))) = 5';
 EXEC #q 'las tres altas de 016 que 025 retiro vuelven a estar concedidas, y el alta de personal sigue (las rutas de registro las llaman)', N'(SELECT COUNT(*) FROM sys.database_permissions AS dp WHERE dp.grantee_principal_id = DATABASE_PRINCIPAL_ID(N''rol_portal_paciente'') AND dp.permission_name = ''EXECUTE'' AND dp.state IN (''G'', ''W'') AND dp.major_id IN (OBJECT_ID(N''dbo.usp_registrar_paciente_con_cuenta''), OBJECT_ID(N''dbo.usp_registrar_paciente_recepcion''), OBJECT_ID(N''dbo.usp_registrar_tecnico''), OBJECT_ID(N''dbo.usp_registrar_empleado''))) = 4';
-EXEC #q 'no se concede ningun *_con_referencia ni la funcion interna', N'(SELECT COUNT(*) FROM sys.database_permissions AS dp WHERE dp.grantee_principal_id = DATABASE_PRINCIPAL_ID(N''rol_portal_paciente'') AND dp.state IN (''G'', ''W'') AND dp.major_id IN (OBJECT_ID(N''dbo.usp_obtener_salud_paciente_con_referencia''), OBJECT_ID(N''dbo.usp_registrar_medida_autorreportada_con_referencia''), OBJECT_ID(N''dbo.usp_agregar_alergia_autorreportada_con_referencia''), OBJECT_ID(N''dbo.usp_retirar_alergia_autorreportada_con_referencia''), OBJECT_ID(N''dbo.usp_registrar_tipo_sangre_autorreportado_con_referencia''), OBJECT_ID(N''dbo.fn_puede_declarar_salud''))) = 0';
+EXEC #q 'no se concede ningun *_con_referencia ni la funcion interna', N'(SELECT COUNT(*) FROM sys.database_permissions AS dp WHERE dp.grantee_principal_id = DATABASE_PRINCIPAL_ID(N''rol_portal_paciente'') AND dp.state IN (''G'', ''W'') AND dp.major_id IN (OBJECT_ID(N''dbo.usp_obtener_salud_paciente_con_referencia''), OBJECT_ID(N''dbo.usp_registrar_medida_autorreportada_con_referencia''), OBJECT_ID(N''dbo.usp_agregar_alergia_autorreportada_con_referencia''), OBJECT_ID(N''dbo.usp_retirar_alergia_autorreportada_con_referencia''), OBJECT_ID(N''dbo.fn_puede_declarar_salud''))) = 0';
 EXEC #q 'la aplicacion no lee ni escribe las tablas del perfil', N'(SELECT COUNT(*) FROM sys.database_permissions AS dp WHERE dp.grantee_principal_id = DATABASE_PRINCIPAL_ID(N''rol_portal_paciente'') AND dp.state IN (''G'', ''W'') AND dp.permission_name IN (''SELECT'', ''INSERT'', ''UPDATE'', ''DELETE'') AND dp.major_id IN (OBJECT_ID(N''dbo.alergia_paciente''), OBJECT_ID(N''dbo.expediente_medico''), OBJECT_ID(N''dbo.padecimiento_paciente''), OBJECT_ID(N''dbo.registro_salud_autorreportado''), OBJECT_ID(N''dbo.paciente''))) = 0';
 GO
 

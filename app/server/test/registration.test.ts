@@ -215,28 +215,31 @@ describe('public self-registration without enumeration (PROVISIONAL)', () => {
     assert.equal(r.headers.get('set-cookie'), null);
   });
 
-  it('a clash on the CURP, on a former minor, on a record without account, on a minor with guardian or on the e-mail gives one identical answer', async () => {
+  it('CURP taken, former linked minor and e-mail taken keep their distinct answers (D-60, D-68; CA-02, CA-03)', async () => {
+    const a = await call('POST', '/api/auth/register', { from: fresh(), body: self(2, { curp: reg.MOCK_CURP_WITH_ACCOUNT }) });
+    assert.equal(a.status, 409);
+    assert.equal(a.body.code, 'CURP_TAKEN');
+    const f = await call('POST', '/api/auth/register', { from: fresh(), body: self(2, { curp: reg.MOCK_CURP_FORMER_MINOR }) });
+    assert.equal(f.status, 409);
+    assert.equal(f.body.code, 'CURP_FORMER_LINKED_MINOR');
+    assert.match(f.body.message, /active su cuenta/i);
+    const m = await call('POST', '/api/auth/register', { from: fresh(), body: self(2, { email: reg.MOCK_EMAIL_TAKEN }) });
+    assert.equal(m.status, 409);
+    assert.equal(m.body.code, 'EMAIL_TAKEN');
+  });
+
+  it('a record registered by reception without account (P-31) and a CURP of a minor with guardian give one identical answer', async () => {
     const answers: Reply[] = [];
-    for (const extra of [
-      { curp: reg.MOCK_CURP_WITH_ACCOUNT },
-      { curp: reg.MOCK_CURP_FORMER_MINOR },
-      { curp: reg.MOCK_CURP_WITHOUT_ACCOUNT },
-      { curp: reg.MOCK_CURP_LINKED_MINOR },
-      { email: reg.MOCK_EMAIL_TAKEN },
-    ]) {
-      answers.push(await call('POST', '/api/auth/register', { from: fresh(), body: self(2, extra) }));
-    }
+    for (const curp of [reg.MOCK_CURP_WITHOUT_ACCOUNT, reg.MOCK_CURP_LINKED_MINOR]) answers.push(await call('POST', '/api/auth/register', { from: fresh(), body: self(2, { curp }) }));
     const first = answers[0]!;
     assert.equal(first.status, 409);
     assert.equal(first.body.code, 'REGISTRATION_NOT_AVAILABLE');
     for (const a of answers) {
       assert.equal(a.status, first.status);
       assert.deepEqual(a.body, first.body);
-      assert.equal(a.headers.get('content-type'), first.headers.get('content-type'));
       assert.equal(a.headers.get('cache-control'), first.headers.get('cache-control'));
       assert.equal(a.headers.get('retry-after'), null);
     }
-    // The message names neither the CURP nor the e-mail xd
     const text = JSON.stringify(first.body).toLowerCase();
     assert.ok(!text.includes('curp') && !text.includes('correo'));
   });
@@ -245,12 +248,12 @@ describe('public self-registration without enumeration (PROVISIONAL)', () => {
     assert.equal((await call('POST', '/api/auth/register', { from: fresh(), body: self(3) })).status, 201);
     const again = await call('POST', '/api/auth/register', { from: fresh(), body: self(3, { email: 'otro3@correo.demo' }) });
     assert.equal(again.status, 409);
-    assert.equal(again.body.code, 'REGISTRATION_NOT_AVAILABLE');
+    assert.equal(again.body.code, 'CURP_TAKEN');
   });
 
   it('a submitted birth date under 18 is the caller\'s own input and answers REGISTRATION_UNDER_18; bad input is 400', async () => {
     assert.equal((await call('POST', '/api/auth/register', { from: fresh(), body: self(4, { birthDate: '2015-01-01' }) })).body.code, 'REGISTRATION_UNDER_18');
-    for (const bad of [{ confirmPassword: 'otra' }, { password: '', confirmPassword: '' }, { curp: 'corta' }, { email: 'sin-arroba' }, { birthDate: '2999-01-01' }, { gender: 'x' }, { phone: 'abc' }, { firstName: '' }]) {
+    for (const bad of [{ confirmPassword: 'otra' }, { password: '', confirmPassword: '' }, { password: 'corta', confirmPassword: 'corta' }, { curp: 'corta' }, { email: 'sin-arroba' }, { birthDate: '2999-01-01' }, { gender: 'x' }, { phone: 'abc' }, { firstName: '' }]) {
       assert.equal((await call('POST', '/api/auth/register', { from: fresh(), body: self(5, bad) })).status, 400, JSON.stringify(bad));
     }
   });
@@ -280,6 +283,12 @@ describe('public self-registration without enumeration (PROVISIONAL)', () => {
     const ip = fresh();
     for (let i = 0; i < registrationLimits.perAddress; i += 1) await call('POST', '/api/auth/register', { from: ip, body: self(8, { curp: `NAPS920930MDFRRC${i % 10}1`, email: `e${i}@correo.demo` }) });
     assert.equal((await call('POST', '/api/auth/register', { from: ip, body: self(8, { email: 'otro@correo.demo' }) })).status, 429);
+  });
+
+  it('addresses of one IPv6 /64 share a bucket', async () => {
+    for (let i = 0; i < registrationLimits.perAddress; i += 1) await call('POST', '/api/auth/register', { from: `2001:db8:1:2::${i + 1}`, body: self(8, { curp: `NAPS920930MDFRRD${i % 10}1`, email: `v${i}@correo.demo` }) });
+    const r = await call('POST', '/api/auth/register', { from: '2001:db8:1:2:ffff::9', body: self(8, { email: 'v-otro@correo.demo' }) });
+    assert.equal(r.status, 429);
   });
 
   it('a request from another origin is refused before the body is read (CSRF)', async () => {
