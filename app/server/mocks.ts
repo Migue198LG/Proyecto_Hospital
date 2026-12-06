@@ -336,6 +336,13 @@ export function cancellationPreview(folio: string, patientId: number): Cancellat
   };
 }
 
+// Frees the doctor's slot and the patient's pending mark; shared by every transition that releases a booking (patient or doctor cancellation, expiry; RN-03, RN-06) xd
+function releaseBooking(e: OwnEntry): void {
+  if (e.doctorId === undefined || e.startMs === undefined) return;
+  pending.delete(`${e.patientId}:${e.doctorId}`);
+  bookedStarts.set(e.doctorId, (bookedStarts.get(e.doctorId) ?? []).filter((s) => s !== e.startMs));
+}
+
 function doCancel(e: OwnEntry, by: string): CancelAppointmentResponse {
   const a = e.appointment;
   const status = effectiveStatus(a);
@@ -347,11 +354,7 @@ function doCancel(e: OwnEntry, by: string): CancelAppointmentResponse {
   const amount = paid ? refundOf(a.price, percent) : 0;
   a.status = CANCELED_STATUS;
   // A canceled booking frees the doctor's slot and the patient's pending mark, as in the database (RN-03) xd
-  if (e.doctorId !== undefined && e.startMs !== undefined) {
-    pending.delete(`${e.patientId}:${e.doctorId}`);
-    const left = (bookedStarts.get(e.doctorId) ?? []).filter((s) => s !== e.startMs);
-    bookedStarts.set(e.doctorId, left);
-  }
+  releaseBooking(e);
   a.paymentReference = null;
   a.paymentDeadline = null;
   const now = toOffsetIso(new Date());
@@ -410,6 +413,8 @@ export function createCancellationRequest(body: CreateCancellationRequest): Crea
   if (!entry) throw new AppError('APPOINTMENT_NOT_FOUND', 'La cita no existe para este doctor.');
   const a = entry.appointment;
   if (effectiveStatus(a) !== 'Pagada pendiente por atender' || Date.now() >= Date.parse(a.startAt)) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
+  // Accepted reading of 2026-12-05 (P-34 still open): a free follow-up or replacement appointment (D-80, price 0) takes no doctor request xd
+  if (a.price === 0) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
   if (cancelRequests.some((r) => r.folio === a.folio && r.state === 'pending')) throw new AppError('CANCEL_REQUEST_ALREADY_PENDING');
   const requestedAt = toOffsetIso(new Date());
   const patient = patients.find((p) => p.id === entry.patientId)?.name ?? '';
@@ -437,6 +442,8 @@ export function decideCancellationRequest(requestId: number, body: DecideCancell
   if (effectiveStatus(a) !== 'Pagada pendiente por atender') throw new AppError('CANCEL_REQUEST_APPOINTMENT_CHANGED');
   const startMs = Date.parse(a.startAt);
   if (Date.now() >= startMs) throw new AppError('CANCEL_REQUEST_TOO_LATE');
+  // A pending request on a free appointment (from before the change) can only be rejected: approving it is not allowed (P-34 reading) xd
+  if (body.decision === 'approve' && a.price === 0) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
   const now = toOffsetIso(new Date());
   r.decidedAt = now;
   r.decidedBy = decider.name; // the session's receptionist (M1), not a configured demo actor xd
@@ -449,10 +456,7 @@ export function decideCancellationRequest(requestId: number, body: DecideCancell
   r.state = 'approved';
   a.status = DOCTOR_CANCELED_STATUS;
   const e = r.entry;
-  if (e.doctorId !== undefined && e.startMs !== undefined) {
-    pending.delete(`${e.patientId}:${e.doctorId}`);
-    bookedStarts.set(e.doctorId, (bookedStarts.get(e.doctorId) ?? []).filter((s) => s !== e.startMs));
-  }
+  releaseBooking(e);
   refunds.push({ patientId: e.patientId, refundId: ++lastRefundId, folio: a.folio, specialty: a.specialty, doctor: a.doctor, paidAmount: a.price, percent: 100, amount: a.price, origin: 'doctor_cancellation', state: 'processing', requestedAt: now, executedAt: null });
   canceledLog.push({ folio: a.folio, status: DOCTOR_CANCELED_STATUS, patient: r.patient, doctor: a.doctor, startAt: a.startAt, canceledAt: now, canceledBy: 'receptionist', refundAmount: a.price, appointment: a });
   return { requestId, state: 'approved', folio: a.folio, appointmentStatus: DOCTOR_CANCELED_STATUS, refundAmount: a.price, refundState: 'processing' };
@@ -463,12 +467,16 @@ const PAID_STATUSES = new Set(['Pagada pendiente por atender', 'Atendida', 'No a
 const EXPIRED_STATUS = 'Cancelada por falta de pago';
 const paymentKeys = new Map<string, PayAppointmentResponse>(); // `${folio}:${key}` -> the stored result xd
 const paidAtMs = new Map<string, number>(); // folio -> instant of the payment made in this process xd
+// Folios whose payment line is paid: kept apart from the appointment status, because canceling a paid appointment leaves the payment in place (SQL: the line stays paid) xd
+// Seeded payment-line state, explicit and apart from the status: CIT-2026-000098 was paid and then canceled before startup (its 500 MXN refund is in recentCancellations) xd
+const SEEDED_PAID_THEN_CANCELED = new Set(['CIT-2026-000098']);
+const paidLines = new Set<string>(history.filter((h) => PAID_STATUSES.has(h.appointment.status) || SEEDED_PAID_THEN_CANCELED.has(h.appointment.folio)).map((h) => h.appointment.folio));
 const latePaid = new Set<string>(); // folios that already received a late payment and its refund (a second attempt is a duplicate) xd
 
 function paymentStateOf(a: PatientAppointment): PaymentState {
   if (a.price === 0) return 'none';
   const status = effectiveStatus(a);
-  if (PAID_STATUSES.has(status)) return 'paid';
+  if (paidLines.has(a.folio) || PAID_STATUSES.has(status)) return 'paid';
   if (status === 'Agendada pendiente de pago') return 'issued';
   if (status === EXPIRED_STATUS) return 'expired';
   return 'canceled';
@@ -483,7 +491,7 @@ export function payAppointment(folio: string, patientId: number, key: string): P
   const status = effectiveStatus(a);
   const now = new Date();
   let body: PayAppointmentResponse;
-  if (PAID_STATUSES.has(status) || latePaid.has(folio)) {
+  if (paidLines.has(folio) || PAID_STATUSES.has(status) || latePaid.has(folio)) {
     // The line is already paid (or its late payment was already received): nothing is charged again xd
     body = { folio, outcome: 'duplicate', appointmentStatus: status, paymentState: paymentStateOf(a), amount: a.price, paidAt: null, transactionId: null, refundAmount: null, refundState: null, replayed: false };
   } else if (status === 'Agendada pendiente de pago') {
@@ -491,6 +499,7 @@ export function payAppointment(folio: string, patientId: number, key: string): P
     a.paymentReference = null;
     a.paymentDeadline = null;
     paidAtMs.set(folio, now.getTime());
+    paidLines.add(folio);
     body = { folio, outcome: 'matched', appointmentStatus: a.status, paymentState: 'paid', amount: a.price, paidAt: toOffsetIso(now), transactionId: `SIMTXN-${key.replace(/-/g, '')}`, refundAmount: null, refundState: null, replayed: false };
   } else {
     // D-24: a verified payment that cannot be applied is refunded in full; the appointment is never reactivated xd
@@ -498,6 +507,7 @@ export function payAppointment(folio: string, patientId: number, key: string): P
       a.status = EXPIRED_STATUS;
       a.paymentReference = null;
       a.paymentDeadline = null;
+      releaseBooking(e); // the expiry frees the slot and the pending mark (RN-06, SPEC-012/CA-07) xd
     }
     latePaid.add(folio);
     refunds.push({ patientId: e.patientId, refundId: ++lastRefundId, folio, specialty: a.specialty, doctor: a.doctor, paidAmount: a.price, percent: 100, amount: a.price, origin: 'unapplied_payment', state: 'processing', requestedAt: toOffsetIso(now), executedAt: null });

@@ -476,20 +476,33 @@ BEGIN CATCH
 END CATCH;
 EXEC #comparar N'MED-18: la restriccion rechaza un rechazo con la nota de solo saltos de linea y tabuladores (547)', @x, N'', 547;
 
--- ===== Provisional (abierto, P-34): una cita gratuita admite la solicitud; al aprobarla queda en estado 5, derecho 0 y sin reembolso xd
+-- ===== Lectura aceptada 2026-12-05 (P-34 sigue abierta): la solicitud sobre una cita gratuita se rechaza con 51023 y no escribe nada xd
 EXEC #nuevo @run, 31, 2, @doc, @e_mge, @room, @s0, 1, @p OUTPUT, @c OUTPUT, @f OUTPUT, @i OUTPUT;
 SET @r1 = DATEADD(day, -3, @i);
-EXEC #solicitar N'Provisional (abierto, P-34): el doctor solicita la cancelacion de una cita gratuita', @f, @cta_doc, N'Cirugia urgente', @r1, 0;
-SET @sid = (SELECT TOP (1) requestId FROM #sol);
+EXEC #solicitar N'P-34 (lectura aceptada): el doctor no puede solicitar la cancelacion de una cita gratuita, da 51023', @f, @cta_doc, N'Cirugia urgente', @r1, 51023;
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.solicitud_cancelacion WHERE id_cita = @c)
+                AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @c AND id_estado_cita = 2)
+                AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_estado_cita WHERE id_cita = @c)
+                AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_reembolso WHERE id_cita = @c) THEN 1 ELSE 0 END;
+EXEC #verificar N'P-34 (lectura aceptada): el rechazo no deja solicitud, cambio de estado, bitacora ni reembolso', @ok, N'la solicitud sobre la cita gratuita escribio algo';
+
+-- Una solicitud pendiente de antes del cambio (insertada directo) sobre una cita gratuita: aprobarla da 51023 sin escribir nada; recepcion solo la rechaza xd
+EXEC #nuevo @run, 60, 2, @doc, @e_mge, @room, @s0, 1, @p OUTPUT, @c OUTPUT, @f OUTPUT, @i OUTPUT;
+SET @r1 = DATEADD(day, -3, @i);
+INSERT INTO dbo.solicitud_cancelacion (id_cita, id_doctor_solicita, motivo, fecha_solicitud, estado) VALUES (@c, @doc, N'Anterior al cambio', @r1, 'pending');
+SET @sid = SCOPE_IDENTITY();
 SET @t1 = DATEADD(day, -1, @i);
-EXEC #resolver N'Provisional (abierto, P-34): recepcion aprueba la solicitud de una cita gratuita', @sid, 'approve', N'Se avisa al paciente', @rec, @t1, 0;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #dec WHERE requestId = @sid AND [state] = 'approved' AND refundAmount = 0.00 AND refundState IS NULL)
-                AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @c AND id_estado_cita = 5 AND derecho_reembolso = 0.00 AND id_cuenta_cancelacion = @rec)
-                AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_reembolso WHERE id_cita = @c)
-                AND EXISTS (SELECT 1 FROM dbo.bitacora_estado_cita WHERE id_cita = @c AND id_estado_cita_anterior = 2 AND id_estado_cita_nuevo = 5
-                            AND monto_reembolsado = 0.00 AND tipo_actor = 'receptionist')
-                AND EXISTS (SELECT 1 FROM dbo.solicitud_cancelacion WHERE id_solicitud_cancelacion = @sid AND estado = 'approved' AND nota_decision = N'Se avisa al paciente') THEN 1 ELSE 0 END;
-EXEC #verificar N'Provisional (abierto, P-34): la cita gratuita queda en estado 5 con derecho 0, bitacora con 0.00, la nota guardada y ningun reembolso', @ok, N'la cita gratuita no quedo como se esperaba';
+EXEC #resolver N'P-34 (lectura aceptada): recepcion no puede aprobar una solicitud pendiente sobre una cita gratuita, da 51023', @sid, 'approve', N'Se avisa al paciente', @rec, @t1, 51023;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.solicitud_cancelacion WHERE id_solicitud_cancelacion = @sid AND estado = 'pending' AND id_cuenta_decide IS NULL AND nota_decision IS NULL)
+                AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @c AND id_estado_cita = 2 AND derecho_reembolso IS NULL AND id_cuenta_cancelacion IS NULL)
+                AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_estado_cita WHERE id_cita = @c)
+                AND NOT EXISTS (SELECT 1 FROM dbo.solicitud_reembolso WHERE id_cita = @c) THEN 1 ELSE 0 END;
+EXEC #verificar N'P-34 (lectura aceptada): la aprobacion rechazada deja la solicitud pendiente, la cita en 2, sin bitacora ni reembolso', @ok, N'la aprobacion de la cita gratuita escribio algo';
+EXEC #resolver N'P-34 (lectura aceptada): recepcion si puede rechazar esa solicitud pendiente', @sid, 'reject', N'Cita gratuita: no se cancela', @rec, @t1, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #dec WHERE requestId = @sid AND [state] = 'rejected' AND refundAmount = 0.00 AND refundState IS NULL)
+                AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @c AND id_estado_cita = 2)
+                AND EXISTS (SELECT 1 FROM dbo.solicitud_cancelacion WHERE id_solicitud_cancelacion = @sid AND estado = 'rejected' AND nota_decision = N'Cita gratuita: no se cancela') THEN 1 ELSE 0 END;
+EXEC #verificar N'P-34 (lectura aceptada): el rechazo deja la cita gratuita en estado 2 y la solicitud rechazada con su motivo', @ok, N'el rechazo no quedo como se esperaba';
 
 -- ===== CA-08: el paciente cancelo primero (estado 4): la decision da 51026 y no cambia nada mas xd
 EXEC #nuevo @run, 32, 2, @doc, @e_mge, @room, @s0, 0, @p OUTPUT, @c OUTPUT, @f OUTPUT, @i OUTPUT;
