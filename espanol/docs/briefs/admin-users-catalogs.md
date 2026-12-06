@@ -2,6 +2,8 @@
 
 Estado: borrador v0.1, 2026-11-18. Productor: Claude Design (tipo de artefacto Design; el repositorio nunca renderiza visuales). Resultado: ver la sección Resultado.
 
+**Nota, 2026-12-04:** las incidencias de pago de servicios regresan con D-94 y D-105–D-107: las registra el sistema, solo las revisa el administrador y ningún rol perdona la deuda (sigue siendo cobrable). Si los servicios sin pagar se fuerzan en una venta como líneas que no se pueden quitar sigue abierto. El texto de abajo que diga otra cosa viene del diseño anterior y no se reescribe aquí.
+
 ## Propósito
 
 Parte de la serie de canvas de Claude Design del dueño, uno por cada proceso que realiza un rol, solicitada el 2026-11-01 (ver el [brief de la reserva de consulta del paciente](patient-consultation-booking.md)): una pantalla por página del canvas, modo claro y oscuro, diseño responsivo. Este canvas cubre el mantenimiento de cuentas y catálogos que hace el administrador desde la red del hospital: UI-A02 (usuarios y empleados), UI-A03 (catálogos), UI-A04 (farmacia), UI-A05 (servicios) y UI-A07 (catálogo de servicios, incidencias y revisión de servicio personalizado), según el [inventario de vistas](../04-view-design.md). Se traza a RF-03, RF-04, RF-13, RF-14, RF-22, RF-23; RN-15, RN-18, RN-32, RN-37, RN-38, RN-41–RN-44, RN-60, RN-61; y D-24, D-26, D-27, D-32, D-33, D-35, D-38, D-39, D-41, D-44, D-47, D-49, D-54, D-56, con el comportamiento de cuentas de [SPEC-004](../../specs/004-authentication-and-staff-identifiers.md). Lectores: el equipo, para revisar las pantallas del administrador y los límites de sus permisos antes de cualquier implementación. No es un entregable de la primera entrega académica.
