@@ -203,9 +203,9 @@ SET @r3 = SCOPE_IDENTITY();
 INSERT INTO dbo.consultorio (codigo, nombre, piso, activo) VALUES ('H' + CAST(@run AS varchar(6)) + 'z', N'Prueba horarios inactivo', 1, 0);
 SET @rOff = SCOPE_IDENTITY();
 INSERT INTO #k VALUES ('r1', CAST(@r1 AS nvarchar(12))), ('r2', CAST(@r2 AS nvarchar(12))), ('r3', CAST(@r3 AS nvarchar(12))), ('rOff', CAST(@rOff AS nvarchar(12)));
--- Tres medicos de Cardiologia sin cuenta: d1 y d2 activos, d3 inactivo xd
+-- Cuatro medicos de Cardiologia sin cuenta: d1, d2 y d4 activos, d3 inactivo xd
 DECLARE @esp smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'CAR'), @e int;
-WHILE @i < 3
+WHILE @i < 4
 BEGIN
     INSERT INTO dbo.empleado (id_cuenta_usuario, numero_empleado, nombre, apellido_paterno, curp, fecha_contratacion, id_cuenta_registro)
     VALUES (NULL, 'H' + CAST(@run AS varchar(6)) + '0' + CAST(@i AS varchar(1)), N'Horario' + CAST(@i AS nvarchar(1)), N'Prueba', N'HRXA' + CAST(@run AS nvarchar(6)) + N'HABCDEA' + CAST(@i AS nvarchar(1)), '2020-01-01', @rec);
@@ -216,10 +216,10 @@ BEGIN
     SET @i += 1;
 END;
 INSERT INTO #k VALUES ('esp', CAST(@esp AS nvarchar(12)));
--- Dos pacientes adultos con cuenta para las citas (un paciente no tiene dos citas pendientes con el mismo medico) xd
+-- Tres pacientes adultos con cuenta para las citas (un paciente no tiene dos citas pendientes con el mismo medico) xd
 DECLARE @p int, @ac int;
 SET @i = 0;
-WHILE @i < 2
+WHILE @i < 3
 BEGIN
     INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, hash_contrasena) VALUES ((SELECT id_rol FROM dbo.rol WHERE codigo = 'patient'), N'hor' + CAST(@i AS nvarchar(1)) + N'.' + CAST(@run AS nvarchar(10)) + N'@prueba.local', (SELECT valor FROM #k WHERE nombre = 'hp'));
     SET @ac = SCOPE_IDENTITY();
@@ -236,7 +236,8 @@ WHILE dbo.fn_dia_semana_iso(@f1) <> 1 SET @f1 = DATEADD(day, 1, @f1);
 INSERT INTO #k VALUES ('f1', CONVERT(nvarchar(10), @f1, 23)), ('f2', CONVERT(nvarchar(10), DATEADD(day, 14, @f1), 23)), ('c1d', CONVERT(nvarchar(10), DATEADD(day, 7, @f1), 23)),
     ('c2d', CONVERT(nvarchar(10), DATEADD(day, 21, @f1), 23)), ('a1', CONVERT(nvarchar(10), DATEADD(day, 28, @f1), 23)), ('a2', CONVERT(nvarchar(10), DATEADD(day, 35, @f1), 23)),
     ('fp', CONVERT(nvarchar(10), DATEADD(day, -3, @hoy), 23)), ('ayer', CONVERT(nvarchar(10), DATEADD(day, -1, @hoy), 23)), ('hoy', CONVERT(nvarchar(10), @hoy, 23)),
-    ('lejos', CONVERT(nvarchar(10), DATEADD(day, 400, @f1), 23));
+    ('lejos', CONVERT(nvarchar(10), DATEADD(day, 400, @f1), 23)), ('lejos365', CONVERT(nvarchar(10), DATEADD(day, 28 + 365, @f1), 23)), ('lejos366', CONVERT(nvarchar(10), DATEADD(day, 28 + 366, @f1), 23)),
+    ('a1p', CONVERT(nvarchar(10), DATEADD(day, 29, @f1), 23)), ('a1q', CONVERT(nvarchar(10), DATEADD(day, 31, @f1), 23));
 -- Los horarios de los casos como JSON con los ids reales xd
 DECLARE @mon1 nvarchar(200) = CONCAT(N'{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":', @r1, N'}'),
         @mon2 nvarchar(200) = CONCAT(N'{"diaSemana":1,"horaInicio":"11:30","horaFin":"14:00","idConsultorio":', @r1, N'}'),
@@ -246,7 +247,7 @@ DECLARE @mon1 nvarchar(200) = CONCAT(N'{"diaSemana":1,"horaInicio":"07:00","hora
 INSERT INTO #k VALUES
     ('jA', CONCAT(N'[', @mon1, N',', @mon2, N',', @mon3, N',', @wed1, N']')),
     ('jB', CONCAT(N'[{"diaSemana":1,"horaInicio":"09:00","horaFin":"13:00","idConsultorio":', @r1, N'},', @wed1, N']')),
-    ('jC', CONCAT(N'[{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":', @r2, N'},', @mon2, N',', @mon3, N',', @wed1, N']')),
+    ('jC', CONCAT(N'[{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":', @r2, N'},{"diaSemana":1,"horaInicio":"11:30","horaFin":"14:00","idConsultorio":', @r2, N'},', @mon3, N',', @wed1, N']')),
     ('jD', CONCAT(N'[', @mon1, N',', @mon2, N',', @wed2, N']')),
     ('jE', CONCAT(N'[', @mon1, N']')),
     ('jF', CONCAT(N'[', @mon3, N',{"diaSemana":2,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":', @r1, N'}]'));
@@ -281,6 +282,8 @@ EXEC #h N'un bloque de menos de 120 minutos no aloja una consulta', 'SCHEDULE_RU
 EXEC #h N'P-03: dos bloques del mismo turno que se traslapan', 'SCHEDULE_RULE', N'[[d1]]', N'[[f1]]', N'[{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":[[r1]]},{"diaSemana":1,"horaInicio":"10:00","horaFin":"13:00","idConsultorio":[[r1]]}]';
 EXEC #h N'P-03: dos bloques del mismo turno que se tocan (sin descanso) son uno solo', 'SCHEDULE_RULE', N'[[d1]]', N'[[f1]]', N'[{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":[[r1]]},{"diaSemana":1,"horaInicio":"11:00","horaFin":"14:00","idConsultorio":[[r1]]}]';
 EXEC #h N'el mismo bloque dos veces', 'SCHEDULE_RULE', N'[[d1]]', N'[[f1]]', N'[{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":[[r1]]},{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":[[r1]]}]';
+EXEC #h N'D-73/RN-13 (PROVISIONAL): un medico no usa dos consultorios el mismo dia y turno', 'SCHEDULE_RULE', N'[[d1]]', N'[[f1]]', N'[{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":[[r1]]},{"diaSemana":1,"horaInicio":"11:30","horaFin":"14:00","idConsultorio":[[r2]]}]';
+EXEC #h N'la fecha de vigencia no pasa de un ano (PROVISIONAL, sin ID)', 'SCHEDULE_RULE', N'[[d1]]', N'[[lejos]]', N'[[jA]]';
 EXEC #q N'los rechazos no dejaron bloques ni eventos de horario del medico 1', N'NOT EXISTS (SELECT 1 FROM dbo.bloque_horario WHERE id_doctor = [[d1]]) AND NOT EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_empleado = [[d1]] AND tipo_evento = ''schedule_changed'')';
 GO
 
@@ -324,6 +327,10 @@ EXEC #q N'RN-17: 4 eventos de la primera vez, mas 2 de bloque cerrado (valor_ant
 EXEC #q N'las dos citas siguen en su estado y su consultorio', N'(SELECT COUNT(*) FROM dbo.cita WHERE id_doctor = [[d1]] AND id_estado_cita IN (1, 2) AND id_consultorio = [[r1]]) = 2';
 EXEC #h N'un cambio con fecha anterior a uno ya programado se rechaza', 'SCHEDULE_RULE', N'[[d1]]', N'[[c1d]]', N'[[jA]]';
 EXEC #h N'un cambio con la misma fecha de uno ya programado se rechaza', 'SCHEDULE_RULE', N'[[d1]]', N'[[f2]]', N'[[jA]]';
+-- Un cambio que solo cierra bloques tambien es un cambio programado: d4 tiene [A, B] desde f1, [A] desde a1 y no puede volver a [A, B] desde f2 xd
+EXEC #h N'd4: primer horario con dos bloques en un consultorio', NULL, N'[[d4]]', N'[[f1]]', N'[{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":[[r3]]},{"diaSemana":1,"horaInicio":"14:00","horaFin":"18:00","idConsultorio":[[r3]]}]';
+EXEC #h N'd4: quitar el segundo bloque desde a1 (solo cierra)', NULL, N'[[d4]]', N'[[a1]]', N'[{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":[[r3]]}]';
+EXEC #h N'un cambio desde f2 que volveria a abrir el bloque cerrado desde a1 se rechaza como cambio ya programado', 'SCHEDULE_RULE', N'[[d4]]', N'[[f2]]', N'[{"diaSemana":1,"horaInicio":"07:00","horaFin":"11:00","idConsultorio":[[r3]]},{"diaSemana":1,"horaInicio":"14:00","horaFin":"18:00","idConsultorio":[[r3]]}]';
 EXEC #h N'D-73: otro medico puede tomar el consultorio de un bloque ya cerrado desde su cierre', NULL, N'[[d2]]', N'[[f2]]', N'[[jF]]';
 EXEC #q N'el medico 2 quedo con 2 bloques abiertos y los eventos de su cuenta', N'(SELECT COUNT(*) FROM dbo.bloque_horario WHERE id_doctor = [[d2]] AND fecha_vigencia_fin IS NULL) = 2 AND (SELECT COUNT(*) FROM dbo.bitacora_evento_cuenta WHERE id_empleado = [[d2]] AND tipo_evento = ''schedule_changed'') = 2';
 GO
@@ -347,6 +354,9 @@ EXEC #a N'PROVISIONAL (sin ID): una ausencia sobre una cita en estado 1 o 2 se r
 EXEC #q N'el rechazo nombra el folio de la cita', N'EXISTS (SELECT 1 FROM #ult AS u JOIN dbo.cita AS c ON u.mensaje LIKE N''%'' + c.folio + N''%'' WHERE c.id_doctor = [[d1]] AND CAST(dbo.fn_hora_local(c.fecha_inicio) AS date) = ''[[c2d]]'')';
 EXEC #a N'una ausencia de dias completos sobre esa cita tambien se rechaza', 'ABSENCE_OVERLAPS_APPOINTMENTS', N'[[d1]]', N'[[c2d]]', NULL, N'[[c2d]]', NULL;
 EXEC #q N'los rechazos no dejaron ausencias del medico 1', N'NOT EXISTS (SELECT 1 FROM dbo.indisponibilidad_doctor WHERE id_doctor = [[d1]])';
+EXEC #a N'una ausencia no empieza a mas de un ano (PROVISIONAL, sin ID)', 'ABSENCE_RULE', N'[[d2]]', N'[[lejos]]', NULL, N'[[lejos]]', NULL;
+EXEC #a N'el tope: 367 dias contados los dos extremos se rechaza', 'ABSENCE_RULE', N'[[d2]]', N'[[a1]]', NULL, N'[[lejos366]]', NULL;
+EXEC #a N'el tope: 366 dias contados los dos extremos se acepta', NULL, N'[[d2]]', N'[[a1]]', NULL, N'[[lejos365]]', NULL;
 -- Restricciones de la tabla (el procedimiento no es la unica via de defensa) xd
 EXEC #cn N'CK: horas a medias en la tabla', 'CHECK_VIOLATION', N'INSERT INTO dbo.indisponibilidad_doctor (id_doctor, fecha_inicio, fecha_fin, hora_inicio, id_cuenta_creacion) VALUES ([[d1]], ''[[a1]]'', ''[[a1]]'', ''08:00'', [[rec]]);';
 EXEC #cn N'CK: hora fuera de la rejilla en la tabla', 'CHECK_VIOLATION', N'INSERT INTO dbo.indisponibilidad_doctor (id_doctor, fecha_inicio, fecha_fin, hora_inicio, hora_fin, id_cuenta_creacion) VALUES ([[d1]], ''[[a1]]'', ''[[a1]]'', ''08:15'', ''10:00'', [[rec]]);';
@@ -362,9 +372,22 @@ EXEC #a N'ausencia por horas (de 10:00 a 12:00) que no toca la cita', NULL, N'[[
 EXEC #q N'la ausencia por horas guarda las dos horas', N'(SELECT COUNT(*) FROM dbo.indisponibilidad_doctor WHERE id_doctor = [[d1]] AND fecha_inicio = ''[[c2d]]'' AND hora_inicio = ''10:00'' AND hora_fin = ''12:00'') = 1';
 EXEC #q N'ese lunes solo queda el horario de las 12:00: la cita y la ausencia quitan los demas', N'(SELECT COUNT(*) FROM dbo.fn_horarios_doctor([[d1]], dbo.fn_utc_desde_local(CAST(''[[c2d]]'' AS datetime2(3))), dbo.fn_utc_desde_local(DATEADD(day, 1, CAST(''[[c2d]]'' AS datetime2(3)))), SYSUTCDATETIME())) = 1
     AND EXISTS (SELECT 1 FROM dbo.fn_horarios_doctor([[d1]], dbo.fn_utc_desde_local(CAST(''[[c2d]]'' AS datetime2(3))), dbo.fn_utc_desde_local(DATEADD(day, 1, CAST(''[[c2d]]'' AS datetime2(3)))), SYSUTCDATETIME()) AS h WHERE CAST(dbo.fn_hora_local(h.fecha_inicio) AS time(0)) = ''12:00'')';
+-- Bordes del intervalo: una ausencia que termina justo cuando empieza la cita (08:00) y otra que empieza justo cuando termina (10:00, arriba) no la tocan xd
+EXEC #a N'borde: una ausencia que termina justo al inicio de la cita no la toca', NULL, N'[[d1]]', N'[[c2d]]', N'06:00', N'[[c2d]]', N'08:00', N'Borde izquierdo';
+EXEC #a N'borde: una ausencia que se traslapa un solo bloque de 30 minutos con la cita se rechaza', 'ABSENCE_OVERLAPS_APPOINTMENTS', N'[[d1]]', N'[[c2d]]', N'06:00', N'[[c2d]]', N'08:30';
+-- Una ausencia por horas de varios dias: del martes 12:00 al jueves 10:00 cubre todo el miercoles xd
+EXEC #q N'antes de la ausencia de varios dias el miercoles ofrece 7 horarios', N'(SELECT COUNT(*) FROM dbo.fn_horarios_doctor([[d1]], dbo.fn_utc_desde_local(CAST(DATEADD(day, 2, ''[[a1]]'') AS datetime2(3))), dbo.fn_utc_desde_local(CAST(DATEADD(day, 3, ''[[a1]]'') AS datetime2(3))), SYSUTCDATETIME())) = 7';
+EXEC #a N'ausencia por horas de varios dias (martes 12:00 a jueves 10:00)', NULL, N'[[d1]]', N'[[a1p]]', N'12:00', N'[[a1q]]', N'10:00', N'Varios dias';
+EXEC #q N'el miercoles completo deja de ofrecerse y el de la semana siguiente no', N'(SELECT COUNT(*) FROM dbo.fn_horarios_doctor([[d1]], dbo.fn_utc_desde_local(CAST(DATEADD(day, 2, ''[[a1]]'') AS datetime2(3))), dbo.fn_utc_desde_local(CAST(DATEADD(day, 3, ''[[a1]]'') AS datetime2(3))), SYSUTCDATETIME())) = 0
+    AND (SELECT COUNT(*) FROM dbo.fn_horarios_doctor([[d1]], dbo.fn_utc_desde_local(CAST(DATEADD(day, 9, ''[[a1]]'') AS datetime2(3))), dbo.fn_utc_desde_local(CAST(DATEADD(day, 10, ''[[a1]]'') AS datetime2(3))), SYSUTCDATETIME())) = 7';
+-- Una ausencia de dias completos puede empezar hoy; la que empezo ayer se rechazo arriba xd
+EXEC #a N'una ausencia de dias completos puede empezar hoy', NULL, N'[[d1]]', N'[[hoy]]', NULL, N'[[hoy]]', NULL, N'Hoy';
+EXEC #q N'RN-17: cada ausencia escribio un evento schedule_changed con "Ausencia", la recepcionista y el motivo', N'EXISTS (SELECT 1 FROM dbo.bitacora_evento_cuenta WHERE id_empleado = [[d1]] AND tipo_evento = ''schedule_changed'' AND valor_nuevo = N''Ausencia [[hoy]] a [[hoy]]'' AND motivo = N''Hoy'' AND tipo_actor = ''receptionist'' AND id_cuenta_actor = [[rec]])';
 EXEC #c N'el envoltorio publico registra una ausencia de 06:00 a 07:00 con la referencia nula', 0, N'EXEC dbo.usp_agregar_ausencia_doctor @hash_token = [[tREC]], @id_doctor = [[d1]], @fecha_inicio = ''[[a2]]'', @hora_inicio = ''06:00'', @fecha_fin = ''[[a2]]'', @hora_fin = ''07:00'', @motivo = N''Cita personal'';';
 EXEC #q N'el inicio es inclusivo y el fin exclusivo: una ausencia que termina a las 07:00 deja el horario de las 07:00', N'(SELECT COUNT(*) FROM dbo.fn_horarios_doctor([[d1]], dbo.fn_utc_desde_local(CAST(''[[a2]]'' AS datetime2(3))), dbo.fn_utc_desde_local(DATEADD(day, 1, CAST(''[[a2]]'' AS datetime2(3)))), SYSUTCDATETIME())) = 7';
 EXEC #q N'la agenda (fn_bloque_para_inicio) ya no encuentra bloque dentro de la ausencia de dias completos', N'NOT EXISTS (SELECT 1 FROM dbo.fn_bloque_para_inicio([[d1]], dbo.fn_utc_desde_local(DATEADD(hour, 8, CAST(CAST(''[[a1]]'' AS date) AS datetime2(3)))))) AND EXISTS (SELECT 1 FROM dbo.fn_bloque_para_inicio([[d1]], dbo.fn_utc_desde_local(DATEADD(hour, 8, CAST(CAST(''[[a2]]'' AS date) AS datetime2(3))))))';
+EXEC #cn N'usp_agendar_cita rechaza un inicio que se traslapa con una ausencia por horas (11:30 con la ausencia de 10:00 a 12:00)', 'OUTSIDE_DOCTOR_SCHEDULE', N'DECLARE @i datetime2(3) = dbo.fn_utc_desde_local(DATEADD(minute, 690, CAST(CAST(''[[c2d]]'' AS date) AS datetime2(3)))); EXEC dbo.usp_agendar_cita_con_referencia @id_paciente = [[pac3]], @id_doctor = [[d1]], @id_especialidad = [[esp]], @fecha_inicio_utc = @i, @fecha_referencia = NULL, @id_cuenta_agenda = [[acc3]];';
+EXEC #c N'control: el inicio de las 12:00, justo al terminar la ausencia, si se agenda', 0, N'DECLARE @i datetime2(3) = dbo.fn_utc_desde_local(DATEADD(minute, 720, CAST(CAST(''[[c2d]]'' AS date) AS datetime2(3)))); EXEC dbo.usp_agendar_cita_con_referencia @id_paciente = [[pac3]], @id_doctor = [[d1]], @id_especialidad = [[esp]], @fecha_inicio_utc = @i, @fecha_referencia = NULL, @id_cuenta_agenda = [[acc3]];';
 GO
 
 -- ============================================================ xd
@@ -373,7 +396,7 @@ GO
 EXEC #q N'vw_horario_doctor da las horas como texto y marca el bloque futuro', N'(SELECT COUNT(*) FROM dbo.vw_horario_doctor WHERE doctorId = [[d1]]) = 5 AND EXISTS (SELECT 1 FROM dbo.vw_horario_doctor WHERE doctorId = [[d1]] AND startTime = ''07:00'' AND endTime = ''11:00'' AND roomId = [[r1]] AND isFuture = 1 AND validFrom = ''[[f1]]'' AND validTo IS NULL)
     AND (SELECT COUNT(*) FROM dbo.vw_horario_doctor WHERE doctorId = [[d1]] AND validTo = CONVERT(varchar(10), DATEADD(day, -1, ''[[f2]]''), 23)) = 2';
 EXEC #q N'vw_consultorios_recepcion lista los activos y no el inactivo', N'EXISTS (SELECT 1 FROM dbo.vw_consultorios_recepcion WHERE roomId = [[r1]]) AND NOT EXISTS (SELECT 1 FROM dbo.vw_consultorios_recepcion WHERE roomId = [[rOff]])';
-EXEC #q N'vw_ausencias_doctor lista las ausencias que no terminaron', N'(SELECT COUNT(*) FROM dbo.vw_ausencias_doctor WHERE doctorId = [[d1]]) = 3 AND EXISTS (SELECT 1 FROM dbo.vw_ausencias_doctor WHERE doctorId = [[d1]] AND startDate = ''[[c2d]]'' AND startTime = ''10:00'' AND endTime = ''12:00'' AND reason = N''Junta'')';
+EXEC #q N'vw_ausencias_doctor lista las ausencias que no terminaron', N'(SELECT COUNT(*) FROM dbo.vw_ausencias_doctor WHERE doctorId = [[d1]]) = 6 AND EXISTS (SELECT 1 FROM dbo.vw_ausencias_doctor WHERE doctorId = [[d1]] AND startDate = ''[[c2d]]'' AND startTime = ''10:00'' AND endTime = ''12:00'' AND reason = N''Junta'')';
 GO
 DECLARE @u sysname = (SELECT TOP (1) m.name FROM sys.database_role_members AS rm JOIN sys.database_principals AS m ON m.principal_id = rm.member_principal_id
                       WHERE rm.role_principal_id = DATABASE_PRINCIPAL_ID(N'rol_portal_paciente') ORDER BY m.name);

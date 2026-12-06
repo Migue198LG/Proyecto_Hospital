@@ -107,6 +107,8 @@ describe('doctor schedules by blocks (027; SPEC-011 conducta 7)', () => {
       { effectiveFrom: day(10), blocks: [blk(1, '07:00', '11:00'), blk(1, '11:00', '14:00')] },
       { effectiveFrom: day(-3), blocks: [blk(1, '07:00', '11:00')] },
       { effectiveFrom: day(10), blocks: [blk(1, '07:00', '11:00', 4)] },
+      { effectiveFrom: day(10), blocks: [blk(1, '07:00', '11:00', 1), blk(1, '11:30', '14:00', 2)] },
+      { effectiveFrom: day(400), blocks: [blk(1, '07:00', '11:00')] },
     ];
     for (const b of bads) {
       const r = await call('PUT', sched('schedule'), { cookie: rec, body: b });
@@ -114,6 +116,17 @@ describe('doctor schedules by blocks (027; SPEC-011 conducta 7)', () => {
       assert.equal(r.body.code, 'SCHEDULE_RULE');
     }
     assert.deepEqual((await call('GET', sched('schedule'), { cookie: rec })).body, []);
+  });
+
+  it('a change that only closes blocks is a scheduled change: [A,B] then [A] from f3 blocks [A,B] from f2 < f3', async () => {
+    const rec = await login('REC-00001');
+    const A = blk(1, '07:00', '11:00');
+    const B = blk(1, '14:00', '18:00');
+    assert.equal((await call('PUT', sched('schedule'), { cookie: rec, body: { effectiveFrom: day(10), blocks: [A, B] } })).status, 200);
+    assert.equal((await call('PUT', sched('schedule'), { cookie: rec, body: { effectiveFrom: day(30), blocks: [A] } })).status, 200);
+    const r = await call('PUT', sched('schedule'), { cookie: rec, body: { effectiveFrom: day(20), blocks: [A, B] } });
+    assert.equal(r.status, 422);
+    assert.equal(r.body.code, 'SCHEDULE_RULE');
   });
 
   it('D-73: another doctor cannot hold the room at overlapping hours (409 SCHEDULE_ROOM_CONFLICT); a different shift is fine', async () => {
@@ -186,6 +199,15 @@ describe('doctor absences (027; SPEC-011 conducta 8, CA-13)', () => {
       assert.equal(r.body.code, 'ABSENCE_RULE');
     }
     assert.deepEqual((await call('GET', sched('absences'), { cookie: rec })).body, []);
+  });
+
+  it('whole days may start today; 366 days counting both ends pass and 367 do not; an absence cannot start over a year away', async () => {
+    const rec = await login('REC-00001');
+    assert.equal((await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(0), endDate: day(0) } })).status, 201);
+    assert.equal((await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(10), endDate: day(10 + 365) } })).status, 201);
+    const r = await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(10), endDate: day(10 + 366) } });
+    assert.equal(r.status, 422);
+    assert.equal((await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(400), endDate: day(400) } })).status, 422);
   });
 
   it('validation (400): one time without the other, off the grid, bad dates, long reason', async () => {

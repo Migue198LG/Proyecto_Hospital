@@ -97,11 +97,11 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   PERIOD_INVALID: { sqlNumber: 51180, status: 400, message: 'El periodo no es válido: el fin no puede ser anterior al inicio.' },
   READ_FILTER_INVALID: { sqlNumber: 51181, status: 400, message: 'El filtro, el folio o la página no son válidos.' },
   // Doctor schedules by blocks and absences (SPEC-011, 027_personal_horarios.sql, block 51190-51209) xd
-  SCHEDULE_RULE: { sqlNumber: 51190, status: 422, message: 'El horario no cumple las reglas: cada bloque cabe en un turno de consultas, mide al menos dos horas y se separa de otro del mismo turno por 30 minutos.' },
+  SCHEDULE_RULE: { sqlNumber: 51190, status: 422, message: 'El horario no cumple las reglas de bloques, turnos, consultorios o fechas.' },
   SCHEDULE_ROOM_CONFLICT: { sqlNumber: 51191, status: 409, message: 'Otro médico tiene ese consultorio en esas horas.' },
   SCHEDULE_STRANDS_APPOINTMENTS: { sqlNumber: 51192, status: 409, message: 'El cambio dejaría citas fuera del horario.' },
   SCHEDULE_UNCHANGED: { sqlNumber: 51193, status: 409, message: 'El horario ya es ese; no hay nada que cambiar.' },
-  ABSENCE_RULE: { sqlNumber: 51194, status: 422, message: 'La ausencia no puede empezar en el pasado, terminar antes de empezar ni durar más de 366 días.' },
+  ABSENCE_RULE: { sqlNumber: 51194, status: 422, message: 'La ausencia no cumple las reglas: no empieza en el pasado ni a más de un año, termina después de empezar y dura a lo más 366 días.' },
   ABSENCE_OVERLAPS_APPOINTMENTS: { sqlNumber: 51195, status: 409, message: 'El médico tiene citas en ese intervalo.' },
   METHOD_NOT_ALLOWED: { status: 405, message: 'Las bitácoras son de solo lectura.' },
   DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },

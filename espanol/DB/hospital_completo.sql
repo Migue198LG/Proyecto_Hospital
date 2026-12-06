@@ -11906,9 +11906,10 @@ BEGIN
         IF @activo IS NULL OR @activo = 0 THROW 51008, N'El médico no existe o está inactivo.', 1;
 
         -- Reglas del horario (51190) xd
-        IF @fecha_vigencia_inicio < @hoy THROW 51190, N'La fecha de inicio del horario no puede ser pasada.', 1;
-        -- Un cambio ya programado desde esa fecha o despues no se corrige (el CHECK de vigencia impide cerrar un bloque antes de su inicio); repetir el mismo horario es 51193 xd
-        IF EXISTS (SELECT 1 FROM dbo.bloque_horario AS b WHERE b.id_doctor = @id_doctor AND b.fecha_vigencia_inicio >= @fecha_vigencia_inicio)
+        -- PROVISIONAL (sin ID): la fecha de vigencia no es pasada ni pasa de un ano desde hoy xd
+        IF @fecha_vigencia_inicio < @hoy OR @fecha_vigencia_inicio > DATEADD(year, 1, @hoy) THROW 51190, N'La fecha de inicio del horario es pasada o pasa de un año.', 1;
+        -- Un cambio ya programado (un bloque que empieza o que se cierra desde esa fecha o despues) no se corrige (el CHECK de vigencia impide cerrar un bloque antes de su inicio); repetir el mismo horario es 51193 xd
+        IF EXISTS (SELECT 1 FROM dbo.bloque_horario AS b WHERE b.id_doctor = @id_doctor AND (b.fecha_vigencia_inicio >= @fecha_vigencia_inicio OR b.fecha_vigencia_fin >= @fecha_vigencia_inicio))
         BEGIN
             IF NOT EXISTS (SELECT n.dia, n.ini, n.fin, n.id_consultorio FROM @nuevo AS n
                            EXCEPT SELECT b.dia_semana, b.hora_inicio, b.hora_fin, b.id_consultorio FROM dbo.bloque_horario AS b WHERE b.id_doctor = @id_doctor AND b.fecha_vigencia_fin IS NULL)
@@ -11928,6 +11929,9 @@ BEGIN
         IF EXISTS (SELECT 1 FROM @nuevo AS a JOIN @nuevo AS b ON a.n < b.n AND a.dia = b.dia AND a.id_turno = b.id_turno
                    WHERE a.ini < DATEADD(minute, 30, b.fin) AND b.ini < DATEADD(minute, 30, a.fin))
             THROW 51190, N'Dos bloques del mismo turno deben dejar un descanso de al menos 30 minutos.', 1;
+        -- D-73 y RN-13: "un medico usa un consultorio por turno"; se lee como un consultorio por medico, dia y turno (PROVISIONAL, el alcance por dia no esta decidido) xd
+        IF EXISTS (SELECT 1 FROM @nuevo AS a JOIN @nuevo AS b ON a.n < b.n AND a.dia = b.dia AND a.id_turno = b.id_turno AND a.id_consultorio <> b.id_consultorio)
+            THROW 51190, N'Un médico usa un solo consultorio por día y turno.', 1;
 
         -- Diferencia contra los bloques vigentes en la fecha: los iguales se conservan, los demas se cierran el dia anterior y los nuevos se abren xd
         INSERT INTO @cerrar (id_bloque)
@@ -12031,7 +12035,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     DECLARE @ref datetime2(3), @rc int, @id_actor int, @rol varchar(20), @id_sesion bigint, @recurso nvarchar(255);
-    DECLARE @activo bit, @ini datetime2(3), @fin datetime2(3), @folios nvarchar(1000), @mensaje nvarchar(2048), @id int;
+    DECLARE @activo bit, @ini datetime2(3), @fin datetime2(3), @folios nvarchar(1000), @mensaje nvarchar(2048), @id int, @cuenta_doctor int;
     DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
         SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
@@ -12057,11 +12061,13 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario AS s JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = s.id_cuenta_usuario
                        WHERE s.id_sesion_usuario = @id_sesion AND s.fecha_revocacion IS NULL AND cu.activo = 1)
             THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
-        SELECT @activo = CASE WHEN d.activo = 1 AND e.activo = 1 THEN 1 ELSE 0 END
+        SELECT @activo = CASE WHEN d.activo = 1 AND e.activo = 1 THEN 1 ELSE 0 END, @cuenta_doctor = e.id_cuenta_usuario
         FROM dbo.doctor AS d WITH (UPDLOCK, HOLDLOCK) JOIN dbo.empleado AS e ON e.id_empleado = d.id_doctor WHERE d.id_doctor = @id_doctor;
         IF @activo IS NULL OR @activo = 0 THROW 51008, N'El médico no existe o está inactivo.', 1;
-        IF @ini < dbo.fn_hora_local(@ref) OR @fin <= @ini OR @fecha_fin > DATEADD(day, 366, @fecha_inicio)
-            THROW 51194, N'La ausencia no puede empezar en el pasado, terminar antes de empezar ni durar más de 366 días.', 1;
+        -- Sin horas la ausencia es de dias completos y puede empezar hoy; con horas se compara el instante. Dura a lo mas 366 dias contados los dos extremos; no empieza a mas de un ano (PROVISIONAL, sin ID) xd
+        IF (@hora_inicio IS NULL AND @fecha_inicio < CAST(dbo.fn_hora_local(@ref) AS date)) OR (@hora_inicio IS NOT NULL AND @ini < dbo.fn_hora_local(@ref))
+           OR @fin <= @ini OR @fecha_fin > DATEADD(day, 365, @fecha_inicio) OR @fecha_inicio > DATEADD(year, 1, CAST(dbo.fn_hora_local(@ref) AS date))
+            THROW 51194, N'La ausencia empieza en el pasado o a más de un año, termina antes de empezar o dura más de 366 días.', 1;
         SELECT @folios = STRING_AGG(CAST(f.folio AS nvarchar(20)), N', ') WITHIN GROUP (ORDER BY f.folio)
         FROM (SELECT TOP (20) a.folio FROM dbo.fn_citas_en_intervalo_doctor(@id_doctor, @ini, @fin, @ref) AS a ORDER BY a.folio) AS f;
         IF @folios IS NOT NULL
@@ -12072,6 +12078,11 @@ BEGIN
         INSERT INTO dbo.indisponibilidad_doctor (id_doctor, fecha_inicio, fecha_fin, hora_inicio, hora_fin, motivo, id_cuenta_creacion, fecha_creacion)
         VALUES (@id_doctor, @fecha_inicio, @fecha_fin, @hora_inicio, @hora_fin, @motivo, @id_actor, @ref);
         SET @id = SCOPE_IDENTITY();
+        -- Auditoria en la misma transaccion: el CHECK de la bitacora no tiene un tipo propio para ausencias, asi que se usa schedule_changed con valor_nuevo "Ausencia ..." (sin ID) xd
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_empleado, tipo_evento, valor_nuevo, motivo, tipo_actor, id_cuenta_actor, ip_cliente, fecha_registro)
+        VALUES (@cuenta_doctor, @id_doctor, 'schedule_changed',
+                LEFT(N'Ausencia ' + CONVERT(nvarchar(10), @fecha_inicio, 23) + ISNULL(N' ' + CONVERT(nvarchar(5), @hora_inicio, 108), N'') + N' a ' + CONVERT(nvarchar(10), @fecha_fin, 23) + ISNULL(N' ' + CONVERT(nvarchar(5), @hora_fin, 108), N''), 100),
+                @motivo, 'receptionist', @id_actor, @ip_cliente, @ref);
         COMMIT TRANSACTION;
         SELECT v.doctorId, v.absenceId, v.startDate, v.startTime, v.endDate, v.endTime, v.reason, v.createdAt
         FROM dbo.vw_ausencias_doctor AS v WHERE v.absenceId = @id;

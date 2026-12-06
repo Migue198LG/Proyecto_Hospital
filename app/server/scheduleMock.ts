@@ -65,7 +65,7 @@ export function listRooms(): RoomOption[] {
 export function changeSchedule(doctorId: number, req: ChangeScheduleRequest): ChangeScheduleResponse {
   assertDoctor(doctorId);
   const from = req.effectiveFrom;
-  if (from < localToday()) throw new AppError('SCHEDULE_RULE');
+  if (from < localToday() || from > addDays(localToday(), 366)) throw new AppError('SCHEDULE_RULE');
   const wanted = req.blocks.map((b) => ({ weekday: b.weekday, start: minutes(b.startTime), end: minutes(b.endTime), roomId: b.roomId, shift: '' as 'morning' | 'afternoon' | '' }));
   for (const w of wanted) {
     if (w.start >= w.end) throw new AppError('VALIDATION_ERROR');
@@ -77,12 +77,14 @@ export function changeSchedule(doctorId: number, req: ChangeScheduleRequest): Ch
   }
   for (const [i, a] of wanted.entries()) {
     for (const b of wanted.slice(i + 1)) {
+      // D-73/RN-13: one room per doctor, weekday and shift (PROVISIONAL) xd
+      if (a.weekday === b.weekday && a.shift === b.shift && a.roomId !== b.roomId) throw new AppError('SCHEDULE_RULE');
       if (a.weekday === b.weekday && a.shift === b.shift && a.start < b.end + MIN_BREAK && b.start < a.end + MIN_BREAK) throw new AppError('SCHEDULE_RULE');
     }
   }
   const mine = blocks.filter((b) => b.doctorId === doctorId);
   const same = (b: Block, w: { weekday: number; start: number; end: number; roomId: number }) => b.weekday === w.weekday && b.start === w.start && b.end === w.end && b.roomId === w.roomId;
-  if (mine.some((b) => b.from >= from)) {
+  if (mine.some((b) => b.from >= from || (b.to !== null && b.to >= from))) {
     const open = mine.filter((b) => b.to === null);
     const unchanged = wanted.every((w) => open.some((b) => same(b, w))) && open.every((b) => wanted.some((w) => same(b, w)));
     throw new AppError(unchanged ? 'SCHEDULE_UNCHANGED' : 'SCHEDULE_RULE');
@@ -117,7 +119,9 @@ export function addAbsence(doctorId: number, req: AddAbsenceRequest): DoctorAbse
   const startMs = Date.parse(`${req.startDate}T00:00:00Z`) + (startMin ?? 0) * 60000;
   const endMs = endMin === null ? Date.parse(`${req.endDate}T00:00:00Z`) + 86400000 : Date.parse(`${req.endDate}T00:00:00Z`) + endMin * 60000;
   const nowLocal = Date.now() - 6 * 3600000;
-  if (startMs < nowLocal || endMs <= startMs || Date.parse(`${req.endDate}T00:00:00Z`) > Date.parse(`${req.startDate}T00:00:00Z`) + 366 * 86400000) throw new AppError('ABSENCE_RULE');
+  // Whole days may start today; with times the instant is compared. At most 366 days counting both ends; not starting over a year from today xd
+  const startPast = startMin === null ? req.startDate < localToday() : startMs < nowLocal;
+  if (startPast || endMs <= startMs || req.startDate > addDays(localToday(), 366) || Date.parse(`${req.endDate}T00:00:00Z`) > Date.parse(`${req.startDate}T00:00:00Z`) + 365 * 86400000) throw new AppError('ABSENCE_RULE');
   const a: Absence = { absenceId: nextAbsence++, doctorId, startDate: req.startDate, startMin, endDate: req.endDate, endMin, reason: req.reason ?? null };
   absences.push(a);
   return listAbsences(doctorId).find((x) => x.absenceId === a.absenceId)!;
