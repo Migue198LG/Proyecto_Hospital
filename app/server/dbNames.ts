@@ -128,6 +128,13 @@ export const PROC_ADMIN_APPOINTMENT_STATUS_LOG = 'usp_listar_bitacora_estado_cit
 export const PROC_ADMIN_CONSULTATION_HISTORY = 'usp_listar_historial_consulta'; // same parameters -> logId, loggedAt (UTC), username, role, ip, folio, doctor, patient, prescriptionFolio, outcome, specialty, room xd
 export const PROC_DOCTOR_PATIENT_LOG = 'usp_listar_bitacora_citas_paciente'; // @identificador_doctor, @id_paciente, @nombre_paciente, @pagina, @tamano, @total OUTPUT -> logId, loggedAt, folio, appointmentAt, status, doctor, specialty, cost, patient, diagnosis xd
 
+// Free follow-up and free replacement (SPEC-006; 029_reposicion_gratuita.sql). The patient wrappers take the session account; the reception ones take the signed-in identifier xd
+export const PARAM_ORIGINAL_FOLIO = 'folio_original'; // @folio_original varchar(20): the original appointment (status 7 or 8) that gives the right xd
+export const PROC_BOOK_FREE_APPOINTMENT = 'usp_agendar_cita_gratuita'; // @id_cuenta_actor int, @folio_original varchar(20), @id_doctor int, @fecha_inicio datetimeoffset(3) -> folio, status, price, originalFolio, reason, startAt (UTC) xd
+export const PROC_BOOK_FREE_APPOINTMENT_RECEPTION = 'usp_agendar_cita_gratuita_recepcion'; // @identificador_recepcion varchar(20), @folio_original, @id_doctor, @fecha_inicio -> the same row xd
+export const PROC_LIST_FREE_BENEFITS = 'usp_listar_beneficios_gratuitos'; // @id_cuenta_actor, @id_paciente -> folio, reason, patientId, specialtyId, specialty, originalDoctorId, originalDoctor, originalStartAt, openedAt, deadline, state, freeFolio (UTC) xd
+export const PROC_LIST_FREE_BENEFITS_RECEPTION = 'usp_listar_beneficios_gratuitos_recepcion'; // @identificador_recepcion, @id_paciente -> the same rows xd
+
 // Doctor schedules by blocks and absences (027_personal_horarios.sql; reception only, D-51: wrappers and views)
 export const PROC_CHANGE_DOCTOR_SCHEDULE = 'usp_cambiar_horario_doctor'; // @hash_token, @id_doctor, @fecha_vigencia_inicio, @bloques (JSON), @motivo, @ip_cliente -> 2 result sets: summary, blocks xd
 export const PROC_ADD_DOCTOR_ABSENCE = 'usp_agregar_ausencia_doctor'; // @hash_token, @id_doctor, @fecha_inicio, @hora_inicio, @fecha_fin, @hora_fin, @motivo, @ip_cliente -> doctorId, absenceId, startDate, startTime, endDate, endTime, reason, createdAt xd
