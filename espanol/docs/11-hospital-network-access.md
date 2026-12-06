@@ -1,6 +1,6 @@
 # Acceso a la red del hospital
 
-Estado: nota de investigación, 2026-10-21. No es una decisión: informa D-41 y la pregunta pendiente P-10; no se elige proveedor, stack, servidor de base de datos ni infraestructura.
+Estado: nota de investigación, 2026-10-21; nota sobre D-122 agregada el 2026-11-30. No es una decisión: informa D-41 y la pregunta pendiente P-10; no se elige proveedor, stack, servidor de base de datos ni infraestructura.
 
 Esta nota estudia cómo podría aplicarse la regla de que las funciones protegidas del personal operan solo en sitio, dentro de la red del hospital, y qué supone y cuesta cada opción. Los nombres de productos son ejemplos tomados de documentación oficial, nunca selecciones. Un número entre corchetes, como [3], remite a la tabla de fuentes; los enunciados sin número son análisis propio de esta nota. Nada de lo descrito aquí está implementado, y las recomendaciones son propuestas.
 
@@ -13,7 +13,7 @@ Esta nota estudia cómo podría aplicarse la regla de que las funciones protegid
 | Las funciones para pacientes siguen accesibles desde Internet con autenticación y autorización | Confirmado | D-41 |
 | La autenticación y la autorización por rol se aplican en el servidor en cada página y en cada solicitud a la API; la posición en la red nunca concede un permiso por sí misma | Confirmado | RNF-04; RN-21; D-41 |
 | Una lista de direcciones IP permitidas, cuando se usa, contiene las direcciones de la propia red del hospital, nunca un conjunto compartido de direcciones de una VPN remota | Confirmado | D-41 |
-| Diseño de producción, proveedor, topología, stack, servidor de base de datos, política de red para las funciones no clínicas del doctor (agenda, perfil, solicitudes de cancelación) y comportamiento cuando se pierde la conexión | Pendiente | P-10 |
+| Diseño de producción, proveedor, topología, stack, servidor de base de datos, política de red para las funciones no clínicas del doctor (agenda, perfil, solicitudes de cancelación; resuelta por D-122, 2026-11-30: solo en sitio) y comportamiento cuando se pierde la conexión | Pendiente | P-10 |
 
 RNF-03, RNF-11 y RN-21 se alinearon con D-41 en sus documentos propietarios el 2026-10-21; esta nota no los define ni los cambia.
 
@@ -68,7 +68,7 @@ Los mismos proveedores ofrecen productos de acceso remoto: punto a sitio de Azur
 
 ### Opción D: exposición separada con control por ruta
 
-Un backend publica dos puntos de entrada: un nombre de servidor público para el portal y las API de pacientes, y un nombre privado o con lista de direcciones permitidas para las funciones del personal. Una clasificación de rutas en la configuración marca cada página y API como de paciente, protegida o del sistema, y las rutas sin clasificar se niegan de forma predeterminada. La verificación de red se ejecuta en cada solicitud protegida, incluidas las llamadas directas a la API, las solicitudes de autoguardado de la consulta (D-30), las descargas y las solicitudes en segundo plano, no solo al cargar páginas; RNF-03 ya exige rechazar solicitudes directas a la API. Como la verificación se repite en cada solicitud, una sesión abierta en sitio deja de funcionar para las funciones protegidas en cuanto sus solicitudes llegan desde fuera, por ejemplo cuando una computadora portátil cambia al punto de acceso de un celular. El inicio de sesión compartido de RF-01 requiere una definición de diseño: RNF-11 informa hoy la falta de acceso de red después de verificar la credencial, lo que permitiría a alguien externo probar contraseñas del personal; como los identificadores del personal y los correos de pacientes tienen formatos distintos, el servidor podría rechazar un identificador del personal que llega desde fuera antes de buscar la cuenta, sin revelar si existe. Esa elección queda registrada como pendiente en P-10. La política de red para la agenda, el perfil y las solicitudes de cancelación del doctor sigue pendiente (P-10).
+Un backend publica dos puntos de entrada: un nombre de servidor público para el portal y las API de pacientes, y un nombre privado o con lista de direcciones permitidas para las funciones del personal. Una clasificación de rutas en la configuración marca cada página y API como de paciente, protegida o del sistema, y las rutas sin clasificar se niegan de forma predeterminada. La verificación de red se ejecuta en cada solicitud protegida, incluidas las llamadas directas a la API, las solicitudes de autoguardado de la consulta (D-30), las descargas y las solicitudes en segundo plano, no solo al cargar páginas; RNF-03 ya exige rechazar solicitudes directas a la API. Como la verificación se repite en cada solicitud, una sesión abierta en sitio deja de funcionar para las funciones protegidas en cuanto sus solicitudes llegan desde fuera, por ejemplo cuando una computadora portátil cambia al punto de acceso de un celular. El inicio de sesión compartido de RF-01 requiere una definición de diseño: RNF-11 informa hoy la falta de acceso de red después de verificar la credencial, lo que permitiría a alguien externo probar contraseñas del personal; como los identificadores del personal y los correos de pacientes tienen formatos distintos, el servidor podría rechazar un identificador del personal que llega desde fuera antes de buscar la cuenta, sin revelar si existe. Esa elección queda registrada como pendiente en P-10. Desde D-122 (2026-11-30) la agenda, el perfil y las solicitudes de cancelación del doctor son solo en sitio, como las funciones clínicas.
 
 ## Enfoque para la demostración académica
 
@@ -102,7 +102,7 @@ Estatus: Pendiente (P-10). Un hospital real tendría que decidir y verificar al 
 4. Si hoy existe alguna VPN de acceso remoto o escritorio remoto, y cómo se mantiene alejada de las funciones protegidas.
 5. Qué proxies, balanceadores de carga o CDN están delante de la aplicación, cuáles son de confianza, y cómo se bloquea el acceso directo al origen y a la base de datos.
 6. La política de IPv6 para el punto de entrada del personal, y DNS interno o público para el nombre del servidor del personal.
-7. La política de red para la agenda, el perfil y las solicitudes de cancelación del doctor.
+7. La política de red para la agenda, el perfil y las solicitudes de cancelación del doctor (*resuelta por D-122, 2026-11-30: solo en sitio*).
 8. El comportamiento cuando un dispositivo sale de la red del hospital durante una operación: el autoguardado falla de forma visible y el cierre sigue bloqueado (D-30); las reglas de expiración de sesión y de cierre de sesión siguen pendientes.
 9. Si los intentos rechazados fuera de sitio en rutas protegidas se registran en la bitácora de auditoría, y con qué datos.
 10. Verificación: una prueba externa desde redes ajenas antes de la puesta en marcha y después de cada cambio de red, una revisión periódica de la lista de direcciones permitidas y un inventario de cada punto de entrada.
@@ -163,4 +163,4 @@ Todas las fuentes se consultaron el 2026-10-21. Las páginas de proveedores se c
 
 ## Lo que esta nota no decide
 
-Esta nota no elige proveedor, producto de VPN o de firewall, modelo de hospedaje, stack, servidor de base de datos, proveedor de Internet ni topología de producción; todo ello sigue pendiente en P-10. No responde la política de red para las funciones no clínicas del doctor ni el comportamiento ante la pérdida de conexión (P-10), no cambia la redacción de RNF-03, RNF-11 ni RN-21, y no afirma que algún control exista o se haya probado.
+Esta nota no elige proveedor, producto de VPN o de firewall, modelo de hospedaje, stack, servidor de base de datos, proveedor de Internet ni topología de producción; todo ello sigue pendiente en P-10. No responde el comportamiento ante la pérdida de conexión (P-10), y la política de red para las funciones no clínicas del doctor la decidió después D-122; no cambia la redacción de RNF-03, RNF-11 ni RN-21, y no afirma que algún control exista o se haya probado.
