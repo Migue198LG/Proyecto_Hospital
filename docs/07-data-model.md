@@ -630,6 +630,8 @@ Dated interval during which a doctor is not available despite the weekly blocks 
 | reason | nvarchar(200) | yes | | | | Optional reason |
 | created_by_account_id | int | no | | FK → user_account.user_account_id | | Receptionist or administrator who recorded it |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Creation instant in UTC |
+| start_time_local | time(0) | yes | | | CK both times null or both set, on the 30-minute grid, and the interval is not empty (`ck_indisponibilidad_doctor_horas`) | Local time at which the first day starts; null means whole days (027, SPEC-011; PROVISIONAL, no ID: the owner's reading that an absence has a start and end time) |
+| end_time_local | time(0) | yes | | | Same check | Local time at which the last day ends, exclusive; null means whole days (027) |
 
 ### appointment_status
 

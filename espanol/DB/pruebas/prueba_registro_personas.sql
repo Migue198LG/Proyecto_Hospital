@@ -446,15 +446,13 @@ BEGIN
     EXECUTE AS USER = @u;
     SET @ok = CASE WHEN HAS_PERMS_BY_NAME('dbo.usp_registrar_empleado', 'OBJECT', 'EXECUTE') = 1
                     AND HAS_PERMS_BY_NAME('dbo.vw_personal_recepcion', 'OBJECT', 'SELECT') = 1 THEN 1 ELSE 0 END;
-    -- Revision final (025): lo recortado ya no se concede a la aplicacion: autoalta, alta de paciente por recepcion, alta de tecnico y lista de pacientes xd
-    DECLARE @ok3 bit = CASE WHEN HAS_PERMS_BY_NAME('dbo.usp_registrar_paciente_con_cuenta', 'OBJECT', 'EXECUTE') = 0
-                    AND HAS_PERMS_BY_NAME('dbo.usp_registrar_paciente_recepcion', 'OBJECT', 'EXECUTE') = 0
-                    AND HAS_PERMS_BY_NAME('dbo.usp_registrar_tecnico', 'OBJECT', 'EXECUTE') = 0
+    -- 028 (carril alta-perfil-paciente) repone el EXECUTE de la autoalta, del alta de paciente por recepcion y del alta de tecnico, que 025 habia retirado, porque ahora tienen ruta
+    -- (registration.ts); la lista de pacientes sigue sin concederse. Ya no se llaman aqui como la aplicacion: ejecutarlas crearia filas xd
+    DECLARE @ok3 bit = CASE WHEN HAS_PERMS_BY_NAME('dbo.usp_registrar_paciente_con_cuenta', 'OBJECT', 'EXECUTE') = 1
+                    AND HAS_PERMS_BY_NAME('dbo.usp_registrar_paciente_recepcion', 'OBJECT', 'EXECUTE') = 1
+                    AND HAS_PERMS_BY_NAME('dbo.usp_registrar_tecnico', 'OBJECT', 'EXECUTE') = 1
                     AND HAS_PERMS_BY_NAME('dbo.vw_pacientes_recepcion', 'OBJECT', 'SELECT') = 0 THEN 1 ELSE 0 END;
-    DECLARE @n229 int = 0, @n229b int = 0, @n229c int = 0, @n229d int = 0;
-    BEGIN TRY EXEC dbo.usp_registrar_paciente_con_cuenta @nombre = N'Ana', @apellido_paterno = N'Prueba', @fecha_nacimiento = '1990-05-15', @curp = 'AAAA900515HDFRRN09', @correo = N'x@prueba.local', @hash_contrasena = '$argon2id$x'; END TRY BEGIN CATCH SET @n229 = ERROR_NUMBER(); END CATCH;
-    BEGIN TRY EXEC dbo.usp_registrar_paciente_recepcion @hash_token = 0x00, @nombre = N'Ana', @apellido_paterno = N'Prueba', @fecha_nacimiento = '1990-05-15', @curp = 'AAAA900515HDFRRN09'; END TRY BEGIN CATCH SET @n229b = ERROR_NUMBER(); END CATCH;
-    BEGIN TRY EXEC dbo.usp_registrar_tecnico @hash_token = 0x00, @nombre = N'Ana', @apellido_paterno = N'Prueba', @curp = 'AAAA900515HDFRRN09', @numero_empleado = 'X1', @fecha_contratacion = '2021-01-01', @tipo_laboratorio = 'general'; END TRY BEGIN CATCH SET @n229c = ERROR_NUMBER(); END CATCH;
+    DECLARE @n229d int = 0;
     BEGIN TRY EXEC sys.sp_executesql N'SELECT COUNT(*) FROM dbo.vw_pacientes_recepcion'; END TRY BEGIN CATCH SET @n229d = ERROR_NUMBER(); END CATCH;
     DECLARE @ok2 bit = CASE WHEN HAS_PERMS_BY_NAME('dbo.usp_crear_cuenta_personal', 'OBJECT', 'EXECUTE') = 0
                     AND HAS_PERMS_BY_NAME('dbo.usp_registrar_empleado_con_referencia', 'OBJECT', 'EXECUTE') = 0
@@ -464,11 +462,33 @@ BEGIN
                     AND HAS_PERMS_BY_NAME('dbo.empleado', 'OBJECT', 'INSERT') = 0 THEN 1 ELSE 0 END;
     REVERT;
     EXEC #verificar N'D-51: la aplicacion ejecuta usp_registrar_empleado y lee vw_personal_recepcion', @ok, N'falta un permiso';
-    EXEC #verificar N'Revision final: la aplicacion ya no tiene EXECUTE de la autoalta, del alta de paciente ni del alta de tecnico, ni SELECT de vw_pacientes_recepcion', @ok3, N'sobra un permiso recortado';
-    SET @ok = CASE WHEN @n229 = 229 AND @n229b = 229 AND @n229c = 229 AND @n229d = 229 THEN 1 ELSE 0 END;
-    EXEC #verificar N'Revision final: llamarlos como la aplicacion da 229 (permiso denegado)', @ok, N'no dio 229';
+    EXEC #verificar N'028: la aplicacion vuelve a tener EXECUTE de la autoalta, del alta de paciente y del alta de tecnico (tienen ruta), y sigue sin SELECT de vw_pacientes_recepcion', @ok3, N'sobra un permiso recortado';
+    SET @ok = CASE WHEN @n229d = 229 THEN 1 ELSE 0 END;
+    EXEC #verificar N'Revision final: leer vw_pacientes_recepcion como la aplicacion da 229 (permiso denegado)', @ok, N'no dio 229';
     EXEC #verificar N'D-51: la aplicacion no ejecuta los internos ni toca las tablas', @ok2, N'sobra un permiso';
 END;
+GO
+
+-- Cobertura ejecutada como el usuario de la aplicacion (028 repuso las concesiones): token inexistente 51075 (el token 0x00 de un byte da 51009 por su longitud, por
+-- eso se usa un SHA-256 que no existe), roles que no son recepcion 51079 y la autoalta con una CURP no valida 51009; ningun caso crea filas xd
+DECLARE @au sysname = (SELECT TOP (1) m.name FROM sys.database_role_members AS rm JOIN sys.database_principals AS m ON m.principal_id = rm.member_principal_id
+                       WHERE rm.role_principal_id = DATABASE_PRINCIPAL_ID(N'rol_portal_paciente') ORDER BY m.name);
+INSERT INTO #k VALUES ('appuser', @au);
+DECLARE @cpac int = (SELECT TOP (1) cu.id_cuenta_usuario FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol WHERE r.codigo = 'patient' AND cu.activo = 1 ORDER BY cu.id_cuenta_usuario);
+INSERT INTO dbo.sesion_usuario (id_cuenta_usuario, hash_token, fecha_creacion, fecha_ultima_actividad, fecha_vencimiento, ip_cliente)
+SELECT @cpac, HASHBYTES('SHA2_256', N'tok16-' + (SELECT valor FROM #k WHERE nombre = 'run') + N'-PAC'), SYSUTCDATETIME(), SYSUTCDATETIME(), NULL, '10.0.0.7';
+GO
+EXEC #rej N'Como la aplicacion: la autoalta con una CURP no valida es 51009 y no crea filas', 'VALIDATION_ERROR', N'EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_paciente_con_cuenta @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @fecha_nacimiento = ''1990-05-15'', @curp = ''corta'', @correo = N''x@prueba.local'', @hash_contrasena = ''$argon2id$x''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_tecnico con un token que no existe es 51075', 'SESSION_INVALID', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-nunca-existio-app''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_tecnico @hash_token = @tk, @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @curp = ''ZZZZ900515HDFRRN09'', @numero_empleado = ''ZX1'', @fecha_contratacion = ''2021-01-01'', @tipo_laboratorio = ''general''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_tecnico con el token de un paciente es 51079', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-[[run]]-PAC''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_tecnico @hash_token = @tk, @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @curp = ''ZZZZ900515HDFRRN09'', @numero_empleado = ''ZX1'', @fecha_contratacion = ''2021-01-01'', @tipo_laboratorio = ''general''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_paciente_recepcion con un token que no existe es 51075', 'SESSION_INVALID', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-nunca-existio-app''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_paciente_recepcion @hash_token = @tk, @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @fecha_nacimiento = ''1990-05-15'', @curp = ''ZZZZ900515HDFRRN09''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_paciente_recepcion con el token de un paciente es 51079', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-[[run]]-PAC''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_paciente_recepcion @hash_token = @tk, @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @fecha_nacimiento = ''1990-05-15'', @curp = ''ZZZZ900515HDFRRN09''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_empleado con un token que no existe es 51075', 'SESSION_INVALID', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-nunca-existio-app''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_empleado @hash_token = @tk, @codigo_rol = ''cashier'', @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @curp = ''ZZZZ900515HDFRRN09'', @numero_empleado = ''ZX1'', @fecha_contratacion = ''2021-01-01'', @hash_contrasena = ''$argon2id$x''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_empleado con el token de un paciente es 51079', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-[[run]]-PAC''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_empleado @hash_token = @tk, @codigo_rol = ''cashier'', @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @curp = ''ZZZZ900515HDFRRN09'', @numero_empleado = ''ZX1'', @fecha_contratacion = ''2021-01-01'', @hash_contrasena = ''$argon2id$x''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_tecnico con el token de caja es 51079', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-[[run]]-CAJ''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_tecnico @hash_token = @tk, @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @curp = ''ZZZZ900515HDFRRN09'', @numero_empleado = ''ZX1'', @fecha_contratacion = ''2021-01-01'', @tipo_laboratorio = ''general''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_tecnico con el token de un medico es 51079', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-[[run]]-DOC''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_tecnico @hash_token = @tk, @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @curp = ''ZZZZ900515HDFRRN09'', @numero_empleado = ''ZX1'', @fecha_contratacion = ''2021-01-01'', @tipo_laboratorio = ''general''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_paciente_recepcion con el token de caja es 51079', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-[[run]]-CAJ''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_paciente_recepcion @hash_token = @tk, @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @fecha_nacimiento = ''1990-05-15'', @curp = ''ZZZZ900515HDFRRN09''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
+EXEC #rej N'Como la aplicacion: usp_registrar_paciente_recepcion con el token de un medico es 51079', 'ACCOUNT_ACTION_NOT_ALLOWED', N'DECLARE @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-[[run]]-DOC''); EXECUTE AS USER = N''[[appuser]]''; BEGIN TRY EXEC dbo.usp_registrar_paciente_recepcion @hash_token = @tk, @nombre = N''Ana'', @apellido_paterno = N''Prueba'', @fecha_nacimiento = ''1990-05-15'', @curp = ''ZZZZ900515HDFRRN09''; END TRY BEGIN CATCH DECLARE @e int = ERROR_NUMBER(); REVERT; THROW @e, N''como la aplicacion'', 1; END CATCH; REVERT;';
 GO
 
 -- ============================================================ xd
