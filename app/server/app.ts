@@ -23,6 +23,7 @@ import { peopleRouter } from './routes/people.js';
 import { patientsRouter } from './routes/patients.js';
 import { paymentsRouter } from './routes/payments.js';
 import { receiptsRouter } from './routes/receipts.js';
+import { schedulesRouter } from './routes/schedules.js';
 import { staffRouter } from './routes/staff.js';
 
 export function createApp(): express.Express {
@@ -66,7 +67,7 @@ export function createApp(): express.Express {
   });
 
   // Staff routes are mounted first and guarded by the hospital-network check (D-03/D-09/D-41; D-99 for the doctor's off-site routes); each route then runs session and role xd
-  app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter);
+  app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter, schedulesRouter);
   // L6: cashier under /api/staff/cashier/* and administrator log reads under /api/staff/admin/* (a deviation from the planned prefixes, recorded in SPEC-015 and SPEC-018) xd
   app.use('/api/staff', cashierRouter, adminRouter, staffFreeAppointmentsRouter);
   app.use('/api/auth', authRouter);

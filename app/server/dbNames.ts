@@ -135,3 +135,9 @@ export const PROC_BOOK_FREE_APPOINTMENT_RECEPTION = 'usp_agendar_cita_gratuita_r
 export const PROC_LIST_FREE_BENEFITS = 'usp_listar_beneficios_gratuitos'; // @id_cuenta_actor, @id_paciente -> folio, reason, patientId, specialtyId, specialty, originalDoctorId, originalDoctor, originalStartAt, openedAt, deadline, state, freeFolio (UTC) xd
 export const PROC_LIST_FREE_BENEFITS_RECEPTION = 'usp_listar_beneficios_gratuitos_recepcion'; // @identificador_recepcion, @id_paciente -> the same rows xd
 
+// Doctor schedules by blocks and absences (027_personal_horarios.sql; reception only, D-51: wrappers and views)
+export const PROC_CHANGE_DOCTOR_SCHEDULE = 'usp_cambiar_horario_doctor'; // @hash_token, @id_doctor, @fecha_vigencia_inicio, @bloques (JSON), @motivo, @ip_cliente -> 2 result sets: summary, blocks xd
+export const PROC_ADD_DOCTOR_ABSENCE = 'usp_agregar_ausencia_doctor'; // @hash_token, @id_doctor, @fecha_inicio, @hora_inicio, @fecha_fin, @hora_fin, @motivo, @ip_cliente -> doctorId, absenceId, startDate, startTime, endDate, endTime, reason, createdAt xd
+export const VIEW_DOCTOR_SCHEDULE = 'vw_horario_doctor'; // doctorId, blockId, weekday, weekdayName, shift, startTime, endTime, roomId, roomCode, validFrom, validTo, isCurrent, isFuture (text times and dates) xd
+export const VIEW_RECEPTION_ROOMS = 'vw_consultorios_recepcion'; // roomId, code, name, floor (active rooms) xd
+export const VIEW_DOCTOR_ABSENCES = 'vw_ausencias_doctor'; // doctorId, absenceId, startDate, startTime, endDate, endTime, reason, createdAt (those not ended) xd

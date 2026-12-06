@@ -93,6 +93,12 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   FREE_APPOINTMENT_WINDOW_EXPIRED: 'Venció el plazo de 48 horas para agendar la cita gratuita.',
   FREE_APPOINTMENT_REFUND_CHOSEN: 'Se eligió el reembolso; ya no hay cita gratuita de seguimiento.',
   FREE_APPOINTMENT_SPECIALTY_MISMATCH: 'El médico debe ser de la misma especialidad de la cita original.',
+  SCHEDULE_RULE: 'No se pudo cargar la revisión.',
+  SCHEDULE_ROOM_CONFLICT: 'No se pudo cargar la revisión.',
+  SCHEDULE_STRANDS_APPOINTMENTS: 'No se pudo cargar la revisión.',
+  SCHEDULE_UNCHANGED: 'No se pudo cargar la revisión.',
+  ABSENCE_RULE: 'No se pudo cargar la revisión.',
+  ABSENCE_OVERLAPS_APPOINTMENTS: 'No se pudo cargar la revisión.',
   METHOD_NOT_ALLOWED: 'No se pudo cargar la revisión.',
   INTERNAL_ERROR: 'No se pudo cargar la revisión.',
 };
