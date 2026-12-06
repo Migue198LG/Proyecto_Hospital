@@ -88,6 +88,11 @@ const TITLES: Record<ErrorCode, string> = {
   STOCK_RULE: 'No se pudo completar la operación.',
   PERIOD_INVALID: 'No se pudo completar la operación.',
   READ_FILTER_INVALID: 'No se pudo completar la operación.',
+  FREE_APPOINTMENT_NOT_ELIGIBLE: 'Esta cita no da derecho a una cita gratuita.',
+  FREE_APPOINTMENT_ALREADY_USED: 'El beneficio de la cita gratuita ya se usó o se perdió.',
+  FREE_APPOINTMENT_WINDOW_EXPIRED: 'Venció el plazo de 48 horas para agendar la cita gratuita.',
+  FREE_APPOINTMENT_REFUND_CHOSEN: 'Se eligió el reembolso; ya no hay cita gratuita de seguimiento.',
+  FREE_APPOINTMENT_SPECIALTY_MISMATCH: 'El médico debe ser de la misma especialidad de la cita original.',
   METHOD_NOT_ALLOWED: 'No se pudo completar la operación.',
   INTERNAL_ERROR: 'No se pudo agendar la cita. Intente de nuevo.',
 };

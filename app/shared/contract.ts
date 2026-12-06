@@ -86,6 +86,11 @@ export type ErrorCode =
   | 'STOCK_RULE'
   | 'PERIOD_INVALID'
   | 'READ_FILTER_INVALID'
+  | 'FREE_APPOINTMENT_NOT_ELIGIBLE'
+  | 'FREE_APPOINTMENT_ALREADY_USED'
+  | 'FREE_APPOINTMENT_WINDOW_EXPIRED'
+  | 'FREE_APPOINTMENT_REFUND_CHOSEN'
+  | 'FREE_APPOINTMENT_SPECIALTY_MISMATCH'
   | 'METHOD_NOT_ALLOWED'
   | 'INTERNAL_ERROR';
 
@@ -933,4 +938,46 @@ export interface DoctorPatientLogItem {
   cost: number;
   patient: string;
   diagnosis: string | null;
+}
+
+// Free follow-up and free replacement appointments (SPEC-006; D-80, D-101, D-102; 029_reposicion_gratuita.sql) xd
+/** state: available (can be booked now), used (already booked), forfeited (booked and canceled by the patient: no second one, no refund), refund_chosen (the patient chose the refund of the incomplete consultation) or expired (past the 48 hours) */
+export type FreeBenefitState = 'available' | 'used' | 'forfeited' | 'refund_chosen' | 'expired';
+
+/** GET /api/patients/:id/free-appointments and GET /api/staff/patients/:id/free-appointments: one row per original appointment that gave the right to a free appointment, newest first */
+export interface FreeBenefitItem {
+  /** Folio of the original appointment (incomplete consultation, status 8, or No-show, status 7) */
+  folio: string;
+  reason: 'incomplete_consultation' | 'no_show';
+  patientId: number;
+  specialtyId: number;
+  specialty: string;
+  /** Doctor of the original appointment: preselected in the screen, changeable to another doctor of the same specialty */
+  originalDoctorId: number;
+  originalDoctor: string;
+  originalStartAt: string;
+  /** Case opening (incomplete consultation) or start + 15 minutes (No-show, D-102) */
+  openedAt: string;
+  /** Last instant to book it: openedAt + 48 hours */
+  deadline: string;
+  state: FreeBenefitState;
+  /** Folio of the free appointment when it was booked */
+  freeFolio: string | null;
+}
+
+/** POST /api/appointments/:folio/free-appointment (the folio is the original's) and POST /api/staff/appointments/:folio/free-appointment: person and specialty come from the original; patientId is only a selector among the session's patients */
+export interface BookFreeAppointmentRequest {
+  patientId?: number;
+  doctorId: number;
+  startAt: string;
+}
+
+/** 201 response: no charge and no línea de captura; created in status 2 */
+export interface FreeAppointmentResponse {
+  folio: string;
+  status: 'Pagada pendiente por atender';
+  price: 0;
+  originalFolio: string;
+  reason: 'incomplete_consultation' | 'no_show';
+  startAt: string;
 }

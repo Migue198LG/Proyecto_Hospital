@@ -96,6 +96,12 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   // Log reads (SPEC-018 minimum, 020_administracion_lecturas.sql, block 51180-51189) xd
   PERIOD_INVALID: { sqlNumber: 51180, status: 400, message: 'El periodo no es válido: el fin no puede ser anterior al inicio.' },
   READ_FILTER_INVALID: { sqlNumber: 51181, status: 400, message: 'El filtro, el folio o la página no son válidos.' },
+  // Free follow-up and free replacement (SPEC-006, 029_reposicion_gratuita.sql, block 51220-51229) xd
+  FREE_APPOINTMENT_NOT_ELIGIBLE: { sqlNumber: 51220, status: 422, message: 'Esta cita no da derecho a una cita gratuita.' },
+  FREE_APPOINTMENT_ALREADY_USED: { sqlNumber: 51221, status: 409, message: 'El beneficio de la cita gratuita ya se usó o se perdió.' },
+  FREE_APPOINTMENT_WINDOW_EXPIRED: { sqlNumber: 51222, status: 422, message: 'Venció el plazo de 48 horas para agendar la cita gratuita.' },
+  FREE_APPOINTMENT_REFUND_CHOSEN: { sqlNumber: 51223, status: 409, message: 'Eligió el reembolso de la consulta incompleta; ya no hay cita gratuita de seguimiento.' },
+  FREE_APPOINTMENT_SPECIALTY_MISMATCH: { sqlNumber: 51224, status: 422, message: 'El médico debe ser de la misma especialidad de la cita original.' },
   METHOD_NOT_ALLOWED: { status: 405, message: 'Las bitácoras son de solo lectura.' },
   DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },
   OUTSIDE_HOSPITAL_NETWORK: { status: 403, message: 'Disponible solo desde la red del hospital.' },
