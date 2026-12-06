@@ -114,7 +114,7 @@ Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 494 columnas). El archivo `map
 ## Registro de errores
 Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que les da la aplicación (`app/server/errors.ts`).
 
-**Bloques reservados (M0, 2026-12-04).** Cada migración nueva usa solo su bloque; los números ya usados no cambian. Los bloques de 013 (51075–51083) y 014 (51110–51112) conservan sus números; la marca PROVISIONAL de sus filas se refiere a su texto, no al número.
+**Bloques reservados (M0, 2026-12-04; 027–030 por el integrador, 2026-12-05).** `026_integracion_servicios.sql` usa los bloques de 019 y 021. Cada migración nueva usa solo su bloque; los números ya usados no cambian. Los bloques de 013 (51075–51083) y 014 (51110–51112) conservan sus números; la marca PROVISIONAL de sus filas se refiere a su texto, no al número.
 
 | Bloque | Migración | Módulo |
 | --- | --- | --- |
@@ -127,6 +127,10 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51140–51159 | `018_consultas.sql` | M5 consulta y receta |
 | 51160–51179 | `019_servicios.sql` | M6 servicios |
 | 51180–51189 | `020_administracion_lecturas.sql` | M8 lecturas |
+| 51190–51209 | `027_personal_horarios.sql` | Horarios por bloques y ausencias (SPEC-011) |
+| 51210–51219 | `028_perfil_alta_paciente.sql` | Alta propia del paciente y perfil de salud (SPEC-010) |
+| 51220–51229 | `029_reposicion_gratuita.sql` | Seguimiento y reposición gratuitos (D-80, SPEC-006) |
+| 51230–51249 | `030_administracion_revision.sql` | Cola de revisión, anulaciones, expedientes y bitácora del catálogo (SPEC-016, SPEC-018, ADM-28) |
 
 | Número | ErrorCode | Significado |
 | --- | --- | --- |

@@ -26,6 +26,11 @@
 --   023_integracion_barridos.sql xd
 --   024_orden_candados_identidad.sql xd
 --   025_revision_final.sql xd
+--   026_integracion_servicios.sql xd
+--   027_personal_horarios.sql xd
+--   028_perfil_alta_paciente.sql xd
+--   029_reposicion_gratuita.sql xd
+--   030_administracion_revision.sql xd
 -- Uso: abra este archivo en SSMS y ejecútelo completo (F5), o con sqlcmd: xd
 --   sqlcmd -S <servidor> -U <usuario> -P <contraseña> -C -I -i hospital_completo.sql xd
 -- Crea la base Hospital desde cero; para repetir la carga use antes 000_reiniciar_base.sql. xd
@@ -11652,4 +11657,54 @@ BEGIN
 END;
 GO
 PRINT N'025_revision_final: aplicada';
+GO
+
+-- ===== Origen: 026_integracion_servicios.sql ===== xd
+/*
+  026_integracion_servicios.sql xd
+  RESERVADA por el integrador el 2026-12-05 (construccion de lo recortado, plan hasta el domingo 2026-12-06). Sin contenido todavia: el carril que la construye reemplaza este archivo completo xd
+  Servicios: lo que redefine objetos de 020 a 025 (barridos, ticket, lecturas) para M6 y D-94. Errores de los bloques de 019 y 021 xd
+  Si el carril se recorta, este archivo queda vacio para que db_build_script.py no encuentre un hueco en la numeracion xd
+*/
+PRINT N'026_integracion_servicios: reservada, sin contenido';
+GO
+
+-- ===== Origen: 027_personal_horarios.sql ===== xd
+/*
+  027_personal_horarios.sql xd
+  RESERVADA por el integrador el 2026-12-05 (construccion de lo recortado, plan hasta el domingo 2026-12-06). Sin contenido todavia: el carril que la construye reemplaza este archivo completo xd
+  Horarios por bloques del medico, descansos (P-03 PROVISIONAL) y ausencias (SPEC-011). Errores 51190 a 51209 xd
+  Si el carril se recorta, este archivo queda vacio para que db_build_script.py no encuentre un hueco en la numeracion xd
+*/
+PRINT N'027_personal_horarios: reservada, sin contenido';
+GO
+
+-- ===== Origen: 028_perfil_alta_paciente.sql ===== xd
+/*
+  028_perfil_alta_paciente.sql xd
+  RESERVADA por el integrador el 2026-12-05 (construccion de lo recortado, plan hasta el domingo 2026-12-06). Sin contenido todavia: el carril que la construye reemplaza este archivo completo xd
+  Alta propia del paciente sin enumeracion de CURP y perfil de salud del paciente (SPEC-010). Errores 51210 a 51219 xd
+  Si el carril se recorta, este archivo queda vacio para que db_build_script.py no encuentre un hueco en la numeracion xd
+*/
+PRINT N'028_perfil_alta_paciente: reservada, sin contenido';
+GO
+
+-- ===== Origen: 029_reposicion_gratuita.sql ===== xd
+/*
+  029_reposicion_gratuita.sql xd
+  RESERVADA por el integrador el 2026-12-05 (construccion de lo recortado, plan hasta el domingo 2026-12-06). Sin contenido todavia: el carril que la construye reemplaza este archivo completo xd
+  Seguimiento y reposicion gratuitos dentro de 48 horas (D-80, D-101, D-102; SPEC-006). Errores 51220 a 51229 xd
+  Si el carril se recorta, este archivo queda vacio para que db_build_script.py no encuentre un hueco en la numeracion xd
+*/
+PRINT N'029_reposicion_gratuita: reservada, sin contenido';
+GO
+
+-- ===== Origen: 030_administracion_revision.sql ===== xd
+/*
+  030_administracion_revision.sql xd
+  RESERVADA por el integrador el 2026-12-05 (construccion de lo recortado, plan hasta el domingo 2026-12-06). Sin contenido todavia: el carril que la construye reemplaza este archivo completo xd
+  Cola de revision y anulaciones (SPEC-016, sin mover dinero mientras P-07 siga abierta), expedientes (SPEC-018) y bitacora de cambios del catalogo (ADM-28). Errores 51230 a 51249 xd
+  Si el carril se recorta, este archivo queda vacio para que db_build_script.py no encuentre un hueco en la numeracion xd
+*/
+PRINT N'030_administracion_revision: reservada, sin contenido';
 GO
