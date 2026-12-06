@@ -15,6 +15,10 @@
     PROVISIONAL (P-07): una venta con la anulacion aprobada sigue contando como pagada (igual que D-118) xd
     PROVISIONAL (P-24): un servicio cabe en un solo turno; 13:30 y 20:30 no se ofrecen xd
     PROVISIONAL (A-1 de la nota de M6): el siguiente espacio es el estrictamente posterior a la referencia xd
+    PROVISIONAL (RN-36): ni la compra ni la llegada verifican la receta de un servicio que la requiere; falta como registrar esa verificacion xd
+    PROVISIONAL (PD-4 de SPEC-012, 51079): fuera de la cuenta propia solo el tutor de un menor compra en linea, igual que el pago de citas de 014 xd
+    PROVISIONAL (P-30): el resultado simulado lleva un resumen, una referencia de PDF y una grafica de forma fija, iguales para todo servicio xd
+    PROVISIONAL (sin ID 12 de la nota de D-94): cambiar la bandera de un servicio no cambia las compras ya registradas xd
 */
 USE Hospital;
 GO
@@ -1115,6 +1119,8 @@ GO
 -- agrego, D-110), el primer inicio de la rejilla estrictamente posterior cuya hora cabe en un turno de dia (51171 si ya no queda ese dia; sin ventana);
 -- el menor llega con su tutor (51015, D-70); el tecnico es activo, de ese laboratorio (D-84) y no atiende otro servicio que se traslape (51172).
 -- Un servicio que se paga despues (bandera apagada) llega sin pagar: la llegada no mira el pago, solo el pendiente de cobro xd
+-- PROVISIONAL (RN-36): la llegada no verifica la receta de un servicio con requiere_receta = 1 (por ejemplo Inyeccion); como se registra esa
+-- verificacion antes de realizarlo no esta definido en el esquema ni en la nota de diseno; queda abierto y se reporta xd
 CREATE OR ALTER PROCEDURE dbo.usp_registrar_llegada_servicio_con_referencia
     @id_solicitud_servicio int,
     @id_tecnico int,
@@ -1315,7 +1321,8 @@ GO
 -- Compra en linea interna, con referencia de tiempo y resultado forzable para las pruebas (no se concede). La paga el paciente o el tutor de un menor en el
 -- mismo paso (D-83, D-38): si el pago se rechaza no se crea nada salvo el evento (D-50) y no se usa THROW para no deshacerlo. Una misma clave devuelve el
 -- resultado guardado; con otro contenido es 51162 (SKILLS.md "Durable operation identifiers"). @lineas es un arreglo JSON de 1 a 10 objetos
--- {"idServicio":5,"idEspecialidad":3,"inicio":"2027-03-10T16:30:00Z"} (idEspecialidad nulo u omitido para un servicio general). Candados: la clave
+-- {"idServicio":5,"idEspecialidad":3,"inicio":"2027-03-10T16:30:00Z"} (idEspecialidad nulo u omitido para un servicio general). La compra no lee requiere_receta
+-- (lectura del lienzo PAC-31: sin aviso de receta en linea; RN-36 se verifica antes de realizar el servicio, PROVISIONAL (RN-36) en la llegada). Candados: la clave
 -- (servicio_pago_<clave>) y luego el paciente (servicio_paciente_<id>); nunca agenda_citas, porque solo inserta solicitudes que empiezan en el futuro.
 -- Un solo conjunto de resultados, una fila por solicitud con los datos de la compra repetidos (con declined, una fila sin solicitud) xd
 CREATE OR ALTER PROCEDURE dbo.usp_comprar_servicios_en_linea_con_referencia

@@ -200,15 +200,8 @@ describe('reception check-in (hospital network and role receptionist)', () => {
   });
 
   it('reception records the arrival with a technician of the laboratory; another laboratory is 422 SERVICE_TECHNICIAN_INVALID; a second time 409', async () => {
-    const patientCookie = await patient();
-    const now = new Date();
-    const slot = new Date((Math.floor(now.getTime() / 1_800_000) + 1) * 1_800_000);
-    const local = new Date(slot.getTime() - 6 * 3_600_000).getUTCHours();
-    // The mock check-in window is +-15 minutes, so the purchase needs a start within 15 minutes of now: skip when the next slot is too far or at night xd
-    if (slot.getTime() - now.getTime() > 15 * 60_000 || local < 7 || local >= 20) return;
-    const a = await buy(patientCookie, { lines: [{ serviceId: 1, startAt: toOffsetIso(slot) }] });
-    assert.equal(a.status, 201, JSON.stringify(a.body));
-    const id = a.body.lines[0].requestId;
+    // A request starting five minutes from now, inside the +-15 minute window at any hour of the run xd
+    const id = servicesMock.seedRequestForCheckIn(new Date(Date.now() + 5 * 60_000));
     const cookie = await login('REC-00001', INSIDE);
     const wrong = await call('POST', `/api/staff/services/${id}/check-in`, { cookie, from: INSIDE, body: { technicianId: 49, documentType: 'ine' } });
     assert.equal(wrong.status, 422);
