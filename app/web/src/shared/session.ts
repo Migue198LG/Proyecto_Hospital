@@ -23,19 +23,30 @@ export function setDemoPatientId(id: number): void {
 }
 
 // Booking result handed from Agendar to Comprobante (sessionStorage) xd
-export function saveLastBooking(booking: BookAppointmentResponse): void {
+// The patient it was booked for is kept too, so Comprobante never shows it to another session xd
+export function saveLastBooking(booking: BookAppointmentResponse, patientId: number): void {
   try {
-    sessionStorage.setItem(BOOKING_KEY, JSON.stringify(booking));
+    sessionStorage.setItem(BOOKING_KEY, JSON.stringify({ booking, patientId }));
   } catch {
     // storage unavailable: Comprobante will show its empty state xd
   }
 }
 
-export function getLastBooking(): BookAppointmentResponse | undefined {
+export function getLastBooking(): { booking: BookAppointmentResponse; patientId: number } | undefined {
   try {
     const raw = sessionStorage.getItem(BOOKING_KEY);
-    return raw ? (JSON.parse(raw) as BookAppointmentResponse) : undefined;
+    return raw ? (JSON.parse(raw) as { booking: BookAppointmentResponse; patientId: number }) : undefined;
   } catch {
     return undefined;
+  }
+}
+
+// Forgets the patient chosen and the last booking: called on sign-out and when the session is gone, so a shared computer shows nothing of the previous person xd
+export function clearPatientState(): void {
+  try {
+    localStorage.removeItem(PATIENT_KEY);
+    sessionStorage.removeItem(BOOKING_KEY);
+  } catch {
+    // storage unavailable: nothing was kept xd
   }
 }

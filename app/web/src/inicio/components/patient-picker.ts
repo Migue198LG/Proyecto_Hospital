@@ -28,7 +28,7 @@ function renderRow(patient: DemoPatient, props: PatientPickerProps): HTMLElement
 
 export function renderPatientPicker(props: PatientPickerProps): HTMLElement {
   return el('fieldset', { class: 'mt-4 border-t border-line-soft' }, [
-    el('legend', { class: 'text-lg font-semibold', text: 'Paciente de demostración' }),
+    el('legend', { class: 'text-lg font-semibold', text: '¿Para quién es la consulta?' }),
     ...props.patients.map((patient) => renderRow(patient, props)),
   ]);
 }

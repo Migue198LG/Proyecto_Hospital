@@ -3,6 +3,7 @@
 import '../style.css';
 import { api } from '../api.js';
 import { setDemoPatientId } from '../shared/session.js';
+import { currentSession, homeFor } from '../shared/auth.js';
 import { el } from '../ui/dom.js';
 import { renderPage } from '../ui/layout.js';
 import { state } from './state.js';
@@ -25,7 +26,7 @@ function draw(): void {
 
 async function loadPatients(): Promise<void> {
   try {
-    state.patients = await api.demoPatients();
+    state.patients = await api.sessionPatients();
     state.patientsStatus = 'ready';
   } catch (error) {
     state.patientsStatus = 'failed';
@@ -44,6 +45,13 @@ async function loadHealth(): Promise<void> {
     status.textContent = 'No se pudo conectar con el servidor';
   }
 }
+
+// Staff land on their own screen; Inicio is the patient's xd
+void currentSession()
+  .then((info) => {
+    if (info.role !== 'patient') location.replace(homeFor(info.role));
+  })
+  .catch(() => undefined);
 
 draw();
 void loadPatients();
