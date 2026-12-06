@@ -1675,6 +1675,22 @@ BEGIN
         DECLARE @qs smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Química sanguínea');
         DECLARE @tec_ped int = (SELECT id_empleado FROM dbo.empleado WHERE numero_empleado = 'EMP-00051');
         DECLARE @ini datetime2(3), @r int, @s int, @n int, @folio varchar(20), @creacion datetime2(3);
+        -- Revision 2026-12-06: recepcion no registra compras de noche (PROVISIONAL sin ID 9 de 021), asi que las compras sembradas como registradas
+        -- por recepcion se fechan en un instante de dia que no pasa de la corrida: de dia, la corrida menos 20 o 10 minutos (nunca antes de las 07:00);
+        -- de noche, las 20:30 y 20:40 del ultimo dia (hoy si ya son las 21:00, ayer si aun no son las 07:00) xd
+        DECLARE @hora_local time(3) = CAST(dbo.fn_hora_local(@ahora) AS time(3)), @creacion_b datetime2(3), @creacion_c datetime2(3);
+        IF @hora_local >= '07:00' AND @hora_local < '21:00'
+        BEGIN
+            DECLARE @siete datetime2(3) = dbo.fn_utc_desde_local(DATEADD(hour, 7, CAST(@hoy AS datetime2(3))));
+            SET @creacion_b = CASE WHEN DATEADD(minute, -20, @ahora) < @siete THEN @siete ELSE DATEADD(minute, -20, @ahora) END;
+            SET @creacion_c = CASE WHEN DATEADD(minute, -10, @ahora) < @siete THEN @siete ELSE DATEADD(minute, -10, @ahora) END;
+        END
+        ELSE
+        BEGIN
+            DECLARE @dia_tarde date = CASE WHEN @hora_local >= '21:00' THEN @hoy ELSE DATEADD(day, -1, @hoy) END;
+            SET @creacion_b = dbo.fn_utc_desde_local(DATEADD(minute, 20 * 60 + 30, CAST(@dia_tarde AS datetime2(3))));
+            SET @creacion_c = dbo.fn_utc_desde_local(DATEADD(minute, 20 * 60 + 40, CAST(@dia_tarde AS datetime2(3))));
+        END;
 
         -- (a) D-110: el servicio personalizado que la caja agrego a una venta (R15, por realizar y sin llegada) espera su horario: se asigna al llegar xd
         UPDATE ss SET fecha_inicio_programado = NULL, fecha_fin_programado = NULL, id_turno_programado = NULL
@@ -1689,7 +1705,7 @@ BEGIN
         -- (PROVISIONAL (RN-39): nace to_perform). Inicio: el primer espacio de dia que empieza al menos una hora despues de la corrida, o manana a las 10:00 xd
         SELECT @ini = h.inicio FROM dbo.fn_horario_al_llegar(DATEADD(minute, 60, @ahora)) AS h;
         IF @ini IS NULL SET @ini = dbo.fn_utc_desde_local(DATEADD(hour, 10, CAST(DATEADD(day, 1, @hoy) AS datetime2(3))));
-        SET @creacion = DATEADD(minute, -20, @ahora);
+        SET @creacion = @creacion_b;
         SET @n = NEXT VALUE FOR dbo.seq_folio_reserva_servicio;
         SET @folio = 'SRV-' + CAST(YEAR(dbo.fn_hora_local(@creacion)) AS char(4)) + '-' + RIGHT('000000' + CAST(@n AS varchar(6)), 6);
         INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva, fecha_creacion, clave_registro)
@@ -1704,7 +1720,7 @@ BEGIN
 
         -- (c) Compra que recepcion registro de un servicio que se paga antes: "Pendiente de cobro" hasta que la caja la cobre (D-94 punto 3), manana 09:00 xd
         SET @ini = dbo.fn_utc_desde_local(DATEADD(hour, 9, CAST(DATEADD(day, 1, @hoy) AS datetime2(3))));
-        SET @creacion = DATEADD(minute, -10, @ahora);
+        SET @creacion = @creacion_c;
         SET @n = NEXT VALUE FOR dbo.seq_folio_reserva_servicio;
         SET @folio = 'SRV-' + CAST(YEAR(dbo.fn_hora_local(@creacion)) AS char(4)) + '-' + RIGHT('000000' + CAST(@n AS varchar(6)), 6);
         INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva, fecha_creacion, clave_registro)

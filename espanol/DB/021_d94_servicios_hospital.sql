@@ -177,10 +177,11 @@ BEGIN
             SELECT @mismo = CASE WHEN ISNULL(r.id_paciente, -1) = ISNULL(@id_paciente, -1) AND ISNULL(r.id_cliente_sin_cuenta, -1) = ISNULL(@id_cliente_sin_cuenta, -1)
                                  THEN 1 ELSE 0 END
             FROM dbo.reserva_servicio AS r WHERE r.id_reserva_servicio = @id_reserva;
-            IF @mismo = 1 AND (EXISTS (SELECT ss.id_servicio, ss.fecha_inicio_programado FROM dbo.solicitud_servicio AS ss WHERE ss.id_reserva_servicio = @id_reserva
-                                       EXCEPT SELECT l.id_servicio, l.inicio FROM @lin AS l)
-                               OR EXISTS (SELECT l.id_servicio, l.inicio FROM @lin AS l
-                                          EXCEPT SELECT ss.id_servicio, ss.fecha_inicio_programado FROM dbo.solicitud_servicio AS ss WHERE ss.id_reserva_servicio = @id_reserva))
+            -- Revision 2026-12-06: tambien el laboratorio, que identifica la especialidad elegida (D-96, D-104), en los dos sentidos xd
+            IF @mismo = 1 AND (EXISTS (SELECT ss.id_servicio, ss.fecha_inicio_programado, ss.nombre_laboratorio_congelado FROM dbo.solicitud_servicio AS ss WHERE ss.id_reserva_servicio = @id_reserva
+                                       EXCEPT SELECT l.id_servicio, l.inicio, dbo.fn_laboratorio_servicio(CAST(l.id_servicio AS smallint), CAST(l.id_especialidad AS smallint)) FROM @lin AS l)
+                               OR EXISTS (SELECT l.id_servicio, l.inicio, dbo.fn_laboratorio_servicio(CAST(l.id_servicio AS smallint), CAST(l.id_especialidad AS smallint)) FROM @lin AS l
+                                          EXCEPT SELECT ss.id_servicio, ss.fecha_inicio_programado, ss.nombre_laboratorio_congelado FROM dbo.solicitud_servicio AS ss WHERE ss.id_reserva_servicio = @id_reserva))
                 SET @mismo = 0;
             IF @mismo = 0 THROW 51126, N'La clave de registro ya se usó con otra compra.', 1;
             IF @propia = 1 COMMIT TRANSACTION;
@@ -557,19 +558,29 @@ BEGIN
                                           JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = rs.id_cuenta_reserva JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
                                           WHERE lv.id_venta = @id_venta AND ro.codigo <> 'cashier'))
                 SET @mismo = 0;
-            -- Servicios agregados: mismo conjunto (servicio, descripcion, motivo) y el mismo numero xd
+            -- Servicios agregados: el mismo numero y el mismo conjunto (servicio, laboratorio resuelto, descripcion, motivo) en los dos sentidos
+            -- (revision 2026-12-06: antes un solo sentido y sin la especialidad) xd
             IF @mismo = 1 AND ((SELECT COUNT(*) FROM @alta) <> (SELECT COUNT(*) FROM dbo.linea_venta AS lv
                                        JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = lv.id_solicitud_servicio
                                        JOIN dbo.reserva_servicio AS rs ON rs.id_reserva_servicio = ss.id_reserva_servicio
                                        JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = rs.id_cuenta_reserva JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
                                        WHERE lv.id_venta = @id_venta AND ro.codigo = 'cashier')
-                               OR EXISTS (SELECT a.id_servicio, ISNULL(a.descripcion, N''), ISNULL(a.motivo, N'') FROM @alta AS a
-                                          EXCEPT SELECT ss.id_servicio, ISNULL(ss.descripcion_personalizada, N''), ISNULL(ss.motivo_personalizado, N'')
+                               OR EXISTS (SELECT a.id_servicio, ISNULL(dbo.fn_laboratorio_servicio(CAST(a.id_servicio AS smallint), CAST(a.id_especialidad AS smallint)), N''),
+                                                 ISNULL(a.descripcion, N''), ISNULL(a.motivo, N'') FROM @alta AS a
+                                          EXCEPT SELECT ss.id_servicio, ss.nombre_laboratorio_congelado, ISNULL(ss.descripcion_personalizada, N''), ISNULL(ss.motivo_personalizado, N'')
                                           FROM dbo.linea_venta AS lv
                                           JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = lv.id_solicitud_servicio
                                           JOIN dbo.reserva_servicio AS rs ON rs.id_reserva_servicio = ss.id_reserva_servicio
                                           JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = rs.id_cuenta_reserva JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
-                                          WHERE lv.id_venta = @id_venta AND ro.codigo = 'cashier'))
+                                          WHERE lv.id_venta = @id_venta AND ro.codigo = 'cashier')
+                               OR EXISTS (SELECT ss.id_servicio, ss.nombre_laboratorio_congelado, ISNULL(ss.descripcion_personalizada, N''), ISNULL(ss.motivo_personalizado, N'')
+                                          FROM dbo.linea_venta AS lv
+                                          JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = lv.id_solicitud_servicio
+                                          JOIN dbo.reserva_servicio AS rs ON rs.id_reserva_servicio = ss.id_reserva_servicio
+                                          JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = rs.id_cuenta_reserva JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
+                                          WHERE lv.id_venta = @id_venta AND ro.codigo = 'cashier'
+                                          EXCEPT SELECT a.id_servicio, ISNULL(dbo.fn_laboratorio_servicio(CAST(a.id_servicio AS smallint), CAST(a.id_especialidad AS smallint)), N''),
+                                                 ISNULL(a.descripcion, N''), ISNULL(a.motivo, N'') FROM @alta AS a))
                 SET @mismo = 0;
             SELECT @hay_verif = 1, @v_origen = x.origen_receta, @v_folio = r.folio, @v_reg = x.registro_antibiotico_anotado,
                    @v_vig = x.vigencia_y_saldo_confirmados, @v_accion = x.accion_documento

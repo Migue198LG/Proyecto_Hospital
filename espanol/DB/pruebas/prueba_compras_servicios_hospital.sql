@@ -562,6 +562,8 @@ EXEC #cobro N'Idempotencia de altas: el mismo token con los mismos servicios dev
     N'[{"idServicio":{sp},"descripcion":"Toma de glucosa capilar","motivo":"Indicacion verbal del medico"},{"idServicio":{s1}},{"idServicio":{se},"idEspecialidad":{esp}}]', N'450.00', N'2030-03-04T17:05:00';
 SET @ok = CASE WHEN (SELECT alreadyCollected FROM #rec) = 1 AND (SELECT saleId FROM #rec) = @w2 THEN 1 ELSE 0 END;
 EXEC #verificar N'Idempotencia de altas: alreadyCollected = 1', @ok, N'otro recibo';
+EXEC #cobro N'Revision 7: el mismo token con el mismo servicio de especialidad en otra especialidad (51034)', 51034, N'{run}-w2', N'@id_paciente = {p2}',
+    N'[{"idServicio":{sp},"descripcion":"Toma de glucosa capilar","motivo":"Indicacion verbal del medico"},{"idServicio":{s1}},{"idServicio":{se},"idEspecialidad":{esp2}}]', N'450.00', N'2030-03-04T17:05:00';
 EXEC #cobro N'H2: el mismo token con otro servicio agregado (51034)', 51034, N'{run}-w2', N'@id_paciente = {p2}', N'[{"idServicio":{s1}},{"idServicio":{se},"idEspecialidad":{esp}}]', N'350.00', N'2030-03-04T17:05:00';
 EXEC #igual N'Idempotencia de altas: la repeticion y el rechazo no escribieron nada', 'f9';
 GO

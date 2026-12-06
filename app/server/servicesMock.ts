@@ -3,7 +3,7 @@
 // Fictional data; the real behavior is proved in espanol/DB/pruebas/prueba_servicios.sql, not here. xd
 import type {
   OnlineServiceItem, PatientServiceItem, PatientServicePurchase, PatientServiceResult, PurchaseServicesRequest, PurchaseServicesResponse,
-  ServiceCheckInRequest, ServiceCheckInResponse, ServiceSlot, StaffServiceTodayItem,
+  ServiceCheckInRequest, ServiceCheckInResponse, ServiceSlot, ServiceTechnicianItem, StaffServiceTodayItem,
 } from '../shared/contract.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
@@ -57,10 +57,14 @@ function shiftOf(start: Date): { id: number; name: string } | null {
   return null;
 }
 const firstStart = (now: Date) => new Date((Math.floor(now.getTime() / HALF_HOUR) + 1) * HALF_HOUR);
-function threeMonthLimit(now: Date): Date {
+// D-74, as fn_limite_tres_meses: the last bookable day is the local date three months ahead, clamped to the end of that month (Nov 30 -> Feb 28),
+// and the limit is the local midnight after it (review 2026-12-06: the overflow of Date.UTC gave Mar 3 instead of Mar 1) xd
+export function threeMonthLimit(now: Date): Date {
   const l = new Date(now.getTime() - OFFSET_MS);
-  const last = new Date(Date.UTC(l.getUTCFullYear(), l.getUTCMonth() + 3, l.getUTCDate() + 1));
-  return new Date(last.getTime() + OFFSET_MS);
+  const y = l.getUTCFullYear(), m = l.getUTCMonth() + 3;
+  const daysInTarget = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const last = Date.UTC(y, m, Math.min(l.getUTCDate(), daysInTarget));
+  return new Date(last + 86_400_000 + OFFSET_MS);
 }
 
 export function listSlots(date: string, now = new Date()): ServiceSlot[] {
@@ -76,7 +80,7 @@ export function listSlots(date: string, now = new Date()): ServiceSlot[] {
 }
 
 export function purchase(patientId: number, body: PurchaseServicesRequest, key: string, now = new Date()): PurchaseServicesResponse {
-  const hash = JSON.stringify([patientId, [...body.lines].map((l) => [l.serviceId, l.specialtyId ?? null, Date.parse(l.startAt)]).sort()]);
+  const hash = JSON.stringify([patientId, body.expectedTotal, [...body.lines].map((l) => [l.serviceId, l.specialtyId ?? null, Date.parse(l.startAt)]).sort()]);
   const stored = purchases.find((p) => p.key === key);
   if (stored) {
     if (stored.hash !== hash) throw new AppError('ONLINE_SERVICE_KEY_REUSED');
@@ -93,6 +97,8 @@ export function purchase(patientId: number, body: PurchaseServicesRequest, key: 
   const folio = `SRV-${new Date(now.getTime() - OFFSET_MS).getUTCFullYear()}-${String(nextFolio++).padStart(6, '0')}`;
   const paidAt = toOffsetIso(now);
   const total = lines.reduce((s, l) => s + l.item.price, 0);
+  // Review 2026-12-06: the live price is compared with the total the screen showed, as the database does (51028) xd
+  if (Math.round(total * 100) !== Math.round(body.expectedTotal * 100)) throw new AppError('SALE_TOTAL_CHANGED');
   const transactionId = `SIM-SRV-${key.replace(/-/g, '')}`;
   const out: PurchaseServicesResponse = { outcome: 'matched', folio, paidAt, total, transactionId, alreadyProcessed: false, lines: [] };
   for (const l of lines) {
@@ -145,6 +151,14 @@ const TECHNICIANS = [
   { technicianId: 60, name: 'Beatriz Ocampo Vite', specialtyId: 2, active: false },
 ];
 
+const LABORATORY: Record<number, string> = { 2: 'Laboratorio de Cardiología', 7: 'Laboratorio de Pediatría' };
+const laboratoryOf = (specialtyId: number | null) => (specialtyId === null ? 'Laboratorio de Servicios generales' : LABORATORY[specialtyId] ?? 'Laboratorio de Servicios generales');
+// Active technicians, optionally of one laboratory (D-84), as vw_tecnicos_laboratorio xd
+export const listTechnicians = (laboratory?: string): ServiceTechnicianItem[] =>
+  TECHNICIANS.filter((t) => t.active && (laboratory === undefined || laboratoryOf(t.specialtyId) === laboratory))
+    .map((t) => ({ technicianId: t.technicianId, name: t.name, laboratory: laboratoryOf(t.specialtyId) }))
+    .sort((a, b) => a.laboratory.localeCompare(b.laboratory) || a.name.localeCompare(b.name));
+
 // Test helper: a paid, to_perform general service of patient 1 starting at the given instant (no grid rule), so the check-in can be tried at any hour xd
 export function seedRequestForCheckIn(start: Date): number {
   const at = toOffsetIso(new Date(start.getTime() - 86_400_000));
@@ -158,8 +172,9 @@ export function seedRequestForCheckIn(start: Date): number {
   return row.requestId;
 }
 
-export const listTodayServices = (): StaffServiceTodayItem[] =>
-  requests.map((r) => ({
+// The day's services by local start date, plus the ones the cashier added that still wait for their slot (D-110), as the view does xd
+export const listTodayServices = (date: string): StaffServiceTodayItem[] =>
+  requests.filter((r) => (r.startAt === null ? r.state === 'to_perform' : toOffsetIso(new Date(r.startAt)).slice(0, 10) === date)).map((r) => ({
     requestId: r.requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, startAt: r.startAt, endAt: r.endAt,
     state: r.state, stateLabel: r.stateLabel, paid: r.paid, arrivedAt: r.arrivedAt, technician: r.technician,
   }));

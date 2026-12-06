@@ -3664,7 +3664,7 @@ GO
 -- Tecnicos EMP-00049 a EMP-00060 (empleados sin cuenta): CAR 49-50, PED 51-53, ORT 54-55, generales 56-58, NUT 59-60 (60 inactivo). xd
 -- Reservas R01 a R19: 12 en linea con pago verificado y 7 en caja con venta; ventas 1-7 (servicios), 8-15 (medicamentos), 16-17 (borradores). xd
 -- Las existencias de medicamento no se tocan: las entradas se calculan para que la suma de movimientos sea exactamente medicamento.existencia. xd
--- Las anulaciones aprobadas devuelven al inventario sus piezas con un ajuste positivo; la venta no tiene estado anulada en el esquema. xd
+-- Las anulaciones aprobadas no devuelven piezas al inventario: su efecto sigue abierto (P-07, D-118); la venta no tiene estado anulada en el esquema. xd
 -- ============================================================ xd
 USE Hospital;
 GO
@@ -4021,13 +4021,8 @@ SELECT lv.id_medicamento, 'sale', -lv.cantidad, lv.id_linea_venta, NULL, 'accoun
 FROM dbo.linea_venta lv JOIN #c_v v ON v.id_venta = lv.id_venta
 WHERE v.tipo = 'med' AND v.estado = 'finalized' AND lv.id_medicamento IS NOT NULL
 ORDER BY lv.id_linea_venta;
--- Reingreso de las piezas de las anulaciones aprobadas (ajuste positivo) xd
-INSERT INTO dbo.movimiento_inventario (id_medicamento, tipo_movimiento, cantidad, id_linea_venta, motivo, tipo_creador, id_cuenta_creacion, fecha_creacion)
-SELECT lv.id_medicamento, 'adjustment', lv.cantidad, NULL, N'Reingreso por anulación aprobada de la venta ' + v.folio, 'account',
-       (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'ADM-00001'),
-       (SELECT s.fecha_decision FROM dbo.solicitud_anulacion_venta s WHERE s.id_venta = v.id_venta AND s.estado = 'approved')
-FROM dbo.linea_venta lv JOIN #c_v v ON v.id_venta = lv.id_venta JOIN #c_an a ON a.vk = v.vk AND a.estado = 'approved'
-WHERE lv.id_medicamento IS NOT NULL ORDER BY lv.id_linea_venta;
+-- Revision 2026-12-06: ya no se siembra el reingreso de las piezas de las anulaciones aprobadas; el efecto de la anulacion sigue abierto (P-07,
+-- D-118) y las entradas de abajo cuadran la existencia sin el xd
 -- Mermas y ajustes por conteo fisico xd
 INSERT INTO dbo.movimiento_inventario (id_medicamento, tipo_movimiento, cantidad, id_linea_venta, motivo, tipo_creador, id_cuenta_creacion, fecha_creacion)
 SELECT m.id_medicamento, 'adjustment', v.cant, NULL, v.motivo, 'account',
@@ -12448,6 +12443,22 @@ BEGIN
         DECLARE @qs smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Química sanguínea');
         DECLARE @tec_ped int = (SELECT id_empleado FROM dbo.empleado WHERE numero_empleado = 'EMP-00051');
         DECLARE @ini datetime2(3), @r int, @s int, @n int, @folio varchar(20), @creacion datetime2(3);
+        -- Revision 2026-12-06: recepcion no registra compras de noche (PROVISIONAL sin ID 9 de 021), asi que las compras sembradas como registradas
+        -- por recepcion se fechan en un instante de dia que no pasa de la corrida: de dia, la corrida menos 20 o 10 minutos (nunca antes de las 07:00);
+        -- de noche, las 20:30 y 20:40 del ultimo dia (hoy si ya son las 21:00, ayer si aun no son las 07:00) xd
+        DECLARE @hora_local time(3) = CAST(dbo.fn_hora_local(@ahora) AS time(3)), @creacion_b datetime2(3), @creacion_c datetime2(3);
+        IF @hora_local >= '07:00' AND @hora_local < '21:00'
+        BEGIN
+            DECLARE @siete datetime2(3) = dbo.fn_utc_desde_local(DATEADD(hour, 7, CAST(@hoy AS datetime2(3))));
+            SET @creacion_b = CASE WHEN DATEADD(minute, -20, @ahora) < @siete THEN @siete ELSE DATEADD(minute, -20, @ahora) END;
+            SET @creacion_c = CASE WHEN DATEADD(minute, -10, @ahora) < @siete THEN @siete ELSE DATEADD(minute, -10, @ahora) END;
+        END
+        ELSE
+        BEGIN
+            DECLARE @dia_tarde date = CASE WHEN @hora_local >= '21:00' THEN @hoy ELSE DATEADD(day, -1, @hoy) END;
+            SET @creacion_b = dbo.fn_utc_desde_local(DATEADD(minute, 20 * 60 + 30, CAST(@dia_tarde AS datetime2(3))));
+            SET @creacion_c = dbo.fn_utc_desde_local(DATEADD(minute, 20 * 60 + 40, CAST(@dia_tarde AS datetime2(3))));
+        END;
 
         -- (a) D-110: el servicio personalizado que la caja agrego a una venta (R15, por realizar y sin llegada) espera su horario: se asigna al llegar xd
         UPDATE ss SET fecha_inicio_programado = NULL, fecha_fin_programado = NULL, id_turno_programado = NULL
@@ -12462,7 +12473,7 @@ BEGIN
         -- (PROVISIONAL (RN-39): nace to_perform). Inicio: el primer espacio de dia que empieza al menos una hora despues de la corrida, o manana a las 10:00 xd
         SELECT @ini = h.inicio FROM dbo.fn_horario_al_llegar(DATEADD(minute, 60, @ahora)) AS h;
         IF @ini IS NULL SET @ini = dbo.fn_utc_desde_local(DATEADD(hour, 10, CAST(DATEADD(day, 1, @hoy) AS datetime2(3))));
-        SET @creacion = DATEADD(minute, -20, @ahora);
+        SET @creacion = @creacion_b;
         SET @n = NEXT VALUE FOR dbo.seq_folio_reserva_servicio;
         SET @folio = 'SRV-' + CAST(YEAR(dbo.fn_hora_local(@creacion)) AS char(4)) + '-' + RIGHT('000000' + CAST(@n AS varchar(6)), 6);
         INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva, fecha_creacion, clave_registro)
@@ -12477,7 +12488,7 @@ BEGIN
 
         -- (c) Compra que recepcion registro de un servicio que se paga antes: "Pendiente de cobro" hasta que la caja la cobre (D-94 punto 3), manana 09:00 xd
         SET @ini = dbo.fn_utc_desde_local(DATEADD(hour, 9, CAST(DATEADD(day, 1, @hoy) AS datetime2(3))));
-        SET @creacion = DATEADD(minute, -10, @ahora);
+        SET @creacion = @creacion_c;
         SET @n = NEXT VALUE FOR dbo.seq_folio_reserva_servicio;
         SET @folio = 'SRV-' + CAST(YEAR(dbo.fn_hora_local(@creacion)) AS char(4)) + '-' + RIGHT('000000' + CAST(@n AS varchar(6)), 6);
         INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva, fecha_creacion, clave_registro)
@@ -13069,10 +13080,11 @@ BEGIN
             SELECT @mismo = CASE WHEN ISNULL(r.id_paciente, -1) = ISNULL(@id_paciente, -1) AND ISNULL(r.id_cliente_sin_cuenta, -1) = ISNULL(@id_cliente_sin_cuenta, -1)
                                  THEN 1 ELSE 0 END
             FROM dbo.reserva_servicio AS r WHERE r.id_reserva_servicio = @id_reserva;
-            IF @mismo = 1 AND (EXISTS (SELECT ss.id_servicio, ss.fecha_inicio_programado FROM dbo.solicitud_servicio AS ss WHERE ss.id_reserva_servicio = @id_reserva
-                                       EXCEPT SELECT l.id_servicio, l.inicio FROM @lin AS l)
-                               OR EXISTS (SELECT l.id_servicio, l.inicio FROM @lin AS l
-                                          EXCEPT SELECT ss.id_servicio, ss.fecha_inicio_programado FROM dbo.solicitud_servicio AS ss WHERE ss.id_reserva_servicio = @id_reserva))
+            -- Revision 2026-12-06: tambien el laboratorio, que identifica la especialidad elegida (D-96, D-104), en los dos sentidos xd
+            IF @mismo = 1 AND (EXISTS (SELECT ss.id_servicio, ss.fecha_inicio_programado, ss.nombre_laboratorio_congelado FROM dbo.solicitud_servicio AS ss WHERE ss.id_reserva_servicio = @id_reserva
+                                       EXCEPT SELECT l.id_servicio, l.inicio, dbo.fn_laboratorio_servicio(CAST(l.id_servicio AS smallint), CAST(l.id_especialidad AS smallint)) FROM @lin AS l)
+                               OR EXISTS (SELECT l.id_servicio, l.inicio, dbo.fn_laboratorio_servicio(CAST(l.id_servicio AS smallint), CAST(l.id_especialidad AS smallint)) FROM @lin AS l
+                                          EXCEPT SELECT ss.id_servicio, ss.fecha_inicio_programado, ss.nombre_laboratorio_congelado FROM dbo.solicitud_servicio AS ss WHERE ss.id_reserva_servicio = @id_reserva))
                 SET @mismo = 0;
             IF @mismo = 0 THROW 51126, N'La clave de registro ya se usó con otra compra.', 1;
             IF @propia = 1 COMMIT TRANSACTION;
@@ -13449,19 +13461,29 @@ BEGIN
                                           JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = rs.id_cuenta_reserva JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
                                           WHERE lv.id_venta = @id_venta AND ro.codigo <> 'cashier'))
                 SET @mismo = 0;
-            -- Servicios agregados: mismo conjunto (servicio, descripcion, motivo) y el mismo numero xd
+            -- Servicios agregados: el mismo numero y el mismo conjunto (servicio, laboratorio resuelto, descripcion, motivo) en los dos sentidos
+            -- (revision 2026-12-06: antes un solo sentido y sin la especialidad) xd
             IF @mismo = 1 AND ((SELECT COUNT(*) FROM @alta) <> (SELECT COUNT(*) FROM dbo.linea_venta AS lv
                                        JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = lv.id_solicitud_servicio
                                        JOIN dbo.reserva_servicio AS rs ON rs.id_reserva_servicio = ss.id_reserva_servicio
                                        JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = rs.id_cuenta_reserva JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
                                        WHERE lv.id_venta = @id_venta AND ro.codigo = 'cashier')
-                               OR EXISTS (SELECT a.id_servicio, ISNULL(a.descripcion, N''), ISNULL(a.motivo, N'') FROM @alta AS a
-                                          EXCEPT SELECT ss.id_servicio, ISNULL(ss.descripcion_personalizada, N''), ISNULL(ss.motivo_personalizado, N'')
+                               OR EXISTS (SELECT a.id_servicio, ISNULL(dbo.fn_laboratorio_servicio(CAST(a.id_servicio AS smallint), CAST(a.id_especialidad AS smallint)), N''),
+                                                 ISNULL(a.descripcion, N''), ISNULL(a.motivo, N'') FROM @alta AS a
+                                          EXCEPT SELECT ss.id_servicio, ss.nombre_laboratorio_congelado, ISNULL(ss.descripcion_personalizada, N''), ISNULL(ss.motivo_personalizado, N'')
                                           FROM dbo.linea_venta AS lv
                                           JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = lv.id_solicitud_servicio
                                           JOIN dbo.reserva_servicio AS rs ON rs.id_reserva_servicio = ss.id_reserva_servicio
                                           JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = rs.id_cuenta_reserva JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
-                                          WHERE lv.id_venta = @id_venta AND ro.codigo = 'cashier'))
+                                          WHERE lv.id_venta = @id_venta AND ro.codigo = 'cashier')
+                               OR EXISTS (SELECT ss.id_servicio, ss.nombre_laboratorio_congelado, ISNULL(ss.descripcion_personalizada, N''), ISNULL(ss.motivo_personalizado, N'')
+                                          FROM dbo.linea_venta AS lv
+                                          JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = lv.id_solicitud_servicio
+                                          JOIN dbo.reserva_servicio AS rs ON rs.id_reserva_servicio = ss.id_reserva_servicio
+                                          JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = rs.id_cuenta_reserva JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
+                                          WHERE lv.id_venta = @id_venta AND ro.codigo = 'cashier'
+                                          EXCEPT SELECT a.id_servicio, ISNULL(dbo.fn_laboratorio_servicio(CAST(a.id_servicio AS smallint), CAST(a.id_especialidad AS smallint)), N''),
+                                                 ISNULL(a.descripcion, N''), ISNULL(a.motivo, N'') FROM @alta AS a))
                 SET @mismo = 0;
             SELECT @hay_verif = 1, @v_origen = x.origen_receta, @v_folio = r.folio, @v_reg = x.registro_antibiotico_anotado,
                    @v_vig = x.vigencia_y_saldo_confirmados, @v_accion = x.accion_documento

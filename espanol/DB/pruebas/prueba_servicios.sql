@@ -545,6 +545,25 @@ SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-06-02T16:00:00Z"}]');
 EXEC #comprar N'Compra: mas alla de tres meses (51161)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51161;
 SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T13:30:00-06:00"}]');
 EXEC #comprar N'Compra: 13:30 abarca dos turnos (PROVISIONAL P-24, 51161)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51161;
+-- Revision 2026-12-06: el total que vio la pantalla se compara con el precio vivo (51028) y la envoltura lo exige (51009); ninguno escribe nada xd
+SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T10:30:00-06:00"}]');
+DECLARE @nt int = 0, @mt nvarchar(2048) = N'';
+BEGIN TRY
+    EXEC dbo.usp_comprar_servicios_en_linea_con_referencia @id_paciente = @pac, @id_cuenta_actor = @cta, @lineas = @l, @clave_idempotencia = '6f1c1d2e-0000-4000-8000-000000000002',
+         @resultado_simulado = 'approved', @fecha_referencia = @ref, @total_esperado = 1.00;
+END TRY
+BEGIN CATCH
+    SET @nt = ERROR_NUMBER(); SET @mt = ERROR_MESSAGE();
+END CATCH;
+EXEC #comparar N'Compra: un total distinto del de la pantalla (51028)', @nt, @mt, 51028;
+SET @nt = 0; SET @mt = N'';
+BEGIN TRY
+    EXEC dbo.usp_comprar_servicios_en_linea @id_paciente = @pac, @id_cuenta_actor = @cta, @lineas = @l, @clave_idempotencia = '6f1c1d2e-0000-4000-8000-000000000003';
+END TRY
+BEGIN CATCH
+    SET @nt = ERROR_NUMBER(); SET @mt = ERROR_MESSAGE();
+END CATCH;
+EXEC #comparar N'Compra: la envoltura sin el total de la pantalla (51009)', @nt, @mt, 51009;
 EXEC #huella @h2 OUTPUT;
 DECLARE @okh bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
 EXEC #verificar N'Compra: ninguno de los rechazos escribe nada, ni el evento (huella igual)', @okh, N'la huella cambio';

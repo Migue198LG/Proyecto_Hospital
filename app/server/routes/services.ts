@@ -35,8 +35,11 @@ function parseKey(value: unknown): string {
 
 function parsePurchase(body: unknown): PurchaseServicesRequest {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new AppError('VALIDATION_ERROR');
-  const { patientId, lines } = body as Record<string, unknown>;
+  const { patientId, lines, expectedTotal } = body as Record<string, unknown>;
   if (patientId !== undefined && !isId(patientId)) throw new AppError('VALIDATION_ERROR');
+  // Money with at most two decimals, greater than zero and inside decimal(12,2) xd
+  if (typeof expectedTotal !== 'number' || !Number.isFinite(expectedTotal) || expectedTotal <= 0 || expectedTotal >= 1e10
+      || Math.abs(expectedTotal * 100 - Math.round(expectedTotal * 100)) > 1e-6) throw new AppError('VALIDATION_ERROR');
   if (!Array.isArray(lines) || lines.length < 1 || lines.length > 10) throw new AppError('VALIDATION_ERROR');
   const parsed = lines.map((l) => {
     if (typeof l !== 'object' || l === null || Array.isArray(l)) throw new AppError('VALIDATION_ERROR');
@@ -46,7 +49,7 @@ function parsePurchase(body: unknown): PurchaseServicesRequest {
     if (typeof startAt !== 'string' || !INSTANT.test(startAt) || Number.isNaN(Date.parse(startAt))) throw new AppError('VALIDATION_ERROR');
     return { serviceId, specialtyId: (specialtyId as number | null | undefined) ?? null, startAt };
   });
-  return { patientId: patientId as number | undefined, lines: parsed };
+  return { patientId: patientId as number | undefined, lines: parsed, expectedTotal };
 }
 
 // GET /api/services/catalog: the online catalog with its laboratory (public, like the specialties) xd
@@ -77,7 +80,7 @@ servicesRouter.get('/services/slots', async (req, res) => {
   res.json(items);
 });
 
-// POST /api/services/purchases, header Idempotency-Key (UUID), body { patientId?, lines: [{ serviceId, specialtyId?, startAt }] }: paid in the same step
+// POST /api/services/purchases, header Idempotency-Key (UUID), body { patientId?, lines: [{ serviceId, specialtyId?, startAt }], expectedTotal }: paid in the same step
 // (D-83, D-38). 201 for a new purchase, 200 for a replay of the same key; a declined payment is 200 with outcome declined and creates nothing (D-50).
 // The server only sends "approved": how a demo decline is triggered stays open (PAC-14) xd
 servicesRouter.post('/services/purchases', requirePatient, async (req, res) => {
@@ -97,6 +100,7 @@ servicesRouter.post('/services/purchases', requirePatient, async (req, res) => {
       [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId },
       lineas: { type: sql.NVarChar(sql.MAX), value: lines },
       [PARAMS.idempotencyKey]: { type: sql.UniqueIdentifier, value: key },
+      total_esperado: { type: sql.Decimal(12, 2), value: body.expectedTotal },
     });
     const first = rows?.[0];
     if (!first) throw new AppError('INTERNAL_ERROR');

@@ -72,7 +72,15 @@ function startAt(days = 5, hour = 10): string {
   const date = toOffsetIso(new Date(Date.now() + days * 86_400_000)).slice(0, 10);
   return `${date}T${String(hour).padStart(2, '0')}:00:00-06:00`;
 }
-const buy = (cookie: string | null, body: unknown, key: string | null = KEY_1) => call('POST', '/api/services/purchases', { cookie, key, body });
+// The total the screen showed (review 2026-12-06): the helper adds it from the mock catalog prices when the test does not set it xd
+const PRICES: Record<number, number> = { 1: 320, 2: 450, 3: 400 };
+function withTotal(body: unknown): unknown {
+  if (typeof body !== 'object' || body === null || 'expectedTotal' in body || !Array.isArray((body as { lines?: unknown }).lines)) return body;
+  const lines = (body as { lines: Array<{ serviceId?: unknown }> }).lines;
+  if (lines.length === 0 || !lines.every((l) => typeof l === 'object' && l !== null && typeof l.serviceId === 'number' && PRICES[l.serviceId] !== undefined)) return body;
+  return { ...body, expectedTotal: lines.reduce((s, l) => s + PRICES[l.serviceId as number]!, 0) };
+}
+const buy = (cookie: string | null, body: unknown, key: string | null = KEY_1) => call('POST', '/api/services/purchases', { cookie, key, body: withTotal(body) });
 
 describe('online catalog and slots (public)', () => {
   it('the catalog lists a laboratory per offered specialty without a session', async () => {
@@ -98,7 +106,7 @@ describe('online purchase paid in the same step (D-83)', () => {
     assert.equal(a.status, 401);
     assert.equal(a.body.code, 'SESSION_INVALID');
     const cookie = await login('REC-00001', INSIDE);
-    const b = await call('POST', '/api/services/purchases', { cookie, key: KEY_1, from: INSIDE, body: { lines: [{ serviceId: 1, startAt: startAt() }] } });
+    const b = await call('POST', '/api/services/purchases', { cookie, key: KEY_1, from: INSIDE, body: { lines: [{ serviceId: 1, startAt: startAt() }], expectedTotal: 320 } });
     assert.equal(b.status, 403);
     assert.equal(b.body.code, 'FORBIDDEN_ROLE');
   });
@@ -143,6 +151,19 @@ describe('online purchase paid in the same step (D-83)', () => {
     const c = await buy(cookie, { lines: [{ serviceId: 1, startAt: startAt(7) }] });
     assert.equal(c.status, 409);
     assert.equal(c.body.code, 'ONLINE_SERVICE_KEY_REUSED');
+  });
+
+  it('compares the total the screen showed (SALE_TOTAL_CHANGED) and requires it (review 2026-12-06)', async () => {
+    const cookie = await login('paciente.demo@correo.demo');
+    const wrong = await buy(cookie, { lines: [{ serviceId: 1, startAt: startAt() }], expectedTotal: 319 });
+    assert.equal(wrong.status, 409);
+    assert.equal(wrong.body.code, 'SALE_TOTAL_CHANGED');
+    for (const expectedTotal of [undefined, 0, -1, 1.234, '320']) {
+      const r = await call('POST', '/api/services/purchases', { cookie, key: KEY_2, body: { lines: [{ serviceId: 1, startAt: startAt() }], expectedTotal } });
+      assert.equal(r.body.code, 'VALIDATION_ERROR', String(expectedTotal));
+    }
+    const ok = await buy(cookie, { lines: [{ serviceId: 1, startAt: startAt() }], expectedTotal: 320 }, KEY_2);
+    assert.equal(ok.status, 201);
   });
 
   it('a specialty the service is not offered in is 422 ONLINE_SERVICE_NOT_BOOKABLE; a start spanning two shifts is 422 ONLINE_SERVICE_START_INVALID', async () => {
@@ -212,6 +233,25 @@ describe('reception check-in (hospital network and role receptionist)', () => {
     const again = await call('POST', `/api/staff/services/${id}/check-in`, { cookie, from: INSIDE, body: { technicianId: 56, documentType: 'ine' } });
     assert.equal(again.status, 409);
     assert.equal(again.body.code, 'SERVICE_CHECKIN_ALREADY_DONE');
+  });
+
+  it('mock mode lists the active technicians of a laboratory and filters the day list by date (review 2026-12-06)', async () => {
+    const cookie = await login('REC-00001', INSIDE);
+    const all = await call('GET', '/api/staff/services/technicians', { cookie, from: INSIDE });
+    assert.equal(all.status, 200);
+    assert.ok(all.body.length >= 2);
+    assert.ok(!all.body.some((x: { technicianId: number }) => x.technicianId === 60), 'an inactive technician is listed');
+    const gen = await call('GET', `/api/staff/services/technicians?laboratory=${encodeURIComponent('Laboratorio de Servicios generales')}`, { cookie, from: INSIDE });
+    assert.deepEqual(gen.body.map((x: { technicianId: number }) => x.technicianId), [56]);
+    const day = await call('GET', '/api/staff/services/today?date=1999-01-01', { cookie, from: INSIDE });
+    assert.equal(day.status, 200);
+    assert.ok(day.body.every((x: { startAt: string | null }) => x.startAt === null), 'a service of another day is listed');
+  });
+
+  it('the mock three-month limit follows D-74 (fn_limite_tres_meses): Nov 30 gives the local midnight after Feb 28', () => {
+    const limit = servicesMock.threeMonthLimit(new Date('2026-11-30T18:00:00Z'));
+    assert.equal(limit.toISOString(), '2027-03-01T06:00:00.000Z');
+    assert.equal(servicesMock.threeMonthLimit(new Date('2026-12-06T18:00:00Z')).toISOString(), '2027-03-07T06:00:00.000Z');
   });
 
   it('the day list never carries result columns (RN-14)', async () => {

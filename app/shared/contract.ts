@@ -983,6 +983,8 @@ export interface ServiceSlot {
 export interface PurchaseServicesRequest {
   patientId?: number;
   lines: Array<{ serviceId: number; specialtyId?: number | null; startAt: string }>;
+  /** The total the screen showed; the database compares it with the live prices after freezing them (SALE_TOTAL_CHANGED, 51028) and it is part of the idempotency fingerprint (review 2026-12-06) */
+  expectedTotal: number;
 }
 export interface PurchasedServiceLine {
   requestId: number;
@@ -1071,7 +1073,7 @@ export interface StaffServiceTodayItem {
   arrivedAt: string | null;
   technician: string | null;
 }
-/** GET /api/staff/services/technicians?requestId=: active technicians of the request's laboratory (D-84) */
+/** GET /api/staff/services/technicians?laboratory=: active technicians, optionally only those of one laboratory, by its name (D-84) */
 export interface ServiceTechnicianItem {
   technicianId: number;
   name: string;

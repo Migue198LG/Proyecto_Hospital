@@ -1209,7 +1209,7 @@ GO
 -- Tecnicos EMP-00049 a EMP-00060 (empleados sin cuenta): CAR 49-50, PED 51-53, ORT 54-55, generales 56-58, NUT 59-60 (60 inactivo). xd
 -- Reservas R01 a R19: 12 en linea con pago verificado y 7 en caja con venta; ventas 1-7 (servicios), 8-15 (medicamentos), 16-17 (borradores). xd
 -- Las existencias de medicamento no se tocan: las entradas se calculan para que la suma de movimientos sea exactamente medicamento.existencia. xd
--- Las anulaciones aprobadas devuelven al inventario sus piezas con un ajuste positivo; la venta no tiene estado anulada en el esquema. xd
+-- Las anulaciones aprobadas no devuelven piezas al inventario: su efecto sigue abierto (P-07, D-118); la venta no tiene estado anulada en el esquema. xd
 -- ============================================================ xd
 USE Hospital;
 GO
@@ -1566,13 +1566,8 @@ SELECT lv.id_medicamento, 'sale', -lv.cantidad, lv.id_linea_venta, NULL, 'accoun
 FROM dbo.linea_venta lv JOIN #c_v v ON v.id_venta = lv.id_venta
 WHERE v.tipo = 'med' AND v.estado = 'finalized' AND lv.id_medicamento IS NOT NULL
 ORDER BY lv.id_linea_venta;
--- Reingreso de las piezas de las anulaciones aprobadas (ajuste positivo) xd
-INSERT INTO dbo.movimiento_inventario (id_medicamento, tipo_movimiento, cantidad, id_linea_venta, motivo, tipo_creador, id_cuenta_creacion, fecha_creacion)
-SELECT lv.id_medicamento, 'adjustment', lv.cantidad, NULL, N'Reingreso por anulación aprobada de la venta ' + v.folio, 'account',
-       (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'ADM-00001'),
-       (SELECT s.fecha_decision FROM dbo.solicitud_anulacion_venta s WHERE s.id_venta = v.id_venta AND s.estado = 'approved')
-FROM dbo.linea_venta lv JOIN #c_v v ON v.id_venta = lv.id_venta JOIN #c_an a ON a.vk = v.vk AND a.estado = 'approved'
-WHERE lv.id_medicamento IS NOT NULL ORDER BY lv.id_linea_venta;
+-- Revision 2026-12-06: ya no se siembra el reingreso de las piezas de las anulaciones aprobadas; el efecto de la anulacion sigue abierto (P-07,
+-- D-118) y las entradas de abajo cuadran la existencia sin el xd
 -- Mermas y ajustes por conteo fisico xd
 INSERT INTO dbo.movimiento_inventario (id_medicamento, tipo_movimiento, cantidad, id_linea_venta, motivo, tipo_creador, id_cuenta_creacion, fecha_creacion)
 SELECT m.id_medicamento, 'adjustment', v.cant, NULL, v.motivo, 'account',

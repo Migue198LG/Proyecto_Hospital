@@ -42,7 +42,7 @@ function parseCheckIn(body: unknown): ServiceCheckInRequest {
 // GET /api/staff/services/today?date=YYYY-MM-DD: the day's services by start, plus the ones the cashier added that wait for their slot (D-110) xd
 servicesStaffRouter.get('/services/today', requireStaffRole('receptionist'), async (req, res) => {
   const date = parseDateText(req.query.date);
-  if (config.useMocks) return res.json(mocks.listTodayServices());
+  if (config.useMocks) return res.json(mocks.listTodayServices(date));
   const result = await (await getPool())
     .request()
     .input('fecha', sql.Date, new Date(`${date}T00:00:00Z`))
@@ -70,7 +70,7 @@ servicesStaffRouter.get('/services/today', requireStaffRole('receptionist'), asy
 servicesStaffRouter.get('/services/technicians', requireStaffRole('receptionist'), async (req, res) => {
   const lab = req.query.laboratory;
   if (lab !== undefined && (typeof lab !== 'string' || lab.length < 1 || lab.length > 100)) throw new AppError('VALIDATION_ERROR');
-  if (config.useMocks) return res.json([]);
+  if (config.useMocks) return res.json(mocks.listTechnicians(typeof lab === 'string' ? lab : undefined));
   const request = (await getPool()).request();
   let text = `SELECT technicianId, name, laboratory FROM ${VIEW_SERVICE_TECHNICIANS}`;
   if (typeof lab === 'string') {
