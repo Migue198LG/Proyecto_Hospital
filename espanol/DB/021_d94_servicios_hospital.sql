@@ -475,13 +475,11 @@ BEGIN
         IF EXISTS (SELECT 1 FROM @pares GROUP BY id_medicamento HAVING COUNT(*) > 1) THROW 51009, N'Un medicamento no puede repetirse en la venta.', 1;
         INSERT INTO @lin (id_medicamento, ordinal, cantidad) SELECT id_medicamento, ordinal, cantidad FROM @pares;
 
-        INSERT INTO @cob (id_solicitud, ordinal)
-        SELECT TRY_CONVERT(int, c.valor), c.ordinal FROM @crudo AS c WHERE c.llave = N'idSolicitudServicio'
-        GROUP BY TRY_CONVERT(int, c.valor), c.ordinal;
-        IF (SELECT COUNT(*) FROM @cob) <> (SELECT COUNT(*) FROM @crudo WHERE llave = N'idSolicitudServicio')
-           OR EXISTS (SELECT 1 FROM @cob WHERE id_solicitud < 1)
-           OR (SELECT COUNT(DISTINCT id_solicitud) FROM @cob) <> (SELECT COUNT(*) FROM @cob)
+        IF EXISTS (SELECT 1 FROM @crudo WHERE llave = N'idSolicitudServicio' GROUP BY TRY_CONVERT(int, valor) HAVING COUNT(*) > 1)
             THROW 51009, N'Una solicitud de servicio no puede repetirse en la venta.', 1;
+        INSERT INTO @cob (id_solicitud, ordinal)
+        SELECT TRY_CONVERT(int, c.valor), c.ordinal FROM @crudo AS c WHERE c.llave = N'idSolicitudServicio';
+        IF EXISTS (SELECT 1 FROM @cob WHERE id_solicitud < 1) THROW 51009, N'La solicitud de servicio debe ser un entero positivo.', 1;
         INSERT INTO @alta (ordinal, id_servicio, id_especialidad, descripcion, motivo)
         SELECT s.ordinal, TRY_CONVERT(int, s.valor), TRY_CONVERT(int, e.valor),
                NULLIF(dbo.fn_texto_limpio(JSON_VALUE(j.[value], N'$.descripcion')), N''), NULLIF(dbo.fn_texto_limpio(JSON_VALUE(j.[value], N'$.motivo')), N'')
