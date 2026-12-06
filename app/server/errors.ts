@@ -96,6 +96,13 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   // Log reads (SPEC-018 minimum, 020_administracion_lecturas.sql, block 51180-51189) xd
   PERIOD_INVALID: { sqlNumber: 51180, status: 400, message: 'El periodo no es válido: el fin no puede ser anterior al inicio.' },
   READ_FILTER_INVALID: { sqlNumber: 51181, status: 400, message: 'El filtro, el folio o la página no son válidos.' },
+  // Doctor schedules by blocks and absences (SPEC-011, 027_personal_horarios.sql, block 51190-51209) xd
+  SCHEDULE_RULE: { sqlNumber: 51190, status: 422, message: 'El horario no cumple las reglas: cada bloque cabe en un turno de consultas, mide al menos dos horas y se separa de otro del mismo turno por 30 minutos.' },
+  SCHEDULE_ROOM_CONFLICT: { sqlNumber: 51191, status: 409, message: 'Otro médico tiene ese consultorio en esas horas.' },
+  SCHEDULE_STRANDS_APPOINTMENTS: { sqlNumber: 51192, status: 409, message: 'El cambio dejaría citas fuera del horario.' },
+  SCHEDULE_UNCHANGED: { sqlNumber: 51193, status: 409, message: 'El horario ya es ese; no hay nada que cambiar.' },
+  ABSENCE_RULE: { sqlNumber: 51194, status: 422, message: 'La ausencia no puede empezar en el pasado, terminar antes de empezar ni durar más de 366 días.' },
+  ABSENCE_OVERLAPS_APPOINTMENTS: { sqlNumber: 51195, status: 409, message: 'El médico tiene citas en ese intervalo.' },
   METHOD_NOT_ALLOWED: { status: 405, message: 'Las bitácoras son de solo lectura.' },
   DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },
   OUTSIDE_HOSPITAL_NETWORK: { status: 403, message: 'Disponible solo desde la red del hospital.' },
@@ -146,5 +153,11 @@ export function toApiError(err: unknown): { status: number; body: ApiError } {
   const alias = num === undefined ? undefined : SQL_NUMBER_ALIASES.get(num);
   const hit = (Object.keys(ERROR_TABLE) as ErrorCode[]).find((c) => num !== undefined && ERROR_TABLE[c].sqlNumber === num);
   const code: ErrorCode = alias ?? hit ?? 'INTERNAL_ERROR';
-  return { status: ERROR_TABLE[code].status, body: { code, message: ERROR_TABLE[code].message } };
+  const out: ApiError = { code, message: ERROR_TABLE[code].message };
+  // The folios of the appointments in the way go in the body; the SQL text itself is never returned xd
+  if (code === 'SCHEDULE_STRANDS_APPOINTMENTS' || code === 'ABSENCE_OVERLAPS_APPOINTMENTS') {
+    const folios = (e?.message ?? '').match(/CIT-\d{4}-\d{6}/g);
+    if (folios) out.folios = [...new Set(folios)].slice(0, 20);
+  }
+  return { status: ERROR_TABLE[code].status, body: out };
 }

@@ -495,3 +495,5 @@ user_session,expires_at,sesion_usuario,fecha_vencimiento
 user_session,revoked_at,sesion_usuario,fecha_revocacion
 user_session,revocation_reason,sesion_usuario,motivo_revocacion
 user_session,client_ip,sesion_usuario,ip_cliente
+doctor_unavailability,start_time_local,indisponibilidad_doctor,hora_inicio
+doctor_unavailability,end_time_local,indisponibilidad_doctor,hora_fin

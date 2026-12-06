@@ -88,6 +88,12 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   STOCK_RULE: 'No se pudo enviar la solicitud.',
   PERIOD_INVALID: 'No se pudo enviar la solicitud.',
   READ_FILTER_INVALID: 'No se pudo enviar la solicitud.',
+  SCHEDULE_RULE: 'No se pudo enviar la solicitud.',
+  SCHEDULE_ROOM_CONFLICT: 'No se pudo enviar la solicitud.',
+  SCHEDULE_STRANDS_APPOINTMENTS: 'No se pudo enviar la solicitud.',
+  SCHEDULE_UNCHANGED: 'No se pudo enviar la solicitud.',
+  ABSENCE_RULE: 'No se pudo enviar la solicitud.',
+  ABSENCE_OVERLAPS_APPOINTMENTS: 'No se pudo enviar la solicitud.',
   METHOD_NOT_ALLOWED: 'No se pudo enviar la solicitud.',
   INTERNAL_ERROR: 'No se pudo cargar la agenda.',
 };
