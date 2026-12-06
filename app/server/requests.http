@@ -9,11 +9,12 @@
 #    (USE_MOCKS=true). For database mode (USE_MOCKS=false) replace them with the values of xd
 #    the "Database mode" column of the table below, then run the list the same way. xd
 #    Write only the value, without the text in parentheses. The database-mode ids come from a build xd
-#    from zero of espanol/DB/hospital_completo.sql (checked on 2026-11-30); rebuild before each full run. xd
-# 4. okStart, secondStart, takenStart, outsideStart and halfStart were chosen on 2026-11-30 and work until xd
-#    2026-12-05 (each start must stay at least 48 hours ahead); after that move them to a later day xd
-#    with the same weekday, less than 3 months ahead. soonStart must stay less than 48 hours ahead xd
-#    (a past date works if it is on farDoctor's weekday, shift and 30-minute grid) and farStart more than 3 months ahead. xd
+#    from zero of espanol/DB/hospital_completo.sql (ids checked on 2026-11-30; dates moved on 2026-12-05); rebuild before each full run. xd
+# 4. okStart, secondStart, takenStart, outsideStart and halfStart were moved on 2026-12-05 to the week of xd
+#    2026-12-14 and work from 2026-12-05 to 2026-12-13 (each start must stay at least 48 hours ahead and less xd
+#    than 3 months ahead); after that move them to a later day with the same weekday. soonStart must stay xd
+#    less than 48 hours ahead (a past date works if it is on farDoctor's weekday, shift and 30-minute grid) xd
+#    and farStart more than 3 months ahead (2027-06-09 works until 2027-03-08). xd
 # | Variable           | Meaning                                              | Mock mode                  | Database mode | xd
 # | ------------------ | ---------------------------------------------------- | -------------------------- | ------------- | xd
 # | adultPatient       | active adult patient                                 | 1                          | 12 (Lucía Hernández Ortega)     | xd
@@ -23,22 +24,22 @@
 # | unknownPatient     | id that does not exist                               | 999999                     | 999999        | xd
 # | specialty          | specialty that the adult may book                    | 1                          | 1 (Cardiología)     | xd
 # | doctor             | active doctor of that specialty                      | 2                          | 8 (Dra. Marisol Treviño, Matutino, Lun-Vie)     | xd
-# | okStart            | free start of doctor in its schedule                 | 2026-12-09T14:00:00-06:00  | 2026-12-09T08:00:00-06:00     | xd
-# | secondStart        | another free start of the same doctor                | 2026-12-11T16:00:00-06:00  | 2026-12-10T08:00:00-06:00     | xd
+# | okStart            | free start of doctor in its schedule                 | 2026-12-16T14:00:00-06:00  | 2026-12-16T08:00:00-06:00     | xd
+# | secondStart        | another free start of the same doctor                | 2026-12-18T16:00:00-06:00  | 2026-12-17T08:00:00-06:00     | xd
 # | takenDoctor        | doctor whose start is already booked                 | 1 (09:00 always taken)     | 8 (same as doctor) | xd
-# | takenStart         | that booked start                                    | 2026-12-08T09:00:00-06:00  | 2026-12-09T08:00:00-06:00 (same as okStart) | xd
-# | outsideStart       | start on the 30-minute grid but outside the schedule | 2026-12-09T09:00:00-06:00  | 2026-12-09T15:00:00-06:00 (afternoon)     | xd
+# | takenStart         | that booked start                                    | 2026-12-15T09:00:00-06:00  | 2026-12-16T08:00:00-06:00 (same as okStart) | xd
+# | outsideStart       | start on the 30-minute grid but outside the schedule | 2026-12-16T09:00:00-06:00  | 2026-12-16T15:00:00-06:00 (afternoon)     | xd
 # | soonStart          | start less than 48 hours ahead                       | 2026-12-01T07:00:00-06:00  | 2026-11-30T08:00:00-06:00 (past Monday)     | xd
-# | farStart           | start more than 3 months ahead                        | 2027-03-10T07:00:00-06:00  | 2027-03-10T08:00:00-06:00     | xd
+# | farStart           | start more than 3 months ahead                        | 2027-06-09T07:00:00-06:00  | 2027-06-09T08:00:00-06:00     | xd
 # | farDoctor          | active doctor of specialty that works at soonStart and farStart | 1               | 8     | xd
 # | minorSpecialty     | specialty a minor may not book                       | 3 (Ginecología)            | 3 (Ginecología)     | xd
 # | minorSpecialtyOk   | specialty (not Pediatría) a minor may book that has doctors who attend minors and doctors who do not | 1 (mock: no doctor attends minors, so []) | 1 (Cardiología: only Dra. Elena Prieto, id 10) | xd
 # | minorDoctor        | doctor of minorSpecialty                             | 4                          | 16 (Dra. Patricia Robles)     | xd
 # | inactiveDoctor     | inactive doctor                                      | 99                         | 20 (DOC-DER-00013)     | xd
 # | inactiveDoctorSpecialty | specialty of inactiveDoctor                     | 1                          | 2 (Dermatología) | xd
-# | slotsDate          | day YYYY-MM-DD on which doctor works, under 3 months | 2026-12-09                 | 2026-12-09     | xd
+# | slotsDate          | day YYYY-MM-DD on which doctor works, under 3 months | 2026-12-16                 | 2026-12-16     | xd
 # | halfDoctor         | another active doctor of specialty, with no pending appointment of adultPatient | 1 | 9 (Dr. Joaquín Ibarra, Vespertino) | xd
-# | halfStart          | free start of halfDoctor at minute 30                | 2026-12-08T07:30:00-06:00  | 2026-12-09T14:30:00-06:00 | xd
+# | halfStart          | free start of halfDoctor at minute 30                | 2026-12-15T07:30:00-06:00  | 2026-12-16T14:30:00-06:00 | xd
 # | base               | API address                                          | http://localhost:3000/api  | http://localhost:3000/api | xd
 # Rules for the database-mode values (the procedure checks in this order, the first failure wins): xd
 # - inactiveDoctor must belong to inactiveDoctorSpecialty (else 400 VALIDATION_ERROR comes first). xd
@@ -58,22 +59,22 @@
 @unknownPatient = 999999
 @specialty = 1
 @doctor = 2
-@okStart = 2026-12-09T14:00:00-06:00
-@secondStart = 2026-12-11T16:00:00-06:00
+@okStart = 2026-12-16T14:00:00-06:00
+@secondStart = 2026-12-18T16:00:00-06:00
 @takenDoctor = 1
-@takenStart = 2026-12-08T09:00:00-06:00
-@outsideStart = 2026-12-09T09:00:00-06:00
+@takenStart = 2026-12-15T09:00:00-06:00
+@outsideStart = 2026-12-16T09:00:00-06:00
 @soonStart = 2026-12-01T07:00:00-06:00
-@farStart = 2027-03-10T07:00:00-06:00
+@farStart = 2027-06-09T07:00:00-06:00
 @farDoctor = 1
 @minorSpecialty = 3
 @minorSpecialtyOk = 1
 @minorDoctor = 4
 @inactiveDoctor = 99
 @inactiveDoctorSpecialty = 1
-@slotsDate = 2026-12-09
+@slotsDate = 2026-12-16
 @halfDoctor = 1
-@halfStart = 2026-12-08T07:30:00-06:00
+@halfStart = 2026-12-15T07:30:00-06:00
 
 ###############################################################################
 # 1. Every GET endpoint (happy path) xd
@@ -276,13 +277,13 @@ Content-Type: application/json
 POST {{base}}/appointments
 Content-Type: application/json
 
-{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-09T13:00:00"}
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-16T13:00:00"}
 
 ### booking: startAt with Z (UTC) instead of -06:00. Expected: 400 VALIDATION_ERROR
 POST {{base}}/appointments
 Content-Type: application/json
 
-{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-09T19:00:00Z"}
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-16T19:00:00Z"}
 
 ### booking: startAt on a date that does not exist (February 30). Expected: 400 VALIDATION_ERROR
 POST {{base}}/appointments

@@ -12,7 +12,9 @@ Needs only **Docker Desktop** (open and running) and **Node.js LTS**; no SQL Ser
 4. Open http://localhost:3000/api/health. It must show `"db":"up"`, and then http://localhost:3000.
 5. Sign in with the accounts and the public demonstration password in [app/README.md](../../app/README.md), section "Demo accounts" (for example `REC-00001`).
 
-`npm run demo:down` stops it and `npm run demo:reset` rebuilds the database from zero. The command creates `.env` with random database passwords; never push `.env`. On Apple Silicon the SQL Server image runs under Docker Desktop's emulation (Rosetta); enable it in Docker Desktop settings if the database does not start. Warning: the app port is open only on this computer (`127.0.0.1`). Inside Docker Desktop every client counts as the hospital network, so do not set `APP_BIND=0.0.0.0` on a shared Wi-Fi: anyone could sign in as administrator with the public demonstration password. For the hospital-network denial demonstration use the manual way (section 7) or see app/README.md, "Quick start with Docker". If the first start is interrupted and the next run says to run `npm run demo:reset`, do that. If the database was built before this version (a volume created earlier has no build mark), run `npm run demo:reset` once. If Docker fails, use the manual way below.
+`npm run demo:down` stops it and `npm run demo:reset` rebuilds the database from zero. The command creates `.env` with random database passwords; never push `.env`. On Apple Silicon the SQL Server image runs under Docker Desktop's emulation (Rosetta); enable it in Docker Desktop settings if the database does not start. Warning: the app port is open only on this computer (`127.0.0.1`). Inside Docker Desktop every client counts as the hospital network, so do not set `APP_BIND=0.0.0.0` on a shared Wi-Fi: anyone could sign in as administrator with the public demonstration password. For the hospital-network denial demonstration use the manual way (section 7) or see app/README.md, "Quick start with Docker". If the first start is interrupted and the next run says to run `npm run demo:reset`, do that. If the database was built before this version (a volume created earlier has no build mark), run `npm run demo:reset` once. `npm run demo:down` and `npm run demo:reset` must get the same `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` and `APP_HOST_PORT` as the `npm run demo` that started it. If port 1433 is already taken, `up` fails: set `DB_HOST_PORT` to a free port (for example `DB_HOST_PORT=14330 npm run demo`). If Docker fails, use the manual way below.
+
+**Demonstration scenarios for SSMS.** To show the sweeps, cancellations, status changes and the history triggers with prepared data, use `espanol/DB/pruebas/preparar_escenarios_demo.sql` and the scripts of `espanol/DB/pruebas/demo_ssms/`; the steps, including how to run them against the Docker container, are in [espanol/DB/pruebas/demo_ssms/README.md](../../espanol/DB/pruebas/demo_ssms/README.md). Stop the app first with `npm run demo -- stop-app`.
 
 ## Manual way (without Docker)
 
@@ -47,7 +49,7 @@ The numbered sections below are the manual way: they prepare a Windows laptop to
 3. Check the "Messages" tab. It must show no red errors.
 4. In a new query, type and run: `ALTER LOGIN app_hospital WITH PASSWORD = N'your-password';`
 
-Do not run the files in `espanol/DB/pruebas/` on this database. They change the demo data.
+Do not run the test files in `espanol/DB/pruebas/` on this database: they change the demo data. The only files of that folder meant for it are `preparar_demo_llegadas.sql`, `preparar_escenarios_demo.sql` and the scripts of `demo_ssms/`.
 
 ## 5. Configure the app
 
@@ -108,20 +110,14 @@ What to say: "Staff functions only answer from the hospital network. The server 
 | `npm` does not work in PowerShell | Use "Command Prompt" (cmd) instead of PowerShell. |
 | A booking gives an error | Create the database again (step 4). Use a date from 48 hours to 3 months in the future. |
 
-## 9. What works and what is missing (2026-12-01)
+## 9. What works and what is missing (2026-12-05)
 
 **Works (on main, with the real database):**
-- Complete database: 49 tables, functions, views, the booking and listing procedures, `app_hospital` permissions, and test data (10 or more per table, except fixed catalogs).
-- Agendar consulta (**Final** screen), with all its validations.
-- Connected **Provisional** screens: Inicio (test patients), Comprobante, Mis citas, Médico (agenda), Recepción (follow-up), Administración (review).
+- Complete database: scripts `001`–`024` (tables, functions, views, procedures for booking, arrivals, cancellations, consultations, services, payments, cashier, identity and administration, `app_hospital` permissions, and test data).
+- Sign-in and sessions (`/login.html`), the identity cutover and the remaining modules, merged on 2026-12-05 (PR 24). Sign in with the accounts and the public demonstration password in [app/README.md](../../app/README.md), section "Demo accounts".
 - Hospital-network-only access on staff routes (section 7).
+- Demonstration scenarios for SSMS (`espanol/DB/pruebas/demo_ssms/`).
 
-**Missing (final submission):**
-- Sign-in and patient registration.
-- Simulated online payment, cancellations, and refunds.
-- Reception check-in (under construction, not on main yet).
-- The doctor's consultation, prescription, and medical record.
-- Services, the cashier sale, and the administrator's catalogs.
-- Final security and the final front end of every screen.
+**Still provisional or missing:** the production network design and payment integration (the online payment is simulated), and the points that the owner documents keep open (P-* and Q-*). The final front end of every screen and the final security review are not claimed as done here: check app/README.md, section 12, before saying a function works.
 
-In the demo, Caja and the functions marked "Vista provisional" are not connected to the database. Say so if the instructor asks.
+In the demo, say so if a function marked "Vista provisional" is not connected to the database when the instructor asks.
