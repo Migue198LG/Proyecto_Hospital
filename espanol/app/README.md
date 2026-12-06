@@ -29,7 +29,7 @@ El archivo `docker-compose.yml` tiene tres servicios: `db` (SQL Server 2019 con 
 
 **Advertencia de red.** El puerto de la aplicación se publica solo en `127.0.0.1` (`APP_BIND`, por omisión `127.0.0.1`). Dentro de Docker Desktop todo cliente llega a la aplicación por la puerta de enlace de Docker (por ejemplo 192.168.65.1), y esa dirección está dentro de `HOSPITAL_NETWORK_CIDRS` por omisión, así que todo cliente cuenta como «la red del hospital» (D-41) y las rutas del personal no distinguen equipos. Poner `APP_BIND=0.0.0.0` para mostrar desde otra computadora deja entrar como administrador a cualquiera de la misma Wi-Fi con la contraseña pública de demostración: hazlo solo en una demostración supervisada y quítalo después. La demostración de la negación por red del hospital necesita la forma sin Docker (sección 7) o un `HOSPITAL_NETWORK_CIDRS` reducido.
 
-**Construcción interrumpida.** Si el primer arranque se interrumpe mientras se construye la base, la siguiente corrida se detiene con «corre npm run demo:reset» en lugar de usar la base parcial. Corre `npm run demo:reset` (borra los datos de la demostración y los construye de nuevo).
+**Construcción interrumpida.** Si el primer arranque se interrumpe mientras se construye la base, la siguiente corrida se detiene con «corre npm run demo:reset» en lugar de usar la base parcial. Corre `npm run demo:reset` (borra los datos de la demostración y los construye de nuevo). Si la base se construyó antes de esta versión (un volumen anterior no tiene la marca de construcción), corre `npm run demo:reset` una vez.
 
 Nunca publiques ni subas `.env`: las contraseñas de `sa` y de la aplicación viven solo ahí (`.env.example` trae marcadores).
 
