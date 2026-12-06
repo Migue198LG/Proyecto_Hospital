@@ -436,7 +436,7 @@ done
 for ronda in 1 2 3 4; do
     RUN=$(( (RANDOM % 9000) + 1000 ))
     PREF="PruebaCatE${RUN}"
-    CODS=$(sql -h -1 -W -Q "SET NOCOUNT ON; DECLARE @a char(3) = 'RAA', @b char(3) = 'RBA'; WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @a) SET @a = 'R' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26); WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional IN (@a, @b)) SET @b = 'R' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26); SELECT @a + ' ' + @b" | head -1 | tr -d '\r')
+    CODS=$(sql -h -1 -W -Q "SET NOCOUNT ON; DECLARE @a char(3) = 'RAA', @b char(3) = 'RBA'; WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @a) SET @a = 'R' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26); WHILE @b = @a OR EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional IN (@a, @b)) SET @b = 'R' + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26); SELECT @a + ' ' + @b" | head -1 | tr -d '\r')
     COD1="${CODS%% *}"; COD2="${CODS##* }"
     if [ -z "$COD1" ] || [ -z "$COD2" ] || [ "$COD1" = "$COD2" ]; then
         echo "FALLA ligas ronda $ronda: no se obtuvieron dos codigos distintos ($CODS)"; FALLAS=$((FALLAS + 1)); continue

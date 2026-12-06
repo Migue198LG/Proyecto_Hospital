@@ -86,6 +86,20 @@ export type ErrorCode =
   | 'STOCK_RULE'
   | 'PERIOD_INVALID'
   | 'READ_FILTER_INVALID'
+  // SPEC-016, SPEC-018 and ADM-28 (030_administracion_revision.sql, block 51230-51249) xd
+  | 'VOID_REQUEST_INVALID'
+  | 'VOID_SALE_NOT_FOUND'
+  | 'VOID_REQUEST_PENDING'
+  | 'SALE_ALREADY_VOIDED'
+  | 'VOID_REQUEST_NOT_FOUND'
+  | 'VOID_REQUEST_DECIDED'
+  | 'VOID_DECIDER_IS_REQUESTER'
+  | 'REVIEW_DECISION_INVALID'
+  | 'VOID_REQUEST_IMMUTABLE'
+  | 'SALE_INCIDENT_NOT_FOUND'
+  | 'SALE_INCIDENT_REVIEWED'
+  | 'PATIENT_RECORD_NOT_FOUND'
+  | 'CATALOG_LOG_IMMUTABLE'
   | 'ALLERGY_NOT_FOUND'
   | 'ALLERGY_NOT_WITHDRAWABLE'
   | 'HEALTH_REPORT_NOT_ALLOWED'
@@ -1071,6 +1085,107 @@ export interface DoctorPatientLogItem {
   cost: number;
   patient: string;
   diagnosis: string | null;
+}
+
+// ---- SPEC-016 sale void requests and review queue, SPEC-018 patient record, ADM-28 catalog change log (030_administracion_revision.sql) ----
+/** POST /api/staff/cashier/void-requests (cashier): a void request for one of the cashier's own finalized sales; an approved void only MARKS the sale (D-118; P-07 open) */
+export interface VoidRequestInput {
+  saleFolio: string;
+  reason: string;
+  evidence?: string | null;
+}
+export interface VoidRequestCreated {
+  requestId: number;
+  folio: string;
+  saleFolio: string;
+  status: 'pending';
+  requestedAt: string;
+}
+/** GET /api/staff/cashier/void-requests: only the cashier's own requests, newest first */
+export interface CashierVoidRequestItem {
+  requestId: number;
+  folio: string;
+  saleFolio: string;
+  saleTotal: number;
+  requestedAt: string;
+  reason: string;
+  evidence: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+/** POST /api/staff/admin/review/voids/:folio/decision (administrator): the reason is mandatory for approval and for rejection */
+export interface VoidDecisionInput {
+  decision: 'approved' | 'rejected';
+  reason: string;
+}
+export interface VoidDecisionResult {
+  requestId: number;
+  folio: string;
+  saleFolio: string;
+  status: 'approved' | 'rejected';
+  decidedAt: string;
+  decisionReason: string;
+  /** True when the latest request of the sale is approved; no money or stock moves (P-07) */
+  saleVoided: boolean;
+}
+export type ReviewQueueKind = 'void_request' | 'sale_incident' | 'custom_service_repeat';
+/** GET /api/staff/admin/review?type=&page=&pageSize= (administrator): only pending items; the total is the count of the home screen. It INCLUDES repeated custom-service descriptions (`custom_service_repeat`), which have no review or closing yet (ADM-18 not built), so they stay counted until the repetition stops existing */
+export interface ReviewQueueItem {
+  kind: ReviewQueueKind;
+  kindLabel: string;
+  referenceId: number;
+  folio: string | null;
+  createdAt: string;
+  description: string;
+  occurrences: number;
+  status: 'pending' | 'open' | 'repeated';
+  saleFolio: string | null;
+  saleTotal: number | null;
+  requester: string | null;
+  evidence: string | null;
+}
+/** POST /api/staff/admin/review/sale-incidents/:id/review */
+export interface SaleIncidentReviewResult {
+  incidentId: number;
+  status: 'reviewed';
+  reviewedAt: string;
+  reviewReason: string;
+}
+/** GET /api/staff/admin/records/patients/:id (administrator; D-35, D-42: never a consultation in progress or the content of an incomplete one; no log row, P-12) */
+export interface PatientRecord {
+  header: { patientId: number; fullName: string; birthDate: string; age: number; gender: string | null; email: string | null; phone: string | null; bloodType: string | null; hasAccount: boolean; active: boolean };
+  health: Array<{ kind: 'allergy' | 'condition' | 'measurement'; description: string; source: string; recordedAt: string; active: boolean }>;
+  appointments: Array<{
+    appointmentId: number; folio: string; startAt: string; doctor: string; specialty: string; status: string; statusCode: number; price: number;
+    consultationState: 'in_progress' | 'issued' | 'incomplete' | null; consultationNote: string | null; prescriptionFolio: string | null;
+    caseDeclaredBy: string | null; careProvided: string | null; patientChoice: string | null; caseState: string | null;
+  }>;
+  prescriptions: Array<{
+    prescriptionId: number; folio: string; appointmentFolio: string; issuedAt: string; doctor: string; weightKg: number | null; heightCm: number | null;
+    findings: string | null; diagnosis: string | null; treatment: string | null; treatmentDuration: string | null; notes: string | null;
+  }>;
+  prescriptionLines: Array<{ prescriptionFolio: string; kind: 'medication' | 'service'; lineNumber: number; itemText: string; instructions: string }>;
+  services: Array<{
+    reservationFolio: string; serviceRequestId: number; serviceName: string; laboratory: string; unitPrice: number; quantity: number; scheduledAt: string;
+    fulfillment: string; resultSummary: string | null;
+  }>;
+  payments: Array<{ kind: 'consultation_payment' | 'service_payment' | 'refund'; reference: string; amount: number; occurredAt: string; status: string }>;
+  sales: Array<{ folio: string; soldAt: string; cashierId: string; total: number; voided: boolean }>;
+}
+/** GET /api/staff/admin/logs/catalog?from=&to=&serviceId=&page=&pageSize= (ADM-28: service catalog changes, insert-only) */
+export interface CatalogChangeLogItem {
+  logId: number;
+  loggedAt: string;
+  entity: 'service';
+  entityId: number;
+  entityName: string | null;
+  operation: 'insert' | 'update';
+  field: string;
+  previousValue: string | null;
+  newValue: string | null;
+  actor: string | null;
+  reason: string | null;
 }
 
 // Free follow-up and free replacement appointments (SPEC-006; D-80, D-101, D-102; 029_reposicion_gratuita.sql) xd

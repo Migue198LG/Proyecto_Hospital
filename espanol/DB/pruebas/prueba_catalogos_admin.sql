@@ -272,8 +272,9 @@ INSERT INTO #ctx (k, v) VALUES ('adm_inactivo', @id_ident);
 SET @sql = N'EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm_inactivo}'', @nombre = N''{pref}NoAdm'', @codigo = ''ZZZ'', @precio = 100;';
 EXEC #esperar N'CA-06: un administrador inactivo no crea una especialidad (51040)', @sql, 51040;
 EXEC #igual N'CA-06: ninguno de esos rechazos escribio en los catalogos', 'f0';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.objects WHERE name IN (N'usp_quitar_bloque_horario', N'bitacora_cambio_catalogo', N'vw_admin_cambios_catalogo', N'usp_registrar_cambio_catalogo')) THEN 1 ELSE 0 END;
-EXEC #verificar N'No existen "Quitar bloque" (ADM-11) ni la bitacora de cambios del catalogo (ADM-28, propuesta)', @ok, N'existe un objeto fuera de alcance';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.objects WHERE name IN (N'usp_quitar_bloque_horario', N'vw_admin_cambios_catalogo', N'usp_registrar_cambio_catalogo')) THEN 1 ELSE 0 END;
+-- ADM-28 ya se construyo PROVISIONALMENTE en 030 con la tabla bitacora_cambio_catalogo (escrita por disparadores); este caso solo vigila los nombres que 011 no usa xd
+EXEC #verificar N'No existen "Quitar bloque" (ADM-11) ni procedimientos o vistas de cambios del catalogo dentro de 011', @ok, N'existe un objeto fuera de alcance';
 
 -- ===== Permisos de la aplicacion (CA-06 con la identidad de la aplicacion) xd
 SET @sql = N'EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{rec}'', @nombre = N''{pref}NoAdm'', @codigo = ''ZZZ'', @precio = 100;';
