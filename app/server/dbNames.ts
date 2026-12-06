@@ -4,7 +4,7 @@
 export const PROC_LIST_SPECIALTIES = 'usp_listar_especialidades'; // @id_paciente int NULL -> id, code, name, price xd
 export const PROC_LIST_DOCTORS = 'usp_listar_doctores'; // @id_especialidad smallint, @id_paciente int NULL -> id, name, shift, days ("Lunes,Martes") xd
 export const PROC_DOCTOR_SLOTS = 'usp_horarios_doctor'; // @id_doctor int, @fecha date -> startAt, endAt (datetime2(3), UTC) xd
-export const PROC_BOOK_APPOINTMENT = 'usp_agendar_cita'; // @id_paciente int, @id_doctor int, @id_especialidad smallint, @fecha_inicio datetimeoffset(3) -> folio, status, paymentReference, paymentDeadline (UTC), price xd
+export const PROC_BOOK_APPOINTMENT = 'usp_agendar_cita'; // @id_cuenta_actor int (session account, mandatory since 015), @id_paciente int, @id_doctor int, @id_especialidad smallint, @fecha_inicio datetimeoffset(3) -> folio, status, paymentReference, paymentDeadline (UTC), price xd
 
 export const PROC_REGISTER_ARRIVAL = 'usp_registrar_llegada'; // @id_cita int, @tipo_documento varchar(10), @documento_otro nvarchar(60) NULL, @id_tutor int NULL, @notas nvarchar(300) NULL, @identificador_recepcion varchar(20) -> folio, patient, doctor, room, arrivedAt (UTC) xd
 
@@ -30,18 +30,18 @@ export const PARAMS = {
 // Views (SELECT only) xd
 export const VIEW_DOCTOR_AGENDA = 'vw_agenda_doctor'; // id_doctor, doctor, especialidad, id_cita, folio, id_paciente, paciente, fecha_local date, hora_inicio_local time, hora_fin_local time, consultorio, id_estado_cita, estado, precio xd
 export const VIEW_RECEPTION_FOLLOW_UP = 'vw_seguimiento_recepcion'; // tipo_seguimiento, id_cita, folio, paciente, doctor, consultorio, fecha_local, hora_inicio_local, minutos_transcurridos xd
-export const VIEW_DEMO_PATIENTS = 'vw_pacientes_demo'; // id, name, birthDate ('YYYY-MM-DD') xd
-export const VIEW_PATIENT_APPOINTMENTS = 'vw_citas_paciente'; // PatientAppointment columns plus id_paciente xd
+export const VIEW_DEMO_PATIENTS = 'vw_pacientes_demo'; // not readable by the app since 015 (REVOKE); mock mode only. id, name, birthDate ('YYYY-MM-DD') xd
+export const VIEW_PATIENT_APPOINTMENTS = 'vw_citas_paciente'; // not readable by the app since 015 (use usp_listar_citas_paciente). PatientAppointment columns plus id_paciente xd
 export const VIEW_PATIENT_APPOINTMENTS_PATIENT_COLUMN = 'id_paciente'; // filter column of the view above xd
 export const VIEW_ADMIN_REVIEW = 'vw_revision_administrador'; // tipo_revision, id_referencia, fecha datetime2, descripcion, ocurrencias, estado xd
 export const VIEW_RECEPTION_ARRIVALS = 'vw_llegadas_recepcion'; // appointmentId, folio, patient, isMinor, guardianId, guardianName, doctor, room (code), startAt, endAt (UTC), status, paid, arrivedAt (UTC or NULL), windowOpen xd
 
 // Cancellation and refunds (SPEC-013, D-89) xd
-export const PROC_CANCELLATION_PREVIEW = 'usp_vista_previa_cancelacion'; // @folio varchar(20), @id_paciente int -> result set 1: folio, status, cancelable, reason, startAt, paidAmount, currentPercent, estimatedRefund; result set 2: percent, fromAt, toAt, isCurrent xd
-export const PROC_CANCEL_APPOINTMENT = 'usp_cancelar_cita'; // @folio varchar(20), @id_paciente int -> folio, status, refundPercent, refundAmount, refundState xd
+export const PROC_CANCELLATION_PREVIEW = 'usp_vista_previa_cancelacion'; // @id_cuenta_actor int (mandatory since 015), @folio varchar(20), @id_paciente int -> result set 1: folio, status, cancelable, reason, startAt, paidAmount, currentPercent, estimatedRefund; result set 2: percent, fromAt, toAt, isCurrent xd
+export const PROC_CANCEL_APPOINTMENT = 'usp_cancelar_cita'; // @id_cuenta_actor int (mandatory since 015), @folio varchar(20), @id_paciente int -> folio, status, refundPercent, refundAmount, refundState xd
 export const PROC_CANCEL_APPOINTMENT_RECEPTION = 'usp_cancelar_cita_recepcion'; // @folio varchar(20), @identificador_recepcion varchar(20) -> same row as above xd
 export const PROC_RUN_SWEEPS = 'usp_ejecutar_barridos'; // @retraso_reembolso_minutos int (1-1440) -> expiredCount, noShowCount, completedRefunds xd
-export const VIEW_PATIENT_REFUNDS = 'vw_reembolsos_paciente'; // id_paciente, refundId, folio, specialty, doctor, paidAmount, percent, amount, origin, state, requestedAt, executedAt xd
+export const VIEW_PATIENT_REFUNDS = 'vw_reembolsos_paciente'; // not readable by the app since 015 (use usp_listar_reembolsos_paciente). id_paciente, refundId, folio, specialty, doctor, paidAmount, percent, amount, origin, state, requestedAt, executedAt xd
 export const VIEW_RECENT_CANCELLATIONS = 'vw_cancelaciones_recientes'; // folio, status, patient, doctor, startAt, canceledAt, canceledBy, refundAmount xd
 
 // Doctor cancellation requests (SPEC-014) xd
@@ -74,3 +74,56 @@ export const VIEW_ADMIN_RECEPTIONIST_ACCOUNTS = 'vw_cuentas_recepcion_admin'; //
 export const PROC_PAY_APPOINTMENT = 'usp_pagar_cita_simulado'; // @folio varchar(20), @id_paciente int, @id_cuenta_actor int, @clave_idempotencia uniqueidentifier -> folio, outcome, appointmentStatus, paymentState, amount, paidAt (UTC or NULL), transactionId, refundAmount, refundState, replayed xd
 export const PROC_PAYMENT_DETAIL = 'usp_detalle_pago_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> folio, appointmentStatus, paymentState, paymentReference, paymentDeadline (UTC or NULL), amount, currency, paidAt (UTC or NULL), receiptAvailable, isFree xd
 export const PROC_RECEIPT_DATA = 'usp_datos_comprobante_cita'; // @id_cuenta_actor int, @id_paciente int, @folio varchar(20) -> receipt data without the PDF (the PDF and its route wait for the owner, PD-7); not used by a route yet xd
+
+// Lists of M4-C (017_listas_llegadas.sql): views with the clock; the route filters by localDate (and, for the doctor, by identificador_doctor) xd
+export const VIEW_ARRIVAL_REGISTRY = 'vw_registro_llegadas'; // kind, itemId, folio, patient, isMinor, guardianId, guardianName, doctor, service, place, technician, startAt, endAt (UTC), localDate, shift, statusCode, status, paid, isFree, channel, arrivedAt (UTC or NULL), windowState xd
+export const VIEW_DOCTOR_CONSULTATIONS = 'vw_consultas_doctor'; // appointmentId, folio, patient, isMinor, startAt, endAt (UTC), localDate, room (code), statusCode, status, isFree, arrivedAt (UTC or NULL), consultationState, identificador_doctor xd
+export const VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN = 'identificador_doctor'; // filter column of the view above xd
+// Registration of people (016_registro_personas.sql; D-116). The hash of the initial password is computed by the server (Argon2id, D-88) xd
+export const PROC_REGISTER_STAFF = 'usp_registrar_empleado'; // @hash_token, @codigo_rol, @nombre, @apellido_paterno, @apellido_materno, @curp, @numero_empleado, @fecha_contratacion, @correo_contacto, @telefono, @id_especialidad, @cedula_profesional, @atiende_menores, @hash_contrasena, @ip_cliente -> employeeId, accountId, role, identifier, fullName xd
+export const VIEW_RECEPTION_STAFF = 'vw_personal_recepcion'; // employeeId, kind, fullName, employeeNumber, identifier, active, specialtyId, specialty, professionalLicense, attendsMinors, laboratory, ... xd
+// Consultation, prescription and incomplete care (M5, 018_consultas.sql). The doctor and the receptionist are the identifier of the session (never a number from the request) xd
+export const PROC_START_CONSULTATION = 'usp_iniciar_consulta'; // @folio_cita, @identificador_doctor -> set 1: the consultation (folio, patient, ..., revision, alreadyStarted), set 2: medications, set 3: services xd
+export const PROC_GET_CONSULTATION = 'usp_obtener_consulta'; // @folio_cita, @identificador_doctor -> the same three sets xd
+export const PROC_SAVE_CONSULTATION = 'usp_guardar_consulta'; // @folio_cita, @identificador_doctor, @revision varchar(18), @peso_kg, @estatura_m, @hallazgos, @diagnostico, @tratamiento, @duracion, @observaciones, @desenlace, @medicamentos (JSON), @servicios (JSON) -> revision, savedAt xd
+export const PROC_CLOSE_CONSULTATION = 'usp_cerrar_consulta'; // @folio_cita, @identificador_doctor, @revision, @ip_cliente -> prescriptionFolio, issuedAt, appointmentFolio, appointmentStatus xd
+export const PROC_DECLARE_INCOMPLETE = 'usp_declarar_consulta_incompleta'; // @folio_cita, @identificador_doctor, @motivo, @atencion, @ip_cliente -> caseId, appointmentFolio, appointmentStatus xd
+export const PROC_DECLARE_INCOMPLETE_RECEPTION = 'usp_declarar_consulta_incompleta_recepcion'; // @folio_cita, @identificador_recepcion, @motivo, @atencion, @ip_cliente -> the same row xd
+export const PROC_DOCTOR_PRESCRIPTION = 'usp_obtener_receta_doctor'; // @identificador_doctor, @folio (prescription or appointment folio) -> set 1: the prescription, set 2: medications, set 3: services xd
+export const PROC_PATIENT_PRESCRIPTION = 'usp_obtener_receta_paciente'; // @id_cuenta_actor, @id_paciente, @folio -> the same three sets xd
+export const PROC_LIST_PATIENT_PRESCRIPTIONS = 'usp_listar_recetas_paciente'; // @id_cuenta_actor, @id_paciente -> appointmentFolio, prescriptionFolio, issuedAt, doctor, specialty xd
+export const VIEW_RECEPTION_CONSULTATIONS_IN_PROGRESS = 'vw_consultas_en_curso_recepcion'; // folio, patient, doctor, room, startAt, startedAt, windowEndsAt, canDeclare (no clinical content) xd
+// Cashier (SPEC-015, M7; 012_ventas_caja.sql, 020_administracion_lecturas.sql), lane L6. The actor is @identificador_cajero = the session's identifier (D-87) xd
+export const PROC_CASHIER_FIND_PRESCRIPTION = 'usp_buscar_receta_caja'; // @identificador_cajero, @folio varchar(8000) -> folio, lineNumber (NULL when the prescription has no lines), medicationName; no rows when the folio is not an issued prescription xd
+export const PROC_CASHIER_COLLECT_SALE = 'usp_cobrar_venta'; // @identificador_cajero, @token_cobro, @id_paciente, @id_cliente_sin_cuenta, @nombre_cliente, @lineas (JSON [{idMedicamento, cantidad}]), @total_esperado, @origen_receta, @folio_receta, @receta_confirmada, @registro_antibiotico_anotado, @vigencia_y_saldo_confirmados, @accion_documento -> the columns of vw_recibos_caja plus alreadyCollected xd
+export const VIEW_CASHIER_STOCK = 'vw_existencias_caja'; // medicationId, name, presentation, saleUnit, fraction, prescriptionRequired, antibiotic, unitPrice, stock xd
+export const VIEW_CASHIER_PATIENT_SEARCH = 'vw_busqueda_paciente_caja'; // patientId, fullName, email xd
+export const VIEW_CASHIER_CUSTOMER_SEARCH = 'vw_busqueda_cliente_caja'; // customerId, fullName (020) xd
+export const VIEW_CASHIER_RECEIPTS = 'vw_recibos_caja'; // saleId, folio, soldAt, cashierId, buyer, buyerKind, prescriptionSource, prescriptionFolio, documentAction, lineCount, total, status xd
+export const VIEW_CASHIER_RECEIPT_LINES = 'vw_lineas_recibo_caja'; // saleId, folio, lineNumber, itemKind, itemId, itemName, presentation, saleUnit, quantity, unitPrice, lineTotal xd
+
+// Administrator catalogs (SPEC-017, M8; 011_catalogos_admin.sql). Every procedure takes @identificador_administrador (D-87); an omitted optional field is sent as NULL xd
+export const PROC_ADMIN_CREATE_SPECIALTY = 'usp_crear_especialidad'; // @nombre, @codigo, @precio xd
+export const PROC_ADMIN_EDIT_SPECIALTY = 'usp_editar_especialidad'; // @id_especialidad, @nombre, @precio; @codigo is NEVER sent (the code never changes) xd
+export const PROC_ADMIN_SET_SPECIALTY_STATE = 'usp_cambiar_estado_especialidad'; // @id_especialidad, @activo xd
+export const PROC_ADMIN_CREATE_SERVICE = 'usp_crear_servicio'; // @nombre, @descripcion, @precio, @ambito, @ids_especialidad (JSON array), @reservable_en_linea xd
+export const PROC_ADMIN_EDIT_SERVICE = 'usp_editar_servicio'; // @id_servicio, @nombre, @descripcion, @precio, @ambito, @ids_especialidad, @reservable_en_linea, @activo xd
+export const PROC_ADMIN_CREATE_MEDICATION = 'usp_crear_medicamento'; // @nombre, @presentacion, @unidad_venta, @precio_unitario, @clase_dispensacion, @es_antibiotico xd
+export const PROC_ADMIN_EDIT_MEDICATION = 'usp_editar_medicamento'; // @id_medicamento, @precio_unitario, @unidad_venta, @clase_dispensacion, @es_antibiotico xd
+export const PROC_ADMIN_SET_MEDICATION_STATE = 'usp_cambiar_estado_medicamento'; // @id_medicamento, @activo xd
+export const PROC_ADMIN_STOCK_ENTRY = 'usp_registrar_entrada_inventario'; // @id_medicamento, @cantidad, @motivo -> medicationId, stock xd
+export const PROC_ADMIN_STOCK_ADJUSTMENT = 'usp_registrar_ajuste_inventario'; // @id_medicamento, @cantidad, @motivo -> medicationId, stock xd
+export const PROC_ADMIN_CREATE_ROOM = 'usp_crear_consultorio'; // @codigo, @nombre, @piso xd
+export const PROC_ADMIN_EDIT_ROOM = 'usp_editar_consultorio'; // @id_consultorio, @codigo, @nombre, @piso xd
+export const PROC_ADMIN_SET_ROOM_STATE = 'usp_cambiar_estado_consultorio'; // @id_consultorio, @activo xd
+export const VIEW_ADMIN_SPECIALTIES = 'vw_admin_especialidades'; // specialtyId, name, code, price, active, activeDoctors xd
+export const VIEW_ADMIN_SERVICES = 'vw_admin_servicios'; // serviceId, name, description, price, scope, specialtyIds (JSON text), specialties, onlineBookable, prescriptionRequired, isCustom, active, ... xd
+export const VIEW_ADMIN_MEDICATIONS = 'vw_admin_medicamentos'; // medicationId, name, presentation, saleUnit, unitPrice, stock, fraction, prescriptionRequired, antibiotic, active xd
+export const VIEW_ADMIN_STOCK_MOVEMENTS = 'vw_admin_movimientos_inventario'; // movementId, medicationId, medication, type, quantity, reason, creatorType, actor, createdAt xd
+export const VIEW_ADMIN_ROOMS = 'vw_admin_consultorios'; // roomId, code, name, floor, active, activeBlocks xd
+
+// Log reads (SPEC-018 minimum and the doctor's patient log; 020_administracion_lecturas.sql). Each procedure returns one page and the total in the OUTPUT parameter @total.
+// The application never reads the log tables or their views: only these procedures (RN-17, D-51) xd
+export const PROC_ADMIN_APPOINTMENT_STATUS_LOG = 'usp_listar_bitacora_estado_cita'; // @identificador_administrador, @desde date, @hasta date, @folio, @pagina, @tamano, @total OUTPUT -> logId, loggedAt (UTC), folio, previousStatus, newStatus, cost, policy, band, refundedAmount, actor, reason xd
+export const PROC_ADMIN_CONSULTATION_HISTORY = 'usp_listar_historial_consulta'; // same parameters -> logId, loggedAt (UTC), username, role, ip, folio, doctor, patient, prescriptionFolio, outcome, specialty, room xd
+export const PROC_DOCTOR_PATIENT_LOG = 'usp_listar_bitacora_citas_paciente'; // @identificador_doctor, @id_paciente, @nombre_paciente, @pagina, @tamano, @total OUTPUT -> logId, loggedAt, folio, appointmentAt, status, doctor, specialty, cost, patient, diagnosis xd

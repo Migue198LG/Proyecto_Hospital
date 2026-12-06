@@ -2,6 +2,22 @@
 
 Este instructivo prepara una laptop con Windows para presentar la app con la base de datos real. Haz cada paso en orden. La guía completa está en [app/README.md](../../app/README.md).
 
+## La forma más rápida: Docker (recomendada)
+
+Solo necesitas **Docker Desktop** (abierto y en ejecución) y **Node.js LTS**; sin SQL Server, SSMS ni pasos manuales de base de datos.
+
+1. Baja el proyecto (sección 2 de la forma manual, más abajo).
+2. Escribe: `cd app`
+3. Escribe: `npm run demo` (la primera vez descarga SQL Server 2019 y construye todo; tarda unos minutos).
+4. Abre http://localhost:3000/api/health. Debe mostrar `"db":"up"`, y luego http://localhost:3000.
+5. Inicia sesión con las cuentas y la contraseña pública de demostración de [app/README.md](../../app/README.md), sección «Cuentas de demostración» (por ejemplo `REC-00001`).
+
+`npm run demo:down` lo detiene y `npm run demo:reset` reconstruye la base desde cero. El comando crea `.env` con contraseñas aleatorias de la base; nunca subas `.env`. En Apple Silicon la imagen de SQL Server corre con la emulación de Docker Desktop (Rosetta); actívala en los ajustes de Docker Desktop si la base no arranca. Advertencia: el puerto de la app queda abierto solo en esta computadora (`127.0.0.1`). Dentro de Docker Desktop todo cliente cuenta como red del hospital, así que no pongas `APP_BIND=0.0.0.0` en una Wi-Fi compartida: cualquiera podría entrar como administrador con la contraseña pública de demostración. Para la demostración de la negación por red del hospital usa la forma manual (sección 7) o ve app/README.md, «Inicio rápido con Docker». Si el primer arranque se interrumpe y la siguiente corrida dice que corras `npm run demo:reset`, hazlo. Si Docker falla, usa la forma manual de abajo.
+
+## Forma manual (sin Docker)
+
+Las secciones numeradas de abajo son la forma manual: preparan una laptop con Windows para presentar la app con la base de datos real.
+
 ## 1. Instala esto (una sola vez)
 
 1. Git: https://git-scm.com/downloads

@@ -8,6 +8,54 @@
 
 La aplicación web del hospital (D-85): Node.js + TypeScript + Express + `mssql` en el servidor; HTML + Tailwind CSS + TypeScript en el navegador. Funciona en dos modos: con datos falsos (`USE_MOCKS=true`, sin base de datos) o con la base de datos real de SQL Server (`USE_MOCKS=false`). La base se construye con `espanol/DB/hospital_completo.sql`, que se genera a partir de `001`–`009` con `python3 scripts/db_build_script.py`. Nunca edites `hospital_completo.sql` a mano.
 
+## Inicio rápido con Docker (un comando)
+
+Es la forma de correr todo el sistema en otra máquina que solo tiene **Docker Desktop** (encendido) y **Node.js**. SQL Server 2019 corre en un contenedor (D-85), así que no se instala nada más.
+
+```bash
+cd app
+npm run demo
+```
+
+(`node scripts/demo.mjs` desde la raíz del repositorio hace lo mismo.) La primera vez crea `.env` en la raíz del repositorio con contraseñas aleatorias para `sa` y para el login de la aplicación (fuera de Git y nunca se imprimen), construye las imágenes, crea una sola vez la base `Hospital` desde `espanol/DB/hospital_completo.sql` y arranca la aplicación. Después abre http://localhost:3000 y revisa http://localhost:3000/api/health (`{"ok":true,"db":"up"}`).
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run demo` | Crea `.env` si falta, luego construye y arranca la pila. Los datos persisten entre ejecuciones. |
+| `npm run demo:down` | Detiene la pila y conserva los datos. |
+| `npm run demo:reset` | Borra el volumen de la base y la construye de nuevo desde cero (demostración limpia). |
+
+El archivo `docker-compose.yml` tiene tres servicios: `db` (SQL Server 2019 con verificación de salud), `db-init` (corre una sola vez: construye la base y pone la contraseña del login `app_hospital` desde `.env`) y `app` (la imagen de `app/Dockerfile`). `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` (1433 por omisión, publicado solo en `127.0.0.1`) y `APP_HOST_PORT` (3000 por omisión), en el entorno o en `.env`, cambian el nombre del proyecto y los puertos del anfitrión. En Apple Silicon la imagen de SQL Server (solo amd64, tanto la 2019 como la 2022) corre con la emulación de Docker Desktop (Rosetta); actívala en los ajustes de Docker Desktop si la base no arranca. `MSSQL_IMAGE` permite elegir otra imagen.
+
+**Advertencia de red.** El puerto de la aplicación se publica solo en `127.0.0.1` (`APP_BIND`, por omisión `127.0.0.1`). Dentro de Docker Desktop todo cliente llega a la aplicación por la puerta de enlace de Docker (por ejemplo 192.168.65.1), y esa dirección está dentro de `HOSPITAL_NETWORK_CIDRS` por omisión, así que todo cliente cuenta como «la red del hospital» (D-41) y las rutas del personal no distinguen equipos. Poner `APP_BIND=0.0.0.0` para mostrar desde otra computadora deja entrar como administrador a cualquiera de la misma Wi-Fi con la contraseña pública de demostración: hazlo solo en una demostración supervisada y quítalo después. La demostración de la negación por red del hospital necesita la forma sin Docker (sección 7) o un `HOSPITAL_NETWORK_CIDRS` reducido.
+
+**Construcción interrumpida.** Si el primer arranque se interrumpe mientras se construye la base, la siguiente corrida se detiene con «corre npm run demo:reset» en lugar de usar la base parcial. Corre `npm run demo:reset` (borra los datos de la demostración y los construye de nuevo).
+
+Nunca publiques ni subas `.env`: las contraseñas de `sa` y de la aplicación viven solo ahí (`.env.example` trae marcadores).
+
+Ajustes de la pila (todos en `.env`; `.env.example` los explica):
+
+| Variable | Significado |
+| --- | --- |
+| `HOSPITAL_NETWORK_CIDRS` | Direcciones y rangos, separados por comas, que cuentan como «la red del hospital» para las rutas del personal (D-41; vacío niega todo). Dentro de Docker el navegador llega a la aplicación por la puerta de enlace de Docker, así que el valor por omisión lista `127.0.0.1/32`, `::1/128`, `172.16.0.0/12` (Linux y Windows) y `192.168.65.0/24` (Docker Desktop para Mac). Para demostrar la negación, redúcelo a un rango que no sea tuyo (por ejemplo `10.99.99.0/24`) y corre `npm run demo` otra vez. |
+| `DB_TRUST_SERVER_CERTIFICATE` | `true` por omisión: la base del contenedor usa un certificado autofirmado, así que la aplicación debe confiar en él. Con una base de certificado real, pon `false`. |
+
+### Cuentas de demostración
+
+Todas las cuentas sembradas comparten una contraseña de demostración pública y ficticia: **`demo-hospital-2026`**. Es la única credencial que puede publicarse; solo sirve en las cuentas sembradas de esta versión académica. Las cuentas están en `espanol/DB/007_datos_prueba.sql`; cada una se guarda como un hash Argon2id (D-88).
+
+| Rol | Valor de acceso (escríbelo tal cual) | Notas |
+| --- | --- | --- |
+| Administrador | `ADM-00001` | Rutas del personal: solo desde la red del hospital. |
+| Recepcionista | `REC-00001`, `REC-00002` | `REC-00003` está inactiva (para mostrar el estado desactivado). |
+| Cajero | `CAJ-00001`, `CAJ-00002` | `CAJ-00003` está inactivo. |
+| Médico | `DOC-CAR-00001` a `DOC-CAR-00004` (Cardiología) y los otros 36 médicos activos, con un identificador por código de especialidad (`DOC-PED-...`, `DOC-DER-...`, etcétera) | `DOC-DER-00013` está inactivo. |
+| Paciente | `anapaula.ibanez@correo.demo`, `camila.rios@correo.demo`, `diego.salazar@correo.demo`, `emilio.castaneda@correo.demo`, `fernanda.castaneda@correo.demo`, `hugo.barajas@correo.demo`, `javier.ramirez@correo.demo`, `lucia.hernandez@correo.demo`, `sofia.mendoza@correo.demo` | `rodrigo.paredes@correo.demo` está inactivo. Los menores no tienen cuenta propia: reserva por ellos un tutor con cuenta. |
+
+Las personas que crea `espanol/DB/pruebas/preparar_demo_llegadas.sql` («Demo Llegada») usan la misma contraseña. Los hashes de token de `acceso_tutor` en la siembra conservan su marcador porque son tokens, no contraseñas.
+
+Para generar un hash de otra contraseña (por ejemplo en una copia de pruebas), corre `DEMO_PASSWORD='<contraseña>' npx tsx scripts/hash-demo-password.ts` desde `app/`.
+
 ## 2. Preparar SQL Server en Windows (una sola vez)
 
 1. Abre **SQL Server Configuration Manager** → SQL Server Network Configuration → Protocols for `<tu instancia>` → clic derecho en **TCP/IP** → Enable.
@@ -46,7 +94,7 @@ El script crea el login `app_hospital` con una contraseña aleatoria que nadie c
 ALTER LOGIN app_hospital WITH PASSWORD = N'elige-una-contraseña';
 ```
 
-Nunca la subas al repositorio. Este login solo puede ejecutar los procedimientos almacenados de la app y leer cuatro vistas, `vw_pacientes_demo`, `vw_citas_paciente`, `vw_agenda_doctor` y `vw_seguimiento_recepcion` (D-51).
+Nunca la subas al repositorio. Este login solo puede ejecutar los procedimientos almacenados de la app y leer las vistas del personal, como `vw_agenda_doctor` y `vw_seguimiento_recepcion`; desde 015 ya no lee `vw_pacientes_demo`, `vw_citas_paciente` ni `vw_reembolsos_paciente` (D-51).
 
 ## 5. Configurar la app
 
@@ -272,7 +320,7 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 - Solicitudes de cancelación del médico (script de la base `010_solicitudes_cancelacion.sql`, SPEC-014, D-36): el médico solicita y recepción decide; las rutas del médico funcionan desde cualquier lugar con sesión de médico (D-99) y las de recepción solo desde la red del hospital. El médico y recepción son las cuentas con sesión iniciada de cada rol (SPEC-009). Rutas: `POST /api/staff/doctor/cancellation-requests` con `{"folio":"CIT-2026-000001","reason":"..."}` (201, de 1 a 300 caracteres), `GET /api/staff/doctor/cancellation-requests` (`DoctorCancellationRequestItem[]`; `isOpen` da la marca de la agenda), `GET /api/staff/reception/cancellation-requests` (`ReceptionCancellationRequestItem[]`, `canDecide`) y `POST /api/staff/reception/cancellation-requests/:id/decision` con `{"decision":"approve"}` o `{"decision":"reject","reason":"..."}` (rechazar exige motivo; aprobar cancela la cita al estatus 5 y crea el reembolso del 100 % en proceso; en una cita gratuita de seguimiento o de reemplazo (D-80) la solicitud se rechaza y aprobar una pendiente responde `CANCEL_REQUEST_NOT_ALLOWED` (51023), así que recepción solo puede rechazarla: lectura de P-34 aceptada por el dueño el 2026-12-05 para fusionar, la pregunta sigue abierta). Códigos: `CANCEL_REQUEST_NOT_ALLOWED` (51023, 422), `CANCEL_REQUEST_ALREADY_PENDING` (51024, 409), `CANCEL_REQUEST_NOT_PENDING` (51025, 409), `CANCEL_REQUEST_APPOINTMENT_CHANGED` (51026, 409) y `CANCEL_REQUEST_TOO_LATE` (51027, 422); un folio o una solicitud desconocidos dan `APPOINTMENT_NOT_FOUND` (51019, 404) con un texto propio del rol. Si la cuenta de la sesión deja de ser válida a mitad de la petición, 51022 se responde como 401 `SESSION_INVALID`; los roles se aplican, así que un médico no puede aprobar y recepción no puede solicitar.
 - Identidad y sesiones (módulo M1, script de la base `013_identidad_sesiones.sql`, SPEC-009): `POST /api/auth/login` (cuerpo `{"access":"<correo o identificador del personal>","password":"..."}`), `POST /api/auth/logout`, `GET /api/auth/session`, `PATCH /api/me/email` y `PATCH /api/me/password` (paciente), `PATCH /api/staff/me/contact` y `PATCH /api/staff/me/password` (médico), `GET /api/staff/admin/receptionist-accounts` con `POST .../:accountId/deactivate` y `/reactivate` (administración) y `POST /api/staff/reception/staff/:employeeId/status` (recepción; la baja de un médico se rechaza hasta que el módulo M2 aporte la revisión de las citas futuras, REC-35). La sesión es un token opaco en una cookie `HttpOnly`; la base solo guarda su SHA-256 y las contraseñas se procesan con Argon2id en el servidor (D-88). Todo POST, PATCH, PUT y DELETE necesita un `Origin` que esté en `APP_ORIGIN` o que sea igual al `Host` de la petición (un navegador de otro dispositivo por HTTP simple no envía `Sec-Fetch-Site`, así que la demostración desde una dirección de la red local funciona sin listarla; el servidor de desarrollo de Vite alcanzado por dirección de la red local sí debe listarse) o `Sec-Fetch-Site: same-origin`, si no, 403 `ORIGIN_REJECTED`. El orden en las rutas del personal es red, sesión y rol. Códigos (los números 51075 a 51083 son un bloque provisional): `SESSION_INVALID` (51075, 401), `ACCOUNT_INACTIVE` (51076, 403), `PASSWORD_STALE` (51077, 409), `EMAIL_TAKEN` (51078, 409), `ACCOUNT_ACTION_NOT_ALLOWED` (51079, 403), `ACCOUNT_STATE_UNCHANGED` (51080, 409), `ACCOUNT_NOT_FOUND` (51081, 404) y `PATIENT_ACCESS_DENIED` (51082, 403); solo de la aplicación: `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, el bloqueo de D-103, provisional hasta Q-2).
 - Variables de entorno del módulo de identidad (todas en `app/.env.example`): `APP_ORIGIN`, `SESSION_COOKIE_NAME`, `SESSION_COOKIE_SAMESITE`, `SESSION_COOKIE_SECURE`, `SESSION_IDLE_MINUTES` (vacío, el valor por omisión, significa sin vencimiento por inactividad, Q-2) y `SESSION_MAX_MINUTES` (vida absoluta desde el inicio de sesión, por omisión 480 minutos = 8 horas, D-103; vacío significa sin límite), `PASSWORD_REVOKE_OTHER_SESSIONS`, `LOGIN_THROTTLE_MAX_ATTEMPTS` y `LOGIN_THROTTLE_WINDOW_MINUTES` (por omisión 5 y 15, D-103: 5 fallos consecutivos (desde el último éxito, sin límite de tiempo) del mismo valor de acceso, desde cualquier dirección, rechazan ese valor durante los 15 minutos completos contados desde el 5.º fallo con `RATE_LIMITED`, y cada 5.º fallo de la racha inicia un bloqueo nuevo; los intentos concurrentes se serializan por valor de acceso dentro del proceso; vacío significa apagado) y `STAFF_ROLES_NETWORK_ONLY`. `DEMO_RECEPTIONIST_LOGIN` y `DEMO_DOCTOR_LOGIN` ya no existen (D-87 terminó). Las pantallas actuales todavía no envían credenciales, así que contra el servidor reciben 401 hasta que se fusionen la pantalla de inicio de sesión (UI-C01) y las funciones de sesión de `api.ts`.
-- Cuentas de demostración: con `USE_MOCKS=true` hay cuentas ficticias que siguen las mismas reglas que las de la base: `paciente.demo@correo.demo` (paciente 1 y el menor vinculado 2), `otro.demo@correo.demo` (paciente 3), `REC-00001`, `REC-00002` (destino para la administración), `REC-00003` (inactiva), `DOC-MGE-00001`, `CAJ-00001`, `CAJ-00002` y `ADM-00001`, todas con la contraseña ficticia de demostración `demo-hospital-2026` (solo funciona con simulados y no es un secreto). Con la base de datos, las cuentas sembradas siguen con el marcador `demo-hash-no-valido`, que ninguna contraseña iguala: para probar un inicio de sesión en una copia de prueba, genere un hash con `DEMO_PASSWORD='<su contraseña de prueba>' npx tsx scripts/hash-demo-password.ts` (desde `app/`) y póngalo en `dbo.cuenta_usuario.hash_contrasena` de la cuenta que quiera, con un `UPDATE` como administrador de la copia. La contraseña real de demostración y la edición de las semillas son decisiones del propietario y no se toman aquí.
+- Cuentas de demostración: con `USE_MOCKS=true` hay cuentas ficticias que siguen las mismas reglas que las de la base: `paciente.demo@correo.demo` (paciente 1 y el menor vinculado 2), `otro.demo@correo.demo` (paciente 3), `REC-00001`, `REC-00002` (destino para la administración), `REC-00003` (inactiva), `DOC-MGE-00001`, `CAJ-00001`, `CAJ-00002` y `ADM-00001`, todas con la contraseña ficticia de demostración `demo-hospital-2026` (no es un secreto). Con la base de datos, las cuentas sembradas llevan el hash Argon2id de la misma contraseña pública de demostración (sección «Cuentas de demostración», arriba).
 - Pruebas de Node: `npm test` en `app/` (modo simulado, sin base de datos): hash de contraseñas, formato del acceso, dirección del cliente, la cadena red, sesión y rol, el sujeto tomado de la sesión y las rutas de credenciales propias y estado de cuentas.
 - Al arrancar, el servidor se niega a iniciar si `USE_MOCKS` no es exactamente `true` o `false`, y avisa si el login de la base es `sysadmin` o `db_owner`.
 - Pruebas de agendado: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Ejecútalo solo en una base reconstruida para el ensayo: agrega filas con el prefijo "Prueba".
@@ -295,10 +343,10 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 
 ## 12. Lo que esta versión académica no implementa
 
-- El corte de los procedimientos del paciente: el servidor toma al paciente de la sesión, pero `usp_agendar_cita`, `usp_cancelar_cita` y `usp_vista_previa_cancelacion` todavía reciben al paciente como parámetro y las vistas de demostración siguen legibles por el inicio de sesión de la aplicación hasta que el propietario apruebe el corte (SPEC-009, «Verificación y resultado»). El vencimiento por inactividad y los atributos finales de la cookie están abiertos (Q-2); el límite de intentos y la vida de 8 horas son provisionales (D-103).
+- La mitad de frontend del corte de identidad: el servidor y `espanol/DB/015_corte_identidad.sql` ya toman la cuenta y al paciente de la sesión (`usp_agendar_cita`, `usp_cancelar_cita` y `usp_vista_previa_cancelacion` exigen `@id_cuenta_actor`, y el inicio de sesión de la aplicación no puede leer `vw_pacientes_demo`, `vw_citas_paciente` ni `vw_reembolsos_paciente`), pero las pantallas no envían inicio de sesión hasta que lleguen UI-C01, `api.ts` y el selector de pacientes solo simulado (SPEC-009, «Verificación y resultado»). El vencimiento por inactividad y los atributos finales de la cookie están abiertos (Q-2); el límite de intentos y la vida de 8 horas son provisionales (D-103).
 - Protección contra agendados abusivos o repetidos (límite de peticiones).
-- Un actor autenticado en el historial de estados de la cita: los agendados desde la app registran automáticamente la cuenta del paciente o del tutor, y `usp_agendar_cita` no recibe ningún actor.
-- HTTPS entre el navegador y el servidor (`SESSION_COOKIE_SECURE=true` cuando el sitio lo use); las cuentas de demostración sembradas todavía no tienen un hash de contraseña utilizable.
+- Un actor autenticado en el historial de estados de la cita: los agendados desde la app registran la cuenta de la sesión (la del paciente o la del tutor) mediante el `@id_cuenta_actor` obligatorio de `usp_agendar_cita` (015).
+- HTTPS entre el navegador y el servidor (`SESSION_COOKIE_SECURE=true` cuando el sitio lo use).
 
 Todo esto queda para la entrega final (`docs/09-roadmap.md`, "Deferred to the final submission: security hardening"). `DB_TRUST_SERVER_CERTIFICATE=true` es aceptable solo cuando la base de datos corre en la misma laptop que el servidor.
 

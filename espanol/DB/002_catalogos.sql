@@ -51,6 +51,6 @@ INSERT INTO dbo.especialidad (nombre, codigo_institucional, precio_consulta, act
     (N'Nutrición',       'NUT', 550.00, 1),
     (N'Oftalmología',    'OFT', 800.00, 1),
     (N'Oncología',       'ONC', 950.00, 1),
-    (N'Ortopedia',       'ORT', 800.00, 1),
+    (N'Ortopedia',       'ORT', 875.00, 1), -- PROVISIONAL (lectura de la hoja del proyecto: 10 especialidades con costos distintos); era 800.00, igual que Oftalmologia, xd
     (N'Pediatría',       'PED', 600.00, 1);
 GO

@@ -2,6 +2,8 @@
 
 Status: draft v0.1, 2026-11-18. Producer: Claude Design (Design artifact type; the repository never renders visuals). Result: see the Result section.
 
+**Note, 2026-12-04:** service-payment incidents return under D-94 and D-105–D-107: the system registers them, only the administrator reviews them, and no role forgives the debt (it stays collectible). Whether unpaid services are forced onto a sale as non-removable lines stays open. Text below that says otherwise comes from the earlier design and is not rewritten here.
+
 ## Purpose
 
 Part of the owner's series of one Claude Design canvas per role process, requested on 2026-11-01. This canvas covers the administrator's daily review and read-only work: the administrator home (UI-A01; RF-08/RF-13/RF-15; RF-30; D-47), the review section with its three kinds of items (UI-A08; RF-28/RF-29/RF-30; RN-59; RN-62; D-24; D-26; D-36; D-38; D-42; D-47; SPEC-006), the read-only hospital records (UI-A09; RF-30; RN-53; RN-58; D-30; D-35; D-41; D-42; D-45; D-46; D-48), and the audit logs (UI-A06; RF-15; RN-17; RN-58; D-35; D-42; D-47). Readers: the team, to review these views, their permissions, and their states before any implementation. Not a deliverable of the first academic submission. It reuses the design system "Clínica blanca" v0.1 recorded in [the patient consultation booking brief](patient-consultation-booking.md) and follows the decisions taken after the first canvases (D-52 to D-57).

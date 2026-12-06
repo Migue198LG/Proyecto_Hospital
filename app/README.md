@@ -8,6 +8,54 @@
 
 The hospital web app (D-85): Node.js + TypeScript + Express + `mssql` on the server; HTML + Tailwind CSS + TypeScript in the browser. It runs in two modes: with fake data (`USE_MOCKS=true`, no database needed) or with the real SQL Server database (`USE_MOCKS=false`). The database is built by `espanol/DB/hospital_completo.sql`, which is generated from `001`–`009` with `python3 scripts/db_build_script.py`. Never edit `hospital_completo.sql` by hand.
 
+## Quick start with Docker (one command)
+
+This is the way to run the whole system on another machine that has only **Docker Desktop** (running) and **Node.js**. SQL Server 2019 runs in a container (D-85), so nothing else is installed.
+
+```bash
+cd app
+npm run demo
+```
+
+(`node scripts/demo.mjs` from the repository root does the same.) The first run creates `.env` in the repository root with random passwords for `sa` and for the application login (kept out of Git and never printed), builds the images, builds the `Hospital` database from `espanol/DB/hospital_completo.sql` once, and starts the app. Then open http://localhost:3000 and check http://localhost:3000/api/health (`{"ok":true,"db":"up"}`).
+
+| Command | What it does |
+| --- | --- |
+| `npm run demo` | Creates `.env` if missing, then builds and starts the stack. The data persist between runs. |
+| `npm run demo:down` | Stops the stack and keeps the data. |
+| `npm run demo:reset` | Deletes the database volume and builds it again from zero (a clean demonstration). |
+
+The compose file `docker-compose.yml` has three services: `db` (SQL Server 2019 with a health check), `db-init` (runs once: builds the database and sets the password of the login `app_hospital` from `.env`) and `app` (the `app/Dockerfile` image). `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` (default 1433, published on `127.0.0.1` only) and `APP_HOST_PORT` (default 3000) in the environment or in `.env` change the project name and the host ports. On Apple Silicon the SQL Server image (amd64 only, 2019 and 2022 alike) runs under Docker Desktop's emulation (Rosetta); enable it in Docker Desktop settings if the database does not start. `MSSQL_IMAGE` can select another image.
+
+**Network warning.** The app port is published on `127.0.0.1` only (`APP_BIND`, default `127.0.0.1`). Inside Docker Desktop every client reaches the app through the Docker gateway (for example 192.168.65.1), and that address is inside the default `HOSPITAL_NETWORK_CIDRS`, so every client counts as "the hospital network" (D-41) and the staff routes cannot tell computers apart. Setting `APP_BIND=0.0.0.0` to demonstrate from another computer therefore lets anyone on the same Wi-Fi sign in as administrator with the public demonstration password: do it only in a supervised demonstration, and unset it afterwards. The demonstration of the hospital-network denial needs the non-Docker way (section 7) or a narrowed `HOSPITAL_NETWORK_CIDRS`.
+
+**Interrupted build.** If the first start is interrupted while the database is being built, the next run stops with "run npm run demo:reset" instead of using the partial database. Run `npm run demo:reset` (it deletes the demo data and builds it again).
+
+Never publish or commit `.env`: the `sa` and application passwords live only there (`.env.example` has markers).
+
+Settings of the stack (all in `.env`; `.env.example` explains them):
+
+| Variable | Meaning |
+| --- | --- |
+| `HOSPITAL_NETWORK_CIDRS` | Comma-separated addresses and ranges that count as "the hospital network" for the staff routes (D-41; empty denies all). Inside Docker the browser reaches the app through the Docker gateway, so the default lists `127.0.0.1/32`, `::1/128`, `172.16.0.0/12` (Linux and Windows) and `192.168.65.0/24` (Docker Desktop for Mac). To demonstrate the denial, narrow it to a range that is not yours (for example `10.99.99.0/24`) and run `npm run demo` again. |
+| `DB_TRUST_SERVER_CERTIFICATE` | `true` by default: the container database uses a self-signed certificate, so the app must trust it. With a database that has a real certificate, set `false`. |
+
+### Demo accounts
+
+All seeded accounts share one public, fictitious demonstration password: **`demo-hospital-2026`**. It is the only credential that may be published; it works only on the seeded accounts of this academic version. The accounts are in `espanol/DB/007_datos_prueba.sql`; each is stored as an Argon2id hash (D-88).
+
+| Role | Access value (type it as is) | Notes |
+| --- | --- | --- |
+| Administrator | `ADM-00001` | Staff routes: hospital network only. |
+| Receptionist | `REC-00001`, `REC-00002` | `REC-00003` is inactive (to show the deactivated state). |
+| Cashier | `CAJ-00001`, `CAJ-00002` | `CAJ-00003` is inactive. |
+| Doctor | `DOC-CAR-00001` to `DOC-CAR-00004` (Cardiología) and the other 36 active doctors, one identifier per specialty code (`DOC-PED-...`, `DOC-DER-...`, and so on) | `DOC-DER-00013` is inactive. |
+| Patient | `anapaula.ibanez@correo.demo`, `camila.rios@correo.demo`, `diego.salazar@correo.demo`, `emilio.castaneda@correo.demo`, `fernanda.castaneda@correo.demo`, `hugo.barajas@correo.demo`, `javier.ramirez@correo.demo`, `lucia.hernandez@correo.demo`, `sofia.mendoza@correo.demo` | `rodrigo.paredes@correo.demo` is inactive. Minors have no account of their own: a guardian with an account books for them. |
+
+The people created by `espanol/DB/pruebas/preparar_demo_llegadas.sql` ("Demo Llegada") use the same password. The `acceso_tutor` token hashes in the seed keep their own marker because they are tokens, not passwords.
+
+To make a hash for another password (for example in a scratch copy), run `DEMO_PASSWORD='<password>' npx tsx scripts/hash-demo-password.ts` from `app/`.
+
 ## 2. Prepare SQL Server on Windows (once)
 
 1. Open **SQL Server Configuration Manager** → SQL Server Network Configuration → Protocols for `<your instance>` → right click **TCP/IP** → Enable.
@@ -46,7 +94,7 @@ The script creates the login `app_hospital` with a random password that nobody k
 ALTER LOGIN app_hospital WITH PASSWORD = N'choose-a-password';
 ```
 
-Never commit the password. This login can only run the app's stored procedures and read four views, `vw_pacientes_demo`, `vw_citas_paciente`, `vw_agenda_doctor` and `vw_seguimiento_recepcion` (D-51).
+Never commit the password. This login can only run the app's stored procedures and read the staff views, such as `vw_agenda_doctor` and `vw_seguimiento_recepcion`; since 015 it no longer reads `vw_pacientes_demo`, `vw_citas_paciente` or `vw_reembolsos_paciente` (D-51).
 
 ## 5. Configure the app
 
@@ -272,7 +320,7 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 - Doctor cancellation requests (database script `010_solicitudes_cancelacion.sql`, SPEC-014, D-36): the doctor asks and reception decides; the doctor's routes work from anywhere with a doctor session (D-99) and reception's only from the hospital network. The doctor and reception are the signed-in accounts of each role (SPEC-009). Routes: `POST /api/staff/doctor/cancellation-requests` with `{"folio":"CIT-2026-000001","reason":"..."}` (201, 1 to 300 characters), `GET /api/staff/doctor/cancellation-requests` (`DoctorCancellationRequestItem[]`, `isOpen` drives the agenda marker), `GET /api/staff/reception/cancellation-requests` (`ReceptionCancellationRequestItem[]`, `canDecide`) and `POST /api/staff/reception/cancellation-requests/:id/decision` with `{"decision":"approve"}` or `{"decision":"reject","reason":"..."}` (a rejection needs a reason; an approval cancels the appointment to status 5 and creates the 100% refund in processing; on a free follow-up or replacement appointment (D-80) the request is refused and an approval of a pending one answers `CANCEL_REQUEST_NOT_ALLOWED` (51023), so reception can only reject it: reading of P-34 accepted by the owner on 2026-12-05 for merging, the question stays open). Codes: `CANCEL_REQUEST_NOT_ALLOWED` (51023, 422), `CANCEL_REQUEST_ALREADY_PENDING` (51024, 409), `CANCEL_REQUEST_NOT_PENDING` (51025, 409), `CANCEL_REQUEST_APPOINTMENT_CHANGED` (51026, 409) and `CANCEL_REQUEST_TOO_LATE` (51027, 422); an unknown folio or request is `APPOINTMENT_NOT_FOUND` (51019, 404) with a role-specific text. If the account of the session stops being valid in the middle of the request, 51022 is answered as 401 `SESSION_INVALID`; the roles are enforced, so a doctor cannot approve and reception cannot request.
 - Identity and sessions (module M1, database script `013_identidad_sesiones.sql`, SPEC-009): `POST /api/auth/login` (body `{"access":"<e-mail or staff identifier>","password":"..."}`), `POST /api/auth/logout`, `GET /api/auth/session`, `PATCH /api/me/email` and `PATCH /api/me/password` (patient), `PATCH /api/staff/me/contact` and `PATCH /api/staff/me/password` (doctor), `GET /api/staff/admin/receptionist-accounts` with `POST .../:accountId/deactivate` and `/reactivate` (administrator), and `POST /api/staff/reception/staff/:employeeId/status` (reception; deactivating a doctor is rejected until module M2 provides the review of future appointments, REC-35). The session is an opaque token in an `HttpOnly` cookie; the database keeps only its SHA-256, and passwords are hashed with Argon2id in the server (D-88). Every POST, PATCH, PUT and DELETE needs an `Origin` that is listed in `APP_ORIGIN` or equals the `Host` of the request (a browser on another device over plain HTTP sends no `Sec-Fetch-Site`, so the demo from a LAN address works without listing it; the Vite dev server reached by LAN address must be listed), or `Sec-Fetch-Site: same-origin`, else 403 `ORIGIN_REJECTED`. The order for staff routes is network, then session, then role. Codes (the numbers 51075 to 51083 are a provisional block): `SESSION_INVALID` (51075, 401), `ACCOUNT_INACTIVE` (51076, 403), `PASSWORD_STALE` (51077, 409), `EMAIL_TAKEN` (51078, 409), `ACCOUNT_ACTION_NOT_ALLOWED` (51079, 403), `ACCOUNT_STATE_UNCHANGED` (51080, 409), `ACCOUNT_NOT_FOUND` (51081, 404) and `PATIENT_ACCESS_DENIED` (51082, 403); application-only: `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) and `RATE_LIMITED` (429, the D-103 lock, provisional until Q-2).
 - Environment variables of the identity module (all in `app/.env.example`): `APP_ORIGIN`, `SESSION_COOKIE_NAME`, `SESSION_COOKIE_SAMESITE`, `SESSION_COOKIE_SECURE`, `SESSION_IDLE_MINUTES` (empty, the default, means no idle expiry, Q-2) and `SESSION_MAX_MINUTES` (absolute lifetime from sign-in, default 480 minutes = 8 hours, D-103; empty means no limit), `PASSWORD_REVOKE_OTHER_SESSIONS`, `LOGIN_THROTTLE_MAX_ATTEMPTS` and `LOGIN_THROTTLE_WINDOW_MINUTES` (defaults 5 and 15, D-103: 5 consecutive failures (since the last success, no time limit) for the same access value, from any address, refuse that value for the full 15 minutes counted from the 5th failure with `RATE_LIMITED`, every 5th failure of the streak starting a new lock; concurrent attempts are serialized per access value inside the process; empty means off) and `STAFF_ROLES_NETWORK_ONLY`. `DEMO_RECEPTIONIST_LOGIN` and `DEMO_DOCTOR_LOGIN` no longer exist (D-87 ended). The existing screens do not send credentials yet, so against the server they get 401 until the sign-in screen (UI-C01) and the session functions of `api.ts` are merged.
-- Demo accounts: with `USE_MOCKS=true` there are fictional accounts that follow the same rules as the database ones: `paciente.demo@correo.demo` (patient 1 and the linked minor 2), `otro.demo@correo.demo` (patient 3), `REC-00001`, `REC-00002` (a target for the administrator), `REC-00003` (inactive), `DOC-MGE-00001`, `CAJ-00001`, `CAJ-00002` and `ADM-00001`, all with the fictional demo password `demo-hospital-2026` (it works only with mocks and is not a secret). With the database, the seeded accounts still carry the marker `demo-hash-no-valido`, which no password matches: to try a sign-in in a scratch copy, make a hash with `DEMO_PASSWORD='<your test password>' npx tsx scripts/hash-demo-password.ts` (from `app/`) and put it in `dbo.cuenta_usuario.hash_contrasena` of the account you want, with an `UPDATE` as an administrator of the copy. The real demo password and the seed edit are decisions of the owner and are not made here.
+- Demo accounts: with `USE_MOCKS=true` there are fictional accounts that follow the same rules as the database ones: `paciente.demo@correo.demo` (patient 1 and the linked minor 2), `otro.demo@correo.demo` (patient 3), `REC-00001`, `REC-00002` (a target for the administrator), `REC-00003` (inactive), `DOC-MGE-00001`, `CAJ-00001`, `CAJ-00002` and `ADM-00001`, all with the fictional demo password `demo-hospital-2026` (it is not a secret). With the database, the seeded accounts carry the Argon2id hash of the public demonstration password (section "Demo accounts" above).
 - Node tests: `npm test` in `app/` (mock mode, no database): password hashing, the access format, the client address, the middleware chain network, session and role, the subject taken from the session, and the own-credential and account-state routes.
 - At startup the server refuses to start when `USE_MOCKS` is not exactly `true` or `false`, and it warns if the database login is `sysadmin` or `db_owner`.
 - Booking tests: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Run it only on a database rebuilt for the rehearsal: it adds rows with the prefix "Prueba".
@@ -295,10 +343,10 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 
 ## 12. What this academic version does not implement
 
-- The cut-over of the patient procedures: the server takes the patient from the session, but `usp_agendar_cita`, `usp_cancelar_cita` and `usp_vista_previa_cancelacion` still receive the patient as a parameter and the demonstration views stay readable by the application login until the owner approves the cut-over (SPEC-009, "Verification and result"). The idle expiry and the final cookie attributes are open (Q-2); the throttle and the 8-hour lifetime are provisional (D-103).
+- The front-end half of the identity cut-over: the server and `espanol/DB/015_corte_identidad.sql` already take the account and the patient from the session (`usp_agendar_cita`, `usp_cancelar_cita` and `usp_vista_previa_cancelacion` require `@id_cuenta_actor`, and the application login cannot read `vw_pacientes_demo`, `vw_citas_paciente` or `vw_reembolsos_paciente`), but the screens send no sign-in until UI-C01, `api.ts` and the mock-only patient picker land (SPEC-009, "Verification and result"). The idle expiry and the final cookie attributes are open (Q-2); the throttle and the 8-hour lifetime are provisional (D-103).
 - Protection against abusive or repeated bookings (rate limiting).
-- An authenticated actor in the appointment status log: bookings from the app record the patient's or guardian's account automatically, and `usp_agendar_cita` receives no actor.
-- HTTPS between the browser and the server (`SESSION_COOKIE_SECURE=true` once the site uses it); the seeded demo accounts still have no usable password hash.
+- An authenticated actor in the appointment status log: bookings from the app record the session's account (the patient's or the guardian's) through the mandatory `@id_cuenta_actor` of `usp_agendar_cita` (015).
+- HTTPS between the browser and the server (`SESSION_COOKIE_SECURE=true` once the site uses it).
 
 All of this is deferred to the final submission (`docs/09-roadmap.md`, "Deferred to the final submission: security hardening"). `DB_TRUST_SERVER_CERTIFICATE=true` is acceptable only when the database runs on the same laptop as the server.
 
