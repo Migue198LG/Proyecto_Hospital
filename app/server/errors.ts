@@ -97,7 +97,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   PERIOD_INVALID: { sqlNumber: 51180, status: 400, message: 'El periodo no es válido: el fin no puede ser anterior al inicio.' },
   READ_FILTER_INVALID: { sqlNumber: 51181, status: 400, message: 'El filtro, el folio o la página no son válidos.' },
   METHOD_NOT_ALLOWED: { status: 405, message: 'Las bitácoras son de solo lectura.' },
-  // In-hospital service purchases (D-94 phase 9, 021_d94_servicios_hospital.sql, block 51120-51139), lane servicios-c; 51122 belongs to the service check-in xd
+  // In-hospital service purchases (D-94 phase 9, 021_d94_servicios_hospital.sql, block 51120-51139), lane servicios-c; 51122 stays unused (the check-in of 019 uses 51167) xd
   SERVICE_NIGHT_IN_PERSON: { sqlNumber: 51120, status: 422, message: 'De noche la caja vende solo medicamentos; los servicios se registran y se cobran de día.' },
   SERVICE_COLLECTION_EXPIRED: { sqlNumber: 51121, status: 409, message: 'El cobro venció: pase a recepción para reservar un horario nuevo.' },
   SERVICE_NOT_COLLECTIBLE: { sqlNumber: 51123, status: 409, message: 'El servicio ya está pagado o terminó en No acudió y no se cobra.' },

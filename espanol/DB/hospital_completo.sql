@@ -12481,7 +12481,7 @@ GO
   registro ya se uso con otra compra, 51127 la incidencia no existe, 51128 la incidencia ya no esta pendiente, 51129 solo se reprograma una compra
   Pendiente de cobro con el cobro vencido, 51130 el servicio no se vende (inactivo, personalizado en recepcion, especialidad no ligada o inactiva),
   51131 el inicio no cumple la rejilla, el siguiente espacio, los tres meses o un solo turno, 51132 la venta no incluye los servicios realizados y sin
-  pagar del comprador. 51122 (llegada de un servicio Pendiente de cobro) la lanza la llegada de servicios (019/026), no este archivo xd
+  pagar del comprador. 51122 queda reservado y sin usar: la llegada de una compra Pendiente de cobro usa 51167 de 019 xd
   Internos: 50021 la secuencia de folios SRV paso de 999999. Se reusan 51007, 51009, 51010, 51016, 51028, 51034, 51037, 51038, 51040 y 51041 xd
   Lecturas PROVISIONALES (no son decisiones; cada una lleva su ID en el codigo): sin ID 4 (a) un cliente sin cuenta puede comprar un servicio de pago
   despues; sin ID 9 (a) recepcion no registra compras de noche; sin ID 14 (a) un servicio de pago despues que termino (o ya debe terminar) en No acudio no
