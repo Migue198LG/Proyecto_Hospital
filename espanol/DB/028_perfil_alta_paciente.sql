@@ -10,7 +10,7 @@
   51212 la cuenta puede ver al paciente pero no declarar sus datos (un tutor sobre alguien de 18 anos o mas, o un tutor sin vinculo: el vinculo termina o el menor cumple
   18; CA-13), 51213 el tipo de sangre ya esta registrado. Se reusan 51009 (datos no validos), 51010 (candado) y 51082 (la cuenta no puede ver al paciente) xd
   Lecturas PROVISIONALES (sin ID; el dueno autorizo construir sobre ellas en el plan del 2026-12-06): (a) el tipo de sangre no tiene origen ni historial en el esquema,
-  asi que el paciente solo lo ve y lo registra UNA vez cuando esta vacio; despues solo cambia con el medico y nunca se sobrescribe; (b) una alergia autodeclarada activa con la
+  asi que el paciente solo lo ve y lo registra UNA vez cuando esta vacio; despues este carril no lo cambia (ningun procedimiento lo escribe todavia: un valor mal capturado no tiene correccion hasta que el dueno decida quien lo corrige) y nunca se sobrescribe; (b) una alergia autodeclarada activa con la
   misma descripcion (sin distinguir mayusculas) no se agrega dos veces (51009); (c) estatura de 20 a 260 cm y peso de 0.5 a 500 kg; (d) el paciente adulto puede retirar
   una alergia autodeclarada aunque la haya reportado su tutor cuando era menor, y el tutor la retira mientras el menor tenga menos de 18 anos xd
   La alta propia del paciente (usp_registrar_paciente_con_cuenta, 016) no cambia aqui: la ruta publica unifica los errores de conflicto sin tocar el procedimiento,
@@ -313,8 +313,8 @@ GO
 -- Tipo de sangre (PROVISIONAL, sin ID) xd
 -- ============================================================ xd
 
--- El tipo de sangre no tiene origen ni historial, asi que solo se registra cuando el expediente no lo tiene (51213 si ya hay uno) y nunca se sobrescribe; despues solo
--- lo cambia el medico. Crea el expediente si falta, con el mismo candado que las alergias xd
+-- El tipo de sangre no tiene origen ni historial, asi que solo se registra cuando el expediente no lo tiene (51213 si ya hay uno) y nunca se sobrescribe; no hay
+-- todavia un procedimiento que lo corrija (pregunta para el dueno). Crea el expediente si falta, con el mismo candado que las alergias xd
 CREATE OR ALTER PROCEDURE dbo.usp_registrar_tipo_sangre_autorreportado_con_referencia
     @id_cuenta_actor int,
     @id_paciente int,
@@ -342,7 +342,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            IF @actual IS NOT NULL THROW 51213, N'El tipo de sangre ya está registrado; solo el médico lo cambia.', 1;
+            IF @actual IS NOT NULL THROW 51213, N'El tipo de sangre ya está registrado.', 1;
             UPDATE dbo.expediente_medico SET tipo_sangre = @tipo_sangre WHERE id_expediente_medico = @id_expediente;
         END;
         COMMIT TRANSACTION;

@@ -100,7 +100,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   ALLERGY_NOT_FOUND: { sqlNumber: 51210, status: 404, message: 'La alergia no existe para este paciente.' },
   ALLERGY_NOT_WITHDRAWABLE: { sqlNumber: 51211, status: 409, message: 'Esa alergia no se puede retirar: la registró el médico o ya está retirada.' },
   HEALTH_REPORT_NOT_ALLOWED: { sqlNumber: 51212, status: 403, message: 'Solo se pueden reportar datos de salud propios o de un menor de 18 años con vínculo activo.' },
-  BLOOD_TYPE_ALREADY_RECORDED: { sqlNumber: 51213, status: 409, message: 'El tipo de sangre ya está registrado; solo el médico lo cambia.' },
+  BLOOD_TYPE_ALREADY_RECORDED: { sqlNumber: 51213, status: 409, message: 'El tipo de sangre ya está registrado.' },
   REGISTRATION_NOT_AVAILABLE: { status: 409, message: 'No pudimos completar el registro con estos datos. Si ya tiene una cuenta, inicie sesión; si no, acuda a recepción.' },
   METHOD_NOT_ALLOWED: { status: 405, message: 'Las bitácoras son de solo lectura.' },
   DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },

@@ -181,7 +181,7 @@ healthRouter.post(BASES.map((b) => `${b}/allergies/:allergyId/withdraw`), requir
   res.json(await readProfile(req, patientId));
 });
 
-// PUT .../blood-type: PROVISIONAL (no ID): only when the record has none, never overwritten; afterwards only the doctor changes it xd
+// PUT .../blood-type: PROVISIONAL (no ID): only when the record has none, never overwritten; no procedure corrects it afterwards (question for the owner) xd
 healthRouter.put(BASES.map((b) => `${b}/blood-type`), requirePatient, async (req, res) => {
   const patientId = subject(req);
   const b = bodyOf(req.body) as Partial<Record<keyof RecordBloodTypeRequest, unknown>>;

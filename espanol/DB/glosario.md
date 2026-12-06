@@ -220,7 +220,7 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51210 | `ALLERGY_NOT_FOUND` (404) | 028. La alergia no existe en el expediente de ese paciente (también cuando es de otro paciente: no se distingue) |
 | 51211 | `ALLERGY_NOT_WITHDRAWABLE` (409) | 028. La alergia la registró un médico o ya está retirada |
 | 51212 | `HEALTH_REPORT_NOT_ALLOWED` (403) | 028. La cuenta ve al paciente pero no puede declarar sus datos: un tutor sobre alguien de 18 años o más (CA-13), o el tutor al editar el teléfono o género de un menor (D-64) |
-| 51213 | `BLOOD_TYPE_ALREADY_RECORDED` (409) | 028. El tipo de sangre del expediente ya tiene valor (lectura PROVISIONAL sin ID: solo se registra si está vacío) |
+| 51213 | `BLOOD_TYPE_ALREADY_RECORDED` (409) | 028. El tipo de sangre del expediente ya tiene valor (lectura PROVISIONAL sin ID: solo se registra si está vacío; ningún procedimiento lo corrige todavía) |
 
 Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, desactivado hasta Q-2). `51016`, `51022`, `51040` y `51037` significan, tras el corte de D-87, que la cuenta de la sesión dejó de ser válida (`SESSION_INVALID`); mientras no haya corte siguen siendo errores de configuración (500).
 
