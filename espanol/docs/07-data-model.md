@@ -17,7 +17,7 @@ Estado: borrador v0.17, 2026-11-30 (actualización por D-132 y D-133: no se mode
 
 ## 2. Inventario de entidades
 
-Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fuente cuya forma sigue una propuesta; P = tabla que existe solo por una propuesta. El conteo es de 47 tablas; es un punto de partida, no un compromiso.
+Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fuente cuya forma sigue una propuesta; P = tabla que existe solo por una propuesta. El conteo es de 51 tablas (cuatro de ellas, `user_session`, `sale_prescription_verification`, `service_payment_incident` y `catalog_change_log`, vienen de la construcción provisional de la segunda entrega y se revisan cuando se reconstruya el modelo final); es un punto de partida, no un compromiso.
 
 | Grupo | Tabla | Propósito | Base |
 | --- | --- | --- | --- |
@@ -61,6 +61,7 @@ Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fue
 | Servicios | `check_in` | Registro de llegada en persona con recepción para una cita o una solicitud de servicio: recepcionista, instante, documento de identidad verificado, tutor presente, obligatorio para un menor; para una consulta o un servicio, desde 15 minutos antes hasta 15 minutos después del inicio; nunca se registra sin una identificación oficial, y es definitivo una vez registrado, sin corrección ni anulación, en todos los turnos | D-33; D-43; D-55; D-70; D-83; D-128; RN-51 |
 | Servicios | `service_result` | Un resultado simulado por servicio realizado con la única plantilla genérica: valores de ejemplo y referencia al reporte PDF, sin gráficas; se genera cuando termina la hora del servicio con la llegada registrada; nunca se corrige y se conserva indefinidamente; un cliente sin cuenta lo recibe impreso en papel (D-129) | D-33; D-48; D-83; D-122; D-129; RN-53 |
 | Servicios | `service_request_log` | Historial de solo inserción de eventos de solicitud, pago, realización y corrección con actor, motivo y hora | D-26; RN-17/RN-39 |
+| Servicios | `service_payment_incident` | Incidencia «Servicio realizado sin pagar» que registra el sistema (D-105), con su monto, su estado (pendiente, pagada después, revisada) y la venta o la revisión que la cierra | D-94; D-105–D-107 |
 | Ventas | `sale` | Cajero, paciente registrado, cliente sin cuenta de un servicio o comprador con nombre solo de medicamentos, estado borrador o finalizada, instante, folio del ticket, token de cobro | S1; RN-16/RN-22; estado borrador D-24; D-45; sin orden de pago D-56; SPEC-015 |
 | Ventas | `sale_line` | Exactamente un medicamento o un servicio, cantidad, precio unitario congelado y la solicitud de servicio que paga cuando es un servicio | S1; D-26; RN-33; D-38; SPEC-015 |
 | Ventas | `sale_prescription_verification` | La verificación de receta del cajero de una venta (una fila por venta): origen, la receta del hospital cuando es del hospital, quién verificó y cuándo, y para un antibiótico las dos comprobaciones y el destino del documento | D-38; D-49; RN-60; SPEC-015; forma de la evidencia propuesta (docs/12; P-08; IQ-12) |
@@ -70,6 +71,7 @@ Leyenda de la base: S1 = entidad exigida por la fuente; S1\* = entidad de la fue
 | Bitácoras | `appointment_status_log` | Campos de la fuente más estado anterior y nuevo, actor, motivo | S1; RN-17 |
 | Bitácoras | `consultation_history_log` | Campos de la fuente, incluida la IP opcional y la referencia opaca de la receta; resultado incomplete para una consulta incompleta | S1; RN-17; RN-14; D-57 |
 | Bitácoras | `account_event_log` | Eventos de cuentas y registros de solo inserción: creación, emisión del identificador, desactivación, reactivación (de registros de pacientes, doctores, cajeros y técnicos por recepción, D-35, y de cuentas de recepcionista por el administrador, D-47), cambios de rol y de especialidad, ediciones rechazadas del identificador, intentos de inicio de sesión, eventos de registros de técnicos y pacientes sin cuenta, cambios del laboratorio de un técnico por recepción (D-84), correcciones de recepción a los datos de un doctor y cambios de datos de contacto del doctor (D-121) y vinculación automática de la cuenta adulta, con llaves internas | D-27; D-34; D-35; D-45; D-47; D-84; D-121; RN-17/RN-44 |
+| Bitácoras | `catalog_change_log` | Bitácora de solo inserción de los cambios del catálogo de servicios: una fila por cada campo de un servicio que se crea o se cambia, con el valor anterior y el nuevo, el administrador que hizo el cambio y el instante. La escriben disparadores sobre `service` y `specialty_service`; se lee con un procedimiento paginado y filtrado | P; ADM-28; RN-17 |
 
 Eliminadas por D-76 (2026-11-28): `prescription_email_delivery` y `prescription_email_attempt`, porque el sistema no envía ningún correo; la receta definitiva se consulta y descarga en un PDF generado a partir de los datos congelados en `prescription` (D-52).
 
@@ -79,7 +81,7 @@ Eliminados por D-78 (2026-11-29): la versión de servicios y la columna `applies
 
 Eliminados por D-79 (2026-11-29): `consultation_follow_up_case.refund_decision`, `decided_by_account_id`, `decided_at` y `decision_reason`, con sus verificaciones, la relación del administrador que decidía con `user_account` y los estados del caso `follow_up_pending`, `refund_review` y `refund_approved`, porque el reembolso de una consulta incompleta se crea cuando el paciente lo elige, sin validación, aprobación ni rechazo del administrador.
 
-Eliminados por D-83 (2026-11-29): `service_payment_incident`, porque un servicio siempre se paga antes de realizarse, así que ya no existe un servicio realizado y sin pagar; `payment_reference_item`, porque los servicios no tienen línea de captura y la referencia de una cita cobra solo el costo de la consulta, que se guarda en `payment_reference.amount`; `payment_reference.service_booking_id` y `refund_request.service_booking_id`, porque una reserva de servicios no tiene referencia ni reembolso; `service_booking.state` y `service_booking.payment_deadline_at`, porque una reserva se crea ya pagada; las columnas `origin`, `patient_id`, `walk_in_customer_id`, `payment_timing`, `payment_state`, `payment_channel`, `paid_at`, `requested_by_kind`, `requested_by_account_id`, `requested_at`, `scheduled_room_id`, `started_at`, `completed_at`, `location` y `outcome_reason` de `service_request`, cuya persona, canal y pago se alcanzan por su reserva, cuyo lugar es su laboratorio (`laboratory_name_snapshot`) y cuyo instante final es `outcome_at`, junto con los estados de realización `canceled` y `failed`; `service.requires_scheduling` y `service.payment_before_fulfillment`, porque todo servicio tiene fecha y hora y se paga primero; y `hospital_shift.cash_desk_sells_services`, porque la caja cobra servicios en todos los turnos.
+Eliminados por D-83 (2026-11-29): `service_payment_incident`, porque un servicio siempre se paga antes de realizarse, así que ya no existe un servicio realizado y sin pagar; `payment_reference_item`, porque los servicios no tienen línea de captura y la referencia de una cita cobra solo el costo de la consulta, que se guarda en `payment_reference.amount`; `payment_reference.service_booking_id` y `refund_request.service_booking_id`, porque una reserva de servicios no tiene referencia ni reembolso; `service_booking.state` y `service_booking.payment_deadline_at`, porque una reserva se crea ya pagada; las columnas `origin`, `patient_id`, `walk_in_customer_id`, `payment_timing`, `payment_state`, `payment_channel`, `paid_at`, `requested_by_kind`, `requested_by_account_id`, `requested_at`, `scheduled_room_id`, `started_at`, `completed_at`, `location` y `outcome_reason` de `service_request`, cuya persona, canal y pago se alcanzan por su reserva, cuyo lugar es su laboratorio (`laboratory_name_snapshot`) y cuyo instante final es `outcome_at`, junto con los estados de realización `canceled` y `failed`; `service.requires_scheduling` y `service.payment_before_fulfillment`, porque todo servicio tiene fecha y hora y se paga primero; y `hospital_shift.cash_desk_sells_services`, porque la caja cobra servicios en todos los turnos. Restaurados por D-94 en `019_servicios.sql` (2026-12-06): `service_payment_incident` con columnas revisadas, `service.payment_before_fulfillment` y `hospital_shift.cash_desk_sells_services`.
 
 Eliminada por D-84 (2026-11-29): `technician_qualification`, con sus relaciones con `technician`, `service`, `specialty` y las cuentas que otorgaban y retiraban la habilitación en `user_account`, porque cada técnico pertenece a exactamente un laboratorio, registrado en `technician.specialty_id` (nulo para el Laboratorio de Servicios generales), y esa pertenencia es la habilitación que se comprueba en el registro de llegada, así que no hay una lista aparte de habilitaciones por servicio ni por especialidad.
 
@@ -184,7 +186,7 @@ Tablas de contexto (sin atributos): `specialty`, `appointment`.
 
 ### Panel 3: catálogos y bitácoras
 
-Tablas propias (con atributos): `hospital_shift`, `specialty`, `consultation_room`, `service`, `specialty_service`, `medication`, `appointment_status_log`, `consultation_history_log`, `account_event_log`, `user_session`.
+Tablas propias (con atributos): `hospital_shift`, `specialty`, `consultation_room`, `service`, `specialty_service`, `medication`, `appointment_status_log`, `consultation_history_log`, `account_event_log`, `catalog_change_log`, `user_session`.
 
 Tablas de contexto (sin atributos): `user_account`, `appointment`, `appointment_status`, `cancellation_policy`, `patient`, `doctor`, `employee`.
 
@@ -209,12 +211,13 @@ Tablas de contexto (sin atributos): `user_account`, `appointment`, `appointment_
 | 17 | `employee` | `account_event_log` | `employee_id` | cero o uno (`\|o`) | cero o más (`o{`) |
 | 18 | `patient` | `account_event_log` | `patient_id` | cero o uno (`\|o`) | cero o más (`o{`) |
 | 19 | `user_account` | `account_event_log` | `actor_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 20 | `user_account` | `catalog_change_log` | `actor_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
 
 ### Panel 4: solicitudes de servicios y realización
 
-Tablas propias (con atributos): `service_request`, `service_request_log`, `check_in`, `service_result`, `walk_in_customer`.
+Tablas propias (con atributos): `service_request`, `service_request_log`, `check_in`, `service_result`, `walk_in_customer`, `service_payment_incident`.
 
-Tablas de contexto (sin atributos): `guardian`, `user_account`, `service`, `service_booking`, `hospital_shift`, `technician`, `appointment`.
+Tablas de contexto (sin atributos): `guardian`, `user_account`, `service`, `service_booking`, `hospital_shift`, `technician`, `appointment`, `sale`.
 
 | # | Padre | Hija | Columna de llave foránea | Extremo del padre | Extremo de la hija |
 | --- | --- | --- | --- | --- | --- |
@@ -232,6 +235,10 @@ Tablas de contexto (sin atributos): `guardian`, `user_account`, `service`, `serv
 | 12 | `service_request` | `service_result` | `service_request_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
 | 13 | `service_request` | `service_request_log` | `service_request_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
 | 14 | `user_account` | `service_request_log` | `actor_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 15 | `service_request` | `service_payment_incident` | `service_request_id` | exactamente uno (`\|\|`) | cero o uno (`o\|`) |
+| 16 | `user_account` | `service_payment_incident` | `recorded_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 17 | `sale` | `service_payment_incident` | `paid_by_sale_id` | cero o uno (`\|o`) | cero o más (`o{`) |
+| 18 | `user_account` | `service_payment_incident` | `reviewed_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
 
 ### Panel 5: ventas e inventario
 
@@ -261,7 +268,7 @@ Tablas de contexto (sin atributos): `user_account`, `patient`, `walk_in_customer
 | 18 | `user_account` | `sale_void_request` | `requested_by_account_id` | exactamente uno (`\|\|`) | cero o más (`o{`) |
 | 19 | `user_account` | `sale_void_request` | `decided_by_account_id` | cero o uno (`\|o`) | cero o más (`o{`) |
 
-Cobertura: 122 llaves foráneas en el diccionario, 122 relaciones listadas en los cinco paneles (39 en er-logical-scheduling-payments, 31 en er-logical-people-clinical, 19 en er-logical-catalogs-audit, 14 en er-logical-service-fulfillment, 19 en er-logical-orders-sales).
+Cobertura: 127 llaves foráneas en el diccionario, 127 relaciones listadas en los cinco paneles (39 en er-logical-scheduling-payments, 31 en er-logical-people-clinical, 20 en er-logical-catalogs-audit, 18 en er-logical-service-fulfillment, 19 en er-logical-orders-sales).
 <!-- er-relationships:end -->
 
 ## 4. Atributos compuestos y multivaluados
@@ -550,6 +557,7 @@ Servicio adicional del hospital, distinto de consultas y medicamentos; se requie
 | is_online_bookable | bit | no | 0 | | | 1 cuando un paciente puede reservarlo en línea (RN-35) |
 | requires_prescription | bit | no | 0 | | | 1 cuando el servicio administra o suministra un medicamento que requiere receta; se verifica una receta válida antes de que el servicio se realice (RN-36) |
 | is_active | bit | no | 1 | | | Los servicios inactivos no pueden reservarse ni venderse |
+| payment_before_fulfillment | bit | no | 1 | | CK payment_before_fulfillment = 1 when is_custom = 1 | «Se paga antes de realizarse» (D-94 punto 2): en línea siempre se paga antes; con 0, una compra que registra recepción puede realizarse antes de pagarse y, si sigue sin pagar, se vuelve incidencia (D-105); fija en 1 para el personalizado (D-108); en 0 solo para Vacunación infantil, Examen de agudeza visual y Antropometría completa en los datos de prueba (D-111) |
 
 ### specialty_service
 
@@ -583,7 +591,7 @@ Artículo del catálogo de farmacia con su unidad vendible explícita (D-24), su
 
 ### hospital_shift
 
-Catálogo fijo de los tres turnos del hospital en hora local (D-32): matutino 07:00–14:00, vespertino 14:00–21:00 y nocturno 21:00–07:00 del día siguiente. Las consultas se programan solo en los turnos matutino y vespertino y caben completas en uno de ellos; los servicios pueden programarse en cualquier turno, y un servicio nocturno puede cruzar la medianoche solo dentro de la ventana nocturna. La caja opera las 24 horas y, en todos los turnos, vende medicamentos y cobra las compras de servicios que registra recepción (D-83). Las filas se cargan una sola vez; el conteo de filas está exento de los diez registros (IQ-06).
+Catálogo fijo de los tres turnos del hospital en hora local (D-32): matutino 07:00–14:00, vespertino 14:00–21:00 y nocturno 21:00–07:00 del día siguiente. Las consultas se programan solo en los turnos matutino y vespertino y caben completas en uno de ellos; los servicios pueden programarse en cualquier turno, y un servicio nocturno puede cruzar la medianoche solo dentro de la ventana nocturna. La caja opera las 24 horas y vende medicamentos en todos los turnos; desde D-94 vende servicios solo en los turnos matutino y vespertino (`cash_desk_sells_services`), así que de noche vende solo medicamentos y un servicio nocturno existe solo si se reservó y pagó en línea (D-94 punto 1; D-106). Las filas se cargan una sola vez; el conteo de filas está exento de los diez registros (IQ-06).
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -595,6 +603,7 @@ Catálogo fijo de los tres turnos del hospital en hora local (D-32): matutino 07
 | crosses_midnight | bit | no | | | CK crosses_midnight = 1 exactly when end_local <= start_local | 1 solo para el turno nocturno (D-32) |
 | allows_consultations | bit | no | | | | 1 para los turnos matutino y vespertino, 0 para el nocturno (D-32) |
 | allows_services | bit | no | 1 | | | 1 para todos los turnos (D-32) |
+| cash_desk_sells_services | bit | no | 1 | | CK cash_desk_sells_services = 0 when code = night | La caja vende servicios en el turno: 1 en matutino y vespertino, 0 en nocturno, cuando la caja vende solo medicamentos y un servicio nocturno solo se reserva y paga en línea (D-94 punto 1; D-106) |
 
 ### schedule_block
 
@@ -812,7 +821,7 @@ Acceso con límite de tiempo para el tutor de un menor a la línea de captura y 
 
 ### service_booking
 
-Reserva de servicios (D-26; D-54; D-83), la única forma de reservar servicios, que nunca se agregan a una cita ni se vinculan a una consulta o receta (D-77): el encabezado que agrupa los servicios reservados, cada uno programado desde el siguiente espacio de 30 minutos hasta tres meses después, en cualquier turno, por una hora (D-32; D-74; D-83). Nunca es una consulta, y se crea ya pagada. En línea, el paciente o un tutor elige los servicios, la fecha y la hora, revisa y paga en el mismo paso mediante el pago en línea simulado (D-38); la reserva, sus solicitudes de servicio y su `online_payment` se crean en la misma transacción a partir del evento verificado, así que un pago fallido no crea nada. En el hospital, recepción registra la compra, para un paciente registrado o un cliente sin cuenta (D-45), y caja la cobra en ese momento, a cualquier hora, así que la reserva y sus solicitudes se crean en la misma transacción que finaliza la venta, cuyas líneas vinculan cada solicitud (`sale_line.service_request_id`). No hay línea de captura, plazo de pago, estado pendiente de pago ni vencimiento (D-83). Una reserva nunca la cancela el paciente, un tutor ni recepción y no tiene reembolso (D-78; D-83), así que no congela ninguna política de cancelación ni registra cancelaciones.
+Reserva de servicios (D-26; D-54; D-83), la única forma de reservar servicios, que nunca se agregan a una cita ni se vinculan a una consulta o receta (D-77): el encabezado que agrupa los servicios reservados, cada uno programado desde el siguiente espacio de 30 minutos hasta tres meses después, en cualquier turno, por una hora (D-32; D-74; D-83). Nunca es una consulta, y se crea ya pagada. En línea, el paciente o un tutor elige los servicios, la fecha y la hora, revisa y paga en el mismo paso mediante el pago en línea simulado (D-38); la reserva, sus solicitudes de servicio y su `online_payment` se crean en la misma transacción a partir del evento verificado, así que un pago fallido no crea nada. En el hospital, recepción registra la compra, para un paciente registrado o un cliente sin cuenta (D-45), y caja la cobra en ese momento, a cualquier hora, así que la reserva y sus solicitudes se crean en la misma transacción que finaliza la venta, cuyas líneas vinculan cada solicitud (`sale_line.service_request_id`). No hay línea de captura, plazo de pago, estado pendiente de pago ni vencimiento (D-83). Una reserva nunca la cancela el paciente, un tutor ni recepción y no tiene reembolso (D-78; D-83), así que no congela ninguna política de cancelación ni registra cancelaciones. Desde D-94 (`019_servicios.sql`): una compra que registra recepción se crea antes de pagarse, cada solicitud en pending_collection cuando el servicio se paga antes de realizarse (hasta que la caja la cobra) o en to_perform cuando se paga después (PROVISIONAL, RN-39); la caja puede agregar un servicio directamente a una venta, reservado por una cuenta de cajero y pagado en esa venta; y si una solicitud está pagada se deriva (un online_payment de su reserva o una línea de una venta finalizada, `fn_pago_solicitud`), nunca se guarda.
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -821,8 +830,9 @@ Reserva de servicios (D-26; D-54; D-83), la única forma de reservar servicios, 
 | booking_channel | varchar(10) | no | online | | CK booking_channel in (online, cashier); cross-table rule: online exactly when an online_payment row references the booking, and cashier exactly when every request of the booking is paid by a line of one finalized sale, both inserted in the same transaction as the booking (D-83) | Cómo se hizo y se pagó la reserva: en línea por el paciente o un tutor, pagada en el mismo paso, o en el hospital, registrada por recepción y cobrada por caja en ese momento (D-83) |
 | patient_id | int | sí | | FK → patient.patient_id | CK exactly one of patient_id, walk_in_customer_id is present | Paciente registrado para quien son los servicios, cuando aplica |
 | walk_in_customer_id | int | sí | | FK → walk_in_customer.walk_in_customer_id | CK walk_in_customer_id is null when booking_channel = online | Cliente sin cuenta cuya compra registró recepción en el hospital (D-45; D-83) |
-| booked_by_account_id | int | no | | FK → user_account.user_account_id | Cross-table rule: a receptionist account exactly when booking_channel = cashier | Cuenta que reservó: el paciente, o la cuenta de un tutor para un menor vinculado (D-34), en línea; la recepcionista que registró la compra en el hospital (D-83) |
+| booked_by_account_id | int | no | | FK → user_account.user_account_id | Cross-table rule: a receptionist or cashier account exactly when booking_channel = cashier (D-94 point 4; checked by 019 before migrating, 50020) | Cuenta que reservó: el paciente, o la cuenta de un tutor para un menor vinculado (D-34), en línea; la recepcionista que registró la compra en el hospital (D-83) |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instante de la reserva y del pago en UTC; los servicios inician desde el siguiente espacio de 30 minutos después de él (D-83) |
+| registration_key | varchar(40) | sí | | | UQ uq_service_booking_registration_key filtered where not null; binary collation | Clave durable de la compra que registra recepción; un reintento con la misma clave no crea otra (D-94 punto 3) |
 
 ### medical_record
 
@@ -927,7 +937,7 @@ Líneas de servicios de una receta (D-77): el doctor escribe cada servicio indic
 
 ### service_request
 
-Un servicio adicional de una reserva de servicios (D-26; D-54; RF-22): el registro autoritativo de lo que se reservó, cuánto costó, dónde se realiza y cómo terminó. Toda solicitud pertenece a una reserva de servicios, en línea o registrada por recepción y cobrada por caja, y se crea ya pagada, así que el pago no es un estado de la solicitud (D-83); la persona atendida es el paciente registrado o el cliente sin cuenta de la reserva (D-45), y un servicio nunca se vincula a una consulta, una cita ni una receta (D-77). Cada servicio dura una hora, dos espacios de 30 minutos, desde el siguiente espacio de 30 minutos hasta tres meses después, en cualquier turno, y un servicio nocturno puede cruzar la medianoche solo dentro de la ventana nocturna (D-32; D-83). No hay límites de capacidad, porque cada laboratorio tiene varios técnicos (D-83); el procedimiento de reserva rechaza solo intervalos traslapados para el mismo paciente (propuesto), y el procedimiento de registro de llegada nunca asigna un técnico a dos servicios traslapados. Su estado de realización se establece así (D-83): to_perform (Por realizar) lo pone el sistema cuando se paga la reserva; arrival_registered (Llegada registrada) lo pone recepción, que registra la llegada desde 15 minutos antes hasta 15 minutos después del inicio (`check_in`) y asigna como quien realiza a un técnico disponible del laboratorio del servicio (D-33); performed (Realizado) lo pone el sistema cuando termina la hora del servicio con la llegada registrada, en la misma operación que genera el resultado simulado (D-48; `service_result`); y no_show (No acudió) lo pone el sistema cuando pasa el inicio + 15 minutos sin llegada registrada, sin reembolso y sin reagendar sin costo (D-43; D-78). Cada cambio se escribe en `service_request_log`.
+Un servicio adicional de una reserva de servicios (D-26; D-54; RF-22): el registro autoritativo de lo que se reservó, cuánto costó, dónde se realiza y cómo terminó. Toda solicitud pertenece a una reserva de servicios, en línea o registrada por recepción y cobrada por caja, y se crea ya pagada, así que el pago no es un estado de la solicitud (D-83); la persona atendida es el paciente registrado o el cliente sin cuenta de la reserva (D-45), y un servicio nunca se vincula a una consulta, una cita ni una receta (D-77). Cada servicio dura una hora, dos espacios de 30 minutos, desde el siguiente espacio de 30 minutos hasta tres meses después, en cualquier turno, y un servicio nocturno puede cruzar la medianoche solo dentro de la ventana nocturna (D-32; D-83). No hay límites de capacidad, porque cada laboratorio tiene varios técnicos (D-83); el procedimiento de reserva rechaza solo intervalos traslapados para el mismo paciente (propuesto), y el procedimiento de registro de llegada nunca asigna un técnico a dos servicios traslapados. Su estado de realización se establece así (D-83): to_perform (Por realizar) lo pone el sistema cuando se paga la reserva; arrival_registered (Llegada registrada) lo pone recepción, que registra la llegada desde 15 minutos antes hasta 15 minutos después del inicio (`check_in`) y asigna como quien realiza a un técnico disponible del laboratorio del servicio (D-33); performed (Realizado) lo pone el sistema cuando termina la hora del servicio con la llegada registrada, en la misma operación que genera el resultado simulado (D-48; `service_result`); y no_show (No acudió) lo pone el sistema cuando pasa el inicio + 15 minutos sin llegada registrada, sin reembolso y sin reagendar sin costo (D-43; D-78). Cada cambio se escribe en `service_request_log`. Desde D-94 (`019_servicios.sql`): una solicitud no siempre se crea pagada. Su pago se deriva (`fn_pago_solicitud`); pending_collection va antes de to_perform en una compra prepagada de recepción y nunca llega a no_show (PROVISIONAL, D-109); un servicio que agrega la caja no tiene horario hasta la llegada, que asigna el primer inicio de la rejilla que cabe en un turno de día (D-110); un servicio de pago después puede llegar y realizarse sin pagar, y el sistema lo vuelve una `service_payment_incident` (D-105). El barrido pone performed al terminar la hora (outcome_at = scheduled_end_at) con el resultado simulado, y no_show un milisegundo después de inicio + 15 minutos.
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -956,7 +966,7 @@ Registro de llegada en persona de un paciente o de un cliente sin cuenta con rec
 | --- | --- | --- | --- | --- | --- | --- |
 | check_in_id | int | no | identity | PK | | Llave sustituta |
 | appointment_id | int | sí | | FK → appointment.appointment_id | UQ uq_check_in_appointment filtered where not null; CK exactly one of appointment_id, service_request_id is present; cross-table rule: dateadd(minute, -15, appointment.start_at) <= checked_in_at <= dateadd(minute, 15, appointment.start_at), enforced by the check-in procedure (D-43) | Cita de consulta cuya llegada se registra, dentro de la ventana de 15 minutos alrededor de su inicio (D-43) |
-| service_request_id | int | sí | | FK → service_request.service_request_id | UQ uq_check_in_service_request filtered where not null; cross-table rule: dateadd(minute, -15, service_request.scheduled_at) <= checked_in_at <= dateadd(minute, 15, service_request.scheduled_at), enforced by the check-in procedure (D-83) | Servicio adicional cuya llegada se registra, dentro de la ventana de 15 minutos alrededor de su inicio (D-83) |
+| service_request_id | int | sí | | FK → service_request.service_request_id | UQ uq_check_in_service_request filtered where not null; cross-table rule: dateadd(minute, -15, service_request.scheduled_at) <= checked_in_at <= dateadd(minute, 15, service_request.scheduled_at), enforced by the check-in procedure (D-83) | Servicio adicional cuya llegada se registra, dentro de la ventana de 15 minutos alrededor de su inicio (D-83); la ventana no aplica mientras scheduled_at es nulo, porque la llegada asigna el horario de un servicio que agregó la caja (D-110) |
 | checked_in_by_account_id | int | no | | FK → user_account.user_account_id | | Recepcionista que registró la llegada en persona (D-33) |
 | checked_in_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instante del registro de llegada en UTC |
 | identity_document_type | varchar(10) | no | | | CK identity_document_type in (ine, passport, other) | Identificación oficial que verificó recepción en el registro de llegada: la del paciente o del cliente sin cuenta o, para un menor, la del tutor (D-55); sin ella no se registra la llegada (D-128) |
@@ -984,7 +994,7 @@ Historial de solo inserción de cada solicitud de servicio (RN-17; RN-39): la cr
 | --- | --- | --- | --- | --- | --- | --- |
 | service_request_log_id | bigint | no | identity | PK |  | Llave sustituta |
 | service_request_id | int | no |  | FK → service_request.service_request_id |  | Solicitud en cuestión |
-| aspect | varchar(12) | no |  |  | CK aspect in (request, fulfillment, correction) | La creación de la solicitud pagada, un cambio de su estado de realización o una corrección (D-83) |
+| aspect | varchar(12) | no |  |  | CK aspect in (request, fulfillment, correction, payment) | La creación de la solicitud pagada, un cambio de su estado de realización o una corrección (D-83); o el pago: cobro, incidencia «Servicio realizado sin pagar», pago posterior y revisión (D-94; D-105–D-107) |
 | old_value | nvarchar(100) | sí |  |  |  | Valor o estado anterior |
 | new_value | nvarchar(100) | sí |  |  |  | Valor o estado nuevo |
 | detail | nvarchar(500) | sí | | | | Texto libre: qué se corrigió, referencia de evidencia, asignación del técnico |
@@ -992,6 +1002,26 @@ Historial de solo inserción de cada solicitud de servicio (RN-17; RN-39): la cr
 | actor_account_id | int | sí | | FK → user_account.user_account_id | CK present when actor_kind <> system | Cuenta del actor |
 | reason | nvarchar(300) | sí |  |  | CK present when aspect = correction | Motivo registrado con las correcciones |
 | logged_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante del registro en UTC |
+
+### service_payment_incident
+
+Incidencia «Servicio realizado sin pagar» (D-94 punto 2; D-105–D-107; `019_servicios.sql`): una por solicitud de servicio, para siempre. Solo el sistema la registra, en el primer barrido desde el inicio del turno de noche (cuando la caja deja de vender servicios) del día en que el servicio quedó Realizado, o al quedar Realizado si ya era de noche (D-105), y solo para una compra que registró recepción de un servicio con la bandera «Se paga antes de realizarse» apagada que sigue sin pagar. Antes de ese momento recepción y caja leen «Realizado, por cobrar», una etiqueta derivada sin incidencia. Un No acudió no debe nada. La cierra el cobro diurno (`paid_later`, D-106) o la revisa el administrador (`reviewed`, D-107), y la revisión nunca perdona la deuda: una venta posterior la pasa de revisada a pagada después. El disparador `trg_incidencia_servicio_sin_pagar_transiciones` rechaza todo borrado, todo cambio de la solicitud, del monto, del registro y del motivo, y toda transición distinta de pending → paid_later, pending → reviewed y reviewed → paid_later; la aplicación no tiene UPDATE ni DELETE.
+
+| Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
+| --- | --- | --- | --- | --- | --- | --- |
+| service_payment_incident_id | int | no | identity | PK | | Llave sustituta |
+| service_request_id | int | no | | FK → service_request.service_request_id | UQ uq_service_payment_incident_request | Servicio realizado y sin pagar; una incidencia por solicitud |
+| amount_due | decimal(12,2) | no | | | CK amount_due > 0 | Precio congelado por cantidad, en MXN |
+| recorded_by_kind | varchar(10) | no | system | | CK recorded_by_kind in (system) | Solo el sistema la registra; el cajero nunca (D-105) |
+| recorded_by_account_id | int | sí | | FK → user_account.user_account_id | CK nulo cuando recorded_by_kind = system | Reservada; siempre nula mientras solo registre el sistema |
+| recorded_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instante del barrido que la registró, en UTC |
+| reason | nvarchar(300) | no | | | CK no vacío | Motivo, por ejemplo «Servicio realizado sin pagar al cerrar la caja de servicios del día» |
+| state | varchar(12) | no | pending | | CK state in (pending, paid_later, reviewed) | Pendiente, Pagada después o Revisada (D-107) |
+| paid_by_sale_id | int | sí | | FK → sale.sale_id | CK presente exactamente cuando state = paid_later | Venta que la saldó |
+| paid_at | datetime2(3) | sí | | | CK presente exactamente con paid_by_sale_id; CK paid_at >= recorded_at | Instante del cobro |
+| reviewed_by_account_id | int | sí | | FK → user_account.user_account_id | CK las tres columnas de revisión van juntas; presente cuando state = reviewed | Administrador que la revisó (D-107) |
+| reviewed_at | datetime2(3) | sí | | | CK reviewed_at >= recorded_at | Instante de la revisión |
+| review_reason | nvarchar(500) | sí | | | CK no vacío cuando está presente | Motivo obligatorio de la revisión (D-107) |
 
 ### sale
 
@@ -1022,7 +1052,7 @@ Línea de una venta: exactamente un medicamento o un servicio, la cantidad en la
 | line_number | smallint | no |  |  | CK line_number > 0 | Orden en el ticket |
 | medication_id | int | sí |  | FK → medication.medication_id | CK exactly one of medication_id, service_id is present | Medicamento vendido, cuando aplica |
 | service_id | smallint | sí |  | FK → service.service_id |  | Servicio vendido, cuando aplica |
-| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when service_id is present; UQ uq_sale_line_service_request filtered where not null | Solicitud de servicio que esta línea paga; finalizar la venta que cobra una compra registrada por recepción crea la reserva y sus solicitudes en la misma transacción (D-83); una solicitud pagada en línea nunca se vende (RN-33) |
+| service_request_id | int | sí |  | FK → service_request.service_request_id | CK present when service_id is present; UQ uq_sale_line_service_request filtered where not null | Solicitud de servicio que esta línea paga: la venta cobra una compra que recepción ya registró (D-94 punto 3) o un servicio de pago después, y crea en la misma transacción solo la reserva y las solicitudes de los servicios que agrega la caja (D-94 punto 4; D-110); una solicitud pagada en línea nunca se vende (RN-33) |
 | quantity | int | no |  |  | CK quantity > 0 | Cantidad en la unidad vendible del medicamento, o número de servicios (D-24) |
 | unit_price | decimal(12,2) | no |  |  | CK unit_price >= 0 | Precio por unidad congelado al momento de la venta |
 
@@ -1152,3 +1182,20 @@ Bitácora de solo inserción de eventos de cuentas y registros (D-27; RN-44), co
 | client_ip | varchar(45) | sí |  |  |  | Dirección del cliente cuando se conoce |
 | reason | nvarchar(300) | sí | | | CK present when event_type in (deactivated, reactivated, record_deactivated, record_reactivated, identifier_change_rejected) | Motivo registrado con las desactivaciones, las reactivaciones de cuentas y de registros sin cuenta y las ediciones rechazadas (RF-03; RN-15) |
 | logged_at | datetime2(3) | no | SYSUTCDATETIME() |  |  | Instante del registro en UTC |
+
+### catalog_change_log
+
+Bitácora de solo inserción de los cambios del catálogo de servicios (ADM-28; PROVISIONAL, una propuesta del lienzo construida para la entrega final y no registrada como decisión). Un disparador sobre `service` escribe una fila por cada campo de un servicio que se crea (todos los campos, con el valor nuevo) o se cambia (solo los campos cuyo valor difiere); un disparador sobre `specialty_service` escribe una fila `specialty_link` cuando se agrega o se retira una liga con una especialidad. Las existencias de los medicamentos no se registran aquí (sus movimientos están en `stock_movement`). El actor es la cuenta de administrador que el procedimiento marcó en el contexto de la conexión (`CONTEXT_INFO`) menos de 10 segundos antes; sin ella la fila se guarda sin actor. Solo se inserta y se consulta; ningún rol puede actualizar ni borrar filas (RN-17), y la aplicación la lee únicamente con `usp_listar_bitacora_catalogo`.
+
+| Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
+| --- | --- | --- | --- | --- | --- | --- |
+| catalog_change_log_id | bigint | no | identity | PK |  | Llave sustituta |
+| entity | varchar(24) | no | | | CK entity in (service) | Entidad del catálogo que cambió; por ahora solo el catálogo de servicios |
+| entity_id | int | no | | | | Identificador de la fila cambiada de la entidad (el servicio) |
+| operation | varchar(10) | no | | | CK operation in (insert, update) | Creación o cambio |
+| field | varchar(40) | no | | | | Campo cambiado: name, price, scope, description, bookable_online, requires_prescription, is_custom, active, payment_before_fulfillment o specialty_link |
+| previous_value | nvarchar(400) | sí | | | | Valor antes del cambio; nulo al crear y en una liga agregada |
+| new_value | nvarchar(400) | sí | | | | Valor después del cambio; nulo en una liga retirada |
+| actor_account_id | int | sí | | FK → user_account.user_account_id | | Cuenta de administrador que hizo el cambio; nula si no hay una marca reciente de administrador |
+| reason | nvarchar(300) | sí | | | | Motivo, todavía no se captura |
+| logged_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instante del registro en UTC |

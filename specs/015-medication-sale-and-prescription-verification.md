@@ -235,3 +235,9 @@ Open questions for the owner:
 - CAJ-01, CAJ-02, CAJ-03, CAJ-05, and C-27: the service collection readings that partly reverse D-83, adopted by D-94 and D-105–D-111 (parked, phase 9).
 - Cashier-saved drafts are not built; the draft state stays for the fixtures only.
 - The route prefix shared with the other staff modules.
+
+## Service lines (D-94, migration 021)
+
+`021_d94_servicios_hospital.sql` (lane `servicios-c`, 2026-12-06) extends `usp_cobrar_venta_con_referencia` with `CREATE OR ALTER`: same signature, same result (one row of `vw_recibos_caja` plus `alreadyCollected`), same grants, and the same medication-only path, which takes no new lock. Point 10 of the behavior and the part of SPEC-015/CA-16 that rejects service lines are superseded by the in-hospital purchase section cited below: a line `{idSolicitudServicio}` or `{idServicio[, idEspecialidad][, descripcion, motivo]}` is now accepted; any other combination, such as `{idServicio, cantidad}` or a medication line with a service key, is still rejected with 51009. The only new step a medication-only sale runs is a read: by day, a buyer with performed unpaid services whose incident is pending or reviewed gets 51132 (PROVISIONAL, no ID 16). A repeated token now also compares the collected and added services (51034). `prueba_ventas_caja.sql` still passes unchanged (277 cases). No `cantidad = 1` CHECK was added on service lines (CAJ-23); the procedure always writes 1.
+
+The rules of those lines are in SPEC-007, section "In-hospital purchase (D-94)".

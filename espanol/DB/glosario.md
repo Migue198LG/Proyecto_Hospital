@@ -1,6 +1,6 @@
 # Glosario y mapa de nombres (D-59, segunda evaluación)
 
-Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 494 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 51 tablas, 496 filas (las 494 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
+Fuente: `docs/07-data-model.md` v0.15 más los cambios de `019_servicios.sql` (52 tablas, 510 columnas). El archivo `mapa-nombres.csv` de esta misma carpeta (tabla_en, columna_en, tabla_es, columna_es) es la trazabilidad columna por columna con ese diccionario; se verificó 52 tablas, 512 filas (las 510 del diccionario más 2 columnas de ajustes de lienzo: `bloque_horario.id_turno`, PAC-08, y `llegada.documento_identidad_otro`, REC-14) y cada par (tabla, columna) ingles una sola vez, sin duplicados de columna dentro de una tabla, solo `[a-z0-9_]`, longitud <= 128 y sin palabras reservadas de T-SQL.
 
 ## Reglas elegidas
 1. ASCII sin acentos ni enie (`anio`, `contrasena`); `snake_case`; tablas en singular.
@@ -66,6 +66,7 @@ Fuente: `docs/07-data-model.md` v0.15 (51 tablas, 494 columnas). El archivo `map
 | `consultation_history_log` | `bitacora_historial_consulta` |
 | `account_event_log` | `bitacora_evento_cuenta` |
 | `user_session` | `sesion_usuario` |
+| `service_payment_incident` | `incidencia_servicio_sin_pagar` |
 
 ## Glosario de palabras frecuentes
 | Ingles | Espanol | Ingles | Espanol |
@@ -151,7 +152,7 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51012 | `CHECKIN_ALREADY_DONE` (409) | La llegada ya fue registrada |
 | 51013 | `CHECKIN_WRONG_STATUS` (422) | La cita no está en estado para registrar la llegada |
 | 51014 | `CHECKIN_OUTSIDE_WINDOW` (422) | Fuera de la ventana de llegada (D-43) |
-| 51015 | `CHECKIN_GUARDIAN_REQUIRED` (422) | Un menor solo llega con su tutor presente (D-70) |
+| 51015 | `CHECKIN_GUARDIAN_REQUIRED` (422) | Un menor solo llega con su tutor presente (D-70); también la llegada a un servicio de un menor sin su tutor presente (019) |
 | 51016 | `INTERNAL_ERROR` (500) | La recepcionista de demostración configurada no está disponible (D-87); error del servidor |
 | 51017 | `CANCEL_NOT_ALLOWED` (409) | La cita no se puede cancelar en su estado actual (también: recepción no cancela un seguimiento ni una reposición gratuitos, REC-33) |
 | 51018 | `CANCEL_AFTER_START` (422) | La cita ya comenzó; no se cancela |
@@ -173,13 +174,13 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51035 | `SALE_NOT_FOUND` (404) | Venta no encontrada; ningún procedimiento de `012` la lanza: la ruta del recibo la responde cuando `vw_recibos_caja` no tiene la fila, y la lanzará SPEC-016 |
 | 51037 | `CASHIER_ACTOR_UNAVAILABLE` (500) | La cuenta de cajero de demostración configurada no está disponible, está inactiva o es de otro rol (D-87); error del servidor, `012_ventas_caja.sql`. Se lanza antes de leer o escribir |
 | 51038 | `BUYER_NOT_FOUND` (404) | El paciente o el cliente sin cuenta comprador no existe |
-| 51039 | `IMMUTABLE_RECORD` (409) | Actualización o borrado de un movimiento de inventario, una línea de venta, una verificación o una venta finalizada, por cualquier identidad |
+| 51039 | `IMMUTABLE_RECORD` (409) | Actualización o borrado de un movimiento de inventario, una línea de venta, una verificación o una venta finalizada, por cualquier identidad; también la actualización o el borrado de una incidencia «Servicio realizado sin pagar» fuera de las transiciones permitidas, y cualquier borrado de una (`trg_incidencia_servicio_sin_pagar_transiciones`, 019) |
 | 51040 | `ADMIN_ACTOR_UNAVAILABLE` (500) | La cuenta de administrador de demostración configurada no está disponible, está inactiva o es de otro rol (D-87); error del servidor, `011_catalogos_admin.sql`. Se lanza antes de leer o escribir (SPEC-017 CA-06) |
 | 51041 | `CATALOG_VALIDATION` (400) | Datos de catálogo faltantes o no válidos: nombre vacío o más largo que la columna, precio no positivo, código de especialidad que no son tres letras mayúsculas, código de consultorio de más de 10 caracteres, cantidad no válida o que haría pasar la existencia del máximo entero, motivo de más de 300 caracteres, lista de especialidades de un servicio que no es un arreglo JSON de enteros de 1 a 32767 sin repetidos y de a lo sumo 50 elementos (D-96); un texto de solo espacios, tabuladores o saltos de línea cuenta como vacío |
 | 51042 | `CATALOG_NOT_FOUND` (404) | El registro del catálogo no existe (especialidad, servicio, medicamento o consultorio) |
 | 51043 | `CATALOG_DUPLICATE` (409) | Nombre o código repetido, código institucional de la especialidad que se intenta cambiar, o nombre de especialidad reservado (`Servicios generales`, el laboratorio general, D-83) |
 | 51044 | `SPECIALTY_IN_USE` (409) | La especialidad no se puede desactivar: doctores activos, citas futuras agendadas o pagadas, menos de diez activas (RN-18), servicios activos cuyo único vínculo vigente con una especialidad activa es el suyo (D-104: con otra especialidad activa solo se retira ese vínculo), técnicos activos o servicios pagados por realizarse en su laboratorio, contando solo el vínculo vigente del servicio (D-78, D-84); una cita agendada con el plazo de pago vencido no cuenta |
-| 51045 | `SERVICE_RULE` (422) | Regla de servicios: ámbito no válido, liga que no corresponde al ámbito (general ninguna, de especialidad una o varias, D-96; lista vacía para un servicio de especialidad o con elementos para uno general) o cambio al servicio personalizado (D-39), especialidad inactiva (o, al reactivar un servicio, ninguna especialidad activa entre sus vínculos, D-104), servicio con reservas pagadas por realizarse que cambia de ámbito o de especialidad, servicio inactivo que cambia de ámbito o de especialidad sin reactivarse, o menos de tres servicios activos distintos del personalizado (RN-18) |
+| 51045 | `SERVICE_RULE` (422) | Regla de servicios: ámbito no válido, liga que no corresponde al ámbito (general ninguna, de especialidad una o varias, D-96; lista vacía para un servicio de especialidad o con elementos para uno general) o cambio al servicio personalizado (D-39), especialidad inactiva (o, al reactivar un servicio, ninguna especialidad activa entre sus vínculos, D-104), servicio con reservas pagadas por realizarse que cambia de ámbito o de especialidad, servicio inactivo que cambia de ámbito o de especialidad sin reactivarse, o menos de tres servicios activos distintos del personalizado (RN-18); también el renombre de una especialidad mientras alguna solicitud viva (por realizar, pendiente de cobro o con llegada) tenga congelado su laboratorio con el nombre anterior (revisión del 2026-12-06, 019) |
 | 51046 | `MEDICATION_RULE` (422) | Regla de medicamentos: fracción no válida o marca de antibiótico fuera de la fracción IV (RN-60, RN-61) |
 | 51047 | `ROOM_IN_USE` (409) | El consultorio lo usa un bloque de horario vigente y no se puede desactivar (D-73) |
 | 51048 | `STOCK_RULE` (422) | La existencia quedaría negativa o falta el motivo del ajuste (CA-10, CA-11) |
@@ -196,7 +197,7 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51076 | `ACCOUNT_INACTIVE` (403) | PROVISIONAL. La cuenta está inactiva (la aplicación lo revela solo después de verificar la contraseña, RNF-11) |
 | 51077 | `PASSWORD_STALE` (409) | PROVISIONAL. La contraseña cambió mientras se procesaba la solicitud (compare-and-set); en el inicio de sesión se responde como `LOGIN_FAILED` |
 | 51078 | `EMAIL_TAKEN` (409) | PROVISIONAL. Ya existe una cuenta con ese correo de acceso (D-60, D-64) |
-| 51079 | `ACCOUNT_ACTION_NOT_ALLOWED` (403) | PROVISIONAL. La cuenta no puede hacer ese cambio o el destino no está permitido (D-35, D-47, D-71, P-02); la baja de un doctor también la rechaza mientras falte la revisión de citas de M2 (REC-35) |
+| 51079 | `ACCOUNT_ACTION_NOT_ALLOWED` (403) | PROVISIONAL. La cuenta no puede hacer ese cambio o el destino no está permitido (D-35, D-47, D-71, P-02); la baja de un doctor también la rechaza mientras falte la revisión de citas de M2 (REC-35); también la compra de servicios en línea de un tutor para un paciente adulto (PROVISIONAL PD-4, 019) |
 | 51080 | `ACCOUNT_STATE_UNCHANGED` (409) | PROVISIONAL. La cuenta ya está en ese estado |
 | 51081 | `ACCOUNT_NOT_FOUND` (404) | PROVISIONAL. La cuenta o el empleado con cuenta no existe |
 | 51082 | `PATIENT_ACCESS_DENIED` (403) | PROVISIONAL. El paciente no pertenece a la cuenta ni a un menor con vínculo activo de tutor |
@@ -219,6 +220,34 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51153 | `INTERNAL_ERROR` (500) | Interno: un nombre por congelar en la receta pasa de 180 caracteres |
 | 51180 | `PERIOD_INVALID` (400) | Lecturas de bitácoras (020): el fin del periodo es anterior a su inicio o una fecha queda fuera de 2000-01-01 a 2999-12-31 |
 | 51181 | `READ_FILTER_INVALID` (400) | Lecturas de bitácoras (020): folio con otro formato o en blanco, página o tamaño de página fuera de rango (página de 1 a 1 000 000, tamaño de 1 a 100), o paciente indicado por identificador y por nombre a la vez o por ninguno, o nombre de menos de 3 caracteres |
+| 51120 | `SERVICE_NIGHT_IN_PERSON` (422) | Compra en el hospital (021): de noche (21:00–07:00) la caja vende solo medicamentos y no cobra ni agrega servicios (D-94 punto 1, D-106); recepción no registra ni reprograma compras de noche (PROVISIONAL sin ID 9) y un inicio nocturno solo se reserva en línea |
+| 51121 | `SERVICE_COLLECTION_EXPIRED` (409) | Compra en el hospital (021): una compra «Pendiente de cobro» ya pasó su inicio + 15 min (inclusivo en s+15); recepción la reprograma (D-94 punto 5, D-109) |
+| 51122 | — | Reservado (021); sin usar: la llegada de una compra «Pendiente de cobro» usa 51167 de 019 |
+| 51123 | `SERVICE_NOT_COLLECTIBLE` (409) | Compra en el hospital (021): la solicitud ya está pagada (en línea o en otra venta, RN-33), o es de pago después y terminó en No acudió o ya pasó su inicio + 15 sin llegada (D-105; PROVISIONAL sin ID 14) |
+| 51124 | `SERVICE_BUYER_MISMATCH` (422) | Compra en el hospital (021): el comprador de la venta no es la persona de la compra, o un comprador que solo da su nombre lleva servicios (RN-16) |
+| 51125 | `SERVICE_PURCHASE_NOT_FOUND` (404) | Compra en el hospital (021): la solicitud de servicio que se cobra o se reprograma no existe |
+| 51126 | `SERVICE_REGISTRATION_KEY_CONFLICT` (409) | Compra en el hospital (021): la clave de registro ya se usó con otra persona u otros servicios u horarios |
+| 51127 | `SERVICE_INCIDENT_NOT_FOUND` (404) | Compra en el hospital (021): la incidencia «Servicio realizado sin pagar» no existe |
+| 51128 | `SERVICE_INCIDENT_NOT_PENDING` (409) | Compra en el hospital (021): la incidencia ya se revisó o ya se pagó (D-107) |
+| 51129 | `SERVICE_RESCHEDULE_NOT_ALLOWED` (422) | Compra en el hospital (021): solo se reprograma una compra «Pendiente de cobro» y solo cuando su cobro ya venció (PROVISIONAL, lectura de D-109) |
+| 51130 | `SERVICE_NOT_SELLABLE` (422) | Compra en el hospital (021): el servicio no existe o está inactivo, es el `Servicio personalizado` en recepción (D-108), o la especialidad no está ligada, está inactiva o sobra en un servicio general (D-96) |
+| 51131 | `SERVICE_START_RULE` (422) | Compra en el hospital (021): el inicio no cae en la rejilla de 30 minutos, es anterior al siguiente espacio, llega a tres meses (D-74) o abarca dos turnos (PROVISIONAL P-24) |
+| 51132 | `SERVICE_MANDATORY_CHARGE_MISSING` (422) | Compra en el hospital (021): de día la venta no incluye los servicios realizados y sin pagar del comprador cuya incidencia está pendiente o revisada (PROVISIONAL sin ID 16) |
+| 51133–51139 | — | Reservados (021); sin usar |
+| 51160 | `ONLINE_SERVICE_NOT_BOOKABLE` (422) | Compra en línea (019): un servicio inexistente, inactivo, no reservable en línea o el personalizado, o una especialidad que no lo ofrece (liga vigente y activa, especialidad activa; D-96); un servicio general con especialidad o uno de especialidad sin ella |
+| 51161 | `ONLINE_SERVICE_START_INVALID` (422) | Compra en línea (019): el inicio es anterior al siguiente espacio estrictamente posterior (PROVISIONAL A-1), llega a tres meses (D-74, RN-48) o abarca dos turnos (PROVISIONAL P-24) |
+| 51162 | `ONLINE_SERVICE_KEY_REUSED` (409) | Compra en línea (019): la misma clave de idempotencia se envió con otro paciente, otras líneas u otro resultado simulado |
+| 51163 | — | Reservado (019); sin usar |
+| 51164 | — | Reservado (019); sin usar |
+| 51165 | `PATIENT_SERVICE_NOT_FOUND` (404) | Lecturas del paciente (019): la compra o la solicitud no existe o es de otro paciente (el mismo error en los dos casos) |
+| 51166 | `SERVICE_RESULT_NOT_READY` (409) | Lecturas del paciente (019): el servicio aún no queda Realizado con su resultado simulado |
+| 51167 | `SERVICE_CHECKIN_PENDING_COLLECTION` (422) | Llegada a un servicio (019): la compra está «Pendiente de cobro»; primero se cobra en caja (D-94 punto 3) |
+| 51168 | `SERVICE_CHECKIN_ALREADY_DONE` (409) | Llegada a un servicio (019): ya tiene llegada |
+| 51169 | `SERVICE_CHECKIN_WRONG_STATE` (422) | Llegada a un servicio (019): la solicitud no está por realizar (Realizado o No acudió) |
+| 51170 | `SERVICE_CHECKIN_OUTSIDE_WINDOW` (422) | Llegada a un servicio (019): fuera de la ventana de 15 minutos antes a 15 minutos después del inicio (D-83); no aplica al servicio sin horario que agregó la caja (D-110) |
+| 51171 | `SERVICE_CHECKIN_NO_SLOT_TODAY` (422) | Llegada a un servicio sin horario (019, D-110): ya no queda ese día un inicio de la rejilla cuya hora quepa en un turno de día |
+| 51172 | `SERVICE_TECHNICIAN_INVALID` (422) | Llegada a un servicio (019, D-84): el técnico no existe, está inactivo, no es del laboratorio del servicio o ya atiende otro servicio que se traslapa |
+| 51173–51179 | — | Reservados (019); sin usar |
 | 51190 | `SCHEDULE_RULE` (422) | Horarios (027): un bloque no cabe en un turno de consultas, mide menos de 120 minutos, se traslapa o toca otro del mismo turno (el descanso mínimo de 30 minutos es PROVISIONAL, P-03), usa un consultorio inactivo o inexistente, la fecha de vigencia es pasada, o ya hay un cambio programado desde esa fecha o después |
 | 51191 | `SCHEDULE_ROOM_CONFLICT` (409) | Horarios (027): otro médico tiene el consultorio en esas horas y vigencia (D-73) |
 | 51192 | `SCHEDULE_STRANDS_APPOINTMENTS` (409) | Horarios (027): alguna cita en estado efectivo 1 o 2 que hoy cabe en el horario quedaría fuera (RN-04); los folios (hasta 20) van en el mensaje y la aplicación los devuelve en `folios` |
@@ -235,6 +264,19 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51222 | `FREE_APPOINTMENT_WINDOW_EXPIRED` (422) | Pasaron 48 horas desde la apertura del caso (seguimiento) o desde inicio + 15 minutos de la original (reposición, D-102) |
 | 51223 | `FREE_APPOINTMENT_REFUND_CHOSEN` (409) | El paciente ya eligió el reembolso del caso de consulta incompleta (D-79); no hay seguimiento gratuito |
 | 51224 | `FREE_APPOINTMENT_SPECIALTY_MISMATCH` (422) | El médico elegido no es de la especialidad de la cita original (la especialidad no cambia, D-80) |
+| 51230 | `VOID_REQUEST_INVALID` (400) | Solicitud de anulación de venta (030): motivo en blanco o de más de 300 caracteres, evidencia de más de 300, o folio de venta mal formado |
+| 51231 | `VOID_SALE_NOT_FOUND` (404) | La venta no existe, no está finalizada o no es del cajero que la solicita (se responden igual; lectura PROVISIONAL de SPEC-016: solo ventas propias) |
+| 51232 | `VOID_REQUEST_PENDING` (409) | La venta ya tiene una solicitud de anulación pendiente (también la carrera de dos solicitudes simultáneas) |
+| 51233 | `SALE_ALREADY_VOIDED` (409) | La venta ya está anulada: su última solicitud está aprobada y no admite otra (lectura PROVISIONAL de SPEC-016; D-118) |
+| 51234 | `VOID_REQUEST_NOT_FOUND` (404) | La solicitud de anulación (folio ANU-AAAA-NNNNNN) no existe |
+| 51235 | `VOID_REQUEST_DECIDED` (409) | La solicitud ya fue decidida; la primera decisión se conserva (CA-07, CA-08) |
+| 51236 | `VOID_DECIDER_IS_REQUESTER` (403) | Quien solicitó la anulación no puede decidirla (CA-09) |
+| 51237 | `REVIEW_DECISION_INVALID` (400) | Decisión distinta de aprobar o rechazar, o motivo en blanco o de más de 500 caracteres, al decidir una anulación o revisar una incidencia de venta |
+| 51238 | `VOID_REQUEST_IMMUTABLE` (409) | Una solicitud de anulación no se borra y una decidida no cambia; una pendiente solo pasa a aprobada o rechazada (RN-17; disparador `trg_solicitud_anulacion_venta_inmutable`) |
+| 51239 | `SALE_INCIDENT_NOT_FOUND` (404) | La incidencia de venta no existe |
+| 51240 | `SALE_INCIDENT_REVIEWED` (409) | La incidencia de venta ya fue revisada |
+| 51242 | `PATIENT_RECORD_NOT_FOUND` (404) | El paciente del expediente no existe (SPEC-018) |
+| 51244 | `CATALOG_LOG_IMMUTABLE` (409) | La bitácora de cambios del catálogo es de solo inserción (ADM-28; RN-17) |
 
 Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, desactivado hasta Q-2). `51016`, `51022`, `51040` y `51037` significan, tras el corte de D-87, que la cuenta de la sesión dejó de ser válida (`SESSION_INVALID`); mientras no haya corte siguen siendo errores de configuración (500).
 
@@ -242,6 +284,6 @@ Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FOR
 
 `51019` también lo usa `010_solicitudes_cancelacion.sql` para una cita que no es del médico o no existe y para una solicitud inexistente; las rutas del personal (`POST /api/staff/doctor/cancellation-requests` y `POST /api/staff/reception/cancellation-requests/:id/decision`) lo responden con su propio texto («La cita no existe para este doctor.», «La solicitud no existe.») en lugar del texto para pacientes.
 
-Números internos que no llegan a la aplicación: 50002 (el ayudante de reembolsos se llamó sin una transacción con el candado `agenda_citas`, error de programación), 50003 (la mejora de `009_cancelaciones.sql` se detiene porque hay pagos con más de un reembolso), 50004 (`012_ventas_caja.sql` se detiene en su lote previo, antes de cualquier cambio de esquema, porque el folio de un recibo existente no cumple `VTA-AAAA-NNNNNN`; el paso 1d lo vuelve a comprobar), 50005 (`012` se detiene en su lote previo porque las líneas verificadas de una venta se contradicen; el paso 1b lo vuelve a comprobar), 50006 (la secuencia de folios de recibo pasó de 999999), 50010 (`013_identidad_sesiones.sql` se detiene en su lote previo, antes de cualquier cambio de esquema, porque hay correos de acceso sin normalizar) y 50011 (`usp_ampliar_check_evento_cuenta` recibió parámetros no válidos o su verificación falló), y 50012 (`014_pagos_en_linea.sql` se detiene antes de agregar las restricciones de los eventos del proveedor porque hay datos que las violan; PROVISIONAL).
+Números internos que no llegan a la aplicación: 50002 (el ayudante de reembolsos se llamó sin una transacción con el candado `agenda_citas`, error de programación), 50003 (la mejora de `009_cancelaciones.sql` se detiene porque hay pagos con más de un reembolso), 50004 (`012_ventas_caja.sql` se detiene en su lote previo, antes de cualquier cambio de esquema, porque el folio de un recibo existente no cumple `VTA-AAAA-NNNNNN`; el paso 1d lo vuelve a comprobar), 50005 (`012` se detiene en su lote previo porque las líneas verificadas de una venta se contradicen; el paso 1b lo vuelve a comprobar), 50006 (la secuencia de folios de recibo pasó de 999999), 50010 (`013_identidad_sesiones.sql` se detiene en su lote previo, antes de cualquier cambio de esquema, porque hay correos de acceso sin normalizar) y 50011 (`usp_ampliar_check_evento_cuenta` recibió parámetros no válidos o su verificación falló), y 50012 (`014_pagos_en_linea.sql` se detiene antes de agregar las restricciones de los eventos del proveedor porque hay datos que las violan; PROVISIONAL); con el significado de la nota de diseño de D-94, sección 3.6, `019_servicios.sql` usa 50020 (se detiene en su lote previo, antes de cualquier cambio de esquema, porque hay reservas del hospital hechas por una cuenta que no es de recepción ni de caja) y 50022 (`usp_registrar_incidencias_sin_pago_con_referencia` se llamó sin una transacción con el candado `agenda_citas` o sin referencia de tiempo); `021_d94_servicios_hospital.sql` usa 50021 (la secuencia de folios SRV pasó de 999999).
 
 La alta propia del paciente (`POST /api/auth/register`) conserva los códigos distintos 51060, 51061 y 51078 (D-60, D-68) y usa el `ErrorCode` solo de aplicación `REGISTRATION_NOT_AVAILABLE` (409) únicamente para 51063 (P-31 abierta) y para el 51062 que viene de la base (CURP de un menor con tutor); el detalle queda solo en el registro del servidor (lectura PROVISIONAL sin ID).

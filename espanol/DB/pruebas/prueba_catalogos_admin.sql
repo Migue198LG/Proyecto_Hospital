@@ -272,8 +272,9 @@ INSERT INTO #ctx (k, v) VALUES ('adm_inactivo', @id_ident);
 SET @sql = N'EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{adm_inactivo}'', @nombre = N''{pref}NoAdm'', @codigo = ''ZZZ'', @precio = 100;';
 EXEC #esperar N'CA-06: un administrador inactivo no crea una especialidad (51040)', @sql, 51040;
 EXEC #igual N'CA-06: ninguno de esos rechazos escribio en los catalogos', 'f0';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.objects WHERE name IN (N'usp_quitar_bloque_horario', N'bitacora_cambio_catalogo', N'vw_admin_cambios_catalogo', N'usp_registrar_cambio_catalogo')) THEN 1 ELSE 0 END;
-EXEC #verificar N'No existen "Quitar bloque" (ADM-11) ni la bitacora de cambios del catalogo (ADM-28, propuesta)', @ok, N'existe un objeto fuera de alcance';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.objects WHERE name IN (N'usp_quitar_bloque_horario', N'vw_admin_cambios_catalogo', N'usp_registrar_cambio_catalogo')) THEN 1 ELSE 0 END;
+-- ADM-28 ya se construyo PROVISIONALMENTE en 030 con la tabla bitacora_cambio_catalogo (escrita por disparadores); este caso solo vigila los nombres que 011 no usa xd
+EXEC #verificar N'No existen "Quitar bloque" (ADM-11) ni procedimientos o vistas de cambios del catalogo dentro de 011', @ok, N'existe un objeto fuera de alcance';
 
 -- ===== Permisos de la aplicacion (CA-06 con la identidad de la aplicacion) xd
 SET @sql = N'EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{rec}'', @nombre = N''{pref}NoAdm'', @codigo = ''ZZZ'', @precio = 100;';
@@ -1339,6 +1340,10 @@ SET @sql = N'INSERT INTO #s_svc5 EXEC dbo.usp_crear_servicio @identificador_admi
 EXEC #esperar N'D-104: se crea un servicio ligado a P y Q', @sql, 0;
 DECLARE @sv9 smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D9');
 DECLARE @sv10 smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D10');
+-- Revision 2026-12-06 (019): una especialidad con compras vivas en su laboratorio ya no se renombra (51045), porque la llegada compara el nombre
+-- vigente con el congelado; el nombre huerfano se obtiene renombrando N antes de sembrar la reserva con el nombre anterior xd
+SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_editar_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zN}, @nombre = N''{pref}D104Nren'';';
+EXEC #esperar N'D-104: se renombra N; la reserva sembrada despues con su nombre anterior queda con un laboratorio congelado que ya no es de ninguna especialidad', @sql, 0;
 INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva) VALUES ('RSV-' + CAST(@run AS varchar(4)) + '-73', 'online', @pac, @cta);
 SET @rs104 = SCOPE_IDENTITY();
 INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, precio_unitario, fecha_inicio_programado, fecha_fin_programado, id_turno_programado, nombre_laboratorio_congelado)
@@ -1349,8 +1354,6 @@ SET @rs104 = SCOPE_IDENTITY();
 INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, precio_unitario, fecha_inicio_programado, fecha_fin_programado, id_turno_programado, nombre_laboratorio_congelado)
 VALUES (@sv10, N'PruebaCat' + CAST(@run AS nvarchar(4)) + N'D10', @rs104, 210.00, @st104, DATEADD(minute, 60, @st104), (SELECT TOP (1) id_turno FROM dbo.turno WHERE codigo = 'morning'),
         N'Laboratorio de Servicios generales');
-SET @sql = N'INSERT INTO #s_esp5 EXEC dbo.usp_editar_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zN}, @nombre = N''{pref}D104Nren'';';
-EXEC #esperar N'D-104: se renombra N; su reserva queda con un nombre de laboratorio congelado que ya no es de ninguna especialidad', @sql, 0;
 EXEC #foto 'f104f';
 SET @sql = N'EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {zO}, @activo = 0;';
 EXEC #esperar N'D-104: el nombre congelado huerfano sigue bloqueando a O, con liga vigente al servicio (51044)', @sql, 51044, N'pagados por realizarse';
