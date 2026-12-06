@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
           recepcion: resolve(import.meta.dirname, 'web/recepcion.html'),
           caja: resolve(import.meta.dirname, 'web/caja.html'),
           admin: resolve(import.meta.dirname, 'web/admin.html'),
+          login: resolve(import.meta.dirname, 'web/login.html'),
         },
       },
     },

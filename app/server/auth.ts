@@ -127,6 +127,15 @@ export function resolvePatientSubject(req: Request, raw?: number): number {
   return raw;
 }
 
+// Booking or cancelling for a patient: the session's own record or a minor with an active guardian link; a guardian keeps reading an adult (D-67) but never
+// books or cancels for one. The database enforces the same rule (015 cut-over: the wrapper checks the link, the internal procedure the minor); this mirrors it
+// so mock mode behaves alike. The error is the one the database gives: 51009 on booking, 51021 on cancelling xd
+export function assertCanActForPatient(actor: Actor, patientId: number, code: 'VALIDATION_ERROR' | 'CANCEL_ACCOUNT_UNAUTHORIZED'): void {
+  const entry = actor.patients.find((p) => p.patientId === patientId);
+  if (!entry) throw new AppError('PATIENT_ACCESS_DENIED');
+  if (!entry.isOwn && !entry.isMinor) throw new AppError(code);
+}
+
 // For routes where the patient is optional (public catalogs): without a patient the route stays public; with one it needs a patient session xd
 export function optionalPatientSubject(req: Request, raw: number | undefined): number | undefined {
   if (raw === undefined) return undefined;

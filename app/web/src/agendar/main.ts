@@ -2,6 +2,7 @@
 import '../style.css';
 import { api } from '../api.js';
 import { getDemoPatientId, saveLastBooking, setDemoPatientId } from '../shared/session.js';
+import { currentSession, homeFor } from '../shared/auth.js';
 import { el } from '../ui/dom.js';
 import { renderPage } from '../ui/layout.js';
 import { getErrorCode, getErrorMessage } from './errors.js';
@@ -13,6 +14,8 @@ const main = renderPage('Agendar consulta');
 const live = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite', 'aria-atomic': 'true' } });
 main.before(live);
 state.patientId = getDemoPatientId();
+// Staff do not book consultations: send them to their own screen xd
+void currentSession().then((info) => { if (info.role !== 'patient') location.replace(homeFor(info.role)); }).catch(() => undefined);
 
 function update(): void {
   live.textContent = state.patientsStatus === 'loading' || state.specialtiesStatus === 'loading' || state.doctorsStatus === 'loading' || state.slotsStatus === 'loading' ? 'Cargando...' : '';
@@ -22,9 +25,9 @@ function update(): void {
 async function loadPatients(): Promise<void> {
   state.patientsStatus = 'loading'; update();
   try {
-    state.patients = await api.demoPatients();
+    state.patients = await api.sessionPatients();
     state.patientsStatus = 'ready';
-    if (!state.patients.some((patient) => patient.id === state.patientId)) state.patientId = undefined;
+    if (!state.patients.some((patient) => patient.id === state.patientId)) state.patientId = state.patients.length === 1 ? state.patients[0]?.id : undefined; // one person in the session: no question to ask xd
     if (state.patientId !== undefined) await loadSpecialties();
   } catch {
     state.patientsStatus = 'failed';
@@ -114,7 +117,7 @@ async function confirm(): Promise<void> {
     const response = await api.bookAppointment({
       patientId: patient.id, doctorId: state.doctorId, specialtyId: specialty.id, startAt: state.slot.startAt,
     });
-    saveLastBooking(response);
+    saveLastBooking(response, patient.id);
     location.href = '/comprobante.html';
   } catch (error) {
     state.bookingError = { code: getErrorCode(error), message: getErrorMessage(error) };

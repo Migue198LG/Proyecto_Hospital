@@ -1,7 +1,7 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // In-memory implementation of the identity service for USE_MOCKS=true: fictional accounts and sessions that follow the same rules as the
 // stored procedures (revocation, compare-and-set of the password hash, role matrix of the account states). Never used with a database. xd
-import type { AccountStateResponse, ReceptionistAccountItem, Role, SessionPatient } from '../shared/contract.js';
+import type { AccountStateResponse, ReceptionistAccountItem, Role, SessionPatient, StaffListItem } from '../shared/contract.js';
 import { AppError } from './errors.js';
 import type { Actor, Credential } from './identity.js';
 import { hashPassword } from './password.js';
@@ -106,6 +106,9 @@ export function resetMockIdentity(): void {
   accounts = undefined;
   failures.length = 0;
   successes.length = 0;
+  staffKeys.clear();
+  doctorsWithAppointments.clear();
+  registered.clear();
 }
 
 // Test helper: replaces the stored hash of an account (for example with the seeded placeholder marker) xd
@@ -228,8 +231,65 @@ export async function setStaffAccountState(tokenHash: Buffer, employeeId: number
   if (account.role !== 'receptionist') throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
   const target = (await load()).find((a) => a.employeeId === employeeId);
   if (!target) throw new AppError('ACCOUNT_NOT_FOUND');
-  // Deactivating a doctor waits for the review of future appointments (REC-35, module M2), as in usp_cambiar_estado_cuenta_personal xd
-  if (target.role === 'doctor' && !active) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
   if (!['doctor', 'cashier'].includes(target.role)) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  // D-116: a doctor with appointments in effective state 1 or 2 is not deactivated (PROVISIONAL until the owner confirms the exact rule), as in usp_cambiar_estado_cuenta_personal xd
+  if (target.role === 'doctor' && !active && target.active && doctorsWithAppointments.has(employeeId)) throw new AppError('DOCTOR_DEACTIVATION_BLOCKED');
   return setState(account, target, active, reason);
+}
+
+// ---- Registration of doctors (016_registro_personas.sql; D-116) xd
+const staffKeys = new Set<string>(); // CURP, employee number and license already used by a registered doctor (the seeds are not listed) xd
+const doctorsWithAppointments = new Set<number>(); // employee ids with appointments in effective state 1 or 2 (test helper) xd
+const registered = new Map<number, { curp: string; number: string; license: string; specialtyId: number; specialty: string; fullName: string; attendsMinors: boolean }>();
+
+// Test helper: marks a mock doctor as having assigned pending appointments, so the deactivation is rejected like the database does xd
+export function setMockDoctorHasAppointments(employeeId: number, has: boolean): void {
+  if (has) doctorsWithAppointments.add(employeeId);
+  else doctorsWithAppointments.delete(employeeId);
+}
+
+export interface DoctorRegistration {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal: string | null;
+  curp: string;
+  employeeNumber: string;
+  professionalLicense: string;
+  specialtyId: number;
+  specialtyCode: string;
+  specialtyName: string;
+  attendsMinors: boolean;
+}
+
+// Same rules as usp_registrar_empleado for the doctor: receptionist only, duplicates 51064, identifier DOC-<code>-NNNNN, hash only xd
+export async function registerDoctor(tokenHash: Buffer, d: DoctorRegistration, passwordHash: string): Promise<{ employeeId: number; accountId: number; role: 'doctor'; identifier: string; fullName: string }> {
+  const { account } = await resolve(tokenHash, null, false);
+  if (account.role !== 'receptionist') throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  if (!passwordHash.startsWith('$argon2id$')) throw new AppError('VALIDATION_ERROR');
+  const keys = [`c:${d.curp}`, `n:${d.employeeNumber}`, `l:${d.professionalLicense}`];
+  if (keys.some((k) => staffKeys.has(k))) throw new AppError('STAFF_DUPLICATE');
+  const all = await load();
+  const employeeId = Math.max(0, ...all.map((a) => a.employeeId ?? 0)) + 1;
+  const id = Math.max(0, ...all.map((a) => a.id)) + 1;
+  const identifier = `DOC-${d.specialtyCode}-${String(id + 100).padStart(5, '0')}`;
+  const fullName = [d.firstName, d.lastNamePaternal, d.lastNameMaternal].filter(Boolean).join(' ');
+  all.push({
+    id, role: 'doctor', access: identifier, identifier, displayName: `Dr. ${d.firstName} ${d.lastNamePaternal}`, active: true, patientId: null, employeeId, doctorId: employeeId,
+    patients: [], contactEmail: null, phone: null, createdAt: new Date().toISOString(), deactivatedAt: null, reactivatedAt: null, hash: passwordHash,
+  });
+  keys.forEach((k) => staffKeys.add(k));
+  registered.set(employeeId, { curp: d.curp, number: d.employeeNumber, license: d.professionalLicense, specialtyId: d.specialtyId, specialty: d.specialtyName, fullName, attendsMinors: d.attendsMinors });
+  return { employeeId, accountId: id, role: 'doctor', identifier, fullName };
+}
+
+export async function listDoctorStaff(): Promise<StaffListItem[]> {
+  return (await load())
+    .filter((a) => a.role === 'doctor')
+    .map((a) => {
+      const r = registered.get(a.employeeId ?? 0);
+      return {
+        employeeId: a.employeeId ?? 0, kind: 'doctor' as const, fullName: r?.fullName ?? a.displayName, employeeNumber: r?.number ?? '', identifier: a.identifier, active: a.active,
+        specialtyId: r?.specialtyId ?? null, specialty: r?.specialty ?? null, professionalLicense: r?.license ?? null, attendsMinors: r?.attendsMinors ?? null, laboratory: null,
+      };
+    });
 }

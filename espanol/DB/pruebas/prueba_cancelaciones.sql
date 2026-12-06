@@ -833,7 +833,7 @@ EXEC #nuevo @run, 41, 2, @doc, @e_mge, @room, @sr, NULL, NULL, 0, NULL, 1, @pr2 
 DELETE FROM #ult;
 SET @e = 0;
 BEGIN TRY
-    INSERT INTO #ult (folio, status, refundPercent, refundAmount, refundState) EXEC dbo.usp_cancelar_cita @folio = @fr1, @id_paciente = @pr1;
+    INSERT INTO #ult (folio, status, refundPercent, refundAmount, refundState) EXEC dbo.usp_cancelar_cita @id_cuenta_actor = @ar1, @folio = @fr1, @id_paciente = @pr1;
 END TRY
 BEGIN CATCH
     SET @e = ERROR_NUMBER();
@@ -843,15 +843,19 @@ SET @ok = CASE WHEN @e = 0 AND EXISTS (SELECT 1 FROM #ult WHERE folio = @fr1 AND
 SET @det = CONCAT(N'error ', @e);
 EXEC #verificar N'Punto de entrada usp_cancelar_cita: cancela con el reloj real y la cuenta del paciente', @ok, @det;
 SET @e = 0;
-BEGIN TRY EXEC dbo.usp_cancelar_cita @folio = @fr1, @id_paciente = NULL; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+BEGIN TRY EXEC dbo.usp_cancelar_cita @id_cuenta_actor = @ar1, @folio = @fr1, @id_paciente = NULL; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
 SET @ok = CASE WHEN @e = 51009 THEN 1 ELSE 0 END;
 EXEC #verificar N'Punto de entrada usp_cancelar_cita: un paciente nulo da 51009', @ok, N'no dio 51009';
 SET @e = 0;
-BEGIN TRY EXEC dbo.usp_cancelar_cita @folio = @fr2, @id_paciente = @pr1; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+BEGIN TRY EXEC dbo.usp_cancelar_cita @id_cuenta_actor = NULL, @folio = @fr1, @id_paciente = @pr1; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+SET @ok = CASE WHEN @e = 51009 THEN 1 ELSE 0 END;
+EXEC #verificar N'Punto de entrada usp_cancelar_cita: una cuenta nula da 51009 (corte de identidad, 015)', @ok, N'no dio 51009';
+SET @e = 0;
+BEGIN TRY EXEC dbo.usp_cancelar_cita @id_cuenta_actor = @ar1, @folio = @fr2, @id_paciente = @pr1; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
 SET @ok = CASE WHEN @e = 51019 THEN 1 ELSE 0 END;
 EXEC #verificar N'Punto de entrada usp_cancelar_cita: la cita de otro paciente da 51019', @ok, N'no dio 51019';
 SET @e = 0;
-BEGIN TRY EXEC dbo.usp_cancelar_cita @folio = @fr1, @id_paciente = @pr1; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
+BEGIN TRY EXEC dbo.usp_cancelar_cita @id_cuenta_actor = @ar1, @folio = @fr1, @id_paciente = @pr1; END TRY BEGIN CATCH SET @e = ERROR_NUMBER(); END CATCH;
 SET @ok = CASE WHEN @e = 51017 THEN 1 ELSE 0 END;
 EXEC #verificar N'Punto de entrada usp_cancelar_cita: cancelarla otra vez da 51017', @ok, N'no dio 51017';
 SET @e = 0;
@@ -907,16 +911,22 @@ IF EXISTS (SELECT 1
            JOIN sys.database_principals AS m ON m.principal_id = rm.member_principal_id AND m.type = 'S')
 BEGIN
     DECLARE @sql nvarchar(max);
-    SET @sql = N'EXEC dbo.usp_vista_previa_cancelacion @folio = ''CIT-2027-999999'', @id_paciente = ' + CAST(@p AS nvarchar(12)) + N';';
+    SET @sql = N'EXEC dbo.usp_vista_previa_cancelacion @id_cuenta_actor = ' + CAST(@ar1 AS nvarchar(12)) + N', @folio = ''CIT-2027-999999'', @id_paciente = ' + CAST(@pr1 AS nvarchar(12)) + N';';
     EXEC #como_app N'CA-15: la aplicacion ejecuta usp_vista_previa_cancelacion (da 51019, no 229)', @sql, 51019;
-    SET @sql = N'EXEC dbo.usp_cancelar_cita @folio = ''CIT-2027-999999'', @id_paciente = ' + CAST(@p AS nvarchar(12)) + N';';
+    SET @sql = N'EXEC dbo.usp_cancelar_cita @id_cuenta_actor = ' + CAST(@ar1 AS nvarchar(12)) + N', @folio = ''CIT-2027-999999'', @id_paciente = ' + CAST(@pr1 AS nvarchar(12)) + N';';
     EXEC #como_app N'CA-15: la aplicacion ejecuta usp_cancelar_cita (da 51019, no 229)', @sql, 51019;
     SET @sql = N'EXEC dbo.usp_cancelar_cita_recepcion @folio = ''CIT-2027-999999'', @identificador_recepcion = NULL;';
     EXEC #como_app N'CA-15: la aplicacion ejecuta usp_cancelar_cita_recepcion (da 51009, no 229)', @sql, 51009;
     SET @sql = N'EXEC dbo.usp_ejecutar_barridos @retraso_reembolso_minutos = 0;';
     EXEC #como_app N'CA-15: la aplicacion ejecuta usp_ejecutar_barridos (da 51009, no 229)', @sql, 51009;
-    SET @sql = N'DECLARE @x int; SELECT @x = COUNT(*) FROM dbo.vw_reembolsos_paciente; SELECT @x = COUNT(*) FROM dbo.vw_cancelaciones_recientes;';
-    EXEC #como_app N'CA-15: la aplicacion lee las dos vistas', @sql, 0;
+    SET @sql = N'DECLARE @x int; SELECT @x = COUNT(*) FROM dbo.vw_cancelaciones_recientes;';
+    EXEC #como_app N'CA-15: la aplicacion lee vw_cancelaciones_recientes (del personal)', @sql, 0;
+    SET @sql = N'DECLARE @x int; SELECT @x = COUNT(*) FROM dbo.vw_reembolsos_paciente;';
+    EXEC #como_app N'Corte (015): la aplicacion ya no lee vw_reembolsos_paciente directo (229)', @sql, 229;
+    SET @sql = N'EXEC dbo.usp_listar_reembolsos_paciente @id_cuenta_actor = ' + CAST(@ar1 AS nvarchar(12)) + N', @id_paciente = ' + CAST(@pr1 AS nvarchar(12)) + N';';
+    EXEC #como_app N'Corte (015): la aplicacion lee los reembolsos del paciente por usp_listar_reembolsos_paciente', @sql, 0;
+    SET @sql = N'EXEC dbo.usp_cancelar_cita @id_cuenta_actor = ' + CAST(@ar2 AS nvarchar(12)) + N', @folio = ''CIT-2027-999999'', @id_paciente = ' + CAST(@pr1 AS nvarchar(12)) + N';';
+    EXEC #como_app N'Corte (015): la aplicacion cancelando por la cuenta de otro paciente da 51021', @sql, 51021;
     SET @sql = N'EXEC dbo.usp_cancelar_cita_con_referencia @folio = ''CIT-2027-999999'', @id_paciente = 1;';
     EXEC #como_app N'CA-15: la aplicacion no ejecuta usp_cancelar_cita_con_referencia (229)', @sql, 229;
     SET @sql = N'EXEC dbo.usp_vista_previa_cancelacion_con_referencia @folio = ''CIT-2027-999999'', @id_paciente = 1, @fecha_referencia = NULL, @conjunto = NULL;';

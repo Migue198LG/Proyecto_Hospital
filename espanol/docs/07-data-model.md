@@ -706,7 +706,7 @@ Consulta incompleta (D-36; D-42; D-57; D-79–D-81), declarada por el doctor asi
 | --- | --- | --- | --- | --- | --- | --- |
 | consultation_follow_up_case_id | int | no | identity | PK | | Llave sustituta |
 | appointment_id | int | no | | FK → appointment.appointment_id | UQ uq_consultation_follow_up_case_appointment; cross-table rule: the appointment is in status 8 (D-81) | Cita cuya consulta no pudo completarse; un caso por cita |
-| prescription_id | int | sí | | FK → prescription.prescription_id | CK care_provided = partial exactly when prescription_id is not null | Receta incompleta de la consulta que inició, cuando hubo atención parcial; nula cuando no hubo atención; la llave no da al administrador acceso a su contenido (D-42; D-57) |
+| prescription_id | int | sí | | FK → prescription.prescription_id | CK care_provided in (none, partial) con o sin receta (D-92) | Receta incompleta de la consulta que inició, guardada siempre que exista, sin importar si se declaró sin atención o atención parcial (D-92); nula cuando la consulta nunca inició; la llave no da al administrador acceso a su contenido (D-42; D-57) |
 | declared_by_kind | varchar(12) | no | | | CK declared_by_kind in (doctor, receptionist, system) | Quién declaró incompleta la consulta: el doctor asignado, recepción cuando el doctor no puede o el sistema al terminar la ventana clínica (D-57) |
 | opened_by_account_id | int | sí | | FK → user_account.user_account_id | CK present exactly when declared_by_kind <> system | Cuenta que declaró y registró el caso: el doctor asignado o una recepcionista (D-57) |
 | opened_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instante en que se registró el caso, en UTC, el mismo del cambio al estado 8; origen del plazo de 48 horas del seguimiento (D-80) |
@@ -907,6 +907,7 @@ Registro de una consulta y su receta (D-55): el doctor asignado la inicia con "I
 | findings | nvarchar(max) | sí | | | | Hallazgos clínicos de la visita (D-25), impresos primero en la receta (D-77) |
 | diagnosis | nvarchar(max) | sí | | | CK required when state = issued | Diagnóstico, impreso |
 | treatment | nvarchar(max) | sí | | | CK required when state = issued | Tratamiento, impreso |
+| treatment_duration | nvarchar(100) | sí | | | CK required when state = issued | Duración del tratamiento como texto corto, escrita por el doctor, autoguardada, congelada al cierre e impresa con el tratamiento (decisión del dueño de 2026-12-04; el integrador registra su número en docs/00-context.md) |
 | observations | nvarchar(max) | sí | | | | Observaciones, impresas |
 | outcome | nvarchar(300) | sí | | | CK required when state = issued | Resultado de la consulta registrado al cierre, por ejemplo seguimiento, referencia o alta (D-26) |
 | doctor_name_snapshot | nvarchar(180) | sí | | | CK present exactly when state = issued | Nombre del doctor tal como se imprime, congelado al emitir |

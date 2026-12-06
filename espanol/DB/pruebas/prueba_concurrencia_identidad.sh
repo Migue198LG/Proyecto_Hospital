@@ -5,6 +5,8 @@
 #   R2: la baja de una cuenta contra su inicio de sesion: al final la cuenta esta inactiva y NO queda ninguna sesion sin revocar; el inicio termina
 #       con exito (y su sesion queda revocada) o con 51076.
 #   R4: 20 validaciones de una sesion mientras otra sesion desactiva y reactiva la cuenta: sin interbloqueo; tras la desactivacion todas dan 51075.
+#       Cada validacion atrapa su error y lo imprime como "V i n": un n = 1205 es un interbloqueo y cualquier otro n distinto de 0 y 51075 es un
+#       numero inesperado; los dos son FALLA con su propio mensaje y se imprimen las lineas. xd
 #   (R3, el registro con el mismo CURP o correo, no se prueba: el registro de pacientes no tiene dueno de modulo y no esta construido.)
 # Uso: bash espanol/DB/pruebas/prueba_concurrencia_identidad.sh <base_de_prueba> (lee ~/.hospital-dev/mssql.env y nunca imprime la contrasena) xd
 # El nombre de la base es obligatorio y debe ser una COPIA de prueba: se rechazan Hospital, Hospital_tarea4 y HospRevLleg. xd
@@ -50,7 +52,10 @@ TMP="$(mktemp -d)" || { echo "FALLA: no se pudo crear el directorio temporal."; 
 case "$TMP" in /?*/?*) [ -d "$TMP" ] || { echo "FALLA: el directorio temporal no existe ($TMP)."; exit 2; } ;; *) echo "FALLA: directorio temporal invalido ($TMP)."; exit 2 ;; esac
 alsalir() { case "$TMP" in /?*/?*) ;; *) return 0 ;; esac; rm -f "$TMP"/*; rmdir "$TMP" 2>/dev/null; }
 trap alsalir EXIT
-RONDAS=3
+# Tres rondas por omision; RONDAS_IDENTIDAD (1 a 50) permite repetirla con carga para buscar interbloqueos intermitentes xd
+RONDAS="${RONDAS_IDENTIDAD:-3}"
+case "$RONDAS" in ''|*[!0-9]*) echo "FALLA: RONDAS_IDENTIDAD debe ser un entero"; exit 2 ;; esac
+if [ "$RONDAS" -lt 1 ] || [ "$RONDAS" -gt 50 ]; then echo "FALLA: RONDAS_IDENTIDAD debe estar entre 1 y 50"; exit 2; fi
 FALLAS=0
 HP='$argon2id$v=19$m=19456,t=2,p=1$cHJ1ZWJh$cHJ1ZWJhcHJ1ZWJh'
 HA='$argon2id$v=19$m=19456,t=2,p=1$bnVldmFB$bnVldmFBbnVldmFB'
@@ -134,6 +139,9 @@ rechazo() {
     [ "$rc" != "X" ] && [ "$rc" -ne 0 ] && ! grep -q "Sqlcmd: Error:" "$1" && ! grep -q "^${4:-T1}" "$1" \
         && grep -qE "^Msg ($3)," "$1" && ! grep -E "^Msg [0-9]+," "$1" | grep -qvE "^Msg ($3),"
 }
+# Lineas "V i n" de R4: las de un interbloqueo (n = 1205) y las de cualquier numero que no sea 0, 51075 ni 1205 (incluida una linea V mal formada) xd
+validaciones_1205() { grep -E "^V [0-9]+ 1205$" "$1"; }
+validaciones_inesperadas() { grep -E "^V " "$1" | grep -vE "^V [0-9]+ (0|51075|1205)$"; }
 # Autoprueba de las comprobaciones: cada una debe rechazar los archivos defectuosos que una ronda podria producir xd
 autoprueba_comprobaciones() {
     local d="$TMP" mal=0   # archivos sueltos en TMP (sin subdirectorio), para que la limpieza los borre
@@ -155,6 +163,11 @@ autoprueba_comprobaciones() {
     rechazo "$d/rech.out" "$d/malo.rc" 51077 && { echo "autoprueba: rechazo aceptaba un codigo mal formado"; mal=1; }
     rechazo "$d/conn.out" "$d/conn.rc" 51077 && { echo "autoprueba: rechazo aceptaba un fallo de conexion"; mal=1; }
     rechazo "$d/mixto.out" "$d/rech.rc" 51077 && { echo "autoprueba: rechazo aceptaba una salida con la marca de exito"; mal=1; }
+    printf 'V 1 0\nV 2 1205\nV 3 51075\nV 4 547\nV 5 \nV 10 51075\n' > "$d/val.out"
+    [ "$(validaciones_1205 "$d/val.out")" = "V 2 1205" ] || { echo "autoprueba: no se clasifico el 1205 atrapado como interbloqueo"; mal=1; }
+    [ "$(validaciones_inesperadas "$d/val.out" | tr '\n' '|')" = "V 4 547|V 5 |" ] || { echo "autoprueba: no se clasificaron los numeros inesperados"; mal=1; }
+    printf 'V 1 0\nV 2 51075\n' > "$d/valok.out"
+    [ -z "$(validaciones_1205 "$d/valok.out")$(validaciones_inesperadas "$d/valok.out")" ] || { echo "autoprueba: 0 y 51075 se clasificaron como inesperados"; mal=1; }
     return $mal
 }
 
@@ -164,6 +177,11 @@ fi
 echo "OK  autoprueba de las comprobaciones de salida y codigo de salida"
 
 for ronda in $(seq 1 "$RONDAS"); do
+  # La preparacion se reintenta con otro numero de corrida (hasta 5 veces) si un valor derivado de @run ya existe (50001) o si otra sesion inserto el
+  # mismo valor entre la comprobacion y la insercion (2601 o 2627); la transaccion con XACT_ABORT no deja filas a medias xd
+  INTENTO_SETUP=0
+  while :; do
+    INTENTO_SETUP=$((INTENTO_SETUP + 1))
     RUN=$(( (RANDOM % 9000) + 1000 ))
     PREF="PruebaCid${RUN}"
 
@@ -171,16 +189,39 @@ for ronda in $(seq 1 "$RONDAS"); do
     sql > "$TMP/setup.out" 2>&1 <<SQL
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
+SET XACT_ABORT ON;
 DECLARE @run int = ${RUN}, @r varchar(4) = '${RUN}', @hp varchar(255) = '${HP}';
-IF EXISTS (SELECT 1 FROM dbo.empleado WHERE numero_empleado LIKE 'PCI-' + @r + '-%') OR EXISTS (SELECT 1 FROM dbo.cuenta_usuario WHERE correo_acceso = 'ci' + @r + '@prueba.local')
+-- Ningun valor derivado de @run puede existir ya, sea de esta prueba o de otra con el mismo esquema (prueba_concurrencia_inasistencia usa el mismo
+-- correo ci<run> y el CURP PRUI<run>01...): numero de empleado, CURP, correo y tokens xd
+IF EXISTS (SELECT 1 FROM dbo.empleado WHERE numero_empleado LIKE 'PCI-' + @r + '-%' OR curp LIKE 'PRUI' + @r + '%')
+   OR EXISTS (SELECT 1 FROM dbo.cuenta_usuario WHERE correo_acceso = 'ci' + @r + '@prueba.local')
+   OR EXISTS (SELECT 1 FROM dbo.sesion_usuario WHERE hash_token IN (HASHBYTES('SHA2_256', N'ci${RUN}-S1'), HASHBYTES('SHA2_256', N'ci${RUN}-S2'), HASHBYTES('SHA2_256', N'ci${RUN}-S3'),
+                                                                    HASHBYTES('SHA2_256', N'ci${RUN}-S4'), HASHBYTES('SHA2_256', N'ci${RUN}-ADM'), HASHBYTES('SHA2_256', N'ci${RUN}-V'),
+                                                                    HASHBYTES('SHA2_256', N'ci${RUN}-T2login')))
     THROW 50001, N'La corrida ya existe', 1;
+-- Identificadores institucionales elegidos por consulta y no derivados de @run (antes REC-(80000 + 2*run + k) chocaba con los REC-9xxxx que dejan
+-- prueba_llegadas, prueba_cancelaciones y prueba_inasistencia en la misma base): rango 70000-79999, que ninguna otra prueba usa (las demas usan
+-- 00001, 80000+ y 90000+, y REC-99999 como identificador inexistente); el administrador y dos recepcionistas consecutivas, todos libres xd
+DECLARE @nadm int, @nrec int, @busca int = 0;
+WHILE 1 = 1
+BEGIN
+    SET @busca += 1;
+    SET @nadm = 70000 + ABS(CHECKSUM(NEWID())) % 10000;
+    SET @nrec = 70000 + ABS(CHECKSUM(NEWID())) % 9999;
+    IF NOT EXISTS (SELECT 1 FROM dbo.cuenta_usuario
+                   WHERE identificador_institucional IN ('ADM-' + CAST(@nadm AS varchar(5)), 'REC-' + CAST(@nrec + 1 AS varchar(5)), 'REC-' + CAST(@nrec + 2 AS varchar(5))))
+        AND @nrec + 2 <= 79999
+        BREAK;
+    IF @busca >= 200 THROW 50002, N'No hay identificadores libres en el rango 70000-79999 de la prueba', 1;
+END;
 DECLARE @rolP tinyint = (SELECT id_rol FROM dbo.rol WHERE codigo = 'patient'), @rolR tinyint = (SELECT id_rol FROM dbo.rol WHERE codigo = 'receptionist'), @rolA tinyint = (SELECT id_rol FROM dbo.rol WHERE codigo = 'administrator');
 DECLARE @id int, @e int, @ini datetime2(3) = SYSUTCDATETIME();
+BEGIN TRANSACTION;
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, hash_contrasena) VALUES (@rolP, 'ci' + @r + '@prueba.local', @hp);
 SET @id = SCOPE_IDENTITY();
 INSERT INTO dbo.sesion_usuario (id_cuenta_usuario, hash_token, fecha_creacion, fecha_ultima_actividad) VALUES (@id, HASHBYTES('SHA2_256', N'ci${RUN}-S1'), @ini, @ini), (@id, HASHBYTES('SHA2_256', N'ci${RUN}-S2'), @ini, @ini), (@id, HASHBYTES('SHA2_256', N'ci${RUN}-S3'), @ini, @ini), (@id, HASHBYTES('SHA2_256', N'ci${RUN}-S4'), @ini, @ini);
--- Administrador con sesion (identificador ADM-8xxxx) xd
-INSERT INTO dbo.cuenta_usuario (id_rol, identificador_institucional, hash_contrasena) VALUES (@rolA, 'ADM-' + RIGHT('00000' + CAST(80000 + @run AS varchar(5)), 5), @hp);
+-- Administrador con sesion (identificador ADM-7xxxx libre) xd
+INSERT INTO dbo.cuenta_usuario (id_rol, identificador_institucional, hash_contrasena) VALUES (@rolA, 'ADM-' + CAST(@nadm AS varchar(5)), @hp);
 SET @id = SCOPE_IDENTITY();
 INSERT INTO dbo.empleado (id_cuenta_usuario, numero_empleado, nombre, apellido_paterno, curp, fecha_contratacion) VALUES (@id, 'PCI-' + @r + '-0', N'Prueba', N'${PREF}A', 'PRUI' + @r + '00HABCDEA0', '2020-01-01');
 INSERT INTO dbo.sesion_usuario (id_cuenta_usuario, hash_token, fecha_creacion, fecha_ultima_actividad) VALUES (@id, HASHBYTES('SHA2_256', N'ci${RUN}-ADM'), @ini, @ini);
@@ -188,15 +229,22 @@ INSERT INTO dbo.sesion_usuario (id_cuenta_usuario, hash_token, fecha_creacion, f
 DECLARE @k int = 1;
 WHILE @k <= 2
 BEGIN
-    INSERT INTO dbo.cuenta_usuario (id_rol, identificador_institucional, hash_contrasena) VALUES (@rolR, 'REC-' + RIGHT('00000' + CAST(80000 + @run * 2 + @k AS varchar(5)), 5), @hp);
+    INSERT INTO dbo.cuenta_usuario (id_rol, identificador_institucional, hash_contrasena) VALUES (@rolR, 'REC-' + CAST(@nrec + @k AS varchar(5)), @hp);
     SET @id = SCOPE_IDENTITY();
     INSERT INTO dbo.empleado (id_cuenta_usuario, numero_empleado, nombre, apellido_paterno, curp, fecha_contratacion) VALUES (@id, 'PCI-' + @r + '-' + CAST(@k AS varchar(2)), N'Prueba', N'${PREF}T' + CAST(@k AS varchar(2)), 'PRUI' + @r + '0' + CAST(@k AS char(1)) + 'HABCDEA0', '2020-01-01');
     SET @k += 1;
 END;
 INSERT INTO dbo.sesion_usuario (id_cuenta_usuario, hash_token, fecha_creacion, fecha_ultima_actividad)
 SELECT e.id_cuenta_usuario, HASHBYTES('SHA2_256', N'ci${RUN}-V'), @ini, @ini FROM dbo.empleado AS e WHERE e.numero_empleado = 'PCI-' + @r + '-2';
+COMMIT TRANSACTION;
 SQL
     ST_SETUP=$?
+    if [ "$ST_SETUP" -ne 0 ] && [ "$INTENTO_SETUP" -lt 5 ] && grep -qE "^Msg (50001|2601|2627)," "$TMP/setup.out"; then
+        echo "AVISO ronda $ronda: la corrida $RUN choco con datos existentes ($(grep -oE '^Msg [0-9]+' "$TMP/setup.out" | head -1)); se elige otra"
+        continue
+    fi
+    break
+  done
     if [ "$ST_SETUP" -ne 0 ] || ! sin_error "$TMP/setup.out"; then
         echo "FALLA ronda $ronda: la preparacion fallo"; sed 's/^/  /' "$TMP/setup.out"; FALLAS=$((FALLAS + 1)); continue
     fi
@@ -296,10 +344,18 @@ PRINT 'T1 ok';
 SQL
       echo $? > "$TMP/t.rc" ) &
     wait
+    # Las validaciones atrapan su error y lo imprimen como "V i n", asi que un 1205 atrapado no aparece como "Msg 1205": se clasifica cada numero xd
+    V1205="$(validaciones_1205 "$TMP/v.out")"; VRARAS="$(validaciones_inesperadas "$TMP/v.out")"
     if grep -q "BARRERA PERDIDA" "$TMP/v.out" "$TMP/t.out"; then
         echo "FALLA ronda $ronda R4: una sesion llego tarde a la barrera"; FALLAS=$((FALLAS + 1))
-    elif grep -qE "^Msg 1205," "$TMP/v.out" "$TMP/t.out"; then
-        echo "FALLA ronda $ronda R4: interbloqueo (1205)"; FALLAS=$((FALLAS + 1))
+    elif grep -qE "^Msg 1205," "$TMP/v.out" "$TMP/t.out" || [ -n "$V1205" ]; then
+        echo "FALLA ronda $ronda R4: interbloqueo (1205)"
+        [ -n "$V1205" ] && printf '%s\n' "$V1205" | sed 's/^/  victima validacion: /'
+        grep -E "^Msg 1205," "$TMP/v.out" | sed 's/^/  victima V: /'; grep -E "^Msg 1205," "$TMP/t.out" | sed 's/^/  victima baja o alta: /'
+        FALLAS=$((FALLAS + 1))
+    elif [ -n "$VRARAS" ]; then
+        echo "FALLA ronda $ronda R4: validaciones con un numero de error inesperado (solo se admiten 0 y 51075)"; printf '%s\n' "$VRARAS" | sed 's/^/  /'
+        FALLAS=$((FALLAS + 1))
     elif ! exito "$TMP/v.out" "$TMP/v.rc" V; then
         # Las validaciones atrapan su error y lo imprimen como "V i n": cualquier "Msg", "Sqlcmd: Error:" o codigo distinto de cero es una falla xd
         echo "FALLA ronda $ronda R4: la sesion de validaciones termino con error o con un codigo de salida invalido"; sed 's/^/  V: /' "$TMP/v.out" | head -20; FALLAS=$((FALLAS + 1))

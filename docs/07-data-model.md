@@ -706,7 +706,7 @@ Incomplete consultation (D-36; D-42; D-57; D-79–D-81), declared by the assigne
 | --- | --- | --- | --- | --- | --- | --- |
 | consultation_follow_up_case_id | int | no | identity | PK | | Surrogate key |
 | appointment_id | int | no | | FK → appointment.appointment_id | UQ uq_consultation_follow_up_case_appointment; cross-table rule: the appointment is in status 8 (D-81) | Appointment whose consultation could not be completed; one case per appointment |
-| prescription_id | int | yes | | FK → prescription.prescription_id | CK care_provided = partial exactly when prescription_id is not null | Incomplete prescription of the consultation that began, when partial care was provided; null when no care was provided; the key gives the administrator no access to its content (D-42; D-57) |
+| prescription_id | int | yes | | FK → prescription.prescription_id | CK care_provided in (none, partial) with or without a prescription (D-92) | Incomplete prescription of the consultation that began, kept whenever there is one, whether no care or partial care was declared (D-92); null when the consultation never started; the key gives the administrator no access to its content (D-42; D-57) |
 | declared_by_kind | varchar(12) | no | | | CK declared_by_kind in (doctor, receptionist, system) | Who declared the consultation incomplete: the assigned doctor, reception when the doctor cannot, or the system when the clinical window ended (D-57) |
 | opened_by_account_id | int | yes | | FK → user_account.user_account_id | CK present exactly when declared_by_kind <> system | Account that declared and recorded the case: the assigned doctor or a receptionist (D-57) |
 | opened_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instant the case was recorded in UTC, the same as the change to status 8; origin of the 48-hour follow-up deadline (D-80) |
@@ -907,6 +907,7 @@ Record of a consultation and its prescription (D-55): the assigned doctor starts
 | findings | nvarchar(max) | yes | | | | Clinical findings of the visit (D-25), printed first on the prescription (D-77) |
 | diagnosis | nvarchar(max) | yes | | | CK required when state = issued | Diagnosis, printed |
 | treatment | nvarchar(max) | yes | | | CK required when state = issued | Treatment, printed |
+| treatment_duration | nvarchar(100) | yes | | | CK required when state = issued | Duration of the treatment as short text, written by the doctor, autosaved, frozen at closure and printed with the treatment (owner decision of 2026-12-04; the integrator records its number in docs/00-context.md) |
 | observations | nvarchar(max) | yes | | | | Observations, printed |
 | outcome | nvarchar(300) | yes | | | CK required when state = issued | Consultation outcome recorded at closure, for example follow-up, referral, or discharge (D-26) |
 | doctor_name_snapshot | nvarchar(180) | yes | | | CK present exactly when state = issued | Doctor name as printed, frozen at issue |

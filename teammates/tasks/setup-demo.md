@@ -2,6 +2,22 @@
 
 These instructions prepare a Windows laptop to present the app with the real database. Do each step in order. The complete guide is in [app/README.md](../../app/README.md).
 
+## Fastest way: Docker (recommended)
+
+Needs only **Docker Desktop** (open and running) and **Node.js LTS**; no SQL Server, SSMS or manual database steps.
+
+1. Get the project (section 2 of the manual way below).
+2. Type: `cd app`
+3. Type: `npm run demo` (the first run downloads SQL Server 2019 and builds everything; it takes a few minutes).
+4. Open http://localhost:3000/api/health. It must show `"db":"up"`, and then http://localhost:3000.
+5. Sign in with the accounts and the public demonstration password in [app/README.md](../../app/README.md), section "Demo accounts" (for example `REC-00001`).
+
+`npm run demo:down` stops it and `npm run demo:reset` rebuilds the database from zero. The command creates `.env` with random database passwords; never push `.env`. On Apple Silicon the SQL Server image runs under Docker Desktop's emulation (Rosetta); enable it in Docker Desktop settings if the database does not start. Warning: the app port is open only on this computer (`127.0.0.1`). Inside Docker Desktop every client counts as the hospital network, so do not set `APP_BIND=0.0.0.0` on a shared Wi-Fi: anyone could sign in as administrator with the public demonstration password. For the hospital-network denial demonstration use the manual way (section 7) or see app/README.md, "Quick start with Docker". If the first start is interrupted and the next run says to run `npm run demo:reset`, do that. If the database was built before this version (a volume created earlier has no build mark), run `npm run demo:reset` once. If Docker fails, use the manual way below.
+
+## Manual way (without Docker)
+
+The numbered sections below are the manual way: they prepare a Windows laptop to present the app with the real database.
+
 ## 1. Install these (one time)
 
 1. Git: https://git-scm.com/downloads

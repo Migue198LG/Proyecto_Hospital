@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import type { CancelAppointmentResponse, CancellationPreview, RecentCancellationItem, RefundItem } from '../../shared/contract.js';
 import { config } from '../config.js';
-import { requirePatient, requireStaffRole, resolvePatientSubject } from '../auth.js';
+import { assertCanActForPatient, requirePatient, requireStaffRole, resolvePatientSubject } from '../auth.js';
 import { execProc, sql } from '../db.js';
 import { PARAMS, PROC_CANCEL_APPOINTMENT, PROC_CANCEL_APPOINTMENT_RECEPTION, PROC_CANCELLATION_PREVIEW, PROC_LIST_PATIENT_REFUNDS, PROC_RUN_SWEEPS, VIEW_RECENT_CANCELLATIONS } from '../dbNames.js';
 import { AppError } from '../errors.js';
@@ -55,6 +55,7 @@ cancellationsRouter.get('/appointments/:folio/cancellation', requirePatient, asy
   const patientId = resolvePatientSubject(req, req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId));
   if (config.useMocks) return res.json(mocks.cancellationPreview(folio, patientId));
   const [summary, bands] = await execProc<Record<string, unknown>>(PROC_CANCELLATION_PREVIEW, {
+    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId }, // the session's account, checked against the patient in SQL (015) xd
     [PARAMS.folio]: { type: sql.VarChar(20), value: folio },
     [PARAMS.patientId]: { type: sql.Int, value: patientId },
   });
@@ -79,8 +80,12 @@ cancellationsRouter.get('/appointments/:folio/cancellation', requirePatient, asy
 cancellationsRouter.post('/appointments/:folio/cancel', requirePatient, async (req, res) => {
   const folio = parseFolio(req.params.folio);
   const patientId = resolvePatientSubject(req, parsePatientBody(req.body));
-  if (config.useMocks) return res.json(mocks.cancelAppointment(folio, patientId));
+  if (config.useMocks) {
+    assertCanActForPatient(req.actor!, patientId, 'CANCEL_ACCOUNT_UNAUTHORIZED'); // same rule as the database wrapper (015) xd
+    return res.json(mocks.cancelAppointment(folio, patientId));
+  }
   const [rows] = await execProc<CancelRow>(PROC_CANCEL_APPOINTMENT, {
+    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId }, // the session's account, checked against the patient in SQL (015) xd
     [PARAMS.folio]: { type: sql.VarChar(20), value: folio },
     [PARAMS.patientId]: { type: sql.Int, value: patientId },
   });
@@ -100,7 +105,7 @@ cancellationsRouter.get('/patients/:id/refunds', requirePatient, async (req, res
   }
   // The reading goes through the procedure, which checks that the account may see the patient (guardian rule, 51082) xd
   const [refundRows] = await execProc<Record<string, any>>(PROC_LIST_PATIENT_REFUNDS, {
-    id_cuenta_actor: { type: sql.Int, value: req.actor!.accountId },
+    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId },
     [PARAMS.patientId]: { type: sql.Int, value: patientId },
   });
   const items: RefundItem[] = (refundRows ?? []).map((r) => ({
