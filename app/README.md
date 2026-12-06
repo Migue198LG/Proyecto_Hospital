@@ -1,8 +1,6 @@
 # Hospital app: run it with the real database
 
-> **Status (2026-11-30):** the database scripts `001`–`009` are complete; build them with `hospital_completo.sql`.
->
-> **Front-end screens:** the patient screens (patient selector, booking wizard, confirmation and "Mis citas") belong to the front-end teams. If they are not merged yet when you rehearse, demonstrate the same flow with direct requests (section 8, "Demo without the screens").
+> **Status (2026-12-05):** the database scripts `001`–`025` are on `main` (`025`, the final review, with PR 27); build them with `hospital_completo.sql`. Sign-in (`/login.html`), the identity cutover and the remaining modules (people, arrivals lists, consultations, services, cancellations, payments, cashier, administration) were merged on 2026-12-05 (PR 24). Sections 7 and 8 were written before that and may still describe the older flow (for example the demonstration patient selector); where they disagree with the sign-in screen, sign in with the accounts of "Demo accounts".
 
 ## 1. What this is
 
@@ -24,8 +22,11 @@ npm run demo
 | `npm run demo` | Creates `.env` if missing, then builds and starts the stack. The data persist between runs. |
 | `npm run demo:down` | Stops the stack and keeps the data. |
 | `npm run demo:reset` | Deletes the database volume and builds it again from zero (a clean demonstration). |
+| `npm run demo -- stop-app` / `npm run demo -- start-app` | Stops or starts only the app container (the database keeps running), for the SSMS scenarios below. |
 
 The compose file `docker-compose.yml` has three services: `db` (SQL Server 2019 with a health check), `db-init` (runs once: builds the database and sets the password of the login `app_hospital` from `.env`) and `app` (the `app/Dockerfile` image). `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` (default 1433, published on `127.0.0.1` only) and `APP_HOST_PORT` (default 3000) in the environment or in `.env` change the project name and the host ports. On Apple Silicon the SQL Server image (amd64 only, 2019 and 2022 alike) runs under Docker Desktop's emulation (Rosetta); enable it in Docker Desktop settings if the database does not start. `MSSQL_IMAGE` can select another image.
+
+**Same variables on every command.** `npm run demo:down` and `npm run demo:reset` must receive the same `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` and `APP_HOST_PORT` (in the environment or in `.env`) as the `npm run demo` that started the stack: with other values they act on a different project and leave yours running or its data in place. If port 1433 is already taken on the computer (for example by a local SQL Server), `up` fails when it publishes the database port; set `DB_HOST_PORT` to a free one (for example `DB_HOST_PORT=14330 npm run demo`) and use that same value afterwards. The app reaches the database inside Docker, so only host tools such as SSMS need that port.
 
 **Network warning.** The app port is published on `127.0.0.1` only (`APP_BIND`, default `127.0.0.1`). Inside Docker Desktop every client reaches the app through the Docker gateway (for example 192.168.65.1), and that address is inside the default `HOSPITAL_NETWORK_CIDRS`, so every client counts as "the hospital network" (D-41) and the staff routes cannot tell computers apart. Setting `APP_BIND=0.0.0.0` to demonstrate from another computer therefore lets anyone on the same Wi-Fi sign in as administrator with the public demonstration password: do it only in a supervised demonstration, and unset it afterwards. The demonstration of the hospital-network denial needs the non-Docker way (section 7) or a narrowed `HOSPITAL_NETWORK_CIDRS`.
 
@@ -305,6 +306,8 @@ GROUP BY t.name ORDER BY t.name;
 4. The normalized model: open `espanol/DB/normalizacion.md`.
 5. Unpaid appointments expire after 8 hours. Before the demo, run as an administrator (the `sa` login or your Windows login): `EXEC usp_vencer_citas;`. The views already show expired ones as "Cancelada por falta de pago".
 
+**Demonstration scenarios for SSMS.** To show the sweeps, cancellations, status changes and the history triggers with prepared data, run `espanol/DB/pruebas/preparar_escenarios_demo.sql` and then the scripts of `espanol/DB/pruebas/demo_ssms/`; their order, what each one shows and how to run them against the Docker container are in [espanol/DB/pruebas/demo_ssms/README.md](../espanol/DB/pruebas/demo_ssms/README.md). Stop the app first (`npm run demo -- stop-app`): its timer would run the sweeps before the scripts do.
+
 If a function example returns an error, check its parameters with `espanol/DB/glosario.md` or in `espanol/DB/003_funciones.sql`.
 
 ## 10. For developers (route mapping)
@@ -324,7 +327,7 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 - Node tests: `npm test` in `app/` (mock mode, no database): password hashing, the access format, the client address, the middleware chain network, session and role, the subject taken from the session, and the own-credential and account-state routes.
 - At startup the server refuses to start when `USE_MOCKS` is not exactly `true` or `false`, and it warns if the database login is `sysadmin` or `db_owner`.
 - Booking tests: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Run it only on a database rebuilt for the rehearsal: it adds rows with the prefix "Prueba".
-- Every file in `espanol/DB/pruebas/` except `preparar_demo_llegadas.sql` must run on a scratch copy of the database, with `-d <copy>`, and refuses to run on `Hospital`. The three concurrency scripts, `prueba_concurrencia.sh`, `prueba_concurrencia_cancelacion.sh` and `prueba_concurrencia_solicitud.sh`, take the scratch database name as their first argument.
+- Every file in `espanol/DB/pruebas/` except the demonstration files must run on a scratch copy of the database, with `-d <copy>`, and refuses to run on `Hospital`. The exceptions are meant for the database you present from: `preparar_demo_llegadas.sql` (section 3), `preparar_escenarios_demo.sql` and the scripts of `demo_ssms/` (section 9), which run on `Hospital`; the `demo_ssms/` scripts 05 and 06 roll back what they try. The three concurrency scripts, `prueba_concurrencia.sh`, `prueba_concurrencia_cancelacion.sh` and `prueba_concurrencia_solicitud.sh`, take the scratch database name as their first argument.
 
 ## 11. Rehearsal checklist
 

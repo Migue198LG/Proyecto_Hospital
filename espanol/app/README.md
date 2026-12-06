@@ -1,8 +1,6 @@
 # App del hospital: ejecutarla con la base de datos real
 
-> **Estado (2026-11-30):** los scripts de la base `001`–`009` están completos; constrúyelos con `hospital_completo.sql`.
->
-> **Pantallas del front:** las pantallas del paciente (selector de paciente, asistente de agendado, confirmación y "Mis citas") pertenecen a los equipos del front. Si todavía no están integradas cuando ensayes, demuestra el mismo flujo con solicitudes directas (sección 8, "Demostración sin las pantallas").
+> **Estado (2026-12-05):** los scripts de la base `001`–`025` están en `main` (`025`, la revisión final, con el PR 27); constrúyelos con `hospital_completo.sql`. El inicio de sesión (`/login.html`), el corte de identidad y los módulos restantes (personas, listas de llegadas, consultas, servicios, cancelaciones, pagos, caja, administración) se fusionaron el 2026-12-05 (PR 24). Las secciones 7 y 8 se escribieron antes y todavía pueden describir el flujo anterior (por ejemplo el selector de pacientes de demostración); donde no coincidan con la pantalla de inicio de sesión, entra con las cuentas de «Cuentas de demostración».
 
 ## 1. Qué es
 
@@ -24,8 +22,11 @@ npm run demo
 | `npm run demo` | Crea `.env` si falta, luego construye y arranca la pila. Los datos persisten entre ejecuciones. |
 | `npm run demo:down` | Detiene la pila y conserva los datos. |
 | `npm run demo:reset` | Borra el volumen de la base y la construye de nuevo desde cero (demostración limpia). |
+| `npm run demo -- stop-app` / `npm run demo -- start-app` | Detiene o arranca solo el contenedor de la aplicación (la base sigue corriendo), para los escenarios de SSMS de abajo. |
 
 El archivo `docker-compose.yml` tiene tres servicios: `db` (SQL Server 2019 con verificación de salud), `db-init` (corre una sola vez: construye la base y pone la contraseña del login `app_hospital` desde `.env`) y `app` (la imagen de `app/Dockerfile`). `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` (1433 por omisión, publicado solo en `127.0.0.1`) y `APP_HOST_PORT` (3000 por omisión), en el entorno o en `.env`, cambian el nombre del proyecto y los puertos del anfitrión. En Apple Silicon la imagen de SQL Server (solo amd64, tanto la 2019 como la 2022) corre con la emulación de Docker Desktop (Rosetta); actívala en los ajustes de Docker Desktop si la base no arranca. `MSSQL_IMAGE` permite elegir otra imagen.
+
+**Las mismas variables en cada comando.** `npm run demo:down` y `npm run demo:reset` deben recibir las mismas `COMPOSE_PROJECT_NAME`, `DB_HOST_PORT` y `APP_HOST_PORT` (en el entorno o en `.env`) que el `npm run demo` que arrancó la pila: con otros valores actúan sobre otro proyecto y dejan el tuyo corriendo o sus datos intactos. Si el puerto 1433 ya está ocupado en la computadora (por ejemplo por un SQL Server local), `up` falla al publicar el puerto de la base; fija `DB_HOST_PORT` en uno libre (por ejemplo `DB_HOST_PORT=14330 npm run demo`) y usa ese mismo valor después. La aplicación llega a la base dentro de Docker, así que solo herramientas del anfitrión como SSMS necesitan ese puerto.
 
 **Advertencia de red.** El puerto de la aplicación se publica solo en `127.0.0.1` (`APP_BIND`, por omisión `127.0.0.1`). Dentro de Docker Desktop todo cliente llega a la aplicación por la puerta de enlace de Docker (por ejemplo 192.168.65.1), y esa dirección está dentro de `HOSPITAL_NETWORK_CIDRS` por omisión, así que todo cliente cuenta como «la red del hospital» (D-41) y las rutas del personal no distinguen equipos. Poner `APP_BIND=0.0.0.0` para mostrar desde otra computadora deja entrar como administrador a cualquiera de la misma Wi-Fi con la contraseña pública de demostración: hazlo solo en una demostración supervisada y quítalo después. La demostración de la negación por red del hospital necesita la forma sin Docker (sección 7) o un `HOSPITAL_NETWORK_CIDRS` reducido.
 
@@ -305,6 +306,8 @@ GROUP BY t.name ORDER BY t.name;
 4. El modelo normalizado: abre `espanol/DB/normalizacion.md`.
 5. Las citas sin pagar vencen a las 8 horas. Antes de la demostración, ejecuta como administrador (el login `sa` o tu usuario de Windows): `EXEC usp_vencer_citas;`. Las vistas ya muestran las vencidas como "Cancelada por falta de pago".
 
+**Escenarios de demostración para SSMS.** Para mostrar los barridos, las cancelaciones, los cambios de estado y los disparadores de la bitácora con datos preparados, corre `espanol/DB/pruebas/preparar_escenarios_demo.sql` y después los guiones de `espanol/DB/pruebas/demo_ssms/`; su orden, lo que muestra cada uno y cómo correrlos contra el contenedor de Docker están en [espanol/DB/pruebas/demo_ssms/README.md](../../espanol/DB/pruebas/demo_ssms/README.md). Detén antes la aplicación (`npm run demo -- stop-app`): su temporizador correría los barridos antes que los guiones.
+
 Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosario.md` o en `espanol/DB/003_funciones.sql`.
 
 ## 10. Para desarrolladores (mapeo de rutas)
@@ -324,7 +327,7 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 - Pruebas de Node: `npm test` en `app/` (modo simulado, sin base de datos): hash de contraseñas, formato del acceso, dirección del cliente, la cadena red, sesión y rol, el sujeto tomado de la sesión y las rutas de credenciales propias y estado de cuentas.
 - Al arrancar, el servidor se niega a iniciar si `USE_MOCKS` no es exactamente `true` o `false`, y avisa si el login de la base es `sysadmin` o `db_owner`.
 - Pruebas de agendado: `espanol/DB/pruebas/prueba_agendar_cita.sql`. Ejecútalo solo en una base reconstruida para el ensayo: agrega filas con el prefijo "Prueba".
-- Todos los archivos de `espanol/DB/pruebas/` excepto `preparar_demo_llegadas.sql` deben ejecutarse en una copia de prueba de la base, con `-d <copia>`, y se niegan a correr en `Hospital`. Los tres scripts de concurrencia, `prueba_concurrencia.sh`, `prueba_concurrencia_cancelacion.sh` y `prueba_concurrencia_solicitud.sh`, reciben el nombre de la base de prueba como primer argumento.
+- Todos los archivos de `espanol/DB/pruebas/` excepto los de demostración deben ejecutarse en una copia de prueba de la base, con `-d <copia>`, y se niegan a correr en `Hospital`. Las excepciones son para la base desde la que presentas: `preparar_demo_llegadas.sql` (sección 3), `preparar_escenarios_demo.sql` y los guiones de `demo_ssms/` (sección 9), que corren en `Hospital`; los guiones 05 y 06 de `demo_ssms/` deshacen lo que intentan. Los tres scripts de concurrencia, `prueba_concurrencia.sh`, `prueba_concurrencia_cancelacion.sh` y `prueba_concurrencia_solicitud.sh`, reciben el nombre de la base de prueba como primer argumento.
 
 ## 11. Lista de verificación del ensayo
 

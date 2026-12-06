@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // One-command demonstration: creates .env with random passwords when missing, then builds and starts the Docker stack. xd
-// Usage: node scripts/demo.mjs [up|down|reset]   (from app/: npm run demo). Needs only Docker Desktop and Node. xd
+// Usage: node scripts/demo.mjs [up|down|reset|stop-app|start-app]   (from app/: npm run demo, or npm run demo -- stop-app). Needs only Docker Desktop and Node. xd
+// stop-app and start-app stop and start only the app container, so its sweep timer does not run before the SSMS demonstration scripts. xd
 // COMPOSE_PROJECT_NAME, DB_HOST_PORT and APP_HOST_PORT in the environment or in .env change the project name and the host ports. xd
 import { randomInt } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -62,10 +63,12 @@ function compose(args) {
 
 if (cmd === 'down') compose(['down']);
 else if (cmd === 'reset') { ensureEnv(); compose(['down', '-v']); compose(['up', '-d', '--build', '--wait']); }
+else if (cmd === 'stop-app') compose(['stop', 'app']);
+else if (cmd === 'start-app') compose(['start', 'app']);
 else if (cmd === 'up') { ensureEnv(); compose(['up', '-d', '--build', '--wait']); }
-else { console.error('Usage: node scripts/demo.mjs [up|down|reset]'); process.exit(1); }
+else { console.error('Usage: node scripts/demo.mjs [up|down|reset|stop-app|start-app]'); process.exit(1); }
 
-if (cmd !== 'down') {
+if (cmd !== 'down' && cmd !== 'stop-app' && cmd !== 'start-app') {
   const e = { ...readEnv(), ...Object.fromEntries(['APP_HOST_PORT'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])) };
   const port = e.APP_HOST_PORT ?? '3000';
   console.log(`\nHospital demo ready: http://localhost:${port}\nHealth check: http://localhost:${port}/api/health\nDemo accounts and password: app/README.md, section "Demo accounts".`);
