@@ -1,5 +1,6 @@
 // Owner: team front-base. Other teams change this file only through a reviewed PR. xd
 // Shared header and page frame, built with el() (no HTML strings). xd
+import { currentSession, ROLE_LABEL, signOut } from '../shared/auth.js';
 import { el } from './dom.js';
 
 interface NavLink {
@@ -75,7 +76,28 @@ export function renderHeader(root: HTMLElement): void {
       el('div', { class: 'flex flex-col gap-1' }, [navGroup('Paciente', PATIENT_LINKS, here), navGroup('Personal', STAFF_LINKS, here)]),
     ]),
   ]);
+  header.firstElementChild?.append(sessionBox());
   root.append(header);
+}
+
+// Name of the person signed in and "Cerrar sesión" (UI-C03); filled once the session answers, and a 401 sends the page to the sign-in screen xd
+function sessionBox(): HTMLElement {
+  const box = el('div', { class: 'flex items-center gap-3 text-sm', attrs: { 'aria-live': 'polite' } });
+  currentSession()
+    .then((info) => {
+      const button = el('button', { class: 'font-medium text-mint underline', text: 'Cerrar sesión', attrs: { type: 'button' } });
+      const note = el('span', { class: 'text-error', attrs: { role: 'alert' } });
+      button.addEventListener('click', () => {
+        button.disabled = true;
+        signOut().catch(() => {
+          button.disabled = false;
+          note.textContent = 'No se pudo cerrar la sesión. Intente de nuevo.';
+        });
+      });
+      box.append(el('span', { text: `${info.displayName} (${ROLE_LABEL[info.role]})` }), button, note);
+    })
+    .catch(() => undefined);
+  return box;
 }
 
 // Mounts header and <main> into #app; the title goes inside <main> so pages can redraw it xd

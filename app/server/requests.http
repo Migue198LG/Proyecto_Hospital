@@ -3,17 +3,18 @@
 # Every request has a comment "Expected: <HTTP status> <code>". xd
 # How to use it: xd
 # 1. Start the server inside app/ with "npm run dev" (API on http://localhost:3000). xd
-# 2. Run the requests from top to bottom. Bookings, arrivals and cancellations are remembered, so restart the server xd
+# 2. Run the requests from top to bottom. Bookings are remembered, so restart the server xd
 #    (mock mode) or rebuild the database (database mode) before running the list again. xd
 # 3. The variables below hold the ids and dates. The values written here are for mock mode xd
 #    (USE_MOCKS=true). For database mode (USE_MOCKS=false) replace them with the values of xd
 #    the "Database mode" column of the table below, then run the list the same way. xd
 #    Write only the value, without the text in parentheses. The database-mode ids come from a build xd
-#    from zero of espanol/DB/hospital_completo.sql (scripts 001 to 009, checked on 2026-12-04); rebuild before each full run. xd
-# 4. okStart, secondStart, takenStart, outsideStart and halfStart were chosen on 2026-12-04 and work until xd
-#    2026-12-14 (each start must stay at least 48 hours ahead); after that move them to a later day xd
-#    with the same weekday, less than 3 months ahead. soonStart must stay less than 48 hours ahead xd
-#    (a past date works if it is on farDoctor's weekday, shift and 30-minute grid) and farStart more than 3 months ahead (2027-03-24 works until 2026-12-23). xd
+#    from zero of espanol/DB/hospital_completo.sql (ids checked on 2026-11-30; dates moved on 2026-12-05); rebuild before each full run. xd
+# 4. okStart, secondStart, takenStart, outsideStart and halfStart were moved on 2026-12-05 to the week of xd
+#    2026-12-14 and work from 2026-12-05 to 2026-12-12 (each start must stay at least 48 hours ahead and less xd
+#    than 3 months ahead); after that move them to a later day with the same weekday. soonStart must stay xd
+#    less than 48 hours ahead (a past date works if it is on farDoctor's weekday, shift and 30-minute grid) xd
+#    and farStart more than 3 months ahead (2027-06-09 works until 2027-03-08). xd
 # | Variable           | Meaning                                              | Mock mode                  | Database mode | xd
 # | ------------------ | ---------------------------------------------------- | -------------------------- | ------------- | xd
 # | adultPatient       | active adult patient                                 | 1                          | 12 (Lucía Hernández Ortega)     | xd
@@ -29,7 +30,7 @@
 # | takenStart         | that booked start                                    | 2026-12-15T09:00:00-06:00  | 2026-12-16T08:00:00-06:00 (same as okStart) | xd
 # | outsideStart       | start on the 30-minute grid but outside the schedule | 2026-12-16T09:00:00-06:00  | 2026-12-16T15:00:00-06:00 (afternoon)     | xd
 # | soonStart          | start less than 48 hours ahead                       | 2026-12-01T07:00:00-06:00  | 2026-11-30T08:00:00-06:00 (past Monday)     | xd
-# | farStart           | start more than 3 months ahead                        | 2027-03-24T07:00:00-06:00  | 2027-03-24T08:00:00-06:00     | xd
+# | farStart           | start more than 3 months ahead                        | 2027-06-09T07:00:00-06:00  | 2027-06-09T08:00:00-06:00     | xd
 # | farDoctor          | active doctor of specialty that works at soonStart and farStart | 1               | 8     | xd
 # | minorSpecialty     | specialty a minor may not book                       | 3 (Ginecología)            | 3 (Ginecología)     | xd
 # | minorSpecialtyOk   | specialty (not Pediatría) a minor may book that has doctors who attend minors and doctors who do not | 1 (mock: no doctor attends minors, so []) | 1 (Cardiología: only Dra. Elena Prieto, id 10) | xd
@@ -39,6 +40,9 @@
 # | slotsDate          | day YYYY-MM-DD on which doctor works, under 3 months | 2026-12-16                 | 2026-12-16     | xd
 # | halfDoctor         | another active doctor of specialty, with no pending appointment of adultPatient | 1 | 9 (Dr. Joaquín Ibarra, Vespertino) | xd
 # | halfStart          | free start of halfDoctor at minute 30                | 2026-12-15T07:30:00-06:00  | 2026-12-16T14:30:00-06:00 | xd
+# | demoPassword       | the public demonstration password                    | see app/README.md, "Demo accounts" | same | xd
+# | receptionAccess    | receptionist account (sections 4b and 4c)            | REC-00001                  | REC-00001 | xd
+# | patientAccess      | patient account that owns cancelFolio                | paciente.demo@correo.demo  | lucia.hernandez@correo.demo (patient 12, guardian of 13 and 19) | xd
 # | arrivalMinor       | paid appointment of a minor, today, arrival window open | 6                       | 91 (CIT-2026-000091, Demo Llegada Menor) | xd
 # | arrivalGuardian    | active guardian of that minor                        | 1                          | 11 (Demo Llegada Tutor) | xd
 # | arrivalOtherGuardian | a guardian with no link to the minor of arrivalMinor | 2                        | 10 (Marcos Pineda, no linked patient) | xd
@@ -46,12 +50,12 @@
 # | arrivalDone        | paid appointment whose arrival is already registered | 3                          | 87 (CIT-2026-000087, Camila Ríos Barrera) | xd
 # | arrivalWrongStatus | canceled appointment with no arrival                 | 4                          | 9 (CIT-2026-000009, canceled) | xd
 # | arrivalOutside     | adult appointment, no arrival, window closed         | 5                          | 89 (CIT-2026-000089, Diego Salazar Núñez, started; automatic no-show, D-91) | xd
-# | cancelPatient      | adult with a paid appointment 48 hours or more ahead | 1                          | 12 (Lucía Hernández Ortega) | xd
+# | cancelPatient      | patient of patientAccess, with a paid appointment 48 hours or more ahead | 1      | 12 (Lucía Hernández Ortega) | xd
 # | cancelFolio        | that paid appointment                                | CIT-2026-000111            | CIT-2026-000075 (Dra. Inés Ochoa Villar, 500.00) | xd
-# | cancelOtherPatient | a patient who does not own cancelFolio               | 2                          | 10 (Javier Ramírez Soto) | xd
+# | cancelLinkedPatient | a linked minor of the session who does not own cancelFolio | 2                   | 13 (Mateo Hernández Ortega) | xd
+# | cancelOtherPatient | a patient who is not in the session                  | 3                          | 10 (Javier Ramírez Soto) | xd
 # | attendedFolio      | appointment of cancelPatient that was already attended | CIT-2026-000101          | CIT-2026-000004 | xd
-# | startedPatient     | patient with a paid appointment that already started and has its arrival | 1          | 3 (Camila Ríos Barrera) | xd
-# | startedFolio       | that appointment (with no arrival it becomes a no-show, D-91, and answers 409) | CIT-2026-000114 | CIT-2026-000087 | xd
+# | foreignFolio       | appointment that is not of cancelPatient             | CIT-2026-000105            | CIT-2026-000064 | xd
 # | staffCancelFolio   | paid appointment that reception cancels              | CIT-2026-000112            | CIT-2026-000064 (Camila Ríos Barrera) | xd
 # | freeReplacementFolio | database: free replacement after a no-show (D-80), reception may not cancel it; mock: an appointment already canceled | CIT-2026-000098 | CIT-2026-000077 (Diego Salazar Núñez, price 0) | xd
 # | base               | API address                                          | http://localhost:3000/api  | http://localhost:3000/api | xd
@@ -64,12 +68,12 @@
 # - otherAdultPatient must have no pending appointment with doctor (else 409 PENDING_WITH_SAME_DOCTOR comes first). xd
 # - minorDoctor must be an active doctor of minorSpecialty only (not of {{specialty}}), and minorSpecialty must be active. xd
 # - Get the ids from GET /demo/patients, /specialties and /doctors, and the inactive rows from the owner's guide. xd
-# Rules for the database-mode values of sections 5 and 6 (arrivals and cancellations): xd
+# Rules for the database-mode values of sections 4b and 4c (arrivals and cancellations): xd
 # - The test data are dated from the moment of the build: rebuild the database, then run xd
 #   espanol/DB/pruebas/preparar_demo_llegadas.sql on it (app/README.md, "Demo data for arrivals"), then run the list. xd
 #   With that order, the ids of the table are right. Otherwise, take appointmentId and guardianId of xd
-#   "Demo Llegada Menor" from "Arrivals of today" (section 5). xd
-# - Run the script right before section 5: it runs only once per day on the same database. xd
+#   "Demo Llegada Menor" from "Arrivals of today" (section 4b). xd
+# - Run the script right before section 4b: it runs only once per day on the same database. xd
 # - arrivalMinor works only while its arrival window is open: "Arrivals of today" must show "windowOpen": true for it. xd
 #   The script picks a start near the current time, so wait at most 10 minutes; the window closes 15 minutes after the start. xd
 # - arrivalNotPaid stays unpaid for about 7 hours after the build; after that it is expired and answers 422 CHECKIN_WRONG_STATUS. xd
@@ -90,7 +94,7 @@
 @takenStart = 2026-12-15T09:00:00-06:00
 @outsideStart = 2026-12-16T09:00:00-06:00
 @soonStart = 2026-12-01T07:00:00-06:00
-@farStart = 2027-03-24T07:00:00-06:00
+@farStart = 2027-06-09T07:00:00-06:00
 @farDoctor = 1
 @minorSpecialty = 3
 @minorSpecialtyOk = 1
@@ -100,6 +104,9 @@
 @slotsDate = 2026-12-16
 @halfDoctor = 1
 @halfStart = 2026-12-15T07:30:00-06:00
+@demoPassword = <demo password, see app/README.md "Demo accounts">
+@receptionAccess = REC-00001
+@patientAccess = paciente.demo@correo.demo
 @arrivalMinor = 6
 @arrivalGuardian = 1
 @arrivalOtherGuardian = 2
@@ -109,10 +116,10 @@
 @arrivalOutside = 5
 @cancelPatient = 1
 @cancelFolio = CIT-2026-000111
-@cancelOtherPatient = 2
+@cancelLinkedPatient = 2
+@cancelOtherPatient = 3
 @attendedFolio = CIT-2026-000101
-@startedPatient = 1
-@startedFolio = CIT-2026-000114
+@foreignFolio = CIT-2026-000105
 @staffCancelFolio = CIT-2026-000112
 @freeReplacementFolio = CIT-2026-000098
 
@@ -317,13 +324,13 @@ Content-Type: application/json
 POST {{base}}/appointments
 Content-Type: application/json
 
-{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-09T13:00:00"}
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-16T13:00:00"}
 
 ### booking: startAt with Z (UTC) instead of -06:00. Expected: 400 VALIDATION_ERROR
 POST {{base}}/appointments
 Content-Type: application/json
 
-{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-09T19:00:00Z"}
+{"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"2026-12-16T19:00:00Z"}
 
 ### booking: startAt on a date that does not exist (February 30). Expected: 400 VALIDATION_ERROR
 POST {{base}}/appointments
@@ -369,12 +376,49 @@ Content-Type: application/json
 {"patientId":{{adultPatient}},"doctorId":{{doctor}},"specialtyId":{{specialty}},"startAt":"9999-12-31T23:00:00-06:00"}
 
 ###############################################################################
-# 4. Staff routes (hospital network only, D-03/D-09/D-41) xd
+# 3b. Sign in and out (SPEC-009). The Origin header is required on every POST/PATCH (CSRF defense); the REST client keeps the session cookie. xd
+# Mock mode (USE_MOCKS=true) accounts, all with the demo password written in app/README.md: paciente.demo@correo.demo, REC-00001, DOC-MGE-00001, CAJ-00001, ADM-00001 xd
+###############################################################################
+
+### Sign in as reception. Expected: 200 {role: "receptionist", displayName, identifier, patients: []} and Set-Cookie (HttpOnly)
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{ "access": "REC-00001", "password": "<demo password, see app/README.md>" }
+
+### Who is signed in. Expected: 200 SessionInfo, or 401 SESSION_INVALID without a cookie
+GET {{base}}/auth/session
+
+### Wrong password or unknown account. Expected: 401 LOGIN_FAILED (the same answer for both)
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{ "access": "REC-00001", "password": "incorrecta" }
+
+### Malformed access. Expected: 400 LOGIN_FORMAT_INVALID
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{ "access": "abc", "password": "x" }
+
+### Sign out. Expected: 204 and the cookie cleared
+POST {{base}}/auth/logout
+Origin: http://localhost:3000
+
+### Patient routes use the patient of the session: another patient. Expected: 403 PATIENT_ACCESS_DENIED (sign in as a patient first)
+GET {{base}}/patients/999/appointments
+
+###############################################################################
+# 4. Staff routes (hospital network only, D-03/D-09/D-41; the doctor's agenda, profile and cancellation requests also work off site with a doctor session, D-99) xd
 ###############################################################################
 
 # The server answers these only when the request comes from HOSPITAL_NETWORK_CIDRS in app/.env. xd
 # The default value 127.0.0.1/32,::1/128 is the laptop itself, so they answer 200 here. xd
-# Login and roles are not implemented in this version; the network check runs first on every staff route. xd
+# Every staff route needs a signed-in account of the right role (SPEC-009): sign in first with section 3b, then send these with the same cookie. xd
+# The network check runs first, then the session, then the role. xd
 # If every staff request answers 403, your app/.env has no HOSPITAL_NETWORK_CIDRS line: copy it from app/.env.example. xd
 
 ### Doctor agenda for one day (shows the booking of section 2). Expected: 200
@@ -399,15 +443,57 @@ GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}
 GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}&date=2026-02-30
 
 ###############################################################################
-# 5. Reception arrivals (staff route, hospital network only; module M4, D-43, D-55, D-70) xd
+# Doctor cancellation requests (SPEC-014, D-36). Actors: the signed-in doctor and the signed-in receptionist (sign in first, section 3b). xd
+# Use a paid future appointment of the demo doctor (mock: "Dr. Demo Uno"); replace the folio and the request id. xd
+
+### Doctor requests a cancellation. Expected: 201 {requestId, folio, state: "pending", requestedAt}
+POST {{base}}/staff/doctor/cancellation-requests
+Content-Type: application/json
+
+{ "folio": "CIT-2026-000001", "reason": "Asunto personal urgente" }
+
+### Doctor lists their requests. Expected: 200 list, isOpen true while pending and the appointment is still paid
+GET {{base}}/staff/doctor/cancellation-requests
+
+### Reception lists the requests. Expected: 200 list, canDecide true for the ones that can still be decided
+GET {{base}}/staff/reception/cancellation-requests
+
+### Reception rejects without a reason. Expected: 400 VALIDATION_ERROR
+POST {{base}}/staff/reception/cancellation-requests/1/decision
+Content-Type: application/json
+
+{ "decision": "reject" }
+
+### Reception approves. Expected: 200 {state: "approved", appointmentStatus: "Cancelada por el doctor", refundState: "processing"}
+POST {{base}}/staff/reception/cancellation-requests/1/decision
+Content-Type: application/json
+
+{ "decision": "approve" }
+
+### Unknown request. Expected: 404 APPOINTMENT_NOT_FOUND "La solicitud no existe."
+POST {{base}}/staff/reception/cancellation-requests/999999/decision
+Content-Type: application/json
+
+{ "decision": "approve" }
+
+###############################################################################
+# 4b. Reception arrivals (staff route: hospital network and a receptionist session; module M4, D-43, D-55, D-70) xd
 ###############################################################################
 
-# Until login exists, the receptionist who registers the arrival is DEMO_RECEPTIONIST_LOGIN of app/.env (REC-00001, D-87). xd
+# The receptionist who registers the arrival is the account of the session (SPEC-009). xd
 # The arrival window is from 15 minutes before to 15 minutes after the start (D-43). A minor arrives only with xd
 # the active guardian of the link (D-70). documentType is "ine", "passport" or "other"; with "other", xd
 # documentOtherName (the name of the document, up to 60 characters) is required (REC-14). notes: up to 300 characters. xd
 # The procedure checks in this order, the first failure wins: the appointment exists, an adult brings no guardian (400), xd
 # not paid (422), arrival already registered (409), wrong status (422), window (422), guardian of a minor (422). xd
+# An appointment with no arrival 15 minutes after its start is a no-show (D-91) and also answers 422 CHECKIN_OUTSIDE_WINDOW. xd
+
+### Sign in as reception. Expected: 200
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"access":"{{receptionAccess}}","password":"{{demoPassword}}"}
 
 ### Arrivals of today. Expected: 200, a list of today's appointments with windowOpen and arrivedAt
 GET {{base}}/staff/arrivals
@@ -415,179 +501,222 @@ GET {{base}}/staff/arrivals
 ### Minor without the guardian. Expected: 422 CHECKIN_GUARDIAN_REQUIRED
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalMinor}},"documentType":"other","documentOtherName":"Credencial escolar"}
 
 ### Minor with a guardian who is not linked to the minor. Expected: 422 CHECKIN_GUARDIAN_REQUIRED
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalMinor}},"documentType":"other","documentOtherName":"Credencial escolar","guardianId":{{arrivalOtherGuardian}}}
 
 ### Arrival OK: minor with the guardian present. Expected: 201
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalMinor}},"documentType":"other","documentOtherName":"Credencial escolar","guardianId":{{arrivalGuardian}},"notes":"Llega con su tutor."}
 
 ### Same arrival again. Expected: 409 CHECKIN_ALREADY_DONE
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalMinor}},"documentType":"other","documentOtherName":"Credencial escolar","guardianId":{{arrivalGuardian}}}
 
 ### Appointment not paid. Expected: 422 CHECKIN_NOT_PAID
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}},"documentType":"ine"}
 
 ### Arrival already registered earlier. Expected: 409 CHECKIN_ALREADY_DONE
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalDone}},"documentType":"ine"}
 
 ### Canceled appointment. Expected: 422 CHECKIN_WRONG_STATUS
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalWrongStatus}},"documentType":"ine"}
 
 ### Outside the arrival window. Expected: 422 CHECKIN_OUTSIDE_WINDOW
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalOutside}},"documentType":"passport"}
 
 ### arrivals: adult patient with a guardian. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalOutside}},"documentType":"ine","guardianId":{{arrivalGuardian}}}
 
 ### arrivals: appointment that does not exist. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":999999,"documentType":"ine"}
 
 ### arrivals: appointmentId missing. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"documentType":"ine"}
 
 ### arrivals: appointmentId sent as text. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":"{{arrivalNotPaid}}","documentType":"ine"}
 
 ### arrivals: appointmentId is 0. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":0,"documentType":"ine"}
 
 ### arrivals: documentType missing. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}}}
 
 ### arrivals: documentType not in the list. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}},"documentType":"license"}
 
 ### arrivals: documentType other without documentOtherName. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}},"documentType":"other"}
 
 ### arrivals: documentType other with only spaces as the name. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}},"documentType":"other","documentOtherName":"   "}
 
 ### arrivals: documentOtherName with documentType ine. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}},"documentType":"ine","documentOtherName":"Credencial escolar"}
 
 ### arrivals: documentOtherName longer than 60 characters. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}},"documentType":"other","documentOtherName":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
 
 ### arrivals: documentOtherName is a number. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}},"documentType":"other","documentOtherName":5}
 
 ### arrivals: guardianId sent as text. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalMinor}},"documentType":"ine","guardianId":"{{arrivalGuardian}}"}
 
 ### arrivals: notes longer than 300 characters. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}},"documentType":"ine","notes":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
 
 ### arrivals: notes is a number. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"appointmentId":{{arrivalNotPaid}},"documentType":"ine","notes":5}
 
 ### arrivals: body is a list. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
 Content-Type: application/json
+Origin: http://localhost:3000
 
 [{"appointmentId":{{arrivalNotPaid}},"documentType":"ine"}]
 
 ### arrivals: no body at all. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/arrivals
+Origin: http://localhost:3000
 
 ###############################################################################
-# 6. Cancellations and refunds (SPEC-013, RN-07, D-89) xd
+# 4c. Cancellations and refunds (SPEC-013, RN-07, D-89; the patient and the account come from the session, SPEC-009) xd
 ###############################################################################
 
-# Patient routes have no network check; until login exists the patient id comes from the request (SPEC-009). xd
-# Reception routes are under /staff (hospital network only); the actor is DEMO_RECEPTIONIST_LOGIN (D-87). xd
+# Patient routes have no network check. They need a patient session; patientId is optional and only chooses among xd
+# the patients of the session (the own patient, a linked minor, or a linked adult the guardian may only read, D-67). xd
+# A patient who is not in the session answers xd
+# 403 PATIENT_ACCESS_DENIED; a folio that is not of the chosen patient answers 404, like a folio that does not exist. xd
+# Reception routes are under /staff (hospital network and a receptionist session). xd
 # Refund bands (RN-07): 48 hours or more before the start, 100%; from 24 to less than 48 hours, 50%; less than 24 hours, 0%; xd
 # at or after the start the appointment cannot be canceled. A free follow-up or replacement (D-80) gives no refund, xd
-# and reception cannot cancel it. A folio of another patient answers like a folio that does not exist (404). xd
-# The refund is simulated (D-38): it shows "processing" and the server completes it after xd
+# and reception cannot cancel it. The refund is simulated (D-38): it shows "processing" and the server completes it after xd
 # REFUND_SIMULATED_DELAY_MINUTES (default 5). xd
+# Mock mode: in the doctor cancellation requests of section 4 use CIT-2026-000110 or CIT-2026-000113, because this section xd
+# uses CIT-2026-000111, CIT-2026-000112 and CIT-2026-000114. xd
+
+### Sign in as the patient. Expected: 200, role patient
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"access":"{{patientAccess}}","password":"{{demoPassword}}"}
+
+### A patient session on a staff route. Expected: 403 FORBIDDEN_ROLE
+GET {{base}}/staff/arrivals
 
 ### Cancellation preview: refund bands and estimate. Expected: 200, cancelable true
-GET {{base}}/appointments/{{cancelFolio}}/cancellation?patientId={{cancelPatient}}
+GET {{base}}/appointments/{{cancelFolio}}/cancellation
 
 ### Cancellation preview of an attended appointment. Expected: 200, cancelable false and the reason
-GET {{base}}/appointments/{{attendedFolio}}/cancellation?patientId={{cancelPatient}}
+GET {{base}}/appointments/{{attendedFolio}}/cancellation
 
-### Cancellation preview of another patient's appointment. Expected: 404 APPOINTMENT_NOT_FOUND
+### Cancellation preview for a linked patient who does not own the folio. Expected: 404 APPOINTMENT_NOT_FOUND
+GET {{base}}/appointments/{{cancelFolio}}/cancellation?patientId={{cancelLinkedPatient}}
+
+### Cancellation preview for a patient who is not in the session. Expected: 403 PATIENT_ACCESS_DENIED
 GET {{base}}/appointments/{{cancelFolio}}/cancellation?patientId={{cancelOtherPatient}}
 
 ### Cancellation preview of a folio that does not exist. Expected: 404 APPOINTMENT_NOT_FOUND
-GET {{base}}/appointments/CIT-2026-999999/cancellation?patientId={{cancelPatient}}
+GET {{base}}/appointments/CIT-2026-999999/cancellation
 
 ### Patient cancels the paid appointment. Expected: 200, refundState processing
 POST {{base}}/appointments/{{cancelFolio}}/cancel
 Content-Type: application/json
+Origin: http://localhost:3000
 
-{"patientId":{{cancelPatient}}}
+{}
 
 ### Refunds of the patient (shows the refund just created). Expected: 200
 GET {{base}}/patients/{{cancelPatient}}/refunds
@@ -595,41 +724,25 @@ GET {{base}}/patients/{{cancelPatient}}/refunds
 ### Cancel the same appointment again. Expected: 409 CANCEL_NOT_ALLOWED
 POST {{base}}/appointments/{{cancelFolio}}/cancel
 Content-Type: application/json
+Origin: http://localhost:3000
 
-{"patientId":{{cancelPatient}}}
+{}
 
-### Cancel an appointment that already started. Expected: 422 CANCEL_AFTER_START
-POST {{base}}/appointments/{{startedFolio}}/cancel
+### Cancel an appointment of another patient. Expected: 404 APPOINTMENT_NOT_FOUND
+POST {{base}}/appointments/{{foreignFolio}}/cancel
 Content-Type: application/json
+Origin: http://localhost:3000
 
-{"patientId":{{startedPatient}}}
+{}
 
-### Cancel another patient's appointment. Expected: 404 APPOINTMENT_NOT_FOUND
-POST {{base}}/appointments/{{staffCancelFolio}}/cancel
-Content-Type: application/json
-
-{"patientId":{{cancelOtherPatient}}}
-
-### Reception cancels on the patient's behalf. Expected: 200
-POST {{base}}/staff/appointments/{{staffCancelFolio}}/cancel
-
-### Reception: cancellations of the last 30 days (shows the two above). Expected: 200
-GET {{base}}/staff/cancellations/recent
-
-### Reception cancels a free replacement (database) or a canceled appointment (mock). Expected: 409 CANCEL_NOT_ALLOWED
-POST {{base}}/staff/appointments/{{freeReplacementFolio}}/cancel
-
-### Reception cancels a folio that does not exist. Expected: 404 APPOINTMENT_NOT_FOUND
-POST {{base}}/staff/appointments/CIT-2026-999999/cancel
+### Refunds of a patient who is not in the session. Expected: 403 PATIENT_ACCESS_DENIED
+GET {{base}}/patients/{{cancelOtherPatient}}/refunds
 
 ### cancellation preview: folio in lowercase. Expected: 400 VALIDATION_ERROR
-GET {{base}}/appointments/cit-2026-000075/cancellation?patientId={{cancelPatient}}
+GET {{base}}/appointments/cit-2026-000075/cancellation
 
 ### cancellation preview: folio with too few digits. Expected: 400 VALIDATION_ERROR
-GET {{base}}/appointments/CIT-2026-75/cancellation?patientId={{cancelPatient}}
-
-### cancellation preview: patientId missing. Expected: 400 VALIDATION_ERROR
-GET {{base}}/appointments/{{cancelFolio}}/cancellation
+GET {{base}}/appointments/CIT-2026-75/cancellation
 
 ### cancellation preview: patientId is text. Expected: 400 VALIDATION_ERROR
 GET {{base}}/appointments/{{cancelFolio}}/cancellation?patientId=abc
@@ -640,35 +753,30 @@ GET {{base}}/appointments/{{cancelFolio}}/cancellation?patientId=0
 ### cancel: folio in the wrong format. Expected: 400 VALIDATION_ERROR
 POST {{base}}/appointments/CIT-26-1/cancel
 Content-Type: application/json
-
-{"patientId":{{cancelPatient}}}
-
-### cancel: patientId missing. Expected: 400 VALIDATION_ERROR
-POST {{base}}/appointments/{{staffCancelFolio}}/cancel
-Content-Type: application/json
+Origin: http://localhost:3000
 
 {}
 
 ### cancel: patientId sent as text. Expected: 400 VALIDATION_ERROR
-POST {{base}}/appointments/{{staffCancelFolio}}/cancel
+POST {{base}}/appointments/{{foreignFolio}}/cancel
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"patientId":"{{cancelPatient}}"}
 
 ### cancel: patientId is 0. Expected: 400 VALIDATION_ERROR
-POST {{base}}/appointments/{{staffCancelFolio}}/cancel
+POST {{base}}/appointments/{{foreignFolio}}/cancel
 Content-Type: application/json
+Origin: http://localhost:3000
 
 {"patientId":0}
 
 ### cancel: body is a list. Expected: 400 VALIDATION_ERROR
-POST {{base}}/appointments/{{staffCancelFolio}}/cancel
+POST {{base}}/appointments/{{foreignFolio}}/cancel
 Content-Type: application/json
+Origin: http://localhost:3000
 
 [{"patientId":{{cancelPatient}}}]
-
-### cancel: no body at all. Expected: 400 VALIDATION_ERROR
-POST {{base}}/appointments/{{staffCancelFolio}}/cancel
 
 ### refunds: patient id is text. Expected: 400 VALIDATION_ERROR
 GET {{base}}/patients/abc/refunds
@@ -679,21 +787,52 @@ GET {{base}}/patients/0/refunds
 ### refunds: broken percent-encoding in the patient id. Expected: 400 VALIDATION_ERROR
 GET {{base}}/patients/%E0%A4%A/refunds
 
+### Sign in as reception again. Expected: 200
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"access":"{{receptionAccess}}","password":"{{demoPassword}}"}
+
+### Reception cancels on the patient's behalf. Expected: 200
+POST {{base}}/staff/appointments/{{staffCancelFolio}}/cancel
+Origin: http://localhost:3000
+
+### Reception: cancellations of the last 30 days (shows the cancellations above). Expected: 200
+GET {{base}}/staff/cancellations/recent
+
+### Reception cancels a free replacement (database) or a canceled appointment (mock). Expected: 409 CANCEL_NOT_ALLOWED
+POST {{base}}/staff/appointments/{{freeReplacementFolio}}/cancel
+Origin: http://localhost:3000
+
+### Reception cancels a folio that does not exist. Expected: 404 APPOINTMENT_NOT_FOUND
+POST {{base}}/staff/appointments/CIT-2026-999999/cancel
+Origin: http://localhost:3000
+
 ### reception cancel: broken percent-encoding in the folio. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/appointments/%E0%A4%A/cancel
+Origin: http://localhost:3000
 
 ### reception cancel: folio in the wrong format. Expected: 400 VALIDATION_ERROR
 POST {{base}}/staff/appointments/CIT-2026-0000640/cancel
+Origin: http://localhost:3000
+
+### Sign out. Expected: 204
+POST {{base}}/auth/logout
+Origin: http://localhost:3000
+
+### Reception list without a session. Expected: 401 SESSION_INVALID
+GET {{base}}/staff/cancellations/recent
 
 ###############################################################################
-# 7. Unknown API path xd
+# 5. Unknown API path xd
 ###############################################################################
 
 ### Path that does not exist. Expected: 404 NOT_FOUND
 GET {{base}}/does-not-exist
 
 ###############################################################################
-# 8. Requests that need a special setup, and the codes that cannot be forced with one request xd
+# 6. Database down, and the two codes that cannot be forced with one request xd
 ###############################################################################
 
 # Stop SQL Server (or put a wrong DB_PASSWORD in app/.env and restart the server), then: xd
@@ -701,11 +840,8 @@ GET {{base}}/does-not-exist
 # - this request answers 503 DB_UNAVAILABLE with a safe Spanish message; the real error is only in the server log. xd
 # - every bad-input request of section 3 still answers 400, because the API checks it before calling SQL Server. xd
 # Mock mode never touches the database, so there it answers 200. xd
-# AGENDA_BUSY (503, THROW 51010) appears only when another booking, arrival or cancellation holds the agenda lock for more than 5 seconds. xd
-# REFUND_ALREADY_EXISTS (409, THROW 51020) appears only if two refunds race for the same payment. xd
+# AGENDA_BUSY (503, THROW 51010) appears only when another booking holds the agenda lock for more than 5 seconds. xd
 # INTERNAL_ERROR (500) is the answer to any unexpected error; the detail is written only in the server log. xd
-# A DEMO_RECEPTIONIST_LOGIN that is not an active receptionist makes the arrival and the reception cancel fail with xd
-# THROW 51016, which the server answers as 500 INTERNAL_ERROR (a server setting, not a client error). xd
 
 ### Database down. Expected: 503 DB_UNAVAILABLE (database mode with SQL Server stopped)
 GET {{base}}/specialties
@@ -717,12 +853,14 @@ GET {{base}}/specialties
 ### Staff route from outside the hospital network. Expected: 403 OUTSIDE_HOSPITAL_NETWORK (server started with HOSPITAL_NETWORK_CIDRS=10.0.0.0/8)
 GET {{base}}/staff/reception-follow-up
 
-# Database mode only: a patient with no active account, and no guardian with an account, cannot cancel. xd
-# Teresa Galindo Ruiz (patient 18) has no account; her paid appointment is CIT-2026-000069. Mock mode has no such xd
-# patient and answers 404 APPOINTMENT_NOT_FOUND. xd
-
-### Patient with no account cancels. Expected: 403 CANCEL_ACCOUNT_UNAUTHORIZED (database mode only)
-POST {{base}}/appointments/CIT-2026-000069/cancel
-Content-Type: application/json
-
-{"patientId":18}
+# Two codes of the cancellation that one request cannot force with the seed data: xd
+# - CANCEL_AFTER_START (422) needs a paid appointment that already started and is still in status 2. The seed has none: xd
+#   with no arrival it becomes a no-show 15 minutes after the start (D-91), and with an arrival it becomes incomplete xd
+#   when the 24-hour clinical window ends (D-57). To show it in database mode: after "Arrival OK" of section 4b and xd
+#   once the start of arrivalMinor has passed, sign in as its guardian (demo.llegada.tutor@demo.local) and xd
+#   POST {{base}}/appointments/CIT-2026-000091/cancel with {"patientId":<id of the minor in GET {{base}}/auth/session>}. xd
+#   Mock mode has no automatic no-show: signed in as paciente.demo@correo.demo, xd
+#   POST {{base}}/appointments/CIT-2026-000114/cancel with {} answers 422 CANCEL_AFTER_START. xd
+# - CANCEL_ACCOUNT_UNAUTHORIZED (403, THROW 51021) answers a guardian who cancels for a linked adult of the session (D-67), xd
+#   for example lucia.hernandez@correo.demo for patient 19. The seed gives that adult no appointment, so the folio check xd
+#   (404 APPOINTMENT_NOT_FOUND) comes first. Mock mode has no linked adult. xd

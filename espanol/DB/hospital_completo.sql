@@ -10,6 +10,22 @@
 --   007_datos_prueba.sql xd
 --   008_llegadas.sql xd
 --   009_cancelaciones.sql xd
+--   010_solicitudes_cancelacion.sql xd
+--   011_catalogos_admin.sql xd
+--   012_ventas_caja.sql xd
+--   013_identidad_sesiones.sql xd
+--   014_pagos_en_linea.sql xd
+--   015_corte_identidad.sql xd
+--   016_registro_personas.sql xd
+--   017_listas_llegadas.sql xd
+--   018_consultas.sql xd
+--   019_servicios.sql xd
+--   020_administracion_lecturas.sql xd
+--   021_d94_servicios_hospital.sql xd
+--   022_disparador_insercion_bitacora.sql xd
+--   023_integracion_barridos.sql xd
+--   024_orden_candados_identidad.sql xd
+--   025_revision_final.sql xd
 -- Uso: abra este archivo en SSMS y ejecútelo completo (F5), o con sqlcmd: xd
 --   sqlcmd -S <servidor> -U <usuario> -P <contraseña> -C -I -i hospital_completo.sql xd
 -- Crea la base Hospital desde cero; para repetir la carga use antes 000_reiniciar_base.sql. xd
@@ -1494,7 +1510,7 @@ INSERT INTO dbo.especialidad (nombre, codigo_institucional, precio_consulta, act
     (N'Nutrición',       'NUT', 550.00, 1),
     (N'Oftalmología',    'OFT', 800.00, 1),
     (N'Oncología',       'ONC', 950.00, 1),
-    (N'Ortopedia',       'ORT', 800.00, 1),
+    (N'Ortopedia',       'ORT', 875.00, 1), -- PROVISIONAL (lectura de la hoja del proyecto: 10 especialidades con costos distintos); era 800.00, igual que Oftalmologia, xd
     (N'Pediatría',       'PED', 600.00, 1);
 GO
 
@@ -2444,7 +2460,7 @@ GO
 -- 007 (fragmento A): datos de prueba de personas, personal, catalogos y agenda xd
 -- Datos ficticios y deterministas anclados a la fecha de ejecucion (hoy en hora local). xd
 -- Correr una sola vez sobre una base con 001 a 006 y sin filas de prueba; si ya existe EMP-00001 se aborta. xd
--- Convenciones: contrasena ficticia 'demo-hash-no-valido'; numero_empleado EMP-00001 a EMP-00048 (ADM, REC, CAJ y 41 doctores). xd
+-- Convenciones: todas las cuentas comparten el hash Argon2id de la contrasena de demostracion publicada en el README (app/README.md, seccion de cuentas); el token de acceso_tutor conserva su marcador; numero_empleado EMP-00001 a EMP-00048 (ADM, REC, CAJ y 41 doctores). xd
 -- Existencias finales de medicamento (el modulo C escribe movimientos que suman exactamente esto): ver el INSERT de medicamento. xd
 -- El CURP de pacientes se arma con su prefijo de 4 letras + fecha de nacimiento relativa a hoy, por eso se busca por LEFT(curp,4) o por correo. xd
 -- ============================================================ xd
@@ -2545,7 +2561,7 @@ GO
 -- Cuentas del personal; las inactivas se desactivaron hace dos meses xd
 DECLARE @ahora datetime2(3) = SYSUTCDATETIME();
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion, fecha_desactivacion)
-SELECT id_rol, NULL, identificador, 'demo-hash-no-valido', activo, DATEADD(month, -8, @ahora),
+SELECT id_rol, NULL, identificador, '$argon2id$v=19$m=19456,t=2,p=1$fhQu09UXN3kVRrV/lrd/bA$MQkI5gIBGYCpw3ARpI/HlvST3SxzF7WbGMOfcvaDuQU', activo, DATEADD(month, -8, @ahora),
        CASE WHEN activo = 0 THEN DATEADD(month, -2, @ahora) END
 FROM #a_personal ORDER BY orden;
 GO
@@ -2797,7 +2813,7 @@ GO
 
 -- Cuentas de paciente (las de personas sin cuenta no existen); Rodrigo queda inactivo xd
 INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion, fecha_desactivacion)
-SELECT 1, correo, NULL, 'demo-hash-no-valido', activo, DATEADD(month, -7, SYSUTCDATETIME()),
+SELECT 1, correo, NULL, '$argon2id$v=19$m=19456,t=2,p=1$fhQu09UXN3kVRrV/lrd/bA$MQkI5gIBGYCpw3ARpI/HlvST3SxzF7WbGMOfcvaDuQU', activo, DATEADD(month, -7, SYSUTCDATETIME()),
        CASE WHEN activo = 0 THEN DATEADD(month, -1, SYSUTCDATETIME()) END
 FROM #a_pac WHERE correo IS NOT NULL ORDER BY clave;
 UPDATE p SET id_cuenta = c.id_cuenta_usuario FROM #a_pac p JOIN dbo.cuenta_usuario c ON c.correo_acceso = p.correo;
@@ -5179,4 +5195,6461 @@ GRANT EXECUTE ON OBJECT::dbo.usp_cancelar_cita_recepcion TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_ejecutar_barridos TO rol_portal_paciente;
 GRANT SELECT ON OBJECT::dbo.vw_reembolsos_paciente TO rol_portal_paciente;
 GRANT SELECT ON OBJECT::dbo.vw_cancelaciones_recientes TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 010_solicitudes_cancelacion.sql ===== xd
+/*
+  010_solicitudes_cancelacion.sql xd
+  Solicitud de cancelacion del doctor y su decision por recepcion (SPEC-014, modulo b2) xd
+  Se puede volver a correr: el ajuste de esquema es idempotente y todo lo demas se crea con CREATE OR ALTER xd
+  Errores de negocio nuevos: 51022 la cuenta de doctor configurada para la demostracion no esta disponible (D-87; error del servidor),
+  51023 solo se puede solicitar la cancelacion de una cita pagada que no ha comenzado (y no de una cita gratuita de seguimiento o de reemplazo, P-34), 51024 ya hay una solicitud pendiente para la cita,
+  51025 la solicitud ya no esta pendiente, 51026 la cita ya no esta en un estado que permita la decision (tampoco si ya tiene receta, es decir, si la consulta empezo),
+  51027 la cita ya comenzo y la solicitud no puede decidirse; 51009, 51010, 51016 y 51019 se reusan xd
+  Reglas: D-36/RN-08 (el doctor nunca cancela directo; recepcion aprueba o rechaza), D-04/D-35 (recepcion no recibe acceso a pagos, reembolsos ni datos clinicos),
+  D-41/MED-20 (todas las rutas solo desde la red del hospital; lo aplica el servidor), D-54, D-51, D-87 (actores de la demostracion),
+  MED-18 y REC-31 (un rechazo lleva motivo), MED-19 (solo antes del inicio, cita pagada sin receta; una solicitud enviada no se retira),
+  PAC-15 (el reembolso nace en proceso), RN-17 (bitacora de estados) xd
+  Decisiones conservadoras que quedan como preguntas abiertas del propietario (SPEC-014): una solicitud aun pendiente al inicio no se puede decidir
+  (51027) y nada la cierra solo; la cancelacion propia del paciente deja pendiente la solicitud y su decision da 51026 xd
+  Lectura aceptada por el dueño el 2026-12-05 para fusionar, no una decision D-*: se rechaza la solicitud sobre una cita gratuita de seguimiento o de
+  reemplazo (D-80; una fila de reemplazo_cita con el id de la cita, el mismo criterio que usa 009). La solicitud da 51023 y la aprobacion de una
+  solicitud pendiente de antes del cambio tambien da 51023; recepcion solo puede rechazarla. P-34 sigue abierta (SPEC-014) xd
+  Los procedimientos internos reciben la referencia de tiempo para poder probarlos con fechas fijas; no se conceden a la aplicacion xd
+  Marcador "Cancelacion solicitada" de la agenda del doctor: no se modifica vw_agenda_doctor; la lista vw_solicitudes_cancelacion_doctor lo da
+  (una fila en estado pending de la cita) xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- ============================================================ xd
+-- Ajuste de esquema (idempotente) xd
+-- ============================================================ xd
+
+-- MED-18 y REC-31: un rechazo exige motivo. Las filas rechazadas sin motivo (de una version anterior) se completan antes de crear la restriccion.
+-- El motivo "en blanco" tambien cuenta si solo tiene tabuladores o saltos de linea (LTRIM y RTRIM de SQL Server 2019 solo quitan espacios).
+-- Todo va en una transaccion para que un fallo del ALTER no deje el UPDATE guardado; una restriccion de una version anterior (sin esa normalizacion) se vuelve a crear xd
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_solicitud_cancelacion_motivo_rechazo' AND parent_object_id = OBJECT_ID(N'dbo.solicitud_cancelacion') AND definition LIKE N'%(9)%')
+BEGIN
+    DECLARE @completadas int;
+    BEGIN TRANSACTION;
+    IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_solicitud_cancelacion_motivo_rechazo' AND parent_object_id = OBJECT_ID(N'dbo.solicitud_cancelacion'))
+        ALTER TABLE dbo.solicitud_cancelacion DROP CONSTRAINT ck_solicitud_cancelacion_motivo_rechazo;
+    UPDATE dbo.solicitud_cancelacion
+    SET nota_decision = N'Sin motivo registrado (antes de MED-18)'
+    WHERE estado = 'rejected'
+      AND (nota_decision IS NULL OR LEN(LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(nota_decision, NCHAR(9), N' '), NCHAR(13), N' '), NCHAR(10), N' ')))) = 0);
+    SET @completadas = @@ROWCOUNT;
+    IF @completadas > 0 PRINT N'Solicitudes rechazadas sin motivo completadas: ' + CAST(@completadas AS nvarchar(10));
+    ALTER TABLE dbo.solicitud_cancelacion WITH CHECK
+        ADD CONSTRAINT ck_solicitud_cancelacion_motivo_rechazo
+        CHECK (estado <> 'rejected' OR (nota_decision IS NOT NULL AND LEN(LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(nota_decision, NCHAR(9), N' '), NCHAR(13), N' '), NCHAR(10), N' ')))) > 0));
+    COMMIT TRANSACTION;
+END;
+SET XACT_ABORT OFF;
+GO
+
+-- ============================================================ xd
+-- Solicitud del doctor xd
+-- ============================================================ xd
+
+-- Interno, con referencia de tiempo explicita; no se concede a la aplicacion xd
+-- @motivo es nvarchar(4000) para detectar los textos de mas de 300 caracteres en lugar de que el motor los recorte en silencio xd
+-- @id_cuenta_doctor debe ser una cuenta de doctor activa con su registro de doctor activo; si no, 51022 (configuracion erronea del actor, D-87) xd
+-- Resultado: una fila con requestId, folio, state y requestedAt xd
+CREATE OR ALTER PROCEDURE dbo.usp_solicitar_cancelacion_doctor_con_referencia
+    @folio varchar(20),
+    @id_cuenta_doctor int,
+    @motivo nvarchar(4000),
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @rc int, @recurso nvarchar(255), @ref datetime2(3), @numero int;
+    DECLARE @id_doctor int, @id_cita int, @id_doctor_cita int, @estado tinyint, @inicio datetime2(3), @id_solicitud int;
+    -- Siempre abre su propia transaccion; el error se deshace solo si quien llama no tenia una transaccion abierta xd
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @folio IS NULL OR @id_cuenta_doctor IS NULL THROW 51009, N'Faltan el folio de la cita o la cuenta del doctor.', 1;
+        SET @motivo = LTRIM(RTRIM(@motivo));
+        -- Un motivo de solo tabuladores o saltos de linea tambien esta en blanco (LTRIM y RTRIM solo quitan espacios) xd
+        IF @motivo IS NULL OR LEN(LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(@motivo, NCHAR(9), N' '), NCHAR(13), N' '), NCHAR(10), N' ')))) = 0
+            THROW 51009, N'El motivo de la solicitud es obligatorio.', 1;
+        IF LEN(@motivo) > 300 THROW 51009, N'El motivo de la solicitud no puede pasar de 300 caracteres.', 1;
+
+        -- La cuenta debe ser de un doctor activo; un identificador bien formado que no lo es, es una configuracion erronea xd
+        SELECT @id_doctor = d.id_doctor
+        FROM dbo.cuenta_usuario AS cu
+        JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario
+        JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+        WHERE cu.id_cuenta_usuario = @id_cuenta_doctor AND cu.activo = 1 AND r.codigo = 'doctor' AND e.activo = 1 AND d.activo = 1;
+        IF @id_doctor IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+
+        BEGIN TRANSACTION;
+
+        -- Candados: primero el global de la agenda, luego el de la cita xd
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+
+        SELECT @id_cita = c.id_cita, @id_doctor_cita = c.id_doctor FROM dbo.cita AS c WHERE c.folio = @folio;
+        -- Una cita ajena o inexistente da el mismo error, para no revelar su existencia xd
+        IF @id_cita IS NULL OR @id_doctor_cita <> @id_doctor THROW 51019, N'La cita no existe para este doctor.', 1;
+
+        SET @recurso = N'cita_' + CAST(@id_cita AS nvarchar(12));
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+
+        -- La referencia se toma despues de los candados, para que la espera no la deje vieja xd
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+
+        -- MED-19: solo una cita pagada (estado 2), sin receta (la consulta no ha empezado) y antes del inicio (comparacion estricta) xd
+        SELECT @estado = c.id_estado_cita, @inicio = c.fecha_inicio FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+        IF @estado <> 2 OR @ref >= @inicio OR EXISTS (SELECT 1 FROM dbo.receta AS rc WHERE rc.id_cita = @id_cita)
+            THROW 51023, N'Solo se puede solicitar la cancelación de una cita pagada que no ha comenzado.', 1;
+        -- Lectura aceptada 2026-12-05 (P-34 sigue abierta): una cita gratuita de seguimiento o de reemplazo (D-80) no admite la solicitud; mismo criterio que 009 xd
+        IF EXISTS (SELECT 1 FROM dbo.reemplazo_cita AS rr WHERE rr.id_reemplazo_cita = @id_cita)
+            THROW 51023, N'No se puede solicitar la cancelación de una cita gratuita de seguimiento o de reemplazo.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.solicitud_cancelacion AS s WHERE s.id_cita = @id_cita AND s.estado = 'pending')
+            THROW 51024, N'Ya hay una solicitud de cancelación pendiente para esta cita.', 1;
+
+        -- La cita sigue en estado 2 en la agenda del doctor; la solicitud no se retira (MED-19) xd
+        INSERT INTO dbo.solicitud_cancelacion (id_cita, id_doctor_solicita, motivo, fecha_solicitud, estado)
+        VALUES (@id_cita, @id_doctor, @motivo, @ref, 'pending');
+        SET @id_solicitud = SCOPE_IDENTITY();
+
+        SELECT @id_solicitud AS requestId, @folio AS folio, CAST('pending' AS varchar(10)) AS [state], @ref AS requestedAt;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        SET @numero = ERROR_NUMBER();
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        -- Una llave duplicada del indice de pendientes solo puede venir de una carrera por la misma cita xd
+        IF @numero IN (2601, 2627) THROW 51024, N'Ya hay una solicitud de cancelación pendiente para esta cita.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Punto de entrada de la aplicacion: resuelve al doctor activo por su identificador institucional xd
+-- Actor provisional de la demostracion hasta que exista el inicio de sesion (D-87; DEMO_DOCTOR_LOGIN) xd
+CREATE OR ALTER PROCEDURE dbo.usp_solicitar_cancelacion_doctor
+    @folio varchar(20),
+    @motivo nvarchar(4000),
+    @identificador_doctor varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    IF @identificador_doctor IS NOT NULL
+        SELECT @cuenta = cu.id_cuenta_usuario
+        FROM dbo.cuenta_usuario AS cu
+        JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario
+        JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+        WHERE cu.identificador_institucional = @identificador_doctor AND cu.activo = 1 AND r.codigo = 'doctor' AND e.activo = 1 AND d.activo = 1;
+    -- Nulo es dato faltante (51009); un identificador bien formado pero desconocido, inactivo o de otro rol es una
+    -- configuracion erronea del actor de la demostracion (D-87), no un dato del cliente: 51022, que el servidor registra como error interno xd
+    IF @identificador_doctor IS NULL THROW 51009, N'Falta el identificador del doctor.', 1;
+    IF @cuenta IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+    EXEC dbo.usp_solicitar_cancelacion_doctor_con_referencia @folio = @folio, @id_cuenta_doctor = @cuenta, @motivo = @motivo, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Decision de recepcion xd
+-- ============================================================ xd
+
+-- Interno, con referencia de tiempo explicita; no se concede a la aplicacion xd
+-- @decision: 'approve' o 'reject'. Rechazar exige un motivo (MED-18, REC-31); aprobar no, pero si llega se guarda. Ambos hasta 300 caracteres xd
+-- Aprobar: la cita pasa de 2 a 5, el derecho al reembolso es el pago verificado completo (RN-08, D-36), una fila de bitacora con actor
+-- recepcionista (RN-17) y, si hay pago verificado, un reembolso en proceso con origen doctor_cancellation (PAC-15) por usp_crear_reembolso xd
+-- Una cita gratuita (D-80) no se cancela por solicitud del doctor (lectura aceptada 2026-12-05, P-34 sigue abierta): aprobarla da 51023 y recepcion solo la rechaza xd
+-- Resultado: una fila con requestId, state, folio, appointmentStatus, refundAmount y refundState xd
+CREATE OR ALTER PROCEDURE dbo.usp_resolver_solicitud_cancelacion_con_referencia
+    @id_solicitud int,
+    @decision varchar(10),
+    @motivo nvarchar(4000) = NULL,
+    @id_cuenta_recepcion int,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @rc int, @recurso nvarchar(255), @ref datetime2(3);
+    DECLARE @cuenta int, @id_cita int, @estado_sol varchar(10), @folio varchar(20), @estado tinyint, @inicio datetime2(3);
+    DECLARE @politica smallint, @precio decimal(12,2), @id_esp smallint, @id_pago int, @pagado decimal(12,2), @derecho decimal(12,2) = 0.00;
+    DECLARE @motivo_cita nvarchar(300) = N'Cancelada por el doctor (solicitud aprobada por recepción)';
+    DECLARE @estado_nuevo varchar(10), @nombre_estado nvarchar(100), @estado_reembolso varchar(12);
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @id_solicitud IS NULL OR @id_cuenta_recepcion IS NULL THROW 51009, N'Faltan la solicitud o la cuenta de recepción.', 1;
+        IF @decision IS NULL OR @decision NOT IN ('approve', 'reject') THROW 51009, N'La decisión debe ser approve o reject.', 1;
+        SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
+        -- Un motivo de solo tabuladores o saltos de linea cuenta como ausente xd
+        IF @motivo IS NOT NULL AND LEN(LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(@motivo, NCHAR(9), N' '), NCHAR(13), N' '), NCHAR(10), N' ')))) = 0 SET @motivo = NULL;
+        IF @decision = 'reject' AND @motivo IS NULL THROW 51009, N'Rechazar una solicitud exige un motivo.', 1;
+        IF LEN(@motivo) > 300 THROW 51009, N'El motivo no puede pasar de 300 caracteres.', 1;
+
+        -- La cuenta debe ser de una recepcionista activa; si no, es una configuracion erronea del actor (D-87) xd
+        SELECT @cuenta = cu.id_cuenta_usuario
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        WHERE cu.id_cuenta_usuario = @id_cuenta_recepcion AND cu.activo = 1 AND r.codigo = 'receptionist';
+        IF @cuenta IS NULL THROW 51016, N'La cuenta de recepción configurada no está disponible.', 1;
+
+        BEGIN TRANSACTION;
+
+        -- Candados: primero el global de la agenda, luego el de la cita xd
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+
+        SELECT @id_cita = s.id_cita FROM dbo.solicitud_cancelacion AS s WHERE s.id_solicitud_cancelacion = @id_solicitud;
+        IF @id_cita IS NULL THROW 51019, N'La solicitud no existe.', 1;
+
+        SET @recurso = N'cita_' + CAST(@id_cita AS nvarchar(12));
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+
+        -- La referencia se toma despues de los candados, para que la espera no la deje vieja xd
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+
+        -- Con los dos candados puestos se lee el estado de la solicitud y de la cita; el segundo que llega ve la decision del primero xd
+        SELECT @estado_sol = s.estado FROM dbo.solicitud_cancelacion AS s WHERE s.id_solicitud_cancelacion = @id_solicitud;
+        IF @estado_sol <> 'pending' THROW 51025, N'La solicitud ya no está pendiente.', 1;
+        SELECT @folio = c.folio, @estado = c.id_estado_cita, @inicio = c.fecha_inicio, @politica = c.id_politica_cancelacion,
+               @precio = c.precio, @id_esp = c.id_especialidad
+        FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+        IF @estado <> 2 THROW 51026, N'La cita ya no está en un estado que permita esta decisión.', 1;
+        -- La consulta ya empezo (hay receta, aunque este en curso): no se cancela la cita bajo el doctor; es la misma condicion de MED-19 al solicitar xd
+        IF EXISTS (SELECT 1 FROM dbo.receta AS rc WHERE rc.id_cita = @id_cita) THROW 51026, N'La cita ya no está en un estado que permita esta decisión.', 1;
+        IF @ref >= @inicio THROW 51027, N'La cita ya comenzó; la solicitud no puede decidirse.', 1;
+        -- Una solicitud pendiente de antes del cambio sobre una cita gratuita (D-80) solo se rechaza; aprobarla perderia el derecho gratuito sin reembolso xd
+        IF @decision = 'approve' AND EXISTS (SELECT 1 FROM dbo.reemplazo_cita AS rr WHERE rr.id_reemplazo_cita = @id_cita)
+            THROW 51023, N'No se puede aprobar la cancelación de una cita gratuita de seguimiento o de reemplazo; solo se rechaza.', 1;
+
+        IF @decision = 'reject'
+        BEGIN
+            UPDATE dbo.solicitud_cancelacion
+            SET estado = 'rejected', id_cuenta_decide = @cuenta, fecha_decision = @ref, nota_decision = @motivo
+            WHERE id_solicitud_cancelacion = @id_solicitud;
+            SET @estado_nuevo = 'rejected';
+        END
+        ELSE
+        BEGIN
+            -- Pago en linea verificado de la linea de captura de la cita (una cita gratuita ya no llega aqui) xd
+            SELECT @id_pago = pg.id_pago_en_linea, @pagado = pg.monto
+            FROM dbo.linea_captura AS lc JOIN dbo.pago_en_linea AS pg ON pg.id_linea_captura = lc.id_linea_captura
+            WHERE lc.id_cita = @id_cita;
+            IF @id_pago IS NOT NULL SET @derecho = @pagado;
+
+            UPDATE dbo.solicitud_cancelacion
+            SET estado = 'approved', id_cuenta_decide = @cuenta, fecha_decision = @ref, nota_decision = @motivo
+            WHERE id_solicitud_cancelacion = @id_solicitud;
+
+            -- La cita pasa de 2 a 5: con eso queda libre el horario del doctor, del consultorio y del paciente (RN-03) xd
+            UPDATE dbo.cita
+            SET id_estado_cita = 5, fecha_cancelacion = @ref, id_cuenta_cancelacion = @cuenta,
+                motivo_cancelacion = @motivo_cita, derecho_reembolso = @derecho
+            WHERE id_cita = @id_cita;
+
+            -- Bitacora en la misma transaccion; el monto reembolsado se guarda aunque sea cero (RN-17) xd
+            INSERT INTO dbo.bitacora_estado_cita
+                (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita,
+                 id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo)
+            VALUES
+                (@id_cita, @folio, @ref, 2, 5, @inicio, @id_esp, @precio, @politica, @derecho, 'receptionist', @cuenta, @motivo_cita);
+
+            -- Unico lugar de creacion de reembolsos: usp_crear_reembolso, al 100 % del pago verificado xd
+            IF @id_pago IS NOT NULL AND @derecho > 0
+            BEGIN
+                EXEC dbo.usp_crear_reembolso
+                    @id_cita = @id_cita, @id_pago_en_linea = @id_pago, @porcentaje = 100.00, @origen = 'doctor_cancellation',
+                    @id_caso = NULL, @tipo_creador = 'account', @id_cuenta_creador = @cuenta, @ref = @ref;
+                SET @estado_reembolso = 'processing';
+            END;
+            SET @estado_nuevo = 'approved';
+        END;
+
+        SELECT @nombre_estado = ec.nombre FROM dbo.cita AS c JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = c.id_estado_cita WHERE c.id_cita = @id_cita;
+        SELECT @id_solicitud AS requestId,
+               @estado_nuevo AS [state],
+               @folio AS folio,
+               @nombre_estado AS appointmentStatus,
+               @derecho AS refundAmount,
+               @estado_reembolso AS refundState;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Punto de entrada de recepcion: resuelve a la recepcionista activa por su identificador institucional xd
+-- Actor provisional de la demostracion hasta que exista el inicio de sesion (D-87; config.demoActors.receptionist) xd
+CREATE OR ALTER PROCEDURE dbo.usp_resolver_solicitud_cancelacion
+    @id_solicitud int,
+    @decision varchar(10),
+    @motivo nvarchar(4000) = NULL,
+    @identificador_recepcion varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    IF @identificador_recepcion IS NOT NULL
+        SELECT @cuenta = cu.id_cuenta_usuario
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        WHERE cu.identificador_institucional = @identificador_recepcion AND cu.activo = 1 AND r.codigo = 'receptionist';
+    -- Nulo es dato faltante (51009); un identificador bien formado pero desconocido, inactivo o de otro rol es una
+    -- configuracion erronea del actor de la demostracion (D-87), no un dato del cliente: 51016, que el servidor registra como error interno xd
+    IF @identificador_recepcion IS NULL THROW 51009, N'Falta el identificador de la recepcionista.', 1;
+    IF @cuenta IS NULL THROW 51016, N'La cuenta de recepción configurada no está disponible.', 1;
+    EXEC dbo.usp_resolver_solicitud_cancelacion_con_referencia
+        @id_solicitud = @id_solicitud, @decision = @decision, @motivo = @motivo, @id_cuenta_recepcion = @cuenta, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Vistas xd
+-- ============================================================ xd
+
+-- Solicitudes del doctor (UI-D06); id_doctor sirve para filtrar por la sesion y el resto son los alias de la API. Sin datos de pago,
+-- de reembolso ni clinicos. Una fila en estado pending es el marcador "Cancelacion solicitada" de la agenda (UI-D01, UI-D02) xd
+-- rejectionReason solo trae el motivo de un rechazo; la nota de una aprobacion no se muestra.
+-- isOpen: la solicitud sigue pendiente y la cita sigue pagada, sin receta y antes del inicio; el marcador de la agenda se apoya en ella
+-- y no en el estado solo, porque una solicitud pendiente de una cita que el paciente cancelo o que ya empezo no debe seguir mostrandose xd
+CREATE OR ALTER VIEW dbo.vw_solicitudes_cancelacion_doctor
+AS
+SELECT s.id_doctor_solicita AS id_doctor,
+       s.id_solicitud_cancelacion AS requestId,
+       c.folio AS folio,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS patient,
+       c.fecha_inicio AS startAt,
+       s.motivo AS reason,
+       s.estado AS [state],
+       s.fecha_solicitud AS requestedAt,
+       s.fecha_decision AS decidedAt,
+       -- Quien decidio (MED-18): nombre e identificador REC de la cuenta de recepcion; nulos mientras la solicitud esta pendiente xd
+       er.nombre + N' ' + er.apellido_paterno + ISNULL(N' ' + er.apellido_materno, N'') AS decidedBy,
+       cr.identificador_institucional AS decidedByIdentifier,
+       CASE WHEN s.estado = 'rejected' THEN s.nota_decision END AS rejectionReason,
+       CAST(CASE WHEN s.estado = 'pending' AND c.id_estado_cita = 2 AND SYSUTCDATETIME() < c.fecha_inicio
+                    AND NOT EXISTS (SELECT 1 FROM dbo.receta AS rc WHERE rc.id_cita = c.id_cita) THEN 1 ELSE 0 END AS bit) AS isOpen,
+       cu.identificador_institucional AS identificador_doctor -- el servidor filtra por el actor configurado, pues la cuenta de la aplicacion no lee tablas xd
+FROM dbo.solicitud_cancelacion AS s
+JOIN dbo.cita AS c ON c.id_cita = s.id_cita
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+JOIN dbo.empleado AS ed ON ed.id_empleado = s.id_doctor_solicita
+JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = ed.id_cuenta_usuario
+LEFT JOIN dbo.empleado AS er ON er.id_cuenta_usuario = s.id_cuenta_decide
+LEFT JOIN dbo.cuenta_usuario AS cr ON cr.id_cuenta_usuario = s.id_cuenta_decide;
+GO
+
+-- Solicitudes para recepcion (UI-R05): pendientes y decididas, sin datos clinicos, de pago ni de reembolso.
+-- canDecide: pendiente, cita aun pagada (estado 2), sin receta y reloj antes del inicio. En una cita gratuita (D-80) solo se puede rechazar: aprobarla da 51023 (lectura de P-34) xd
+CREATE OR ALTER VIEW dbo.vw_solicitudes_cancelacion_recepcion
+AS
+SELECT s.id_solicitud_cancelacion AS requestId,
+       c.folio AS folio,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS patient,
+       dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+       c.fecha_inicio AS startAt,
+       s.motivo AS reason,
+       s.estado AS [state],
+       s.fecha_solicitud AS requestedAt,
+       s.fecha_decision AS decidedAt,
+       er.nombre + N' ' + er.apellido_paterno + ISNULL(N' ' + er.apellido_materno, N'') AS decidedBy,
+       CASE WHEN s.estado = 'rejected' THEN s.nota_decision END AS rejectionReason,
+       CAST(CASE WHEN s.estado = 'pending' AND c.id_estado_cita = 2 AND SYSUTCDATETIME() < c.fecha_inicio
+                    AND NOT EXISTS (SELECT 1 FROM dbo.receta AS rc WHERE rc.id_cita = c.id_cita) THEN 1 ELSE 0 END AS bit) AS canDecide
+FROM dbo.solicitud_cancelacion AS s
+JOIN dbo.cita AS c ON c.id_cita = s.id_cita
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+LEFT JOIN dbo.empleado AS er ON er.id_cuenta_usuario = s.id_cuenta_decide;
+GO
+
+-- Permisos de la aplicacion para este modulo; van aqui y no en 006_permisos.sql porque 006 corre antes de 010
+-- en el script unico y el GRANT fallaria sobre objetos que todavia no existen. Los procedimientos internos
+-- (con referencia de tiempo) no se conceden xd
+GRANT EXECUTE ON OBJECT::dbo.usp_solicitar_cancelacion_doctor TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_resolver_solicitud_cancelacion TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_solicitudes_cancelacion_doctor TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_solicitudes_cancelacion_recepcion TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 011_catalogos_admin.sql ===== xd
+/*
+  011_catalogos_admin.sql xd
+  Catalogos del administrador (SPEC-017, modulo M8): especialidades, servicios y servicio personalizado, medicamentos con sus entradas y ajustes
+  de existencia, consultorios, y lecturas de cada catalogo, de la ocupacion de consultorios y de los horarios xd
+  Se puede volver a correr: su unico cambio de esquema es la columna fecha_retiro de especialidad_servicio (idempotente, mas abajo) y todo lo demas se crea con CREATE OR ALTER xd
+  Errores de negocio nuevos (solo 51040 a 51048; 51049 queda reservado sin usar): 51040 la cuenta de administrador de la demostracion no esta
+  disponible (D-87; error del servidor), 51041 datos faltantes o invalidos, 51042 el registro no existe, 51043 nombre o codigo repetido o codigo que no
+  puede cambiar, 51044 la especialidad no se puede desactivar, 51045 regla de servicios (personalizado, ambito o ligas),
+  51046 regla de medicamentos (fraccion o antibiotico), 51047 el consultorio lo usa un bloque de horario vigente, 51048 la existencia quedaria
+  negativa o falta el motivo del ajuste; la agenda ocupada reusa 51010 xd
+  Reglas: RN-18 (al menos diez especialidades activas), RN-19, D-62 (altas y bajas de especialidades), RN-37/RN-38/D-83/D-96 (un servicio de especialidad se liga
+  a una o varias especialidades, y su laboratorio es el de la especialidad que se elige al reservarlo; uno general a ninguna), D-39 (servicio personalizado con precio fijo de 100.00 y nunca en linea; quien lo cambia despues es P-02,
+  aqui no se cambia), RN-60/RN-61 (fraccion, receta derivada y antibiotico solo en IV), D-24/PRN-03 (la existencia solo cambia por movimientos de
+  movimiento_inventario; todo ajuste lleva motivo), D-73 (un consultorio con bloques vigentes no se desactiva), D-62 y D-86 (alcance de las operaciones; las que el lienzo no muestra y la existencia siguen abiertas en P-02 y en SPEC-017),
+  D-51 (la aplicacion solo ejecuta procedimientos y lee vistas), D-87 (el actor de la demostracion es ADM-00001, indicado por identificador institucional) xd
+  Contrato con el servidor: los procedimientos publicos se llaman FUERA de una transaccion abierta; un rechazo deshace por completo la
+  transaccion de quien llama (SET XACT_ABORT ON y ROLLBACK en el CATCH), salvo usp_aplicar_movimiento_inventario, que respeta la ajena xd
+  Lecturas decididas aqui y registradas en SPEC-017: una especialidad no se desactiva con servicios activos, tecnicos activos o servicios
+  pagados por realizarse en su laboratorio (D-78, D-84); un servicio de especialidad no se liga a una especialidad inactiva; las ligas
+  especialidad_servicio nunca se borran: las vigentes (fecha_retiro nula) siguen el estado del servicio y las que dejo un cambio de ambito o de lista de especialidades se marcan con fecha_retiro y activo = 0; no quedan menos de tres servicios
+  activos distintos del personalizado (RN-18); un texto de solo espacios, tabuladores o saltos de linea esta en blanco xd
+  Fuera de esta migracion: ausencias de doctores (ADM-10), la bitacora de cambios del catalogo (ADM-28, propuesta del lienzo) y "Quitar bloque" (ADM-11) xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- Unico cambio de esquema: fecha_retiro marca las ligas que dejo un cambio de ambito o de lista de especialidades. Una liga vigente la tiene nula (activa o inactiva
+-- segun el servicio), asi que las especialidades de un servicio inactivo se leen de sus ligas vigentes y no se infieren del estado de la liga. Idempotente xd
+IF COL_LENGTH('dbo.especialidad_servicio', 'fecha_retiro') IS NULL
+    ALTER TABLE dbo.especialidad_servicio ADD fecha_retiro datetime2(3) NULL;
+GO
+-- Una base armada con la version anterior de este archivo: una liga inactiva de un servicio que tiene otra activa es una liga retirada xd
+IF COL_LENGTH('dbo.especialidad_servicio', 'fecha_retiro') IS NOT NULL
+    EXEC (N'UPDATE es SET fecha_retiro = SYSUTCDATETIME() FROM dbo.especialidad_servicio AS es
+            WHERE es.activo = 0 AND es.fecha_retiro IS NULL
+              AND EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS o WHERE o.id_servicio = es.id_servicio AND o.activo = 1 AND o.id_especialidad_servicio <> es.id_especialidad_servicio);');
+GO
+
+-- ============================================================ xd
+-- Ayudantes internos (no se conceden a la aplicacion) xd
+-- ============================================================ xd
+
+-- Cuenta del administrador activo con ese identificador institucional; nulo si no existe, esta inactiva o es de otro rol xd
+CREATE OR ALTER FUNCTION dbo.fn_cuenta_administrador (@identificador varchar(20))
+RETURNS int
+AS
+BEGIN
+    DECLARE @cuenta int;
+    SELECT @cuenta = cu.id_cuenta_usuario
+    FROM dbo.cuenta_usuario AS cu
+    JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    WHERE cu.identificador_institucional = @identificador AND cu.activo = 1 AND r.codigo = 'administrator';
+    RETURN @cuenta;
+END;
+GO
+
+-- Recorta espacios, tabuladores y saltos de linea de los dos extremos (LTRIM y RTRIM solo quitan espacios); un texto en blanco queda vacio xd
+CREATE OR ALTER FUNCTION dbo.fn_texto_limpio (@texto nvarchar(4000))
+RETURNS nvarchar(4000)
+AS
+BEGIN
+    IF @texto IS NULL RETURN NULL;
+    DECLARE @patron nvarchar(20) = N'%[^ ' + NCHAR(9) + NCHAR(10) + NCHAR(13) + N']%';
+    DECLARE @i int = PATINDEX(@patron, @texto);
+    IF @i = 0 RETURN N'';
+    DECLARE @j int = PATINDEX(@patron, REVERSE(@texto));
+    -- El centinela se concatena sobre nvarchar(max): con 4000 caracteres, nvarchar(4000) + N'x' se truncaria y perderia el centinela xd
+    RETURN SUBSTRING(@texto, @i, LEN(CAST(@texto AS nvarchar(max)) + N'x') - 1 - @j - @i + 2);
+END;
+GO
+
+-- Vuelve a comprobar el rol en cada llamada: sin identificador es dato faltante; si no es un administrador activo se rechaza antes de leer o escribir xd
+CREATE OR ALTER PROCEDURE dbo.usp_resolver_administrador
+    @identificador varchar(20),
+    @cuenta int OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @identificador IS NULL THROW 51041, N'Falta el identificador del administrador.', 1;
+    SET @cuenta = dbo.fn_cuenta_administrador(@identificador);
+    IF @cuenta IS NULL THROW 51040, N'La cuenta no está autorizada para cambiar los catálogos.', 1;
+END;
+GO
+
+-- ============================================================ xd
+-- Especialidades (D-62) xd
+-- ============================================================ xd
+
+-- Alta de una especialidad activa; el codigo institucional de tres letras no cambia despues xd
+CREATE OR ALTER PROCEDURE dbo.usp_crear_especialidad
+    @identificador_administrador varchar(20),
+    @nombre nvarchar(200),
+    @codigo varchar(20),
+    @precio decimal(12,2)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @id smallint;
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        IF @nombre IS NULL OR @nombre = N'' OR @codigo IS NULL OR @precio IS NULL
+            THROW 51041, N'Faltan datos obligatorios de la especialidad.', 1;
+        IF LEN(@nombre) > 80 THROW 51041, N'El nombre de la especialidad admite hasta 80 caracteres.', 1;
+        IF @codigo COLLATE Latin1_General_BIN2 NOT LIKE '[A-Z][A-Z][A-Z]'
+            THROW 51041, N'El código institucional debe tener tres letras mayúsculas.', 1;
+        IF @precio <= 0 THROW 51041, N'El precio de la consulta debe ser mayor que cero.', 1;
+        -- 'Servicios generales' es el laboratorio de los servicios generales (D-83): una especialidad con ese nombre tendria el mismo laboratorio xd
+        IF @nombre COLLATE Latin1_General_CI_AI = N'Servicios generales' THROW 51043, N'Ese nombre está reservado para el laboratorio de servicios generales.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.especialidad AS e WHERE e.nombre = @nombre OR e.codigo_institucional = @codigo)
+            THROW 51043, N'Ya existe una especialidad con ese nombre o con ese código.', 1;
+        -- D-104: una reserva por realizarse identifica su especialidad por el laboratorio congelado. Si una especialidad se renombro, ese nombre no
+        -- se da a otra mientras la reserva siga por realizarse; si no, la otra se volveria duena de la reserva y la renombrada dejaria de estar
+        -- protegida (CA-15) xd
+        DECLARE @ref datetime2(3) = SYSUTCDATETIME();
+        IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
+                   WHERE ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre
+                     AND ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
+                              OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref)))
+            THROW 51043, N'Ese nombre es el de un laboratorio con servicios pagados por realizarse; no se usa hasta que se realicen.', 1;
+
+        BEGIN TRANSACTION;
+        INSERT INTO dbo.especialidad (nombre, codigo_institucional, precio_consulta, activo) VALUES (@nombre, @codigo, @precio, 1);
+        SET @id = SCOPE_IDENTITY();
+        COMMIT TRANSACTION;
+        SELECT @id AS specialtyId, @nombre AS name, @codigo AS code, @precio AS price, CAST(1 AS bit) AS active;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        -- Una llave duplicada solo puede venir de una carrera con otra alta xd
+        IF ERROR_NUMBER() IN (2601, 2627) THROW 51043, N'Ya existe una especialidad con ese nombre o con ese código.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Cambia el nombre y el precio; un valor nulo deja el campo como esta. El codigo no cambia: un codigo distinto se rechaza xd
+-- El precio nuevo solo aplica a citas nuevas: cada cita conserva el precio con que se agendo (RN-19) xd
+CREATE OR ALTER PROCEDURE dbo.usp_editar_especialidad
+    @identificador_administrador varchar(20),
+    @id_especialidad smallint,
+    @nombre nvarchar(200) = NULL,
+    @precio decimal(12,2) = NULL,
+    @codigo varchar(20) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @nombre_ant nvarchar(80), @precio_ant decimal(12,2), @codigo_ant char(3), @cambia_nombre bit = 0;
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        IF @id_especialidad IS NULL THROW 51041, N'Falta la especialidad.', 1;
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        IF @nombre = N'' THROW 51041, N'El nombre de la especialidad no puede quedar vacío.', 1;
+        IF LEN(@nombre) > 80 THROW 51041, N'El nombre de la especialidad admite hasta 80 caracteres.', 1;
+        IF @precio IS NOT NULL AND @precio <= 0 THROW 51041, N'El precio de la consulta debe ser mayor que cero.', 1;
+
+        BEGIN TRANSACTION;
+        SELECT @nombre_ant = e.nombre, @precio_ant = e.precio_consulta, @codigo_ant = e.codigo_institucional
+        FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_especialidad = @id_especialidad;
+        IF @codigo_ant IS NULL THROW 51042, N'La especialidad no existe.', 1;
+        IF @codigo IS NOT NULL AND @codigo COLLATE Latin1_General_BIN2 <> @codigo_ant COLLATE Latin1_General_BIN2
+            THROW 51043, N'El código institucional no cambia después de crearse.', 1;
+        -- Un cambio solo de mayusculas o acentos tambien es un cambio (comparacion binaria); la unicidad sigue siendo sin distinguir mayusculas xd
+        IF @nombre IS NOT NULL AND @nombre COLLATE Latin1_General_BIN2 <> @nombre_ant COLLATE Latin1_General_BIN2 SET @cambia_nombre = 1;
+        IF @cambia_nombre = 1 AND @nombre COLLATE Latin1_General_CI_AI = N'Servicios generales'
+            THROW 51043, N'Ese nombre está reservado para el laboratorio de servicios generales.', 1;
+        IF @cambia_nombre = 1
+           AND EXISTS (SELECT 1 FROM dbo.especialidad AS e WHERE e.nombre = @nombre AND e.id_especialidad <> @id_especialidad)
+            THROW 51043, N'Ya existe una especialidad con ese nombre o con ese código.', 1;
+        -- D-104: el mismo resguardo que el alta. El laboratorio actual de esta especialidad queda fuera (un cambio solo de mayusculas o acentos
+        -- conserva sus reservas); volver al nombre anterior tras renombrar se rechaza mientras haya reservas por realizarse con ese nombre xd
+        IF @cambia_nombre = 1
+        BEGIN
+            DECLARE @ref datetime2(3) = SYSUTCDATETIME();
+            IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
+                       WHERE ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre
+                         AND ss.nombre_laboratorio_congelado <> N'Laboratorio de ' + @nombre_ant
+                         AND ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
+                              OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref)))
+                THROW 51043, N'Ese nombre es el de un laboratorio con servicios pagados por realizarse; no se usa hasta que se realicen.', 1;
+        END;
+
+        IF @cambia_nombre = 1
+        BEGIN
+            UPDATE dbo.especialidad SET nombre = @nombre WHERE id_especialidad = @id_especialidad;
+        END;
+        IF @precio IS NOT NULL AND @precio <> @precio_ant
+        BEGIN
+            UPDATE dbo.especialidad SET precio_consulta = @precio WHERE id_especialidad = @id_especialidad;
+        END;
+        COMMIT TRANSACTION;
+        SELECT e.id_especialidad AS specialtyId, e.nombre AS name, e.codigo_institucional AS code, e.precio_consulta AS price, e.activo AS active
+        FROM dbo.especialidad AS e WHERE e.id_especialidad = @id_especialidad;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF ERROR_NUMBER() IN (2601, 2627) THROW 51043, N'Ya existe una especialidad con ese nombre o con ese código.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Desactiva o reactiva con referencia de tiempo explicita. Con el candado agenda_citas, igual que el agendado, para que una cita
+-- nueva no entre mientras se cuentan las citas futuras. La desactivacion se rechaza con doctores activos, con citas futuras
+-- pagadas o agendadas con el plazo de pago vigente (una retencion vencida que aun no barrio el proceso periodico no cuenta), si quedarian
+-- menos de diez especialidades activas (RN-18), con servicios activos cuya unica liga vigente a una especialidad activa es la suya (D-104:
+-- si tienen otra, solo se retira esta liga), tecnicos activos o servicios pagados por realizarse en su laboratorio (no se cancelan, D-78;
+-- el tecnico pertenece a un laboratorio, D-84). Interno: no se concede a la aplicacion xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_especialidad_con_referencia
+    @identificador_administrador varchar(20),
+    @id_especialidad smallint,
+    @activo bit,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @rc int, @ref datetime2(3), @actual bit, @activas int, @nombre_esp nvarchar(80);
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        IF @id_especialidad IS NULL OR @activo IS NULL THROW 51041, N'Faltan datos obligatorios del cambio de estado.', 1;
+
+        BEGIN TRANSACTION;
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+
+        SELECT @actual = e.activo, @nombre_esp = e.nombre FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_especialidad = @id_especialidad;
+        IF @actual IS NULL THROW 51042, N'La especialidad no existe.', 1;
+
+        IF @actual <> @activo
+        BEGIN
+            IF @activo = 0
+            BEGIN
+                IF EXISTS (SELECT 1 FROM dbo.doctor AS d WHERE d.id_especialidad = @id_especialidad AND d.activo = 1)
+                    THROW 51044, N'La especialidad tiene doctores activos y no se puede desactivar.', 1;
+                IF EXISTS (SELECT 1 FROM dbo.cita AS c WHERE c.id_especialidad = @id_especialidad AND c.fecha_inicio > @ref
+                             AND (c.id_estado_cita = 2 OR (c.id_estado_cita = 1 AND c.fecha_limite_pago >= @ref)))
+                    THROW 51044, N'La especialidad tiene citas futuras agendadas o pagadas y no se puede desactivar.', 1;
+                SELECT @activas = COUNT(*) FROM dbo.especialidad AS e WHERE e.activo = 1;
+                IF @activas - 1 < 10 THROW 51044, N'Debe haber al menos diez especialidades activas.', 1;
+                -- D-104: un servicio activo con otra liga vigente a una especialidad activa solo pierde esta liga (abajo); el que no tiene otra
+                -- (o cuyas otras ligas apuntan a especialidades inactivas) bloquea la baja xd
+                IF EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es JOIN dbo.servicio AS s ON s.id_servicio = es.id_servicio
+                           WHERE es.id_especialidad = @id_especialidad AND es.activo = 1 AND s.activo = 1
+                             AND NOT EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS o JOIN dbo.especialidad AS eo ON eo.id_especialidad = o.id_especialidad
+                                             WHERE o.id_servicio = es.id_servicio AND o.id_especialidad <> @id_especialidad
+                                               AND o.activo = 1 AND o.fecha_retiro IS NULL AND eo.activo = 1))
+                    THROW 51044, N'La especialidad tiene servicios activos y no se puede desactivar.', 1;
+                IF EXISTS (SELECT 1 FROM dbo.tecnico AS tc JOIN dbo.empleado AS em ON em.id_empleado = tc.id_tecnico
+                           WHERE tc.id_especialidad = @id_especialidad AND em.activo = 1)
+                    THROW 51044, N'La especialidad tiene técnicos activos y no se puede desactivar.', 1;
+                IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
+                           -- Ciclo del servicio (D-83; RN-39): por realizarse protege hasta inicio + 15 minutos inclusive (No acudio solo despues);
+                           -- con la llegada registrada protege hasta el fin de su hora (Realizado al terminarla) xd
+                           WHERE ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
+                                  OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref))
+                             -- D-104: se mira el laboratorio congelado en la reserva. El de esta especialidad protege; una reserva en el laboratorio de
+                             -- otra especialidad del servicio no. Un nombre congelado que ya no es el laboratorio de ninguna especialidad vigente (la
+                             -- especialidad se renombro) sigue protegiendo a la especialidad con liga vigente al servicio, como antes xd
+                             AND (ss.nombre_laboratorio_congelado = N'Laboratorio de ' + @nombre_esp
+                                  OR (EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = ss.id_servicio AND es.id_especialidad = @id_especialidad AND es.fecha_retiro IS NULL)
+                                      AND ss.nombre_laboratorio_congelado <> N'Laboratorio de Servicios generales'
+                                      AND NOT EXISTS (SELECT 1 FROM dbo.especialidad AS ev WHERE N'Laboratorio de ' + ev.nombre = ss.nombre_laboratorio_congelado))))
+                    THROW 51044, N'La especialidad tiene servicios pagados por realizarse en su laboratorio y no se puede desactivar.', 1;
+                -- D-104: con todas las guardias superadas, retira (nunca borra) la liga de esta especialidad en los servicios activos que
+                -- siguen ligados a otra especialidad activa; en la misma transaccion xd
+                UPDATE es SET activo = 0, fecha_retiro = @ref
+                FROM dbo.especialidad_servicio AS es JOIN dbo.servicio AS s ON s.id_servicio = es.id_servicio
+                WHERE es.id_especialidad = @id_especialidad AND es.activo = 1 AND es.fecha_retiro IS NULL AND s.activo = 1;
+            END;
+            UPDATE dbo.especialidad SET activo = @activo WHERE id_especialidad = @id_especialidad;
+        END;
+        COMMIT TRANSACTION;
+        SELECT e.id_especialidad AS specialtyId, e.nombre AS name, e.activo AS active FROM dbo.especialidad AS e WHERE e.id_especialidad = @id_especialidad;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_especialidad
+    @identificador_administrador varchar(20),
+    @id_especialidad smallint,
+    @activo bit
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_cambiar_estado_especialidad_con_referencia
+        @identificador_administrador = @identificador_administrador, @id_especialidad = @id_especialidad, @activo = @activo, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Servicios y servicio personalizado (RF-23, RN-37, RN-38, D-39, D-83) xd
+-- ============================================================ xd
+
+-- Lee y valida la lista de especialidades de un servicio (D-96): un arreglo JSON de enteros, por ejemplo [3,7]. Sin lista (nula o en blanco) devuelve
+-- nulo y cero; con lista, rechaza con 51041 lo que no es un arreglo JSON, lo que no son enteros de 1 a 32767, mas de 50 elementos y repetidos,
+-- y devuelve la lista normalizada (ordenada, sin espacios) y cuantas son. No comprueba que existan ni que esten activas: eso lo hace quien llama.
+-- Interno: no se concede a la aplicacion xd
+CREATE OR ALTER PROCEDURE dbo.usp_leer_ids_especialidad
+    @lista nvarchar(4000),
+    @normalizada nvarchar(4000) OUTPUT,
+    @cuantas int OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @lista = dbo.fn_texto_limpio(@lista);
+    SET @normalizada = NULL;
+    SET @cuantas = 0;
+    IF @lista IS NULL OR @lista = N'' RETURN;
+    IF ISJSON(@lista) <> 1 OR LEFT(@lista, 1) <> N'['
+        THROW 51041, N'La lista de especialidades debe ser un arreglo JSON de números enteros, por ejemplo [3,7].', 1;
+    -- Primero la forma (solo cifras, a lo sumo cinco) y despues el valor, para que la conversion no falle en un numero enorme xd
+    IF EXISTS (SELECT 1 FROM OPENJSON(@lista) AS j WHERE j.[type] <> 2 OR j.[value] LIKE N'%[^0-9]%' OR LEN(j.[value]) > 5)
+        THROW 51041, N'La lista de especialidades solo admite números enteros.', 1;
+    IF EXISTS (SELECT 1 FROM OPENJSON(@lista) AS j WHERE CAST(j.[value] AS int) NOT BETWEEN 1 AND 32767)
+        THROW 51041, N'La lista de especialidades trae un identificador que no es válido.', 1;
+    SELECT @cuantas = COUNT(*) FROM OPENJSON(@lista);
+    IF @cuantas > 50 THROW 51041, N'La lista de especialidades admite hasta 50 elementos.', 1;
+    IF @cuantas <> (SELECT COUNT(DISTINCT CAST(j.[value] AS int)) FROM OPENJSON(@lista) AS j)
+        THROW 51041, N'La lista de especialidades trae identificadores repetidos.', 1;
+    SELECT @normalizada = N'[' + ISNULL(STRING_AGG(CAST(CAST(j.[value] AS int) AS nvarchar(5)), N',') WITHIN GROUP (ORDER BY CAST(j.[value] AS int)), N'') + N']'
+    FROM OPENJSON(@lista) AS j;
+END;
+GO
+
+-- Alta de un servicio. Ambito general: ninguna liga; ambito especialidad: una o varias (@ids_especialidad, arreglo JSON de enteros, D-96), todas
+-- existentes y activas. El laboratorio de un servicio de especialidad es el de la especialidad que se elige al reservarlo (D-96): esa reserva
+-- es del modulo M6 y no esta construida. Todo se valida antes de escribir y se escribe en una transaccion, para no dejar ligas a medias.
+-- El personalizado existe una sola vez, de modo que aqui no se crea otro. La marca requiere_receta (RN-36) se indica al crear.
+-- Devuelve specialtyIds, la lista normalizada de las especialidades ligadas xd
+CREATE OR ALTER PROCEDURE dbo.usp_crear_servicio
+    @identificador_administrador varchar(20),
+    @nombre nvarchar(200),
+    @descripcion nvarchar(4000) = NULL,
+    @precio decimal(12,2),
+    @ambito varchar(10),
+    @ids_especialidad nvarchar(4000) = NULL,
+    @reservable_en_linea bit = 0,
+    @es_personalizado bit = 0,
+    @requiere_receta bit = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @id smallint, @lista nvarchar(4000), @n int, @existen int, @inactivas int;
+    DECLARE @ids TABLE (id_especialidad smallint NOT NULL PRIMARY KEY);
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        SET @descripcion = NULLIF(dbo.fn_texto_limpio(@descripcion), N'');
+        SET @reservable_en_linea = ISNULL(@reservable_en_linea, 0);
+        SET @requiere_receta = ISNULL(@requiere_receta, 0);
+        IF @nombre IS NULL OR @nombre = N'' OR @precio IS NULL OR @ambito IS NULL THROW 51041, N'Faltan datos obligatorios del servicio.', 1;
+        IF @precio <= 0 THROW 51041, N'El precio del servicio debe ser mayor que cero.', 1;
+        IF LEN(@nombre) > 80 OR LEN(@descripcion) > 300 THROW 51041, N'El nombre admite hasta 80 caracteres y la descripción hasta 300.', 1;
+        IF ISNULL(@es_personalizado, 0) = 1 THROW 51045, N'El servicio personalizado existe una sola vez y no se crea otro.', 1;
+        IF @ambito NOT IN ('general', 'specialty') THROW 51045, N'El ámbito del servicio no es válido.', 1;
+        EXEC dbo.usp_leer_ids_especialidad @lista = @ids_especialidad, @normalizada = @lista OUTPUT, @cuantas = @n OUTPUT;
+        IF @ambito = 'general' AND @n > 0 THROW 51045, N'Un servicio general no se liga a ninguna especialidad.', 1;
+        IF @ambito = 'specialty' AND @n = 0 THROW 51045, N'Un servicio de especialidad se liga al menos a una especialidad.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.servicio AS s WHERE s.nombre = @nombre) THROW 51043, N'Ya existe un servicio con ese nombre.', 1;
+        INSERT INTO @ids (id_especialidad) SELECT CAST(j.[value] AS smallint) FROM OPENJSON(@lista) AS j;
+
+        BEGIN TRANSACTION;
+        -- Las filas de las especialidades se bloquean para que una desactivacion simultanea vea el servicio nuevo o este alta vea la especialidad inactiva xd
+        IF @ambito = 'specialty'
+        BEGIN
+            SELECT @existen = COUNT(*), @inactivas = ISNULL(SUM(CASE WHEN e.activo = 0 THEN 1 ELSE 0 END), 0)
+            FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_especialidad IN (SELECT i.id_especialidad FROM @ids AS i);
+            IF @existen < @n THROW 51042, N'La especialidad no existe.', 1;
+            IF @inactivas > 0 THROW 51045, N'La especialidad está inactiva y no admite servicios nuevos.', 1;
+        END;
+        INSERT INTO dbo.servicio (nombre, precio, ambito, descripcion, reservable_en_linea, requiere_receta, es_personalizado, activo)
+        VALUES (@nombre, @precio, @ambito, @descripcion, @reservable_en_linea, @requiere_receta, 0, 1);
+        SET @id = SCOPE_IDENTITY();
+        INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo)
+        SELECT i.id_especialidad, @id, 1 FROM @ids AS i WHERE @ambito = 'specialty';
+        COMMIT TRANSACTION;
+        SELECT @id AS serviceId, @nombre AS name, @precio AS price, @ambito AS scope, ISNULL(@lista, N'[]') AS specialtyIds;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF ERROR_NUMBER() IN (2601, 2627) THROW 51043, N'Ya existe un servicio con ese nombre.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Edita un servicio; un valor nulo deja el campo como esta. @ids_especialidad (arreglo JSON de enteros, D-96) es la lista completa de las
+-- especialidades del servicio: nula la deja como esta; una lista nueva retira las ligas que ya no estan y crea o reactiva las que se agregan.
+-- Pasar a ambito general retira todas las ligas; pasar a ambito especialidad pide la lista (al menos una, todas activas). Las ligas no se
+-- borran: la retirada queda con activo = 0 y fecha_retiro, y las vigentes siguen el estado del servicio (activo o inactivo), asi que un servicio
+-- inactivo no se ofrece en el laboratorio de sus especialidades. Cambiar el ambito se rechaza con servicios pagados por realizarse (quedarian en
+-- el laboratorio anterior); quitar una especialidad se rechaza con servicios por realizarse congelados en el laboratorio de ESA especialidad
+-- (mismas ventanas que la desactivacion de la especialidad; agregar una es libre); y cambiar el ambito o la lista con el servicio inactivo se
+-- rechaza (reactivalo en la misma llamada o antes). Una especialidad inactiva no recibe ligas al agregarla; al reactivar un servicio (D-104)
+-- basta una liga a una especialidad activa y las ligas a especialidades inactivas quedan retiradas. Desactivar se rechaza si quedarian menos de tres servicios activos
+-- distintos del personalizado (RN-18). El servicio personalizado solo admite cambiar la descripcion: su precio de 100.00, su nombre, su ambito,
+-- su marca de receta, su bandera de reserva en linea y su estado quedan fijos. Los cambios aplican a ventas y reservas nuevas.
+-- Devuelve specialtyIds, la lista vigente despues del cambio xd
+CREATE OR ALTER PROCEDURE dbo.usp_editar_servicio
+    @identificador_administrador varchar(20),
+    @id_servicio smallint,
+    @nombre nvarchar(200) = NULL,
+    @descripcion nvarchar(4000) = NULL,
+    @precio decimal(12,2) = NULL,
+    @ambito varchar(10) = NULL,
+    @ids_especialidad nvarchar(4000) = NULL,
+    @reservable_en_linea bit = NULL,
+    @activo bit = NULL,
+    @requiere_receta bit = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @n_ant nvarchar(80), @p_ant decimal(12,2), @a_ant varchar(10), @d_ant nvarchar(300), @r_ant bit, @act_ant bit, @pers bit, @rr_ant bit;
+    DECLARE @a_nuevo varchar(10), @act_nuevo bit, @id_encontrado smallint;
+    DECLARE @rc int, @mueve bit, @cambia_lista bit, @activos int, @lista nvarchar(4000), @n int, @existen int, @inactivas int, @ref datetime2(3), @toca_ligas bit;
+    DECLARE @ant TABLE (id_especialidad smallint NOT NULL PRIMARY KEY);
+    DECLARE @nuevas TABLE (id_especialidad smallint NOT NULL PRIMARY KEY);
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        IF @id_servicio IS NULL THROW 51041, N'Falta el servicio.', 1;
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        SET @descripcion = dbo.fn_texto_limpio(@descripcion);
+        IF @nombre = N'' THROW 51041, N'El nombre del servicio no puede quedar vacío.', 1;
+        IF LEN(@nombre) > 80 OR LEN(@descripcion) > 300 THROW 51041, N'El nombre admite hasta 80 caracteres y la descripción hasta 300.', 1;
+        IF @precio IS NOT NULL AND @precio <= 0 THROW 51041, N'El precio del servicio debe ser mayor que cero.', 1;
+        IF @ambito IS NOT NULL AND @ambito NOT IN ('general', 'specialty') THROW 51045, N'El ámbito del servicio no es válido.', 1;
+        EXEC dbo.usp_leer_ids_especialidad @lista = @ids_especialidad, @normalizada = @lista OUTPUT, @cuantas = @n OUTPUT;
+
+        BEGIN TRANSACTION;
+        -- D-104, protocolo unico de candados: agenda_citas es siempre el primero (lo toman el agendado, las cancelaciones y la desactivacion de una
+        -- especialidad), antes de cualquier fila o candado de catalogo. Un cambio que toca ligas, ambito o estado lo toma aqui, antes de leer las ligas
+        -- y hasta confirmar, para que no corra a la vez que la desactivacion de una especialidad que decide con ese mismo conjunto de ligas xd
+        -- Solo una llamada que toca ligas, ambito o estado escribe ligas (abajo): una edicion de nombre, precio u otro dato no las reescribe con
+        -- una lectura que una desactivacion concurrente pudo dejar vieja xd
+        SET @toca_ligas = CASE WHEN @ids_especialidad IS NOT NULL OR @ambito IS NOT NULL OR @activo IS NOT NULL THEN 1 ELSE 0 END;
+        IF @toca_ligas = 1
+        BEGIN
+            EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+            IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        END;
+        -- Quien desactiva servicios se serializa, para que dos desactivaciones simultaneas no dejen menos de tres activos xd
+        IF @activo = 0
+        BEGIN
+            EXEC @rc = sys.sp_getapplock @Resource = 'catalogo_servicios', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+            IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        END;
+        SELECT @id_encontrado = s.id_servicio, @n_ant = s.nombre, @p_ant = s.precio, @a_ant = s.ambito, @d_ant = s.descripcion,
+               @r_ant = s.reservable_en_linea, @act_ant = s.activo, @pers = s.es_personalizado, @rr_ant = s.requiere_receta
+        FROM dbo.servicio AS s WITH (UPDLOCK, HOLDLOCK) WHERE s.id_servicio = @id_servicio;
+        IF @id_encontrado IS NULL THROW 51042, N'El servicio no existe.', 1;
+
+        -- Servicio personalizado: solo la descripcion cambia xd
+        IF @pers = 1 AND (@nombre IS NOT NULL OR @precio IS NOT NULL OR @ambito IS NOT NULL OR @ids_especialidad IS NOT NULL
+                          OR @reservable_en_linea IS NOT NULL OR @activo IS NOT NULL OR @requiere_receta IS NOT NULL)
+            THROW 51045, N'El servicio personalizado conserva su nombre, su precio de 100.00, su ámbito y su estado, y no se reserva en línea.', 1;
+
+        -- Especialidades vigentes: sus ligas sin fecha_retiro, este el servicio activo o inactivo xd
+        INSERT INTO @ant (id_especialidad) SELECT es.id_especialidad FROM dbo.especialidad_servicio AS es
+        WHERE es.id_servicio = @id_servicio AND es.fecha_retiro IS NULL;
+        SET @a_nuevo = ISNULL(@ambito, @a_ant);
+        SET @act_nuevo = ISNULL(@activo, @act_ant);
+        IF @a_nuevo = 'general' AND @n > 0 THROW 51045, N'Un servicio general no se liga a ninguna especialidad.', 1;
+        -- Lista nueva: la indicada, o la vigente si no se indica (un servicio que sigue siendo de especialidad conserva sus ligas) xd
+        IF @a_nuevo = 'specialty'
+        BEGIN
+            IF @lista IS NOT NULL
+                INSERT INTO @nuevas (id_especialidad) SELECT CAST(j.[value] AS smallint) FROM OPENJSON(@lista) AS j;
+            ELSE IF @a_ant = 'specialty'
+                INSERT INTO @nuevas (id_especialidad) SELECT a.id_especialidad FROM @ant AS a;
+            IF NOT EXISTS (SELECT 1 FROM @nuevas) THROW 51045, N'Un servicio de especialidad se liga al menos a una especialidad.', 1;
+            SELECT @existen = COUNT(*) FROM dbo.especialidad AS e WHERE e.id_especialidad IN (SELECT x.id_especialidad FROM @nuevas AS x);
+            IF @existen < (SELECT COUNT(*) FROM @nuevas) THROW 51042, N'La especialidad no existe.', 1;
+        END;
+        SET @mueve = CASE WHEN @a_nuevo <> @a_ant THEN 1 ELSE 0 END;
+        SET @cambia_lista = CASE WHEN EXISTS (SELECT id_especialidad FROM @ant EXCEPT SELECT id_especialidad FROM @nuevas)
+                                   OR EXISTS (SELECT id_especialidad FROM @nuevas EXCEPT SELECT id_especialidad FROM @ant) THEN 1 ELSE 0 END;
+        IF (@mueve = 1 OR @cambia_lista = 1) AND @act_ant = 0 AND @act_nuevo = 0
+            THROW 51045, N'Reactiva el servicio antes de cambiar su ámbito o sus especialidades.', 1;
+        IF @mueve = 1 AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss WHERE ss.id_servicio = @id_servicio AND ss.estado_cumplimiento IN ('to_perform', 'arrival_registered'))
+            THROW 51045, N'El servicio tiene reservas pagadas por realizarse; no se cambia su ámbito hasta que se realicen.', 1;
+        -- Quitar una especialidad: ninguna reserva por realizarse congelada en su laboratorio (ciclo del servicio, D-83; RN-39: por realizarse protege
+        -- hasta inicio + 15 minutos inclusive; con la llegada registrada, hasta el fin de su hora; las mismas ventanas que la desactivacion de la especialidad) xd
+        IF @mueve = 0 AND @a_ant = 'specialty' AND @cambia_lista = 1
+        BEGIN
+            SET @ref = SYSUTCDATETIME();
+            IF EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss
+                       WHERE ss.id_servicio = @id_servicio
+                         AND ((ss.estado_cumplimiento = 'to_perform' AND DATEADD(minute, 15, ss.fecha_inicio_programado) >= @ref)
+                              OR (ss.estado_cumplimiento = 'arrival_registered' AND ss.fecha_fin_programado > @ref))
+                         AND (ss.nombre_laboratorio_congelado IN (SELECT N'Laboratorio de ' + e.nombre FROM dbo.especialidad AS e
+                                                                   WHERE e.id_especialidad IN (SELECT id_especialidad FROM @ant EXCEPT SELECT id_especialidad FROM @nuevas))
+                              -- Igual que la desactivacion: un nombre congelado que ya no es el laboratorio de ninguna especialidad (se renombro) protege
+                              -- a toda especialidad con liga vigente, asi que ninguna se quita xd
+                              OR (EXISTS (SELECT id_especialidad FROM @ant EXCEPT SELECT id_especialidad FROM @nuevas)
+                                  AND ss.nombre_laboratorio_congelado <> N'Laboratorio de Servicios generales'
+                                  AND NOT EXISTS (SELECT 1 FROM dbo.especialidad AS ev WHERE N'Laboratorio de ' + ev.nombre = ss.nombre_laboratorio_congelado))))
+                THROW 51045, N'El servicio tiene reservas pagadas por realizarse en el laboratorio de una especialidad que se quita; no se quita hasta que se realicen.', 1;
+        END;
+        -- D-104: reactivar un servicio de especialidad pide al menos una liga vigente a una especialidad activa, no todas, con la lista omitida
+        -- o indicada igual; las ligas vigentes a especialidades inactivas quedan fuera de la lista y se retiran abajo. Solo una especialidad
+        -- inactiva AGREGADA se rechaza (abajo) xd
+        IF @a_nuevo = 'specialty' AND @mueve = 0 AND @act_ant = 0 AND @act_nuevo = 1
+        BEGIN
+            DELETE x FROM @nuevas AS x JOIN dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) ON e.id_especialidad = x.id_especialidad
+            WHERE e.activo = 0 AND x.id_especialidad IN (SELECT a.id_especialidad FROM @ant AS a);
+            IF NOT EXISTS (SELECT 1 FROM @nuevas) THROW 51045, N'La especialidad está inactiva y no admite servicios.', 1;
+        END;
+        -- Una especialidad inactiva no recibe ligas: ni al agregarla ni al reactivar un servicio con una lista indicada xd
+        IF @a_nuevo = 'specialty' AND (@mueve = 1 OR @cambia_lista = 1 OR (@act_ant = 0 AND @act_nuevo = 1))
+        BEGIN
+            SELECT @inactivas = COUNT(*) FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK)
+            WHERE e.activo = 0 AND e.id_especialidad IN (SELECT id_especialidad FROM @nuevas
+                                                         WHERE @mueve = 1 OR (@act_ant = 0 AND @act_nuevo = 1)
+                                                            OR id_especialidad NOT IN (SELECT id_especialidad FROM @ant));
+            IF @inactivas > 0 THROW 51045, N'La especialidad está inactiva y no admite servicios.', 1;
+        END;
+        IF @nombre IS NOT NULL AND @nombre COLLATE Latin1_General_BIN2 <> @n_ant COLLATE Latin1_General_BIN2
+           AND EXISTS (SELECT 1 FROM dbo.servicio AS s WHERE s.nombre = @nombre AND s.id_servicio <> @id_servicio)
+            THROW 51043, N'Ya existe un servicio con ese nombre.', 1;
+        -- RN-18: al menos tres servicios activos ademas de las consultas y los medicamentos (el personalizado no cuenta) xd
+        IF @activo = 0 AND @act_ant = 1
+        BEGIN
+            SELECT @activos = COUNT(*) FROM dbo.servicio AS s WHERE s.activo = 1 AND s.es_personalizado = 0;
+            IF @activos - 1 < 3 THROW 51045, N'Debe haber al menos tres servicios activos además de las consultas y los medicamentos.', 1;
+        END;
+
+        IF @nombre IS NOT NULL AND @nombre COLLATE Latin1_General_BIN2 <> @n_ant COLLATE Latin1_General_BIN2
+        BEGIN
+            UPDATE dbo.servicio SET nombre = @nombre WHERE id_servicio = @id_servicio;
+        END;
+        -- Comparacion binaria: un cambio solo de mayusculas o acentos tambien es un cambio xd
+        IF @descripcion IS NOT NULL AND @descripcion COLLATE Latin1_General_BIN2 <> ISNULL(@d_ant, N'') COLLATE Latin1_General_BIN2
+        BEGIN
+            UPDATE dbo.servicio SET descripcion = NULLIF(@descripcion, N'') WHERE id_servicio = @id_servicio;
+        END;
+        IF @precio IS NOT NULL AND @precio <> @p_ant
+        BEGIN
+            UPDATE dbo.servicio SET precio = @precio WHERE id_servicio = @id_servicio;
+        END;
+        IF @reservable_en_linea IS NOT NULL AND @reservable_en_linea <> @r_ant
+        BEGIN
+            UPDATE dbo.servicio SET reservable_en_linea = @reservable_en_linea WHERE id_servicio = @id_servicio;
+        END;
+        IF @requiere_receta IS NOT NULL AND @requiere_receta <> @rr_ant
+        BEGIN
+            UPDATE dbo.servicio SET requiere_receta = @requiere_receta WHERE id_servicio = @id_servicio;
+        END;
+        IF @act_nuevo <> @act_ant
+        BEGIN
+            UPDATE dbo.servicio SET activo = @act_nuevo WHERE id_servicio = @id_servicio;
+        END;
+        IF @a_nuevo <> @a_ant
+        BEGIN
+            UPDATE dbo.servicio SET ambito = @a_nuevo WHERE id_servicio = @id_servicio;
+        END;
+        -- Ligas (nunca se borran): general ninguna vigente; especialidad, una vigente por cada especialidad de la lista, con el estado del servicio;
+        -- las demas quedan retiradas (activo = 0 y fecha_retiro) y una liga retirada que vuelve a la lista recupera fecha_retiro nula xd
+        IF @toca_ligas = 1
+        BEGIN
+            UPDATE dbo.especialidad_servicio SET activo = 0, fecha_retiro = SYSUTCDATETIME()
+            WHERE id_servicio = @id_servicio AND fecha_retiro IS NULL AND id_especialidad NOT IN (SELECT id_especialidad FROM @nuevas);
+            UPDATE es SET activo = @act_nuevo, fecha_retiro = NULL
+            FROM dbo.especialidad_servicio AS es
+            WHERE es.id_servicio = @id_servicio AND es.id_especialidad IN (SELECT id_especialidad FROM @nuevas) AND (es.activo <> @act_nuevo OR es.fecha_retiro IS NOT NULL);
+            INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo)
+            SELECT x.id_especialidad, @id_servicio, @act_nuevo FROM @nuevas AS x
+            WHERE NOT EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS es WHERE es.id_servicio = @id_servicio AND es.id_especialidad = x.id_especialidad);
+        END;
+        COMMIT TRANSACTION;
+        SELECT s.id_servicio AS serviceId, s.nombre AS name, s.precio AS price, s.ambito AS scope,
+               N'[' + ISNULL((SELECT STRING_AGG(CAST(x.id_especialidad AS nvarchar(5)), N',') WITHIN GROUP (ORDER BY x.id_especialidad) FROM @nuevas AS x), N'') + N']' AS specialtyIds,
+               s.reservable_en_linea AS onlineBookable, s.activo AS active
+        FROM dbo.servicio AS s WHERE s.id_servicio = @id_servicio;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF ERROR_NUMBER() IN (2601, 2627) THROW 51043, N'Ya existe un servicio con ese nombre.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- ============================================================ xd
+-- Farmacia (RN-60, RN-61) xd
+-- ============================================================ xd
+
+-- Alta de un medicamento con existencia cero; la receta se deduce de la fraccion (I a IV la piden, V y VI no) y la marca de
+-- antibiotico solo se acepta en la fraccion IV xd
+CREATE OR ALTER PROCEDURE dbo.usp_crear_medicamento
+    @identificador_administrador varchar(20),
+    @nombre nvarchar(400),
+    @presentacion nvarchar(400),
+    @unidad_venta nvarchar(400),
+    @precio_unitario decimal(12,2),
+    @clase_dispensacion varchar(10),
+    @es_antibiotico bit = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @id int, @receta bit;
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        SET @presentacion = dbo.fn_texto_limpio(@presentacion);
+        SET @unidad_venta = dbo.fn_texto_limpio(@unidad_venta);
+        SET @es_antibiotico = ISNULL(@es_antibiotico, 0);
+        IF ISNULL(@nombre, N'') = N'' OR ISNULL(@presentacion, N'') = N'' OR ISNULL(@unidad_venta, N'') = N'' OR @precio_unitario IS NULL OR @clase_dispensacion IS NULL
+            THROW 51041, N'Faltan datos obligatorios del medicamento.', 1;
+        IF @precio_unitario <= 0 THROW 51041, N'El precio del medicamento debe ser mayor que cero.', 1;
+        IF LEN(@nombre) > 120 OR LEN(@presentacion) > 80 OR LEN(@unidad_venta) > 30 THROW 51041, N'El nombre admite hasta 120 caracteres, la presentación 80 y la unidad de venta 30.', 1;
+        IF @clase_dispensacion NOT IN ('I', 'II', 'III', 'IV', 'V', 'VI') THROW 51046, N'La fracción del medicamento no es válida.', 1;
+        IF @es_antibiotico = 1 AND @clase_dispensacion <> 'IV' THROW 51046, N'La marca de antibiótico solo se acepta en la fracción IV.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.medicamento AS m WHERE m.nombre = @nombre AND m.presentacion = @presentacion)
+            THROW 51043, N'Ya existe un medicamento con ese nombre y esa presentación.', 1;
+        SET @receta = CASE WHEN @clase_dispensacion IN ('I', 'II', 'III', 'IV') THEN 1 ELSE 0 END;
+
+        INSERT INTO dbo.medicamento (nombre, presentacion, unidad_venta, precio_unitario, existencia, clase_dispensacion, requiere_receta, es_antibiotico, activo)
+        VALUES (@nombre, @presentacion, @unidad_venta, @precio_unitario, 0, @clase_dispensacion, @receta, @es_antibiotico, 1);
+        SET @id = SCOPE_IDENTITY();
+        SELECT @id AS medicationId, @nombre AS name, @clase_dispensacion AS fraction, @receta AS prescriptionRequired, @es_antibiotico AS antibiotic, CAST(0 AS int) AS stock;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF ERROR_NUMBER() IN (2601, 2627) THROW 51043, N'Ya existe un medicamento con ese nombre y esa presentación.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Unico lugar que cambia la existencia por entradas y ajustes: inserta el movimiento y actualiza la existencia en cache en la misma
+-- transaccion, con el renglon del medicamento bloqueado (UPDLOCK, HOLDLOCK) para que dos ajustes simultaneos no dejen existencia negativa.
+-- Neutral respecto al actor (la cuenta debe existir y estar activa); no se concede a la aplicacion: la aplicacion usa los envoltorios
+-- usp_registrar_entrada_inventario y usp_registrar_ajuste_inventario, que exigen un administrador activo. 'entry' suma una cantidad positiva; 'adjustment' suma o resta
+-- (cantidad distinta de cero) y exige un motivo xd
+CREATE OR ALTER PROCEDURE dbo.usp_aplicar_movimiento_inventario
+    @id_medicamento int,
+    @tipo_movimiento varchar(12),
+    @cantidad int,
+    @motivo nvarchar(4000) = NULL,
+    @id_cuenta_actor int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    DECLARE @existencia int;
+    BEGIN TRY
+        SET @motivo = NULLIF(dbo.fn_texto_limpio(@motivo), N'');
+        IF @id_medicamento IS NULL OR @cantidad IS NULL OR @id_cuenta_actor IS NULL OR @tipo_movimiento IS NULL
+            THROW 51041, N'Faltan datos obligatorios del movimiento de inventario.', 1;
+        IF LEN(@motivo) > 300 THROW 51041, N'El motivo admite hasta 300 caracteres.', 1;
+        IF @tipo_movimiento NOT IN ('entry', 'adjustment') THROW 51041, N'El tipo de movimiento no es válido.', 1;
+        IF @cantidad = 0 OR (@tipo_movimiento = 'entry' AND @cantidad < 0) THROW 51041, N'La cantidad del movimiento no es válida.', 1;
+        IF @tipo_movimiento = 'adjustment' AND @motivo IS NULL THROW 51048, N'El ajuste de inventario exige un motivo.', 1;
+        IF NOT EXISTS (SELECT 1 FROM dbo.cuenta_usuario AS cu WHERE cu.id_cuenta_usuario = @id_cuenta_actor AND cu.activo = 1)
+            THROW 51040, N'La cuenta no está autorizada para mover el inventario.', 1;
+
+        IF @propia = 1 BEGIN TRANSACTION;
+        SELECT @existencia = m.existencia FROM dbo.medicamento AS m WITH (UPDLOCK, HOLDLOCK) WHERE m.id_medicamento = @id_medicamento;
+        IF @existencia IS NULL THROW 51042, N'El medicamento no existe.', 1;
+        -- La suma se hace en bigint: una cantidad enorme se rechaza con un numero del modulo y no con el error 8115 del motor xd
+        IF CAST(@existencia AS bigint) + @cantidad > 2147483647 THROW 51041, N'La cantidad hace que la existencia pase del máximo permitido.', 1;
+        IF CAST(@existencia AS bigint) + @cantidad < 0 THROW 51048, N'La existencia no puede quedar negativa.', 1;
+
+        INSERT INTO dbo.movimiento_inventario (id_medicamento, tipo_movimiento, cantidad, motivo, tipo_creador, id_cuenta_creacion)
+        VALUES (@id_medicamento, @tipo_movimiento, @cantidad, @motivo, 'account', @id_cuenta_actor);
+        UPDATE dbo.medicamento SET existencia = existencia + @cantidad WHERE id_medicamento = @id_medicamento;
+        IF @propia = 1 COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Edita precio, unidad de venta, fraccion y marca de antibiotico; un valor nulo deja el campo como esta. La receta se vuelve a derivar de la
+-- fraccion resultante y la marca de antibiotico se valida contra esa fraccion (si la fraccion deja de ser IV, hay que enviar la marca en 0).
+-- El precio nuevo aplica a ventas nuevas; la existencia no se toca aqui xd
+CREATE OR ALTER PROCEDURE dbo.usp_editar_medicamento
+    @identificador_administrador varchar(20),
+    @id_medicamento int,
+    @precio_unitario decimal(12,2) = NULL,
+    @unidad_venta nvarchar(400) = NULL,
+    @clase_dispensacion varchar(10) = NULL,
+    @es_antibiotico bit = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @id int, @precio_ant decimal(12,2), @unidad_ant nvarchar(30), @clase_ant varchar(3), @anti_ant bit, @clase varchar(3), @anti bit, @receta bit;
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        IF @id_medicamento IS NULL THROW 51041, N'Falta el medicamento.', 1;
+        SET @unidad_venta = dbo.fn_texto_limpio(@unidad_venta);
+        IF @unidad_venta = N'' THROW 51041, N'La unidad de venta no puede quedar vacía.', 1;
+        IF LEN(@unidad_venta) > 30 THROW 51041, N'La unidad de venta admite hasta 30 caracteres.', 1;
+        IF @precio_unitario IS NOT NULL AND @precio_unitario <= 0 THROW 51041, N'El precio del medicamento debe ser mayor que cero.', 1;
+        IF @clase_dispensacion IS NOT NULL AND @clase_dispensacion NOT IN ('I', 'II', 'III', 'IV', 'V', 'VI') THROW 51046, N'La fracción del medicamento no es válida.', 1;
+
+        BEGIN TRANSACTION;
+        SELECT @id = m.id_medicamento, @precio_ant = m.precio_unitario, @unidad_ant = m.unidad_venta, @clase_ant = m.clase_dispensacion, @anti_ant = m.es_antibiotico
+        FROM dbo.medicamento AS m WITH (UPDLOCK, HOLDLOCK) WHERE m.id_medicamento = @id_medicamento;
+        IF @id IS NULL THROW 51042, N'El medicamento no existe.', 1;
+        SET @clase = ISNULL(@clase_dispensacion, @clase_ant);
+        SET @anti = ISNULL(@es_antibiotico, @anti_ant);
+        IF @anti = 1 AND @clase <> 'IV' THROW 51046, N'La marca de antibiótico solo se acepta en la fracción IV.', 1;
+        SET @receta = CASE WHEN @clase IN ('I', 'II', 'III', 'IV') THEN 1 ELSE 0 END;
+        UPDATE dbo.medicamento
+        SET precio_unitario = ISNULL(@precio_unitario, @precio_ant), unidad_venta = ISNULL(@unidad_venta, @unidad_ant),
+            clase_dispensacion = @clase, requiere_receta = @receta, es_antibiotico = @anti
+        WHERE id_medicamento = @id_medicamento;
+        COMMIT TRANSACTION;
+        SELECT m.id_medicamento AS medicationId, m.nombre AS name, m.precio_unitario AS unitPrice, m.unidad_venta AS saleUnit, m.clase_dispensacion AS fraction,
+               m.requiere_receta AS prescriptionRequired, m.es_antibiotico AS antibiotic, m.existencia AS stock, m.activo AS active
+        FROM dbo.medicamento AS m WHERE m.id_medicamento = @id_medicamento;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Desactiva o reactiva un medicamento (nunca se borra); no toca la existencia ni los movimientos xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_medicamento
+    @identificador_administrador varchar(20),
+    @id_medicamento int,
+    @activo bit
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @id int;
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        IF @id_medicamento IS NULL OR @activo IS NULL THROW 51041, N'Faltan datos obligatorios del cambio de estado.', 1;
+        BEGIN TRANSACTION;
+        SELECT @id = m.id_medicamento FROM dbo.medicamento AS m WITH (UPDLOCK, HOLDLOCK) WHERE m.id_medicamento = @id_medicamento;
+        IF @id IS NULL THROW 51042, N'El medicamento no existe.', 1;
+        UPDATE dbo.medicamento SET activo = @activo WHERE id_medicamento = @id_medicamento AND activo <> @activo;
+        COMMIT TRANSACTION;
+        SELECT m.id_medicamento AS medicationId, m.nombre AS name, m.activo AS active FROM dbo.medicamento AS m WHERE m.id_medicamento = @id_medicamento;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Entrada de inventario: suma una cantidad positiva. Envoltorio con el administrador de la demostracion (D-87) sobre el procedimiento interno xd
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_entrada_inventario
+    @identificador_administrador varchar(20),
+    @id_medicamento int,
+    @cantidad int,
+    @motivo nvarchar(4000) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+    EXEC dbo.usp_aplicar_movimiento_inventario @id_medicamento = @id_medicamento, @tipo_movimiento = 'entry', @cantidad = @cantidad, @motivo = @motivo, @id_cuenta_actor = @cuenta;
+    SELECT m.id_medicamento AS medicationId, m.existencia AS stock FROM dbo.medicamento AS m WHERE m.id_medicamento = @id_medicamento;
+END;
+GO
+
+-- Ajuste de inventario: cantidad distinta de cero (positiva o negativa) y motivo obligatorio; nunca deja la existencia negativa xd
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_ajuste_inventario
+    @identificador_administrador varchar(20),
+    @id_medicamento int,
+    @cantidad int,
+    @motivo nvarchar(4000)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+    EXEC dbo.usp_aplicar_movimiento_inventario @id_medicamento = @id_medicamento, @tipo_movimiento = 'adjustment', @cantidad = @cantidad, @motivo = @motivo, @id_cuenta_actor = @cuenta;
+    SELECT m.id_medicamento AS medicationId, m.existencia AS stock FROM dbo.medicamento AS m WHERE m.id_medicamento = @id_medicamento;
+END;
+GO
+
+-- ============================================================ xd
+-- Consultorios (D-73) xd
+-- ============================================================ xd
+
+-- Alta de un consultorio activo; el codigo es unico xd
+CREATE OR ALTER PROCEDURE dbo.usp_crear_consultorio
+    @identificador_administrador varchar(20),
+    @codigo varchar(50),
+    @nombre nvarchar(200),
+    @piso smallint = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @id smallint;
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        SET @codigo = dbo.fn_texto_limpio(@codigo);
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        IF ISNULL(@codigo, '') = '' OR ISNULL(@nombre, N'') = N'' THROW 51041, N'Faltan datos obligatorios del consultorio.', 1;
+        IF LEN(@codigo) > 10 OR LEN(@nombre) > 60 THROW 51041, N'El código admite hasta 10 caracteres y el nombre hasta 60.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.consultorio AS c WHERE c.codigo = @codigo) THROW 51043, N'Ya existe un consultorio con ese código.', 1;
+        INSERT INTO dbo.consultorio (codigo, nombre, piso, activo) VALUES (@codigo, @nombre, @piso, 1);
+        SET @id = SCOPE_IDENTITY();
+        SELECT @id AS roomId, @codigo AS code, @nombre AS name, @piso AS floor, CAST(1 AS bit) AS active;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF ERROR_NUMBER() IN (2601, 2627) THROW 51043, N'Ya existe un consultorio con ese código.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Edita codigo, nombre y piso; un valor nulo deja el campo como esta xd
+CREATE OR ALTER PROCEDURE dbo.usp_editar_consultorio
+    @identificador_administrador varchar(20),
+    @id_consultorio smallint,
+    @codigo varchar(50) = NULL,
+    @nombre nvarchar(200) = NULL,
+    @piso smallint = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @id smallint;
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        IF @id_consultorio IS NULL THROW 51041, N'Falta el consultorio.', 1;
+        SET @codigo = dbo.fn_texto_limpio(@codigo);
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        IF @codigo = '' OR @nombre = N'' THROW 51041, N'El código y el nombre no pueden quedar vacíos.', 1;
+        IF LEN(@codigo) > 10 OR LEN(@nombre) > 60 THROW 51041, N'El código admite hasta 10 caracteres y el nombre hasta 60.', 1;
+        BEGIN TRANSACTION;
+        SELECT @id = c.id_consultorio FROM dbo.consultorio AS c WITH (UPDLOCK, HOLDLOCK) WHERE c.id_consultorio = @id_consultorio;
+        IF @id IS NULL THROW 51042, N'El consultorio no existe.', 1;
+        IF @codigo IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.consultorio AS c WHERE c.codigo = @codigo AND c.id_consultorio <> @id_consultorio)
+            THROW 51043, N'Ya existe un consultorio con ese código.', 1;
+        UPDATE dbo.consultorio SET codigo = ISNULL(@codigo, codigo), nombre = ISNULL(@nombre, nombre), piso = ISNULL(@piso, piso)
+        WHERE id_consultorio = @id_consultorio;
+        COMMIT TRANSACTION;
+        SELECT c.id_consultorio AS roomId, c.codigo AS code, c.nombre AS name, c.piso AS floor, c.activo AS active FROM dbo.consultorio AS c WHERE c.id_consultorio = @id_consultorio;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF ERROR_NUMBER() IN (2601, 2627) THROW 51043, N'Ya existe un consultorio con ese código.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Desactiva o reactiva con referencia de tiempo explicita. Un consultorio usado por un bloque de horario vigente (sin fecha de fin o con fin
+-- desde hoy, en hora local) no se desactiva (D-73). Toma el candado agenda_citas para no cruzarse con un bloque que se crea al mismo tiempo.
+-- Interno: no se concede a la aplicacion xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_consultorio_con_referencia
+    @identificador_administrador varchar(20),
+    @id_consultorio smallint,
+    @activo bit,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @cuenta int, @rc int, @hoy date, @actual bit;
+    BEGIN TRY
+        EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+        IF @id_consultorio IS NULL OR @activo IS NULL THROW 51041, N'Faltan datos obligatorios del cambio de estado.', 1;
+        BEGIN TRANSACTION;
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SET @hoy = CAST(dbo.fn_hora_local(ISNULL(@fecha_referencia, SYSUTCDATETIME())) AS date);
+        SELECT @actual = c.activo FROM dbo.consultorio AS c WITH (UPDLOCK, HOLDLOCK) WHERE c.id_consultorio = @id_consultorio;
+        IF @actual IS NULL THROW 51042, N'El consultorio no existe.', 1;
+        IF @actual <> @activo
+        BEGIN
+            IF @activo = 0 AND EXISTS (SELECT 1 FROM dbo.bloque_horario AS b WHERE b.id_consultorio = @id_consultorio AND (b.fecha_vigencia_fin IS NULL OR b.fecha_vigencia_fin >= @hoy))
+                THROW 51047, N'El consultorio lo usa un bloque de horario vigente y no se puede desactivar.', 1;
+            UPDATE dbo.consultorio SET activo = @activo WHERE id_consultorio = @id_consultorio;
+        END;
+        COMMIT TRANSACTION;
+        SELECT c.id_consultorio AS roomId, c.codigo AS code, c.activo AS active FROM dbo.consultorio AS c WHERE c.id_consultorio = @id_consultorio;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_consultorio
+    @identificador_administrador varchar(20),
+    @id_consultorio smallint,
+    @activo bit
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_cambiar_estado_consultorio_con_referencia
+        @identificador_administrador = @identificador_administrador, @id_consultorio = @id_consultorio, @activo = @activo, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Vistas de lectura del administrador (alias de la API en ingles) xd
+-- ============================================================ xd
+
+CREATE OR ALTER VIEW dbo.vw_admin_especialidades
+AS
+SELECT e.id_especialidad AS specialtyId,
+       e.nombre AS name,
+       e.codigo_institucional AS code,
+       e.precio_consulta AS price,
+       e.activo AS active,
+       (SELECT COUNT(*) FROM dbo.doctor AS d WHERE d.id_especialidad = e.id_especialidad AND d.activo = 1) AS activeDoctors
+FROM dbo.especialidad AS e;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_admin_servicios
+AS
+SELECT s.id_servicio AS serviceId,
+       s.nombre AS name,
+       s.descripcion AS description,
+       s.precio AS price,
+       s.ambito AS scope,
+       ISNULL(l.ids, N'[]') AS specialtyIds,
+       l.nombres AS specialties,
+       s.reservable_en_linea AS onlineBookable,
+       s.requiere_receta AS prescriptionRequired,
+       s.es_personalizado AS isCustom,
+       s.activo AS active,
+       l.activas AS linkActive,
+       l.especialidades_activas AS specialtyActive
+FROM dbo.servicio AS s
+-- Una sola fila por servicio, con sus ligas vigentes (sin fecha_retiro; D-96): los identificadores como arreglo JSON, los nombres separados por
+-- coma, si todas las ligas estan activas y si todas las especialidades ligadas lo estan; las ligas retiradas no se muestran. Un servicio general
+-- no tiene ligas (arreglo vacio, nombres y banderas nulos) xd
+OUTER APPLY (SELECT N'[' + STRING_AGG(CAST(es.id_especialidad AS nvarchar(5)), N',') WITHIN GROUP (ORDER BY es.id_especialidad) + N']' AS ids,
+                    STRING_AGG(e.nombre, N', ') WITHIN GROUP (ORDER BY es.id_especialidad) AS nombres,
+                    CAST(MIN(CAST(es.activo AS int)) AS bit) AS activas,
+                    CAST(MIN(CAST(e.activo AS int)) AS bit) AS especialidades_activas
+             FROM dbo.especialidad_servicio AS es
+             JOIN dbo.especialidad AS e ON e.id_especialidad = es.id_especialidad
+             WHERE es.id_servicio = s.id_servicio AND es.fecha_retiro IS NULL) AS l;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_admin_medicamentos
+AS
+SELECT m.id_medicamento AS medicationId,
+       m.nombre AS name,
+       m.presentacion AS presentation,
+       m.unidad_venta AS saleUnit,
+       m.precio_unitario AS unitPrice,
+       m.existencia AS stock,
+       m.clase_dispensacion AS fraction,
+       m.requiere_receta AS prescriptionRequired,
+       m.es_antibiotico AS antibiotic,
+       m.activo AS active
+FROM dbo.medicamento AS m;
+GO
+
+-- Historial de movimientos de solo lectura xd
+CREATE OR ALTER VIEW dbo.vw_admin_movimientos_inventario
+AS
+SELECT mv.id_movimiento_inventario AS movementId,
+       mv.id_medicamento AS medicationId,
+       m.nombre AS medication,
+       mv.tipo_movimiento AS type,
+       mv.cantidad AS quantity,
+       mv.motivo AS reason,
+       mv.tipo_creador AS creatorType,
+       cu.identificador_institucional AS actor,
+       mv.fecha_creacion AS createdAt
+FROM dbo.movimiento_inventario AS mv
+JOIN dbo.medicamento AS m ON m.id_medicamento = mv.id_medicamento
+LEFT JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = mv.id_cuenta_creacion;
+GO
+
+-- Consultorios con el numero de bloques de horario vigentes que los usan xd
+CREATE OR ALTER VIEW dbo.vw_admin_consultorios
+AS
+SELECT c.id_consultorio AS roomId, c.codigo AS code, c.nombre AS name, c.piso AS floor, c.activo AS active,
+       (SELECT COUNT(*) FROM dbo.bloque_horario AS b WHERE b.id_consultorio = c.id_consultorio
+          AND (b.fecha_vigencia_fin IS NULL OR b.fecha_vigencia_fin >= CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date))) AS activeBlocks
+FROM dbo.consultorio AS c;
+GO
+
+-- Ocupacion de cada consultorio por turno y dia: una fila por bloque, con el doctor y su vigencia; no crea ni cambia asignaciones xd
+CREATE OR ALTER VIEW dbo.vw_admin_consultorios_ocupacion
+AS
+SELECT b.id_consultorio AS roomId,
+       c.codigo AS roomCode,
+       t.codigo AS shift,
+       b.dia_semana AS weekday,
+       b.id_bloque_horario AS blockId,
+       b.id_doctor AS doctorId,
+       dbo.fn_nombre_doctor(b.id_doctor) AS doctor,
+       b.fecha_vigencia_inicio AS validFrom,
+       b.fecha_vigencia_fin AS validTo
+FROM dbo.bloque_horario AS b
+JOIN dbo.consultorio AS c ON c.id_consultorio = b.id_consultorio
+JOIN dbo.turno AS t ON t.id_turno = b.id_turno;
+GO
+
+-- Bloques de cada doctor con su consultorio y vigencia (UI-A03, lectura) xd
+CREATE OR ALTER VIEW dbo.vw_admin_horarios_doctor
+AS
+SELECT b.id_doctor AS doctorId,
+       dbo.fn_nombre_doctor(b.id_doctor) AS doctor,
+       b.id_bloque_horario AS blockId,
+       b.dia_semana AS weekday,
+       t.codigo AS shift,
+       b.hora_inicio AS startTime,
+       b.hora_fin AS endTime,
+       c.codigo AS roomCode,
+       b.fecha_vigencia_inicio AS validFrom,
+       b.fecha_vigencia_fin AS validTo
+FROM dbo.bloque_horario AS b
+JOIN dbo.turno AS t ON t.id_turno = b.id_turno
+JOIN dbo.consultorio AS c ON c.id_consultorio = b.id_consultorio;
+GO
+
+-- Permisos de la aplicacion para este modulo; van aqui y no en 006_permisos.sql porque 006 corre antes de 011 en el script unico.
+-- No se conceden: los ayudantes, los procedimientos con referencia de tiempo ni usp_aplicar_movimiento_inventario xd
+GRANT EXECUTE ON OBJECT::dbo.usp_crear_especialidad TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_editar_especialidad TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cambiar_estado_especialidad TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_crear_servicio TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_editar_servicio TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_crear_medicamento TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_editar_medicamento TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cambiar_estado_medicamento TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_entrada_inventario TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_ajuste_inventario TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_crear_consultorio TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_editar_consultorio TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cambiar_estado_consultorio TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_admin_especialidades TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_admin_servicios TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_admin_medicamentos TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_admin_movimientos_inventario TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_admin_consultorios TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_admin_consultorios_ocupacion TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_admin_horarios_doctor TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 012_ventas_caja.sql ===== xd
+/*
+  012_ventas_caja.sql xd
+  Venta de medicamentos en caja y verificacion de receta (SPEC-015, modulo M7): la verificacion pasa de las lineas de venta a una fila por venta,
+  folio de recibo con formato, token de cobro idempotente, disparadores de solo insercion, vistas del cajero y cobro atomico de la venta xd
+  Se puede volver a correr: cada cambio de esquema tiene su guarda y lo demas se crea con CREATE OR ALTER xd
+  Errores de negocio nuevos: 51028 el total a los precios actuales difiere del total que mostro la pantalla, 51030 existencias insuficientes,
+  51031 verificacion de receta faltante, sin confirmar, incompleta o mal formada, 51032 la receta del hospital no existe o no esta emitida,
+  51033 el medicamento no existe o esta inactivo, 51034 el token de cobro ya se uso en otra venta, 51035 venta no encontrada (la responde la ruta del
+  recibo; ningun procedimiento de esta migracion la lanza), 51037 la cuenta del cajero de la demostracion no esta disponible (D-87),
+  51038 el comprador no existe, 51039 registro inmutable (actualizar o borrar un movimiento, una linea, una verificacion o una venta finalizada).
+  51029 queda sin usar y 51036 reservado para la solicitud de anulacion (SPEC-016); 51007, 51009 y 51010 se reusan con su significado registrado xd
+  Errores internos que no llegan a la aplicacion: 50004 el folio de un recibo existente no cumple el formato, 50005 las lineas verificadas de una venta
+  se contradicen, 50006 la secuencia de folios paso de 999999 xd
+  Reglas: RN-16, RN-17, RN-21, RN-22, RN-31, RN-33 (precio congelado), RN-34, RN-55, RN-60 y RN-61 (receta por fraccion; ventas e inventario solo
+  de insercion), RN-66, D-04, D-24 (dinero con dos decimales; la existencia solo cambia por movimientos), D-38 (cobro simulado y atomico), D-39,
+  D-41, D-45, D-49 (verificacion academica, no una afirmacion legal), D-51 (la aplicacion solo ejecuta procedimientos y lee vistas),
+  D-56, D-70, D-83, D-86 y D-87 (el cajero de la demostracion es CAJ-00001, indicado por identificador institucional) xd
+  Orden de candados de todo el modulo: L1 candado de aplicacion del token, busqueda del token, L2 los renglones de medicamento en orden de id con
+  UPDLOCK y HOLDLOCK, reloj, validaciones y escrituras. Despues de L2 ninguna sentencia recorre venta, linea_venta ni medicamento xd
+  Fuera de esta migracion: cobro de compras de servicios (fase 9, SPEC-007), solicitud de anulacion (SPEC-016), resumen del dia (CAJ-17) y reportes de
+  incidencias (CAJ-16) xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- ============================================================ xd
+-- Comprobaciones previas (antes de cualquier cambio de esquema) xd
+-- ============================================================ xd
+
+-- P1: dos comprobaciones; THROW termina solo este lote. Los datos de los dos casos son los que detienen la migracion xd
+DECLARE @conteo int = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints AS cc WHERE cc.name = N'ck_venta_folio_formato' AND cc.parent_object_id = OBJECT_ID(N'dbo.venta'))
+   AND EXISTS (SELECT 1 FROM dbo.venta AS v WHERE v.folio_recibo IS NOT NULL
+               AND v.folio_recibo COLLATE Latin1_General_BIN2 NOT LIKE 'VTA-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]')
+    THROW 50004, N'Hay recibos cuyo folio no cumple VTA-AAAA-NNNNNN; corrija los datos antes de crear ck_venta_folio_formato.', 1;
+IF COL_LENGTH(N'dbo.linea_venta', N'origen_receta') IS NOT NULL
+BEGIN
+    -- Las columnas viejas solo se nombran en SQL dinamico: el lote compila aunque ya no existan xd
+    EXEC sys.sp_executesql
+        N'SELECT @c = (SELECT COUNT(*) FROM (SELECT lv.id_venta FROM dbo.linea_venta AS lv WHERE lv.origen_receta IS NOT NULL GROUP BY lv.id_venta
+                       HAVING COUNT(DISTINCT CONCAT(lv.origen_receta, N'':'', ISNULL(lv.id_receta, 0))) > 1) AS a)
+                    + (SELECT COUNT(DISTINCT lv.id_venta) FROM dbo.linea_venta AS lv JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
+                       WHERE m.es_antibiotico = 1 AND lv.accion_documento IS NULL
+                         AND EXISTS (SELECT 1 FROM dbo.linea_venta AS v2 WHERE v2.id_venta = lv.id_venta AND v2.origen_receta IS NOT NULL));',
+        N'@c int OUTPUT', @c = @conteo OUTPUT;
+    IF @conteo > 0
+        THROW 50005, N'Hay ventas cuyas lineas verificadas se contradicen (dos origenes o recetas, o un antibiotico sin accion sobre el documento); corrija los datos antes de migrar.', 1;
+END;
+GO
+
+-- P2: repite las dos comprobaciones y, si alguna falla, apaga la ejecucion: los lotes siguientes solo se compilan y ningun cambio de esquema ocurre.
+-- Nunca se enciende SET NOEXEC OFF aqui: desharia la guarda de 001 dentro de hospital_completo.sql. Tras una detencion la sesion sigue con NOEXEC
+-- encendido hasta que quien prueba lo apague o corra 000 xd
+DECLARE @conteo2 int = 0, @detener bit = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints AS cc WHERE cc.name = N'ck_venta_folio_formato' AND cc.parent_object_id = OBJECT_ID(N'dbo.venta'))
+   AND EXISTS (SELECT 1 FROM dbo.venta AS v WHERE v.folio_recibo IS NOT NULL
+               AND v.folio_recibo COLLATE Latin1_General_BIN2 NOT LIKE 'VTA-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]')
+    SET @detener = 1;
+IF COL_LENGTH(N'dbo.linea_venta', N'origen_receta') IS NOT NULL
+BEGIN
+    EXEC sys.sp_executesql
+        N'SELECT @c = (SELECT COUNT(*) FROM (SELECT lv.id_venta FROM dbo.linea_venta AS lv WHERE lv.origen_receta IS NOT NULL GROUP BY lv.id_venta
+                       HAVING COUNT(DISTINCT CONCAT(lv.origen_receta, N'':'', ISNULL(lv.id_receta, 0))) > 1) AS a)
+                    + (SELECT COUNT(DISTINCT lv.id_venta) FROM dbo.linea_venta AS lv JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
+                       WHERE m.es_antibiotico = 1 AND lv.accion_documento IS NULL
+                         AND EXISTS (SELECT 1 FROM dbo.linea_venta AS v2 WHERE v2.id_venta = lv.id_venta AND v2.origen_receta IS NOT NULL));',
+        N'@c int OUTPUT', @c = @conteo2 OUTPUT;
+    IF @conteo2 > 0 SET @detener = 1;
+END;
+IF @detener = 1
+BEGIN
+    PRINT N'012 se detiene antes de cualquier cambio de esquema: corrija los datos que reporto el lote anterior. xd';
+    SET NOEXEC ON;
+END;
+GO
+
+-- ============================================================ xd
+-- 1a. Verificacion de receta por venta xd
+-- ============================================================ xd
+
+-- Una fila por venta que lleva verificacion de receta (RN-60, D-49); no guarda prescriptor, cedula ni fecha de la receta xd
+-- Regla fuera del CHECK, existencia: la fila existe cuando alguna linea pide receta (fracciones I a IV) y puede existir sin ello; la regla entre
+-- tablas la aplica usp_cobrar_venta_con_referencia xd
+-- Regla fuera del CHECK, campos de antibiotico: los tres presentes exactamente cuando alguna linea de la venta es un antibiotico (fraccion IV); el CHECK
+-- solo exige que los tres vayan juntos y la regla entre tablas la aplica el procedimiento de cobro xd
+IF OBJECT_ID(N'dbo.verificacion_receta_venta', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.verificacion_receta_venta
+    (
+        id_venta int NOT NULL,
+        origen_receta varchar(10) NOT NULL,
+        id_receta int NULL,
+        id_cuenta_verifica int NOT NULL,
+        fecha_verificacion datetime2(3) NOT NULL CONSTRAINT df_verificacion_receta_venta_fecha_verificacion DEFAULT SYSUTCDATETIME(),
+        registro_antibiotico_anotado bit NULL,
+        vigencia_y_saldo_confirmados bit NULL,
+        accion_documento varchar(16) NULL,
+        CONSTRAINT pk_verificacion_receta_venta PRIMARY KEY (id_venta),
+        CONSTRAINT fk_verificacion_receta_venta_id_venta FOREIGN KEY (id_venta) REFERENCES dbo.venta (id_venta),
+        CONSTRAINT fk_verificacion_receta_venta_id_receta FOREIGN KEY (id_receta) REFERENCES dbo.receta (id_receta),
+        CONSTRAINT fk_verificacion_receta_venta_id_cuenta_verifica FOREIGN KEY (id_cuenta_verifica) REFERENCES dbo.cuenta_usuario (id_cuenta_usuario),
+        CONSTRAINT ck_verificacion_receta_venta_origen_valido CHECK (origen_receta IN ('hospital', 'external')),
+        CONSTRAINT ck_verificacion_receta_venta_receta_si_hospital CHECK ((origen_receta = 'hospital' AND id_receta IS NOT NULL) OR (origen_receta <> 'hospital' AND id_receta IS NULL)),
+        CONSTRAINT ck_verificacion_receta_venta_registro_marcado CHECK (registro_antibiotico_anotado IS NULL OR registro_antibiotico_anotado = 1),
+        CONSTRAINT ck_verificacion_receta_venta_vigencia_marcada CHECK (vigencia_y_saldo_confirmados IS NULL OR vigencia_y_saldo_confirmados = 1),
+        CONSTRAINT ck_verificacion_receta_venta_accion_valida CHECK (accion_documento IS NULL OR accion_documento IN ('stamped_returned', 'retained')),
+        CONSTRAINT ck_verificacion_receta_venta_antibiotico_completo CHECK (
+            (registro_antibiotico_anotado IS NULL AND vigencia_y_saldo_confirmados IS NULL AND accion_documento IS NULL)
+            OR (registro_antibiotico_anotado IS NOT NULL AND vigencia_y_saldo_confirmados IS NOT NULL AND accion_documento IS NOT NULL))
+    );
+END;
+GO
+
+-- ============================================================ xd
+-- 1b. Migracion de la verificacion guardada en las lineas xd
+-- ============================================================ xd
+
+-- Un solo lote y una sola transaccion, solo si las columnas viejas existen; toda sentencia que nombra una columna vieja corre por SQL dinamico para que
+-- el lote compile cuando ya no existan. Con los datos de 007 quedan cinco filas (las ventas de Losartan, Metformina con Paracetamol, Amoxicilina,
+-- Omeprazol con Acido acetilsalicilico y Salbutamol), todas externas, y solo la de Amoxicilina conserva retained y las dos marcas xd
+SET XACT_ABORT ON;
+IF COL_LENGTH(N'dbo.linea_venta', N'origen_receta') IS NOT NULL
+BEGIN
+    BEGIN TRANSACTION;
+    DECLARE @conf int = 0, @sql nvarchar(max) = N'';
+    -- Segunda guarda del conflicto: la comprobacion previa ya detuvo la migracion antes de cualquier cambio si los datos eran contradictorios xd
+    EXEC sys.sp_executesql
+        N'SELECT @c = (SELECT COUNT(*) FROM (SELECT lv.id_venta FROM dbo.linea_venta AS lv WHERE lv.origen_receta IS NOT NULL GROUP BY lv.id_venta
+                       HAVING COUNT(DISTINCT CONCAT(lv.origen_receta, N'':'', ISNULL(lv.id_receta, 0))) > 1) AS a)
+                    + (SELECT COUNT(DISTINCT lv.id_venta) FROM dbo.linea_venta AS lv JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
+                       WHERE m.es_antibiotico = 1 AND lv.accion_documento IS NULL
+                         AND EXISTS (SELECT 1 FROM dbo.linea_venta AS v2 WHERE v2.id_venta = lv.id_venta AND v2.origen_receta IS NOT NULL));',
+        N'@c int OUTPUT', @c = @conf OUTPUT;
+    IF @conf > 0
+        THROW 50005, N'Hay ventas cuyas lineas verificadas se contradicen; no se migra.', 1;
+
+    -- Una fila por venta con al menos una linea verificada, sin repetir las que ya la tienen xd
+    EXEC (N'
+    INSERT INTO dbo.verificacion_receta_venta
+        (id_venta, origen_receta, id_receta, id_cuenta_verifica, fecha_verificacion, registro_antibiotico_anotado, vigencia_y_saldo_confirmados, accion_documento)
+    SELECT g.id_venta, g.origen_receta, g.id_receta,
+           (SELECT TOP (1) l.id_cuenta_verifica_receta FROM dbo.linea_venta AS l WHERE l.id_venta = g.id_venta AND l.origen_receta IS NOT NULL ORDER BY l.numero_linea),
+           g.fecha_verificacion,
+           CASE WHEN a.id_venta IS NOT NULL THEN CAST(1 AS bit) END,
+           CASE WHEN a.id_venta IS NOT NULL THEN CAST(1 AS bit) END,
+           CASE WHEN a.id_venta IS NOT NULL THEN CASE a.accion_documento WHEN ''retained'' THEN ''retained'' ELSE ''stamped_returned'' END END
+    FROM (SELECT lv.id_venta, MIN(lv.origen_receta) AS origen_receta, MAX(lv.id_receta) AS id_receta, MIN(lv.fecha_verificacion_receta) AS fecha_verificacion
+          FROM dbo.linea_venta AS lv WHERE lv.origen_receta IS NOT NULL GROUP BY lv.id_venta) AS g
+    OUTER APPLY (SELECT TOP (1) l.id_venta, l.accion_documento
+                 FROM dbo.linea_venta AS l JOIN dbo.medicamento AS m ON m.id_medicamento = l.id_medicamento
+                 WHERE l.id_venta = g.id_venta AND m.es_antibiotico = 1 ORDER BY l.numero_linea) AS a
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.verificacion_receta_venta AS x WHERE x.id_venta = g.id_venta);');
+
+    -- Se quitan las restricciones de linea_venta que nombran una columna que se va: CHECK por el texto de su definicion y llaves foraneas por sus columnas xd
+    DECLARE @viejas TABLE (c sysname NOT NULL PRIMARY KEY);
+    INSERT INTO @viejas (c) VALUES (N'origen_receta'), (N'id_receta'), (N'nombre_prescriptor'), (N'cedula_prescriptor'), (N'fecha_prescripcion'),
+                                   (N'accion_documento'), (N'id_cuenta_verifica_receta'), (N'fecha_verificacion_receta');
+    SELECT @sql += N'ALTER TABLE dbo.linea_venta DROP CONSTRAINT ' + QUOTENAME(cc.name) + N';'
+    FROM sys.check_constraints AS cc
+    WHERE cc.parent_object_id = OBJECT_ID(N'dbo.linea_venta')
+      AND EXISTS (SELECT 1 FROM @viejas AS v WHERE CHARINDEX(N'[' + v.c + N']', cc.definition) > 0);
+    SELECT @sql += N'ALTER TABLE dbo.linea_venta DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';'
+    FROM sys.foreign_keys AS fk
+    WHERE fk.parent_object_id = OBJECT_ID(N'dbo.linea_venta')
+      AND EXISTS (SELECT 1 FROM sys.foreign_key_columns AS fkc
+                  JOIN sys.columns AS col ON col.object_id = fkc.parent_object_id AND col.column_id = fkc.parent_column_id
+                  JOIN @viejas AS v ON v.c = col.name
+                  WHERE fkc.constraint_object_id = fk.object_id);
+    IF @sql <> N'' EXEC (@sql);
+
+    -- fn_total_venta esta ligada a linea_venta con SCHEMABINDING pero solo usa cantidad y precio_unitario, asi que quitar estas columnas se permite xd
+    EXEC (N'ALTER TABLE dbo.linea_venta DROP COLUMN origen_receta, id_receta, nombre_prescriptor, cedula_prescriptor, fecha_prescripcion,
+                                                    accion_documento, id_cuenta_verifica_receta, fecha_verificacion_receta;');
+    COMMIT TRANSACTION;
+END;
+GO
+
+-- ============================================================ xd
+-- 1c. Token de cobro de la venta xd
+-- ============================================================ xd
+
+-- Regla fuera del CHECK, token_cobro: lo manda el navegador por intento de cobro y hace idempotente el cobro; las ventas de la semilla lo dejan nulo xd
+-- Intercalacion binaria: la unicidad y la busqueda distinguen mayusculas igual que el candado de aplicacion (sp_getapplock), revision de Codex de la PR 8 xd
+IF COL_LENGTH(N'dbo.venta', N'token_cobro') IS NULL
+    ALTER TABLE dbo.venta ADD token_cobro varchar(40) COLLATE Latin1_General_BIN2 NULL;
+GO
+-- Una corrida anterior pudo crear la columna con la intercalacion de la base: se convierte sin perder datos (el indice se vuelve a crear abajo) xd
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.venta') AND name = N'token_cobro' AND collation_name <> N'Latin1_General_BIN2')
+BEGIN
+    IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_venta_token_cobro' AND object_id = OBJECT_ID(N'dbo.venta'))
+        DROP INDEX uq_venta_token_cobro ON dbo.venta;
+    ALTER TABLE dbo.venta ALTER COLUMN token_cobro varchar(40) COLLATE Latin1_General_BIN2 NULL;
+END;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_venta_token_cobro' AND object_id = OBJECT_ID(N'dbo.venta'))
+    -- Por SQL dinamico: tras una detencion previa la columna no existe y el lote solo se compila xd
+    EXEC (N'CREATE UNIQUE NONCLUSTERED INDEX uq_venta_token_cobro ON dbo.venta (token_cobro) WHERE token_cobro IS NOT NULL;');
+GO
+
+-- ============================================================ xd
+-- 1d. Formato del folio del recibo (CAJ-11) xd
+-- ============================================================ xd
+
+-- Segunda guarda: la comprobacion previa ya detuvo la migracion con datos fuera de formato; aqui no se cambia ni se borra ninguna fila xd
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints AS cc WHERE cc.name = N'ck_venta_folio_formato' AND cc.parent_object_id = OBJECT_ID(N'dbo.venta'))
+BEGIN
+    IF EXISTS (SELECT 1 FROM dbo.venta AS v WHERE v.folio_recibo IS NOT NULL
+               AND v.folio_recibo COLLATE Latin1_General_BIN2 NOT LIKE 'VTA-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]')
+        THROW 50004, N'Hay recibos cuyo folio no cumple VTA-AAAA-NNNNNN; corrija los datos antes de crear ck_venta_folio_formato.', 1;
+    ALTER TABLE dbo.venta WITH CHECK ADD CONSTRAINT ck_venta_folio_formato
+        CHECK (folio_recibo IS NULL OR folio_recibo COLLATE Latin1_General_BIN2 LIKE 'VTA-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]');
+END;
+GO
+
+-- ============================================================ xd
+-- 1e. Disparadores de solo insercion (RN-17, RN-61, D-38) xd
+-- ============================================================ xd
+
+-- Rechazan toda actualizacion o borrado para cualquier identidad, incluido el dueno de la base; no se apagan ni se esquivan xd
+CREATE OR ALTER TRIGGER dbo.trg_movimiento_inventario_solo_insercion ON dbo.movimiento_inventario INSTEAD OF UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    THROW 51039, N'Los movimientos de inventario no se actualizan ni se borran.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_linea_venta_solo_insercion ON dbo.linea_venta INSTEAD OF UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    THROW 51039, N'Las lineas de venta no se actualizan ni se borran.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_verificacion_receta_venta_solo_insercion ON dbo.verificacion_receta_venta INSTEAD OF UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    THROW 51039, N'La verificacion de receta de una venta no se actualiza ni se borra.', 1;
+END;
+GO
+
+-- Una venta finalizada no cambia ni se borra; los borradores de la semilla siguen siendo editables xd
+CREATE OR ALTER TRIGGER dbo.trg_venta_finalizada_inmutable ON dbo.venta AFTER UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted WHERE estado = 'finalized')
+        THROW 51039, N'Una venta finalizada no se actualiza ni se borra.', 1;
+END;
+GO
+
+-- ============================================================ xd
+-- 1f. Ayudantes internos (no se conceden a la aplicacion) xd
+-- ============================================================ xd
+
+-- Cuenta del cajero activo con ese identificador institucional; nulo si no existe, esta inactiva o es de otro rol xd
+CREATE OR ALTER FUNCTION dbo.fn_cuenta_cajero (@identificador varchar(20))
+RETURNS int
+AS
+BEGIN
+    DECLARE @cuenta int;
+    SELECT @cuenta = cu.id_cuenta_usuario
+    FROM dbo.cuenta_usuario AS cu
+    JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    WHERE cu.identificador_institucional = @identificador AND cu.activo = 1 AND r.codigo = 'cashier';
+    RETURN @cuenta;
+END;
+GO
+
+-- Sin identificador es dato faltante; si no es un cajero activo se rechaza antes de leer o escribir (D-87) xd
+CREATE OR ALTER PROCEDURE dbo.usp_resolver_cajero
+    @identificador varchar(20),
+    @cuenta int OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @identificador IS NULL THROW 51009, N'Falta el identificador del cajero.', 1;
+    SET @cuenta = dbo.fn_cuenta_cajero(@identificador);
+    IF @cuenta IS NULL THROW 51037, N'La cuenta del cajero de la demostración no está disponible.', 1;
+END;
+GO
+
+-- ============================================================ xd
+-- 1g. Vistas del cajero xd
+-- ============================================================ xd
+
+-- UI-K06: medicamentos activos con su existencia, solo lectura xd
+CREATE OR ALTER VIEW dbo.vw_existencias_caja
+AS
+SELECT m.id_medicamento AS medicationId, m.nombre AS name, m.presentacion AS presentation, m.unidad_venta AS saleUnit,
+       m.clase_dispensacion AS fraction, m.requiere_receta AS prescriptionRequired, m.es_antibiotico AS antibiotic,
+       m.precio_unitario AS unitPrice, m.existencia AS stock
+FROM dbo.medicamento AS m
+WHERE m.activo = 1;
+GO
+
+-- CAJ-09: busqueda de paciente, solo identificador, nombre completo y correo de acceso; ningun dato clinico xd
+CREATE OR ALTER VIEW dbo.vw_busqueda_paciente_caja
+AS
+SELECT p.id_paciente AS patientId,
+       CONCAT(p.nombre, N' ', p.apellido_paterno, CASE WHEN p.apellido_materno IS NULL THEN N'' ELSE N' ' + p.apellido_materno END) AS fullName,
+       cu.correo_acceso AS email
+FROM dbo.paciente AS p
+LEFT JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = p.id_cuenta_usuario
+WHERE p.activo = 1;
+GO
+
+-- UI-K03, UI-K04: recibos de ventas finalizadas (incluye las ventas de servicios de la semilla); el estado sale de la ultima solicitud de anulacion xd
+CREATE OR ALTER VIEW dbo.vw_recibos_caja
+AS
+SELECT v.id_venta AS saleId, v.folio_recibo AS folio, v.fecha_finalizacion AS soldAt, cj.identificador_institucional AS cashierId,
+       CASE WHEN v.id_paciente IS NOT NULL
+            THEN CONCAT(p.nombre, N' ', p.apellido_paterno, CASE WHEN p.apellido_materno IS NULL THEN N'' ELSE N' ' + p.apellido_materno END)
+            WHEN v.id_cliente_sin_cuenta IS NOT NULL
+            THEN CONCAT(c.nombre, N' ', c.apellido_paterno, CASE WHEN c.apellido_materno IS NULL THEN N'' ELSE N' ' + c.apellido_materno END)
+            ELSE v.nombre_cliente END AS buyer,
+       CAST(CASE WHEN v.id_paciente IS NOT NULL THEN 'patient' WHEN v.id_cliente_sin_cuenta IS NOT NULL THEN 'walk_in' ELSE 'name' END AS varchar(10)) AS buyerKind,
+       vr.origen_receta AS prescriptionSource, r.folio AS prescriptionFolio, vr.accion_documento AS documentAction,
+       (SELECT COUNT(*) FROM dbo.linea_venta AS lv WHERE lv.id_venta = v.id_venta) AS lineCount,
+       v.monto_total AS total,
+       CASE ult.estado WHEN 'pending' THEN N'Anulación solicitada' WHEN 'approved' THEN N'Anulación aprobada' WHEN 'rejected' THEN N'Anulación rechazada' ELSE N'Cobrada' END AS status
+FROM dbo.venta AS v
+JOIN dbo.cuenta_usuario AS cj ON cj.id_cuenta_usuario = v.id_cuenta_cajero
+LEFT JOIN dbo.paciente AS p ON p.id_paciente = v.id_paciente
+LEFT JOIN dbo.cliente_sin_cuenta AS c ON c.id_cliente_sin_cuenta = v.id_cliente_sin_cuenta
+LEFT JOIN dbo.verificacion_receta_venta AS vr ON vr.id_venta = v.id_venta
+LEFT JOIN dbo.receta AS r ON r.id_receta = vr.id_receta
+OUTER APPLY (SELECT TOP (1) s.estado FROM dbo.solicitud_anulacion_venta AS s WHERE s.id_venta = v.id_venta
+             ORDER BY s.fecha_solicitud DESC, s.id_solicitud_anulacion_venta DESC) AS ult
+WHERE v.estado = 'finalized';
+GO
+
+-- UI-K04: lineas de los recibos con el precio congelado de cada linea xd
+CREATE OR ALTER VIEW dbo.vw_lineas_recibo_caja
+AS
+SELECT v.id_venta AS saleId, v.folio_recibo AS folio, lv.numero_linea AS lineNumber,
+       CAST(CASE WHEN lv.id_medicamento IS NOT NULL THEN 'medication' ELSE 'service' END AS varchar(10)) AS itemKind,
+       ISNULL(lv.id_medicamento, lv.id_servicio) AS itemId,
+       ISNULL(m.nombre, s.nombre) AS itemName,
+       m.presentacion AS presentation,
+       m.unidad_venta AS saleUnit,
+       lv.cantidad AS quantity, lv.precio_unitario AS unitPrice,
+       CAST(lv.cantidad * lv.precio_unitario AS decimal(12,2)) AS lineTotal
+FROM dbo.linea_venta AS lv
+JOIN dbo.venta AS v ON v.id_venta = lv.id_venta AND v.estado = 'finalized'
+LEFT JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
+LEFT JOIN dbo.servicio AS s ON s.id_servicio = lv.id_servicio;
+GO
+
+-- CA-14: la existencia en cache debe ser la suma de los movimientos; la diferencia es cero en todo medicamento. No se concede a la aplicacion xd
+CREATE OR ALTER VIEW dbo.vw_conciliacion_inventario
+AS
+SELECT m.id_medicamento AS medicationId, m.nombre AS name, m.existencia AS stock,
+       ISNULL(mv.suma, 0) AS movementSum, m.existencia - ISNULL(mv.suma, 0) AS difference
+FROM dbo.medicamento AS m
+LEFT JOIN (SELECT id_medicamento, SUM(CAST(cantidad AS bigint)) AS suma FROM dbo.movimiento_inventario GROUP BY id_medicamento) AS mv
+       ON mv.id_medicamento = m.id_medicamento;
+GO
+
+-- ============================================================ xd
+-- 1h. Procedimientos xd
+-- ============================================================ xd
+
+-- UI-K01: busca una receta emitida por folio y devuelve solo folio, numero de linea y nombre del medicamento (RN-31); un folio inexistente no da filas xd
+CREATE OR ALTER PROCEDURE dbo.usp_buscar_receta_caja
+    @identificador_cajero varchar(20),
+    @folio varchar(8000)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    EXEC dbo.usp_resolver_cajero @identificador = @identificador_cajero, @cuenta = @cuenta OUTPUT;
+    SET @folio = dbo.fn_texto_limpio(@folio);
+    IF @folio IS NULL OR @folio = '' THROW 51009, N'Falta el folio de la receta.', 1;
+    IF LEN(@folio) > 20 THROW 51009, N'El folio de la receta admite hasta 20 caracteres.', 1;
+    SELECT r.folio AS folio, pr.numero_linea AS lineNumber, pr.texto_medicamento AS medicationName
+    FROM dbo.receta AS r
+    LEFT JOIN dbo.partida_receta AS pr ON pr.id_receta = r.id_receta
+    WHERE r.folio = @folio AND r.estado = 'issued'
+    ORDER BY pr.numero_linea;
+END;
+GO
+
+-- Cobro atomico e idempotente de una venta de medicamentos. Interno: recibe la cuenta ya resuelta y la referencia de tiempo para poder probarlo; no se
+-- concede a la aplicacion. El orden de candados y la regla "ninguna lectura de venta, linea_venta ni medicamento despues de L2" estan en el encabezado xd
+CREATE OR ALTER PROCEDURE dbo.usp_cobrar_venta_con_referencia
+    @id_cuenta_cajero int,
+    @token_cobro varchar(8000),
+    @id_paciente int = NULL,
+    @id_cliente_sin_cuenta int = NULL,
+    @nombre_cliente nvarchar(4000) = NULL,
+    @lineas nvarchar(max),
+    @total_esperado decimal(12,2),
+    @origen_receta varchar(8000) = NULL,
+    @folio_receta varchar(8000) = NULL,
+    @receta_confirmada bit = 0,
+    @registro_antibiotico_anotado bit = NULL,
+    @vigencia_y_saldo_confirmados bit = NULL,
+    @accion_documento varchar(8000) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET LOCK_TIMEOUT 5000;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    DECLARE @n int, @rc int, @id int, @id_venta int, @ref datetime2(3), @total decimal(38,2), @numero int, @folio varchar(20), @id_receta int;
+    DECLARE @recurso nvarchar(255), @requiere bit, @antibiotico bit, @cant int, @num_error int;
+    DECLARE @mismo bit, @v_origen varchar(10), @v_folio varchar(20), @v_reg bit, @v_vig bit, @v_accion varchar(16), @hay_verif bit = 0;
+    DECLARE @m_nombre nvarchar(120), @m_precio decimal(12,2), @m_existencia int, @m_req bit, @m_anti bit, @m_activo bit;
+    -- Lineas crudas del JSON, pares ya convertidos y lineas del cobro por medicamento (el ordinal conserva el orden del arreglo) xd
+    DECLARE @crudo TABLE (ordinal int NOT NULL, llave nvarchar(100) COLLATE Latin1_General_BIN2 NOT NULL, tipo int NOT NULL, largo int NOT NULL, valor nvarchar(20) NULL);
+    DECLARE @pares TABLE (ordinal int NOT NULL PRIMARY KEY, id_medicamento int NOT NULL, cantidad int NOT NULL);
+    DECLARE @lin TABLE (id_medicamento int NOT NULL PRIMARY KEY, ordinal int NOT NULL, cantidad int NOT NULL, nombre nvarchar(120) NULL,
+                        precio_unitario decimal(12,2) NULL, existencia int NULL, requiere_receta bit NULL, es_antibiotico bit NULL);
+    DECLARE @nuevas TABLE (id_linea_venta int NOT NULL, id_medicamento int NOT NULL, cantidad int NOT NULL);
+    BEGIN TRY
+        -- ---- Paso 1: forma de los datos, antes de cualquier transaccion ---- xd
+        IF @id_cuenta_cajero IS NULL OR @token_cobro IS NULL THROW 51009, N'Faltan datos obligatorios del cobro.', 1;
+        IF @total_esperado IS NULL OR @total_esperado <= 0 THROW 51009, N'Falta el total que mostró la pantalla.', 1;
+        IF LEN(@token_cobro) > 40 THROW 51009, N'El token de cobro admite hasta 40 caracteres.', 1;
+        IF @token_cobro = '' OR @token_cobro COLLATE Latin1_General_BIN2 LIKE '%[^-A-Za-z0-9_]%'
+            THROW 51009, N'El token de cobro debe tener de 1 a 40 letras, dígitos, guion o guion bajo.', 1;
+        SET @nombre_cliente = dbo.fn_texto_limpio(@nombre_cliente);
+        IF @nombre_cliente = N'' SET @nombre_cliente = NULL;
+        IF LEN(@nombre_cliente) > 150 THROW 51009, N'El nombre del comprador admite hasta 150 caracteres.', 1;
+        IF CASE WHEN @id_paciente IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN @id_cliente_sin_cuenta IS NOT NULL THEN 1 ELSE 0 END
+           + CASE WHEN @nombre_cliente IS NOT NULL THEN 1 ELSE 0 END <> 1
+            THROW 51009, N'La venta necesita exactamente un comprador.', 1;
+
+        IF @lineas IS NULL OR ISJSON(@lineas) = 0 THROW 51009, N'Las líneas de la venta no son un arreglo JSON válido.', 1;
+        IF SUBSTRING(@lineas, PATINDEX(N'%[^ ' + NCHAR(9) + NCHAR(10) + NCHAR(13) + N']%', @lineas), 1) <> N'['
+            THROW 51009, N'Las líneas de la venta deben ser un arreglo.', 1;
+        SELECT @n = COUNT(*) FROM OPENJSON(@lineas);
+        IF @n = 0 OR @n > 50 THROW 51009, N'La venta lleva de 1 a 50 líneas.', 1;
+        IF EXISTS (SELECT 1 FROM OPENJSON(@lineas) WHERE [type] <> 5) THROW 51009, N'Cada línea de la venta debe ser un objeto.', 1;
+        INSERT INTO @crudo (ordinal, llave, tipo, largo, valor)
+        SELECT CAST(e.[key] AS int), LEFT(k.[key], 100), k.[type], ISNULL(LEN(k.[value]), 0), LEFT(k.[value], 20)
+        FROM OPENJSON(@lineas) AS e CROSS APPLY OPENJSON(e.[value]) AS k;
+        -- Cada objeto lleva exactamente las llaves idMedicamento y cantidad, una vez cada una; cualquier otra llave (un servicio, una consulta) se rechaza xd
+        IF (SELECT COUNT(*) FROM (SELECT ordinal FROM @crudo GROUP BY ordinal
+                                  HAVING COUNT(*) = 2 AND SUM(CASE WHEN llave = N'idMedicamento' THEN 1 ELSE 0 END) = 1
+                                     AND SUM(CASE WHEN llave = N'cantidad' THEN 1 ELSE 0 END) = 1) AS ok) <> @n
+            THROW 51009, N'Cada línea lleva solo idMedicamento y cantidad.', 1;
+        IF EXISTS (SELECT 1 FROM @crudo WHERE tipo <> 2 OR largo = 0 OR largo > 10 OR valor COLLATE Latin1_General_BIN2 LIKE N'%[^0-9]%' OR TRY_CONVERT(int, valor) IS NULL)
+            THROW 51009, N'El medicamento y la cantidad deben ser números enteros.', 1;
+        INSERT INTO @pares (ordinal, id_medicamento, cantidad)
+        SELECT a.ordinal, TRY_CONVERT(int, a.valor), TRY_CONVERT(int, b.valor)
+        FROM @crudo AS a JOIN @crudo AS b ON b.ordinal = a.ordinal AND b.llave = N'cantidad'
+        WHERE a.llave = N'idMedicamento';
+        IF EXISTS (SELECT 1 FROM @pares WHERE id_medicamento < 1 OR cantidad < 1) THROW 51009, N'El medicamento y la cantidad deben ser enteros positivos.', 1;
+        IF EXISTS (SELECT 1 FROM @pares GROUP BY id_medicamento HAVING COUNT(*) > 1) THROW 51009, N'Un medicamento no puede repetirse en la venta.', 1;
+        INSERT INTO @lin (id_medicamento, ordinal, cantidad) SELECT id_medicamento, ordinal, cantidad FROM @pares;
+
+        SET @receta_confirmada = ISNULL(@receta_confirmada, 0);
+        SET @folio_receta = NULLIF(dbo.fn_texto_limpio(@folio_receta), N'');
+        IF LEN(@folio_receta) > 20 THROW 51009, N'El folio de la receta admite hasta 20 caracteres.', 1;
+        IF @origen_receta IS NOT NULL AND @origen_receta COLLATE Latin1_General_BIN2 NOT IN ('hospital', 'external') THROW 51031, N'El origen de la receta no es válido.', 1;
+        IF @origen_receta = 'hospital' AND @folio_receta IS NULL THROW 51031, N'Falta el folio de la receta del hospital.', 1;
+        IF @origen_receta = 'external' AND @folio_receta IS NOT NULL THROW 51031, N'Una receta externa no lleva folio del hospital.', 1;
+        -- Parametros anchos y comparacion binaria: un valor mas largo o con otras mayusculas no se trunca ni se acepta (revision de Codex de la PR 8) xd
+        IF @accion_documento IS NOT NULL AND @accion_documento COLLATE Latin1_General_BIN2 NOT IN ('stamped_returned', 'retained') THROW 51031, N'El destino del documento no es válido.', 1;
+        IF @origen_receta IS NULL AND (@folio_receta IS NOT NULL OR @registro_antibiotico_anotado IS NOT NULL OR @vigencia_y_saldo_confirmados IS NOT NULL OR @accion_documento IS NOT NULL)
+            THROW 51031, N'Los datos de la verificación llegaron sin el origen de la receta.', 1;
+
+        -- ---- Paso 2: la cuenta debe ser un cajero activo ---- xd
+        IF NOT EXISTS (SELECT 1 FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+                       WHERE cu.id_cuenta_usuario = @id_cuenta_cajero AND cu.activo = 1 AND r.codigo = 'cashier')
+            THROW 51037, N'La cuenta del cajero de la demostración no está disponible.', 1;
+
+        -- ---- Pasos 3 y 4: transaccion y candado L1 del token ---- xd
+        IF @propia = 1 BEGIN TRANSACTION;
+        SET @recurso = N'venta_token_' + @token_cobro;
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'El cobro está ocupado; intente de nuevo.', 1;
+
+        -- ---- Paso 5: el token ya cobrado devuelve el recibo original o se rechaza si la venta es otra ---- xd
+        SELECT @id_venta = v.id_venta FROM dbo.venta AS v WHERE v.token_cobro = @token_cobro AND v.token_cobro IS NOT NULL;
+        IF @id_venta IS NOT NULL
+        BEGIN
+            SELECT @mismo = CASE WHEN v.id_cuenta_cajero = @id_cuenta_cajero
+                                  AND ISNULL(v.id_paciente, -1) = ISNULL(@id_paciente, -1)
+                                  AND ISNULL(v.id_cliente_sin_cuenta, -1) = ISNULL(@id_cliente_sin_cuenta, -1)
+                                  AND ISNULL(v.nombre_cliente COLLATE Latin1_General_BIN2, N'') = ISNULL(@nombre_cliente COLLATE Latin1_General_BIN2, N'')
+                                 THEN 1 ELSE 0 END
+            FROM dbo.venta AS v WHERE v.id_venta = @id_venta;
+            IF @mismo = 1 AND (EXISTS (SELECT lv.id_medicamento, lv.cantidad FROM dbo.linea_venta AS lv WHERE lv.id_venta = @id_venta
+                                       EXCEPT SELECT l.id_medicamento, l.cantidad FROM @lin AS l)
+                               OR EXISTS (SELECT l.id_medicamento, l.cantidad FROM @lin AS l
+                                          EXCEPT SELECT lv.id_medicamento, lv.cantidad FROM dbo.linea_venta AS lv WHERE lv.id_venta = @id_venta))
+                SET @mismo = 0;
+            SELECT @hay_verif = 1, @v_origen = x.origen_receta, @v_folio = r.folio, @v_reg = x.registro_antibiotico_anotado,
+                   @v_vig = x.vigencia_y_saldo_confirmados, @v_accion = x.accion_documento
+            FROM dbo.verificacion_receta_venta AS x LEFT JOIN dbo.receta AS r ON r.id_receta = x.id_receta
+            WHERE x.id_venta = @id_venta;
+            IF @mismo = 1 AND NOT ((@hay_verif = 0 AND @origen_receta IS NULL)
+                                   OR (@hay_verif = 1 AND ISNULL(@origen_receta, '') = @v_origen AND ISNULL(@folio_receta, '') = ISNULL(@v_folio, '')
+                                       AND ISNULL(CAST(@registro_antibiotico_anotado AS int), -1) = ISNULL(CAST(@v_reg AS int), -1)
+                                       AND ISNULL(CAST(@vigencia_y_saldo_confirmados AS int), -1) = ISNULL(CAST(@v_vig AS int), -1)
+                                       AND ISNULL(@accion_documento, '') = ISNULL(@v_accion, '')))
+                SET @mismo = 0;
+            IF @mismo = 0 THROW 51034, N'El token de cobro ya se usó en otra venta.', 1;
+            IF @propia = 1 COMMIT TRANSACTION;
+            SELECT r.*, CAST(1 AS bit) AS alreadyCollected FROM dbo.vw_recibos_caja AS r WHERE r.saleId = @id_venta;
+            RETURN;
+        END;
+
+        -- ---- Paso 6: candado L2 sobre los medicamentos, en orden de id, un renglon por busqueda de llave ---- xd
+        SELECT @id = MIN(id_medicamento) FROM @lin;
+        WHILE @id IS NOT NULL
+        BEGIN
+            SET @m_nombre = NULL; SET @m_precio = NULL; SET @m_existencia = NULL; SET @m_req = NULL; SET @m_anti = NULL; SET @m_activo = NULL;
+            SELECT @m_nombre = m.nombre, @m_precio = m.precio_unitario, @m_existencia = m.existencia, @m_req = m.requiere_receta, @m_anti = m.es_antibiotico, @m_activo = m.activo
+            FROM dbo.medicamento AS m WITH (UPDLOCK, HOLDLOCK) WHERE m.id_medicamento = @id;
+            IF @m_activo IS NULL OR @m_activo = 0 THROW 51033, N'El medicamento no existe o está inactivo.', 1;
+            UPDATE @lin SET nombre = @m_nombre, precio_unitario = @m_precio, existencia = @m_existencia, requiere_receta = @m_req, es_antibiotico = @m_anti
+            WHERE id_medicamento = @id;
+            SELECT @id = MIN(id_medicamento) FROM @lin WHERE id_medicamento > @id;
+        END;
+
+        -- ---- Paso 7: reloj ---- xd
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+
+        -- ---- Paso 8: reglas de la verificacion segun lo que se vende ---- xd
+        SELECT @requiere = CASE WHEN EXISTS (SELECT 1 FROM @lin WHERE requiere_receta = 1) THEN 1 ELSE 0 END,
+               @antibiotico = CASE WHEN EXISTS (SELECT 1 FROM @lin WHERE es_antibiotico = 1) THEN 1 ELSE 0 END;
+        IF @requiere = 1 AND (@origen_receta IS NULL OR @receta_confirmada <> 1)
+            THROW 51031, N'La venta incluye medicamentos con receta: falta la verificación confirmada.', 1;
+        IF @origen_receta IS NOT NULL AND @receta_confirmada <> 1 THROW 51031, N'La verificación de la receta no está confirmada.', 1;
+        IF @antibiotico = 1 AND (ISNULL(@registro_antibiotico_anotado, 0) <> 1 OR ISNULL(@vigencia_y_saldo_confirmados, 0) <> 1 OR @accion_documento IS NULL)
+            THROW 51031, N'La venta incluye un antibiótico: faltan las dos comprobaciones o el destino del documento.', 1;
+        IF @antibiotico = 0 AND (@registro_antibiotico_anotado IS NOT NULL OR @vigencia_y_saldo_confirmados IS NOT NULL OR @accion_documento IS NOT NULL)
+            THROW 51031, N'La venta no incluye antibióticos: no se aceptan datos de antibiótico.', 1;
+
+        -- ---- Paso 9: receta del hospital ---- xd
+        IF @origen_receta = 'hospital'
+        BEGIN
+            SELECT @id_receta = r.id_receta FROM dbo.receta AS r WHERE r.folio = @folio_receta AND r.estado = 'issued';
+            IF @id_receta IS NULL THROW 51032, N'La receta del hospital no existe o no está emitida.', 1;
+        END;
+
+        -- ---- Paso 10: comprador ---- xd
+        IF @id_paciente IS NOT NULL
+        BEGIN
+            SET @n = NULL;
+            SELECT @n = CAST(p.activo AS int) FROM dbo.paciente AS p WHERE p.id_paciente = @id_paciente;
+            IF @n IS NULL THROW 51038, N'El comprador no existe.', 1;
+            IF @n = 0 THROW 51007, N'El paciente no está activo.', 1;
+        END
+        ELSE IF @id_cliente_sin_cuenta IS NOT NULL
+            IF NOT EXISTS (SELECT 1 FROM dbo.cliente_sin_cuenta AS c WHERE c.id_cliente_sin_cuenta = @id_cliente_sin_cuenta)
+                THROW 51038, N'El comprador no existe.', 1;
+
+        -- ---- Paso 11: existencias, total y total mostrado, todo antes de escribir ---- xd
+        IF EXISTS (SELECT 1 FROM @lin WHERE cantidad > existencia) THROW 51030, N'Existencias insuficientes para una de las líneas.', 1;
+        SELECT @total = SUM(CAST(cantidad AS decimal(38,2)) * precio_unitario) FROM @lin;
+        IF @total > 9999999999.99 THROW 51009, N'El total de la venta excede el máximo permitido.', 1;
+        IF @total <> @total_esperado THROW 51028, N'El total cambió respecto del que mostró la pantalla; no se cobró nada.', 1;
+
+        -- ---- Paso 12: folio del recibo ---- xd
+        SET @numero = NEXT VALUE FOR dbo.seq_folio_recibo_venta;
+        IF @numero > 999999 THROW 50006, N'La secuencia de folios de recibo pasó de 999999.', 1;
+        SET @folio = 'VTA-' + CAST(YEAR(dbo.fn_hora_local(@ref)) AS char(4)) + '-' + RIGHT('000000' + CAST(@numero AS varchar(10)), 6);
+
+        -- ---- Paso 13: escrituras; ninguna lee venta, linea_venta ni medicamento de vuelta ---- xd
+        INSERT INTO dbo.venta (folio_recibo, id_cuenta_cajero, id_paciente, id_cliente_sin_cuenta, nombre_cliente, estado, monto_total, fecha_finalizacion, fecha_creacion, token_cobro)
+        VALUES (@folio, @id_cuenta_cajero, @id_paciente, @id_cliente_sin_cuenta, @nombre_cliente, 'finalized', CAST(@total AS decimal(12,2)), @ref, @ref, @token_cobro);
+        SET @id_venta = SCOPE_IDENTITY();
+
+        INSERT INTO dbo.linea_venta (id_venta, numero_linea, id_medicamento, id_servicio, id_solicitud_servicio, cantidad, precio_unitario)
+        OUTPUT inserted.id_linea_venta, inserted.id_medicamento, inserted.cantidad INTO @nuevas (id_linea_venta, id_medicamento, cantidad)
+        SELECT @id_venta, ROW_NUMBER() OVER (ORDER BY l.ordinal), l.id_medicamento, NULL, NULL, l.cantidad, l.precio_unitario FROM @lin AS l;
+
+        IF @origen_receta IS NOT NULL
+            INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_receta, id_cuenta_verifica, fecha_verificacion,
+                                                       registro_antibiotico_anotado, vigencia_y_saldo_confirmados, accion_documento)
+            VALUES (@id_venta, @origen_receta, @id_receta, @id_cuenta_cajero, @ref, @registro_antibiotico_anotado, @vigencia_y_saldo_confirmados, @accion_documento);
+
+        INSERT INTO dbo.movimiento_inventario (id_medicamento, tipo_movimiento, cantidad, id_linea_venta, motivo, tipo_creador, id_cuenta_creacion, fecha_creacion)
+        SELECT nv.id_medicamento, 'sale', -nv.cantidad, nv.id_linea_venta, NULL, 'account', @id_cuenta_cajero, @ref FROM @nuevas AS nv;
+
+        SELECT @id = MIN(id_medicamento) FROM @lin;
+        WHILE @id IS NOT NULL
+        BEGIN
+            SELECT @cant = cantidad FROM @lin WHERE id_medicamento = @id;
+            UPDATE dbo.medicamento SET existencia = existencia - @cant WHERE id_medicamento = @id;
+            SELECT @id = MIN(id_medicamento) FROM @lin WHERE id_medicamento > @id;
+        END;
+
+        -- ---- Paso 14: se confirma y solo entonces se lee el recibo ---- xd
+        IF @propia = 1 COMMIT TRANSACTION;
+        SELECT r.*, CAST(0 AS bit) AS alreadyCollected FROM dbo.vw_recibos_caja AS r WHERE r.saleId = @id_venta;
+    END TRY
+    BEGIN CATCH
+        -- ---- Paso 15 ---- xd
+        SET @num_error = ERROR_NUMBER();
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        -- 1222 espera de candado, 1205 interbloqueo (solo respaldo: el diseno no deja ciclos) y 2601 o 2627 token o folio repetido xd
+        IF @num_error IN (1222, 1205, 2601, 2627) THROW 51010, N'El cobro está ocupado; intente de nuevo.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Cobro de una venta de medicamentos (UI-K01, UI-K03): resuelve el cajero por su identificador institucional (D-87) y llama al procedimiento interno xd
+CREATE OR ALTER PROCEDURE dbo.usp_cobrar_venta
+    @identificador_cajero varchar(20),
+    @token_cobro varchar(8000),
+    @id_paciente int = NULL,
+    @id_cliente_sin_cuenta int = NULL,
+    @nombre_cliente nvarchar(4000) = NULL,
+    @lineas nvarchar(max),
+    @total_esperado decimal(12,2),
+    @origen_receta varchar(8000) = NULL,
+    @folio_receta varchar(8000) = NULL,
+    @receta_confirmada bit = 0,
+    @registro_antibiotico_anotado bit = NULL,
+    @vigencia_y_saldo_confirmados bit = NULL,
+    @accion_documento varchar(8000) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    EXEC dbo.usp_resolver_cajero @identificador = @identificador_cajero, @cuenta = @cuenta OUTPUT;
+    EXEC dbo.usp_cobrar_venta_con_referencia
+        @id_cuenta_cajero = @cuenta, @token_cobro = @token_cobro, @id_paciente = @id_paciente, @id_cliente_sin_cuenta = @id_cliente_sin_cuenta,
+        @nombre_cliente = @nombre_cliente, @lineas = @lineas, @total_esperado = @total_esperado, @origen_receta = @origen_receta,
+        @folio_receta = @folio_receta, @receta_confirmada = @receta_confirmada, @registro_antibiotico_anotado = @registro_antibiotico_anotado,
+        @vigencia_y_saldo_confirmados = @vigencia_y_saldo_confirmados, @accion_documento = @accion_documento, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- 1i. Permisos (D-51): la aplicacion ejecuta los envoltorios y lee solo las vistas del cajero xd
+-- ============================================================ xd
+
+GRANT EXECUTE ON OBJECT::dbo.usp_buscar_receta_caja TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cobrar_venta TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_existencias_caja TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_busqueda_paciente_caja TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_recibos_caja TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_lineas_recibo_caja TO rol_portal_paciente;
+-- Cinturon y tirantes: las ventas, sus lineas, sus verificaciones y los movimientos no se cambian ni se borran xd
+DENY UPDATE, DELETE ON OBJECT::dbo.venta TO rol_portal_paciente;
+DENY UPDATE, DELETE ON OBJECT::dbo.linea_venta TO rol_portal_paciente;
+DENY UPDATE, DELETE ON OBJECT::dbo.movimiento_inventario TO rol_portal_paciente;
+DENY UPDATE, DELETE ON OBJECT::dbo.verificacion_receta_venta TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 013_identidad_sesiones.sql ===== xd
+/*
+  013_identidad_sesiones.sql xd
+  Identidad, inicio de sesion y sesiones (SPEC-009, modulo M1): tabla de sesiones, procedimientos de credencial y de sesion, cambios de
+  credenciales propios, estado de cuentas del personal y lecturas del paciente revisadas en SQL xd
+  Se puede volver a correr: el ajuste de esquema es idempotente y todo lo demas se crea con CREATE OR ALTER xd
+  Numero del archivo: 013; se construyo como 012 y se renumero al apilarlo sobre el modulo de caja, que tomo 012 xd
+  Errores de negocio nuevos (bloque PROVISIONAL 51075 a 51083; el bloque definitivo lo asigna M0 o el integrador, diseno de M1 seccion 4.10):
+  51075 la sesion no es valida (no existe, esta revocada o vencio), 51076 la cuenta esta inactiva, 51077 la contrasena cambio mientras se procesaba la
+  solicitud, 51078 ya existe una cuenta con ese correo, 51079 la accion sobre la cuenta no esta permitida, 51080 la cuenta ya esta en ese estado,
+  51081 la cuenta no existe, 51082 el paciente no pertenece a la cuenta, 51083 error de programacion (el disparador de inmutabilidad de la sesion);
+  51009 y 51010 se reusan xd
+  Argon2id (D-88) se calcula y se verifica en la aplicacion: ningun procedimiento calcula ni compara contrasenas, solo compara el HASH que la aplicacion
+  ya verifico (compare-and-set). El token de sesion nunca llega a la base: solo su SHA-256 (binary(32)) xd
+  Reglas: D-27 (identificador institucional inmutable), D-35/D-47/D-71 (quien cambia el estado de cuentas; ningun cambio de rol), D-41 (la red la revisa el
+  servidor), D-51 (la aplicacion solo ejecuta procedimientos y lee vistas), D-64 (cambio de correo y contrasena del paciente), D-65 (cerrar sesion), D-87
+  (los actores de demostracion terminan con el corte), D-88 (Argon2id), MED-10 (contacto del personal), RNF-04, RNF-06, RNF-11 xd
+  PENDIENTE DEL DUENO: la tabla sesion_usuario espera su visto bueno frente a una columna de version de sesion en la cuenta (SPEC-009, plan tecnico);
+  no se creo ningun D-* xd
+  BLOQUEADO (no se construye aqui; ver SPEC-009): Q-2 (minutos de inactividad y vida maxima: los parametros existen y NULL los desactiva; limite de intentos
+  desactivado), P-10 (una o varias sesiones por cuenta: se admiten varias; orden del chequeo de red; eventos de cierre o vencimiento), MED-20 (red del
+  doctor), Q-6 (division de roles de base), Q-10/C-04/P-31 (registro de pacientes, que ademas esta sin dueno de modulo), Q-11 (creacion de cuentas de personal
+  y primera contrasena), P-02 (cuentas de administrador), R10 (cual marca activo manda en empleado y doctor) xd
+  Fuera de esta migracion, el CORTE (paso 7 del diseno): los envoltorios usp_agendar_cita, usp_cancelar_cita y usp_vista_previa_cancelacion con actor
+  obligatorio y el REVOKE de vw_pacientes_demo, vw_citas_paciente y vw_reembolsos_paciente; hasta entonces las pruebas existentes siguen igual xd
+  Contrato con el servidor: los procedimientos publicos se llaman FUERA de una transaccion abierta xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- Lote previo (como 012): si hay correos de acceso sin normalizar, la migracion se detiene antes de cualquier cambio de esquema; sin -b los lotes
+-- siguientes llegarian igual, por eso SET NOEXEC ON (revision de la PR 9) xd
+-- La igualdad rellena con espacios aun en binario: DATALENGTH atrapa los espacios al final (revision de Codex de la PR 9) xd
+IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario
+           WHERE correo_acceso IS NOT NULL
+                 AND (correo_acceso COLLATE Latin1_General_BIN2 <> LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2
+                      OR DATALENGTH(correo_acceso) <> DATALENGTH(LTRIM(RTRIM(correo_acceso)))))
+BEGIN
+    RAISERROR(N'Hay correos de acceso con mayusculas o espacios en los extremos; normalicelos antes de aplicar 013_identidad_sesiones.sql (50010).', 16, 1);
+    PRINT N'013 se detiene antes de cualquier cambio de esquema. xd';
+    SET NOEXEC ON;
+END;
+GO
+
+-- ============================================================ xd
+-- Ajuste de esquema (idempotente) xd
+-- ============================================================ xd
+
+-- Una fila por sesion; la base guarda solo el hash SHA-256 del token opaco (D-51) xd
+-- Regla fuera del CHECK, id_cuenta_usuario: una cuenta puede tener varias sesiones (P-10 abierta: una o varias) xd
+IF OBJECT_ID(N'dbo.sesion_usuario', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.sesion_usuario
+    (
+        id_sesion_usuario bigint IDENTITY(1,1) NOT NULL,
+        id_cuenta_usuario int NOT NULL,
+        hash_token binary(32) NOT NULL,
+        fecha_creacion datetime2(3) NOT NULL CONSTRAINT df_sesion_usuario_fecha_creacion DEFAULT SYSUTCDATETIME(),
+        fecha_ultima_actividad datetime2(3) NOT NULL,
+        fecha_vencimiento datetime2(3) NULL,
+        fecha_revocacion datetime2(3) NULL,
+        motivo_revocacion varchar(24) NULL,
+        ip_cliente varchar(45) NULL,
+        CONSTRAINT pk_sesion_usuario PRIMARY KEY (id_sesion_usuario),
+        CONSTRAINT fk_sesion_usuario_id_cuenta_usuario FOREIGN KEY (id_cuenta_usuario) REFERENCES dbo.cuenta_usuario (id_cuenta_usuario),
+        CONSTRAINT uq_sesion_usuario_hash_token UNIQUE (hash_token),
+        CONSTRAINT ck_sesion_usuario_actividad CHECK (fecha_ultima_actividad >= fecha_creacion),
+        CONSTRAINT ck_sesion_usuario_vencimiento CHECK (fecha_vencimiento IS NULL OR fecha_vencimiento > fecha_creacion),
+        CONSTRAINT ck_sesion_usuario_revocacion CHECK ((fecha_revocacion IS NULL AND motivo_revocacion IS NULL) OR (fecha_revocacion IS NOT NULL AND motivo_revocacion IS NOT NULL AND fecha_revocacion >= fecha_creacion)),
+        CONSTRAINT ck_sesion_usuario_motivo_valido CHECK (motivo_revocacion IS NULL OR motivo_revocacion IN ('logout', 'account_deactivated', 'password_changed', 'idle_expired', 'absolute_expired'))
+    );
+END;
+GO
+-- Revocar todas las sesiones de una cuenta sin recorrer la tabla xd
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ix_sesion_usuario_cuenta_vigente' AND object_id = OBJECT_ID(N'dbo.sesion_usuario'))
+    CREATE NONCLUSTERED INDEX ix_sesion_usuario_cuenta_vigente ON dbo.sesion_usuario (id_cuenta_usuario) WHERE fecha_revocacion IS NULL;
+GO
+
+-- La sesion no cambia de dueno, de token, de inicio ni de IP, y una revocacion no se deshace ni se cambia (AFTER, para que OUTPUT INTO funcione) xd
+CREATE OR ALTER TRIGGER dbo.trg_sesion_usuario_inmutable ON dbo.sesion_usuario
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1
+               FROM inserted AS i
+               JOIN deleted AS d ON d.id_sesion_usuario = i.id_sesion_usuario
+               WHERE i.id_cuenta_usuario <> d.id_cuenta_usuario
+                  OR i.hash_token <> d.hash_token
+                  OR i.fecha_creacion <> d.fecha_creacion
+                  OR ISNULL(i.ip_cliente, '') <> ISNULL(d.ip_cliente, '')
+                  OR ISNULL(i.fecha_vencimiento, '19000101') <> ISNULL(d.fecha_vencimiento, '19000101')
+                  OR (d.fecha_revocacion IS NOT NULL AND (i.fecha_revocacion IS NULL OR i.fecha_revocacion <> d.fecha_revocacion OR i.motivo_revocacion <> d.motivo_revocacion)))
+        THROW 51083, N'La sesión no puede cambiar su dueño, su token ni su revocación.', 1;
+END;
+GO
+
+-- Correo de acceso siempre en minusculas y sin espacios en los extremos. Tiene que ser binario: con la intercalacion por defecto (que no distingue
+-- mayusculas) la comparacion seria siempre verdadera. Si alguna fila no cumple, la migracion se detiene antes de crear la restriccion xd
+SET NOCOUNT ON;
+IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario
+           WHERE correo_acceso IS NOT NULL
+                 AND (correo_acceso COLLATE Latin1_General_BIN2 <> LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2
+                      OR DATALENGTH(correo_acceso) <> DATALENGTH(LTRIM(RTRIM(correo_acceso)))))
+    THROW 50010, N'Hay correos de acceso con mayusculas o espacios en los extremos; normalicelos antes de aplicar 013_identidad_sesiones.sql.', 1;
+-- Una corrida anterior pudo crear la restriccion sin DATALENGTH: se vuelve a crear con la forma completa xd
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_cuenta_usuario_correo_normalizado' AND parent_object_id = OBJECT_ID(N'dbo.cuenta_usuario')
+           AND definition NOT LIKE N'%datalength%')
+    ALTER TABLE dbo.cuenta_usuario DROP CONSTRAINT ck_cuenta_usuario_correo_normalizado;
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_cuenta_usuario_correo_normalizado' AND parent_object_id = OBJECT_ID(N'dbo.cuenta_usuario'))
+    ALTER TABLE dbo.cuenta_usuario WITH CHECK
+        ADD CONSTRAINT ck_cuenta_usuario_correo_normalizado
+        CHECK (correo_acceso IS NULL OR (correo_acceso COLLATE Latin1_General_BIN2 = LOWER(LTRIM(RTRIM(correo_acceso))) COLLATE Latin1_General_BIN2
+                                         AND DATALENGTH(correo_acceso) = DATALENGTH(LTRIM(RTRIM(correo_acceso)))));
+GO
+
+-- Varios ciclos de baja y alta (revision de Codex de la PR 9): fecha_desactivacion y fecha_reactivacion guardan el ultimo evento de cada tipo y la
+-- bitacora guarda todos, asi que una segunda baja posterior a una alta no puede exigir alta >= baja. Solo se exige que una alta tenga una baja previa xd
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_cuenta_usuario_reactivacion' AND parent_object_id = OBJECT_ID(N'dbo.cuenta_usuario')
+           AND definition LIKE N'%>=%')
+BEGIN
+    ALTER TABLE dbo.cuenta_usuario DROP CONSTRAINT ck_cuenta_usuario_reactivacion;
+    ALTER TABLE dbo.cuenta_usuario WITH CHECK ADD CONSTRAINT ck_cuenta_usuario_reactivacion CHECK (fecha_reactivacion IS NULL OR fecha_desactivacion IS NOT NULL);
+END;
+GO
+
+-- Ayudante de migracion: amplia un CHECK de lista de valores POR UNION (lee lo vigente, agrega el valor, vuelve a crear con el mismo nombre y
+-- verifica que no se perdio ningun valor anterior), para que ninguna migracion borre el valor de otra. Interno; no se concede a la aplicacion.
+-- Se pedira a M0 como ayudante comun (diseno de M1, seccion 3.3); mientras tanto vive aqui xd
+CREATE OR ALTER PROCEDURE dbo.usp_ampliar_check_evento_cuenta
+    @nombre_check sysname,
+    @valor varchar(40)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @def nvarchar(max), @tabla nvarchar(300), @columna sysname, @resto nvarchar(max), @i int, @j int, @sql nvarchar(max), @lista nvarchar(max);
+    DECLARE @lits TABLE (v nvarchar(100) NOT NULL PRIMARY KEY);
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @nombre_check IS NULL OR @valor IS NULL OR @valor LIKE N'%''%' THROW 50011, N'Parametros no validos para ampliar el CHECK.', 1;
+        SELECT @def = cc.definition,
+               @tabla = QUOTENAME(OBJECT_SCHEMA_NAME(cc.parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(cc.parent_object_id))
+        FROM sys.check_constraints AS cc WHERE cc.name = @nombre_check;
+        IF @def IS NULL THROW 50011, N'La restriccion CHECK no existe.', 1;
+        SET @i = CHARINDEX(N'[', @def);
+        SET @j = CHARINDEX(N']', @def, @i + 1);
+        IF @i = 0 OR @j = 0 THROW 50011, N'No se pudo leer la columna de la restriccion.', 1;
+        SET @columna = SUBSTRING(@def, @i + 1, @j - @i - 1);
+        -- Solo una lista de valores: quitando los literales, las comparaciones con la columna, OR, parentesis y espacios no debe quedar nada.
+        -- Otra forma (por ejemplo NOT (...) OR motivo IS NOT NULL) se rechaza en lugar de reescribirla y perder su regla (revision de la PR 9) xd
+        DECLARE @esqueleto nvarchar(max) = @def, @a int, @b int;
+        WHILE CHARINDEX(N'''', @esqueleto) > 0
+        BEGIN
+            SET @a = CHARINDEX(N'''', @esqueleto);
+            SET @b = CHARINDEX(N'''', @esqueleto, @a + 1);
+            IF @b = 0 THROW 50011, N'Definicion con comillas sin cerrar.', 1;
+            SET @esqueleto = STUFF(@esqueleto, @a, @b - @a + 1, N'');
+        END;
+        SET @esqueleto = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@esqueleto, N'[' + @columna + N']=', N''), N' OR ', N''), N'(', N''), N')', N''), N' ', N'');
+        IF LEN(@esqueleto) > 0 THROW 50011, N'La restriccion no es una lista de valores; este ayudante no la amplia.', 1;
+        -- Los literales entre comillas simples de la definicion guardada ([col]='a' OR [col]='b') xd
+        SET @resto = @def;
+        WHILE 1 = 1
+        BEGIN
+            SET @i = CHARINDEX(N'''', @resto);
+            IF @i = 0 BREAK;
+            SET @j = CHARINDEX(N'''', @resto, @i + 1);
+            IF @j = 0 THROW 50011, N'Definicion con comillas sin cerrar.', 1;
+            IF NOT EXISTS (SELECT 1 FROM @lits WHERE v = SUBSTRING(@resto, @i + 1, @j - @i - 1))
+                INSERT INTO @lits (v) VALUES (SUBSTRING(@resto, @i + 1, @j - @i - 1));
+            SET @resto = SUBSTRING(@resto, @j + 1, LEN(@resto));
+        END;
+        IF EXISTS (SELECT 1 FROM @lits WHERE v = @valor COLLATE Latin1_General_BIN2) RETURN;
+        INSERT INTO @lits (v) VALUES (@valor);
+        SELECT @lista = STRING_AGG(CAST(N'''' + v + N'''' AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY v) FROM @lits;
+        BEGIN TRANSACTION;
+        SET @sql = N'ALTER TABLE ' + @tabla + N' DROP CONSTRAINT ' + QUOTENAME(@nombre_check) + N'; '
+                 + N'ALTER TABLE ' + @tabla + N' WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@nombre_check) + N' CHECK (' + QUOTENAME(@columna) + N' IN (' + @lista + N'));';
+        EXEC sys.sp_executesql @sql;
+        -- Verificacion: la definicion nueva contiene todos los literales anteriores y el nuevo xd
+        SELECT @def = cc.definition FROM sys.check_constraints AS cc WHERE cc.name = @nombre_check;
+        IF EXISTS (SELECT 1 FROM @lits WHERE CHARINDEX(N'''' + v + N'''', @def) = 0)
+            THROW 50011, N'La definicion nueva perdio un valor anterior.', 1;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- contact_changed (MED-10, SPEC-009/CA-16); no se agregan eventos de cierre ni de vencimiento de sesion (Q-2, P-10) xd
+EXEC dbo.usp_ampliar_check_evento_cuenta @nombre_check = N'ck_bitacora_evento_cuenta_evento_valido', @valor = 'contact_changed';
+GO
+
+-- ============================================================ xd
+-- Funciones xd
+-- ============================================================ xd
+
+-- Forma del acceso: 'email' si tiene arroba; 'staff' si cumple uno de los patrones de identificador institucional (ACC-10: DOC...@... es un correo); si no, NULL xd
+CREATE OR ALTER FUNCTION dbo.fn_tipo_acceso (@acceso nvarchar(254))
+RETURNS varchar(5)
+AS
+BEGIN
+    IF @acceso IS NULL RETURN NULL;
+    IF CHARINDEX(N'@', @acceso) > 0 RETURN 'email';
+    DECLARE @x nvarchar(254) = UPPER(LTRIM(RTRIM(@acceso))) COLLATE Latin1_General_BIN2;
+    IF @x LIKE N'DOC-[A-Z][A-Z][A-Z]-[0-9][0-9][0-9][0-9][0-9]' OR @x LIKE N'ADM-[0-9][0-9][0-9][0-9][0-9]'
+       OR @x LIKE N'REC-[0-9][0-9][0-9][0-9][0-9]' OR @x LIKE N'CAJ-[0-9][0-9][0-9][0-9][0-9]'
+        RETURN 'staff';
+    RETURN NULL;
+END;
+GO
+
+CREATE OR ALTER FUNCTION dbo.fn_normalizar_correo (@correo nvarchar(254))
+RETURNS nvarchar(254)
+AS
+BEGIN
+    RETURN LOWER(LTRIM(RTRIM(@correo)));
+END;
+GO
+
+-- Acceso tal como se guarda en la bitacora de intentos: correo en minusculas, identificador en mayusculas xd
+CREATE OR ALTER FUNCTION dbo.fn_normalizar_acceso (@acceso nvarchar(254))
+RETURNS nvarchar(254)
+AS
+BEGIN
+    RETURN CASE WHEN CHARINDEX(N'@', @acceso) > 0 THEN LOWER(LTRIM(RTRIM(@acceso))) ELSE UPPER(LTRIM(RTRIM(@acceso))) END;
+END;
+GO
+
+-- Una fila si la cuenta esta activa, es de rol patient y es la cuenta del paciente o la del tutor con vinculo activo (D-67: el tutor sigue viendo
+-- despues de los 18 mientras el vinculo exista). Es la funcion de revision de tutor que usan los demas modulos; un cambio de firma pasa por M1 xd
+CREATE OR ALTER FUNCTION dbo.fn_cuenta_puede_ver_paciente (@id_cuenta int, @id_paciente int)
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT CAST(1 AS bit) AS permitido
+    FROM dbo.cuenta_usuario AS cu
+    JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    WHERE cu.id_cuenta_usuario = @id_cuenta AND cu.activo = 1 AND r.codigo = 'patient'
+      AND (EXISTS (SELECT 1 FROM dbo.paciente AS p WHERE p.id_paciente = @id_paciente AND p.id_cuenta_usuario = cu.id_cuenta_usuario)
+           OR EXISTS (SELECT 1
+                      FROM dbo.paciente_tutor AS pt
+                      JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor
+                      WHERE pt.id_paciente = @id_paciente AND pt.activo = 1 AND t.id_cuenta_usuario = cu.id_cuenta_usuario))
+);
+GO
+
+-- Intentos fallidos consecutivos de un valor de acceso (SPEC-009/CA-18; D-103): los de la ventana que siguen al ultimo inicio de sesion correcto de la cuenta
+-- que ese acceso resuelve; un acceso desconocido cuenta todos los de la ventana. @ip_cliente nulo significa cualquier IP (el bloqueo es por acceso, no por IP) xd
+CREATE OR ALTER FUNCTION dbo.fn_intentos_fallidos_recientes (@acceso nvarchar(254), @ip_cliente varchar(45), @desde datetime2(3))
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT COUNT(*) AS failedCount
+    FROM dbo.bitacora_evento_cuenta AS b
+    WHERE b.tipo_evento = 'login_failed'
+      AND b.acceso_intentado = dbo.fn_normalizar_acceso(@acceso)
+      AND (@ip_cliente IS NULL OR b.ip_cliente = @ip_cliente)
+      AND b.fecha_registro >= @desde
+      AND NOT EXISTS (SELECT 1
+                      FROM dbo.bitacora_evento_cuenta AS s
+                      WHERE s.tipo_evento = 'login_succeeded'
+                        AND s.id_bitacora_evento_cuenta > b.id_bitacora_evento_cuenta
+                        AND s.id_cuenta_usuario = (SELECT TOP (1) cu.id_cuenta_usuario
+                                                   FROM dbo.cuenta_usuario AS cu
+                                                   WHERE cu.correo_acceso = dbo.fn_normalizar_correo(@acceso)
+                                                      OR cu.identificador_institucional = UPPER(LTRIM(RTRIM(@acceso)))))
+);
+GO
+
+-- Bloqueo de un valor de acceso (D-103): la racha son los fallos posteriores al ultimo inicio correcto de la cuenta que el acceso resuelve (sin limite
+-- de tiempo; un acceso desconocido cuenta todos sus fallos), de cualquier IP. Cada fallo numero multiplo de @max_intentos (el 5.o, 10.o...) dispara un
+-- bloqueo de @minutos_bloqueo desde ese fallo; no hay fallos durante un bloqueo porque la aplicacion rechaza antes de verificar la contrasena, asi que
+-- el siguiente ciclo de @max_intentos empieza al vencer. bloqueadoHasta es nulo si el ultimo disparo no existe; compararlo con la hora actual xd
+CREATE OR ALTER FUNCTION dbo.fn_bloqueo_acceso (@acceso nvarchar(254), @max_intentos int, @minutos_bloqueo int)
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH racha AS
+    (
+        SELECT b.fecha_registro AS fecha, ROW_NUMBER() OVER (ORDER BY b.id_bitacora_evento_cuenta) AS n
+        FROM dbo.bitacora_evento_cuenta AS b
+        WHERE b.tipo_evento = 'login_failed'
+          AND b.acceso_intentado = dbo.fn_normalizar_acceso(@acceso)
+          AND NOT EXISTS (SELECT 1
+                          FROM dbo.bitacora_evento_cuenta AS s
+                          WHERE s.tipo_evento = 'login_succeeded'
+                            AND s.id_bitacora_evento_cuenta > b.id_bitacora_evento_cuenta
+                            AND s.id_cuenta_usuario = (SELECT TOP (1) cu.id_cuenta_usuario
+                                                       FROM dbo.cuenta_usuario AS cu
+                                                       WHERE cu.correo_acceso = dbo.fn_normalizar_correo(@acceso)
+                                                          OR cu.identificador_institucional = UPPER(LTRIM(RTRIM(@acceso)))))
+    ), total AS (SELECT COUNT(*) AS n FROM racha)
+    SELECT t.n AS failedCount,
+           CASE WHEN t.n >= @max_intentos
+                THEN DATEADD(minute, @minutos_bloqueo, (SELECT r.fecha FROM racha AS r WHERE r.n = (t.n / @max_intentos) * @max_intentos))
+           END AS bloqueadoHasta
+    FROM total AS t
+);
+GO
+
+-- ============================================================ xd
+-- Credencial y sesion xd
+-- ============================================================ xd
+
+-- Unica lectura de un hash por acceso (CA-19). Devuelve la cuenta aunque este inactiva: la aplicacion verifica primero el hash y solo despues
+-- revela el estado (RNF-11). Sin candados ni eventos. Un acceso mal formado no devuelve filas xd
+CREATE OR ALTER PROCEDURE dbo.usp_obtener_credencial
+    @acceso nvarchar(4000)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @acceso IS NULL OR LEN(LTRIM(RTRIM(@acceso))) = 0 THROW 51009, N'Falta el acceso.', 1;
+    -- Parametro ancho: un acceso mas largo que cualquier correo o identificador no se trunca ni coincide; sigue el camino de cuenta desconocida (CA-02) xd
+    IF LEN(LTRIM(RTRIM(@acceso))) > 254
+    BEGIN
+        SELECT cu.id_cuenta_usuario AS accountId, r.codigo AS role, cu.hash_contrasena AS passwordHash, cu.activo AS isActive
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol WHERE 1 = 0;
+        RETURN;
+    END;
+    DECLARE @tipo varchar(5) = dbo.fn_tipo_acceso(@acceso);
+    SELECT cu.id_cuenta_usuario AS accountId, r.codigo AS role, cu.hash_contrasena AS passwordHash, cu.activo AS isActive
+    FROM dbo.cuenta_usuario AS cu
+    JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    WHERE (@tipo = 'email' AND cu.correo_acceso = dbo.fn_normalizar_correo(@acceso))
+       OR (@tipo = 'staff' AND cu.identificador_institucional = UPPER(LTRIM(RTRIM(@acceso))));
+END;
+GO
+
+-- Intento fallido: con la llave de la cuenta si hubo coincidencia, nulo si no; el acceso va siempre normalizado (CA-18 cuenta por valor de acceso) xd
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_intento_fallido
+    @id_cuenta int,
+    @acceso nvarchar(4000),
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF @acceso IS NULL OR LEN(LTRIM(RTRIM(@acceso))) = 0 THROW 51009, N'Falta el acceso.', 1;
+    INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, tipo_evento, acceso_intentado, tipo_actor, id_cuenta_actor, ip_cliente)
+    -- La bitacora guarda a lo mas 254 caracteres del acceso normalizado; el conteo de intentos recorta igual, asi que coinciden xd
+    VALUES (@id_cuenta, 'login_failed', LEFT(CASE WHEN CHARINDEX(N'@', @acceso) > 0 THEN LOWER(LTRIM(RTRIM(@acceso))) ELSE UPPER(LTRIM(RTRIM(@acceso))) END, 254), 'system', NULL, @ip_cliente);
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_contar_intentos_fallidos_con_referencia
+    @acceso nvarchar(4000),
+    @ip_cliente varchar(45) = NULL,
+    @ventana_minutos int,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @acceso IS NULL OR @ventana_minutos IS NULL OR @ventana_minutos < 1 OR @ventana_minutos > 1440 THROW 51009, N'Acceso o ventana no válidos.', 1;
+    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+    SET @acceso = LEFT(CASE WHEN CHARINDEX(N'@', @acceso) > 0 THEN LOWER(LTRIM(RTRIM(@acceso))) ELSE UPPER(LTRIM(RTRIM(@acceso))) END, 254);
+    SELECT f.failedCount FROM dbo.fn_intentos_fallidos_recientes(@acceso, @ip_cliente, DATEADD(minute, -@ventana_minutos, @ref)) AS f;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_contar_intentos_fallidos
+    @acceso nvarchar(4000),
+    @ip_cliente varchar(45) = NULL,
+    @ventana_minutos int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_contar_intentos_fallidos_con_referencia @acceso = @acceso, @ip_cliente = @ip_cliente, @ventana_minutos = @ventana_minutos, @fecha_referencia = NULL;
+END;
+GO
+
+-- Milisegundos que le faltan al bloqueo del acceso (0 si no esta bloqueado) y los fallos de la racha (D-103) xd
+CREATE OR ALTER PROCEDURE dbo.usp_consultar_bloqueo_acceso_con_referencia
+    @acceso nvarchar(4000),
+    @max_intentos int,
+    @minutos_bloqueo int,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @acceso IS NULL OR @max_intentos IS NULL OR @max_intentos < 1 OR @max_intentos > 1000 OR @minutos_bloqueo IS NULL OR @minutos_bloqueo < 1 OR @minutos_bloqueo > 1440
+        THROW 51009, N'Acceso o parámetros del bloqueo no válidos.', 1;
+    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+    SET @acceso = LEFT(CASE WHEN CHARINDEX(N'@', @acceso) > 0 THEN LOWER(LTRIM(RTRIM(@acceso))) ELSE UPPER(LTRIM(RTRIM(@acceso))) END, 254);
+    SELECT f.failedCount,
+           CASE WHEN f.bloqueadoHasta > @ref THEN DATEDIFF(millisecond, @ref, f.bloqueadoHasta) ELSE 0 END AS lockRemainingMs
+    FROM dbo.fn_bloqueo_acceso(@acceso, @max_intentos, @minutos_bloqueo) AS f;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_consultar_bloqueo_acceso
+    @acceso nvarchar(4000),
+    @max_intentos int,
+    @minutos_bloqueo int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_consultar_bloqueo_acceso_con_referencia @acceso = @acceso, @max_intentos = @max_intentos, @minutos_bloqueo = @minutos_bloqueo, @fecha_referencia = NULL;
+END;
+GO
+
+-- Clave del candado en proceso del inicio de sesion (D-103): CHECKSUM del acceso normalizado con la intercalacion de la base, que tambien iguala
+-- variantes de ancho, ligaduras y algunos caracteres ignorables; dos escrituras que la bitacora y la busqueda de cuenta tratan como iguales dan la
+-- misma clave (una colision solo serializa dos valores distintos). Se calcula para todo valor, exista o no la cuenta xd
+CREATE OR ALTER PROCEDURE dbo.usp_clave_candado_acceso
+    @acceso nvarchar(4000)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @acceso IS NULL OR LEN(LTRIM(RTRIM(@acceso))) = 0 THROW 51009, N'Falta el acceso.', 1;
+    DECLARE @normal nvarchar(254) = dbo.fn_normalizar_acceso(LEFT(CASE WHEN CHARINDEX(N'@', @acceso) > 0 THEN LOWER(LTRIM(RTRIM(@acceso))) ELSE UPPER(LTRIM(RTRIM(@acceso))) END, 254));
+    SELECT CHECKSUM(@normal) AS lockKey;
+END;
+GO
+
+-- Actor de una sesion: conjunto 1 con la cuenta y su identidad; conjunto 2 con los pacientes que la cuenta puede ver (el propio y los menores con
+-- vinculo activo de tutor). Interno; no se concede a la aplicacion xd
+CREATE OR ALTER PROCEDURE dbo.usp_leer_actor_sesion
+    @id_cuenta int,
+    @id_sesion bigint
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT @id_sesion AS sessionId,
+           cu.id_cuenta_usuario AS accountId,
+           r.codigo AS role,
+           cu.identificador_institucional AS identifier,
+           COALESCE(CASE WHEN d.id_doctor IS NOT NULL THEN dbo.fn_nombre_doctor(d.id_doctor) END,
+                    e.nombre + N' ' + e.apellido_paterno,
+                    p.nombre + N' ' + p.apellido_paterno,
+                    t.nombre + N' ' + t.apellido_paterno,
+                    r.nombre) AS displayName,
+           p.id_paciente AS patientId,
+           e.id_empleado AS employeeId,
+           d.id_doctor AS doctorId
+    FROM dbo.cuenta_usuario AS cu
+    JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    LEFT JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario
+    LEFT JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+    LEFT JOIN dbo.paciente AS p ON p.id_cuenta_usuario = cu.id_cuenta_usuario
+    LEFT JOIN dbo.tutor AS t ON t.id_cuenta_usuario = cu.id_cuenta_usuario
+    WHERE cu.id_cuenta_usuario = @id_cuenta;
+
+    DECLARE @hoy date = CAST(dbo.fn_hora_local(SYSUTCDATETIME()) AS date);
+    SELECT x.patientId, x.name, x.birthDate, x.isOwn, x.isMinor
+    FROM (
+        SELECT p.id_paciente AS patientId,
+               p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS name,
+               CONVERT(char(10), p.fecha_nacimiento, 23) AS birthDate,
+               CAST(1 AS bit) AS isOwn,
+               CAST(CASE WHEN dbo.fn_edad_paciente(p.fecha_nacimiento, @hoy) < 18 THEN 1 ELSE 0 END AS bit) AS isMinor
+        FROM dbo.paciente AS p
+        WHERE p.id_cuenta_usuario = @id_cuenta
+        UNION ALL
+        SELECT p.id_paciente,
+               p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N''),
+               CONVERT(char(10), p.fecha_nacimiento, 23),
+               CAST(0 AS bit),
+               CAST(CASE WHEN dbo.fn_edad_paciente(p.fecha_nacimiento, @hoy) < 18 THEN 1 ELSE 0 END AS bit)
+        FROM dbo.paciente_tutor AS pt
+        JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor
+        JOIN dbo.paciente AS p ON p.id_paciente = pt.id_paciente
+        WHERE pt.activo = 1 AND t.id_cuenta_usuario = @id_cuenta
+    ) AS x
+    ORDER BY x.isOwn DESC, x.patientId;
+END;
+GO
+
+-- Resuelve una sesion sin tocar nada: la cuenta, su rol y la sesion; 51075 si no existe, esta revocada, vencio por vida maxima o la cuenta esta inactiva.
+-- Interno; los procedimientos publicos con token lo usan para obtener el actor xd
+CREATE OR ALTER PROCEDURE dbo.usp_resolver_sesion
+    @hash_token binary(32),
+    @fecha_referencia datetime2(3),
+    @id_cuenta int OUTPUT,
+    @rol varchar(20) OUTPUT,
+    @id_sesion bigint = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @hash_token IS NULL OR DATALENGTH(@hash_token) <> 32 THROW 51009, N'Token de sesión no válido.', 1;
+    SELECT @id_cuenta = NULL, @rol = NULL, @id_sesion = NULL;
+    SELECT @id_sesion = s.id_sesion_usuario, @id_cuenta = cu.id_cuenta_usuario, @rol = r.codigo
+    FROM dbo.sesion_usuario AS s
+    JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = s.id_cuenta_usuario
+    JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    WHERE s.hash_token = @hash_token AND s.fecha_revocacion IS NULL AND cu.activo = 1
+      AND (s.fecha_vencimiento IS NULL OR s.fecha_vencimiento > ISNULL(@fecha_referencia, SYSUTCDATETIME()));
+    IF @id_sesion IS NULL THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+END;
+GO
+
+-- Revoca todas las sesiones vigentes de una cuenta (salvo, si se indica, una); interno, lo llaman la baja de cuentas y el cambio de contrasena.
+-- Devuelve el numero de sesiones revocadas por @revocadas xd
+CREATE OR ALTER PROCEDURE dbo.usp_revocar_sesiones_cuenta
+    @id_cuenta int,
+    @motivo varchar(24),
+    @fecha_referencia datetime2(3),
+    @excepto_sesion bigint = NULL,
+    @revocadas int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_cuenta IS NULL OR @motivo IS NULL THROW 51009, N'Faltan la cuenta o el motivo.', 1;
+    UPDATE dbo.sesion_usuario
+    SET fecha_revocacion = CASE WHEN @fecha_referencia < fecha_creacion THEN fecha_creacion ELSE @fecha_referencia END, motivo_revocacion = @motivo
+    WHERE id_cuenta_usuario = @id_cuenta AND fecha_revocacion IS NULL AND (@excepto_sesion IS NULL OR id_sesion_usuario <> @excepto_sesion);
+    SET @revocadas = @@ROWCOUNT;
+END;
+GO
+
+-- Inicio de sesion: la aplicacion ya verifico la contrasena (D-88) y manda el hash verificado; aqui se hace compare-and-set bajo candado de la cuenta.
+-- La verificacion de la red del personal la hace la aplicacion antes de llamar. @minutos_vida_maxima NULL = sin limite absoluto (Q-2). @hash_nuevo es el
+-- rehash por parametros nuevos de Argon2id. Varias sesiones por cuenta (P-10: "una sola" seria una rama aqui y un caso de prueba) xd
+CREATE OR ALTER PROCEDURE dbo.usp_iniciar_sesion_con_referencia
+    @id_cuenta int,
+    @hash_verificado varchar(8000),
+    @hash_token binary(32),
+    @ip_cliente varchar(45) = NULL,
+    @minutos_vida_maxima int = NULL,
+    @hash_nuevo varchar(8000) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @numero int, @ref datetime2(3), @hash_guardado varchar(255), @activo bit, @rol varchar(20), @id_sesion bigint;
+    -- Parametros anchos: ningun hash se trunca antes de validarse; el verificado debe ser Argon2id, asi un marcador de semilla nunca abre sesion (D-88) xd
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @id_cuenta IS NULL OR @hash_verificado IS NULL OR @hash_verificado NOT LIKE '$argon2id$%' OR LEN(@hash_verificado) > 255
+           OR @hash_token IS NULL OR DATALENGTH(@hash_token) <> 32
+           OR LEN(@hash_nuevo) > 255
+           OR (@minutos_vida_maxima IS NOT NULL AND @minutos_vida_maxima < 1)
+           OR (@hash_nuevo IS NOT NULL AND @hash_nuevo NOT LIKE '$argon2id$%')
+            THROW 51009, N'Datos de inicio de sesión no válidos.', 1;
+        BEGIN TRANSACTION;
+        -- Primero la fila de la cuenta: inicio, cambio de contrasena, cambio de correo y baja se serializan entre si xd
+        SELECT @hash_guardado = cu.hash_contrasena, @activo = cu.activo, @rol = r.codigo
+        FROM dbo.cuenta_usuario AS cu WITH (UPDLOCK, HOLDLOCK)
+        JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        WHERE cu.id_cuenta_usuario = @id_cuenta;
+        IF @rol IS NULL THROW 51009, N'La cuenta no existe.', 1;
+        IF @activo = 0 THROW 51076, N'La cuenta está inactiva.', 1;
+        IF @hash_guardado IS NULL OR @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_verificado COLLATE Latin1_General_BIN2
+            THROW 51077, N'La contraseña cambió mientras se procesaba la solicitud. Intente de nuevo.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        IF @hash_nuevo IS NOT NULL
+            UPDATE dbo.cuenta_usuario SET hash_contrasena = @hash_nuevo WHERE id_cuenta_usuario = @id_cuenta;
+        INSERT INTO dbo.sesion_usuario (id_cuenta_usuario, hash_token, fecha_creacion, fecha_ultima_actividad, fecha_vencimiento, ip_cliente)
+        VALUES (@id_cuenta, @hash_token, @ref, @ref, CASE WHEN @minutos_vida_maxima IS NULL THEN NULL ELSE DATEADD(minute, @minutos_vida_maxima, @ref) END, @ip_cliente);
+        SET @id_sesion = SCOPE_IDENTITY();
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, tipo_evento, tipo_actor, id_cuenta_actor, ip_cliente, fecha_registro)
+        VALUES (@id_cuenta, 'login_succeeded', @rol, @id_cuenta, @ip_cliente, @ref);
+        COMMIT TRANSACTION;
+        EXEC dbo.usp_leer_actor_sesion @id_cuenta = @id_cuenta, @id_sesion = @id_sesion;
+    END TRY
+    BEGIN CATCH
+        SET @numero = ERROR_NUMBER();
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF @numero IN (2601, 2627) THROW 51009, N'Datos de inicio de sesión no válidos.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_iniciar_sesion
+    @id_cuenta int,
+    @hash_verificado varchar(8000),
+    @hash_token binary(32),
+    @ip_cliente varchar(45) = NULL,
+    @minutos_vida_maxima int = NULL,
+    @hash_nuevo varchar(8000) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_iniciar_sesion_con_referencia @id_cuenta = @id_cuenta, @hash_verificado = @hash_verificado, @hash_token = @hash_token,
+        @ip_cliente = @ip_cliente, @minutos_vida_maxima = @minutos_vida_maxima, @hash_nuevo = @hash_nuevo, @fecha_referencia = NULL;
+END;
+GO
+
+-- Valida la sesion de una peticion: lectura sin candados; si venció o la cuenta esta inactiva, la revoca (UPDATE de un renglon) y da 51075; si no, refresca
+-- la ultima actividad con UPDATE condicionado a que siga vigente, asi una baja que se cuele entre los dos pasos hace que el UPDATE no afecte filas y la
+-- sesion se rechace. @minutos_inactividad NULL desactiva el vencimiento por inactividad (Q-2) xd
+CREATE OR ALTER PROCEDURE dbo.usp_validar_sesion_con_referencia
+    @hash_token binary(32),
+    @minutos_inactividad int = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+    DECLARE @id_sesion bigint, @id_cuenta int, @revocada datetime2(3), @ultima datetime2(3), @vence datetime2(3), @activa bit, @motivo varchar(24);
+    IF @hash_token IS NULL OR DATALENGTH(@hash_token) <> 32 OR (@minutos_inactividad IS NOT NULL AND @minutos_inactividad < 1)
+        THROW 51009, N'Token de sesión no válido.', 1;
+    SELECT @id_sesion = s.id_sesion_usuario, @id_cuenta = s.id_cuenta_usuario, @revocada = s.fecha_revocacion,
+           @ultima = s.fecha_ultima_actividad, @vence = s.fecha_vencimiento, @activa = cu.activo
+    FROM dbo.sesion_usuario AS s
+    JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = s.id_cuenta_usuario
+    WHERE s.hash_token = @hash_token;
+    IF @id_sesion IS NULL OR @revocada IS NOT NULL THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+    SET @motivo = CASE WHEN @activa = 0 THEN 'account_deactivated'
+                       WHEN @vence IS NOT NULL AND @vence <= @ref THEN 'absolute_expired'
+                       WHEN @minutos_inactividad IS NOT NULL AND @ultima < DATEADD(minute, -@minutos_inactividad, @ref) THEN 'idle_expired' END;
+    IF @motivo IS NOT NULL
+    BEGIN
+        UPDATE dbo.sesion_usuario SET fecha_revocacion = CASE WHEN @ref < fecha_creacion THEN fecha_creacion ELSE @ref END, motivo_revocacion = @motivo
+        WHERE id_sesion_usuario = @id_sesion AND fecha_revocacion IS NULL;
+        THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+    END;
+    DECLARE @t TABLE (id bigint NOT NULL);
+    UPDATE dbo.sesion_usuario
+    SET fecha_ultima_actividad = CASE WHEN @ref > fecha_ultima_actividad THEN @ref ELSE fecha_ultima_actividad END
+    OUTPUT inserted.id_sesion_usuario INTO @t (id)
+    WHERE id_sesion_usuario = @id_sesion AND fecha_revocacion IS NULL;
+    IF NOT EXISTS (SELECT 1 FROM @t) THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+    EXEC dbo.usp_leer_actor_sesion @id_cuenta = @id_cuenta, @id_sesion = @id_sesion;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_validar_sesion
+    @hash_token binary(32),
+    @minutos_inactividad int = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_validar_sesion_con_referencia @hash_token = @hash_token, @minutos_inactividad = @minutos_inactividad, @fecha_referencia = NULL;
+END;
+GO
+
+-- Cerrar sesion (D-65): revoca solo esa sesion; idempotente (ended = 0 si ya estaba cerrada o no existia); no toca nada mas y no escribe evento (Q-2, P-10) xd
+CREATE OR ALTER PROCEDURE dbo.usp_cerrar_sesion_con_referencia
+    @hash_token binary(32),
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @hash_token IS NULL OR DATALENGTH(@hash_token) <> 32 THROW 51009, N'Token de sesión no válido.', 1;
+    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+    UPDATE dbo.sesion_usuario
+    SET fecha_revocacion = CASE WHEN @ref < fecha_creacion THEN fecha_creacion ELSE @ref END, motivo_revocacion = 'logout'
+    WHERE hash_token = @hash_token AND fecha_revocacion IS NULL;
+    SELECT CAST(CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END AS bit) AS ended;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_cerrar_sesion
+    @hash_token binary(32)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_cerrar_sesion_con_referencia @hash_token = @hash_token, @fecha_referencia = NULL;
+END;
+GO
+
+-- Hash actual de la cuenta de una sesion vigente, para que la aplicacion verifique la contrasena actual antes de un cambio (CA-14) xd
+CREATE OR ALTER PROCEDURE dbo.usp_obtener_credencial_sesion
+    @hash_token binary(32)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @id_cuenta int, @rol varchar(20);
+    EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = NULL, @id_cuenta = @id_cuenta OUTPUT, @rol = @rol OUTPUT;
+    SELECT cu.id_cuenta_usuario AS accountId, cu.hash_contrasena AS passwordHash FROM dbo.cuenta_usuario AS cu WHERE cu.id_cuenta_usuario = @id_cuenta;
+END;
+GO
+
+-- ============================================================ xd
+-- Cambios de credenciales propios xd
+-- ============================================================ xd
+
+-- Contrasena propia (D-64, MED-10, CA-14, CA-17): la aplicacion verifico la actual y manda el hash que verifico; aqui se compara bajo candado de la cuenta
+-- (compare-and-set: 51077 si cambio). El hash nuevo debe ser Argon2id. Por omision revoca las otras sesiones (SPEC-009: el dueno puede declinarlo).
+-- No depende del rol; la ruta lo abre a paciente y doctor xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_contrasena_propia_con_referencia
+    @hash_token binary(32),
+    @hash_actual_verificado varchar(8000),
+    @hash_nuevo varchar(8000),
+    @revocar_otras bit = 1,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @id_cuenta int, @rol varchar(20), @id_sesion bigint, @hash_guardado varchar(255);
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @hash_actual_verificado IS NULL OR @hash_nuevo IS NULL OR @hash_nuevo NOT LIKE '$argon2id$%' OR LEN(@hash_nuevo) > 255 OR @revocar_otras IS NULL
+            THROW 51009, N'Datos de cambio de contraseña no válidos.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_cuenta OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
+        BEGIN TRANSACTION;
+        SELECT @hash_guardado = hash_contrasena FROM dbo.cuenta_usuario WITH (UPDLOCK, HOLDLOCK) WHERE id_cuenta_usuario = @id_cuenta;
+        -- La sesion pudo cerrarse entre la resolucion y el candado xd
+        IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario WHERE id_sesion_usuario = @id_sesion AND fecha_revocacion IS NULL)
+            THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+        IF @hash_guardado IS NULL OR @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_actual_verificado COLLATE Latin1_General_BIN2
+            THROW 51077, N'La contraseña cambió mientras se procesaba la solicitud. Intente de nuevo.', 1;
+        UPDATE dbo.cuenta_usuario SET hash_contrasena = @hash_nuevo WHERE id_cuenta_usuario = @id_cuenta;
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, tipo_evento, tipo_actor, id_cuenta_actor, fecha_registro)
+        VALUES (@id_cuenta, 'password_changed', @rol, @id_cuenta, @ref);
+        IF @revocar_otras = 1
+            EXEC dbo.usp_revocar_sesiones_cuenta @id_cuenta = @id_cuenta, @motivo = 'password_changed', @fecha_referencia = @ref, @excepto_sesion = @id_sesion;
+        SELECT @ref AS changedAt;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_contrasena_propia
+    @hash_token binary(32),
+    @hash_actual_verificado varchar(8000),
+    @hash_nuevo varchar(8000),
+    @revocar_otras bit = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_cambiar_contrasena_propia_con_referencia @hash_token = @hash_token, @hash_actual_verificado = @hash_actual_verificado,
+        @hash_nuevo = @hash_nuevo, @revocar_otras = @revocar_otras, @fecha_referencia = NULL;
+END;
+GO
+
+-- Correo de acceso propio (D-64, CA-15): solo rol patient. Candado correo_<SHA-256 hex del correo> y luego la fila de la cuenta (orden de candados del diseno,
+-- seccion 4.2: nombre publicado como interfaz para quien cree o ligue una cuenta de paciente). Un correo ya usado da 51078; el mismo correo es exito sin cambio xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_correo_acceso_propio_con_referencia
+    @hash_token binary(32),
+    @hash_actual_verificado varchar(8000),
+    @correo_nuevo nvarchar(4000),
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @id_cuenta int, @rol varchar(20), @id_sesion bigint, @hash_guardado varchar(255), @actual nvarchar(254), @correo nvarchar(4000);
+    DECLARE @rc int, @recurso nvarchar(255), @numero int;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        -- Se normaliza sobre el parametro ancho (fn_normalizar_correo recibe 254 y truncaria); blancos y caracteres de control se rechazan en binario xd
+        SET @correo = LOWER(LTRIM(RTRIM(@correo_nuevo)));
+        IF @hash_actual_verificado IS NULL OR @correo IS NULL OR LEN(@correo) = 0 OR LEN(@correo) > 254 OR @correo COLLATE Latin1_General_BIN2 LIKE N'%[' + NCHAR(1) + N'-' + NCHAR(32) + NCHAR(127) + NCHAR(160) + NCHAR(8203) + NCHAR(65279) + N']%'
+           OR LEN(@correo) - LEN(REPLACE(@correo, N'@', N'')) <> 1 OR @correo NOT LIKE N'_%@_%._%'
+            THROW 51009, N'El correo no es válido.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_cuenta OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
+        IF @rol <> 'patient' THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        BEGIN TRANSACTION;
+        SET @recurso = N'correo_' + CONVERT(nvarchar(64), HASHBYTES('SHA2_256', @correo), 2);
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SELECT @hash_guardado = hash_contrasena, @actual = correo_acceso FROM dbo.cuenta_usuario WITH (UPDLOCK, HOLDLOCK) WHERE id_cuenta_usuario = @id_cuenta;
+        IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario WHERE id_sesion_usuario = @id_sesion AND fecha_revocacion IS NULL)
+            THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+        IF @hash_guardado IS NULL OR @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_actual_verificado COLLATE Latin1_General_BIN2
+            THROW 51077, N'La contraseña cambió mientras se procesaba la solicitud. Intente de nuevo.', 1;
+        IF @actual IS NULL OR @actual COLLATE Latin1_General_BIN2 <> @correo COLLATE Latin1_General_BIN2
+        BEGIN
+            IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario WHERE correo_acceso = @correo AND id_cuenta_usuario <> @id_cuenta)
+                THROW 51078, N'Ya existe una cuenta con este correo.', 1;
+            UPDATE dbo.cuenta_usuario SET correo_acceso = @correo WHERE id_cuenta_usuario = @id_cuenta;
+            INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, tipo_evento, tipo_actor, id_cuenta_actor, fecha_registro)
+            VALUES (@id_cuenta, 'login_email_changed', @rol, @id_cuenta, @ref);
+        END;
+        SELECT @correo AS loginEmail, @ref AS changedAt;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        SET @numero = ERROR_NUMBER();
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF @numero IN (2601, 2627) THROW 51078, N'Ya existe una cuenta con este correo.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_correo_acceso_propio
+    @hash_token binary(32),
+    @hash_actual_verificado varchar(8000),
+    @correo_nuevo nvarchar(4000)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_cambiar_correo_acceso_propio_con_referencia @hash_token = @hash_token, @hash_actual_verificado = @hash_actual_verificado,
+        @correo_nuevo = @correo_nuevo, @fecha_referencia = NULL;
+END;
+GO
+
+-- Contacto propio del personal (MED-10, CA-16): solo correo de contacto y telefono del registro de empleado; por construccion no toca identificador,
+-- nombre, especialidad ni rol (RN-43, D-71). NULL borra el dato xd
+CREATE OR ALTER PROCEDURE dbo.usp_actualizar_contacto_propio_personal_con_referencia
+    @hash_token binary(32),
+    @correo_contacto nvarchar(4000) = NULL,
+    @telefono varchar(8000) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @id_cuenta int, @rol varchar(20), @id_sesion bigint, @id_empleado int, @correo nvarchar(4000);
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        SET @correo = NULLIF(LTRIM(RTRIM(@correo_contacto)), N'');
+        SET @telefono = NULLIF(LTRIM(RTRIM(@telefono)), '');
+        -- Parametros anchos: nada se trunca antes de validarse (revision de la PR 9) xd
+        IF @correo IS NOT NULL AND (LEN(@correo) > 254 OR @correo COLLATE Latin1_General_BIN2 LIKE N'%[' + NCHAR(1) + N'-' + NCHAR(32) + NCHAR(127) + NCHAR(160) + NCHAR(8203) + NCHAR(65279) + N']%' OR LEN(@correo) - LEN(REPLACE(@correo, N'@', N'')) <> 1 OR @correo NOT LIKE N'_%@_%._%')
+            THROW 51009, N'El correo de contacto no es válido.', 1;
+        IF @telefono IS NOT NULL AND (LEN(@telefono) > 20 OR PATINDEX('%[^0-9 +-]%', @telefono) > 0)
+            THROW 51009, N'El teléfono no es válido.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_cuenta OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
+        BEGIN TRANSACTION;
+        SELECT @id_empleado = e.id_empleado FROM dbo.empleado AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_cuenta_usuario = @id_cuenta;
+        IF @id_empleado IS NULL THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        UPDATE dbo.empleado SET correo_contacto = @correo, telefono = @telefono WHERE id_empleado = @id_empleado;
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_empleado, tipo_evento, tipo_actor, id_cuenta_actor, fecha_registro)
+        VALUES (@id_cuenta, @id_empleado, 'contact_changed', @rol, @id_cuenta, @ref);
+        SELECT @correo AS contactEmail, @telefono AS phone;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_actualizar_contacto_propio_personal
+    @hash_token binary(32),
+    @correo_contacto nvarchar(4000) = NULL,
+    @telefono varchar(8000) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_actualizar_contacto_propio_personal_con_referencia @hash_token = @hash_token, @correo_contacto = @correo_contacto, @telefono = @telefono, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Estado de cuentas (D-35, D-47; un solo escritor, propuesta del diseno de M1) xd
+-- ============================================================ xd
+
+-- Interno, sin concesion. Matriz: el administrador solo sobre cuentas de recepcion (D-47); recepcion sobre doctor, cajero y paciente (D-35); una cuenta de
+-- administrador nunca es destino (P-02); cualquier otra combinacion es "destino no permitido" (D-71: nunca cambia el rol). Al desactivar revoca todas las
+-- sesiones en la misma transaccion. @sincronizar_empleado = 1 pone el mismo valor en empleado.activo y doctor.activo: PROVISIONAL (R10, el dueno no ha
+-- decidido cual marca manda; hoy la agenda exige las dos). Devuelve por parametros, no por conjunto de resultados xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_cuenta_interno
+    @id_cuenta_objetivo int,
+    @activar bit,
+    @motivo nvarchar(4000),
+    @id_cuenta_actor int,
+    @ip_cliente varchar(45) = NULL,
+    @sincronizar_empleado bit = 0,
+    @fecha_referencia datetime2(3) = NULL,
+    @r_activo bit = NULL OUTPUT,
+    @r_cambiado datetime2(3) = NULL OUTPUT,
+    @r_revocadas int = NULL OUTPUT,
+    @r_id_empleado int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @rol_actor varchar(20), @activo_actor bit, @rol_objetivo varchar(20), @activo_objetivo bit, @permitido bit = 0;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @id_cuenta_objetivo IS NULL OR @activar IS NULL OR @id_cuenta_actor IS NULL OR @sincronizar_empleado IS NULL THROW 51009, N'Datos de estado de cuenta no válidos.', 1;
+        SET @motivo = LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(@motivo, NCHAR(9), N' '), NCHAR(13), N' '), NCHAR(10), N' ')));
+        IF @motivo IS NULL OR LEN(@motivo) = 0 OR LEN(@motivo) > 300 THROW 51009, N'El motivo es obligatorio y no puede pasar de 300 caracteres.', 1;
+        BEGIN TRANSACTION;
+        SELECT @rol_objetivo = r.codigo, @activo_objetivo = cu.activo
+        FROM dbo.cuenta_usuario AS cu WITH (UPDLOCK, HOLDLOCK) JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        WHERE cu.id_cuenta_usuario = @id_cuenta_objetivo;
+        IF @rol_objetivo IS NULL THROW 51081, N'La cuenta no existe.', 1;
+        SELECT @rol_actor = r.codigo, @activo_actor = cu.activo
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        WHERE cu.id_cuenta_usuario = @id_cuenta_actor;
+        IF @rol_actor IS NULL OR @activo_actor = 0 THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        IF @rol_actor = 'administrator' AND @rol_objetivo = 'receptionist' SET @permitido = 1;
+        IF @rol_actor = 'receptionist' AND @rol_objetivo IN ('doctor', 'cashier', 'patient') SET @permitido = 1;
+        IF @permitido = 0 THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        IF @activo_objetivo = @activar THROW 51080, N'La cuenta ya está en ese estado.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        SELECT @r_id_empleado = e.id_empleado FROM dbo.empleado AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_cuenta_usuario = @id_cuenta_objetivo;
+        IF @activar = 1
+            UPDATE dbo.cuenta_usuario SET activo = 1, fecha_reactivacion = @ref WHERE id_cuenta_usuario = @id_cuenta_objetivo;
+        ELSE
+            UPDATE dbo.cuenta_usuario SET activo = 0, fecha_desactivacion = @ref WHERE id_cuenta_usuario = @id_cuenta_objetivo;
+        IF @sincronizar_empleado = 1 AND @r_id_empleado IS NOT NULL
+        BEGIN
+            UPDATE dbo.empleado SET activo = @activar WHERE id_empleado = @r_id_empleado;
+            UPDATE dbo.doctor SET activo = @activar WHERE id_doctor = @r_id_empleado;
+        END;
+        SET @r_revocadas = 0;
+        IF @activar = 0
+            EXEC dbo.usp_revocar_sesiones_cuenta @id_cuenta = @id_cuenta_objetivo, @motivo = 'account_deactivated', @fecha_referencia = @ref, @revocadas = @r_revocadas OUTPUT;
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_empleado, tipo_evento, tipo_actor, id_cuenta_actor, ip_cliente, motivo, fecha_registro)
+        VALUES (@id_cuenta_objetivo, @r_id_empleado, CASE WHEN @activar = 1 THEN 'reactivated' ELSE 'deactivated' END, @rol_actor, @id_cuenta_actor, @ip_cliente, @motivo, @ref);
+        SET @r_activo = @activar;
+        SET @r_cambiado = @ref;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- El administrador desactiva o reactiva cuentas de recepcion (D-47, UI-A02). El actor sale de la sesion; la recepcionista no tiene bloqueos de agenda,
+-- asi que no sincroniza empleado (R10 abierta) xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia
+    @hash_token binary(32),
+    @id_cuenta_objetivo int,
+    @activar bit,
+    @motivo nvarchar(4000),
+    @ip_cliente varchar(45) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME()), @id_actor int, @rol varchar(20);
+    DECLARE @activo bit, @cambiado datetime2(3), @revocadas int, @id_empleado int;
+    EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_actor OUTPUT, @rol = @rol OUTPUT;
+    IF @rol <> 'administrator' THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+    EXEC dbo.usp_cambiar_estado_cuenta_interno @id_cuenta_objetivo = @id_cuenta_objetivo, @activar = @activar, @motivo = @motivo, @id_cuenta_actor = @id_actor,
+        @ip_cliente = @ip_cliente, @sincronizar_empleado = 0, @fecha_referencia = @ref,
+        @r_activo = @activo OUTPUT, @r_cambiado = @cambiado OUTPUT, @r_revocadas = @revocadas OUTPUT, @r_id_empleado = @id_empleado OUTPUT;
+    SELECT @id_cuenta_objetivo AS accountId, @activo AS isActive, @cambiado AS changedAt, @revocadas AS revokedSessions;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_cuenta_recepcionista
+    @hash_token binary(32),
+    @id_cuenta_objetivo int,
+    @activar bit,
+    @motivo nvarchar(4000),
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_cambiar_estado_cuenta_recepcionista_con_referencia @hash_token = @hash_token, @id_cuenta_objetivo = @id_cuenta_objetivo, @activar = @activar,
+        @motivo = @motivo, @ip_cliente = @ip_cliente, @fecha_referencia = NULL;
+END;
+GO
+
+-- Recepcion desactiva o reactiva cuentas de doctor y cajero a partir de su empleado (D-35; SPEC-004 conducta 7). La ruta va por empleado y el interno por
+-- cuenta, asi que aqui se traduce. Sin cuenta (un tecnico) o inexistente: 51081; recepcionista o administrador como destino: 51079.
+-- BLOQUEADO POR M2: la DESACTIVACION de un doctor exige fn_bloqueos_baja_doctor (REC-35, citas futuras); mientras no exista se rechaza siempre con 51079
+-- y no cambia nada. La reactivacion del doctor y todo el camino del cajero no esperan xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_cuenta_personal_con_referencia
+    @hash_token binary(32),
+    @id_empleado int,
+    @activar bit,
+    @motivo nvarchar(4000),
+    @ip_cliente varchar(45) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME()), @id_actor int, @rol varchar(20), @id_cuenta int, @rol_objetivo varchar(20);
+    DECLARE @activo bit, @cambiado datetime2(3), @revocadas int, @id_emp_salida int;
+    IF @id_empleado IS NULL OR @activar IS NULL THROW 51009, N'Datos de estado de cuenta no válidos.', 1;
+    EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_actor OUTPUT, @rol = @rol OUTPUT;
+    IF @rol <> 'receptionist' THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+    SELECT @id_cuenta = e.id_cuenta_usuario, @rol_objetivo = r.codigo
+    FROM dbo.empleado AS e
+    LEFT JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario
+    LEFT JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    WHERE e.id_empleado = @id_empleado;
+    IF @id_cuenta IS NULL THROW 51081, N'La cuenta no existe.', 1;
+    IF @rol_objetivo NOT IN ('doctor', 'cashier') THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+    IF @rol_objetivo = 'doctor' AND @activar = 0 THROW 51079, N'La baja de un médico espera la revisión de sus citas futuras (REC-35).', 1;
+    EXEC dbo.usp_cambiar_estado_cuenta_interno @id_cuenta_objetivo = @id_cuenta, @activar = @activar, @motivo = @motivo, @id_cuenta_actor = @id_actor,
+        @ip_cliente = @ip_cliente, @sincronizar_empleado = 1, @fecha_referencia = @ref,
+        @r_activo = @activo OUTPUT, @r_cambiado = @cambiado OUTPUT, @r_revocadas = @revocadas OUTPUT, @r_id_empleado = @id_emp_salida OUTPUT;
+    SELECT @id_cuenta AS accountId, @id_empleado AS employeeId, @activo AS isActive, @cambiado AS changedAt, @revocadas AS revokedSessions;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_cuenta_personal
+    @hash_token binary(32),
+    @id_empleado int,
+    @activar bit,
+    @motivo nvarchar(4000),
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_cambiar_estado_cuenta_personal_con_referencia @hash_token = @hash_token, @id_empleado = @id_empleado, @activar = @activar,
+        @motivo = @motivo, @ip_cliente = @ip_cliente, @fecha_referencia = NULL;
+END;
+GO
+
+-- Cuentas de recepcion para el administrador (UI-A02); sin hash ni correo de acceso xd
+CREATE OR ALTER VIEW dbo.vw_cuentas_recepcion_admin
+AS
+SELECT cu.id_cuenta_usuario AS accountId,
+       cu.identificador_institucional AS identifier,
+       e.nombre + N' ' + e.apellido_paterno + ISNULL(N' ' + e.apellido_materno, N'') AS name,
+       cu.activo AS isActive,
+       cu.fecha_creacion AS createdAt,
+       cu.fecha_desactivacion AS deactivatedAt,
+       cu.fecha_reactivacion AS reactivatedAt
+FROM dbo.cuenta_usuario AS cu
+JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario
+WHERE r.codigo = 'receptionist';
+GO
+
+-- ============================================================ xd
+-- Lecturas del paciente revisadas en SQL (CA-08, CA-09) xd
+-- ============================================================ xd
+
+-- Citas del paciente o de un menor con vinculo activo: la cuenta debe poder verlo (51082). Las columnas son las de vw_citas_paciente sin id_paciente xd
+CREATE OR ALTER PROCEDURE dbo.usp_listar_citas_paciente
+    @id_cuenta_actor int,
+    @id_paciente int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_cuenta_actor IS NULL OR @id_paciente IS NULL THROW 51009, N'Faltan la cuenta o el paciente.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente)) THROW 51082, N'No tiene acceso a este paciente.', 1;
+    SELECT v.folio, v.specialty, v.doctor, v.startAt, v.endAt, v.room, v.status, v.paymentReference, v.paymentDeadline, v.price
+    FROM dbo.vw_citas_paciente AS v
+    WHERE v.id_paciente = @id_paciente
+    ORDER BY v.startAt DESC;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_listar_reembolsos_paciente
+    @id_cuenta_actor int,
+    @id_paciente int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_cuenta_actor IS NULL OR @id_paciente IS NULL THROW 51009, N'Faltan la cuenta o el paciente.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente)) THROW 51082, N'No tiene acceso a este paciente.', 1;
+    SELECT v.refundId, v.folio, v.specialty, v.doctor, v.paidAmount, v.[percent], v.amount, v.origin, v.state, v.requestedAt, v.executedAt
+    FROM dbo.vw_reembolsos_paciente AS v
+    WHERE v.id_paciente = @id_paciente
+    ORDER BY v.requestedAt DESC, v.refundId DESC;
+END;
+GO
+
+-- ============================================================ xd
+-- Permisos de la aplicacion para este modulo (al final, porque 006 corre antes); no se conceden los procedimientos con referencia de tiempo, los
+-- internos (usp_leer_actor_sesion, usp_resolver_sesion, usp_revocar_sesiones_cuenta, usp_cambiar_estado_cuenta_interno, usp_ampliar_check_evento_cuenta)
+-- ni las funciones. El REVOKE de las vistas del paciente es del corte (paso 7), no de esta migracion xd
+-- ============================================================ xd
+GRANT EXECUTE ON OBJECT::dbo.usp_obtener_credencial TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_intento_fallido TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_contar_intentos_fallidos TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_consultar_bloqueo_acceso TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_clave_candado_acceso TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_iniciar_sesion TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_validar_sesion TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cerrar_sesion TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_obtener_credencial_sesion TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cambiar_contrasena_propia TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cambiar_correo_acceso_propio TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_actualizar_contacto_propio_personal TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cambiar_estado_cuenta_recepcionista TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cambiar_estado_cuenta_personal TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_listar_citas_paciente TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_listar_reembolsos_paciente TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_cuentas_recepcion_admin TO rol_portal_paciente;
+-- Cinturon y tirantes: la aplicacion nunca toca estas tablas (el encadenamiento de propiedad deja pasar a los procedimientos) xd
+DENY SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.cuenta_usuario TO rol_portal_paciente;
+DENY SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.sesion_usuario TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 014_pagos_en_linea.sql ===== xd
+/*
+  014_pagos_en_linea.sql xd
+  Pago simulado en linea por linea de captura, vencimiento del plazo de pago y pago tardio (SPEC-012, modulo M3) xd
+  Se puede volver a correr: el ajuste de esquema es idempotente y todo lo demas se crea con CREATE OR ALTER xd
+  Numero del archivo: PROVISIONAL. El diseno de M3 lo propone como 015 porque M2 propone 014_personal_horarios.sql; como M2 no esta construido, aqui
+  toma 014 (db_build_script.py rechaza huecos). El integrador lo renumera si M2 se fusiona primero; no depende de ningun objeto de M2 xd
+  Depende de 005 (usp_vencer_citas), 009 (usp_crear_reembolso) y 013 (fn_cuenta_puede_ver_paciente); no toca ningun objeto de esos archivos xd
+  Errores de negocio nuevos (bloque PROVISIONAL 51110 a 51119; el bloque definitivo lo asigna M0 o el integrador, 51113 a 51119 reservados para M3):
+  51110 la misma clave de idempotencia se uso con otro contenido, 51111 la cita no tiene pago pendiente (cita gratuita, sin linea de captura),
+  51112 el comprobante solo existe para una cita pagada; se reusan 51009, 51010, 51019 (cita ajena o inexistente), 51079 (el tutor de un paciente de 18
+  anos o mas no paga, regla PROVISIONAL, pregunta PD-4 del diseno) y 51082 (la cuenta no puede ver al paciente, de 013). Numero interno nuevo, PROVISIONAL:
+  50012, la migracion se detiene antes de agregar las restricciones porque hay eventos que las violan xd
+  Reglas: D-04 y D-38 (el pago de consultas es en linea y simulado), D-24 (un pago verificado tras el plazo no reactiva la cita: se concilia y se devuelve
+  por el flujo de reembolso en linea; el plazo es inclusivo), D-50 (cada uso del boton deja un evento; una misma clave devuelve el resultado guardado),
+  D-51 (la aplicacion solo ejecuta procedimientos), D-67 (el tutor ve lo mismo que el paciente hasta que el mayor de edad tenga cuenta), D-89 (el
+  vencimiento tambien se aplica al leer o pagar), RN-06 y RN-17 xd
+  PENDIENTE DEL DUENO (no se decide aqui): PD-1 (confirmar el pago tardio de D-24 frente al lienzo P04), PD-2 (disparador del rechazo de demostracion,
+  PAC-14: el envoltorio solo envia aprobado), PD-4 (el tutor de un paciente de 18 anos o mas no paga), PD-5 (paciente sin cuenta, P-02 y P-31), PD-6
+  (alcance del comprobante, REC-11), PD-7 (paquete PDF, resto de Q-4; el PDF y su ruta no se construyen), PD-9 (un rol de base por perfil, Q-6) xd
+  Contrato con el servidor: los procedimientos publicos se llaman FUERA de una transaccion abierta xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- ============================================================ xd
+-- Ajuste de esquema (idempotente): restricciones propuestas sobre los eventos del proveedor xd
+-- ============================================================ xd
+
+-- Un rechazo no se verifica: solo lo aplicado o devuelto lleva fecha de verificacion. Si hay datos que lo impiden, se detiene sin borrar nada xd
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_evento_proveedor_pago_rechazo_sin_verificacion' AND parent_object_id = OBJECT_ID(N'dbo.evento_proveedor_pago'))
+BEGIN
+    IF EXISTS (SELECT 1 FROM dbo.evento_proveedor_pago WHERE resultado_coincidencia = 'declined' AND fecha_verificacion IS NOT NULL)
+        THROW 50012, N'Hay eventos rechazados con fecha de verificacion; revise los datos antes de crear ck_evento_proveedor_pago_rechazo_sin_verificacion.', 1;
+    ALTER TABLE dbo.evento_proveedor_pago WITH CHECK ADD CONSTRAINT ck_evento_proveedor_pago_rechazo_sin_verificacion
+        CHECK (resultado_coincidencia <> 'declined' OR fecha_verificacion IS NULL);
+END;
+GO
+
+-- Un evento aplicado (matched) o tardio (late) siempre se verifico xd
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_evento_proveedor_pago_aplicado_verificado' AND parent_object_id = OBJECT_ID(N'dbo.evento_proveedor_pago'))
+BEGIN
+    IF EXISTS (SELECT 1 FROM dbo.evento_proveedor_pago WHERE resultado_coincidencia IN ('matched', 'late') AND fecha_verificacion IS NULL)
+        THROW 50012, N'Hay eventos aplicados o tardios sin fecha de verificacion; revise los datos antes de crear ck_evento_proveedor_pago_aplicado_verificado.', 1;
+    ALTER TABLE dbo.evento_proveedor_pago WITH CHECK ADD CONSTRAINT ck_evento_proveedor_pago_aplicado_verificado
+        CHECK (resultado_coincidencia NOT IN ('matched', 'late') OR fecha_verificacion IS NOT NULL);
+END;
+GO
+
+-- ============================================================ xd
+-- Funcion y vista del estado de pago xd
+-- ============================================================ xd
+
+-- El estado efectivo es el de 009 (fn_estado_efectivo_cita, D-24, D-89 y D-91: plazo vencido 3, inasistencia 7); 014 ya no define el suyo xd
+
+-- Estado de la cita y de su pago con el estado efectivo (sin escribir). "Pagada" sale de la linea (estado paid), nunca de que exista un pago: un pago tardio
+-- deja un pago sobre una linea vencida o cancelada (D-24). No se concede: la lee usp_detalle_pago_cita, que revisa la cuenta (D-51) xd
+CREATE OR ALTER VIEW dbo.vw_estado_pago_cita
+AS
+SELECT c.id_paciente AS id_paciente,
+       c.folio AS folio,
+       ec.nombre AS appointmentStatus,
+       CAST(CASE WHEN l.id_linea_captura IS NULL THEN 'none'
+                 WHEN l.estado = 'issued' AND ef.id_estado = 3 THEN 'expired'
+                 ELSE l.estado END AS varchar(12)) AS paymentState,
+       CASE WHEN ef.id_estado = 1 THEN l.codigo_referencia END AS paymentReference,
+       CASE WHEN ef.id_estado = 1 THEN c.fecha_limite_pago END AS paymentDeadline,
+       ISNULL(l.monto, c.precio) AS amount,
+       ISNULL(l.moneda, 'MXN') AS currency,
+       pg.fecha_verificacion AS paidAt,
+       CAST(CASE WHEN l.estado = 'paid' THEN 1 ELSE 0 END AS bit) AS receiptAvailable,
+       CAST(CASE WHEN l.id_linea_captura IS NULL THEN 1 ELSE 0 END AS bit) AS isFree
+FROM dbo.cita AS c
+CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+LEFT JOIN dbo.linea_captura AS l ON l.id_cita = c.id_cita
+OUTER APPLY (SELECT p.fecha_verificacion
+             FROM dbo.pago_en_linea AS p
+             WHERE p.id_linea_captura = l.id_linea_captura AND l.estado = 'paid') AS pg;
+GO
+
+-- ============================================================ xd
+-- Pago simulado xd
+-- ============================================================ xd
+
+-- Pago interno con referencia de tiempo y resultados forzables para las pruebas; no se concede a la aplicacion xd
+-- Orden de candados: agenda_citas y luego cita_<id>, como las demas escrituras de cita; el reloj se lee despues de los candados xd
+-- Todo resultado de negocio sale como una fila (outcome: matched, declined, duplicate, late, unmatched, untrusted); solo los datos no validos, la
+-- autorizacion, la cita y la clave reutilizada son errores, y salen antes de cualquier escritura. unmatched y untrusted solo se alcanzan con
+-- los parametros reportados, que el envoltorio nunca envia xd
+-- Devuelve exactamente un conjunto de resultados y no usa INSERT ... EXEC por dentro (error 3915) xd
+CREATE OR ALTER PROCEDURE dbo.usp_pagar_cita_simulado_con_referencia
+    @folio varchar(20),
+    @id_paciente int,
+    @id_cuenta_actor int,
+    @clave_idempotencia uniqueidentifier,
+    @resultado_simulado varchar(10) = 'approved',
+    @fecha_referencia datetime2(3) = NULL,
+    @codigo_reportado char(20) = NULL,
+    @monto_reportado decimal(12,2) = NULL,
+    @moneda_reportada char(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @rc int, @recurso nvarchar(255), @ref datetime2(3);
+    DECLARE @id_cita int, @estado tinyint, @inicio datetime2(3), @limite datetime2(3), @politica smallint, @precio decimal(12,2), @id_esp smallint;
+    DECLARE @nacimiento date, @cta_paciente int, @es_menor bit;
+    DECLARE @id_linea int, @codigo char(20), @monto decimal(12,2), @moneda char(3), @estado_linea varchar(12);
+    DECLARE @clave varchar(100), @txn varchar(60), @carga nvarchar(max), @guid varchar(36);
+    DECLARE @id_evento bigint, @ev_resultado varchar(12), @ev_codigo char(20), @ev_monto decimal(12,2), @ev_moneda char(3);
+    DECLARE @cod_ev char(20), @monto_ev decimal(12,2), @moneda_ev char(3), @codigo_ajeno bit, @otra_linea int;
+    DECLARE @id_pago int, @id_reembolso int, @replayed bit = 0;
+    DECLARE @r_estado nvarchar(100), @r_pago varchar(12), @r_pagado datetime2(3), @carga_ev nvarchar(max);
+    -- Siempre abre su propia transaccion (anidada si quien llama ya tenia una) y solo deshace si es suya, igual que usp_cancelar_cita_con_referencia xd
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+
+        IF @folio IS NULL OR @id_paciente IS NULL OR @id_cuenta_actor IS NULL OR @clave_idempotencia IS NULL
+           OR @resultado_simulado IS NULL OR @resultado_simulado NOT IN ('approved', 'declined')
+            THROW 51009, N'Faltan datos obligatorios o no son válidos para pagar la cita.', 1;
+        -- La cuenta se revisa contra el paciente antes de buscar el folio, para no revelar los folios de un paciente ajeno xd
+        IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente))
+            THROW 51082, N'No tiene acceso a este paciente.', 1;
+        -- Una cita ajena o inexistente da el mismo error xd
+        SELECT @id_cita = c.id_cita FROM dbo.cita AS c WHERE c.folio = @folio AND c.id_paciente = @id_paciente;
+        IF @id_cita IS NULL THROW 51019, N'La cita no existe para este paciente.', 1;
+
+        SET @recurso = N'cita_' + CAST(@id_cita AS nvarchar(12));
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+
+        -- La referencia se toma despues de los candados, para que la espera no la deje vieja xd
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+
+        -- Regla de edad del pagador (PROVISIONAL, PD-4): fuera de la cuenta propia, solo el tutor de un menor paga xd
+        SELECT @nacimiento = p.fecha_nacimiento, @cta_paciente = p.id_cuenta_usuario FROM dbo.paciente AS p WHERE p.id_paciente = @id_paciente;
+        SET @es_menor = CASE WHEN dbo.fn_edad_paciente(@nacimiento, CAST(dbo.fn_hora_local(@ref) AS date)) < 18 THEN 1 ELSE 0 END;
+        IF @es_menor = 0 AND @id_cuenta_actor <> ISNULL(@cta_paciente, 0)
+            THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+
+        SELECT @estado = c.id_estado_cita, @inicio = c.fecha_inicio, @limite = c.fecha_limite_pago, @politica = c.id_politica_cancelacion,
+               @precio = c.precio, @id_esp = c.id_especialidad
+        FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+        SELECT @id_linea = l.id_linea_captura, @codigo = l.codigo_referencia, @monto = l.monto, @moneda = l.moneda
+        FROM dbo.linea_captura AS l WHERE l.id_cita = @id_cita;
+        -- Una cita gratuita (seguimiento o reposicion, D-80) no tiene linea de captura xd
+        IF @id_linea IS NULL THROW 51111, N'Esta cita no tiene pago pendiente.', 1;
+
+        -- Llave del evento: lleva el codigo de la linea de ESTA cita, asi una llave que manda el cliente nunca devuelve el resultado de otra cita xd
+        SET @guid = LOWER(CONVERT(char(36), @clave_idempotencia));
+        SET @clave = 'SIM-EVT-' + RTRIM(@codigo) + '-' + @guid;
+        SET @cod_ev = ISNULL(@codigo_reportado, @codigo);
+        SET @monto_ev = ISNULL(@monto_reportado, @monto);
+        SET @moneda_ev = ISNULL(@moneda_reportada, @moneda);
+
+        SELECT @id_evento = e.id_evento_proveedor_pago, @ev_resultado = e.resultado_coincidencia, @ev_codigo = e.codigo_referencia,
+               @ev_monto = e.monto, @ev_moneda = e.moneda, @carga_ev = e.carga_cruda
+        FROM dbo.evento_proveedor_pago AS e WHERE e.clave_deduplicacion = @clave;
+
+        IF @id_evento IS NOT NULL
+        BEGIN
+            -- Reproduccion: la misma llave con el mismo contenido devuelve el resultado guardado sin escribir; con otro contenido es un error (RF-07) xd
+            IF (CASE WHEN @resultado_simulado = 'declined' THEN 1 ELSE 0 END) <> (CASE WHEN @ev_resultado = 'declined' THEN 1 ELSE 0 END)
+               OR @cod_ev <> ISNULL(@ev_codigo, '') OR @monto_ev <> ISNULL(@ev_monto, -1) OR @moneda_ev <> ISNULL(@ev_moneda, '')
+                THROW 51110, N'Esta solicitud de pago ya se usó con otros datos.', 1;
+            SET @replayed = 1;
+            -- El resultado de un intento es estable (SPEC-012/CA-04): se lee de la instantanea guardada con el evento, nunca del estado actual de la cita xd
+            SET @r_estado = JSON_VALUE(@carga_ev, '$.respuesta.estadoCita');
+            SET @r_pago = JSON_VALUE(@carga_ev, '$.respuesta.estadoPago');
+            SET @r_pagado = TRY_CONVERT(datetime2(3), JSON_VALUE(@carga_ev, '$.respuesta.pagadoEn'), 126);
+        END
+        ELSE
+        BEGIN
+            -- Vencimiento perezoso (D-89): la cita del paciente con el plazo vencido pasa a 3 antes de decidir xd
+            EXEC dbo.usp_vencer_citas @fecha_referencia = @ref, @id_paciente = @id_paciente;
+            SELECT @estado = c.id_estado_cita FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+            SELECT @estado_linea = l.estado FROM dbo.linea_captura AS l WHERE l.id_linea_captura = @id_linea;
+
+            SET @codigo_ajeno = CASE WHEN @codigo_reportado IS NOT NULL AND @codigo_reportado <> @codigo THEN 1 ELSE 0 END;
+            IF @codigo_ajeno = 1
+                SELECT @otra_linea = l.id_linea_captura FROM dbo.linea_captura AS l WHERE l.codigo_referencia = @codigo_reportado;
+
+            -- Clasificacion: gana la primera que aplica xd
+            SET @ev_resultado = CASE
+                WHEN @resultado_simulado = 'declined' THEN 'declined'
+                WHEN @codigo_ajeno = 1 AND @otra_linea IS NULL THEN 'unmatched'
+                WHEN @codigo_ajeno = 1 THEN 'untrusted'
+                WHEN @monto_ev <> @monto OR @moneda_ev <> @moneda THEN 'untrusted'
+                WHEN EXISTS (SELECT 1 FROM dbo.pago_en_linea AS p WHERE p.id_linea_captura = @id_linea) THEN 'duplicate'
+                WHEN @estado_linea = 'issued' AND @estado = 1 AND @ref <= @limite THEN 'matched'
+                ELSE 'late' END;
+
+            -- Instantanea de la respuesta de ESTE intento (estado de la cita y del pago, y hora del pago, tal como quedan al terminar); el evento es de solo
+            -- insercion, por eso se calcula antes de insertarlo. Una transicion posterior de la cita (por ejemplo su cancelacion) no la cambia xd
+            SELECT @r_estado = CASE WHEN @ev_resultado = 'matched' THEN (SELECT nombre FROM dbo.estado_cita WHERE id_estado_cita = 2) ELSE ec.nombre END,
+                   @r_pago = CAST(CASE WHEN @ev_resultado = 'matched' THEN 'paid' WHEN l.estado = 'issued' AND ef.id_estado = 3 THEN 'expired' ELSE l.estado END AS varchar(12)),
+                   @r_pagado = CASE WHEN @ev_resultado = 'matched' THEN @ref ELSE pg.fecha_verificacion END
+            FROM dbo.cita AS c
+            CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+            JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+            JOIN dbo.linea_captura AS l ON l.id_linea_captura = @id_linea
+            OUTER APPLY (SELECT p.fecha_verificacion FROM dbo.pago_en_linea AS p WHERE p.id_linea_captura = l.id_linea_captura AND l.estado = 'paid') AS pg
+            WHERE c.id_cita = @id_cita;
+
+            -- Transaccion simulada: unica por linea y llave, exactamente 60 caracteres xd
+            SET @txn = 'SIMTXN-' + RTRIM(@codigo) + '-' + REPLACE(@guid, '-', '');
+            -- Carga cruda del simulador, armada aqui y nunca devuelta al paciente xd
+            SET @carga = N'{"simulador":"pago-en-linea","referencia":"' + RTRIM(@cod_ev) + N'","monto":' + CAST(@monto_ev AS nvarchar(20))
+                       + N',"estatus":"' + CASE WHEN @ev_resultado = 'declined' THEN N'rechazado' ELSE N'aprobado' END
+                       + N'","respuesta":{"estadoCita":"' + STRING_ESCAPE(@r_estado, 'json') + N'","estadoPago":"' + @r_pago + N'","pagadoEn":'
+                       + ISNULL(N'"' + CONVERT(nvarchar(30), @r_pagado, 126) + N'"', N'null') + N'}}';
+
+            -- fecha_recepcion se escribe siempre: su valor por defecto es el reloj real y rompe la restriccion de verificacion posterior con fechas fijas xd
+            INSERT INTO dbo.evento_proveedor_pago
+                (id_linea_captura, clave_deduplicacion, id_transaccion_proveedor, codigo_referencia, monto, moneda, fecha_pago_proveedor,
+                 fecha_recepcion, fecha_verificacion, carga_cruda, resultado_coincidencia, tipo_resuelve, fecha_resolucion, resultado_resolucion)
+            VALUES
+                (CASE WHEN @codigo_ajeno = 1 THEN NULL ELSE @id_linea END, @clave,
+                 CASE WHEN @ev_resultado IN ('matched', 'late') THEN @txn END, @cod_ev, @monto_ev, @moneda_ev,
+                 CASE WHEN @ev_resultado IN ('matched', 'late', 'duplicate', 'unmatched') THEN @ref END,
+                 @ref,
+                 CASE WHEN @ev_resultado IN ('matched', 'late', 'duplicate') THEN @ref END,
+                 @carga, @ev_resultado,
+                 CASE WHEN @ev_resultado IN ('matched', 'late', 'duplicate', 'declined') THEN 'system' END,
+                 CASE WHEN @ev_resultado IN ('matched', 'late', 'duplicate', 'declined') THEN @ref END,
+                 CASE @ev_resultado WHEN 'matched' THEN 'applied' WHEN 'late' THEN 'refund_requested' WHEN 'duplicate' THEN 'discarded' WHEN 'declined' THEN 'discarded' END);
+            SET @id_evento = SCOPE_IDENTITY();
+
+            IF @ev_resultado = 'matched'
+            BEGIN
+                INSERT INTO dbo.pago_en_linea
+                    (id_linea_captura, id_evento_proveedor_pago, id_transaccion_proveedor, monto, moneda, fecha_pago_proveedor, fecha_verificacion, fecha_creacion)
+                VALUES (@id_linea, @id_evento, @txn, @monto, @moneda, @ref, @ref, @ref);
+                UPDATE dbo.linea_captura SET estado = 'paid', referencia_proveedor = 'SIM-' + RIGHT(@codigo, 8) WHERE id_linea_captura = @id_linea;
+                UPDATE dbo.cita SET id_estado_cita = 2 WHERE id_cita = @id_cita;
+                -- La bitacora lleva el actor del sistema: la etiqueta "Verificacion del pago en linea" sale de la vista (RN-17) xd
+                INSERT INTO dbo.bitacora_estado_cita
+                    (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita,
+                     id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo)
+                VALUES (@id_cita, @folio, @ref, 1, 2, @inicio, @id_esp, @precio, @politica, 0, 'system', NULL, N'Verificación del pago en línea');
+            END
+            ELSE IF @ev_resultado = 'late'
+            BEGIN
+                -- D-24: el pago verificado despues del plazo no reactiva la cita; se registra sobre la linea vencida o cancelada y se devuelve el 100 %
+                -- por el flujo de reembolso en linea. Sin cambio de estado de la cita ni de la linea (la transicion 3 a 2 esta prohibida, RN-06) xd
+                INSERT INTO dbo.pago_en_linea
+                    (id_linea_captura, id_evento_proveedor_pago, id_transaccion_proveedor, monto, moneda, fecha_pago_proveedor, fecha_verificacion, fecha_creacion)
+                VALUES (@id_linea, @id_evento, @txn, @monto, @moneda, @ref, @ref, @ref);
+                SET @id_pago = SCOPE_IDENTITY();
+                EXEC dbo.usp_crear_reembolso
+                    @id_cita = @id_cita, @id_pago_en_linea = @id_pago, @porcentaje = 100.00, @origen = 'unapplied_payment',
+                    @id_caso = NULL, @tipo_creador = 'system', @id_cuenta_creador = NULL, @ref = @ref, @id_reembolso = @id_reembolso OUTPUT;
+            END;
+        END;
+
+        -- Resultado: sale de la instantanea del intento (la de ahora o la guardada), no del estado actual de la cita; el reembolso es solo el que este
+        -- intento creo (un pago tardio), nunca el de una cancelacion posterior xd
+        SELECT c.folio AS folio,
+               @ev_resultado AS outcome,
+               @r_estado AS appointmentStatus,
+               CAST(@r_pago AS varchar(12)) AS paymentState,
+               l.monto AS amount,
+               @r_pagado AS paidAt,
+               pe.id_transaccion_proveedor AS transactionId,
+               rf.monto AS refundAmount,
+               CAST(CASE WHEN rf.monto IS NOT NULL THEN 'processing' END AS varchar(12)) AS refundState,
+               @replayed AS replayed
+        FROM dbo.cita AS c
+        JOIN dbo.linea_captura AS l ON l.id_linea_captura = @id_linea
+        OUTER APPLY (SELECT p.id_transaccion_proveedor FROM dbo.pago_en_linea AS p WHERE p.id_evento_proveedor_pago = @id_evento) AS pe
+        OUTER APPLY (SELECT r.monto FROM dbo.solicitud_reembolso AS r JOIN dbo.pago_en_linea AS p ON p.id_pago_en_linea = r.id_pago_en_linea
+                     WHERE p.id_evento_proveedor_pago = @id_evento AND @ev_resultado = 'late' AND r.origen = 'unapplied_payment') AS rf
+        WHERE c.id_cita = @id_cita;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        -- No se traducen 2601 ni 2627: con todo serializado bajo agenda_citas una llave repetida aqui es un error de programacion xd
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Punto de entrada del paciente o del tutor: la cuenta es la de la sesion (obligatoria, nunca se deduce del paciente) y el resultado siempre es
+-- aprobado. Es el unico objeto que cambia cuando el dueno decida como se dispara un rechazo de demostracion (PAC-14, PD-2) xd
+CREATE OR ALTER PROCEDURE dbo.usp_pagar_cita_simulado
+    @folio varchar(20),
+    @id_paciente int,
+    @id_cuenta_actor int,
+    @clave_idempotencia uniqueidentifier
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_paciente IS NULL OR @id_cuenta_actor IS NULL THROW 51009, N'Faltan la cuenta o el paciente.', 1;
+    EXEC dbo.usp_pagar_cita_simulado_con_referencia
+        @folio = @folio, @id_paciente = @id_paciente, @id_cuenta_actor = @id_cuenta_actor,
+        @clave_idempotencia = @clave_idempotencia, @resultado_simulado = 'approved', @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Lecturas del paciente xd
+-- ============================================================ xd
+
+-- Estado de pago de una cita del paciente o de un menor con vinculo activo; lee la vista (que no se concede) despues de revisar la cuenta (51082).
+-- Sin transaccion ni candados: calcula el estado efectivo sin escribir, como las demas lecturas de citas xd
+CREATE OR ALTER PROCEDURE dbo.usp_detalle_pago_cita
+    @id_cuenta_actor int,
+    @id_paciente int,
+    @folio varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_cuenta_actor IS NULL OR @id_paciente IS NULL OR @folio IS NULL THROW 51009, N'Faltan la cuenta, el paciente o el folio.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente)) THROW 51082, N'No tiene acceso a este paciente.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.vw_estado_pago_cita AS v WHERE v.id_paciente = @id_paciente AND v.folio = @folio)
+        THROW 51019, N'La cita no existe para este paciente.', 1;
+    SELECT v.folio, v.appointmentStatus, v.paymentState, v.paymentReference, v.paymentDeadline, v.amount, v.currency, v.paidAt, v.receiptAvailable, v.isFree
+    FROM dbo.vw_estado_pago_cita AS v
+    WHERE v.id_paciente = @id_paciente AND v.folio = @folio;
+END;
+GO
+
+-- Datos del comprobante de una cita pagada, sin el PDF (la biblioteca PDF y su ruta esperan al dueno, PD-7) y sin datos clinicos ni la carga cruda.
+-- La cuenta se revisa con la misma funcion que el detalle, sin limite de edad: el tutor ve y descarga lo mismo (D-67, D-52). Solo una linea paid
+-- tiene comprobante (51112); si una cita pagada y luego cancelada lo muestra es parte de PD-6 xd
+CREATE OR ALTER PROCEDURE dbo.usp_datos_comprobante_cita
+    @id_cuenta_actor int,
+    @id_paciente int,
+    @folio varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @id_cita int, @estado_linea varchar(12);
+    IF @id_cuenta_actor IS NULL OR @id_paciente IS NULL OR @folio IS NULL THROW 51009, N'Faltan la cuenta, el paciente o el folio.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente)) THROW 51082, N'No tiene acceso a este paciente.', 1;
+    SELECT @id_cita = c.id_cita FROM dbo.cita AS c WHERE c.folio = @folio AND c.id_paciente = @id_paciente;
+    IF @id_cita IS NULL THROW 51019, N'La cita no existe para este paciente.', 1;
+    SELECT @estado_linea = l.estado FROM dbo.linea_captura AS l WHERE l.id_cita = @id_cita;
+    IF ISNULL(@estado_linea, '') <> 'paid' THROW 51112, N'El comprobante está disponible cuando la cita está pagada.', 1;
+    SELECT c.folio AS folio,
+           p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS patient,
+           esp.nombre AS specialty,
+           dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+           c.fecha_inicio AS startAt,
+           c.fecha_fin AS endAt,
+           N'Consultorio ' + co.codigo AS room,
+           ec.nombre AS appointmentStatus,
+           l.monto AS amount,
+           l.moneda AS currency,
+           pg.fecha_verificacion AS paidAt,
+           pg.id_transaccion_proveedor AS transactionId,
+           l.codigo_referencia AS paymentReference,
+           pc.nombre AS policyName,
+           pc.horas_min_reembolso_total AS fullRefundHours,
+           pc.horas_min_reembolso_parcial AS partialRefundHours,
+           pc.porcentaje_reembolso_total AS fullRefundPercent,
+           pc.porcentaje_reembolso_parcial AS partialRefundPercent,
+           pc.porcentaje_reembolso_tardio AS lateRefundPercent
+    FROM dbo.cita AS c
+    JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+    JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+    JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+    -- Estado efectivo en toda lectura (D-91): pasado inicio + 15 minutos sin llegada ni receta ya es 7, aunque el barrido no lo haya guardado xd
+    CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, CAST(SYSUTCDATETIME() AS datetime2(3))) AS ef
+    JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+    JOIN dbo.politica_cancelacion AS pc ON pc.id_politica_cancelacion = c.id_politica_cancelacion
+    JOIN dbo.linea_captura AS l ON l.id_cita = c.id_cita
+    JOIN dbo.pago_en_linea AS pg ON pg.id_linea_captura = l.id_linea_captura
+    WHERE c.id_cita = @id_cita;
+END;
+GO
+
+-- ============================================================ xd
+-- Permisos de la aplicacion para este modulo (al final, porque 006 corre antes). Nunca se conceden la vista, la funcion, el procedimiento con
+-- referencia de tiempo, usp_crear_reembolso ni usp_vencer_citas, ni ningun permiso sobre tablas (D-51) xd
+-- ============================================================ xd
+GRANT EXECUTE ON OBJECT::dbo.usp_pagar_cita_simulado TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_detalle_pago_cita TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_datos_comprobante_cita TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 015_corte_identidad.sql ===== xd
+/*
+  015_corte_identidad.sql xd
+  Corte de identidad de M1 (paso 7 del diseno, SPEC-009; D-87 termina). Los envoltorios del paciente que agendan, cancelan y dan la vista previa de la
+  cancelacion exigen la cuenta de la sesion (@id_cuenta_actor): ya no aceptan un paciente que manda quien llama. Cada uno revisa, con
+  dbo.fn_cuenta_puede_ver_paciente (013), que la cuenta este activa, sea de rol patient y sea la del paciente o la de su tutor con vinculo activo, antes
+  de llamar al interno; el interno vuelve a validar la regla de reserva y de cancelacion (el tutor solo por un menor). Recepcion no usa estos envoltorios:
+  su camino sigue en usp_cancelar_cita_recepcion y en los procedimientos del personal, detras de la red (D-41). xd
+  Quita a la aplicacion el SELECT de las tres vistas del paciente (vw_pacientes_demo, vw_citas_paciente, vw_reembolsos_paciente): las lecturas pasan por
+  usp_listar_citas_paciente y usp_listar_reembolsos_paciente (013), que leen las vistas por encadenamiento de propiedad. xd
+  No cambia los internos (_con_referencia), asi que las pruebas y los scripts de concurrencia que los llaman siguen igual. Reusa los errores existentes
+  (51009, 51019, 51021); no abre errores nuevos. Se puede volver a correr: todo es CREATE OR ALTER, GRANT y REVOKE idempotentes. Depende de 005, 009 y 013. xd
+*/
+
+-- Agenda una cita para el paciente de la sesion o, si es menor, para su hijo con vinculo activo. La cuenta es obligatoria; si no puede ver al paciente
+-- da 51009, el mismo "no hay cuenta autorizada" del interno, para no revelar si el paciente existe xd
+CREATE OR ALTER PROCEDURE dbo.usp_agendar_cita
+    @id_cuenta_actor int,
+    @id_paciente int,
+    @id_doctor int,
+    @id_especialidad smallint,
+    @fecha_inicio datetimeoffset(3)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_cuenta_actor IS NULL THROW 51009, N'Falta la cuenta que agenda la cita.', 1;
+    IF @fecha_inicio IS NULL THROW 51009, N'Falta la fecha de inicio de la cita.', 1;
+    IF @id_paciente IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente))
+        THROW 51009, N'No hay una cuenta autorizada para agendar la cita de este paciente.', 1;
+    DECLARE @inicio_utc datetime2(3) = CONVERT(datetime2(3), SWITCHOFFSET(@fecha_inicio, '+00:00'));
+    EXEC dbo.usp_agendar_cita_con_referencia
+        @id_paciente = @id_paciente, @id_doctor = @id_doctor, @id_especialidad = @id_especialidad,
+        @fecha_inicio_utc = @inicio_utc, @fecha_referencia = NULL, @id_cuenta_agenda = @id_cuenta_actor;
+END;
+GO
+
+-- Vista previa de la cancelacion de la cita de un paciente de la sesion. Una cuenta sin acceso al paciente da 51019, el mismo error de una cita ajena
+-- o inexistente, para no revelar su existencia xd
+CREATE OR ALTER PROCEDURE dbo.usp_vista_previa_cancelacion
+    @id_cuenta_actor int,
+    @folio varchar(20),
+    @id_paciente int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_cuenta_actor IS NULL OR @folio IS NULL OR @id_paciente IS NULL THROW 51009, N'Faltan datos obligatorios para la vista previa de la cancelación.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente)) THROW 51019, N'La cita no existe para este paciente.', 1;
+    EXEC dbo.usp_vista_previa_cancelacion_con_referencia @folio = @folio, @id_paciente = @id_paciente, @fecha_referencia = NULL, @conjunto = NULL;
+END;
+GO
+
+-- Cancelacion por el paciente de la sesion o por el tutor de un menor. La cuenta es obligatoria y se pasa al interno, que revisa de nuevo la regla de
+-- cancelacion; una cuenta sin acceso al paciente da 51021 (CANCEL_ACCOUNT_UNAUTHORIZED) y una cita ajena sigue dando 51019 xd
+CREATE OR ALTER PROCEDURE dbo.usp_cancelar_cita
+    @id_cuenta_actor int,
+    @folio varchar(20),
+    @id_paciente int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_paciente IS NULL THROW 51009, N'Falta el paciente de la cita.', 1;
+    IF @id_cuenta_actor IS NULL THROW 51009, N'Falta la cuenta que cancela la cita.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente))
+        THROW 51021, N'No hay una cuenta autorizada para cancelar la cita de este paciente.', 1;
+    EXEC dbo.usp_cancelar_cita_con_referencia @folio = @folio, @id_paciente = @id_paciente, @id_cuenta_actor = @id_cuenta_actor, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Permisos (al final, porque 006 y 009 corren antes). Los GRANT de los tres envoltorios ya existen y sobreviven a CREATE OR ALTER; se repiten para que
+-- esta migracion sea completa por si sola. El REVOKE quita la lectura directa de las tres vistas del paciente: ahora solo se leen por procedimiento xd
+-- ============================================================ xd
+GRANT EXECUTE ON OBJECT::dbo.usp_agendar_cita TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_vista_previa_cancelacion TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cancelar_cita TO rol_portal_paciente;
+REVOKE SELECT ON OBJECT::dbo.vw_pacientes_demo FROM rol_portal_paciente;
+REVOKE SELECT ON OBJECT::dbo.vw_citas_paciente FROM rol_portal_paciente;
+REVOKE SELECT ON OBJECT::dbo.vw_reembolsos_paciente FROM rol_portal_paciente;
+GO
+
+-- ===== Origen: 016_registro_personas.sql ===== xd
+/*
+  016_registro_personas.sql xd
+  Registro de personas (SPEC-010 y SPEC-011, modulos M1/M2): autoalta del paciente, alta de pacientes por recepcion, alta de personal con su cuenta
+  (doctor, recepcionista, cajero; tecnico sin cuenta), listas de recepcion y baja de medico con revision de citas (REC-35) xd
+  Se puede volver a correr: todo se crea con CREATE OR ALTER y no hay cambios de esquema xd
+  Errores nuevos (bloque 51060 a 51074 de M0): 51060 ya existe una cuenta de paciente ligada a esa CURP, 51061 la CURP es de un menor que tuvo vinculo de
+  tutor (ACC-07: "Active su cuenta"), 51062 el registro es de adultos, 51063 la CURP ya esta registrada por recepcion sin cuenta (lectura PROVISIONAL de P-31:
+  se rechaza y se envia a recepcion, nunca se crea una segunda fila), 51064 CURP, numero de empleado o cedula repetidos, 51065 el paciente ya esta registrado
+  (recepcion), 51066 la baja del medico se rechaza porque tiene citas asignadas (REC-35; los folios van en el mensaje), 51067 laboratorio no valido para un
+  tecnico (REC-38), 51068 la secuencia del identificador institucional se agoto; 51009, 51008, 51010, 51075, 51078 y 51079 se reusan xd
+  Lecturas PROVISIONALES (el dueno autorizo construir sobre ellas, plan del 2026-12-05 seccion 6): Q-10 la CURP admite H, M o X como letra de sexo (el CHECK
+  vigente); C-04 el nombre va en tres campos (nombre, apellido paterno, apellido materno); P-31 el paciente inicia sesion con su correo y una CURP de un
+  adulto registrado por recepcion sin cuenta no se liga sola; Q-11 y P-02 la contrasena inicial de una cuenta de personal la genera el servidor, se
+  devuelve una sola vez a quien crea la cuenta y la base solo recibe su hash Argon2id; P-10 contrasena de 8 a 256 caracteres (validada en la aplicacion) xd
+  Reglas: D-27 (el identificador lo genera el sistema y es inmutable), D-33 y D-84 (el tecnico no tiene cuenta y pertenece a un laboratorio), D-35 y D-47
+  (recepcion registra pacientes, medicos, recepcionistas, tecnicos y cajeros; el administrador crea cuentas de recepcionista; nadie crea un
+  administrador), D-51 (la aplicacion solo ejecuta procedimientos y lee vistas), D-60 (CURP primero, luego el correo), D-71 (ningun cambio de rol), D-88
+  (Argon2id se calcula en la aplicacion; aqui solo se guarda el hash) xd
+  D-116 (dueno): la baja de un medico se rechaza (51066) mientras tenga citas en estado efectivo 1 o 2 (D-91); no se borra nada; la regla exacta es
+  PROVISIONAL hasta que el dueno la confirme. Por orden del dueno el alta y la baja de medico son el alcance firme de este modulo; el alta del resto del personal, de
+  pacientes por recepcion y la autoalta quedan construidas y probadas pero propuestas para recorte xd
+  Fuera de esta migracion: horarios (P-03), perfil y salud del paciente, ausencias, menores y tutores, "Active su cuenta" xd
+  Contrato con el servidor: los procedimientos publicos se llaman FUERA de una transaccion abierta xd
+  Cambio a un objeto existente: usp_cambiar_estado_cuenta_personal_con_referencia (013) se redefine; conserva firma, resultado, permiso y guardas, y la
+  baja de un medico deja de ser 51079 fijo para revisar sus citas (51066) y, sin citas, desactivar la cuenta, el empleado y el medico xd
+  Interno que no llega a la aplicacion: usp_crear_cuenta_personal (no se concede) xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- ============================================================ xd
+-- Funciones xd
+-- ============================================================ xd
+
+-- Citas que impiden dar de baja a un medico (D-116, REC-35; PROVISIONAL hasta que el dueno confirme la regla exacta): las que tienen estado 1 o 2 segun el
+-- estado efectivo de D-91 (fn_estado_efectivo_cita), de modo que una cita ya vencida (3) o ya "No acudio" (7) no bloquea aunque el barrido aun no la escriba xd
+CREATE OR ALTER FUNCTION dbo.fn_bloqueos_baja_doctor (@id_doctor int, @referencia_utc datetime2(3))
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT c.id_cita AS idCita, c.folio AS folio
+    FROM dbo.cita AS c
+    CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @referencia_utc) AS ef
+    WHERE c.id_doctor = @id_doctor AND ef.id_estado IN (1, 2)
+);
+GO
+
+-- ============================================================ xd
+-- Cuentas de personal (interno) xd
+-- ============================================================ xd
+
+-- Crea la cuenta de un empleado ya insertado: genera el identificador institucional (D-27) con la secuencia de su rol, guarda el hash y escribe
+-- account_created e identifier_issued. Interno, se llama dentro de la transaccion del alta (no se concede); el hash lo calculo la aplicacion xd
+CREATE OR ALTER PROCEDURE dbo.usp_crear_cuenta_personal
+    @id_cuenta_actor int,
+    @tipo_actor varchar(14),
+    @id_empleado int,
+    @codigo_rol varchar(20),
+    @id_especialidad smallint = NULL,
+    @hash_contrasena varchar(255),
+    @ip_cliente varchar(45) = NULL,
+    @ref datetime2(3),
+    @id_cuenta int OUTPUT,
+    @identificador varchar(20) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @id_rol tinyint, @prefijo char(3), @numero int, @codigo_esp char(3);
+    IF @@TRANCOUNT = 0 THROW 51083, N'usp_crear_cuenta_personal se llama dentro de una transacción.', 1;
+    IF @codigo_rol NOT IN ('doctor', 'receptionist', 'cashier') THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+    IF @hash_contrasena IS NULL OR @hash_contrasena COLLATE Latin1_General_BIN2 NOT LIKE '$argon2id$%' THROW 51009, N'La contraseña inicial no es válida.', 1;
+    SELECT @id_rol = id_rol, @prefijo = prefijo_acceso FROM dbo.rol WHERE codigo = @codigo_rol;
+    BEGIN TRY
+        IF @codigo_rol = 'doctor'
+        BEGIN
+            SELECT @codigo_esp = codigo_institucional FROM dbo.especialidad WHERE id_especialidad = @id_especialidad;
+            SET @numero = NEXT VALUE FOR dbo.seq_acceso_doctor;
+            SET @identificador = N'DOC-' + @codigo_esp + N'-' + RIGHT(N'00000' + CAST(@numero AS nvarchar(10)), 5);
+        END
+        ELSE IF @codigo_rol = 'receptionist'
+        BEGIN
+            SET @numero = NEXT VALUE FOR dbo.seq_acceso_recepcionista;
+            SET @identificador = @prefijo + N'-' + RIGHT(N'00000' + CAST(@numero AS nvarchar(10)), 5);
+        END
+        ELSE
+        BEGIN
+            SET @numero = NEXT VALUE FOR dbo.seq_acceso_cajero;
+            SET @identificador = @prefijo + N'-' + RIGHT(N'00000' + CAST(@numero AS nvarchar(10)), 5);
+        END;
+    END TRY
+    BEGIN CATCH
+        IF ERROR_NUMBER() = 11728 THROW 51068, N'Se agotó la secuencia de identificadores de este rol.', 1;
+        THROW;
+    END CATCH;
+    INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion)
+    VALUES (@id_rol, NULL, @identificador, @hash_contrasena, 1, @ref);
+    SET @id_cuenta = SCOPE_IDENTITY();
+    UPDATE dbo.empleado SET id_cuenta_usuario = @id_cuenta WHERE id_empleado = @id_empleado;
+    INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_empleado, tipo_evento, valor_nuevo, tipo_actor, id_cuenta_actor, ip_cliente, fecha_registro)
+    VALUES (@id_cuenta, @id_empleado, 'account_created', @codigo_rol, @tipo_actor, @id_cuenta_actor, @ip_cliente, @ref),
+           (@id_cuenta, @id_empleado, 'identifier_issued', @identificador, @tipo_actor, @id_cuenta_actor, @ip_cliente, @ref);
+END;
+GO
+
+-- ============================================================ xd
+-- Autoalta del paciente (UI-C02, SPEC-010 conducta 1 y 2) xd
+-- ============================================================ xd
+
+-- El paciente adulto se da de alta a si mismo. La CURP va primero (D-60), luego el correo; candados registro_curp_<CURP> y correo_<SHA-256> (orden publicado
+-- por 013). No inicia sesion. Un CURP de un menor que tuvo vinculo de tutor es 51061 (ACC-07) o 51062 si sigue siendo menor; la CURP de un adulto registrado
+-- por recepcion sin cuenta es 51063 (P-31 provisional) y no escribe nada. Salud y alergias del formulario quedan fuera de esta migracion xd
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_paciente_con_cuenta_con_referencia
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @fecha_nacimiento date,
+    @curp varchar(100),
+    @correo nvarchar(4000),
+    @hash_contrasena varchar(8000),
+    @telefono varchar(100) = NULL,
+    @genero varchar(100) = NULL,
+    @ip_cliente varchar(45) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @hoy date, @rc int, @recurso nvarchar(255), @id_paciente int, @id_cuenta int, @numero int, @mensaje nvarchar(2048);
+    DECLARE @existente int, @cuenta_existente int, @nac_existente date, @con_vinculo bit;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        SET @apellido_paterno = dbo.fn_texto_limpio(@apellido_paterno);
+        SET @apellido_materno = NULLIF(dbo.fn_texto_limpio(@apellido_materno), N'');
+        SET @curp = UPPER(LTRIM(RTRIM(@curp)));
+        SET @correo = LOWER(LTRIM(RTRIM(@correo)));
+        SET @telefono = NULLIF(LTRIM(RTRIM(@telefono)), '');
+        SET @genero = NULLIF(LTRIM(RTRIM(@genero)), '');
+        SET @hoy = CAST(dbo.fn_hora_local(ISNULL(@fecha_referencia, SYSUTCDATETIME())) AS date);
+        IF @nombre IS NULL OR @nombre = N'' OR LEN(@nombre) > 60 OR @apellido_paterno IS NULL OR @apellido_paterno = N'' OR LEN(@apellido_paterno) > 60
+           OR LEN(ISNULL(@apellido_materno, N'')) > 60 OR @fecha_nacimiento IS NULL OR @fecha_nacimiento > @hoy OR @fecha_nacimiento < '1900-01-01'
+           OR @curp IS NULL OR LEN(@curp) <> 18 OR @curp COLLATE Latin1_General_BIN2 NOT LIKE '[A-Z][A-Z][A-Z][A-Z][0-9][0-9][0-9][0-9][0-9][0-9][HMX][A-Z][A-Z][A-Z][A-Z][A-Z][A-Z0-9][0-9]'
+           OR @correo IS NULL OR LEN(@correo) = 0 OR LEN(@correo) > 254 OR @correo COLLATE Latin1_General_BIN2 LIKE N'%[' + NCHAR(1) + N'-' + NCHAR(32) + NCHAR(127) + NCHAR(160) + NCHAR(8203) + NCHAR(65279) + N']%'
+           OR LEN(@correo) - LEN(REPLACE(@correo, N'@', N'')) <> 1 OR @correo NOT LIKE N'_%@_%._%'
+           OR @hash_contrasena IS NULL OR LEN(@hash_contrasena) > 255 OR @hash_contrasena COLLATE Latin1_General_BIN2 NOT LIKE '$argon2id$%'
+           OR (@telefono IS NOT NULL AND (LEN(@telefono) > 20 OR @telefono COLLATE Latin1_General_BIN2 LIKE '%[^0-9 +-]%'))
+           OR (@genero IS NOT NULL AND @genero NOT IN ('female', 'male', 'other', 'undisclosed'))
+            THROW 51009, N'Los datos del registro no son válidos.', 1;
+        IF dbo.fn_edad_paciente(@fecha_nacimiento, @hoy) < 18 THROW 51062, N'El registro es para adultos; un menor lo agrega su tutor.', 1;
+        BEGIN TRANSACTION;
+        SET @recurso = N'registro_curp_' + @curp;
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SET @recurso = N'correo_' + CONVERT(nvarchar(64), HASHBYTES('SHA2_256', @correo), 2);
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        -- D-60: la CURP primero xd
+        SELECT @existente = p.id_paciente, @cuenta_existente = p.id_cuenta_usuario, @nac_existente = p.fecha_nacimiento,
+               @con_vinculo = CASE WHEN EXISTS (SELECT 1 FROM dbo.paciente_tutor AS pt WHERE pt.id_paciente = p.id_paciente) THEN 1 ELSE 0 END
+        FROM dbo.paciente AS p WITH (UPDLOCK, HOLDLOCK) WHERE p.curp = @curp;
+        IF @existente IS NOT NULL
+        BEGIN
+            IF @cuenta_existente IS NOT NULL THROW 51060, N'Ya existe una cuenta de paciente ligada a esta CURP.', 1;
+            IF @con_vinculo = 1
+            BEGIN
+                IF dbo.fn_edad_paciente(@nac_existente, @hoy) >= 18 THROW 51061, N'Esta CURP pertenece a un menor que ya es adulto; active su cuenta.', 1;
+                THROW 51062, N'El registro es para adultos; un menor lo agrega su tutor.', 1;
+            END;
+            THROW 51063, N'Esta CURP ya está registrada en recepción sin cuenta; acuda a recepción.', 1;
+        END;
+        IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario WHERE correo_acceso = @correo) THROW 51078, N'Ya existe una cuenta con este correo.', 1;
+        INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion)
+        SELECT r.id_rol, @correo, NULL, @hash_contrasena, 1, @ref FROM dbo.rol AS r WHERE r.codigo = 'patient';
+        SET @id_cuenta = SCOPE_IDENTITY();
+        INSERT INTO dbo.paciente (id_cuenta_usuario, nombre, apellido_paterno, apellido_materno, fecha_nacimiento, genero, curp, telefono, id_cuenta_registro, fecha_creacion)
+        VALUES (@id_cuenta, @nombre, @apellido_paterno, @apellido_materno, @fecha_nacimiento, @genero, @curp, @telefono, @id_cuenta, @ref);
+        SET @id_paciente = SCOPE_IDENTITY();
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_paciente, tipo_evento, tipo_actor, id_cuenta_actor, ip_cliente, fecha_registro)
+        VALUES (@id_cuenta, @id_paciente, 'account_created', 'patient', @id_cuenta, @ip_cliente, @ref);
+        COMMIT TRANSACTION;
+        SELECT @id_cuenta AS accountId, @id_paciente AS patientId;
+    END TRY
+    BEGIN CATCH
+        SET @numero = ERROR_NUMBER();
+        SET @mensaje = ERROR_MESSAGE();
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF @numero IN (2601, 2627) AND @mensaje LIKE N'%uq_paciente_curp%' THROW 51060, N'Ya existe una cuenta de paciente ligada a esta CURP.', 1;
+        IF @numero IN (2601, 2627) AND @mensaje LIKE N'%uq_cuenta_usuario_correo_acceso%' THROW 51078, N'Ya existe una cuenta con este correo.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_paciente_con_cuenta
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @fecha_nacimiento date,
+    @curp varchar(100),
+    @correo nvarchar(4000),
+    @hash_contrasena varchar(8000),
+    @telefono varchar(100) = NULL,
+    @genero varchar(100) = NULL,
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_registrar_paciente_con_cuenta_con_referencia @nombre = @nombre, @apellido_paterno = @apellido_paterno, @apellido_materno = @apellido_materno,
+        @fecha_nacimiento = @fecha_nacimiento, @curp = @curp, @correo = @correo, @hash_contrasena = @hash_contrasena, @telefono = @telefono,
+        @genero = @genero, @ip_cliente = @ip_cliente, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Alta de pacientes por recepcion (REC-03; SPEC-011 conducta 1) xd
+-- ============================================================ xd
+
+-- Recepcion registra un paciente adulto, con cuenta (correo de acceso y hash de la contrasena inicial) o sin ella. La CURP va primero (D-60): con cuenta
+-- 51060, de un menor que tuvo vinculo 51061 (ACC-07), de un paciente de recepcion sin cuenta 51065; el correo repetido es 51078. Los menores (tutor, REC-17)
+-- quedan fuera: 51062. El actor sale de la sesion y debe ser una recepcionista activa xd
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_paciente_recepcion_con_referencia
+    @hash_token binary(32),
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @fecha_nacimiento date,
+    @curp varchar(100),
+    @telefono varchar(100) = NULL,
+    @genero varchar(100) = NULL,
+    @correo_contacto nvarchar(4000) = NULL,
+    @correo_acceso nvarchar(4000) = NULL,
+    @hash_contrasena varchar(8000) = NULL,
+    @ip_cliente varchar(45) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @hoy date, @rc int, @recurso nvarchar(255), @id_paciente int, @id_cuenta int, @id_actor int, @rol varchar(20), @id_sesion bigint;
+    DECLARE @existente int, @cuenta_existente int, @nac_existente date, @con_vinculo bit, @numero int, @mensaje nvarchar(2048), @con_cuenta bit;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_actor OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
+        IF @rol <> 'receptionist' THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        SET @apellido_paterno = dbo.fn_texto_limpio(@apellido_paterno);
+        SET @apellido_materno = NULLIF(dbo.fn_texto_limpio(@apellido_materno), N'');
+        SET @curp = UPPER(LTRIM(RTRIM(@curp)));
+        SET @correo_acceso = LOWER(NULLIF(LTRIM(RTRIM(@correo_acceso)), N''));
+        SET @correo_contacto = LOWER(NULLIF(LTRIM(RTRIM(@correo_contacto)), N''));
+        SET @telefono = NULLIF(LTRIM(RTRIM(@telefono)), '');
+        SET @genero = NULLIF(LTRIM(RTRIM(@genero)), '');
+        SET @con_cuenta = CASE WHEN @correo_acceso IS NOT NULL OR @hash_contrasena IS NOT NULL THEN 1 ELSE 0 END;
+        SET @hoy = CAST(dbo.fn_hora_local(@ref) AS date);
+        IF @nombre IS NULL OR @nombre = N'' OR LEN(@nombre) > 60 OR @apellido_paterno IS NULL OR @apellido_paterno = N'' OR LEN(@apellido_paterno) > 60
+           OR LEN(ISNULL(@apellido_materno, N'')) > 60 OR @fecha_nacimiento IS NULL OR @fecha_nacimiento > @hoy OR @fecha_nacimiento < '1900-01-01'
+           OR @curp IS NULL OR LEN(@curp) <> 18 OR @curp COLLATE Latin1_General_BIN2 NOT LIKE '[A-Z][A-Z][A-Z][A-Z][0-9][0-9][0-9][0-9][0-9][0-9][HMX][A-Z][A-Z][A-Z][A-Z][A-Z][A-Z0-9][0-9]'
+           OR (@telefono IS NOT NULL AND (LEN(@telefono) > 20 OR @telefono COLLATE Latin1_General_BIN2 LIKE '%[^0-9 +-]%'))
+           OR (@genero IS NOT NULL AND @genero NOT IN ('female', 'male', 'other', 'undisclosed'))
+           OR (@correo_contacto IS NOT NULL AND (LEN(@correo_contacto) > 254 OR LEN(@correo_contacto) - LEN(REPLACE(@correo_contacto, N'@', N'')) <> 1 OR @correo_contacto NOT LIKE N'_%@_%._%' OR @correo_contacto COLLATE Latin1_General_BIN2 LIKE N'% %'))
+           OR (@con_cuenta = 1 AND (@correo_acceso IS NULL OR LEN(@correo_acceso) > 254 OR @correo_acceso COLLATE Latin1_General_BIN2 LIKE N'%[' + NCHAR(1) + N'-' + NCHAR(32) + NCHAR(127) + NCHAR(160) + NCHAR(8203) + NCHAR(65279) + N']%'
+                OR LEN(@correo_acceso) - LEN(REPLACE(@correo_acceso, N'@', N'')) <> 1 OR @correo_acceso NOT LIKE N'_%@_%._%'
+                OR @hash_contrasena IS NULL OR LEN(@hash_contrasena) > 255 OR @hash_contrasena COLLATE Latin1_General_BIN2 NOT LIKE '$argon2id$%'))
+            THROW 51009, N'Los datos del paciente no son válidos.', 1;
+        IF dbo.fn_edad_paciente(@fecha_nacimiento, @hoy) < 18 THROW 51062, N'Recepción registra aquí solo adultos; un menor se agrega con su tutor.', 1;
+        BEGIN TRANSACTION;
+        SET @recurso = N'registro_curp_' + @curp;
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        IF @con_cuenta = 1
+        BEGIN
+            SET @recurso = N'correo_' + CONVERT(nvarchar(64), HASHBYTES('SHA2_256', @correo_acceso), 2);
+            EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+            IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        END;
+        -- La sesion de la recepcionista sigue vigente bajo los candados xd
+        IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario AS s JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = s.id_cuenta_usuario
+                       WHERE s.id_sesion_usuario = @id_sesion AND s.fecha_revocacion IS NULL AND cu.activo = 1)
+            THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+        SELECT @existente = p.id_paciente, @cuenta_existente = p.id_cuenta_usuario, @nac_existente = p.fecha_nacimiento,
+               @con_vinculo = CASE WHEN EXISTS (SELECT 1 FROM dbo.paciente_tutor AS pt WHERE pt.id_paciente = p.id_paciente) THEN 1 ELSE 0 END
+        FROM dbo.paciente AS p WITH (UPDLOCK, HOLDLOCK) WHERE p.curp = @curp;
+        IF @existente IS NOT NULL
+        BEGIN
+            IF @cuenta_existente IS NOT NULL THROW 51060, N'Ya existe una cuenta de paciente ligada a esta CURP.', 1;
+            IF @con_vinculo = 1 AND dbo.fn_edad_paciente(@nac_existente, @hoy) >= 18 THROW 51061, N'Esta CURP pertenece a un menor que ya es adulto; debe activar su cuenta.', 1;
+            THROW 51065, N'Este paciente ya está registrado.', 1;
+        END;
+        IF @con_cuenta = 1
+        BEGIN
+            IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario WHERE correo_acceso = @correo_acceso) THROW 51078, N'Ya existe una cuenta con este correo.', 1;
+            INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion)
+            SELECT r.id_rol, @correo_acceso, NULL, @hash_contrasena, 1, @ref FROM dbo.rol AS r WHERE r.codigo = 'patient';
+            SET @id_cuenta = SCOPE_IDENTITY();
+        END;
+        INSERT INTO dbo.paciente (id_cuenta_usuario, nombre, apellido_paterno, apellido_materno, fecha_nacimiento, genero, curp, correo_contacto, telefono, id_cuenta_registro, fecha_creacion)
+        VALUES (@id_cuenta, @nombre, @apellido_paterno, @apellido_materno, @fecha_nacimiento, @genero, @curp, @correo_contacto, @telefono, @id_actor, @ref);
+        SET @id_paciente = SCOPE_IDENTITY();
+        IF @id_cuenta IS NOT NULL
+            INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_paciente, tipo_evento, tipo_actor, id_cuenta_actor, ip_cliente, fecha_registro)
+            VALUES (@id_cuenta, @id_paciente, 'account_created', 'receptionist', @id_actor, @ip_cliente, @ref);
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_paciente, tipo_evento, tipo_actor, id_cuenta_actor, ip_cliente, fecha_registro)
+        VALUES (@id_cuenta, @id_paciente, 'record_registered', 'receptionist', @id_actor, @ip_cliente, @ref);
+        COMMIT TRANSACTION;
+        SELECT @id_paciente AS patientId, @id_cuenta AS accountId, @con_cuenta AS hasAccount,
+               @nombre + N' ' + @apellido_paterno + ISNULL(N' ' + @apellido_materno, N'') AS fullName;
+    END TRY
+    BEGIN CATCH
+        SET @numero = ERROR_NUMBER();
+        SET @mensaje = ERROR_MESSAGE();
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF @numero IN (2601, 2627) AND @mensaje LIKE N'%uq_paciente_curp%' THROW 51065, N'Este paciente ya está registrado.', 1;
+        IF @numero IN (2601, 2627) AND @mensaje LIKE N'%uq_cuenta_usuario_correo_acceso%' THROW 51078, N'Ya existe una cuenta con este correo.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_paciente_recepcion
+    @hash_token binary(32),
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @fecha_nacimiento date,
+    @curp varchar(100),
+    @telefono varchar(100) = NULL,
+    @genero varchar(100) = NULL,
+    @correo_contacto nvarchar(4000) = NULL,
+    @correo_acceso nvarchar(4000) = NULL,
+    @hash_contrasena varchar(8000) = NULL,
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_registrar_paciente_recepcion_con_referencia @hash_token = @hash_token, @nombre = @nombre, @apellido_paterno = @apellido_paterno,
+        @apellido_materno = @apellido_materno, @fecha_nacimiento = @fecha_nacimiento, @curp = @curp, @telefono = @telefono, @genero = @genero,
+        @correo_contacto = @correo_contacto, @correo_acceso = @correo_acceso, @hash_contrasena = @hash_contrasena, @ip_cliente = @ip_cliente, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Alta de personal con cuenta (SPEC-011 conducta 5; D-35, D-47) xd
+-- ============================================================ xd
+
+-- Registra un empleado con su cuenta y devuelve su identificador institucional. Recepcion registra doctores, recepcionistas y cajeros; el administrador
+-- solo recepcionistas (D-47); nadie crea un administrador (51079). Un doctor lleva especialidad activa y cedula (51008 si la especialidad esta inactiva o no
+-- existe). El hash de la contrasena inicial lo calculo la aplicacion y la contrasena solo se devuelve a quien crea la cuenta xd
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_empleado_con_referencia
+    @hash_token binary(32),
+    @codigo_rol varchar(20),
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @curp varchar(100),
+    @numero_empleado varchar(100),
+    @fecha_contratacion date,
+    @correo_contacto nvarchar(4000) = NULL,
+    @telefono varchar(100) = NULL,
+    @id_especialidad smallint = NULL,
+    @cedula_profesional varchar(100) = NULL,
+    @atiende_menores bit = 0,
+    @hash_contrasena varchar(8000),
+    @ip_cliente varchar(45) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @rc int, @id_actor int, @rol varchar(20), @id_sesion bigint, @id_empleado int, @id_cuenta int, @identificador varchar(20);
+    DECLARE @numero int, @mensaje nvarchar(2048), @activa bit;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_actor OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
+        IF @codigo_rol IS NULL OR @codigo_rol NOT IN ('doctor', 'receptionist', 'cashier')
+           OR NOT ((@rol = 'receptionist') OR (@rol = 'administrator' AND @codigo_rol = 'receptionist'))
+            THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        SET @apellido_paterno = dbo.fn_texto_limpio(@apellido_paterno);
+        SET @apellido_materno = NULLIF(dbo.fn_texto_limpio(@apellido_materno), N'');
+        SET @curp = UPPER(LTRIM(RTRIM(@curp)));
+        SET @numero_empleado = LTRIM(RTRIM(@numero_empleado));
+        SET @correo_contacto = LOWER(NULLIF(LTRIM(RTRIM(@correo_contacto)), N''));
+        SET @telefono = NULLIF(LTRIM(RTRIM(@telefono)), '');
+        SET @cedula_profesional = NULLIF(LTRIM(RTRIM(@cedula_profesional)), '');
+        IF @nombre IS NULL OR @nombre = N'' OR LEN(@nombre) > 60 OR @apellido_paterno IS NULL OR @apellido_paterno = N'' OR LEN(@apellido_paterno) > 60
+           OR LEN(ISNULL(@apellido_materno, N'')) > 60 OR @curp IS NULL OR LEN(@curp) <> 18
+           OR @curp COLLATE Latin1_General_BIN2 NOT LIKE '[A-Z][A-Z][A-Z][A-Z][0-9][0-9][0-9][0-9][0-9][0-9][HMX][A-Z][A-Z][A-Z][A-Z][A-Z][A-Z0-9][0-9]'
+           OR @numero_empleado IS NULL OR LEN(@numero_empleado) = 0 OR LEN(@numero_empleado) > 20
+           OR @fecha_contratacion IS NULL OR @fecha_contratacion > CAST(SYSUTCDATETIME() AS date) OR @fecha_contratacion < '1950-01-01'
+           OR (@correo_contacto IS NOT NULL AND (LEN(@correo_contacto) > 254 OR LEN(@correo_contacto) - LEN(REPLACE(@correo_contacto, N'@', N'')) <> 1 OR @correo_contacto NOT LIKE N'_%@_%._%' OR @correo_contacto COLLATE Latin1_General_BIN2 LIKE N'% %'))
+           OR (@telefono IS NOT NULL AND (LEN(@telefono) > 20 OR @telefono COLLATE Latin1_General_BIN2 LIKE '%[^0-9 +-]%'))
+           OR @hash_contrasena IS NULL OR LEN(@hash_contrasena) > 255 OR @hash_contrasena COLLATE Latin1_General_BIN2 NOT LIKE '$argon2id$%'
+           OR (@codigo_rol = 'doctor' AND (@id_especialidad IS NULL OR @cedula_profesional IS NULL OR LEN(@cedula_profesional) > 20 OR @atiende_menores IS NULL))
+           OR (@codigo_rol <> 'doctor' AND (@id_especialidad IS NOT NULL OR @cedula_profesional IS NOT NULL OR ISNULL(@atiende_menores, 0) <> 0))
+            THROW 51009, N'Los datos del empleado no son válidos.', 1;
+        BEGIN TRANSACTION;
+        -- Mismo candado con el que la baja de una especialidad revisa sus doctores activos (011) xd
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario AS s JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = s.id_cuenta_usuario
+                       WHERE s.id_sesion_usuario = @id_sesion AND s.fecha_revocacion IS NULL AND cu.activo = 1)
+            THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+        IF @codigo_rol = 'doctor'
+        BEGIN
+            SELECT @activa = e.activo FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_especialidad = @id_especialidad;
+            IF @activa IS NULL OR @activa = 0 THROW 51008, N'La especialidad no existe o está inactiva.', 1;
+            IF EXISTS (SELECT 1 FROM dbo.doctor WHERE cedula_profesional = @cedula_profesional) THROW 51064, N'Ya existe un empleado con esa CURP, número de empleado o cédula.', 1;
+        END;
+        IF EXISTS (SELECT 1 FROM dbo.empleado WHERE curp = @curp OR numero_empleado = @numero_empleado) THROW 51064, N'Ya existe un empleado con esa CURP, número de empleado o cédula.', 1;
+        INSERT INTO dbo.empleado (id_cuenta_usuario, numero_empleado, nombre, apellido_paterno, apellido_materno, curp, fecha_contratacion, correo_contacto, telefono, id_cuenta_registro, fecha_creacion)
+        VALUES (NULL, @numero_empleado, @nombre, @apellido_paterno, @apellido_materno, @curp, @fecha_contratacion, @correo_contacto, @telefono, @id_actor, @ref);
+        SET @id_empleado = SCOPE_IDENTITY();
+        IF @codigo_rol = 'doctor'
+            INSERT INTO dbo.doctor (id_doctor, cedula_profesional, id_especialidad, id_especialidad_identificador, atiende_menores, activo, fecha_creacion)
+            VALUES (@id_empleado, @cedula_profesional, @id_especialidad, @id_especialidad, @atiende_menores, 1, @ref);
+        EXEC dbo.usp_crear_cuenta_personal @id_cuenta_actor = @id_actor, @tipo_actor = @rol, @id_empleado = @id_empleado, @codigo_rol = @codigo_rol,
+            @id_especialidad = @id_especialidad, @hash_contrasena = @hash_contrasena, @ip_cliente = @ip_cliente, @ref = @ref,
+            @id_cuenta = @id_cuenta OUTPUT, @identificador = @identificador OUTPUT;
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_empleado, tipo_evento, tipo_actor, id_cuenta_actor, ip_cliente, fecha_registro)
+        VALUES (@id_cuenta, @id_empleado, 'record_registered', @rol, @id_actor, @ip_cliente, @ref);
+        IF @codigo_rol = 'doctor' AND @atiende_menores = 1
+            INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_empleado, tipo_evento, valor_anterior, valor_nuevo, tipo_actor, id_cuenta_actor, ip_cliente, fecha_registro)
+            VALUES (@id_cuenta, @id_empleado, 'attends_minors_set', N'0', N'1', @rol, @id_actor, @ip_cliente, @ref);
+        COMMIT TRANSACTION;
+        SELECT @id_empleado AS employeeId, @id_cuenta AS accountId, @codigo_rol AS [role], @identificador AS identifier,
+               @nombre + N' ' + @apellido_paterno + ISNULL(N' ' + @apellido_materno, N'') AS fullName;
+    END TRY
+    BEGIN CATCH
+        SET @numero = ERROR_NUMBER();
+        SET @mensaje = ERROR_MESSAGE();
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF @numero IN (2601, 2627) AND (@mensaje LIKE N'%uq_empleado%' OR @mensaje LIKE N'%uq_doctor%') THROW 51064, N'Ya existe un empleado con esa CURP, número de empleado o cédula.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_empleado
+    @hash_token binary(32),
+    @codigo_rol varchar(20),
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @curp varchar(100),
+    @numero_empleado varchar(100),
+    @fecha_contratacion date,
+    @correo_contacto nvarchar(4000) = NULL,
+    @telefono varchar(100) = NULL,
+    @id_especialidad smallint = NULL,
+    @cedula_profesional varchar(100) = NULL,
+    @atiende_menores bit = 0,
+    @hash_contrasena varchar(8000),
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_registrar_empleado_con_referencia @hash_token = @hash_token, @codigo_rol = @codigo_rol, @nombre = @nombre, @apellido_paterno = @apellido_paterno,
+        @apellido_materno = @apellido_materno, @curp = @curp, @numero_empleado = @numero_empleado, @fecha_contratacion = @fecha_contratacion,
+        @correo_contacto = @correo_contacto, @telefono = @telefono, @id_especialidad = @id_especialidad, @cedula_profesional = @cedula_profesional,
+        @atiende_menores = @atiende_menores, @hash_contrasena = @hash_contrasena, @ip_cliente = @ip_cliente, @fecha_referencia = NULL;
+END;
+GO
+
+-- Tecnico: registro de empleado sin cuenta ni identificador, con su laboratorio (D-33, D-84). 'specialty' lleva una especialidad activa distinta de
+-- Medicina general (MGE); 'general' es el Laboratorio de Servicios generales (REC-38). Cualquier otra combinacion es 51067 xd
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_tecnico_con_referencia
+    @hash_token binary(32),
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @curp varchar(100),
+    @numero_empleado varchar(100),
+    @fecha_contratacion date,
+    @correo_contacto nvarchar(4000) = NULL,
+    @telefono varchar(100) = NULL,
+    @tipo_laboratorio varchar(10),
+    @id_especialidad smallint = NULL,
+    @nota_calificacion nvarchar(4000) = NULL,
+    @ip_cliente varchar(45) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @rc int, @id_actor int, @rol varchar(20), @id_sesion bigint, @id_empleado int, @numero int, @mensaje nvarchar(2048);
+    DECLARE @activa bit, @codigo_esp char(3), @nombre_lab nvarchar(100);
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_actor OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
+        IF @rol <> 'receptionist' THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        SET @apellido_paterno = dbo.fn_texto_limpio(@apellido_paterno);
+        SET @apellido_materno = NULLIF(dbo.fn_texto_limpio(@apellido_materno), N'');
+        SET @curp = UPPER(LTRIM(RTRIM(@curp)));
+        SET @numero_empleado = LTRIM(RTRIM(@numero_empleado));
+        SET @correo_contacto = LOWER(NULLIF(LTRIM(RTRIM(@correo_contacto)), N''));
+        SET @telefono = NULLIF(LTRIM(RTRIM(@telefono)), '');
+        SET @nota_calificacion = NULLIF(dbo.fn_texto_limpio(@nota_calificacion), N'');
+        IF @nombre IS NULL OR @nombre = N'' OR LEN(@nombre) > 60 OR @apellido_paterno IS NULL OR @apellido_paterno = N'' OR LEN(@apellido_paterno) > 60
+           OR LEN(ISNULL(@apellido_materno, N'')) > 60 OR @curp IS NULL OR LEN(@curp) <> 18
+           OR @curp COLLATE Latin1_General_BIN2 NOT LIKE '[A-Z][A-Z][A-Z][A-Z][0-9][0-9][0-9][0-9][0-9][0-9][HMX][A-Z][A-Z][A-Z][A-Z][A-Z][A-Z0-9][0-9]'
+           OR @numero_empleado IS NULL OR LEN(@numero_empleado) = 0 OR LEN(@numero_empleado) > 20
+           OR @fecha_contratacion IS NULL OR @fecha_contratacion > CAST(SYSUTCDATETIME() AS date) OR @fecha_contratacion < '1950-01-01'
+           OR (@correo_contacto IS NOT NULL AND (LEN(@correo_contacto) > 254 OR LEN(@correo_contacto) - LEN(REPLACE(@correo_contacto, N'@', N'')) <> 1 OR @correo_contacto NOT LIKE N'_%@_%._%' OR @correo_contacto COLLATE Latin1_General_BIN2 LIKE N'% %'))
+           OR (@telefono IS NOT NULL AND (LEN(@telefono) > 20 OR @telefono COLLATE Latin1_General_BIN2 LIKE '%[^0-9 +-]%'))
+           OR LEN(ISNULL(@nota_calificacion, N'')) > 300
+            THROW 51009, N'Los datos del técnico no son válidos.', 1;
+        IF @tipo_laboratorio IS NULL OR NOT ((@tipo_laboratorio = 'specialty' AND @id_especialidad IS NOT NULL) OR (@tipo_laboratorio = 'general' AND @id_especialidad IS NULL))
+            THROW 51067, N'El laboratorio del técnico no es válido.', 1;
+        BEGIN TRANSACTION;
+        -- Mismo candado con el que la baja de una especialidad cuenta sus tecnicos activos (011) xd
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario AS s JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = s.id_cuenta_usuario
+                       WHERE s.id_sesion_usuario = @id_sesion AND s.fecha_revocacion IS NULL AND cu.activo = 1)
+            THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+        IF @tipo_laboratorio = 'specialty'
+        BEGIN
+            SELECT @activa = e.activo, @codigo_esp = e.codigo_institucional, @nombre_lab = N'Laboratorio de ' + e.nombre
+            FROM dbo.especialidad AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_especialidad = @id_especialidad;
+            IF @activa IS NULL OR @activa = 0 OR @codigo_esp = 'MGE' THROW 51067, N'El laboratorio del técnico no es válido.', 1;
+        END
+        ELSE SET @nombre_lab = N'Laboratorio de Servicios generales';
+        IF EXISTS (SELECT 1 FROM dbo.empleado WHERE curp = @curp OR numero_empleado = @numero_empleado) THROW 51064, N'Ya existe un empleado con esa CURP, número de empleado o cédula.', 1;
+        INSERT INTO dbo.empleado (id_cuenta_usuario, numero_empleado, nombre, apellido_paterno, apellido_materno, curp, fecha_contratacion, correo_contacto, telefono, id_cuenta_registro, fecha_creacion)
+        VALUES (NULL, @numero_empleado, @nombre, @apellido_paterno, @apellido_materno, @curp, @fecha_contratacion, @correo_contacto, @telefono, @id_actor, @ref);
+        SET @id_empleado = SCOPE_IDENTITY();
+        INSERT INTO dbo.tecnico (id_tecnico, id_especialidad, nota_calificacion, fecha_creacion)
+        VALUES (@id_empleado, CASE WHEN @tipo_laboratorio = 'specialty' THEN @id_especialidad END, @nota_calificacion, @ref);
+        INSERT INTO dbo.bitacora_evento_cuenta (id_empleado, tipo_evento, valor_nuevo, tipo_actor, id_cuenta_actor, ip_cliente, fecha_registro)
+        VALUES (@id_empleado, 'record_registered', @nombre_lab, 'receptionist', @id_actor, @ip_cliente, @ref);
+        COMMIT TRANSACTION;
+        SELECT @id_empleado AS employeeId, @nombre + N' ' + @apellido_paterno + ISNULL(N' ' + @apellido_materno, N'') AS fullName, @numero_empleado AS employeeNumber,
+               CASE WHEN @tipo_laboratorio = 'specialty' THEN @id_especialidad END AS laboratoryId, @nombre_lab AS laboratory, CAST(1 AS bit) AS active;
+    END TRY
+    BEGIN CATCH
+        SET @numero = ERROR_NUMBER();
+        SET @mensaje = ERROR_MESSAGE();
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF @numero IN (2601, 2627) AND @mensaje LIKE N'%uq_empleado%' THROW 51064, N'Ya existe un empleado con esa CURP, número de empleado o cédula.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_tecnico
+    @hash_token binary(32),
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @curp varchar(100),
+    @numero_empleado varchar(100),
+    @fecha_contratacion date,
+    @correo_contacto nvarchar(4000) = NULL,
+    @telefono varchar(100) = NULL,
+    @tipo_laboratorio varchar(10),
+    @id_especialidad smallint = NULL,
+    @nota_calificacion nvarchar(4000) = NULL,
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_registrar_tecnico_con_referencia @hash_token = @hash_token, @nombre = @nombre, @apellido_paterno = @apellido_paterno,
+        @apellido_materno = @apellido_materno, @curp = @curp, @numero_empleado = @numero_empleado, @fecha_contratacion = @fecha_contratacion,
+        @correo_contacto = @correo_contacto, @telefono = @telefono, @tipo_laboratorio = @tipo_laboratorio, @id_especialidad = @id_especialidad,
+        @nota_calificacion = @nota_calificacion, @ip_cliente = @ip_cliente, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Baja de medico con revision de citas (REC-35); redefine el procedimiento de 013 xd
+-- ============================================================ xd
+
+-- Recepcion desactiva o reactiva cuentas de doctor y cajero a partir de su empleado (D-35; la baja del doctor, D-116). Se conservan la firma, el resultado y las guardas de 013 (sesion,
+-- rol receptionist, sin cuenta 51081, destino distinto de doctor o cajero 51079). Nuevo: la DESACTIVACION de un doctor toma agenda_citas y cita_doctor_<id>
+-- (el mismo orden que el agendado) y se rechaza con 51066 si fn_bloqueos_baja_doctor devuelve citas (hasta 20 folios en el mensaje); sin citas desactiva la
+-- cuenta, el empleado y el doctor y revoca sus sesiones. Nada se borra. La reactivacion y el cajero no toman candados de agenda xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_cuenta_personal_con_referencia
+    @hash_token binary(32),
+    @id_empleado int,
+    @activar bit,
+    @motivo nvarchar(4000),
+    @ip_cliente varchar(45) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME()), @id_actor int, @rol varchar(20), @id_cuenta int, @rol_objetivo varchar(20);
+    DECLARE @activo bit, @cambiado datetime2(3), @revocadas int, @id_emp_salida int, @rc int, @recurso nvarchar(255), @folios nvarchar(500), @mensaje nvarchar(600);
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    IF @id_empleado IS NULL OR @activar IS NULL THROW 51009, N'Datos de estado de cuenta no válidos.', 1;
+    EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_actor OUTPUT, @rol = @rol OUTPUT;
+    IF @rol <> 'receptionist' THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+    SELECT @id_cuenta = e.id_cuenta_usuario, @rol_objetivo = r.codigo
+    FROM dbo.empleado AS e
+    LEFT JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario
+    LEFT JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    WHERE e.id_empleado = @id_empleado;
+    IF @id_cuenta IS NULL THROW 51081, N'La cuenta no existe.', 1;
+    IF @rol_objetivo NOT IN ('doctor', 'cashier') THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF @rol_objetivo = 'doctor' AND @activar = 0
+        BEGIN
+            EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+            IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+            SET @recurso = N'cita_doctor_' + CAST(@id_empleado AS nvarchar(12));
+            EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+            IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+            -- La referencia se lee despues de los candados (sql-conventions) xd
+            SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+            -- Solo si ya esta activo: una baja repetida sigue dando 51080 desde el interno xd
+            IF EXISTS (SELECT 1 FROM dbo.cuenta_usuario WHERE id_cuenta_usuario = @id_cuenta AND activo = 1)
+               AND EXISTS (SELECT 1 FROM dbo.fn_bloqueos_baja_doctor(@id_empleado, @ref))
+            BEGIN
+                SELECT @folios = STRING_AGG(CAST(b.folio AS nvarchar(30)), N',') WITHIN GROUP (ORDER BY b.folio) FROM (SELECT TOP (20) folio FROM dbo.fn_bloqueos_baja_doctor(@id_empleado, @ref) ORDER BY folio) AS b;
+                SET @mensaje = N'El médico tiene citas asignadas y no se puede dar de baja: ' + ISNULL(@folios, N'');
+                THROW 51066, @mensaje, 1;
+            END;
+        END
+        ELSE SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_cambiar_estado_cuenta_interno @id_cuenta_objetivo = @id_cuenta, @activar = @activar, @motivo = @motivo, @id_cuenta_actor = @id_actor,
+            @ip_cliente = @ip_cliente, @sincronizar_empleado = 1, @fecha_referencia = @ref,
+            @r_activo = @activo OUTPUT, @r_cambiado = @cambiado OUTPUT, @r_revocadas = @revocadas OUTPUT, @r_id_empleado = @id_emp_salida OUTPUT;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+    SELECT @id_cuenta AS accountId, @id_empleado AS employeeId, @activo AS isActive, @cambiado AS changedAt, @revocadas AS revokedSessions;
+END;
+GO
+
+-- ============================================================ xd
+-- Listas de recepcion (SELECT; sin datos clinicos, de ventas ni de pagos, RN-14) xd
+-- ============================================================ xd
+
+-- Pacientes registrados: contacto y estado; el correo de acceso solo se lee (ACC-09); ni hash ni datos clinicos xd
+CREATE OR ALTER VIEW dbo.vw_pacientes_recepcion
+AS
+SELECT p.id_paciente AS patientId,
+       p.nombre AS firstName, p.apellido_paterno AS lastNamePaternal, p.apellido_materno AS lastNameMaternal,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS fullName,
+       CONVERT(char(10), p.fecha_nacimiento, 23) AS birthDate, p.genero AS gender, p.curp AS curp, p.telefono AS phone, p.correo_contacto AS contactEmail,
+       CAST(CASE WHEN p.id_cuenta_usuario IS NULL THEN 0 ELSE 1 END AS bit) AS hasAccount,
+       CAST(CASE WHEN p.activo = 1 AND ISNULL(cu.activo, 1) = 1 THEN 1 ELSE 0 END AS bit) AS isActive,
+       p.fecha_creacion AS createdAt
+FROM dbo.paciente AS p
+LEFT JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = p.id_cuenta_usuario;
+GO
+
+-- Personal que recepcion administra: doctores, recepcionistas, cajeros y tecnicos (no administradores, D-35). identifier es nulo en los tecnicos xd
+CREATE OR ALTER VIEW dbo.vw_personal_recepcion
+AS
+SELECT e.id_empleado AS employeeId,
+       CASE WHEN t.id_tecnico IS NOT NULL THEN 'technician' ELSE r.codigo END AS kind,
+       e.nombre AS firstName, e.apellido_paterno AS lastNamePaternal, e.apellido_materno AS lastNameMaternal,
+       e.nombre + N' ' + e.apellido_paterno + ISNULL(N' ' + e.apellido_materno, N'') AS fullName,
+       e.numero_empleado AS employeeNumber, e.curp AS curp, CONVERT(char(10), e.fecha_contratacion, 23) AS hireDate,
+       e.correo_contacto AS contactEmail, e.telefono AS phone, cu.identificador_institucional AS identifier,
+       CAST(CASE WHEN e.activo = 1 AND ISNULL(cu.activo, 1) = 1 THEN 1 ELSE 0 END AS bit) AS active,
+       d.id_especialidad AS specialtyId, sp.nombre AS specialty, d.cedula_profesional AS professionalLicense, d.atiende_menores AS attendsMinors,
+       t.id_especialidad AS laboratoryId,
+       CASE WHEN t.id_tecnico IS NULL THEN NULL WHEN t.id_especialidad IS NULL THEN N'Laboratorio de Servicios generales' ELSE N'Laboratorio de ' + st.nombre END AS laboratory,
+       e.fecha_creacion AS createdAt
+FROM dbo.empleado AS e
+LEFT JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario
+LEFT JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+LEFT JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+LEFT JOIN dbo.especialidad AS sp ON sp.id_especialidad = d.id_especialidad
+LEFT JOIN dbo.tecnico AS t ON t.id_tecnico = e.id_empleado
+LEFT JOIN dbo.especialidad AS st ON st.id_especialidad = t.id_especialidad
+WHERE t.id_tecnico IS NOT NULL OR r.codigo IN ('doctor', 'receptionist', 'cashier');
+GO
+
+-- ============================================================ xd
+-- Permisos (D-51): solo EXECUTE sobre los envoltorios y SELECT sobre las vistas xd
+-- ============================================================ xd
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_paciente_con_cuenta TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_paciente_recepcion TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_empleado TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_tecnico TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_pacientes_recepcion TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_personal_recepcion TO rol_portal_paciente;
+-- usp_cambiar_estado_cuenta_personal ya esta concedido en 013; redefinir su _con_referencia no cambia permisos xd
+GO
+PRINT N'016_registro_personas: aplicada';
+GO
+
+-- ===== Origen: 017_listas_llegadas.sql ===== xd
+/*
+  017_listas_llegadas.sql xd
+  Listas del dia de M4-C (SPEC-005, SPEC-011): el registro de llegadas de recepcion (REC-41, REC-12) y las consultas del dia del medico (MED-22, D-57) xd
+  Se puede volver a correr: todo se crea con CREATE OR ALTER y los permisos se repiten sin efecto xd
+  Depende de 003 (fn_hora_local, fn_edad_paciente, fn_nombre_doctor), 008 (llegada) y 009 (fn_estado_efectivo_cita); no cambia ningun objeto existente xd
+  Errores: el bloque 51050 a 51059 es de este archivo, pero esta migracion no necesita ninguno; las rutas validan la fecha con 51009 (VALIDATION_ERROR) xd
+  Las funciones reciben la referencia de tiempo para probarlas con fechas fijas y no se conceden a la aplicacion; las vistas las llaman con el reloj y se conceden xd
+  Sin columnas clinicas en ninguna de las dos listas (RN-14, SPEC-005/CA-13): la lista de recepcion no lee receta, resultados ni diagnostico; la del medico
+  solo lee el estado de la receta para decir "Por cerrar", nunca su contenido xd
+  Los servicios (solicitud_servicio) se agregan como una segunda rama UNION ALL de fn_registro_llegadas cuando exista M6; las columnas de servicio
+  (service, technician) y la columna kind ya existen aqui, vacias o con 'consultation', para que la API no cambie xd
+  Lecturas provisionales: ninguna nueva; el estado efectivo usa fn_estado_efectivo_cita, que ya deriva la inasistencia (D-91) xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- ============================================================ xd
+-- Registro de llegadas de recepcion (REC-41, REC-12): consultas de todos los periodos; la ruta filtra por localDate xd
+-- ============================================================ xd
+-- statusCode es el id del estado efectivo como texto (varchar(18)) para poder unir despues las claves de texto de los servicios xd
+-- windowState: arrived (hay llegada); before, open o closed solo para el estado efectivo 2 (pagada) segun la ventana de 15 minutos (D-43); not_applicable en los demas xd
+-- channel (REC-12): online si la agenda la hizo una cuenta de paciente, reception si la hizo recepcion, nulo en otro caso xd
+CREATE OR ALTER FUNCTION dbo.fn_registro_llegadas (@ref datetime2(3))
+RETURNS TABLE
+AS
+RETURN
+SELECT CAST('consultation' AS varchar(12)) AS kind,
+       c.id_cita AS itemId,
+       c.folio AS folio,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS patient,
+       CAST(m.es_menor AS bit) AS isMinor,
+       CASE WHEN m.es_menor = 1 THEN g.id_tutor END AS guardianId,
+       CASE WHEN m.es_menor = 1 THEN g.nombre_tutor END AS guardianName,
+       dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+       CAST(NULL AS nvarchar(120)) AS [service],
+       co.codigo AS place,
+       CAST(NULL AS nvarchar(180)) AS technician,
+       c.fecha_inicio AS startAt,
+       c.fecha_fin AS endAt,
+       CAST(dbo.fn_hora_local(c.fecha_inicio) AS date) AS localDate,
+       t.nombre AS shift,
+       CAST(ef.id_estado AS varchar(18)) AS statusCode,
+       ec.nombre AS [status],
+       CAST(CASE WHEN c.precio = 0
+                 OR EXISTS (SELECT 1 FROM dbo.linea_captura AS lc JOIN dbo.pago_en_linea AS pg ON pg.id_linea_captura = lc.id_linea_captura
+                            WHERE lc.id_cita = c.id_cita)
+                 THEN 1 ELSE 0 END AS bit) AS paid,
+       CAST(CASE WHEN c.precio = 0 THEN 1 ELSE 0 END AS bit) AS isFree,
+       CAST(CASE r.codigo WHEN 'patient' THEN 'online' WHEN 'receptionist' THEN 'reception' END AS varchar(10)) AS channel,
+       l.fecha_llegada AS arrivedAt,
+       CAST(CASE WHEN l.id_llegada IS NOT NULL THEN 'arrived'
+                 WHEN ef.id_estado <> 2 THEN 'not_applicable'
+                 WHEN @ref < DATEADD(minute, -15, c.fecha_inicio) THEN 'before'
+                 WHEN @ref <= DATEADD(minute, 15, c.fecha_inicio) THEN 'open'
+                 ELSE 'closed' END AS varchar(14)) AS windowState
+FROM dbo.cita AS c
+CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+JOIN dbo.turno AS t ON t.id_turno = c.id_turno
+JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = c.id_cuenta_agenda
+JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+CROSS APPLY (SELECT CASE WHEN dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(c.fecha_inicio) AS date)) < 18 THEN 1 ELSE 0 END AS es_menor) AS m
+LEFT JOIN dbo.llegada AS l ON l.id_cita = c.id_cita
+OUTER APPLY (SELECT TOP (1) tu.id_tutor AS id_tutor,
+                    tu.nombre + N' ' + tu.apellido_paterno + ISNULL(N' ' + tu.apellido_materno, N'') AS nombre_tutor
+             FROM dbo.paciente_tutor AS pt JOIN dbo.tutor AS tu ON tu.id_tutor = pt.id_tutor
+             WHERE pt.id_paciente = c.id_paciente AND pt.activo = 1
+             ORDER BY pt.id_paciente_tutor) AS g;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_registro_llegadas
+AS
+SELECT kind, itemId, folio, patient, isMinor, guardianId, guardianName, doctor, [service], place, technician, startAt, endAt, localDate, shift,
+       statusCode, [status], paid, isFree, channel, arrivedAt, windowState
+FROM dbo.fn_registro_llegadas(CAST(SYSUTCDATETIME() AS datetime2(3)));
+GO
+
+-- ============================================================ xd
+-- Consultas del dia del medico (MED-22, UI-D01, UI-D02, D-57): se filtra por identificador_doctor, como vw_solicitudes_cancelacion_doctor xd
+-- consultationState: not_started (sin receta), in_progress, to_close ("Por cerrar": terminada la hora y dentro de las 24 horas), window_expired
+-- (pasadas las 24 horas, lo resolvera el barrido del estado 8, bloqueado), closed (receta emitida), incomplete; not_applicable para una cita
+-- cancelada, vencida o sin acudir que no tiene receta. No expone el contenido de la receta ni si se puede iniciar (MED-21 es de M5) xd
+-- ============================================================ xd
+CREATE OR ALTER FUNCTION dbo.fn_consultas_doctor (@ref datetime2(3))
+RETURNS TABLE
+AS
+RETURN
+SELECT c.id_cita AS appointmentId,
+       c.folio AS folio,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS patient,
+       CAST(CASE WHEN dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(c.fecha_inicio) AS date)) < 18 THEN 1 ELSE 0 END AS bit) AS isMinor,
+       c.fecha_inicio AS startAt,
+       c.fecha_fin AS endAt,
+       CAST(dbo.fn_hora_local(c.fecha_inicio) AS date) AS localDate,
+       co.codigo AS room,
+       CAST(ef.id_estado AS varchar(18)) AS statusCode,
+       ec.nombre AS [status],
+       CAST(CASE WHEN c.precio = 0 THEN 1 ELSE 0 END AS bit) AS isFree,
+       l.fecha_llegada AS arrivedAt,
+       CAST(CASE WHEN rc.estado IS NULL AND ef.id_estado IN (3, 4, 5, 7) THEN 'not_applicable'
+                 WHEN ef.id_estado = 8 AND rc.estado IS NULL THEN 'incomplete' -- atencion incompleta ya cerrada sin fila de receta (007) xd
+                 WHEN rc.estado IS NULL THEN 'not_started'
+                 WHEN rc.estado = 'issued' THEN 'closed'
+                 WHEN rc.estado = 'incomplete' THEN 'incomplete'
+                 WHEN @ref < c.fecha_fin THEN 'in_progress'
+                 WHEN @ref < DATEADD(hour, 24, c.fecha_inicio) THEN 'to_close'
+                 ELSE 'window_expired' END AS varchar(14)) AS consultationState,
+       cd.identificador_institucional AS identificador_doctor
+FROM dbo.cita AS c
+CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+JOIN dbo.empleado AS ed ON ed.id_empleado = c.id_doctor
+JOIN dbo.cuenta_usuario AS cd ON cd.id_cuenta_usuario = ed.id_cuenta_usuario
+LEFT JOIN dbo.llegada AS l ON l.id_cita = c.id_cita
+LEFT JOIN dbo.receta AS rc ON rc.id_cita = c.id_cita;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_consultas_doctor
+AS
+SELECT appointmentId, folio, patient, isMinor, startAt, endAt, localDate, room, statusCode, [status], isFree, arrivedAt, consultationState, identificador_doctor
+FROM dbo.fn_consultas_doctor(CAST(SYSUTCDATETIME() AS datetime2(3)));
+GO
+
+-- ============================================================ xd
+-- Lecturas de la rubrica final (solo SQL Server; ninguna se concede a la aplicacion porque no hay ruta que las use con la sesion) xd
+-- ============================================================ xd
+-- "Mostrar solo las citas del Medico": recibe el nombre completo (nombre y apellidos, sin distinguir mayusculas ni acentos) y devuelve las citas atendidas
+-- (estado 6, "Completada" de la rubrica) y las pendientes por atender (estado efectivo 2, pagadas). Si dos medicos tienen el mismo nombre completo,
+-- devuelve las citas de ambos con su identificador institucional (decision documentada: no lanza error). Sin columnas clinicas xd
+CREATE OR ALTER PROCEDURE dbo.usp_citas_por_nombre_medico
+    @nombre_completo nvarchar(200)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @nombre nvarchar(200) = LTRIM(RTRIM(@nombre_completo));
+    IF @nombre IS NULL OR @nombre = N'' THROW 51009, N'Escriba el nombre completo del médico.', 1;
+    DECLARE @ref datetime2(3) = CAST(SYSUTCDATETIME() AS datetime2(3));
+    SELECT c.folio AS folio,
+           dbo.fn_hora_local(c.fecha_inicio) AS fecha_hora_local,
+           p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS paciente,
+           esp.nombre AS especialidad,
+           co.codigo AS consultorio,
+           CASE WHEN ef.id_estado = 6 THEN N'Completada' ELSE ec.nombre END AS estado,
+           cd.identificador_institucional AS identificador_doctor,
+           e.nombre + N' ' + e.apellido_paterno + ISNULL(N' ' + e.apellido_materno, N'') AS medico
+    FROM dbo.empleado AS e
+    JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+    JOIN dbo.cuenta_usuario AS cd ON cd.id_cuenta_usuario = e.id_cuenta_usuario
+    JOIN dbo.cita AS c ON c.id_doctor = d.id_doctor
+    CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+    JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+    JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+    JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+    JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+    WHERE ef.id_estado IN (2, 6)
+      AND (e.nombre + N' ' + e.apellido_paterno + ISNULL(N' ' + e.apellido_materno, N'')) = @nombre COLLATE Latin1_General_CI_AI
+    ORDER BY c.fecha_inicio, c.folio;
+END;
+GO
+
+-- "Visualizar su historial de citas por parte del paciente": recibe id_paciente o el nombre completo (uno solo de los dos); devuelve todas sus citas con
+-- el nombre del estado. Con un nombre repetido devuelve las de todos los pacientes con ese nombre, con su id_paciente. Sin columnas clinicas.
+-- Para la sesion del paciente existe usp_listar_citas_paciente (013), que no se duplica xd
+CREATE OR ALTER PROCEDURE dbo.usp_historial_citas_paciente
+    @id_paciente int = NULL,
+    @nombre_completo nvarchar(200) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @nombre nvarchar(200) = NULLIF(LTRIM(RTRIM(@nombre_completo)), N'');
+    IF (@id_paciente IS NULL AND @nombre IS NULL) OR (@id_paciente IS NOT NULL AND @nombre IS NOT NULL)
+        THROW 51009, N'Indique el identificador del paciente o su nombre completo, solo uno de los dos.', 1;
+    DECLARE @ref datetime2(3) = CAST(SYSUTCDATETIME() AS datetime2(3));
+    SELECT p.id_paciente AS id_paciente,
+           c.folio AS folio,
+           ec.nombre AS estado,
+           dbo.fn_hora_local(c.fecha_inicio) AS fecha_hora_local,
+           dbo.fn_nombre_doctor(c.id_doctor) AS medico,
+           esp.nombre AS especialidad
+    FROM dbo.paciente AS p
+    JOIN dbo.cita AS c ON c.id_paciente = p.id_paciente
+    CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+    JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+    JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+    WHERE (@id_paciente IS NOT NULL AND p.id_paciente = @id_paciente)
+       OR (@nombre IS NOT NULL AND (p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'')) = @nombre COLLATE Latin1_General_CI_AI)
+    ORDER BY c.fecha_inicio, c.folio;
+END;
+GO
+
+-- ============================================================ xd
+-- Permisos de la aplicacion (al final, porque 006 corre antes). Solo las vistas; las funciones con referencia de tiempo no se conceden xd
+-- ============================================================ xd
+GRANT SELECT ON OBJECT::dbo.vw_registro_llegadas TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_consultas_doctor TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 018_consultas.sql ===== xd
+/*
+  018_consultas.sql xd
+  Consulta en curso, autoguardado con revision, cierre atomico con receta final, atencion incompleta y lecturas de la receta (modulo M5, carril L4;
+  D-30, D-42, D-52, D-54, D-57, D-76, D-77, D-81, D-92, RN-45, RN-67). Se puede volver a correr: CREATE OR ALTER y cambios de esquema idempotentes xd
+  Errores de este modulo (bloque 51140 a 51159 del glosario): 51140 falta la llegada, 51141 la cita no esta en estado 2, 51142 revision vieja,
+  51143 no hay consulta en curso, 51144 ventana clinica cerrada, 51145 faltan campos para cerrar, 51146 declaracion de incompleta no procede,
+  51147 receta no encontrada para este lector, 51150 receta o partida inmutable (disparadores), 51151 la consulta no empieza antes de la hora programada;
+  51152 y 51153 son internos (mal uso del marcador interno, nombre congelado de mas de 180 caracteres) y llegan a la aplicacion como error interno.
+  Se reusan 51009, 51010, 51016 y 51022 (actor de demostracion o sesion), 51019 (la cita no existe para este doctor) y 51082 (acceso al paciente) xd
+  Lecturas provisionales (cada una vive en una sola funcion o predicado para que la respuesta del duenio cambie una linea):
+  - MED-21 (iniciar antes de la hora): no antes del inicio programado aunque la llegada sea anticipada; fn_inicio_consulta_permitido xd
+  - P-05 (limite exacto de 24 h): la ventana clinica termina a las 24 h exactas del inicio programado y el limite no se incluye; fn_ventana_clinica_abierta xd
+  - Q-8 (llegada sin consulta iniciada): al vencer la ventana pasa a atencion incompleta (estado 8) sin atencion brindada; usp_aplicar_ventana_clinica xd
+  - MED-07 / REC-30 (recepcion declara): solo una consulta iniciada, el dia local en que empezo la consulta (D-92) y con la ventana abierta; fn_recepcion_puede_declarar xd
+  - D-92 (resolvio C-35): quien declara elige Sin atencion o Atencion parcial, tambien con una receta en curso; el caso guarda id_receta siempre que haya receta y 018
+    reemplaza la CK que ataba la atencion parcial a la receta; una declaracion del sistema al terminar la ventana registra atencion parcial xd
+  - C-34: el doctor lee y escribe la estatura en metros; la columna guarda centimetros xd
+  - MED-04 (alergias), MED-05 (padecimientos) y MED-09 (contenido del PDF): fuera del cierre; el cierre no escribe alergias ni padecimientos xd
+  - D-112: la receta lleva la duracion del tratamiento a nivel de receta (dbo.receta.duracion_tratamiento): la escribe el doctor en la consulta con el autoguardado,
+    es obligatoria al emitir como diagnostico y tratamiento, se congela al cierre y sale en las lecturas de la receta emitida y en usp_recetas_emitidas_medico xd
+  - Rubrica 3P: usp_recetas_emitidas_medico es solo un objeto SQL (sin GRANT ni ruta); el administrador no lee recetas emitidas por ahi, PROVISIONAL xd
+  Ventana clinica: 24 h desde la hora de inicio programada. El barrido interno usp_barrer_ventana_clinica lo conecta el integrador a usp_ejecutar_barridos xd
+  Orden de candados de todo escritor: agenda_citas y luego cita_<id>; la referencia de tiempo se toma despues de los candados xd
+  Las recetas emitidas no se pueden cambiar ni borrar (D-30, D-76): los disparadores lo exigen aun para dbo xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- ============================================================ xd
+-- Esquema xd
+-- ============================================================ xd
+
+-- Duracion del tratamiento (D-112): texto corto escrito por el doctor, obligatorio al emitir como diagnostico y tratamiento xd
+IF COL_LENGTH(N'dbo.receta', N'duracion_tratamiento') IS NULL
+    ALTER TABLE dbo.receta ADD duracion_tratamiento nvarchar(100) NULL;
+GO
+
+-- Las recetas emitidas antes de D-112 no tienen duracion: se completan con un texto neutral (dato de prueba de 007, no una indicacion real) antes de crear la restriccion xd
+-- Solo corre si hay filas por completar;
+-- en una segunda corrida ya no hay ninguna y el disparador de inmutabilidad (mas abajo) no se alcanza xd
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_receta_duracion_si_emitida' AND parent_object_id = OBJECT_ID(N'dbo.receta'))
+BEGIN
+    EXEC (N'UPDATE dbo.receta SET duracion_tratamiento = N''Según indicación médica'' WHERE estado = ''issued'' AND duracion_tratamiento IS NULL;');
+    EXEC (N'ALTER TABLE dbo.receta WITH CHECK ADD CONSTRAINT ck_receta_duracion_si_emitida CHECK (NOT (estado = ''issued'') OR duracion_tratamiento IS NOT NULL);');
+END;
+GO
+
+-- D-92: la atencion brindada ya no se ata a la receta (sin atencion o atencion parcial, con o sin receta en curso). Se reemplaza la CK de 001 por una que solo
+-- valida los valores; idempotente y sin deshabilitar nada xd
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_caso_seguimiento_consulta_atencion_parcial_con_receta' AND parent_object_id = OBJECT_ID(N'dbo.caso_seguimiento_consulta'))
+    ALTER TABLE dbo.caso_seguimiento_consulta DROP CONSTRAINT ck_caso_seguimiento_consulta_atencion_parcial_con_receta;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'ck_caso_seguimiento_consulta_atencion_sin_ligar_receta' AND parent_object_id = OBJECT_ID(N'dbo.caso_seguimiento_consulta'))
+    ALTER TABLE dbo.caso_seguimiento_consulta WITH CHECK ADD CONSTRAINT ck_caso_seguimiento_consulta_atencion_sin_ligar_receta CHECK (atencion_brindada IN ('none', 'partial'));
+GO
+
+-- ============================================================ xd
+-- Funciones (cada regla abierta vive en una sola) xd
+-- ============================================================ xd
+
+-- Texto vacio o solo blancos (espacio, tabulador, salto de linea) xd
+CREATE OR ALTER FUNCTION dbo.fn_texto_en_blanco (@texto nvarchar(max))
+RETURNS bit
+AS
+BEGIN
+    RETURN CASE WHEN @texto IS NULL OR LEN(LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(@texto, NCHAR(9), N' '), NCHAR(13), N' '), NCHAR(10), N' ')))) = 0 THEN 1 ELSE 0 END;
+END;
+GO
+
+-- Folio de la receta: RCT-AAAA-NNNNNN (PAC-06, MED-14); el anio es el local de la emision xd
+CREATE OR ALTER FUNCTION dbo.fn_folio_receta (@anio int, @numero int)
+RETURNS varchar(20)
+AS
+BEGIN
+    RETURN 'RCT-' + CAST(@anio AS char(4)) + '-' + RIGHT('000000' + CAST(@numero AS varchar(10)), 6);
+END;
+GO
+
+-- Fin de la ventana clinica: 24 horas desde el inicio programado (D-57) xd
+CREATE OR ALTER FUNCTION dbo.fn_fin_ventana_clinica (@inicio datetime2(3))
+RETURNS datetime2(3)
+AS
+BEGIN
+    RETURN DATEADD(hour, 24, @inicio);
+END;
+GO
+
+-- PROVISIONAL (P-05): la ventana esta abierta antes del instante exacto de las 24 h; el limite no se incluye xd
+CREATE OR ALTER FUNCTION dbo.fn_ventana_clinica_abierta (@inicio datetime2(3), @ref datetime2(3))
+RETURNS bit
+AS
+BEGIN
+    RETURN CASE WHEN @ref < dbo.fn_fin_ventana_clinica(@inicio) THEN 1 ELSE 0 END;
+END;
+GO
+
+-- PROVISIONAL (MED-21): la consulta no empieza ni se cierra antes del inicio programado (RF-16, D-24) xd
+CREATE OR ALTER FUNCTION dbo.fn_inicio_consulta_permitido (@inicio datetime2(3), @ref datetime2(3))
+RETURNS bit
+AS
+BEGIN
+    RETURN CASE WHEN @ref >= @inicio THEN 1 ELSE 0 END;
+END;
+GO
+
+-- D-92 (MED-07 / REC-30): recepcion declara una consulta que empezo hoy (el dia local de receta.fecha_inicio) y con la ventana de 24 h abierta xd
+CREATE OR ALTER FUNCTION dbo.fn_recepcion_puede_declarar (@inicio datetime2(3), @inicio_consulta datetime2(3), @ref datetime2(3))
+RETURNS bit
+AS
+BEGIN
+    RETURN CASE WHEN CAST(dbo.fn_hora_local(@inicio_consulta) AS date) = CAST(dbo.fn_hora_local(@ref) AS date) AND dbo.fn_ventana_clinica_abierta(@inicio, @ref) = 1
+                THEN 1 ELSE 0 END;
+END;
+GO
+
+-- ============================================================ xd
+-- Inmutabilidad (D-30, D-76: nada reabre una receta cerrada) xd
+-- ============================================================ xd
+
+-- Una receta emitida o incompleta no se actualiza y ninguna receta se borra; solo se actualiza una en curso xd
+CREATE OR ALTER TRIGGER dbo.trg_receta_inmutable ON dbo.receta AFTER UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted AS d WHERE d.estado IN ('issued', 'incomplete'))
+       OR (NOT EXISTS (SELECT 1 FROM inserted) AND EXISTS (SELECT 1 FROM deleted))
+        THROW 51150, N'Una receta emitida o incompleta no se cambia ni se borra, y ninguna receta se borra.', 1;
+END;
+GO
+
+-- Las lineas de una receta solo se escriben mientras la receta esta en curso xd
+CREATE OR ALTER TRIGGER dbo.trg_partida_receta_inmutable ON dbo.partida_receta AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM (SELECT id_receta FROM inserted UNION SELECT id_receta FROM deleted) AS x
+               JOIN dbo.receta AS r ON r.id_receta = x.id_receta WHERE r.estado <> 'in_progress')
+        THROW 51150, N'Las lineas de una receta emitida o incompleta no se cambian.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_partida_servicio_receta_inmutable ON dbo.partida_servicio_receta AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM (SELECT id_receta FROM inserted UNION SELECT id_receta FROM deleted) AS x
+               JOIN dbo.receta AS r ON r.id_receta = x.id_receta WHERE r.estado <> 'in_progress')
+        THROW 51150, N'Las lineas de servicios de una receta emitida o incompleta no se cambian.', 1;
+END;
+GO
+
+-- ============================================================ xd
+-- Ayudantes internos (no se conceden a la aplicacion) xd
+-- ============================================================ xd
+
+-- Resuelve la cuenta y el doctor activos por su identificador institucional; nulo es dato faltante (51009) y uno desconocido, inactivo o de otro rol,
+-- una configuracion erronea del actor (51022, que la aplicacion trata como sesion no valida) xd
+CREATE OR ALTER PROCEDURE dbo.usp_resolver_doctor_consulta
+    @identificador varchar(20),
+    @id_cuenta int OUTPUT,
+    @id_doctor int OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @identificador IS NULL THROW 51009, N'Falta el identificador del doctor.', 1;
+    SELECT @id_cuenta = cu.id_cuenta_usuario, @id_doctor = d.id_doctor
+    FROM dbo.cuenta_usuario AS cu
+    JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario
+    JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+    WHERE cu.identificador_institucional = @identificador AND cu.activo = 1 AND r.codigo = 'doctor' AND e.activo = 1 AND d.activo = 1;
+    IF @id_cuenta IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+END;
+GO
+
+-- Marca una consulta incompleta (estado 8, D-81): receta en curso a incompleta, bitacora de estado, caso abierto e historial con el actor y la IP.
+-- Debe llamarse dentro de una transaccion que ya tenga agenda_citas y cita_<id>; si no, es un error de programacion (51152). No crea reembolsos (D-79) xd
+CREATE OR ALTER PROCEDURE dbo.usp_marcar_consulta_incompleta
+    @id_cita int,
+    @tipo_declara varchar(12),
+    @id_cuenta int,
+    @motivo nvarchar(300),
+    @atencion varchar(8),
+    @ip_cliente varchar(45),
+    @ref datetime2(3),
+    @id_caso int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @recurso nvarchar(255) = N'cita_' + CAST(@id_cita AS nvarchar(12)), @id_receta int;
+    IF @@TRANCOUNT = 0
+       OR ISNULL(APPLOCK_MODE('public', 'agenda_citas', 'Transaction'), 'NoLock') <> 'Exclusive'
+       OR ISNULL(APPLOCK_MODE('public', @recurso, 'Transaction'), 'NoLock') <> 'Exclusive'
+        THROW 51152, N'La consulta incompleta debe marcarse dentro de una transaccion con los candados de la agenda y de la cita.', 1;
+
+    UPDATE dbo.receta SET estado = 'incomplete' WHERE id_cita = @id_cita AND estado = 'in_progress';
+    SELECT @id_receta = r.id_receta FROM dbo.receta AS r WHERE r.id_cita = @id_cita AND r.estado = 'incomplete';
+
+    UPDATE dbo.cita SET id_estado_cita = 8 WHERE id_cita = @id_cita AND id_estado_cita = 2;
+    IF @@ROWCOUNT = 0 THROW 51141, N'La cita no está en estado de consulta.', 1;
+
+    INSERT INTO dbo.bitacora_estado_cita
+        (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita,
+         id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo)
+    SELECT c.id_cita, c.folio, @ref, 2, 8, c.fecha_inicio, c.id_especialidad, c.precio, c.id_politica_cancelacion, 0, @tipo_declara, @id_cuenta, @motivo
+    FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+
+    INSERT INTO dbo.caso_seguimiento_consulta (id_cita, id_receta, tipo_declara, id_cuenta_apertura, fecha_apertura, motivo, atencion_brindada)
+    VALUES (@id_cita, @id_receta, @tipo_declara, @id_cuenta, @ref, @motivo, @atencion);
+    SET @id_caso = SCOPE_IDENTITY();
+
+    INSERT INTO dbo.bitacora_historial_consulta
+        (tipo_actor, id_cuenta_actor, ip_cliente, id_cita, folio_cita, fecha_cita, hora_cita, id_paciente, folio_receta, id_doctor,
+         desenlace_consulta, id_especialidad, id_consultorio, fecha_registro)
+    SELECT @tipo_declara, @id_cuenta, @ip_cliente, c.id_cita, c.folio, CAST(dbo.fn_hora_local(c.fecha_inicio) AS date), CAST(dbo.fn_hora_local(c.fecha_inicio) AS time(0)),
+           c.id_paciente, NULL, c.id_doctor, 'incomplete', c.id_especialidad, c.id_consultorio, @ref
+    FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+END;
+GO
+
+-- Aplica la ventana clinica a una cita (D-57, D-89): si la cita sigue en estado 2, la ventana cerro y hay una receta en curso, o hay llegada y ninguna
+-- receta (PROVISIONAL Q-8), la marca incompleta por el sistema. @cerro = 1 avisa al llamador que debe confirmar y rechazar con 51144.
+-- Requiere los dos candados, como el marcador xd
+CREATE OR ALTER PROCEDURE dbo.usp_aplicar_ventana_clinica
+    @id_cita int,
+    @ref datetime2(3),
+    @cerro bit OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @inicio datetime2(3), @estado tinyint, @hay_receta bit, @estado_receta varchar(12), @hay_llegada bit, @atencion varchar(8), @id_caso int;
+    SET @cerro = 0;
+    SELECT @inicio = c.fecha_inicio, @estado = c.id_estado_cita FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+    IF @estado <> 2 OR dbo.fn_ventana_clinica_abierta(@inicio, @ref) = 1 RETURN;
+    SELECT @estado_receta = r.estado FROM dbo.receta AS r WHERE r.id_cita = @id_cita;
+    SET @hay_llegada = CASE WHEN EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = @id_cita) THEN 1 ELSE 0 END;
+    IF @estado_receta = 'in_progress' SET @atencion = 'partial';
+    ELSE IF @estado_receta IS NULL AND @hay_llegada = 1 SET @atencion = 'none';
+    ELSE RETURN;
+    EXEC dbo.usp_marcar_consulta_incompleta @id_cita = @id_cita, @tipo_declara = 'system', @id_cuenta = NULL,
+        @motivo = N'La consulta no se cerró dentro de la ventana clínica de 24 horas.', @atencion = @atencion, @ip_cliente = NULL, @ref = @ref, @id_caso = @id_caso OUTPUT;
+    SET @cerro = 1;
+END;
+GO
+
+-- Toma los candados en el orden de M0: primero agenda_citas, luego la cita (se busca por folio con el candado global ya tomado). Con @id_doctor, una cita
+-- ajena o inexistente da el mismo 51019 (no revela su existencia); sin el, una cita inexistente es 51009 xd
+CREATE OR ALTER PROCEDURE dbo.usp_candados_consulta
+    @folio_cita varchar(20),
+    @id_doctor int,
+    @id_cita int OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @rc int, @recurso nvarchar(255), @id_doctor_cita int;
+    EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+    IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+    SELECT @id_cita = c.id_cita, @id_doctor_cita = c.id_doctor FROM dbo.cita AS c WHERE c.folio = @folio_cita;
+    IF @id_doctor IS NULL AND @id_cita IS NULL THROW 51009, N'La cita no existe.', 1;
+    IF @id_doctor IS NOT NULL AND (@id_cita IS NULL OR @id_doctor_cita <> @id_doctor) THROW 51019, N'La cita no existe para este doctor.', 1;
+    SET @recurso = N'cita_' + CAST(@id_cita AS nvarchar(12));
+    EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+    IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+END;
+GO
+
+-- Resultado de la consulta del doctor: tres conjuntos (consulta, medicamentos, servicios). Los alias son los del contrato de la API. La revision es el
+-- texto 0x... de la version de fila, que la pantalla solo devuelve tal cual. Un doctor ve aqui lo guardado de una receta en curso, emitida o incompleta xd
+CREATE OR ALTER PROCEDURE dbo.usp_resultado_consulta
+    @id_cita int,
+    @ref datetime2(3),
+    @ya_iniciada bit = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT c.folio AS folio,
+           p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS patient,
+           p.fecha_nacimiento AS birthDate,
+           dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(@ref) AS date)) AS ageYears,
+           p.genero AS gender,
+           esp.nombre AS specialty,
+           co.codigo AS room,
+           c.fecha_inicio AS startAt,
+           c.fecha_fin AS endAt,
+           l.fecha_llegada AS arrivedAt,
+           r.estado AS [state],
+           CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) AS revision,
+           r.fecha_inicio AS startedAt,
+           r.fecha_ultimo_guardado AS lastSavedAt,
+           dbo.fn_fin_ventana_clinica(c.fecha_inicio) AS windowEndsAt,
+           CAST(CASE WHEN r.estado = 'in_progress' AND @ref >= c.fecha_fin THEN 1 ELSE 0 END AS bit) AS toClose,
+           r.peso_kg AS weightKg,
+           CAST(r.estatura_cm / 100.0 AS decimal(4,2)) AS heightM,
+           r.hallazgos AS findings, r.diagnostico AS diagnosis, r.tratamiento AS treatment, r.duracion_tratamiento AS treatmentDuration,
+           r.observaciones AS observations, r.desenlace AS outcome,
+           r.folio AS prescriptionFolio, r.fecha_emision AS issuedAt,
+           @ya_iniciada AS alreadyStarted
+    FROM dbo.cita AS c
+    JOIN dbo.receta AS r ON r.id_cita = c.id_cita
+    JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+    JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+    JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+    LEFT JOIN dbo.llegada AS l ON l.id_cita = c.id_cita
+    WHERE c.id_cita = @id_cita;
+    SELECT pr.numero_linea AS lineNumber, pr.texto_medicamento AS [text], pr.instrucciones AS instructions
+    FROM dbo.partida_receta AS pr JOIN dbo.receta AS r ON r.id_receta = pr.id_receta WHERE r.id_cita = @id_cita ORDER BY pr.numero_linea;
+    SELECT ps.numero_linea AS lineNumber, ps.texto_servicio AS [text], ps.indicacion AS indication
+    FROM dbo.partida_servicio_receta AS ps JOIN dbo.receta AS r ON r.id_receta = ps.id_receta WHERE r.id_cita = @id_cita ORDER BY ps.numero_linea;
+END;
+GO
+
+
+-- ============================================================ xd
+-- Iniciar y leer la consulta xd
+-- ============================================================ xd
+
+-- Inicia la consulta de una cita del doctor: llegada registrada, estado 2, ventana abierta y no antes del inicio programado (MED-21). Es idempotente:
+-- si la receta en curso ya existe, la devuelve con alreadyStarted = 1. Interno, con referencia de tiempo; no se concede xd
+-- Resultado: la consulta (usp_resultado_consulta: tres conjuntos) xd
+CREATE OR ALTER PROCEDURE dbo.usp_iniciar_consulta_con_referencia
+    @folio_cita varchar(20),
+    @id_cuenta_doctor int,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @id_doctor int, @id_cita int, @estado tinyint, @inicio datetime2(3), @id_paciente int, @id_expediente int;
+    DECLARE @estado_receta varchar(12), @cerro bit, @numero int;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @folio_cita IS NULL OR @id_cuenta_doctor IS NULL THROW 51009, N'Faltan el folio de la cita o la cuenta del doctor.', 1;
+        SELECT @id_doctor = d.id_doctor
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+        WHERE cu.id_cuenta_usuario = @id_cuenta_doctor AND cu.activo = 1 AND r.codigo = 'doctor' AND e.activo = 1 AND d.activo = 1;
+        IF @id_doctor IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+
+        BEGIN TRANSACTION;
+        EXEC dbo.usp_candados_consulta @folio_cita = @folio_cita, @id_doctor = @id_doctor, @id_cita = @id_cita OUTPUT;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+
+        -- Con la ventana vencida la consulta ya es incompleta: se marca, se confirma y se rechaza (D-57, D-89) xd
+        EXEC dbo.usp_aplicar_ventana_clinica @id_cita = @id_cita, @ref = @ref, @cerro = @cerro OUTPUT;
+        IF @cerro = 1
+        BEGIN
+            COMMIT TRANSACTION;
+            THROW 51144, N'Terminó la ventana clínica de 24 horas: la consulta quedó incompleta.', 1;
+        END;
+
+        SELECT @estado = c.id_estado_cita, @inicio = c.fecha_inicio, @id_paciente = c.id_paciente FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+        SELECT @estado_receta = r.estado FROM dbo.receta AS r WHERE r.id_cita = @id_cita;
+        IF @estado_receta = 'in_progress'
+        BEGIN
+            EXEC dbo.usp_resultado_consulta @id_cita = @id_cita, @ref = @ref, @ya_iniciada = 1;
+            COMMIT TRANSACTION;
+            RETURN;
+        END;
+        IF @estado_receta IS NOT NULL THROW 51143, N'La consulta ya no está en curso.', 1;
+        IF @estado <> 2 THROW 51141, N'La cita no está en estado de consulta.', 1;
+        IF NOT EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = @id_cita) THROW 51140, N'Recepción aún no registra la llegada del paciente.', 1;
+        -- PROVISIONAL (MED-21): no antes del inicio programado xd
+        IF dbo.fn_inicio_consulta_permitido(@inicio, @ref) = 0 THROW 51151, N'La consulta no puede empezar antes de la hora programada.', 1;
+
+        -- El expediente del paciente se crea la primera vez que lo atiende un doctor xd
+        SELECT @id_expediente = em.id_expediente_medico FROM dbo.expediente_medico AS em WITH (UPDLOCK, HOLDLOCK) WHERE em.id_paciente = @id_paciente;
+        IF @id_expediente IS NULL
+        BEGIN
+            INSERT INTO dbo.expediente_medico (id_paciente) VALUES (@id_paciente);
+            SET @id_expediente = SCOPE_IDENTITY();
+        END;
+        INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, fecha_inicio, fecha_ultimo_guardado)
+        VALUES (@id_cita, @id_doctor, @id_expediente, @ref, @ref);
+
+        EXEC dbo.usp_resultado_consulta @id_cita = @id_cita, @ref = @ref, @ya_iniciada = 0;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        SET @numero = ERROR_NUMBER();
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        -- Una llave duplicada solo puede venir de una carrera por la misma consulta xd
+        IF @numero IN (2601, 2627) THROW 51143, N'La consulta ya está iniciada o cerrada.', 1;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_iniciar_consulta
+    @folio_cita varchar(20),
+    @identificador_doctor varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int, @doctor int;
+    EXEC dbo.usp_resolver_doctor_consulta @identificador = @identificador_doctor, @id_cuenta = @cuenta OUTPUT, @id_doctor = @doctor OUTPUT;
+    EXEC dbo.usp_iniciar_consulta_con_referencia @folio_cita = @folio_cita, @id_cuenta_doctor = @cuenta, @fecha_referencia = NULL;
+END;
+GO
+
+-- Lee la consulta del doctor asignado (en curso, emitida o incompleta). Solo ese doctor: el administrador no lee una consulta en curso ni el contenido de una
+-- incompleta (D-42) y recepcion nunca ve recetas; ninguna vista concedida expone el contenido. Si la ventana vencio, primero marca la consulta (D-57) xd
+CREATE OR ALTER PROCEDURE dbo.usp_obtener_consulta_con_referencia
+    @folio_cita varchar(20),
+    @id_cuenta_doctor int,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @id_doctor int, @id_cita int, @estado tinyint, @inicio datetime2(3), @estado_receta varchar(12), @cerro bit, @hay_llegada bit;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @folio_cita IS NULL OR @id_cuenta_doctor IS NULL THROW 51009, N'Faltan el folio de la cita o la cuenta del doctor.', 1;
+        SELECT @id_doctor = d.id_doctor
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+        WHERE cu.id_cuenta_usuario = @id_cuenta_doctor AND cu.activo = 1 AND r.codigo = 'doctor' AND e.activo = 1 AND d.activo = 1;
+        IF @id_doctor IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+
+        SELECT @id_cita = c.id_cita, @estado = c.id_estado_cita, @inicio = c.fecha_inicio FROM dbo.cita AS c WHERE c.folio = @folio_cita AND c.id_doctor = @id_doctor;
+        IF @id_cita IS NULL THROW 51019, N'La cita no existe para este doctor.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        SELECT @estado_receta = r.estado FROM dbo.receta AS r WHERE r.id_cita = @id_cita;
+        SET @hay_llegada = CASE WHEN EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = @id_cita) THEN 1 ELSE 0 END;
+
+        -- Lectura sin candados salvo que haya que marcar la consulta por la ventana vencida xd
+        IF @estado = 2 AND dbo.fn_ventana_clinica_abierta(@inicio, @ref) = 0 AND (@estado_receta = 'in_progress' OR (@estado_receta IS NULL AND @hay_llegada = 1))
+        BEGIN
+            BEGIN TRANSACTION;
+            EXEC dbo.usp_candados_consulta @folio_cita = @folio_cita, @id_doctor = @id_doctor, @id_cita = @id_cita OUTPUT;
+            SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+            EXEC dbo.usp_aplicar_ventana_clinica @id_cita = @id_cita, @ref = @ref, @cerro = @cerro OUTPUT;
+            COMMIT TRANSACTION;
+            IF @cerro = 1 THROW 51144, N'Terminó la ventana clínica de 24 horas: la consulta quedó incompleta.', 1;
+            SELECT @estado_receta = r.estado FROM dbo.receta AS r WHERE r.id_cita = @id_cita;
+        END;
+        IF @estado_receta IS NULL THROW 51143, N'No hay una consulta iniciada para esta cita.', 1;
+        EXEC dbo.usp_resultado_consulta @id_cita = @id_cita, @ref = @ref, @ya_iniciada = NULL;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_obtener_consulta
+    @folio_cita varchar(20),
+    @identificador_doctor varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int, @doctor int;
+    EXEC dbo.usp_resolver_doctor_consulta @identificador = @identificador_doctor, @id_cuenta = @cuenta OUTPUT, @id_doctor = @doctor OUTPUT;
+    EXEC dbo.usp_obtener_consulta_con_referencia @folio_cita = @folio_cita, @id_cuenta_doctor = @cuenta, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Autoguardado con revision (D-30, RN-45) xd
+-- ============================================================ xd
+
+-- Guarda la consulta en curso en el servidor. @revision es el texto 0x... que devolvio la lectura o el guardado anterior; si otro guardado llego antes,
+-- no escribe nada y lanza 51142. Reemplaza las lineas completas. No escribe historial ni cambia la cita (guardar no completa la cita) xd
+-- Las lineas llegan como arreglos JSON: [{"text":"...","instructions":"..."}] y [{"text":"...","indication":"..."}], de 0 a 30 elementos xd
+-- Resultado: revision (nueva) y savedAt xd
+CREATE OR ALTER PROCEDURE dbo.usp_guardar_consulta_con_referencia
+    @folio_cita varchar(20),
+    @id_cuenta_doctor int,
+    @revision varchar(18),
+    @peso_kg decimal(5,2) = NULL,
+    @estatura_m decimal(4,2) = NULL,
+    @hallazgos nvarchar(max) = NULL,
+    @diagnostico nvarchar(max) = NULL,
+    @tratamiento nvarchar(max) = NULL,
+    @duracion nvarchar(100) = NULL,
+    @observaciones nvarchar(max) = NULL,
+    @desenlace nvarchar(4000) = NULL,
+    @medicamentos nvarchar(max),
+    @servicios nvarchar(max),
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @id_doctor int, @id_cita int, @estado tinyint, @id_receta int, @estado_receta varchar(12), @cerro bit, @v binary(8);
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        -- Forma de los datos, antes de abrir la transaccion (51009) xd
+        IF @folio_cita IS NULL OR @id_cuenta_doctor IS NULL OR @revision IS NULL THROW 51009, N'Faltan el folio de la cita, la cuenta del doctor o la revisión.', 1;
+        IF LEN(@revision) <> 18 OR LEFT(@revision, 2) COLLATE Latin1_General_BIN2 <> '0x' OR SUBSTRING(@revision, 3, 16) COLLATE Latin1_General_BIN2 LIKE '%[^0-9A-Fa-f]%'
+            THROW 51009, N'La revisión no tiene el formato esperado.', 1;
+        IF @peso_kg IS NOT NULL AND @peso_kg <= 0 THROW 51009, N'El peso debe ser mayor que cero.', 1;
+        IF @estatura_m IS NOT NULL AND @estatura_m <= 0 THROW 51009, N'La estatura debe ser mayor que cero.', 1;
+        IF LEN(@desenlace) > 300 OR LEN(@duracion) > 100 THROW 51009, N'El desenlace admite 300 caracteres y la duración 100.', 1;
+        IF @medicamentos IS NULL OR ISJSON(@medicamentos) <> 1 OR LEFT(LTRIM(@medicamentos), 1) <> N'[' OR @servicios IS NULL OR ISJSON(@servicios) <> 1 OR LEFT(LTRIM(@servicios), 1) <> N'['
+            THROW 51009, N'Los medicamentos y los servicios deben ser arreglos JSON.', 1;
+        IF (SELECT COUNT(*) FROM OPENJSON(@medicamentos)) > 30 OR (SELECT COUNT(*) FROM OPENJSON(@servicios)) > 30
+            THROW 51009, N'Se admiten hasta 30 medicamentos y 30 servicios.', 1;
+        -- JSON_VALUE da nulo si el texto pasa de 4000 caracteres o no es una cadena: cuenta como en blanco y se rechaza xd
+        IF EXISTS (SELECT 1 FROM OPENJSON(@medicamentos) AS j CROSS APPLY (SELECT JSON_VALUE(j.value, '$.text') AS t, JSON_VALUE(j.value, '$.instructions') AS i) AS x
+                   WHERE dbo.fn_texto_en_blanco(x.t) = 1 OR dbo.fn_texto_en_blanco(x.i) = 1 OR LEN(LTRIM(RTRIM(x.t))) > 200 OR LEN(LTRIM(RTRIM(x.i))) > 300)
+            THROW 51009, N'Cada medicamento lleva nombre (hasta 200 caracteres) e instrucciones (hasta 300).', 1;
+        IF EXISTS (SELECT 1 FROM OPENJSON(@servicios) AS j CROSS APPLY (SELECT JSON_VALUE(j.value, '$.text') AS t, JSON_VALUE(j.value, '$.indication') AS i) AS x
+                   WHERE dbo.fn_texto_en_blanco(x.t) = 1 OR dbo.fn_texto_en_blanco(x.i) = 1 OR LEN(LTRIM(RTRIM(x.t))) > 200 OR LEN(LTRIM(RTRIM(x.i))) > 300)
+            THROW 51009, N'Cada servicio indicado lleva texto (hasta 200 caracteres) e indicación (hasta 300).', 1;
+        SET @v = CONVERT(binary(8), @revision, 1);
+
+        SELECT @id_doctor = d.id_doctor
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+        WHERE cu.id_cuenta_usuario = @id_cuenta_doctor AND cu.activo = 1 AND r.codigo = 'doctor' AND e.activo = 1 AND d.activo = 1;
+        IF @id_doctor IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+
+        BEGIN TRANSACTION;
+        EXEC dbo.usp_candados_consulta @folio_cita = @folio_cita, @id_doctor = @id_doctor, @id_cita = @id_cita OUTPUT;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_aplicar_ventana_clinica @id_cita = @id_cita, @ref = @ref, @cerro = @cerro OUTPUT;
+        IF @cerro = 1
+        BEGIN
+            COMMIT TRANSACTION;
+            THROW 51144, N'Terminó la ventana clínica de 24 horas: la consulta quedó incompleta.', 1;
+        END;
+        SELECT @estado = c.id_estado_cita FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+        SELECT @id_receta = r.id_receta, @estado_receta = r.estado FROM dbo.receta AS r WHERE r.id_cita = @id_cita;
+        IF @id_receta IS NULL OR @estado_receta <> 'in_progress' THROW 51143, N'No hay una consulta en curso para esta cita.', 1;
+        IF @estado <> 2 THROW 51141, N'La cita no está en estado de consulta.', 1;
+
+        -- El UPDATE condicional va siempre primero: la version de fila cambia en cada guardado aunque solo cambien las lineas xd
+        UPDATE dbo.receta
+        SET peso_kg = @peso_kg,
+            estatura_cm = CAST(@estatura_m * 100 AS decimal(5,1)),
+            hallazgos = NULLIF(LTRIM(RTRIM(@hallazgos)), N''),
+            diagnostico = NULLIF(LTRIM(RTRIM(@diagnostico)), N''),
+            tratamiento = NULLIF(LTRIM(RTRIM(@tratamiento)), N''),
+            duracion_tratamiento = NULLIF(LTRIM(RTRIM(@duracion)), N''),
+            observaciones = NULLIF(LTRIM(RTRIM(@observaciones)), N''),
+            desenlace = NULLIF(LTRIM(RTRIM(@desenlace)), N''),
+            fecha_ultimo_guardado = @ref
+        WHERE id_receta = @id_receta AND estado = 'in_progress' AND version_fila = @v;
+        IF @@ROWCOUNT = 0 THROW 51142, N'No se guardó: hay una versión más reciente de la consulta.', 1;
+
+        DELETE FROM dbo.partida_receta WHERE id_receta = @id_receta;
+        DELETE FROM dbo.partida_servicio_receta WHERE id_receta = @id_receta;
+        INSERT INTO dbo.partida_receta (id_receta, numero_linea, texto_medicamento, instrucciones)
+        SELECT @id_receta, CAST(CAST(j.[key] AS int) + 1 AS smallint), LTRIM(RTRIM(JSON_VALUE(j.value, '$.text'))), LTRIM(RTRIM(JSON_VALUE(j.value, '$.instructions')))
+        FROM OPENJSON(@medicamentos) AS j;
+        INSERT INTO dbo.partida_servicio_receta (id_receta, numero_linea, texto_servicio, indicacion)
+        SELECT @id_receta, CAST(CAST(j.[key] AS int) + 1 AS smallint), LTRIM(RTRIM(JSON_VALUE(j.value, '$.text'))), LTRIM(RTRIM(JSON_VALUE(j.value, '$.indication')))
+        FROM OPENJSON(@servicios) AS j;
+
+        SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) AS revision, r.fecha_ultimo_guardado AS savedAt FROM dbo.receta AS r WHERE r.id_receta = @id_receta;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_guardar_consulta
+    @folio_cita varchar(20),
+    @identificador_doctor varchar(20),
+    @revision varchar(18),
+    @peso_kg decimal(5,2) = NULL,
+    @estatura_m decimal(4,2) = NULL,
+    @hallazgos nvarchar(max) = NULL,
+    @diagnostico nvarchar(max) = NULL,
+    @tratamiento nvarchar(max) = NULL,
+    @duracion nvarchar(100) = NULL,
+    @observaciones nvarchar(max) = NULL,
+    @desenlace nvarchar(4000) = NULL,
+    @medicamentos nvarchar(max),
+    @servicios nvarchar(max)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int, @doctor int;
+    EXEC dbo.usp_resolver_doctor_consulta @identificador = @identificador_doctor, @id_cuenta = @cuenta OUTPUT, @id_doctor = @doctor OUTPUT;
+    EXEC dbo.usp_guardar_consulta_con_referencia @folio_cita = @folio_cita, @id_cuenta_doctor = @cuenta, @revision = @revision, @peso_kg = @peso_kg,
+        @estatura_m = @estatura_m, @hallazgos = @hallazgos, @diagnostico = @diagnostico, @tratamiento = @tratamiento, @duracion = @duracion,
+        @observaciones = @observaciones, @desenlace = @desenlace, @medicamentos = @medicamentos, @servicios = @servicios, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Cierre atomico: la receta final (D-30, D-76, RN-45) xd
+-- ============================================================ xd
+
+-- Cierra la consulta: crea la receta final con folio RCT, congela los datos del doctor y del paciente, pasa la cita de 2 a 6, escribe la bitacora de estado
+-- y el historial de consultas con la IP, todo o nada. Nada reabre una receta cerrada (51143 al repetir). Orden de las comprobaciones: ventana (51144),
+-- consulta en curso (51143), estado de la cita (51141), revision (51142: una pestania vieja recarga primero), inicio programado (51151, MED-21) y
+-- campos obligatorios (51145: diagnostico, tratamiento, duracion (D-112) y desenlace; los medicamentos no son obligatorios) xd
+-- Resultado: prescriptionFolio, issuedAt, appointmentFolio y appointmentStatus xd
+CREATE OR ALTER PROCEDURE dbo.usp_cerrar_consulta_con_referencia
+    @folio_cita varchar(20),
+    @id_cuenta_doctor int,
+    @revision varchar(18),
+    @ip_cliente varchar(45) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @id_doctor int, @id_cita int, @estado tinyint, @inicio datetime2(3), @cerro bit, @v binary(8);
+    DECLARE @id_receta int, @estado_receta varchar(12), @version binary(8), @dx nvarchar(max), @tx nvarchar(max), @desenlace nvarchar(300), @dur nvarchar(100);
+    DECLARE @numero int, @folio varchar(20), @nombre_doctor nvarchar(200), @cedula varchar(20), @nombre_paciente nvarchar(240), @edad int, @faltan nvarchar(200);
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @folio_cita IS NULL OR @id_cuenta_doctor IS NULL OR @revision IS NULL THROW 51009, N'Faltan el folio de la cita, la cuenta del doctor o la revisión.', 1;
+        IF LEN(@revision) <> 18 OR LEFT(@revision, 2) COLLATE Latin1_General_BIN2 <> '0x' OR SUBSTRING(@revision, 3, 16) COLLATE Latin1_General_BIN2 LIKE '%[^0-9A-Fa-f]%'
+            THROW 51009, N'La revisión no tiene el formato esperado.', 1;
+        SET @v = CONVERT(binary(8), @revision, 1);
+        SELECT @id_doctor = d.id_doctor
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+        WHERE cu.id_cuenta_usuario = @id_cuenta_doctor AND cu.activo = 1 AND r.codigo = 'doctor' AND e.activo = 1 AND d.activo = 1;
+        IF @id_doctor IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+
+        BEGIN TRANSACTION;
+        EXEC dbo.usp_candados_consulta @folio_cita = @folio_cita, @id_doctor = @id_doctor, @id_cita = @id_cita OUTPUT;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_aplicar_ventana_clinica @id_cita = @id_cita, @ref = @ref, @cerro = @cerro OUTPUT;
+        IF @cerro = 1
+        BEGIN
+            COMMIT TRANSACTION;
+            THROW 51144, N'Terminó la ventana clínica de 24 horas: la consulta quedó incompleta.', 1;
+        END;
+        SELECT @estado = c.id_estado_cita, @inicio = c.fecha_inicio FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+        SELECT @id_receta = r.id_receta, @estado_receta = r.estado, @version = r.version_fila, @dx = r.diagnostico, @tx = r.tratamiento, @desenlace = r.desenlace, @dur = r.duracion_tratamiento
+        FROM dbo.receta AS r WHERE r.id_cita = @id_cita;
+        IF @id_receta IS NULL OR @estado_receta <> 'in_progress' THROW 51143, N'No hay una consulta en curso para esta cita.', 1;
+        IF @estado <> 2 THROW 51141, N'La cita no está en estado de consulta.', 1;
+        IF @version <> @v THROW 51142, N'No se cerró: hay una versión más reciente de la consulta.', 1;
+        -- PROVISIONAL (MED-21): tampoco se cierra antes del inicio programado (RF-16) xd
+        IF dbo.fn_inicio_consulta_permitido(@inicio, @ref) = 0 THROW 51151, N'La consulta no puede cerrarse antes de la hora programada.', 1;
+        SET @faltan = CONCAT(CASE WHEN dbo.fn_texto_en_blanco(@dx) = 1 THEN N'diagnóstico, ' END,
+                             CASE WHEN dbo.fn_texto_en_blanco(@tx) = 1 THEN N'tratamiento, ' END,
+                             CASE WHEN dbo.fn_texto_en_blanco(@dur) = 1 THEN N'duración, ' END,
+                             CASE WHEN dbo.fn_texto_en_blanco(@desenlace) = 1 THEN N'desenlace, ' END);
+        IF LEN(@faltan) > 0 THROW 51145, N'Para cerrar la consulta faltan diagnóstico, tratamiento, duración o desenlace.', 1;
+
+        -- Datos congelados: nunca se recortan en silencio xd
+        SELECT @nombre_doctor = dbo.fn_nombre_doctor(d.id_doctor), @cedula = d.cedula_profesional FROM dbo.doctor AS d WHERE d.id_doctor = @id_doctor;
+        SELECT @nombre_paciente = p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N''),
+               @edad = dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(@ref) AS date))
+        FROM dbo.cita AS c JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente WHERE c.id_cita = @id_cita;
+        IF LEN(@nombre_doctor) > 180 OR LEN(@nombre_paciente) > 180 THROW 51153, N'Un nombre por congelar pasa de 180 caracteres.', 1;
+
+        SET @numero = NEXT VALUE FOR dbo.seq_folio_receta;
+        SET @folio = dbo.fn_folio_receta(YEAR(dbo.fn_hora_local(@ref)), @numero);
+        UPDATE dbo.receta
+        SET estado = 'issued', folio = @folio, fecha_emision = @ref,
+            nombre_doctor_congelado = @nombre_doctor, cedula_doctor_congelada = @cedula, nombre_paciente_congelado = @nombre_paciente, edad_paciente_anios = @edad
+        WHERE id_receta = @id_receta AND estado = 'in_progress' AND version_fila = @v;
+        IF @@ROWCOUNT = 0 THROW 51142, N'No se cerró: hay una versión más reciente de la consulta.', 1;
+
+        UPDATE dbo.cita SET id_estado_cita = 6 WHERE id_cita = @id_cita AND id_estado_cita = 2;
+        IF @@ROWCOUNT = 0 THROW 51141, N'La cita no está en estado de consulta.', 1;
+
+        INSERT INTO dbo.bitacora_estado_cita
+            (id_cita, folio_cita, fecha_registro, id_estado_cita_anterior, id_estado_cita_nuevo, fecha_inicio_cita,
+             id_especialidad, precio, id_politica_cancelacion, monto_reembolsado, tipo_actor, id_cuenta_actor, motivo)
+        SELECT c.id_cita, c.folio, @ref, 2, 6, c.fecha_inicio, c.id_especialidad, c.precio, c.id_politica_cancelacion, 0, 'doctor', @id_cuenta_doctor,
+               N'Consulta cerrada con receta emitida.'
+        FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+        INSERT INTO dbo.bitacora_historial_consulta
+            (tipo_actor, id_cuenta_actor, ip_cliente, id_cita, folio_cita, fecha_cita, hora_cita, id_paciente, folio_receta, id_doctor,
+             desenlace_consulta, id_especialidad, id_consultorio, fecha_registro)
+        SELECT 'doctor', @id_cuenta_doctor, @ip_cliente, c.id_cita, c.folio, CAST(dbo.fn_hora_local(c.fecha_inicio) AS date), CAST(dbo.fn_hora_local(c.fecha_inicio) AS time(0)),
+               c.id_paciente, @folio, c.id_doctor, 'completed', c.id_especialidad, c.id_consultorio, @ref
+        FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+
+        SELECT @folio AS prescriptionFolio, @ref AS issuedAt, c.folio AS appointmentFolio, ec.nombre AS appointmentStatus
+        FROM dbo.cita AS c JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = c.id_estado_cita WHERE c.id_cita = @id_cita;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_cerrar_consulta
+    @folio_cita varchar(20),
+    @identificador_doctor varchar(20),
+    @revision varchar(18),
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int, @doctor int;
+    EXEC dbo.usp_resolver_doctor_consulta @identificador = @identificador_doctor, @id_cuenta = @cuenta OUTPUT, @id_doctor = @doctor OUTPUT;
+    EXEC dbo.usp_cerrar_consulta_con_referencia @folio_cita = @folio_cita, @id_cuenta_doctor = @cuenta, @revision = @revision, @ip_cliente = @ip_cliente, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Atencion incompleta declarada (D-92, D-81) xd
+-- ============================================================ xd
+
+-- Declara incompleta una consulta iniciada, por el doctor asignado (@tipo 'doctor') o por recepcion (@tipo 'receptionist', PROVISIONAL MED-07).
+-- La cita pasa a estado 8 y se abre el caso; no se crean reembolsos (D-79). Con receta en curso procede sin atencion o con atencion parcial (D-92);
+-- sin consulta iniciada no procede (51146; la llegada sin consulta la resuelve el barrido al vencer la ventana, Q-8). Interno; no se concede xd
+-- Resultado: caseId, appointmentFolio, appointmentStatus xd
+CREATE OR ALTER PROCEDURE dbo.usp_declarar_consulta_incompleta_con_referencia
+    @folio_cita varchar(20),
+    @id_cuenta int,
+    @tipo varchar(12),
+    @motivo nvarchar(4000),
+    @atencion varchar(8),
+    @ip_cliente varchar(45) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @id_doctor int, @id_cita int, @estado tinyint, @inicio datetime2(3), @cerro bit, @estado_receta varchar(12), @id_caso int, @valida int;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @folio_cita IS NULL OR @id_cuenta IS NULL OR @tipo NOT IN ('doctor', 'receptionist') THROW 51009, N'Faltan el folio de la cita o la cuenta.', 1;
+        SET @motivo = LTRIM(RTRIM(@motivo));
+        IF dbo.fn_texto_en_blanco(@motivo) = 1 THROW 51009, N'El motivo de la declaración es obligatorio.', 1;
+        IF LEN(@motivo) > 300 THROW 51009, N'El motivo no puede pasar de 300 caracteres.', 1;
+        IF @atencion IS NULL OR @atencion NOT IN ('none', 'partial') THROW 51009, N'La atención brindada debe ser none o partial.', 1;
+
+        IF @tipo = 'doctor'
+        BEGIN
+            SELECT @id_doctor = d.id_doctor
+            FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+            JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+            WHERE cu.id_cuenta_usuario = @id_cuenta AND cu.activo = 1 AND r.codigo = 'doctor' AND e.activo = 1 AND d.activo = 1;
+            IF @id_doctor IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+        END
+        ELSE
+        BEGIN
+            SELECT @valida = cu.id_cuenta_usuario
+            FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+            WHERE cu.id_cuenta_usuario = @id_cuenta AND cu.activo = 1 AND r.codigo = 'receptionist';
+            IF @valida IS NULL THROW 51016, N'La cuenta de recepción configurada no está disponible.', 1;
+        END;
+
+        BEGIN TRANSACTION;
+        EXEC dbo.usp_candados_consulta @folio_cita = @folio_cita, @id_doctor = @id_doctor, @id_cita = @id_cita OUTPUT;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_aplicar_ventana_clinica @id_cita = @id_cita, @ref = @ref, @cerro = @cerro OUTPUT;
+        IF @cerro = 1
+        BEGIN
+            COMMIT TRANSACTION;
+            THROW 51144, N'Terminó la ventana clínica de 24 horas: la consulta quedó incompleta.', 1;
+        END;
+        SELECT @estado = c.id_estado_cita, @inicio = c.fecha_inicio FROM dbo.cita AS c WHERE c.id_cita = @id_cita;
+        SELECT @estado_receta = r.estado FROM dbo.receta AS r WHERE r.id_cita = @id_cita;
+        IF @estado_receta IS NOT NULL AND @estado_receta <> 'in_progress' THROW 51143, N'La consulta ya no está en curso.', 1;
+        IF @estado <> 2 THROW 51141, N'La cita no está en estado de consulta.', 1;
+        IF @estado_receta IS NULL THROW 51146, N'No hay una consulta iniciada que declarar incompleta.', 1;
+        IF @tipo = 'receptionist' AND dbo.fn_recepcion_puede_declarar(@inicio, (SELECT r.fecha_inicio FROM dbo.receta AS r WHERE r.id_cita = @id_cita), @ref) = 0
+            THROW 51146, N'Recepción declara solo consultas iniciadas el día de la cita y dentro de la ventana clínica.', 1;
+
+        EXEC dbo.usp_marcar_consulta_incompleta @id_cita = @id_cita, @tipo_declara = @tipo, @id_cuenta = @id_cuenta, @motivo = @motivo, @atencion = @atencion,
+            @ip_cliente = @ip_cliente, @ref = @ref, @id_caso = @id_caso OUTPUT;
+
+        SELECT @id_caso AS caseId, c.folio AS appointmentFolio, ec.nombre AS appointmentStatus
+        FROM dbo.cita AS c JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = c.id_estado_cita WHERE c.id_cita = @id_cita;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_declarar_consulta_incompleta
+    @folio_cita varchar(20),
+    @identificador_doctor varchar(20),
+    @motivo nvarchar(4000),
+    @atencion varchar(8),
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int, @doctor int;
+    EXEC dbo.usp_resolver_doctor_consulta @identificador = @identificador_doctor, @id_cuenta = @cuenta OUTPUT, @id_doctor = @doctor OUTPUT;
+    EXEC dbo.usp_declarar_consulta_incompleta_con_referencia @folio_cita = @folio_cita, @id_cuenta = @cuenta, @tipo = 'doctor', @motivo = @motivo,
+        @atencion = @atencion, @ip_cliente = @ip_cliente, @fecha_referencia = NULL;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_declarar_consulta_incompleta_recepcion
+    @folio_cita varchar(20),
+    @identificador_recepcion varchar(20),
+    @motivo nvarchar(4000),
+    @atencion varchar(8),
+    @ip_cliente varchar(45) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    IF @identificador_recepcion IS NOT NULL
+        SELECT @cuenta = cu.id_cuenta_usuario
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        WHERE cu.identificador_institucional = @identificador_recepcion AND cu.activo = 1 AND r.codigo = 'receptionist';
+    IF @identificador_recepcion IS NULL THROW 51009, N'Falta el identificador de la recepcionista.', 1;
+    IF @cuenta IS NULL THROW 51016, N'La cuenta de recepción configurada no está disponible.', 1;
+    EXEC dbo.usp_declarar_consulta_incompleta_con_referencia @folio_cita = @folio_cita, @id_cuenta = @cuenta, @tipo = 'receptionist', @motivo = @motivo,
+        @atencion = @atencion, @ip_cliente = @ip_cliente, @fecha_referencia = NULL;
+END;
+GO
+
+-- ============================================================ xd
+-- Barrido de la ventana clinica (D-57; P-05 y Q-8 provisionales) xd
+-- ============================================================ xd
+
+-- Interno; no se concede. Marca incompleta, por el sistema, toda cita en estado 2 cuya ventana de 24 h ya cerro y que tiene una receta en curso (atencion
+-- parcial) o una llegada sin consulta iniciada (Q-8, sin atencion). Lo conecta el integrador a usp_ejecutar_barridos: EXEC dbo.usp_barrer_ventana_clinica
+-- @fecha_referencia = @ref, @marcadas = @incompletas OUTPUT. Una segunda corrida marca cero. Toma agenda_citas y luego cada cita, como los demas escritores xd
+CREATE OR ALTER PROCEDURE dbo.usp_barrer_ventana_clinica
+    @fecha_referencia datetime2(3) = NULL,
+    @marcadas int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    DECLARE @rc int, @ref datetime2(3), @id int, @recurso nvarchar(255), @cerro bit;
+    DECLARE @pend TABLE (id_cita int NOT NULL PRIMARY KEY);
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        SET @marcadas = 0;
+        INSERT INTO @pend (id_cita)
+        SELECT c.id_cita FROM dbo.cita AS c
+        WHERE c.id_estado_cita = 2 AND dbo.fn_ventana_clinica_abierta(c.fecha_inicio, @ref) = 0
+          AND (EXISTS (SELECT 1 FROM dbo.receta AS r WHERE r.id_cita = c.id_cita AND r.estado = 'in_progress')
+               OR (NOT EXISTS (SELECT 1 FROM dbo.receta AS r WHERE r.id_cita = c.id_cita) AND EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_cita = c.id_cita)));
+        SELECT @id = MIN(id_cita) FROM @pend;
+        WHILE @id IS NOT NULL
+        BEGIN
+            SET @recurso = N'cita_' + CAST(@id AS nvarchar(12));
+            EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+            IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+            EXEC dbo.usp_aplicar_ventana_clinica @id_cita = @id, @ref = @ref, @cerro = @cerro OUTPUT;
+            IF @cerro = 1 SET @marcadas += 1;
+            SELECT @id = MIN(id_cita) FROM @pend WHERE id_cita > @id;
+        END;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- ============================================================ xd
+-- Lecturas de la receta final xd
+-- ============================================================ xd
+
+-- Resultado de una receta emitida: tres conjuntos (receta, medicamentos, servicios indicados como texto, D-77). Interno xd
+CREATE OR ALTER PROCEDURE dbo.usp_resultado_receta
+    @id_receta int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT r.folio AS prescriptionFolio, r.fecha_emision AS issuedAt, c.folio AS appointmentFolio, esp.nombre AS specialty,
+           r.nombre_doctor_congelado AS doctor, r.cedula_doctor_congelada AS doctorLicense,
+           r.nombre_paciente_congelado AS patient, r.edad_paciente_anios AS patientAgeYears,
+           r.peso_kg AS weightKg, CAST(r.estatura_cm / 100.0 AS decimal(4,2)) AS heightM,
+           r.hallazgos AS findings, r.diagnostico AS diagnosis, r.tratamiento AS treatment, r.duracion_tratamiento AS treatmentDuration, r.observaciones AS observations
+    FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+    WHERE r.id_receta = @id_receta;
+    SELECT pr.numero_linea AS lineNumber, pr.texto_medicamento AS [text], pr.instrucciones AS instructions
+    FROM dbo.partida_receta AS pr WHERE pr.id_receta = @id_receta ORDER BY pr.numero_linea;
+    SELECT ps.numero_linea AS lineNumber, ps.texto_servicio AS [text], ps.indicacion AS indication
+    FROM dbo.partida_servicio_receta AS ps WHERE ps.id_receta = @id_receta ORDER BY ps.numero_linea;
+END;
+GO
+
+-- Lista de las recetas finales del paciente, o de su menor con tutor activo (RN-67). Sin acceso al paciente: 51082 como las demas lecturas xd
+CREATE OR ALTER PROCEDURE dbo.usp_listar_recetas_paciente
+    @id_cuenta_actor int,
+    @id_paciente int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_cuenta_actor IS NULL OR @id_paciente IS NULL THROW 51009, N'Faltan la cuenta o el paciente.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente)) THROW 51082, N'No tiene acceso a este paciente.', 1;
+    SELECT c.folio AS appointmentFolio, r.folio AS prescriptionFolio, r.fecha_emision AS issuedAt, r.nombre_doctor_congelado AS doctor, esp.nombre AS specialty
+    FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita JOIN dbo.especialidad AS esp ON esp.id_especialidad = c.id_especialidad
+    WHERE c.id_paciente = @id_paciente AND r.estado = 'issued'
+    ORDER BY r.fecha_emision DESC, r.id_receta DESC;
+END;
+GO
+
+-- Una receta final del paciente (o de su menor con tutor activo). Una receta ajena, inexistente, en curso o incompleta da el mismo 51147, sin revelar si
+-- existe (RN-67). Acepta el folio de la receta (RCT-...) o el de la cita (CIT-...). No registra la lectura (P-12) xd
+CREATE OR ALTER PROCEDURE dbo.usp_obtener_receta_paciente
+    @id_cuenta_actor int,
+    @id_paciente int,
+    @folio varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @id_receta int;
+    IF @id_cuenta_actor IS NULL OR @id_paciente IS NULL OR @folio IS NULL THROW 51009, N'Faltan la cuenta, el paciente o el folio.', 1;
+    SELECT @id_receta = r.id_receta
+    FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita
+    WHERE (r.folio = @folio OR c.folio = @folio) AND r.estado = 'issued' AND c.id_paciente = @id_paciente
+      AND EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente));
+    IF @id_receta IS NULL THROW 51147, N'La receta no existe.', 1;
+    EXEC dbo.usp_resultado_receta @id_receta = @id_receta;
+END;
+GO
+
+-- Una receta final propia del doctor (por el folio de la receta o el de la cita), para verla o descargarla como PDF; la ajena o la que no esta emitida
+-- da 51147 xd
+CREATE OR ALTER PROCEDURE dbo.usp_obtener_receta_doctor
+    @identificador_doctor varchar(20),
+    @folio varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int, @doctor int, @id_receta int;
+    EXEC dbo.usp_resolver_doctor_consulta @identificador = @identificador_doctor, @id_cuenta = @cuenta OUTPUT, @id_doctor = @doctor OUTPUT;
+    IF @folio IS NULL THROW 51009, N'Falta el folio.', 1;
+    SELECT @id_receta = r.id_receta FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita
+    WHERE (r.folio = @folio OR c.folio = @folio) AND r.estado = 'issued' AND r.id_doctor = @doctor;
+    IF @id_receta IS NULL THROW 51147, N'La receta no existe para este doctor.', 1;
+    EXEC dbo.usp_resultado_receta @id_receta = @id_receta;
+END;
+GO
+
+-- Rubrica 3P: todas las recetas EMITIDAS de un medico (issuedAt en hora local, porque se lee en SSMS), por su cedula profesional o por su nombre completo (con o sin titulo). Solo un objeto SQL: sin GRANT
+-- ni ruta (la lee quien tiene acceso a SQL Server). Una fila por medicamento (un registro por medicamento); una receta sin medicamentos sale con una fila de
+-- medicamento nulo. Los datos son los congelados al emitir (doctor, cedula, paciente) mas diagnostico, tratamiento y observaciones. Nunca devuelve una
+-- consulta en curso ni una incompleta. PROVISIONAL: si el administrador ve recetas emitidas por esta via queda por decidir (D-42) xd
+CREATE OR ALTER PROCEDURE dbo.usp_recetas_emitidas_medico
+    @cedula varchar(20) = NULL,
+    @nombre_completo nvarchar(200) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @nombre_completo = NULLIF(LTRIM(RTRIM(@nombre_completo)), N'');
+    SET @cedula = NULLIF(LTRIM(RTRIM(@cedula)), '');
+    IF @nombre_completo IS NULL AND @cedula IS NULL THROW 51009, N'Indique la cédula del médico o su nombre completo.', 1;
+    SELECT r.folio AS prescriptionFolio, dbo.fn_hora_local(r.fecha_emision) AS issuedAt, c.folio AS appointmentFolio, r.nombre_paciente_congelado AS patient, r.edad_paciente_anios AS patientAgeYears,
+           r.nombre_doctor_congelado AS doctor, r.cedula_doctor_congelada AS doctorLicense, r.diagnostico AS diagnosis,
+           pr.numero_linea AS lineNumber, pr.texto_medicamento AS medication, pr.instrucciones AS instructions,
+           r.tratamiento AS treatment, r.duracion_tratamiento AS treatmentDuration, r.observaciones AS observations
+    FROM dbo.receta AS r
+    JOIN dbo.cita AS c ON c.id_cita = r.id_cita
+    JOIN dbo.empleado AS e ON e.id_empleado = r.id_doctor
+    LEFT JOIN dbo.partida_receta AS pr ON pr.id_receta = r.id_receta
+    WHERE r.estado = 'issued'
+      AND ((@cedula IS NOT NULL AND r.cedula_doctor_congelada = @cedula)
+           OR (@nombre_completo IS NOT NULL AND (r.nombre_doctor_congelado = @nombre_completo
+                OR e.nombre + N' ' + e.apellido_paterno + ISNULL(N' ' + e.apellido_materno, N'') = @nombre_completo)))
+    ORDER BY r.fecha_emision DESC, r.id_receta DESC, pr.numero_linea;
+END;
+GO
+
+-- ============================================================ xd
+-- Vista de recepcion (sin contenido clinico) xd
+-- ============================================================ xd
+
+-- Consultas en curso para que recepcion pueda declararlas incompletas: folio, paciente, doctor y horas; nunca diagnostico, hallazgos ni lineas xd
+CREATE OR ALTER VIEW dbo.vw_consultas_en_curso_recepcion
+AS
+SELECT c.folio AS folio,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS patient,
+       dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+       co.codigo AS room,
+       c.fecha_inicio AS startAt,
+       r.fecha_inicio AS startedAt,
+       dbo.fn_fin_ventana_clinica(c.fecha_inicio) AS windowEndsAt,
+       CAST(CASE WHEN c.id_estado_cita = 2 AND dbo.fn_recepcion_puede_declarar(c.fecha_inicio, r.fecha_inicio, SYSUTCDATETIME()) = 1 THEN 1 ELSE 0 END AS bit) AS canDeclare
+FROM dbo.receta AS r
+JOIN dbo.cita AS c ON c.id_cita = r.id_cita
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+WHERE r.estado = 'in_progress';
+GO
+
+-- ============================================================ xd
+-- Permisos xd
+-- ============================================================ xd
+
+-- Solo los procedimientos publicos y la vista; ningun permiso sobre tablas. Los procedimientos internos (_con_referencia, marcador, ventana, barrido,
+-- resultados y candados) y usp_recetas_emitidas_medico (SQL Server) no se conceden xd
+GRANT EXECUTE ON OBJECT::dbo.usp_iniciar_consulta TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_obtener_consulta TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_guardar_consulta TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_cerrar_consulta TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_declarar_consulta_incompleta TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_declarar_consulta_incompleta_recepcion TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_listar_recetas_paciente TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_obtener_receta_paciente TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_obtener_receta_doctor TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_consultas_en_curso_recepcion TO rol_portal_paciente;
+-- La aplicacion no lee ni escribe las tablas de la receta; solo los procedimientos (D-30, D-42, RN-67) xd
+DENY SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.receta TO rol_portal_paciente;
+DENY SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.partida_receta TO rol_portal_paciente;
+DENY SELECT, INSERT, UPDATE, DELETE ON OBJECT::dbo.partida_servicio_receta TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 019_servicios.sql ===== xd
+/*
+  019_servicios.sql xd
+  RESERVADA por M0 el 2026-12-04 (plan hasta el sabado 2026-12-05). Sin contenido todavia: el carril que la construye reemplaza este archivo completo xd
+  L5: compra de servicios en linea pagada en el mismo paso y lecturas (M6, D-83, D-96). Errores 51160 a 51179 xd
+  Si el carril se recorta, este archivo queda vacio para que db_build_script.py no encuentre un hueco en la numeracion xd
+*/
+PRINT N'019_servicios: reservada, sin contenido';
+GO
+
+-- ===== Origen: 020_administracion_lecturas.sql ===== xd
+/*
+  020_administracion_lecturas.sql xd
+  Lecturas del administrador y del doctor sobre las bitacoras (SPEC-018 minimo, modulo M8; rubrica "historial de las citas de sus pacientes") y la
+  busqueda de clientes sin cuenta del cajero (SPEC-015) xd
+  Sin cambios de esquema y sin disparadores nuevos: solo vistas, un ayudante y procedimientos de lectura. Se puede volver a correr (CREATE OR ALTER) xd
+  Errores de negocio nuevos, bloque 51180 a 51189: 51180 periodo no valido (el fin antes del inicio o una fecha fuera de 2000-01-01 a 2999-12-31),
+  51181 filtro, folio, pagina o busqueda no validos; los demas del bloque quedan sin usar. Se reusan 51040 y 51041 (administrador no disponible o
+  sin identificador, 011), 51022 y 51009 (doctor no disponible o sin identificador, 010 y 005) con su significado registrado xd
+  Reglas: RN-17 (las bitacoras son de solo insercion: la aplicacion no las lee ni las cambia, solo ejecuta estos procedimientos), RN-58 y D-42 (ninguna
+  columna clinica en las bitacoras del administrador; la receta solo se nombra si el desenlace es completed y esta emitida), D-35 (el administrador lee
+  todo salvo una consulta en curso y el contenido de una incompleta), D-51 (la aplicacion solo ejecuta procedimientos y lee vistas), D-87 (el actor se
+  indica por identificador institucional). Lecturas provisionales: PROVISIONAL (pregunta abierta, P-12) la lectura del administrador no se registra en
+  ninguna bitacora; PROVISIONAL (rubrica) el doctor ve el diagnostico solo de las citas que atendio o atiende y solo de una receta emitida, nunca el de
+  una consulta en curso ni el de una incompleta (D-42), y solo las citas con el propio doctor: un paciente sin citas con el no devuelve filas xd
+  Contrato con el servidor: cada procedimiento devuelve un solo conjunto de resultados, el mas reciente primero, y el total de filas del filtro en el
+  parametro de salida @total. Un periodo cubre dias locales completos con los dos extremos incluidos (fn_utc_desde_local) xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- ============================================================ xd
+-- Cajero: busqueda de clientes sin cuenta (012 solo trae pacientes) xd
+-- ============================================================ xd
+
+-- Identificador y nombre completo; ningun dato de contacto xd
+CREATE OR ALTER VIEW dbo.vw_busqueda_cliente_caja
+AS
+SELECT c.id_cliente_sin_cuenta AS customerId,
+       CONCAT(c.nombre, N' ', c.apellido_paterno, CASE WHEN c.apellido_materno IS NULL THEN N'' ELSE N' ' + c.apellido_materno END) AS fullName
+FROM dbo.cliente_sin_cuenta AS c;
+GO
+
+-- ============================================================ xd
+-- Vistas de las bitacoras (solo las leen los procedimientos de este archivo; no se conceden a la aplicacion) xd
+-- ============================================================ xd
+
+-- Bitacora de estado de cita con el costo, que vw_bitacora_estado_cita no trae; reutiliza sus textos de estado, politica, banda y actor xd
+CREATE OR ALTER VIEW dbo.vw_admin_bitacora_estado_cita
+AS
+SELECT v.id_bitacora_estado_cita AS logId,
+       v.fecha_registro AS loggedAt,
+       v.fecha_local AS localAt,
+       v.folio_cita AS folio,
+       v.estado_anterior AS previousStatus,
+       v.estado_nuevo AS newStatus,
+       b.precio AS cost,
+       v.politica AS policy,
+       v.banda_aplicada AS band,
+       v.monto_reembolsado AS refundedAmount,
+       v.actor AS actor,
+       v.motivo AS reason
+FROM dbo.vw_bitacora_estado_cita AS v
+JOIN dbo.bitacora_estado_cita AS b ON b.id_bitacora_estado_cita = v.id_bitacora_estado_cita;
+GO
+
+-- Historial de consultas: sin diagnostico, hallazgos, tratamiento ni instrucciones (D-42). El folio de la receta solo sale si el desenlace es completed
+-- y la receta esta emitida: una consulta incompleta o en curso no muestra receta aunque la fila de bitacora guarde un folio xd
+CREATE OR ALTER VIEW dbo.vw_admin_bitacora_historial_consulta
+AS
+SELECT b.id_bitacora_historial_consulta AS logId,
+       b.fecha_registro AS loggedAt,
+       CAST(dbo.fn_hora_local(b.fecha_registro) AS datetime2(0)) AS localAt,
+       ISNULL(cu.identificador_institucional, cu.correo_acceso) AS username,
+       ISNULL(ro.nombre, N'Sistema') AS role,
+       b.ip_cliente AS ip,
+       b.folio_cita AS folio,
+       dbo.fn_nombre_doctor(b.id_doctor) AS doctor,
+       CONCAT(p.nombre, N' ', p.apellido_paterno, CASE WHEN p.apellido_materno IS NULL THEN N'' ELSE N' ' + p.apellido_materno END) AS patient,
+       r.folio AS prescriptionFolio,
+       b.desenlace_consulta AS outcome,
+       e.nombre AS specialty,
+       co.codigo AS room
+FROM dbo.bitacora_historial_consulta AS b
+JOIN dbo.paciente AS p ON p.id_paciente = b.id_paciente
+JOIN dbo.especialidad AS e ON e.id_especialidad = b.id_especialidad
+JOIN dbo.consultorio AS co ON co.id_consultorio = b.id_consultorio
+LEFT JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = b.id_cuenta_actor
+LEFT JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
+LEFT JOIN dbo.receta AS r ON r.folio = b.folio_receta AND r.estado = 'issued' AND b.desenlace_consulta = 'completed';
+GO
+
+-- Rubrica: historial de las citas de un paciente para su doctor (una vista en lugar de disparadores). Una fila por movimiento de estado de cita.
+-- D-114: el diagnostico solo aparece en las recetas EMITIDAS por el medico que consulta; en las demas se muestra el guion largo. D-42: nunca el de una
+-- consulta en curso ni el de una incompleta. La vista no decide quien consulta: expone el medico que emitio la receta (issuerId, nulo si la receta no esta
+-- emitida) y el diagnostico de una receta emitida, y el procedimiento los enmascara segun el doctor de la sesion; por eso la vista no se concede.
+-- PROVISIONAL (pregunta abierta, rubrica): el doctor ve los movimientos de TODAS las citas de un paciente con el que tiene o tuvo una cita (no solo las
+-- suyas), pero el diagnostico solo de sus propias recetas emitidas xd
+CREATE OR ALTER VIEW dbo.vw_doctor_bitacora_citas
+AS
+SELECT b.id_bitacora_estado_cita AS logId,
+       b.fecha_registro AS loggedAt,
+       c.id_paciente AS patientId,
+       b.folio_cita AS folio,
+       b.fecha_inicio_cita AS appointmentAt,
+       en.nombre AS status,
+       dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+       e.nombre AS specialty,
+       b.precio AS cost,
+       CONCAT(p.nombre, N' ', p.apellido_paterno, CASE WHEN p.apellido_materno IS NULL THEN N'' ELSE N' ' + p.apellido_materno END) AS patient,
+       CASE WHEN r.estado = 'issued' THEN r.id_doctor END AS issuerId,
+       CASE WHEN r.estado = 'issued' THEN r.diagnostico END AS issuedDiagnosis
+FROM dbo.bitacora_estado_cita AS b
+JOIN dbo.cita AS c ON c.id_cita = b.id_cita
+JOIN dbo.estado_cita AS en ON en.id_estado_cita = b.id_estado_cita_nuevo
+JOIN dbo.especialidad AS e ON e.id_especialidad = b.id_especialidad
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+LEFT JOIN dbo.receta AS r ON r.id_cita = b.id_cita;
+GO
+
+-- ============================================================ xd
+-- Ayudantes internos (no se conceden a la aplicacion) xd
+-- ============================================================ xd
+
+-- Doctor activo (cuenta, empleado y doctor activos) con ese identificador institucional; nulo si no existe, esta inactivo o es de otro rol xd
+CREATE OR ALTER FUNCTION dbo.fn_doctor_activo (@identificador varchar(20))
+RETURNS int
+AS
+BEGIN
+    DECLARE @doctor int;
+    SELECT @doctor = d.id_doctor
+    FROM dbo.cuenta_usuario AS cu
+    JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+    JOIN dbo.empleado AS e ON e.id_cuenta_usuario = cu.id_cuenta_usuario
+    JOIN dbo.doctor AS d ON d.id_doctor = e.id_empleado
+    WHERE cu.identificador_institucional = @identificador AND cu.activo = 1 AND r.codigo = 'doctor' AND e.activo = 1 AND d.activo = 1;
+    RETURN @doctor;
+END;
+GO
+
+-- Valida el periodo (51180), la pagina y el tamano (51181) y devuelve los limites UTC del periodo (el fin es exclusivo) xd
+CREATE OR ALTER PROCEDURE dbo.usp_validar_filtros_lectura
+    @desde date,
+    @hasta date,
+    @pagina int OUTPUT,
+    @tamano int OUTPUT,
+    @desde_utc datetime2(3) OUTPUT,
+    @hasta_utc datetime2(3) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @desde IS NOT NULL AND (@desde < '2000-01-01' OR @desde > '2999-12-31') THROW 51180, N'El inicio del periodo está fuera del intervalo permitido.', 1;
+    IF @hasta IS NOT NULL AND (@hasta < '2000-01-01' OR @hasta > '2999-12-31') THROW 51180, N'El fin del periodo está fuera del intervalo permitido.', 1;
+    IF @desde IS NOT NULL AND @hasta IS NOT NULL AND @hasta < @desde THROW 51180, N'El fin del periodo es anterior a su inicio.', 1;
+    SET @pagina = ISNULL(@pagina, 1);
+    SET @tamano = ISNULL(@tamano, 25);
+    IF @pagina < 1 OR @pagina > 1000000 THROW 51181, N'La página no es válida.', 1;
+    IF @tamano < 1 OR @tamano > 100 THROW 51181, N'El tamaño de página va de 1 a 100.', 1;
+    SET @desde_utc = CASE WHEN @desde IS NULL THEN NULL ELSE dbo.fn_utc_desde_local(CAST(@desde AS datetime2(3))) END;
+    SET @hasta_utc = CASE WHEN @hasta IS NULL THEN NULL ELSE dbo.fn_utc_desde_local(DATEADD(day, 1, CAST(@hasta AS datetime2(3)))) END;
+END;
+GO
+
+-- Folio de cita exacto: nulo sin filtro; en blanco o con otro formato es un filtro no valido (51181) xd
+CREATE OR ALTER PROCEDURE dbo.usp_validar_folio_lectura
+    @folio varchar(8000) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @folio IS NULL RETURN;
+    SET @folio = dbo.fn_texto_limpio(@folio);
+    IF @folio = '' OR LEN(@folio) > 20 OR @folio COLLATE Latin1_General_BIN2 NOT LIKE 'CIT-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]'
+        THROW 51181, N'El folio de la cita no tiene el formato CIT-AAAA-NNNNNN.', 1;
+END;
+GO
+
+-- ============================================================ xd
+-- Procedimientos del administrador (lectura) xd
+-- ============================================================ xd
+
+-- Bitacora de estado de cita (ADM-25): periodo local con los dos extremos incluidos, folio exacto, pagina y total; lo mas reciente primero xd
+CREATE OR ALTER PROCEDURE dbo.usp_listar_bitacora_estado_cita
+    @identificador_administrador varchar(20),
+    @desde date = NULL,
+    @hasta date = NULL,
+    @folio varchar(8000) = NULL,
+    @pagina int = 1,
+    @tamano int = 25,
+    @total int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int, @desde_utc datetime2(3), @hasta_utc datetime2(3);
+    EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+    EXEC dbo.usp_validar_filtros_lectura @desde = @desde, @hasta = @hasta, @pagina = @pagina OUTPUT, @tamano = @tamano OUTPUT,
+         @desde_utc = @desde_utc OUTPUT, @hasta_utc = @hasta_utc OUTPUT;
+    EXEC dbo.usp_validar_folio_lectura @folio = @folio OUTPUT;
+    SELECT @total = COUNT(*) FROM dbo.vw_admin_bitacora_estado_cita AS v
+    WHERE (@desde_utc IS NULL OR v.loggedAt >= @desde_utc) AND (@hasta_utc IS NULL OR v.loggedAt < @hasta_utc) AND (@folio IS NULL OR v.folio = @folio);
+    SELECT v.logId, v.loggedAt, v.folio, v.previousStatus, v.newStatus, v.cost, v.policy, v.band, v.refundedAmount, v.actor, v.reason
+    FROM dbo.vw_admin_bitacora_estado_cita AS v
+    WHERE (@desde_utc IS NULL OR v.loggedAt >= @desde_utc) AND (@hasta_utc IS NULL OR v.loggedAt < @hasta_utc) AND (@folio IS NULL OR v.folio = @folio)
+    ORDER BY v.loggedAt DESC, v.logId DESC
+    OFFSET (CAST(@pagina - 1 AS bigint) * @tamano) ROWS FETCH NEXT @tamano ROWS ONLY;
+END;
+GO
+
+-- Historial de consultas (ADM-27): sin ninguna columna clinica; la receta solo si el desenlace es completed y esta emitida (D-42) xd
+CREATE OR ALTER PROCEDURE dbo.usp_listar_historial_consulta
+    @identificador_administrador varchar(20),
+    @desde date = NULL,
+    @hasta date = NULL,
+    @folio varchar(8000) = NULL,
+    @pagina int = 1,
+    @tamano int = 25,
+    @total int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int, @desde_utc datetime2(3), @hasta_utc datetime2(3);
+    EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+    EXEC dbo.usp_validar_filtros_lectura @desde = @desde, @hasta = @hasta, @pagina = @pagina OUTPUT, @tamano = @tamano OUTPUT,
+         @desde_utc = @desde_utc OUTPUT, @hasta_utc = @hasta_utc OUTPUT;
+    EXEC dbo.usp_validar_folio_lectura @folio = @folio OUTPUT;
+    SELECT @total = COUNT(*) FROM dbo.vw_admin_bitacora_historial_consulta AS v
+    WHERE (@desde_utc IS NULL OR v.loggedAt >= @desde_utc) AND (@hasta_utc IS NULL OR v.loggedAt < @hasta_utc) AND (@folio IS NULL OR v.folio = @folio);
+    SELECT v.logId, v.loggedAt, v.username, v.role, v.ip, v.folio, v.doctor, v.patient, v.prescriptionFolio, v.outcome, v.specialty, v.room
+    FROM dbo.vw_admin_bitacora_historial_consulta AS v
+    WHERE (@desde_utc IS NULL OR v.loggedAt >= @desde_utc) AND (@hasta_utc IS NULL OR v.loggedAt < @hasta_utc) AND (@folio IS NULL OR v.folio = @folio)
+    ORDER BY v.loggedAt DESC, v.logId DESC
+    OFFSET (CAST(@pagina - 1 AS bigint) * @tamano) ROWS FETCH NEXT @tamano ROWS ONLY;
+END;
+GO
+
+-- ============================================================ xd
+-- Doctor: historial de las citas de sus pacientes (rubrica) xd
+-- ============================================================ xd
+
+-- Exactamente uno de @id_paciente o @nombre_paciente (nombre completo, sin distinguir mayusculas ni acentos). El doctor sale de su identificador, nunca
+-- de un parametro; un paciente sin citas con ese doctor da cero filas, igual que uno que no existe (RNF-11) xd
+CREATE OR ALTER PROCEDURE dbo.usp_listar_bitacora_citas_paciente
+    @identificador_doctor varchar(20),
+    @id_paciente int = NULL,
+    @nombre_paciente nvarchar(4000) = NULL,
+    @pagina int = 1,
+    @tamano int = 25,
+    @total int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @doctor int, @desde_utc datetime2(3), @hasta_utc datetime2(3);
+    IF @identificador_doctor IS NULL THROW 51009, N'Falta el identificador del doctor.', 1;
+    SET @doctor = dbo.fn_doctor_activo(@identificador_doctor);
+    IF @doctor IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+    EXEC dbo.usp_validar_filtros_lectura @desde = NULL, @hasta = NULL, @pagina = @pagina OUTPUT, @tamano = @tamano OUTPUT,
+         @desde_utc = @desde_utc OUTPUT, @hasta_utc = @hasta_utc OUTPUT;
+    SET @nombre_paciente = dbo.fn_texto_limpio(@nombre_paciente);
+    IF (@id_paciente IS NULL AND @nombre_paciente IS NULL) OR (@id_paciente IS NOT NULL AND @nombre_paciente IS NOT NULL)
+        THROW 51181, N'Indique el paciente por su identificador o por su nombre completo, no por los dos.', 1;
+    IF @id_paciente IS NOT NULL AND @id_paciente < 1 THROW 51181, N'El identificador del paciente no es válido.', 1;
+    IF @nombre_paciente IS NOT NULL AND (LEN(@nombre_paciente) < 3 OR LEN(@nombre_paciente) > 200) THROW 51181, N'El nombre del paciente lleva de 3 a 200 caracteres.', 1;
+    -- Alcance: solo pacientes con los que el doctor tiene o tuvo una cita. D-114: el diagnostico solo de las recetas emitidas por este doctor; las demas, el guion largo xd
+    SELECT @total = COUNT(*) FROM dbo.vw_doctor_bitacora_citas AS v
+    WHERE (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI)
+      AND EXISTS (SELECT 1 FROM dbo.cita AS c WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor);
+    SELECT v.logId, v.loggedAt, v.folio, v.appointmentAt, v.status, v.doctor, v.specialty, v.cost, v.patient,
+           CASE WHEN v.issuerId = @doctor THEN v.issuedDiagnosis ELSE CAST(N'—' AS nvarchar(max)) END AS diagnosis
+    FROM dbo.vw_doctor_bitacora_citas AS v
+    WHERE (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI)
+      AND EXISTS (SELECT 1 FROM dbo.cita AS c WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor)
+    ORDER BY v.loggedAt DESC, v.logId DESC
+    OFFSET (CAST(@pagina - 1 AS bigint) * @tamano) ROWS FETCH NEXT @tamano ROWS ONLY;
+END;
+GO
+
+-- ============================================================ xd
+-- Ticket del paciente (D-113: total ya pagado, solo lectura) xd
+-- ============================================================ xd
+
+-- D-113: el ticket del paciente es de solo lectura y trae SOLO lo ya pagado: las compras de servicios pagadas (solicitud_servicio, con el precio
+-- congelado; 012 rechaza las lineas de servicio, asi que el precio sale de la solicitud y no de linea_venta) mas las lineas de las ventas de
+-- medicamentos finalizadas cuyo comprador es el paciente. Un servicio esta pagado si su reserva tiene pago en linea o si una linea de una venta
+-- finalizada lo cobra en caja; una venta en borrador y un servicio sin pago no cuentan. Lo adeudado bajo D-94 queda fuera mientras no exista la fase 9.
+-- ticketTotal es la suma de lineTotal de las filas, repetida en cada una; sin filas el total es cero (usar fn_total_ticket_paciente) xd
+CREATE OR ALTER FUNCTION dbo.fn_ticket_paciente (@id_paciente int)
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH lineas AS (
+        SELECT CAST('service' AS varchar(10)) AS kind,
+               r.folio AS reference,
+               ss.nombre_servicio_congelado AS itemName,
+               CAST(ss.cantidad AS int) AS quantity,
+               ss.precio_unitario AS unitPrice,
+               CAST(ss.cantidad * ss.precio_unitario AS decimal(12,2)) AS lineTotal,
+               ss.fecha_creacion AS createdAt
+        FROM dbo.solicitud_servicio AS ss
+        JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio
+        WHERE r.id_paciente = @id_paciente
+          AND (EXISTS (SELECT 1 FROM dbo.pago_en_linea AS pl WHERE pl.id_reserva_servicio = ss.id_reserva_servicio)
+               OR EXISTS (SELECT 1 FROM dbo.linea_venta AS l2 JOIN dbo.venta AS v2 ON v2.id_venta = l2.id_venta AND v2.estado = 'finalized'
+                          WHERE l2.id_solicitud_servicio = ss.id_solicitud_servicio))
+        UNION ALL
+        SELECT 'medication', v.folio_recibo, m.nombre, lv.cantidad, lv.precio_unitario,
+               CAST(lv.cantidad * lv.precio_unitario AS decimal(12,2)), v.fecha_finalizacion
+        FROM dbo.linea_venta AS lv
+        JOIN dbo.venta AS v ON v.id_venta = lv.id_venta AND v.estado = 'finalized'
+        JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
+        WHERE v.id_paciente = @id_paciente AND lv.id_medicamento IS NOT NULL
+    )
+    SELECT l.kind, l.reference, l.itemName, l.quantity, l.unitPrice, l.lineTotal, l.createdAt,
+           CAST(SUM(l.lineTotal) OVER () AS decimal(12,2)) AS ticketTotal
+    FROM lineas AS l
+);
+GO
+
+-- Total ya pagado del paciente: la suma del desglose; cero si no hay compras pagadas xd
+CREATE OR ALTER FUNCTION dbo.fn_total_ticket_paciente (@id_paciente int)
+RETURNS decimal(12,2)
+AS
+BEGIN
+    RETURN ISNULL((SELECT SUM(t.lineTotal) FROM dbo.fn_ticket_paciente(@id_paciente) AS t), 0);
+END;
+GO
+
+-- Envoltorio del ticket: lo emite solo el administrador (usp_resolver_administrador: recepcion, caja y doctores reciben 51040) y devuelve el desglose
+-- con el total en cada fila. Sin concesion y sin ruta por ahora: no se llama desde la aplicacion xd
+CREATE OR ALTER PROCEDURE dbo.usp_ticket_paciente
+    @identificador_administrador varchar(20),
+    @id_paciente int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+    IF @id_paciente IS NULL OR @id_paciente < 1 THROW 51181, N'El identificador del paciente no es válido.', 1;
+    SELECT t.kind, t.reference, t.itemName, t.quantity, t.unitPrice, t.lineTotal, t.createdAt, t.ticketTotal
+    FROM dbo.fn_ticket_paciente(@id_paciente) AS t
+    ORDER BY t.createdAt, t.reference;
+END;
+GO
+
+-- ============================================================ xd
+-- Permisos (D-51): solo EXECUTE de los dos procedimientos del administrador y SELECT de la busqueda de clientes del cajero. Ni las bitacoras ni sus
+-- vistas se leen directamente, y los ayudantes no se conceden. El historial de citas del doctor, las funciones del ticket y su envoltorio quedan SIN concesion
+-- y sin ruta hasta que el dueno decida (prioridad de la rubrica) xd
+-- ============================================================ xd
+
+GRANT EXECUTE ON OBJECT::dbo.usp_listar_bitacora_estado_cita TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_listar_historial_consulta TO rol_portal_paciente;
+GRANT SELECT ON OBJECT::dbo.vw_busqueda_cliente_caja TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 021_d94_servicios_hospital.sql ===== xd
+/*
+  021_d94_servicios_hospital.sql xd
+  RESERVADA por M0 el 2026-12-04 (plan hasta el sabado 2026-12-05). Sin contenido todavia: el carril que la construye reemplaza este archivo completo xd
+  Fase 9 (D-94, D-105 a D-111): compras de servicios en el hospital; primera en el orden de recorte. Errores 51120 a 51139 y internos 50020 a 50022 xd
+  Si el carril se recorta, este archivo queda vacio para que db_build_script.py no encuentre un hueco en la numeracion xd
+*/
+PRINT N'021_d94_servicios_hospital: reservada, sin contenido';
+GO
+
+-- ===== Origen: 022_disparador_insercion_bitacora.sql ===== xd
+/*
+  022_disparador_insercion_bitacora.sql xd
+  Disparador AFTER INSERT sobre la bitacora de estado de las citas (rubrica 3P: "2 Triggers, uno de cada tipo"; el de UPDATE ya existe, por ejemplo
+  trg_cuenta_usuario_identificador_acceso de 001 y trg_venta_finalizada_inmutable de 012). Decision D-115 del dueno (2026-12-05): AFTER INSERT sobre
+  bitacora_estado_cita que valida cada fila nueva contra su cita, en la base comun, con la suite completa xd
+  No cambia ningun procedimiento ni la politica SQL primero (D-51): los procedimientos siguen escribiendo la bitacora; el disparador solo comprueba que
+  cada fila nueva describa la cita a la que apunta (folio, especialidad e inicio iguales a los de dbo.cita) y rechaza la insercion completa si no.
+  Asi una fila mal formada, escrita por un procedimiento con un error o por un INSERT directo de un usuario con permisos, nunca queda en la bitacora xd
+  Error nuevo: 51090 (bloque libre 51090 a 51099, registrado en glosario.md). Se puede volver a correr (CREATE OR ALTER) xd
+*/
+USE Hospital;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_bitacora_estado_cita_valida_insercion ON dbo.bitacora_estado_cita
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    -- Una fila nueva es valida si su cita existe y el folio, la especialidad y el inicio coinciden con los de esa cita (comparacion binaria del folio) xd
+    IF EXISTS (SELECT 1
+               FROM inserted AS i
+               LEFT JOIN dbo.cita AS c ON c.id_cita = i.id_cita
+               WHERE c.id_cita IS NULL
+                  OR i.folio_cita COLLATE Latin1_General_BIN2 <> c.folio COLLATE Latin1_General_BIN2
+                  OR i.id_especialidad <> c.id_especialidad
+                  OR i.fecha_inicio_cita <> c.fecha_inicio)
+        THROW 51090, N'La fila de la bitacora no corresponde a su cita (folio, especialidad o inicio distintos).', 1;
+END;
+GO
+
+-- ===== Origen: 023_integracion_barridos.sql ===== xd
+/*
+  023_integracion_barridos.sql xd
+  Integracion de los carriles: redefine dbo.usp_ejecutar_barridos (009) para que conserve todos sus pasos (vencimiento de citas, inasistencia automatica
+  D-91 y reembolsos simulados), su firma y su unico conjunto de resultados (expiredCount, noShowCount, completedRefunds), y agregue el paso de la
+  ventana clinica de 24 h de la migracion 018: EXEC dbo.usp_barrer_ventana_clinica (D-57; P-05 y Q-8 PROVISIONALES). El paso va antes de los reembolsos
+  porque marcar una consulta incompleta puede crear una solicitud de reembolso que el mismo barrido ya puede procesar xd
+  No agrega errores ni columnas; los permisos de CREATE OR ALTER se conservan. Se puede volver a correr xd
+*/
+USE Hospital;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_ejecutar_barridos
+    @retraso_reembolso_minutos int = 5
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @rc int, @ref datetime2(3), @vencidas int, @marcadas int, @incompletas int, @completados int;
+    -- Siempre abre su propia transaccion (el candado la exige, tambien bajo INSERT ... EXEC); solo deshace si es suya, porque un ROLLBACK dentro
+    -- de INSERT ... EXEC daria 3915 y ocultaria el error real xd
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @retraso_reembolso_minutos IS NULL OR @retraso_reembolso_minutos < 1 OR @retraso_reembolso_minutos > 1440
+            THROW 51009, N'El retraso de los reembolsos debe estar entre 1 y 1440 minutos.', 1;
+        BEGIN TRANSACTION;
+        EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        SET @ref = SYSUTCDATETIME();
+
+        SELECT @vencidas = COUNT(*) FROM dbo.cita AS c WHERE c.id_estado_cita = 1 AND c.fecha_limite_pago < @ref;
+        EXEC dbo.usp_vencer_citas @fecha_referencia = @ref;
+        EXEC dbo.usp_marcar_inasistencias @fecha_referencia = @ref, @marcadas = @marcadas OUTPUT;
+        EXEC dbo.usp_barrer_ventana_clinica @fecha_referencia = @ref, @marcadas = @incompletas OUTPUT;
+        EXEC dbo.usp_procesar_reembolsos @fecha_referencia = @ref, @retraso_minutos = @retraso_reembolso_minutos, @completados = @completados OUTPUT;
+
+        SELECT @vencidas AS expiredCount, @marcadas AS noShowCount, @completados AS completedRefunds;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- ===== Origen: 024_orden_candados_identidad.sql ===== xd
+/*
+  024_orden_candados_identidad.sql xd
+  Orden de candados de la identidad (SPEC-009 CA-13, CA-17; prueba_concurrencia_identidad.sh R4): corrige el interbloqueo 1205 entre la validacion de
+  una sesion y la baja de su cuenta. No cambia esquema, firmas, resultados, guardas, errores ni permisos; solo el orden de las escrituras dentro de la
+  transaccion. Se puede volver a correr (CREATE OR ALTER; los permisos de 013 se conservan porque ALTER no los toca) xd
+  Causa (grafos xml_deadlock_report de system_health del 2026-12-05): el lector (usp_validar_sesion_con_referencia y usp_resolver_sesion) lee
+  sesion_usuario JOIN cuenta_usuario en READ COMMITTED y retiene S sobre la llave de la sesion mientras espera S sobre la cuenta; la baja tenia ya X
+  sobre la cuenta (UPDATE activo = 0) y despues pedia X sobre esa misma sesion en usp_revocar_sesiones_cuenta. Orden cuenta -> sesion contra
+  sesion -> cuenta: ciclo xd
+  Arreglo: la escritura toma primero U sobre la cuenta (UPDLOCK, HOLDLOCK, igual que antes; U es compatible con el S del lector), revoca las sesiones
+  (X sobre las sesiones) y solo despues actualiza la cuenta (U -> X). Asi el lector que ya tiene S sobre la sesion obtiene su S sobre la cuenta,
+  termina y suelta; y el que llega despues espera la sesion sin tener la cuenta. El empleado y el doctor se siguen actualizando despues de la cuenta,
+  como en 013, para que usp_leer_actor_sesion (cuenta -> empleado) no forme otro ciclo xd
+  Procedimientos redefinidos (cuerpo de 013 con el mismo contenido salvo el orden):
+  usp_cambiar_estado_cuenta_interno (la baja revoca antes del UPDATE de la cuenta; observado en R4) y usp_cambiar_contrasena_propia_con_referencia
+  (con @revocar_otras = 1 revoca antes del UPDATE del hash; la misma forma, preventivo, no observado) xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- Interno, sin concesion. Matriz: el administrador solo sobre cuentas de recepcion (D-47); recepcion sobre doctor, cajero y paciente (D-35); una cuenta de
+-- administrador nunca es destino (P-02); cualquier otra combinacion es "destino no permitido" (D-71: nunca cambia el rol). Al desactivar revoca todas las
+-- sesiones en la misma transaccion. @sincronizar_empleado = 1 pone el mismo valor en empleado.activo y doctor.activo: PROVISIONAL (R10, el dueno no ha
+-- decidido cual marca manda; hoy la agenda exige las dos). Devuelve por parametros, no por conjunto de resultados xd
+-- Orden de candados (024): U sobre la cuenta, U sobre el empleado, X sobre las sesiones (solo la baja), X sobre la cuenta, X sobre empleado y doctor xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_estado_cuenta_interno
+    @id_cuenta_objetivo int,
+    @activar bit,
+    @motivo nvarchar(4000),
+    @id_cuenta_actor int,
+    @ip_cliente varchar(45) = NULL,
+    @sincronizar_empleado bit = 0,
+    @fecha_referencia datetime2(3) = NULL,
+    @r_activo bit = NULL OUTPUT,
+    @r_cambiado datetime2(3) = NULL OUTPUT,
+    @r_revocadas int = NULL OUTPUT,
+    @r_id_empleado int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @rol_actor varchar(20), @activo_actor bit, @rol_objetivo varchar(20), @activo_objetivo bit, @permitido bit = 0;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @id_cuenta_objetivo IS NULL OR @activar IS NULL OR @id_cuenta_actor IS NULL OR @sincronizar_empleado IS NULL THROW 51009, N'Datos de estado de cuenta no válidos.', 1;
+        SET @motivo = LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(@motivo, NCHAR(9), N' '), NCHAR(13), N' '), NCHAR(10), N' ')));
+        IF @motivo IS NULL OR LEN(@motivo) = 0 OR LEN(@motivo) > 300 THROW 51009, N'El motivo es obligatorio y no puede pasar de 300 caracteres.', 1;
+        BEGIN TRANSACTION;
+        SELECT @rol_objetivo = r.codigo, @activo_objetivo = cu.activo
+        FROM dbo.cuenta_usuario AS cu WITH (UPDLOCK, HOLDLOCK) JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        WHERE cu.id_cuenta_usuario = @id_cuenta_objetivo;
+        IF @rol_objetivo IS NULL THROW 51081, N'La cuenta no existe.', 1;
+        SELECT @rol_actor = r.codigo, @activo_actor = cu.activo
+        FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+        WHERE cu.id_cuenta_usuario = @id_cuenta_actor;
+        IF @rol_actor IS NULL OR @activo_actor = 0 THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        IF @rol_actor = 'administrator' AND @rol_objetivo = 'receptionist' SET @permitido = 1;
+        IF @rol_actor = 'receptionist' AND @rol_objetivo IN ('doctor', 'cashier', 'patient') SET @permitido = 1;
+        IF @permitido = 0 THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        IF @activo_objetivo = @activar THROW 51080, N'La cuenta ya está en ese estado.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        SELECT @r_id_empleado = e.id_empleado FROM dbo.empleado AS e WITH (UPDLOCK, HOLDLOCK) WHERE e.id_cuenta_usuario = @id_cuenta_objetivo;
+        -- La baja revoca las sesiones ANTES de tomar X sobre la cuenta: el lector va sesion -> cuenta y la baja de 013 iba cuenta -> sesion (1205 en R4) xd
+        SET @r_revocadas = 0;
+        IF @activar = 0
+            EXEC dbo.usp_revocar_sesiones_cuenta @id_cuenta = @id_cuenta_objetivo, @motivo = 'account_deactivated', @fecha_referencia = @ref, @revocadas = @r_revocadas OUTPUT;
+        IF @activar = 1
+            UPDATE dbo.cuenta_usuario SET activo = 1, fecha_reactivacion = @ref WHERE id_cuenta_usuario = @id_cuenta_objetivo;
+        ELSE
+            UPDATE dbo.cuenta_usuario SET activo = 0, fecha_desactivacion = @ref WHERE id_cuenta_usuario = @id_cuenta_objetivo;
+        IF @sincronizar_empleado = 1 AND @r_id_empleado IS NOT NULL
+        BEGIN
+            UPDATE dbo.empleado SET activo = @activar WHERE id_empleado = @r_id_empleado;
+            UPDATE dbo.doctor SET activo = @activar WHERE id_doctor = @r_id_empleado;
+        END;
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_empleado, tipo_evento, tipo_actor, id_cuenta_actor, ip_cliente, motivo, fecha_registro)
+        VALUES (@id_cuenta_objetivo, @r_id_empleado, CASE WHEN @activar = 1 THEN 'reactivated' ELSE 'deactivated' END, @rol_actor, @id_cuenta_actor, @ip_cliente, @motivo, @ref);
+        SET @r_activo = @activar;
+        SET @r_cambiado = @ref;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Contrasena propia (D-64, MED-10, CA-14, CA-17): la aplicacion verifico la actual y manda el hash que verifico; aqui se compara bajo candado de la cuenta
+-- (compare-and-set: 51077 si cambio). El hash nuevo debe ser Argon2id. Por omision revoca las otras sesiones (SPEC-009: el dueno puede declinarlo).
+-- No depende del rol; la ruta lo abre a paciente y doctor xd
+-- Orden de candados (024): U sobre la cuenta, X sobre las otras sesiones (si se revocan), X sobre la cuenta; el mismo orden que la baja xd
+CREATE OR ALTER PROCEDURE dbo.usp_cambiar_contrasena_propia_con_referencia
+    @hash_token binary(32),
+    @hash_actual_verificado varchar(8000),
+    @hash_nuevo varchar(8000),
+    @revocar_otras bit = 1,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @id_cuenta int, @rol varchar(20), @id_sesion bigint, @hash_guardado varchar(255);
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        IF @hash_actual_verificado IS NULL OR @hash_nuevo IS NULL OR @hash_nuevo NOT LIKE '$argon2id$%' OR LEN(@hash_nuevo) > 255 OR @revocar_otras IS NULL
+            THROW 51009, N'Datos de cambio de contraseña no válidos.', 1;
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_cuenta OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
+        BEGIN TRANSACTION;
+        SELECT @hash_guardado = hash_contrasena FROM dbo.cuenta_usuario WITH (UPDLOCK, HOLDLOCK) WHERE id_cuenta_usuario = @id_cuenta;
+        -- La sesion pudo cerrarse entre la resolucion y el candado xd
+        IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario WHERE id_sesion_usuario = @id_sesion AND fecha_revocacion IS NULL)
+            THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+        IF @hash_guardado IS NULL OR @hash_guardado COLLATE Latin1_General_BIN2 <> @hash_actual_verificado COLLATE Latin1_General_BIN2
+            THROW 51077, N'La contraseña cambió mientras se procesaba la solicitud. Intente de nuevo.', 1;
+        -- Las otras sesiones se revocan ANTES de tomar X sobre la cuenta, como en la baja (024): el lector va sesion -> cuenta xd
+        IF @revocar_otras = 1
+            EXEC dbo.usp_revocar_sesiones_cuenta @id_cuenta = @id_cuenta, @motivo = 'password_changed', @fecha_referencia = @ref, @excepto_sesion = @id_sesion;
+        UPDATE dbo.cuenta_usuario SET hash_contrasena = @hash_nuevo WHERE id_cuenta_usuario = @id_cuenta;
+        INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, tipo_evento, tipo_actor, id_cuenta_actor, fecha_registro)
+        VALUES (@id_cuenta, 'password_changed', @rol, @id_cuenta, @ref);
+        SELECT @ref AS changedAt;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- ===== Origen: 025_revision_final.sql ===== xd
+/*
+  025_revision_final.sql xd
+  Arreglos de la revision final del proyecto (SPEC-009, SPEC-011 y SPEC-005). No edita las migraciones 001-024: todo es CREATE OR ALTER, GRANT y REVOKE
+  idempotentes, asi que se puede correr dos veces. No abre errores nuevos. Depende de 009, 012, 013, 015, 016, 017 y 020. xd
+  1) Retira de rol_portal_paciente lo concedido en 016 a funciones que el dueno recorto y que ninguna ruta usa: la autoalta (usp_registrar_paciente_con_cuenta, que
+     ademas dejaba enumerar CURP por sus errores distintos), el alta de paciente por recepcion, el alta de tecnico y vw_pacientes_recepcion. Los procedimientos
+     siguen existiendo y los llama dbo en las pruebas; vw_personal_recepcion y usp_registrar_empleado se quedan. xd
+  2) usp_vista_previa_cancelacion: el interno recibe la cuenta de la sesion y aplica la regla de usp_cancelar_cita_con_referencia (la propia cuenta o, solo por
+     un menor, la del tutor activo); el envoltorio de 015 se la pasa. El tutor de un adulto con cuenta propia ve cancelable = 0, no 1 y luego 51021. xd
+  4) D-117: usp_listar_bitacora_citas_paciente y vw_doctor_bitacora_citas (020); 5) D-118: fn_ticket_paciente, fn_total_ticket_paciente, usp_ticket_paciente y fn_venta_anulada.
+  3) fn_consultas_doctor: una cita sin pagar (estado 1) sale not_applicable, no not_started, porque no hay consulta que iniciar. xd
+*/
+USE Hospital;
+GO
+
+-- ============================================================ xd
+-- 1) Concesiones de lo recortado xd
+-- ============================================================ xd
+REVOKE EXECUTE ON OBJECT::dbo.usp_registrar_paciente_con_cuenta FROM rol_portal_paciente;
+REVOKE EXECUTE ON OBJECT::dbo.usp_registrar_paciente_recepcion FROM rol_portal_paciente;
+REVOKE EXECUTE ON OBJECT::dbo.usp_registrar_tecnico FROM rol_portal_paciente;
+REVOKE SELECT ON OBJECT::dbo.vw_pacientes_recepcion FROM rol_portal_paciente;
+GO
+
+-- ============================================================ xd
+-- 2) Vista previa de la cancelacion con la cuenta de la sesion xd
+-- ============================================================ xd
+CREATE OR ALTER PROCEDURE dbo.usp_vista_previa_cancelacion_con_referencia
+    @folio varchar(20),
+    @id_paciente int,
+    @fecha_referencia datetime2(3) = NULL,
+    @conjunto tinyint = NULL,
+    @id_cuenta_actor int = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @ref datetime2(3) = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+    DECLARE @id_cita int, @id_pac_cita int, @estado_bd tinyint, @estado tinyint, @inicio datetime2(3), @politica smallint, @limite datetime2(3);
+    DECLARE @pagado decimal(12,2) = 0, @cancelable bit, @motivo nvarchar(120), @porcentaje decimal(5,2);
+    DECLARE @hay_pago bit = 0, @cuenta int, @cta_paciente int, @cta_tutor int, @es_menor bit;
+
+    IF @folio IS NULL OR @id_paciente IS NULL THROW 51009, N'Faltan datos obligatorios para la vista previa de la cancelación.', 1;
+    SELECT @id_cita = c.id_cita, @id_pac_cita = c.id_paciente, @estado_bd = c.id_estado_cita, @inicio = c.fecha_inicio,
+           @politica = c.id_politica_cancelacion, @limite = c.fecha_limite_pago
+    FROM dbo.cita AS c WHERE c.folio = @folio;
+    -- Una cita ajena o inexistente da el mismo error, para no revelar su existencia xd
+    IF @id_cita IS NULL OR @id_pac_cita <> @id_paciente THROW 51019, N'La cita no existe para este paciente.', 1;
+
+    -- Estado efectivo: una cita en estado 1 con el plazo vencido ya es de estado 3 (D-24, D-89), aunque el barrido aun no la haya vencido xd
+    -- y, con D-91, una cita en estado 2 pasada de inicio + 15 minutos sin llegada ni receta ya es de estado 7 xd
+    SELECT @estado = ef.id_estado FROM dbo.fn_estado_efectivo_cita(@id_cita, @estado_bd, @limite, @inicio, @ref) AS ef;
+    SET @cancelable = CASE WHEN @estado IN (1, 2) AND @ref < @inicio THEN 1 ELSE 0 END;
+    SET @motivo = CASE
+        WHEN @cancelable = 1 THEN NULL
+        WHEN @estado = 3 THEN N'La cita venció por falta de pago.'
+        WHEN @estado = 4 THEN N'La cita ya fue cancelada.'
+        WHEN @estado = 5 THEN N'La cita fue cancelada por el doctor.'
+        WHEN @estado = 6 THEN N'La cita ya fue atendida.'
+        WHEN @estado = 7 THEN N'La cita ya pasó y el paciente no acudió.'
+        WHEN @estado = 8 THEN N'La atención de la cita quedó incompleta.'
+        ELSE N'La cita ya comenzó' END;
+    -- Sin una cuenta autorizada (propia o de tutor activo) la cancelacion fallaria, asi que no se ofrece xd
+    IF @cancelable = 1
+    BEGIN
+        IF @id_cuenta_actor IS NULL
+            SELECT @cuenta = f.id_cuenta_usuario FROM dbo.fn_cuenta_cancelacion_paciente(@id_pac_cita, @ref) AS f;
+        ELSE
+        BEGIN
+            -- Con la cuenta de la sesion (015) se aplica la misma regla que usp_cancelar_cita_con_referencia: la propia cuenta del paciente o, solo por un
+            -- menor, la del tutor activo. El tutor de un adulto con cuenta propia ya no ve cancelable = 1 (revision final) xd
+            SELECT @cta_paciente = p.id_cuenta_usuario,
+                   @es_menor = CASE WHEN dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(@ref) AS date)) < 18 THEN 1 ELSE 0 END
+            FROM dbo.paciente AS p WHERE p.id_paciente = @id_pac_cita;
+            SELECT @cta_tutor = t.id_cuenta_usuario
+            FROM dbo.paciente_tutor AS pt JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor
+            WHERE pt.id_paciente = @id_pac_cita AND pt.activo = 1;
+            SELECT @cuenta = cu.id_cuenta_usuario
+            FROM dbo.cuenta_usuario AS cu
+            WHERE cu.id_cuenta_usuario = @id_cuenta_actor AND cu.activo = 1
+              AND (cu.id_cuenta_usuario = @cta_paciente OR (cu.id_cuenta_usuario = @cta_tutor AND @es_menor = 1));
+        END;
+        IF @cuenta IS NULL
+            SELECT @cancelable = 0, @motivo = N'No hay una cuenta activa que pueda cancelar esta cita.';
+    END;
+    IF @estado = 2
+        SELECT @pagado = pg.monto, @hay_pago = 1
+        FROM dbo.linea_captura AS lc JOIN dbo.pago_en_linea AS pg ON pg.id_linea_captura = lc.id_linea_captura
+        WHERE lc.id_cita = @id_cita;
+    SET @porcentaje = dbo.fn_porcentaje_reembolso(@ref, @inicio, @politica);
+
+    IF @conjunto IS NULL OR @conjunto = 1
+        SELECT c.folio AS folio,
+               ec.nombre AS status,
+               @cancelable AS cancelable,
+               @motivo AS reason,
+               c.fecha_inicio AS startAt,
+               @pagado AS paidAmount,
+               @hay_pago AS refundable,
+               -- Sin pago verificado (cita sin pagar o gratuita, D-80) no se reembolsa nada, aunque la banda sea de 100 % xd
+               CASE WHEN @cancelable = 1 THEN CASE WHEN @hay_pago = 1 THEN @porcentaje ELSE CAST(0 AS decimal(5,2)) END END AS currentPercent,
+               CASE WHEN @cancelable = 1 THEN dbo.fn_monto_reembolso(@pagado, CASE WHEN @hay_pago = 1 THEN @porcentaje ELSE CAST(0 AS decimal(5,2)) END) END AS estimatedRefund
+        FROM dbo.cita AS c
+        JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = @estado
+        WHERE c.id_cita = @id_cita;
+
+    -- Solo se listan las bandas cuando la cita se puede cancelar y hay un pago que reembolsar xd
+    IF @conjunto IS NULL OR @conjunto = 2
+        SELECT b.porcentaje AS [percent], b.desde_utc AS fromAt, b.hasta_utc AS toAt, b.es_actual AS isCurrent
+        FROM dbo.fn_bandas_cancelacion(@inicio, @politica, @ref) AS b
+        WHERE @cancelable = 1 AND @hay_pago = 1
+        ORDER BY b.orden;
+END;
+GO
+
+-- Envoltorio de 015 con la cuenta de la sesion: ademas de comprobar que la cuenta ve al paciente, se la pasa al interno para que cancelable coincida con
+-- lo que usp_cancelar_cita aceptaria xd
+CREATE OR ALTER PROCEDURE dbo.usp_vista_previa_cancelacion
+    @id_cuenta_actor int,
+    @folio varchar(20),
+    @id_paciente int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @id_cuenta_actor IS NULL OR @folio IS NULL OR @id_paciente IS NULL THROW 51009, N'Faltan datos obligatorios para la vista previa de la cancelación.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.fn_cuenta_puede_ver_paciente(@id_cuenta_actor, @id_paciente)) THROW 51019, N'La cita no existe para este paciente.', 1;
+    EXEC dbo.usp_vista_previa_cancelacion_con_referencia @folio = @folio, @id_paciente = @id_paciente, @fecha_referencia = NULL, @conjunto = NULL, @id_cuenta_actor = @id_cuenta_actor;
+END;
+GO
+GRANT EXECUTE ON OBJECT::dbo.usp_vista_previa_cancelacion TO rol_portal_paciente;
+GO
+
+
+-- ============================================================ xd
+-- 3) Consultas del medico: una cita sin pagar (estado 1) es not_applicable xd
+-- ============================================================ xd
+CREATE OR ALTER FUNCTION dbo.fn_consultas_doctor (@ref datetime2(3))
+RETURNS TABLE
+AS
+RETURN
+SELECT c.id_cita AS appointmentId,
+       c.folio AS folio,
+       p.nombre + N' ' + p.apellido_paterno + ISNULL(N' ' + p.apellido_materno, N'') AS patient,
+       CAST(CASE WHEN dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(c.fecha_inicio) AS date)) < 18 THEN 1 ELSE 0 END AS bit) AS isMinor,
+       c.fecha_inicio AS startAt,
+       c.fecha_fin AS endAt,
+       CAST(dbo.fn_hora_local(c.fecha_inicio) AS date) AS localDate,
+       co.codigo AS room,
+       CAST(ef.id_estado AS varchar(18)) AS statusCode,
+       ec.nombre AS [status],
+       CAST(CASE WHEN c.precio = 0 THEN 1 ELSE 0 END AS bit) AS isFree,
+       l.fecha_llegada AS arrivedAt,
+       CAST(CASE WHEN rc.estado IS NULL AND ef.id_estado IN (1, 3, 4, 5, 7) THEN 'not_applicable' -- sin pagar tampoco hay consulta que iniciar xd
+                 WHEN ef.id_estado = 8 AND rc.estado IS NULL THEN 'incomplete' -- atencion incompleta ya cerrada sin fila de receta (007) xd
+                 WHEN rc.estado IS NULL THEN 'not_started'
+                 WHEN rc.estado = 'issued' THEN 'closed'
+                 WHEN rc.estado = 'incomplete' THEN 'incomplete'
+                 WHEN @ref < c.fecha_fin THEN 'in_progress'
+                 WHEN @ref < DATEADD(hour, 24, c.fecha_inicio) THEN 'to_close'
+                 ELSE 'window_expired' END AS varchar(14)) AS consultationState,
+       cd.identificador_institucional AS identificador_doctor
+FROM dbo.cita AS c
+CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = ef.id_estado
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+JOIN dbo.consultorio AS co ON co.id_consultorio = c.id_consultorio
+JOIN dbo.empleado AS ed ON ed.id_empleado = c.id_doctor
+JOIN dbo.cuenta_usuario AS cd ON cd.id_cuenta_usuario = ed.id_cuenta_usuario
+LEFT JOIN dbo.llegada AS l ON l.id_cita = c.id_cita
+LEFT JOIN dbo.receta AS rc ON rc.id_cita = c.id_cita;
+GO
+
+-- ============================================================ xd
+-- 4) D-117: el historial de citas del medico exige una cita en estado 2, 5, 6 u 8 con el paciente xd
+-- ============================================================ xd
+-- D-117 (reemplaza la lectura provisional de 020): el doctor ve los movimientos de TODAS las citas de un paciente con el que tiene al menos una cita en estado
+-- 2, 5, 6 u 8; el filtro esta en usp_listar_bitacora_citas_paciente porque la vista no conoce al doctor. El diagnostico solo de sus recetas emitidas (D-114) xd
+CREATE OR ALTER VIEW dbo.vw_doctor_bitacora_citas
+AS
+SELECT b.id_bitacora_estado_cita AS logId,
+       b.fecha_registro AS loggedAt,
+       c.id_paciente AS patientId,
+       b.folio_cita AS folio,
+       b.fecha_inicio_cita AS appointmentAt,
+       en.nombre AS status,
+       dbo.fn_nombre_doctor(c.id_doctor) AS doctor,
+       e.nombre AS specialty,
+       b.precio AS cost,
+       CONCAT(p.nombre, N' ', p.apellido_paterno, CASE WHEN p.apellido_materno IS NULL THEN N'' ELSE N' ' + p.apellido_materno END) AS patient,
+       CASE WHEN r.estado = 'issued' THEN r.id_doctor END AS issuerId,
+       CASE WHEN r.estado = 'issued' THEN r.diagnostico END AS issuedDiagnosis
+FROM dbo.bitacora_estado_cita AS b
+JOIN dbo.cita AS c ON c.id_cita = b.id_cita
+JOIN dbo.estado_cita AS en ON en.id_estado_cita = b.id_estado_cita_nuevo
+JOIN dbo.especialidad AS e ON e.id_especialidad = b.id_especialidad
+JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+LEFT JOIN dbo.receta AS r ON r.id_cita = b.id_cita;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_listar_bitacora_citas_paciente
+    @identificador_doctor varchar(20),
+    @id_paciente int = NULL,
+    @nombre_paciente nvarchar(4000) = NULL,
+    @pagina int = 1,
+    @tamano int = 25,
+    @total int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @doctor int, @desde_utc datetime2(3), @hasta_utc datetime2(3), @ref datetime2(3) = SYSUTCDATETIME();
+    IF @identificador_doctor IS NULL THROW 51009, N'Falta el identificador del doctor.', 1;
+    SET @doctor = dbo.fn_doctor_activo(@identificador_doctor);
+    IF @doctor IS NULL THROW 51022, N'La cuenta de médico configurada no está disponible.', 1;
+    EXEC dbo.usp_validar_filtros_lectura @desde = NULL, @hasta = NULL, @pagina = @pagina OUTPUT, @tamano = @tamano OUTPUT,
+         @desde_utc = @desde_utc OUTPUT, @hasta_utc = @hasta_utc OUTPUT;
+    SET @nombre_paciente = dbo.fn_texto_limpio(@nombre_paciente);
+    IF (@id_paciente IS NULL AND @nombre_paciente IS NULL) OR (@id_paciente IS NOT NULL AND @nombre_paciente IS NOT NULL)
+        THROW 51181, N'Indique el paciente por su identificador o por su nombre completo, no por los dos.', 1;
+    IF @id_paciente IS NOT NULL AND @id_paciente < 1 THROW 51181, N'El identificador del paciente no es válido.', 1;
+    IF @nombre_paciente IS NOT NULL AND (LEN(@nombre_paciente) < 3 OR LEN(@nombre_paciente) > 200) THROW 51181, N'El nombre del paciente lleva de 3 a 200 caracteres.', 1;
+    -- Alcance (D-117): solo pacientes con los que el doctor tiene al menos una cita en estado efectivo 2, 5, 6 u 8 (D-91: una cita en 2 vencida sin llegada ni receta ya es 7); una cita en estado 1 o 3 no abre el historial. D-114: el diagnostico solo de las recetas emitidas por este doctor; las demas, el guion largo xd
+    SELECT @total = COUNT(*) FROM dbo.vw_doctor_bitacora_citas AS v
+    WHERE (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI)
+      AND EXISTS (SELECT 1 FROM dbo.cita AS c CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+                  WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor AND ef.id_estado IN (2, 5, 6, 8));
+    SELECT v.logId, v.loggedAt, v.folio, v.appointmentAt, v.status, v.doctor, v.specialty, v.cost, v.patient,
+           CASE WHEN v.issuerId = @doctor THEN v.issuedDiagnosis ELSE CAST(N'—' AS nvarchar(max)) END AS diagnosis
+    FROM dbo.vw_doctor_bitacora_citas AS v
+    WHERE (v.patientId = @id_paciente OR v.patient = @nombre_paciente COLLATE Latin1_General_CI_AI)
+      AND EXISTS (SELECT 1 FROM dbo.cita AS c CROSS APPLY dbo.fn_estado_efectivo_cita(c.id_cita, c.id_estado_cita, c.fecha_limite_pago, c.fecha_inicio, @ref) AS ef
+                  WHERE c.id_paciente = v.patientId AND c.id_doctor = @doctor AND ef.id_estado IN (2, 5, 6, 8))
+    ORDER BY v.loggedAt DESC, v.logId DESC
+    OFFSET (CAST(@pagina - 1 AS bigint) * @tamano) ROWS FETCH NEXT @tamano ROWS ONLY;
+END;
+GO
+-- ============================================================ xd
+-- 5) D-118: el ticket del paciente marca las ventas anuladas y no las resta del total mientras P-07 siga abierta xd
+-- ============================================================ xd
+-- D-118: una venta esta anulada si su solicitud de anulacion mas reciente esta aprobada (la misma regla de vw_recibos_caja); sin concesion xd
+CREATE OR ALTER FUNCTION dbo.fn_venta_anulada (@id_venta int)
+RETURNS bit
+AS
+BEGIN
+    RETURN CAST(CASE WHEN EXISTS (SELECT 1 FROM (SELECT TOP (1) s.estado FROM dbo.solicitud_anulacion_venta AS s WHERE s.id_venta = @id_venta
+                                                 ORDER BY s.fecha_solicitud DESC, s.id_solicitud_anulacion_venta DESC) AS u WHERE u.estado = 'approved')
+                     THEN 1 ELSE 0 END AS bit);
+END;
+GO
+
+-- D-118: una venta con la anulacion aprobada sigue en el desglose con voided = 1 y NO se resta del total mientras P-07 siga abierta: el total no cambia xd
+CREATE OR ALTER FUNCTION dbo.fn_ticket_paciente (@id_paciente int)
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH lineas AS (
+        SELECT CAST('service' AS varchar(10)) AS kind,
+               r.folio AS reference,
+               ss.nombre_servicio_congelado AS itemName,
+               CAST(ss.cantidad AS int) AS quantity,
+               ss.precio_unitario AS unitPrice,
+               CAST(ss.cantidad * ss.precio_unitario AS decimal(12,2)) AS lineTotal,
+               ss.fecha_creacion AS createdAt,
+               -- Un servicio pagado en linea no se anula (D-78); el cobrado en caja se marca si la venta que lo cobra tiene la anulacion aprobada (D-118) xd
+               CAST(CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.pago_en_linea AS pl WHERE pl.id_reserva_servicio = ss.id_reserva_servicio)
+                          AND EXISTS (SELECT 1 FROM dbo.linea_venta AS l3 WHERE l3.id_solicitud_servicio = ss.id_solicitud_servicio AND dbo.fn_venta_anulada(l3.id_venta) = 1)
+                         THEN 1 ELSE 0 END AS bit) AS voided
+        FROM dbo.solicitud_servicio AS ss
+        JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio
+        WHERE r.id_paciente = @id_paciente
+          AND (EXISTS (SELECT 1 FROM dbo.pago_en_linea AS pl WHERE pl.id_reserva_servicio = ss.id_reserva_servicio)
+               OR EXISTS (SELECT 1 FROM dbo.linea_venta AS l2 JOIN dbo.venta AS v2 ON v2.id_venta = l2.id_venta AND v2.estado = 'finalized'
+                          WHERE l2.id_solicitud_servicio = ss.id_solicitud_servicio))
+        UNION ALL
+        SELECT 'medication', v.folio_recibo, m.nombre, lv.cantidad, lv.precio_unitario,
+               CAST(lv.cantidad * lv.precio_unitario AS decimal(12,2)), v.fecha_finalizacion, dbo.fn_venta_anulada(v.id_venta)
+        FROM dbo.linea_venta AS lv
+        JOIN dbo.venta AS v ON v.id_venta = lv.id_venta AND v.estado = 'finalized'
+        JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
+        WHERE v.id_paciente = @id_paciente AND lv.id_medicamento IS NOT NULL
+    )
+    SELECT l.kind, l.reference, l.itemName, l.quantity, l.unitPrice, l.lineTotal, l.createdAt,
+           CAST(SUM(l.lineTotal) OVER () AS decimal(12,2)) AS ticketTotal,
+           l.voided
+    FROM lineas AS l
+);
+GO
+CREATE OR ALTER FUNCTION dbo.fn_total_ticket_paciente (@id_paciente int)
+RETURNS decimal(12,2)
+AS
+BEGIN
+    RETURN ISNULL((SELECT SUM(t.lineTotal) FROM dbo.fn_ticket_paciente(@id_paciente) AS t), 0);
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_ticket_paciente
+    @identificador_administrador varchar(20),
+    @id_paciente int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cuenta int;
+    EXEC dbo.usp_resolver_administrador @identificador = @identificador_administrador, @cuenta = @cuenta OUTPUT;
+    IF @id_paciente IS NULL OR @id_paciente < 1 THROW 51181, N'El identificador del paciente no es válido.', 1;
+    SELECT t.kind, t.reference, t.itemName, t.quantity, t.unitPrice, t.lineTotal, t.createdAt, t.ticketTotal, t.voided
+    FROM dbo.fn_ticket_paciente(@id_paciente) AS t
+    ORDER BY t.createdAt, t.reference;
+END;
+GO
+PRINT N'025_revision_final: aplicada';
 GO

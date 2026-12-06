@@ -291,12 +291,12 @@ Claude Code tools (only if you use Claude Code with a paid plan; some may not be
 
 The base presenter note is in the description of PR #2. This section adds the routes that arrived after it. Each route has requests in `app/server/requests.http`; the section number is in parentheses.
 
-Staff routes (section 4 of `requests.http`). They work only from the hospital network (D-03, D-09, D-41). The server checks the network first, then the data. Login and roles are not implemented in this version.
+Staff routes (section 4 of `requests.http`). They work only from the hospital network (D-03, D-09, D-41). Exception: a doctor session also reaches the doctor's agenda, profile and cancellation requests off site (D-99). Every staff route needs a session of the right role (SPEC-009); the accounts and the demo password are in `app/README.md`, "Demo accounts". Sign in before each row: as reception (`REC-00001`) for the doctor agenda and the follow-up list, as administrator (`ADM-00001`) for the review list. "Booking OK" needs a patient session (`paciente.demo@correo.demo` in mock mode, `lucia.hernandez@correo.demo` in database mode). Do not send "Sign out" of section 3b before these rows. The server checks the network, the session and the role before it reads data.
 
 | Route | What it does | How to show it | Expected answer |
 | --- | --- | --- | --- |
 | `GET /api/staff/doctor-agenda?doctorId=8&date=2026-12-16` | Shows the appointments of one doctor on one day. | First send "Booking OK" (section 2). Then send "Doctor agenda for one day". | 200 and a list. The list has the folio of the booking, the patient Lucía Hernández Ortega, 08:00, Consultorio 204. |
-| `GET /api/staff/reception-follow-up` | Shows the appointments that reception must follow: paid with no outcome, and no check-in 15 minutes after the start. | Send "Reception follow-up list". | 200 and a list. |
+| `GET /api/staff/reception-follow-up` | Shows the paid appointments with no outcome that reception must follow. Since D-91, a paid appointment with no check-in 15 minutes after the start is an automatic no-show. | Send "Reception follow-up list". | 200 and a list. |
 | `GET /api/staff/admin-review` | Shows the items that wait for the administrator: sale void requests, sale incidents, repeated custom services. | Send "Administrator review list". | 200 and a list. |
 | Any staff route with bad input | Checks the data. | Send "doctor-agenda: doctorId is text". | 400 `VALIDATION_ERROR`. |
 | Any staff route from outside the hospital network | Refuses the request before it reads data. | Stop the server. Start it with `HOSPITAL_NETWORK_CIDRS=10.0.0.0/8`. Send "Staff route from outside the hospital network". Put the old value back. Or use a phone on the same Wi-Fi (`app/README.md`, section 7). | 403 `OUTSIDE_HOSPITAL_NETWORK`, "Disponible solo desde la red del hospital." |
@@ -305,31 +305,31 @@ What to say: "The patient routes work from any network. The staff routes work on
 
 If every staff request answers 403 on the laptop, `app/.env` has no `HOSPITAL_NETWORK_CIDRS` line. Copy the line from `app/.env.example` and restart the server.
 
-### Reception arrivals (section 5 of `requests.http`)
+### Reception arrivals (section 4b of `requests.http`)
 
-Staff routes: hospital network only. Until login exists, the receptionist is `DEMO_RECEPTIONIST_LOGIN` in `app/.env` (`REC-00001`, D-87).
+Staff routes: hospital network only. First send "Sign in as reception" (`REC-00001`). The receptionist who registers the arrival is the account of the session.
 
-Prepare: rebuild the database. Then run `espanol/DB/pruebas/preparar_demo_llegadas.sql` (`app/README.md`, "Demo data for arrivals"). Do this right before you show arrivals: the script runs only once a day, and the window of the minor's appointment closes 15 minutes after its start. The script makes four paid appointments for today and prints the arrival window of each one.
+Prepare (database mode): rebuild the database. Then run `espanol/DB/pruebas/preparar_demo_llegadas.sql` (`app/README.md`, "Demo data for arrivals"). Do this right before you show arrivals: the script runs only once a day, and the window of the minor's appointment closes 15 minutes after its start. The script makes up to four paid appointments for today and prints the arrival window of each one. In mock mode skip this: the minor is "Paciente Demo Menor" (id 6, guardian 1), and the variables already hold these values.
 
 | Route | What it does | How to show it | Expected answer |
 | --- | --- | --- | --- |
-| `GET /api/staff/arrivals` | Shows the appointments of today for the arrival desk: patient, guardian of a minor, doctor, room, paid or not, window open or not. | Send "Arrivals of today". Find "Demo Llegada Menor". Put its `appointmentId` in `@arrivalMinor` and its `guardianId` in `@arrivalGuardian`. Check that its `windowOpen` is `true`. If it is `false` and the start is still ahead, wait (at most 10 minutes). | 200 and a list with the four "Demo Llegada" appointments. |
+| `GET /api/staff/arrivals` | Shows the appointments of today for the arrival desk: patient, guardian of a minor, doctor, room, paid or not, window open or not. | Send "Arrivals of today". Find "Demo Llegada Menor". Put its `appointmentId` in `@arrivalMinor` and its `guardianId` in `@arrivalGuardian`. Check that its `windowOpen` is `true`. If it is `false` and the start is still ahead, wait (at most 10 minutes). | 200 and a list with the "Demo Llegada" appointments. |
 | `POST /api/staff/arrivals` | Registers the arrival. The procedure checks the payment, the status, the window (from 15 minutes before to 15 minutes after the start, D-43) and the guardian of a minor (D-70). | Send "Minor without the guardian". Then send "Arrival OK: minor with the guardian present". Then send "Same arrival again". | 422 `CHECKIN_GUARDIAN_REQUIRED`. Then 201 with the folio, the patient, the doctor, the room and the arrival time. Then 409 `CHECKIN_ALREADY_DONE`. |
 
 What to say: "Reception registers an arrival only for a paid appointment and only inside the window. A minor arrives only with the guardian of the link. The rules are in the stored procedure."
 
-### Cancellations and refunds (section 6 of `requests.http`)
+### Cancellations and refunds (section 4c of `requests.http`)
 
-The patient routes work from any network. Until login exists, the patient id comes in the request (SPEC-009). The reception routes are staff routes. The database-mode values below are true during the first 20 hours after the build.
+The patient routes work from any network. First send "Sign in as the patient" (`lucia.hernandez@correo.demo` in database mode). The patient comes from the session (SPEC-009); a patient who is not in the session answers 403 `PATIENT_ACCESS_DENIED`. The reception routes are staff routes: send "Sign in as reception again" before them. The database-mode values below are true during the first 20 hours after the build.
 
 | Route | What it does | How to show it | Expected answer |
 | --- | --- | --- | --- |
-| `GET /api/appointments/:folio/cancellation?patientId=` | Shows if the patient can cancel, the refund bands (RN-07) and the refund now. It changes nothing. | Send "Cancellation preview: refund bands and estimate". | 200. `cancelable` is `true`. For CIT-2026-000075: `currentPercent` 100, `estimatedRefund` 500. |
-| `POST /api/appointments/:folio/cancel` with `{"patientId":12}` | Cancels the appointment and makes the refund. | Send "Patient cancels the paid appointment". Then send "Cancel the same appointment again". | 200: "Cancelada por el paciente", `refundPercent` 100, `refundAmount` 500, `refundState` "processing". Then 409 `CANCEL_NOT_ALLOWED`. |
-| `GET /api/patients/:id/refunds` | Shows the refunds of the patient. The refund is simulated (D-38). | Send "Refunds of the patient". Send it again after 5 minutes. | 200. First `state` is "processing". After `REFUND_SIMULATED_DELAY_MINUTES` (default 5) it is "completed". |
+| `GET /api/appointments/:folio/cancellation` | Shows if the patient can cancel, the refund bands (RN-07) and the refund now. It changes nothing. | Send "Cancellation preview: refund bands and estimate". | 200. `cancelable` is `true`. For CIT-2026-000075: `currentPercent` 100, `estimatedRefund` 500. |
+| `POST /api/appointments/:folio/cancel` with `{}` (the patient of the session) | Cancels the appointment and makes the refund. | Send "Patient cancels the paid appointment". Then send "Cancel the same appointment again". | 200: "Cancelada por el paciente", `refundPercent` 100, `refundAmount` 500, `refundState` "processing". Then 409 `CANCEL_NOT_ALLOWED`. |
+| `GET /api/patients/:id/refunds` | Shows the refunds of the patient. The refund is simulated (D-38). | Send "Refunds of the patient". Send it again after 5 minutes, before "Sign in as reception again" (with a reception session it answers 403 `FORBIDDEN_ROLE`). | 200. First `state` is "processing". After `REFUND_SIMULATED_DELAY_MINUTES` (default 5) it is "completed". |
 | `POST /api/staff/appointments/:folio/cancel` | Reception cancels for the patient. Reception cannot cancel a free follow-up or a free replacement (D-80). | Send "Reception cancels on the patient's behalf". Then send "Reception cancels a free replacement (database) or a canceled appointment (mock)". | 200 with the refund (CIT-2026-000064: 700). Then 409 `CANCEL_NOT_ALLOWED`. |
 | `GET /api/staff/cancellations/recent` | Shows the cancellations of the last 30 days, with no clinical data. | Send "Reception: cancellations of the last 30 days". | 200 and a list. The first two items are the two cancellations above. |
 
 What to say: "The refund depends on the time before the start: 48 hours or more, 100%; from 24 to 48 hours, 50%; less than 24 hours, 0%. After the start, the patient cannot cancel. The procedure cancels, writes the log and makes the refund in one transaction."
 
-In database mode the server runs a sweep every 60 seconds (D-89). The sweep expires unpaid appointments after their 8-hour deadline and completes the simulated refunds. Thus the data change while the server runs.
+In database mode the server runs a sweep every 60 seconds (D-89). The sweep expires unpaid appointments after their 8-hour deadline, sets the automatic no-show 15 minutes after the start (D-91), marks a consultation incomplete when the 24-hour clinical window ends (D-57) and completes the simulated refunds. Thus the data change while the server runs.

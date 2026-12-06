@@ -7,7 +7,15 @@ import type {
   BookAppointmentResponse,
   CancelAppointmentResponse,
   CancellationPreview,
+  CreateCancellationRequest,
+  CreateCancellationResponse,
+  DecideCancellationRequest,
+  DecideCancellationResponse,
+  DoctorCancellationRequestItem,
+  ReceptionCancellationRequestItem,
   DemoPatient,
+  LoginRequest,
+  SessionInfo,
   Doctor,
   DoctorAgendaItem,
   Health,
@@ -20,12 +28,15 @@ import type {
   Slot,
   Specialty,
 } from '../../shared/contract.js';
+import { clearPatientState } from './shared/session.js';
 
 export class ApiClientError extends Error implements ApiError {
   code: ApiError['code'];
+  retryAfterMinutes?: number;
   constructor(e: ApiError) {
     super(e.message);
     this.code = e.code;
+    if (typeof e.retryAfterMinutes === 'number') this.retryAfterMinutes = e.retryAfterMinutes;
   }
 }
 
@@ -61,12 +72,24 @@ async function send(path: string, init: RequestInit | undefined, canTimeOut: boo
 }
 
 // Calls the API; any failure arrives as ApiClientError with the server's code and Spanish message xd
-async function request<T>(path: string, init?: RequestInit, canTimeOut = true, offlineMessage = OFFLINE_MESSAGE): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, canTimeOut = true, offlineMessage = OFFLINE_MESSAGE, redirectOn401 = true): Promise<T> {
   const { res, data } = await send(path, init, canTimeOut, offlineMessage);
-  if (!res.ok) throw new ApiClientError(isApiError(data) ? data : UNEXPECTED);
+  if (!res.ok) {
+    // Any call that finds the session gone sends the person to the sign-in screen (UI-C01) xd
+    if (redirectOn401 && res.status === 401 && isApiError(data) && data.code === 'SESSION_INVALID') goToLogin();
+    throw new ApiClientError(isApiError(data) ? data : UNEXPECTED);
+  }
   if (data === undefined) throw new ApiClientError(UNEXPECTED); // a success must carry JSON xd
   return data as T;
 }
+
+// Leaves the page for the sign-in screen, remembering nothing sensitive; a no-op when already there xd
+function goToLogin(): void {
+  clearPatientState(); // the session is gone: forget the patient and the last booking too xd
+  if (location.pathname !== '/login.html') location.assign('/login.html');
+}
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 // Puts a value inside a URL safely (numbers and dates never break the address) xd
 const enc = (value: number | string) => encodeURIComponent(String(value));
@@ -91,7 +114,20 @@ export const api = {
   doctors: (specialtyId: number, patientId?: number) =>
     request<Doctor[]>(`/api/doctors?specialtyId=${enc(specialtyId)}${patientId === undefined ? '' : `&patientId=${enc(patientId)}`}`),
   slots: (doctorId: number, date: string) => request<Slot[]>(`/api/doctors/${enc(doctorId)}/slots?date=${enc(date)}`),
-  demoPatients: () => request<DemoPatient[]>('/api/demo/patients'),
+  // Sign-in (SPEC-009): the cookie is set by the server; nothing is kept in the page xd
+  login: (body: LoginRequest) =>
+    request<SessionInfo>('/api/auth/login', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) }, true, OFFLINE_MESSAGE, false),
+  logout: async (): Promise<void> => {
+    const { res } = await send('/api/auth/logout', { method: 'POST' }, true, OFFLINE_MESSAGE);
+    if (!res.ok && res.status !== 401) throw new ApiClientError(UNEXPECTED);
+  },
+  // redirectOn401 false lets the sign-in screen ask "is anyone signed in?" without bouncing to itself xd
+  session: (redirectOn401 = true) => request<SessionInfo>('/api/auth/session', undefined, true, OFFLINE_MESSAGE, redirectOn401),
+  // The patients the session may act for (its own and linked minors, D-67); replaces the demo selector list xd
+  sessionPatients: async (): Promise<DemoPatient[]> => {
+    const info = await request<SessionInfo>('/api/auth/session');
+    return info.patients.map((p) => ({ id: p.patientId, name: p.name, birthDate: p.birthDate }));
+  },
   patientAppointments: (patientId: number) => request<PatientAppointment[]>(`/api/patients/${enc(patientId)}/appointments`),
   // Staff routes: the server answers 403 OUTSIDE_HOSPITAL_NETWORK outside the hospital network xd
   doctorAgenda: (doctorId: number, date: string) =>
@@ -133,5 +169,24 @@ export const api = {
       { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
       false,
       'No se pudo confirmar la cita. Revisa "Mis citas" antes de intentar de nuevo.',
+    ),
+  // Doctor cancellation requests (SPEC-014): the doctor asks, reception decides xd
+  doctorCancellationRequests: () => request<DoctorCancellationRequestItem[]>('/api/staff/doctor/cancellation-requests'),
+  createCancellationRequest: (body: CreateCancellationRequest) =>
+    // No timeout: the request may already be recorded, so on a network failure the front must reload the list before offering a retry xd
+    request<CreateCancellationResponse>(
+      '/api/staff/doctor/cancellation-requests',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+      false,
+      'No se pudo confirmar la solicitud. Revisa tus solicitudes antes de intentar de nuevo.',
+    ),
+  receptionCancellationRequests: () => request<ReceptionCancellationRequestItem[]>('/api/staff/reception/cancellation-requests'),
+  decideCancellationRequest: (id: number, body: DecideCancellationRequest) =>
+    // No timeout: the decision may already be committed, so on a network failure the front must reload the list before offering a retry xd
+    request<DecideCancellationResponse>(
+      `/api/staff/reception/cancellation-requests/${enc(id)}/decision`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+      false,
+      'No se pudo confirmar la decisión. Revisa la lista de solicitudes antes de intentar de nuevo.',
     ),
 };
