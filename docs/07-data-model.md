@@ -993,7 +993,7 @@ In-person check-in of a patient or walk-in customer with reception before a cons
 | --- | --- | --- | --- | --- | --- | --- |
 | check_in_id | int | no | identity | PK | | Surrogate key |
 | appointment_id | int | yes | | FK → appointment.appointment_id | UQ uq_check_in_appointment filtered where not null; CK exactly one of appointment_id, service_request_id is present; cross-table rule: dateadd(minute, -15, appointment.start_at) <= checked_in_at <= dateadd(minute, 15, appointment.start_at), enforced by the check-in procedure (D-43) | Consultation appointment checked in, within the 15-minute window around its start (D-43) |
-| service_request_id | int | yes | | FK → service_request.service_request_id | UQ uq_check_in_service_request filtered where not null; cross-table rule: dateadd(minute, -15, service_request.scheduled_at) <= checked_in_at <= dateadd(minute, 15, service_request.scheduled_at), enforced by the check-in procedure (D-83) | Additional service checked in, within the 15-minute window around its start (D-83) |
+| service_request_id | int | yes | | FK → service_request.service_request_id | UQ uq_check_in_service_request filtered where not null; cross-table rule: dateadd(minute, -15, service_request.scheduled_at) <= checked_in_at <= dateadd(minute, 15, service_request.scheduled_at), enforced by the check-in procedure (D-83) | Additional service checked in, within the 15-minute window around its start (D-83); the window does not apply while scheduled_at is null, because check-in assigns the slot of a service the cashier added (D-110) |
 | checked_in_by_account_id | int | no | | FK → user_account.user_account_id | | Receptionist who recorded the check-in in person (D-33) |
 | checked_in_at | datetime2(3) | no | SYSUTCDATETIME() | | | Check-in instant in UTC |
 | identity_document_type | varchar(10) | no | | | CK identity_document_type in (ine, passport, other) | Official identification reception verified at check-in: the patient's, or the guardian's for a minor (D-55) |
@@ -1084,7 +1084,7 @@ Line of a sale: exactly one medication or one service, the quantity in the sella
 | line_number | smallint | no | | | CK line_number > 0 | Order on the receipt |
 | medication_id | int | yes | | FK → medication.medication_id | CK exactly one of medication_id, service_id is present | Medication sold, when applicable |
 | service_id | smallint | yes | | FK → service.service_id | | Service sold, when applicable |
-| service_request_id | int | yes | | FK → service_request.service_request_id | CK present when service_id is present; UQ uq_sale_line_service_request filtered where not null | Service request this line pays; finalizing the sale that collects a purchase registered by reception creates the booking and its requests in the same transaction (D-83); a request paid online is never sold (RN-33) |
+| service_request_id | int | yes | | FK → service_request.service_request_id | CK present when service_id is present; UQ uq_sale_line_service_request filtered where not null | Service request this line pays: the sale collects a purchase reception already registered (D-94 point 3) or a pay-after service, and creates in the same transaction only the booking and requests of the services the cashier adds (D-94 point 4; D-110); a request paid online is never sold (RN-33) |
 | quantity | int | no | | | CK quantity > 0 | Quantity in the medication's sellable unit, or number of services (D-24) |
 | unit_price | decimal(12,2) | no | | | CK unit_price >= 0 | Price per unit frozen at sale time |
 
