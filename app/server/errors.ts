@@ -110,6 +110,15 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   SALE_INCIDENT_REVIEWED: { sqlNumber: 51240, status: 409, message: 'La incidencia de venta ya fue revisada.' },
   PATIENT_RECORD_NOT_FOUND: { sqlNumber: 51242, status: 404, message: 'El paciente no existe.' },
   CATALOG_LOG_IMMUTABLE: { sqlNumber: 51244, status: 409, message: 'La bitácora del catálogo es de solo inserción.' },
+  // «Mis menores»: add, relink and unlink a minor (D-67, D-133; 032_menores_tutor.sql, block 51250-51259) xd
+  MINOR_INVALID: { sqlNumber: 51250, status: 400, message: 'Los datos del menor no son válidos.' },
+  MINOR_ADULT: { sqlNumber: 51251, status: 422, message: 'Esta persona es mayor de edad. Solo puede vincular a menores de 18 años.' },
+  MINOR_OTHER_GUARDIAN: { sqlNumber: 51252, status: 409, message: 'Este menor ya está vinculado a otro tutor.' },
+  MINOR_ALREADY_LINKED: { sqlNumber: 51253, status: 409, message: 'Este menor ya está vinculado a su cuenta.' },
+  MINOR_BIRTH_MISMATCH: { sqlNumber: 51254, status: 422, message: 'La fecha de nacimiento no coincide con la registrada para esta CURP.' },
+  MINOR_NOT_LINKABLE: { sqlNumber: 51255, status: 409, message: 'Esta CURP no se puede vincular desde el portal. Acuda a recepción.' },
+  MINOR_NOT_LINKED: { sqlNumber: 51256, status: 404, message: 'Este menor no está vinculado a su cuenta.' },
+  MINOR_LINK_RACE: { sqlNumber: 51257, status: 409, message: 'Otra operación vinculaba esta CURP al mismo tiempo; intente de nuevo.' },
   // Patient profile and registration (SPEC-010, 028_perfil_alta_paciente.sql, block 51210-51219) xd
   ALLERGY_NOT_FOUND: { sqlNumber: 51210, status: 404, message: 'La alergia no existe para este paciente.' },
   ALLERGY_NOT_WITHDRAWABLE: { sqlNumber: 51211, status: 409, message: 'Esa alergia no se puede retirar: la registró el médico o ya está retirada.' },

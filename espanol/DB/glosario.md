@@ -102,6 +102,7 @@ Fuente: `docs/07-data-model.md` v0.15 más los cambios de `019_servicios.sql` (5
 | Horarios y ausencias (`027_personal_horarios.sql`, M2) | Funciones `fn_citas_cubiertas_doctor`, `fn_citas_en_intervalo_doctor` (internas); `fn_bloque_para_inicio` (003) redefinida para excluir las ausencias por horas; procedimientos `usp_cambiar_horario_doctor`, `usp_agregar_ausencia_doctor` y sus `_con_referencia`; vistas `vw_horario_doctor`, `vw_consultorios_recepcion`, `vw_ausencias_doctor`; columnas `indisponibilidad_doctor.hora_inicio` y `hora_fin` |
 | Perfil de salud del paciente (`028_perfil_alta_paciente.sql`, SPEC-010) | Función `fn_puede_declarar_salud` (interna); procedimientos concedidos `usp_obtener_salud_paciente`, `usp_actualizar_contacto_paciente`, `usp_registrar_medida_autorreportada`, `usp_agregar_alergia_autorreportada`, `usp_retirar_alergia_autorreportada`; internos no concedidos sus `*_con_referencia` |
 | Cita gratuita de seguimiento y reposición (`029_reposicion_gratuita.sql`) | Función `fn_beneficios_gratuitos`; procedimientos `usp_agendar_cita_gratuita_con_referencia` (interno), `usp_agendar_cita_gratuita`, `usp_agendar_cita_gratuita_recepcion`, `usp_listar_beneficios_gratuitos_con_referencia` (interno), `usp_listar_beneficios_gratuitos`, `usp_listar_beneficios_gratuitos_recepcion`. Sin tablas ni columnas nuevas: la liga con la original ya existe en `reemplazo_cita` |
+| Mis menores del tutor (`032_menores_tutor.sql`, UI-P12) | Procedimientos `usp_listar_menores_tutor`, `usp_vincular_menor_tutor_con_referencia` (interno), `usp_vincular_menor_tutor`, `usp_desvincular_menor_tutor_con_referencia` (interno), `usp_desvincular_menor_tutor`; candado de aplicación `menor_curp_<CURP>` |
 | Rol de base de datos | `rol_portal_paciente` |
 | Inicio de sesión y usuario | `app_hospital` |
 
@@ -135,6 +136,7 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51210–51219 | `028_perfil_alta_paciente.sql` | Alta propia del paciente y perfil de salud (SPEC-010) |
 | 51220–51229 | `029_reposicion_gratuita.sql` | Seguimiento y reposición gratuitos (D-80, SPEC-006) |
 | 51230–51249 | `030_administracion_revision.sql` | Cola de revisión, anulaciones, expedientes y bitácora del catálogo (SPEC-016, SPEC-018, ADM-28) |
+| 51250–51259 | `032_menores_tutor.sql` | Agregar, volver a vincular y desvincular menores (D-67, D-133) |
 
 | Número | ErrorCode | Significado |
 | --- | --- | --- |
@@ -277,6 +279,14 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51240 | `SALE_INCIDENT_REVIEWED` (409) | La incidencia de venta ya fue revisada |
 | 51242 | `PATIENT_RECORD_NOT_FOUND` (404) | El paciente del expediente no existe (SPEC-018) |
 | 51244 | `CATALOG_LOG_IMMUTABLE` (409) | La bitácora de cambios del catálogo es de solo inserción (ADM-28; RN-17) |
+| 51250 | `MINOR_INVALID` (400) | Datos del menor no válidos: CURP, nombre, género, parentesco o fecha de nacimiento (`032_menores_tutor.sql`) |
+| 51251 | `MINOR_ADULT` (422) | La CURP o la fecha de nacimiento son de alguien de 18 años o más (D-67) |
+| 51252 | `MINOR_OTHER_GUARDIAN` (409) | El menor tiene un vínculo activo con otro tutor (D-67) |
+| 51253 | `MINOR_ALREADY_LINKED` (409) | El menor ya está vinculado a esta cuenta |
+| 51254 | `MINOR_BIRTH_MISMATCH` (422) | Al volver a vincular, la fecha de nacimiento escrita no coincide con la registrada |
+| 51255 | `MINOR_NOT_LINKABLE` (409) | El expediente existe pero esta cuenta nunca fue su tutora, o tiene cuenta propia: no se vincula desde el portal (D-67) |
+| 51256 | `MINOR_NOT_LINKED` (404) | Desvincular a alguien sin vínculo activo con esta cuenta; solo el tutor desvincula (D-133) |
+| 51257 | `MINOR_LINK_RACE` (409) | Otra operación vinculaba la misma CURP al mismo tiempo |
 
 Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, desactivado hasta Q-2). `51016`, `51022`, `51040` y `51037` significan, tras el corte de D-87, que la cuenta de la sesión dejó de ser válida (`SESSION_INVALID`); mientras no haya corte siguen siendo errores de configuración (500).
 
