@@ -1,0 +1,249 @@
+/* Styles of single patient screens, taken from each board of the Paciente canvas. */
+@layer components {
+  .demo-foot { padding-block: 8px 32px; }
+  .demo-foot p { margin: 0; padding-top: 16px; border-top: 1px solid var(--rule); font-size: var(--fs-7); color: var(--ink-soft); }
+  .demo-foot button { font-size: inherit; min-height: 44px; }
+
+  /* UI-P01 Inicio: next appointment, two boxes (to pay | paid) and case notices. */
+  :root { --ok-bg: #EEF7F1; --ok-ink: #1D5B34; --ok-rule: #8CC2A0; }
+  @media (prefers-color-scheme: dark) { :root { --ok-bg: #12261A; --ok-ink: #A9DDBA; --ok-rule: #3F7A55; } }
+  .home { display: flex; flex-direction: column; gap: 32px; padding-block: 0 16px; }
+  .hero { display: flex; flex-direction: column; gap: 10px; }
+  .hero .eyebrow { margin: 0; font-size: var(--fs-6); font-weight: 500; color: var(--ink-soft); }
+  .hero h1 { margin: 0; font-size: var(--fs-1); line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+  .hero .hero-t { margin: 0; font-size: var(--fs-1m); line-height: 1.2; font-weight: 600; text-wrap: balance; }
+  @media (max-width: 699px) { .hero h1 { font-size: var(--fs-1m); } }
+  .hero .who-doc { margin: 0; font-size: var(--fs-4); }
+  .hero .small { margin: 0; font-size: var(--fs-7); color: var(--ink-soft); max-width: 70ch; }
+  .hero .due-line { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: var(--fs-6); font-weight: 500; color: var(--err-ink); }
+  .hero .due-line svg { flex: none; margin-top: 2px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+  .boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  @media (max-width: 760px) { .boxes { grid-template-columns: minmax(0, 1fr); } }
+  .box { display: flex; flex-direction: column; border: 1px solid var(--rule); border-top-width: 4px; border-radius: var(--r-2); background: var(--paper); min-width: 0; }
+  .box.due { border-top-color: var(--err-ink); }
+  .box.paid { border-top-color: var(--ok-ink); }
+  .box-h { display: flex; align-items: center; gap: 10px; margin: 0; padding: 16px 20px 12px; font-size: var(--fs-3); font-weight: 600; }
+  .box.due .box-h { color: var(--err-ink); }
+  .box.paid .box-h { color: var(--ok-ink); }
+  .box-h .cnt { margin-left: auto; min-width: 28px; padding: 2px 9px; border-radius: 999px; font-size: var(--fs-7); font-weight: 600; text-align: center; }
+  .box.due .cnt { background: var(--err-bg); border: 1px solid var(--err-rule); }
+  .box.paid .cnt { background: var(--ok-bg); border: 1px solid var(--ok-rule); }
+  .appts { list-style: none; margin: 0; padding: 0; }
+  .appts li { border-top: 1px solid var(--rule); }
+  .appt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 14px 20px; color: var(--ink); text-decoration: none; min-height: 48px; }
+  .appt:hover { background: var(--hover); color: var(--ink); }
+  .appt:hover .go { text-decoration: underline; }
+  .appt .esp { display: block; font-size: var(--fs-4); font-weight: 600; line-height: 1.3; }
+  .appt .meta { display: block; font-size: var(--fs-7); color: var(--ink-soft); }
+  .appt .kid { display: block; font-size: var(--fs-7); font-weight: 600; color: var(--ink-soft); }
+  .appt .act { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; font-size: var(--fs-6); font-weight: 500; }
+  .appt .act svg { flex: none; margin-top: 2px; }
+  .box.due .appt .act { color: var(--err-ink); }
+  .box.paid .appt .act { color: var(--ok-ink); }
+  .appt .go { font-size: var(--fs-6); font-weight: 500; color: var(--accent); white-space: nowrap; }
+  .tag-free { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--ok-rule); border-radius: var(--r-1); background: var(--ok-bg); color: var(--ok-ink); font-size: var(--fs-8); font-weight: 500; vertical-align: 2px; }
+  .box-empty { margin: 0; padding: 18px 20px 22px; border-top: 1px solid var(--rule); font-size: var(--fs-6); color: var(--ink-soft); }
+  .box-foot { margin-top: auto; padding: 6px 20px 8px; border-top: 1px solid var(--rule); }
+  .cases { display: flex; flex-direction: column; gap: 12px; }
+  details.case { display: block; padding: 14px 18px; border: 1px solid var(--warn-rule); border-radius: var(--r-2); background: var(--warn-bg); color: var(--warn-ink); }
+  details.case > summary { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; }
+  details.case > summary::-webkit-details-marker { display: none; }
+  details.case p { display: flex; gap: 10px; align-items: flex-start; margin: 0; font-size: var(--fs-5); }
+  details.case p svg { flex: none; margin-top: 3px; }
+  .case-more { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-6); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  details.case .m-close, details.case[open] .m-open { display: none; }
+  details.case[open] .m-close { display: inline; }
+  .case-list { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--warn-rule); display: flex; flex-direction: column; gap: 10px; }
+  .case-list li { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; }
+  .case-list b { display: block; font-weight: 600; }
+  .case-list span span { display: block; font-size: var(--fs-6); }
+  .case-list .case-plazo { font-weight: 500; }
+  .case-list .lnk, .case a { color: var(--warn-ink); }
+  .kids { display: flex; flex-direction: column; gap: 32px; padding-top: 32px; border-top: 2px solid var(--divide-strong); }
+  .kids-h { margin: 0; font-size: var(--fs-1m); line-height: 1.2; font-weight: 600; }
+  .kids .rows > li { padding: 10px 0; }
+  .kid-list { display: flex; flex-direction: column; gap: 16px; }
+}
+
+@layer components {
+  /* UI-P02 Mis datos: inline editing, account boxes and health rows with their source. */
+  .src { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px dashed var(--control); border-radius: var(--r-1); font-size: var(--fs-7); font-weight: 500; color: var(--ink); white-space: nowrap; }
+  .src svg { flex: none; }
+  .src.clin { border-style: solid; background: var(--off-bg); }
+  .paygrid dd .ed { margin-left: auto; }
+  .paygrid dd.editing { display: block; }
+  .inl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+  .inl input, .inl select { min-height: 48px; padding: 0 12px; border: 1px solid var(--control); border-radius: var(--r-1); background: var(--paper); color: var(--ink); font: inherit; font-size: var(--fs-5); min-width: 220px; }
+  .inl input[aria-invalid="true"] { border: 2px solid var(--err-ink); }
+  .inl-err { margin: 6px 0 0; font-size: var(--fs-7); color: var(--err-ink); }
+  .inl-err:empty { display: none; }
+  .acct { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  @media (max-width: 760px) { .acct { grid-template-columns: minmax(0, 1fr); } }
+  .acct-box { display: flex; flex-direction: column; gap: 14px; padding: 20px; border: 1px solid var(--rule); border-top: 4px solid var(--accent); border-radius: var(--r-2); background: var(--paper); min-width: 0; }
+  .acct-box h3 { margin: 0; font-size: var(--fs-3); font-weight: 600; }
+  .acct-box .cur { margin: 0; font-size: var(--fs-6); color: var(--ink-soft); }
+  .acct-box .cur b { color: var(--ink); font-weight: 500; }
+  .acct-box .field input.bad { border: 2px solid var(--err-ink); }
+  .acct-msg { margin: 0; padding: 12px 14px; border-radius: var(--r-1); font-size: var(--fs-6); }
+  .acct-msg.ok { background: var(--wash); color: var(--accent-edge); border: 1px solid var(--accent); }
+  .acct-msg.bad { background: var(--err-bg); color: var(--err-ink); border: 1px solid var(--err-rule); }
+  .hrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .hrow .r-name { display: block; font-size: var(--fs-4); font-weight: 500; }
+  .hrow .r-meta { display: block; font-size: var(--fs-7); color: var(--ink-soft); }
+  .hrow .acts { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; justify-content: flex-end; }
+  .hrow .full { grid-column: 1 / -1; }
+  .prev { margin: 4px 0 0; padding: 10px 14px; border: 1px solid var(--rule); border-radius: var(--r-1); background: var(--hover); list-style: none; }
+  .prev li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: var(--fs-6); }
+  .prev li:last-child { border-bottom: 0; }
+  .prev .pv-src { color: var(--ink-soft); font-size: var(--fs-7); }
+  .hsub { margin: 22px 0 4px; font-size: var(--fs-3); font-weight: 600; }
+  .add-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding-top: 12px; }
+  .add-row .inl-err { flex-basis: 100%; }
+}
+
+@layer components {
+  /* UI-P03 Agendar: doctor tiles in two columns, hours in three. */
+  .grid.docs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @container (max-width: 440px) { .grid.docs { grid-template-columns: minmax(0, 1fr); } }
+  .grid.hours { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @container (max-width: 720px) { .grid.hours { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 440px) { .grid.hours { grid-template-columns: minmax(0, 1fr); } }
+  .day.is-today .d-s { color: var(--ink); font-weight: 600; }
+
+  /* UI-P03 Revisión: facts before confirming, cancellation policy, confirmation errors. */
+  .facts, .ok-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .facts > li, .ok-list > li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 20px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .facts > li:first-child { padding-top: 4px; }
+  .facts b, .ok-list b { font-weight: 600; }
+  .facts p, .ok-list p { margin: 0; }
+  @container (max-width: 560px) { .facts > li, .ok-list > li { grid-template-columns: minmax(0, 1fr); } }
+  .refund { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+  .pre { margin: 0; padding-top: 24px; color: var(--ink-soft); font-size: var(--fs-5); border-top: 2px solid var(--divide-strong); }
+  .alert-slot:not(:empty) + .actions { border-top: 0; padding-top: 14px; }
+  .alert-slot .alert { margin-top: 14px; }
+  .alert p a { margin-right: 20px; }
+  @media (max-width: 999px) { .cols.review .doc { order: -1; } }
+
+  /* UI-P04 Comprobante: pending payment, simulated payment, paid and expired. */
+  .due { display: flex; flex-direction: column; gap: 16px; padding-top: 24px; border-top: 2px solid var(--divide-strong); }
+  .due h2 { margin: 0; font-size: var(--fs-2); font-weight: 600; line-height: 1.3; }
+  .due-t { display: flex; align-items: flex-start; gap: 10px; color: var(--warn-ink); }
+  .due-t svg { flex: none; margin-top: 3px; }
+  .due-note { margin: -8px 0 0 34px; font-size: var(--fs-6); color: var(--warn-ink); }
+  .howto-t { margin: 0; font-size: var(--fs-2); font-weight: 600; }
+  .howto { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 6px; }
+  .paybox { display: flex; flex-direction: column; gap: 14px; padding-top: 20px; border-top: 1px solid var(--rule); }
+  .verif { display: flex; align-items: center; gap: 12px; min-height: 56px; font-size: var(--fs-4); font-weight: 500; }
+  .verif svg { animation: spin 1.2s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .verif svg { animation: none; } }
+  .pay-acts { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+  .flow { display: flex; flex-direction: column; gap: 20px; padding-top: 8px; }
+  .flow > .btn { align-self: flex-start; }
+}
+
+@layer components {
+  /* UI-P05 Citas: list with filters, one row per appointment and the detail of the chosen one. */
+  .list-wrap { display: flex; flex-direction: column; gap: 14px; padding-bottom: 28px; }
+  .sec-head h2.plain { display: block; }
+  .appts-list > li { grid-template-columns: minmax(240px, 1fr) auto; }
+  .appts-list .r-end { max-width: 320px; }
+  @container (max-width: 520px) { .appts-list > li { grid-template-columns: minmax(0, 1fr); } .appts-list .r-end { max-width: none; } }
+  .rows .r-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 20px; }
+  .rows .lnk { min-height: 48px; }
+  .rows .r-extra { font-size: var(--fs-7); color: var(--ink-soft); text-align: right; }
+  .rows .r-extra.late { color: var(--warn-ink); font-weight: 500; }
+  @container (max-width: 520px) { .rows .r-acts { justify-content: flex-start; } .rows .r-extra { text-align: left; } }
+  .doc .d-note { margin: 10px 0 0; font-size: var(--fs-7); line-height: 1.45; color: var(--ink-soft); }
+  .doc .btn { margin-top: 6px; }
+  .doc dd.num { letter-spacing: 0.04em; }
+}
+
+@layer components {
+  /* UI-P06 Cancelar cita: what was paid, the refund bands with the patient's case marked, and the result. */
+  .cx { max-width: 900px; container-type: inline-size; display: flex; flex-direction: column; }
+  .cx .sec .body { margin: 0; max-width: 70ch; }
+  .est { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+  .est span { color: var(--ink-soft); font-size: var(--fs-6); }
+  .est b { font-size: var(--fs-3); font-weight: 600; }
+  .bands { list-style: none; margin: 0; padding: 0; max-width: 720px; }
+  .bands li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 12px; border-bottom: 1px solid var(--rule); }
+  .bands li.is-now { background: var(--wash); }
+  .bands .b-name { display: block; font-weight: 500; }
+  .bands .b-when { display: block; font-size: var(--fs-6); color: var(--ink-soft); }
+  .bands .b-now { display: block; font-size: var(--fs-7); font-weight: 600; }
+  .bands .b-pct { font-size: var(--fs-4); font-weight: 600; text-align: right; white-space: nowrap; }
+  .conseq { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; max-width: 70ch; }
+  .done-box { display: flex; flex-direction: column; gap: 12px; padding: 20px 0 28px; border-top: 2px solid var(--divide-strong); }
+  .done-box p { margin: 0; }
+  .done-acts { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+}
+
+@layer components {
+  /* UI-P08 Seguimiento de reembolsos: list by origin and the three steps of each refund. */
+  .rf { max-width: 900px; container-type: inline-size; display: flex; flex-direction: column; gap: 20px; }
+  .rf .sec .body { margin: 0; max-width: 70ch; }
+  .rf .rows .r-end { max-width: 380px; }
+  .track { list-style: none; margin: 0; padding: 0; max-width: 760px; }
+  .track li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .track .t-n { font-weight: 600; color: var(--ink-soft); font-size: var(--fs-4); line-height: 1.4; }
+  .track .t-name { display: block; font-size: var(--fs-4); font-weight: 500; }
+  .track .t-txt { display: block; font-size: var(--fs-6); color: var(--ink-soft); max-width: 60ch; }
+  @container (max-width: 520px) { .track li { grid-template-columns: 32px minmax(0, 1fr); } .track li > .status { grid-column: 2; } }
+  .rf .actions { border-top: 0; padding-top: 0; }
+}
+
+@layer components {
+  /* UI-P13 Consulta incompleta: administrative case data and the choice between a free follow-up and a refund. */
+  .ci { max-width: 900px; container-type: inline-size; display: flex; flex-direction: column; }
+  .ci .sec .body { margin: 0; max-width: 70ch; }
+  .ci .sec .opts { border-top: 1px solid var(--rule); }
+  .ci .opt-meta { max-width: 62ch; }
+  .choice-legend { padding: 0; margin: 0 0 6px; font-size: var(--fs-2); font-weight: 600; line-height: 1.3; }
+  .links { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; }
+}
+
+@layer components {
+  /* UI-P11 Servicios: buy button in the title row and the result inside the detail. */
+  .top-buy { align-self: center; }
+  .doc .result { margin-top: 14px; padding: 14px; border: 1px solid var(--rule); border-radius: var(--r-1); background: var(--paper); }
+  .doc .result h3 { margin: 0 0 6px; font-size: var(--fs-4); font-weight: 600; }
+  .doc .result p { margin: 0; }
+}
+
+@layer components {
+  /* UI-P10 Comprar servicios: services grouped by area, then a date and hour for each one. */
+  .grp { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .grp + .grp { margin-top: 18px; }
+  .grp-t { margin: 0; padding: 0 0 4px; font-size: var(--fs-4); font-weight: 600; border-bottom: 1px solid var(--divide); }
+  .area-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 24px; margin-bottom: 12px; }
+}
+@layer components {
+  .hour-sub { font-size: var(--fs-6); color: var(--ink-soft); }
+  .doc .when dd { font-weight: 400; }
+}
+@layer components {
+  .r-price { font-weight: 600; white-space: nowrap; }
+}
+
+@layer components {
+  /* UI-P12 Mis menores: linked minors, the 18-year notice, unlinking and the add-or-link form. */
+  .sec .sub { margin: -6px 0 0; font-size: var(--fs-6); color: var(--ink-soft); max-width: 70ch; }
+  .kids-rows > li { padding: 18px 0; }
+  .rows .r-full { grid-column: 1 / -1; }
+  .r-acts.r-full { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
+  .r-acts .prop { font-size: var(--fs-6); color: var(--ink-soft); }
+  .agrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; align-items: start; max-width: 880px; }
+  .agrid .wide { grid-column: 1 / -1; }
+  @media (max-width: 760px) { .agrid { grid-template-columns: minmax(0, 1fr); } }
+  .agrid input.upper { text-transform: uppercase; letter-spacing: 0.04em; }
+  .add-acts { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; }
+}
+
+@layer components {
+  /* UI-P12 Información del menor: nothing of the record is shown once the guardian's access ended. */
+  .ended { display: flex; flex-direction: column; gap: 12px; padding-top: 28px; border-top: 2px solid var(--divide-strong); max-width: 62ch; }
+  .ended p { margin: 0; }
+  .ended svg { color: var(--ink-soft); }
+}
