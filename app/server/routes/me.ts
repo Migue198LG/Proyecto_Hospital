@@ -35,19 +35,23 @@ async function verifyCurrentPassword(accountId: number, storedHash: string, curr
 
 // Password change shared by the patient and the doctor: current password, new password and confirmation (CA-14).
 // A wrong current password answers 403 without calling the change and without an event xd
-export async function changeOwnPassword(tokenHash: Buffer, rawBody: unknown): Promise<void> {
+// A forced change (D-119) always revokes the account's other sessions, whatever PASSWORD_REVOKE_OTHER_SESSIONS says: a session opened with the
+// password someone else set must not become usable once the mark is cleared xd
+export async function changeOwnPassword(tokenHash: Buffer, rawBody: unknown, forced: boolean): Promise<void> {
   const b = bodyOf(rawBody) as Partial<Record<keyof ChangePasswordRequest, unknown>>;
   const current = password(b.currentPassword);
   const next = password(b.newPassword);
   if (password(b.confirmPassword) !== next) throw new AppError('VALIDATION_ERROR');
+  // D-119 rule 5: 8 characters at least and different from the current one; checked before the limiter and Argon2id work xd
+  if (next.length < 8 || next === current) throw new AppError('VALIDATION_ERROR');
   const stored = await identity.sessionCredential(tokenHash);
   await verifyCurrentPassword(stored.accountId, stored.passwordHash, current);
-  await identity.changePassword(tokenHash, stored.passwordHash, await hashPassword(next), config.session.revokeOtherSessionsOnPasswordChange);
+  await identity.changePassword(tokenHash, stored.passwordHash, await hashPassword(next), forced || config.session.revokeOtherSessionsOnPasswordChange);
 }
 
 // PATCH /api/me/password xd
 meRouter.patch('/me/password', requirePatient, async (req, res) => {
-  await changeOwnPassword(req.sessionTokenHash!, req.body);
+  await changeOwnPassword(req.sessionTokenHash!, req.body, req.actor!.mustChangePassword);
   res.status(204).end();
 });
 

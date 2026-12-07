@@ -90,6 +90,23 @@ describe('doctor registration (D-27, D-35, SPEC-011)', () => {
     assert.ok(!JSON.stringify(again.body).includes(r.body.initialPassword));
   });
 
+  it('a doctor registered by reception must change the initial password before anything else (D-119, finding F28)', async () => {
+    const rec = await login('REC-00001');
+    const r = await call('POST', '/api/staff/reception/doctors', { cookie: rec, body: doctor(9) });
+    const signIn = await call('POST', '/api/auth/login', { body: { access: r.body.identifier, password: r.body.initialPassword } });
+    assert.equal(signIn.status, 200);
+    assert.equal(signIn.body.mustChangePassword, true);
+    const doc = signIn.cookie!;
+    const agenda = '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07';
+    assert.equal((await call('GET', agenda, { cookie: doc })).body.code, 'PASSWORD_CHANGE_REQUIRED');
+    assert.equal((await call('GET', agenda, { cookie: doc })).status, 403);
+    const next = 'Clave-Nueva-Medico-2026';
+    const done = await call('PATCH', '/api/staff/me/password', { cookie: doc, body: { currentPassword: r.body.initialPassword, newPassword: next, confirmPassword: next } });
+    assert.equal(done.status, 204, JSON.stringify(done.body));
+    assert.equal((await call('GET', '/api/auth/session', { cookie: doc })).body.mustChangePassword, false);
+    assert.notEqual((await call('GET', agenda, { cookie: doc })).body?.code, 'PASSWORD_CHANGE_REQUIRED');
+  });
+
   it('two doctors get different identifiers; a repeated CURP, number or license is STAFF_DUPLICATE (409)', async () => {
     const rec = await login('REC-00001');
     const a = await call('POST', '/api/staff/reception/doctors', { cookie: rec, body: doctor(3) });

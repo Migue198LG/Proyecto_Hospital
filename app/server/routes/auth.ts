@@ -40,7 +40,7 @@ export function parseAccess(value: unknown): { access: string; kind: 'email' | '
 }
 
 export function toSessionInfo(a: Actor): SessionInfo {
-  return { role: a.role, displayName: a.displayName, identifier: a.identifier, patients: a.patients };
+  return { role: a.role, displayName: a.displayName, identifier: a.identifier, patients: a.patients, mustChangePassword: a.mustChangePassword };
 }
 
 // POST /api/auth/login: format, throttle (D-103), credential, Argon2id, then state and network, then the session (RNF-11, CA-01 to CA-06) xd

@@ -3,7 +3,7 @@
 import path from 'node:path';
 import express, { type ErrorRequestHandler } from 'express';
 import type { Health } from '../shared/contract.js';
-import { attachSession, requireSameOrigin } from './auth.js';
+import { attachSession, requirePasswordChangeDone, requireSameOrigin } from './auth.js';
 import { config } from './config.js';
 import { getPool } from './db.js';
 import { AppError, toApiError } from './errors.js';
@@ -49,6 +49,8 @@ export function createApp(): express.Express {
   app.use('/api', requireSameOrigin);
   app.use(express.json());
   app.use('/api', attachSession);
+  // Deny by default for a session whose password someone else set (D-119; finding F1): only the five exact pairs stay open xd
+  app.use('/api', requirePasswordChangeDone);
 
   let healthWarned = false;
   app.get('/api/health', async (_req, res) => {

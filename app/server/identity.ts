@@ -17,6 +17,8 @@ export interface Actor {
   employeeId: number | null;
   doctorId: number | null;
   patients: SessionPatient[];
+  // The password was set by someone else and not yet changed by its owner (D-119; findings F1, F3, F28); read on every request xd
+  mustChangePassword: boolean;
 }
 
 export interface Credential {

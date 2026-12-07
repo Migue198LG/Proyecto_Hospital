@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'VALIDATION_ERROR'
   | 'NOT_FOUND'
   | 'OUTSIDE_HOSPITAL_NETWORK'
+  | 'PASSWORD_CHANGE_REQUIRED'
   | 'DB_UNAVAILABLE'
   | 'AGENDA_BUSY'
   | 'CHECKIN_NOT_PAID'
@@ -426,6 +427,8 @@ export interface SessionInfo {
   displayName: string;
   identifier: string | null;
   patients: SessionPatient[];
+  /** True while the password was set by someone else (D-119): only session read, sign-out, sign-in and the own password change are open */
+  mustChangePassword: boolean;
 }
 
 /** PATCH /api/me/email body (patient only, D-64) */

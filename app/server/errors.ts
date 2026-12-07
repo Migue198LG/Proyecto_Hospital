@@ -157,6 +157,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   SERVICE_TECHNICIAN_INVALID: { sqlNumber: 51172, status: 422, message: 'El técnico no está activo, no es del laboratorio del servicio o ya atiende otro servicio a esa hora.' },
   DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },
   OUTSIDE_HOSPITAL_NETWORK: { status: 403, message: 'Disponible solo desde la red del hospital.' },
+  PASSWORD_CHANGE_REQUIRED: { status: 403, message: 'Debe cambiar su contraseña antes de continuar.' }, // D-119, finding F1 xd
   NOT_FOUND: { status: 404, message: 'La ruta solicitada no existe.' },
   INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error interno. Intenta de nuevo más tarde.' },
 };

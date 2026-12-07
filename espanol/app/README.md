@@ -43,7 +43,7 @@ Ajustes de la pila (todos en `.env`; `.env.example` los explica):
 
 ### Cuentas de demostración
 
-Todas las cuentas sembradas comparten una contraseña de demostración pública y ficticia: **`demo-hospital-2026`**. Es la única credencial que puede publicarse; solo sirve en las cuentas sembradas de esta versión académica. Las cuentas están en `espanol/DB/007_datos_prueba.sql`; cada una se guarda como un hash Argon2id (D-88).
+Todas las cuentas sembradas comparten una contraseña de demostración pública y ficticia: **`demo-hospital-2026`**. Es la única credencial que puede publicarse; solo sirve en las cuentas sembradas de esta versión académica. Las cuentas están en `espanol/DB/007_datos_prueba.sql`; cada una se guarda como un hash Argon2id (D-88). Una cuenta que recepción o el administrador crean durante la demostración empieza con una contraseña generada que se muestra una sola vez; en su primer inicio de sesión la persona debe cambiarla (pantalla UI-C05, D-119). Cualquier persona con sesión puede cambiar su contraseña en `/login.html?cambiar=1`.
 
 | Rol | Valor de acceso (escríbelo tal cual) | Notas |
 | --- | --- | --- |
@@ -352,7 +352,7 @@ Si un ejemplo de función da error, revisa sus parámetros en `espanol/DB/glosar
 - Un actor autenticado en el historial de estados de la cita: los agendados desde la app registran la cuenta de la sesión (la del paciente o la del tutor) mediante el `@id_cuenta_actor` obligatorio de `usp_agendar_cita` (015).
 - HTTPS entre el navegador y el servidor (`SESSION_COOKIE_SECURE=true` cuando el sitio lo use).
 - El endurecimiento que el escaneo de seguridad del 2026-12-07 dejó pendiente (SPEC-021, «Verificación y resultado»): un límite por dirección en `POST /api/auth/login` antes del hash; una lista de valores permitidos de `Host` construida con `APP_ORIGIN` contra el reenlace de DNS; un límite agregado por prefijo IPv6 y un tope global de altas propias; y un manejador `pageshow` en `app/web` para que una página restaurada de la caché de ida y vuelta después de cerrar sesión no muestre datos del paciente.
-- Los puntos que el mismo escaneo dejó al propietario: obligar a cambiar una primera contraseña generada (Q-11, P-02); el cambio de contraseña propia de recepción, caja y administración (abierto en SPEC-009); el bloqueo por valor de acceso desde cualquier dirección, que permite a cualquiera bloquear una cuenta 15 minutos (CA-18 de SPEC-009, D-103); las respuestas distintas de «CURP ya registrada» y «correo ya registrado» (D-60); la corrección en recepción de una CURP reclamada que promete D-64; y un tope de citas retenidas o futuras por paciente.
+- Los puntos que el mismo escaneo dejó al propietario (obligar a cambiar una primera contraseña generada y el cambio de contraseña propia de recepción, caja y administración están construidos desde D-119): el bloqueo por valor de acceso desde cualquier dirección, que permite a cualquiera bloquear una cuenta 15 minutos (CA-18 de SPEC-009, D-103); las respuestas distintas de «CURP ya registrada» y «correo ya registrado» (D-60); la corrección en recepción de una CURP reclamada que promete D-64; y un tope de citas retenidas o futuras por paciente.
 
 Todo esto queda para la entrega final (`docs/09-roadmap.md`, "Deferred to the final submission: security hardening"). `DB_TRUST_SERVER_CERTIFICATE=true` es aceptable solo cuando la base de datos corre en la misma laptop que el servidor.
 
