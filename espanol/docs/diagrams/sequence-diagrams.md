@@ -1,6 +1,6 @@
 # Diagramas de secuencia
 
-Estado: v2.0, 2026-12-03. Se rehicieron a partir de las fichas de [`use-cases.md`](use-cases.md) (v2.0) y se verificaron contra el código de la segunda entrega (`app/server`, `app/web/src/api.ts`, `espanol/DB/005_procedimientos.sql`). Cada secuencia indica si está implementada o si es diseño propuesto. Las fuentes draw.io editables están en `espanol/diagramas/secuencia-es/secuencia-completo-es.xml`, una página por secuencia. Estas tablas prevalecen sobre el XML. La versión en inglés queda pendiente.
+Estado: v2.0, 2026-12-03. Se rehicieron a partir de las fichas de [`use-cases.md`](use-cases.md) (v2.0) y se verificaron contra el código de la segunda entrega (`app/server`, `app/web/src/api.ts`, `espanol/DB/005_procedimientos.sql`). Cada secuencia indica si está implementada o si es diseño propuesto. Las fuentes draw.io editables están en `espanol/diagramas/secuencia-es/secuencia-completo-es.xml`, una página por secuencia. Estas tablas prevalecen sobre el XML.
 
 ## 1. Cobertura
 

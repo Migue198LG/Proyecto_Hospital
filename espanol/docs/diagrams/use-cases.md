@@ -1,6 +1,6 @@
 # Modelo de casos de uso
 
-Estado: v2.0, 2026-12-03. Reconstrucción del modelo de casos de uso del sistema de gestión hospitalaria a partir de las fichas: primero se escribieron y validaron las especificaciones y después se generaron las vistas. Sustituye a la v1.0 del 2026-12-01. Las fichas siguen el formato de especificación de caso de uso del equipo (nombre, actor, descripción, precondición, flujo básico con columnas Actor y Sistema, flujos alternos y postcondición) ampliado con disparador, reglas y evidencia. Las fuentes draw.io editables están en `espanol/diagramas/casos-de-uso-es/casos-de-uso-completo-es.xml` (una página por vista); estas tablas prevalecen sobre el XML. La versión en inglés de este documento queda pendiente.
+Estado: v2.0, 2026-12-03. Reconstrucción del modelo de casos de uso del sistema de gestión hospitalaria a partir de las fichas: primero se escribieron y validaron las especificaciones y después se generaron las vistas. Sustituye a la v1.0 del 2026-12-01. Las fichas siguen el formato de especificación de caso de uso del equipo (nombre, actor, descripción, precondición, flujo básico con columnas Actor y Sistema, flujos alternos y postcondición) ampliado con disparador, reglas y evidencia. Las fuentes draw.io editables están en `espanol/diagramas/casos-de-uso-es/casos-de-uso-completo-es.xml` (una página por vista); estas tablas prevalecen sobre el XML.
 
 ## 1. Diagnóstico del modelo anterior
 
