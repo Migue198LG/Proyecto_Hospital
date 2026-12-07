@@ -115,6 +115,16 @@ export function resetMockIdentity(): void {
   registered.clear();
 }
 
+// Patients a mock account may act for, read and replaced by the minors mock (minorsMock.ts) when a minor is linked or unlinked; a new array
+// is assigned each time so the seeds are never changed and resetMockIdentity restores them xd
+export async function mockAccountPatients(accountId: number): Promise<SessionPatient[]> {
+  return (await load()).find((a) => a.id === accountId)?.patients ?? [];
+}
+export async function setMockAccountPatients(accountId: number, patients: SessionPatient[]): Promise<void> {
+  const a = (await load()).find((x) => x.id === accountId);
+  if (a) a.patients = patients;
+}
+
 // Test helper: replaces the stored hash of an account (for example with the seeded placeholder marker) xd
 export async function setMockHash(access: string, hash: string): Promise<void> {
   const a = (await load()).find((x) => normalize(x.access) === normalize(access));

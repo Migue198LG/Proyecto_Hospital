@@ -45,7 +45,7 @@ The screen helps prevent an error; the rule must also be enforced when the reque
 
 ## Exercise with the current project
 
-1. Read [the sample scheduling specification](../specs/001-schedule-appointment.md). Separate what is confirmed from P-03/P-04/P-05 (P-11 was resolved by D-73 and the three-month reading of P-05 by D-74).
+1. Read [the sample scheduling specification](../specs/001-schedule-appointment.md). Separate what is confirmed from P-04/P-05 (P-03 was resolved by D-127, P-11 by D-73, and the three-month reading of P-05 by D-74).
 2. Compare its criteria with the UI-P03/UI-P04 mockup from Claude Design. Note missing fields or states.
 3. Resolve with the team the questions that affect the appointment before the technical plan: duration, what a pending appointment means, time boundaries, and consultation room allocation.
 4. Create the first implementable spec for the agreed workflow. Then decide on architecture and schema for that workflow, rather than the entire hospital at once.

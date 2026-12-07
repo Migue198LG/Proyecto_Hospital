@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hospital Callejas</title>
+  <link rel="stylesheet" href="/src/final/clinica.css">
+  <link rel="stylesheet" href="/src/final/acceso/inicio.css">
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="bar">
+    <div class="wrap">
+      <a class="brand" href="index.html">Hospital Callejas</a>
+      <nav class="pubnav" aria-label="Secciones de la página">
+        <a href="#agendar">Agendar cita</a>
+        <a href="#especialidades">Especialidades</a>
+        <a href="#visita">Su visita</a>
+        <a href="#preguntas">Preguntas</a>
+        <a href="pagar-linea-captura.html">Pagar con línea de captura</a>
+      </nav>
+      <details class="menu">
+        <summary>Menú</summary>
+        <nav class="menu-list" aria-label="Secciones de la página">
+          <a href="#agendar">Agendar cita</a>
+          <a href="#especialidades">Especialidades</a>
+          <a href="#visita">Su visita</a>
+          <a href="#preguntas">Preguntas</a>
+          <a href="pagar-linea-captura.html">Pagar con línea de captura</a>
+        </nav>
+      </details>
+      <div class="pubacts">
+        <a class="btn quiet sm" href="iniciar-sesion.html">Iniciar sesión</a>
+        <a class="btn primary sm" href="crear-cuenta.html">Crear cuenta</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <section class="band" aria-labelledby="h-t">
+      <div class="wrap">
+        <div class="hero-text">
+          <h1 id="h-t">Su cita médica, <em>en línea y a su hora</em></h1>
+          <p>Elija especialidad, médico y horario, y pague en línea. El día de su cita, registre su llegada en recepción con una identificación oficial.</p>
+          <a class="link48 hero-link" href="#especialidades">Ver especialidades</a>
+          <ul class="ticks">
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Desde su teléfono o computadora</li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Para usted o un menor vinculado a su cuenta</li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Pago en línea, no en caja</li>
+          </ul>
+        </div>
+
+        <section class="booker" id="agendar" aria-labelledby="b-t">
+          <h2 id="b-t" class="lead">Próximo horario libre en</h2>
+          <span class="esp-pick">
+            <label for="esp" class="sr">Especialidad</label>
+            <select id="esp"></select>
+            <svg width="16" height="16" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
+          </span>
+          <div class="board" aria-live="polite" aria-atomic="true">
+            <span class="time" id="hora"></span>
+            <span class="date" id="fecha"></span>
+            <span class="sr" id="medico"></span>
+            <span class="none" id="sin-horario" hidden>Sin horarios por ahora</span>
+          </div>
+          <div class="others" id="otros"></div>
+          <a class="btn primary" id="apartar" href="iniciar-sesion.html">Apartar este horario</a>
+        </section>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <section class="blk" aria-labelledby="c-t">
+        <h2 id="c-t">De hoy a su consulta</h2>
+        <p class="intro">Por ejemplo, para una consulta el jueves 5 de noviembre a las 9:00 a. m.</p>
+        <ol class="when">
+          <li><span class="big">10:00 a. m.</span><small>Lunes 2 de noviembre de 2026</small><h3>Agende en línea</h3><p>Elija especialidad, médico y horario, y reciba su línea de captura.</p></li>
+          <li><span class="big">6:00 p. m.</span><small>El mismo día, como límite</small><h3>Pague su consulta</h3><p>Tiene 8 horas para pagarla. La consulta no se paga en caja.</p></li>
+          <li><span class="big">8:45 a. m.</span><small>Jueves 5 de noviembre de 2026</small><h3>Llegue a recepción</h3><p>Registre su llegada entre 8:45 y 9:15 a. m. con una identificación oficial, que recepción verifica; su consulta empieza a las 9:00 a. m.</p></li>
+        </ol>
+      </section>
+
+      <section class="blk" id="especialidades" aria-labelledby="e-t">
+        <h2 id="e-t">Especialidades y servicios</h2>
+        <p class="intro">Consultas de 7:00 a. m. a 9:00 p. m., y servicios que puede reservar en línea.</p>
+        <div class="mix">
+          <div>
+            <h3>Especialidades</h3>
+            <ul class="specs" id="especialidades-lista"></ul>
+          </div>
+          <div>
+            <h3>Algunos servicios</h3>
+            <dl class="studies">
+              <div><dt>Electrocardiograma</dt><dd>$450.00 MXN</dd></div>
+              <div><dt>Ecocardiograma</dt><dd>$1,200.00 MXN</dd></div>
+              <div><dt>Análisis de sangre</dt><dd>$280.00 MXN</dd></div>
+              <div><dt>Radiografía</dt><dd>$650.00 MXN</dd></div>
+            </dl>
+            <p class="studies-note"><span>Se compran por separado de la consulta y se pagan al reservarlos, desde el siguiente horario de 30 minutos hasta tres meses después.</span><a href="iniciar-sesion.html">Reservar un servicio</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="blk" id="visita" aria-labelledby="a-t">
+        <h2 id="a-t">Su visita</h2>
+        <div class="about">
+          <div>
+            <h3>Cómo llegar</h3>
+            <p><span class="doc-ref" title="Pendiente del proyecto">Dirección: por definir</span></p>
+            <div class="map"><span class="doc-ref" title="Pendiente del proyecto">Mapa: por definir</span></div>
+          </div>
+          <div>
+            <h3>Horarios</h3>
+            <dl class="hours">
+              <div><dt>Consultas<span>Turnos matutino y vespertino</span></dt><dd>7:00 a. m. a 9:00 p. m.</dd></div>
+              <div><dt>Servicios<span>Pagados al reservar, en línea o en caja</span></dt><dd>24 horas</dd></div>
+              <div><dt>Caja<span>Medicamentos y servicios</span></dt><dd>24 horas</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="blk" id="preguntas" aria-labelledby="q-t">
+        <h2 id="q-t">Preguntas frecuentes</h2>
+        <div class="faq">
+          <details><summary>¿Cómo pago mi consulta?<span class="pm" aria-hidden="true"></span></summary><div>
+            <p>Al agendar recibe una línea de captura. Tiene 8 horas para pagarla; si no paga, la cita se cancela y el horario se libera. La consulta no se paga en caja.</p>
+            <p>Si recepción le agendó la cita y usted no tiene cuenta, páguela en <a href="pagar-linea-captura.html">Pagar con línea de captura</a> con el folio de la cita y su línea de captura.</p>
+          </div></details>
+          <details><summary>¿Qué pasa si llego tarde?<span class="pm" aria-hidden="true"></span></summary><div>
+            <p>Registre su llegada entre 15 minutos antes y 15 minutos después de la hora de su consulta. Si no la registra en ese tiempo, el sistema marca la cita como «No acudió» y no hay reembolso.</p>
+            <p>Puede agendar una cita de reposición sin costo de la misma especialidad dentro de las 48 horas siguientes; es solo una.</p>
+          </div></details>
+          <details><summary>¿Puedo agendar para un menor a mi cargo?<span class="pm" aria-hidden="true"></span></summary><div>
+            <p>Sí, si el menor está vinculado a su cuenta como tutor: desde su cuenta puede agendar en su nombre.</p>
+            <p>Lo agrega desde «Mis menores» con su CURP.</p>
+          </div></details>
+          <details><summary>¿Puedo cancelar o cambiar mi cita?<span class="pm" aria-hidden="true"></span></summary><div>
+            <p>Puede cancelarla en línea antes de la consulta. De lo que pagó se le devuelve:</p>
+            <ul><li>48 horas o más antes: el 100%</li><li>De 24 a menos de 48 horas antes: el 50%</li><li>Menos de 24 horas antes: sin reembolso</li></ul>
+            <p>Para cambiar la fecha, cancele y agende una nueva cita.</p>
+          </div></details>
+        </div>
+      </section>
+
+      <section class="blk" aria-labelledby="x-t">
+        <div class="help-row">
+          <div>
+            <h2 id="x-t">¿Necesita ayuda para agendar?</h2>
+            <p>Revise las preguntas frecuentes. <span class="doc-ref" title="Pendiente del proyecto">Teléfono de contacto: por definir</span></p>
+          </div>
+          <a href="#preguntas">Ver preguntas frecuentes</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <div><h2 class="foot-h">Visítenos</h2><span class="doc-ref" title="Pendiente del proyecto">Dirección y teléfono: por definir</span></div>
+      <div><h2 class="foot-h">Horarios</h2>Consultas de 7:00 a. m. a 9:00 p. m. Servicios y caja, 24 horas.</div>
+      <div><h2 class="foot-h" id="f-p">Pacientes</h2><nav aria-labelledby="f-p"><a href="iniciar-sesion.html">Iniciar sesión</a><a href="crear-cuenta.html">Crear cuenta</a><a href="pagar-linea-captura.html">Pagar con línea de captura</a><a href="#preguntas">Preguntas frecuentes</a></nav></div>
+      <div><h2 class="foot-h" id="f-s">Personal del hospital</h2><nav aria-labelledby="f-s"><a href="iniciar-sesion.html">Entrar con su identificador</a></nav></div>
+    </div>
+  </footer>
+  <script type="module" src="/src/final/acceso/inicio.ts"></script>
+</body>
+</html>

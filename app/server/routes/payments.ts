@@ -39,15 +39,61 @@ function parsePatientBody(body: unknown): number | undefined {
   return patientId;
 }
 
+// simulate: 'declined' asks for the demonstration's rejected payment (D-138); any other value is invalid xd
+function wantsDecline(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return false;
+  const { simulate } = body as Record<string, unknown>;
+  if (simulate === undefined) return false;
+  if (simulate !== 'declined') throw new AppError('VALIDATION_ERROR');
+  return true;
+}
+
+// The payment detail of the patient's appointment, read without writing (also checks the folio and the guardian rule, 51082 and 51019) xd
+async function readDetail(accountId: number, patientId: number, folio: string): Promise<AppointmentPaymentDetail> {
+  if (config.useMocks) return mocks.appointmentDetail(folio, patientId);
+  const [rows] = await execProc<Record<string, unknown>>(
+    PROC_PAYMENT_DETAIL,
+    {
+      [PARAMS.actorAccountId]: { type: sql.Int, value: accountId },
+      [PARAMS.patientId]: { type: sql.Int, value: patientId },
+      [PARAMS.folio]: { type: sql.VarChar(20), value: folio },
+    },
+    { retryDeadlock: true },
+  );
+  const r = rows?.[0];
+  if (!r) throw new AppError('INTERNAL_ERROR');
+  return {
+    folio: String(r.folio),
+    appointmentStatus: String(r.appointmentStatus),
+    paymentState: r.paymentState as AppointmentPaymentDetail['paymentState'],
+    paymentReference: r.paymentReference === null || r.paymentReference === undefined ? null : String(r.paymentReference),
+    paymentDeadline: isoOrNull(r.paymentDeadline),
+    amount: Number(r.amount),
+    currency: 'MXN',
+    paidAt: isoOrNull(r.paidAt),
+    receiptAvailable: Boolean(r.receiptAvailable),
+    isFree: Boolean(r.isFree),
+  };
+}
+
 const iso = (v: unknown) => (v instanceof Date ? toOffsetIso(v) : String(v));
 const isoOrNull = (v: unknown) => (v === null || v === undefined ? null : iso(v));
 
 // POST /api/appointments/CIT-2026-000110/payment, header Idempotency-Key, body { patientId? }: the simulated online payment (D-38). Always 200 for a
-// business outcome (matched, declined, duplicate, late). The server only sends "approved": the trigger of a declined demo is not decided (PAC-14, PD-2) xd
+// business outcome (matched, declined, duplicate, late). With body simulate: 'declined' (D-138, «Simular pago rechazado») nothing is written: the answer is
+// outcome declined with the appointment as it is (status 1 while its deadline lasts), read through the detail procedure, which checks access and folio xd
 paymentsRouter.post('/appointments/:folio/payment', requirePatient, async (req, res) => {
   const folio = parseFolio(req.params.folio);
   const key = parseKey(req.header('Idempotency-Key'));
   const patientId = resolvePatientSubject(req, parsePatientBody(req.body));
+  if (wantsDecline(req.body)) {
+    const d = await readDetail(req.actor!.accountId, patientId, folio);
+    const declined: PayAppointmentResponse = {
+      folio: d.folio, outcome: 'declined', appointmentStatus: d.appointmentStatus, paymentState: d.paymentState, amount: d.amount, paidAt: d.paidAt,
+      transactionId: null, refundAmount: null, refundState: null, replayed: false,
+    };
+    return res.json(declined);
+  }
   if (config.useMocks) return res.json(mocks.payAppointment(folio, patientId, key));
   // Not a read: no retry of a deadlock; the client retries a busy agenda with the SAME key and gets the stored result xd
   const [rows] = await execProc<Record<string, unknown>>(PROC_PAY_APPOINTMENT, {
@@ -78,30 +124,6 @@ paymentsRouter.post('/appointments/:folio/payment', requirePatient, async (req, 
 paymentsRouter.get('/appointments/:folio', requirePatient, async (req, res) => {
   const folio = parseFolio(req.params.folio);
   const patientId = resolvePatientSubject(req, req.query.patientId === undefined ? undefined : parseIdText(req.query.patientId));
-  if (config.useMocks) return res.json(mocks.appointmentDetail(folio, patientId));
-  const [rows] = await execProc<Record<string, unknown>>(
-    PROC_PAYMENT_DETAIL,
-    {
-      [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId },
-      [PARAMS.patientId]: { type: sql.Int, value: patientId },
-      [PARAMS.folio]: { type: sql.VarChar(20), value: folio },
-    },
-    { retryDeadlock: true },
-  );
-  const r = rows?.[0];
-  if (!r) throw new AppError('INTERNAL_ERROR');
-  const body: AppointmentPaymentDetail = {
-    folio: String(r.folio),
-    appointmentStatus: String(r.appointmentStatus),
-    paymentState: r.paymentState as AppointmentPaymentDetail['paymentState'],
-    paymentReference: r.paymentReference === null || r.paymentReference === undefined ? null : String(r.paymentReference),
-    paymentDeadline: isoOrNull(r.paymentDeadline),
-    amount: Number(r.amount),
-    currency: 'MXN',
-    paidAt: isoOrNull(r.paidAt),
-    receiptAvailable: Boolean(r.receiptAvailable),
-    isFree: Boolean(r.isFree),
-  };
-  res.json(body);
+  res.json(await readDetail(req.actor!.accountId, patientId, folio));
 });
 paymentsRouter.use(onBadPathEncoding);

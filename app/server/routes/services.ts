@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner), carril servicios-a. Changes through a reviewed PR. xd
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import type {
   OnlineServiceItem, PatientServiceItem, PatientServicePurchase, PatientServiceResult, PurchaseServicesRequest, PurchaseServicesResponse, ServiceSlot,
 } from '../../shared/contract.js';
@@ -10,9 +10,11 @@ import {
   PARAMS, PROC_PATIENT_SERVICE_PURCHASE, PROC_PATIENT_SERVICE_RESULT, PROC_PATIENT_SERVICES, PROC_PURCHASE_SERVICES, PROC_SERVICE_SLOTS, VIEW_ONLINE_SERVICES,
 } from '../dbNames.js';
 import { AppError } from '../errors.js';
+import { pdfFieldTable, pdfHeader, pdfNote, renderPdf } from '../pdf.js';
 import * as mocks from '../servicesMock.js';
 import { toOffsetIso } from '../time.js';
 import { MAX_SQL_SMALLINT, isId, onBadPathEncoding, parseDateText, parseIdText } from './catalog.js';
+import { localText } from './receipts.js';
 
 // Patient routes of the services (M6; D-83, D-96; 019_servicios.sql). Like booking, no hospital-network check (D-41). The catalog and the slots are public;
 // the purchase and the reads need the session and the role patient, and the subject is one of the session's patients. The paying account is always
@@ -35,8 +37,9 @@ function parseKey(value: unknown): string {
 
 function parsePurchase(body: unknown): PurchaseServicesRequest {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new AppError('VALIDATION_ERROR');
-  const { patientId, lines, expectedTotal } = body as Record<string, unknown>;
+  const { patientId, lines, expectedTotal, simulate } = body as Record<string, unknown>;
   if (patientId !== undefined && !isId(patientId)) throw new AppError('VALIDATION_ERROR');
+  if (simulate !== undefined && simulate !== 'declined') throw new AppError('VALIDATION_ERROR');
   // Money with at most two decimals, greater than zero and inside decimal(12,2) xd
   if (typeof expectedTotal !== 'number' || !Number.isFinite(expectedTotal) || expectedTotal <= 0 || expectedTotal >= 1e10
       || Math.abs(expectedTotal * 100 - Math.round(expectedTotal * 100)) > 1e-6) throw new AppError('VALIDATION_ERROR');
@@ -49,7 +52,7 @@ function parsePurchase(body: unknown): PurchaseServicesRequest {
     if (typeof startAt !== 'string' || !INSTANT.test(startAt) || Number.isNaN(Date.parse(startAt))) throw new AppError('VALIDATION_ERROR');
     return { serviceId, specialtyId: (specialtyId as number | null | undefined) ?? null, startAt };
   });
-  return { patientId: patientId as number | undefined, lines: parsed, expectedTotal };
+  return { patientId: patientId as number | undefined, lines: parsed, expectedTotal, ...(simulate === 'declined' ? { simulate: 'declined' as const } : {}) };
 }
 
 // GET /api/services/catalog: the online catalog with its laboratory (public, like the specialties) xd
@@ -82,7 +85,8 @@ servicesRouter.get('/services/slots', async (req, res) => {
 
 // POST /api/services/purchases, header Idempotency-Key (UUID), body { patientId?, lines: [{ serviceId, specialtyId?, startAt }], expectedTotal }: paid in the same step
 // (D-83, D-38). 201 for a new purchase, 200 for a replay of the same key; a declined payment is 200 with outcome declined and creates nothing (D-50).
-// The server only sends "approved": how a demo decline is triggered stays open (PAC-14) xd
+// With body simulate: 'declined' (D-138, «Simular pago rechazado») the request is validated as usual and answered declined without calling the database:
+// no purchase, no request, no payment event is recorded xd
 servicesRouter.post('/services/purchases', requirePatient, async (req, res) => {
   const key = parseKey(req.header('Idempotency-Key'));
   const body = parsePurchase(req.body);
@@ -90,7 +94,9 @@ servicesRouter.post('/services/purchases', requirePatient, async (req, res) => {
   // Buying is booking: own record or a linked minor; a guardian of an adult reads but does not buy (D-67; the database gives 51079) xd
   assertCanActForPatient(req.actor!, patientId, 'VALIDATION_ERROR');
   let out: PurchaseServicesResponse;
-  if (config.useMocks) {
+  if (body.simulate === 'declined') {
+    out = { outcome: 'declined', folio: null, paidAt: null, total: null, transactionId: null, alreadyProcessed: false, lines: [] };
+  } else if (config.useMocks) {
     out = mocks.purchase(patientId, body, key);
   } else {
     const lines = JSON.stringify(body.lines.map((l) => ({ idServicio: l.serviceId, idEspecialidad: l.specialtyId ?? null, inicio: l.startAt })));
@@ -159,11 +165,11 @@ servicesRouter.get('/services', requirePatient, async (req, res) => {
 });
 
 // GET /api/services/purchases/SRV-2026-000123?patientId=: the purchase receipt data; another patient's folio and an unknown one answer the same 404 xd
-servicesRouter.get('/services/purchases/:folio', requirePatient, async (req, res) => {
+async function readPurchase(req: Request): Promise<PatientServicePurchase> {
   const folio = req.params.folio;
   if (typeof folio !== 'string' || !FOLIO.test(folio)) throw new AppError('VALIDATION_ERROR');
   const patientId = querySubject(req);
-  if (config.useMocks) return res.json(mocks.purchaseDetail(folio, patientId));
+  if (config.useMocks) return mocks.purchaseDetail(folio, patientId);
   const [rows] = await execProc<Record<string, unknown>>(
     PROC_PATIENT_SERVICE_PURCHASE,
     {
@@ -190,7 +196,42 @@ servicesRouter.get('/services/purchases/:folio', requirePatient, async (req, res
       };
     }),
   };
-  res.json(body);
+  return body;
+}
+servicesRouter.get('/services/purchases/:folio', requirePatient, async (req, res) => {
+  res.json(await readPurchase(req));
+});
+
+// GET /api/services/purchases/SRV-2026-000123/receipt.pdf?patientId=: the same purchase as a PDF receipt (UI-P10 «Descargar comprobante (PDF)»; D-83). The same
+// access rule and 404 as the JSON route; prices, schedule, laboratory and payment, never a result or clinical data. Services are neither cancelable nor
+// refundable (D-78), so the receipt has no refund policy xd
+servicesRouter.get('/services/purchases/:folio/receipt.pdf', requirePatient, async (req, res) => {
+  const p = await readPurchase(req);
+  const money = (n: number) => `$${n.toFixed(2)} MXN`;
+  const pdf = await renderPdf(`Comprobante de compra ${p.folio}`, (doc) => {
+    pdfHeader(doc, 'Comprobante de compra de servicios', `Folio ${p.folio}`);
+    pdfFieldTable(doc, [
+      ['Paciente', p.patientName],
+      ['Fecha de compra', localText(p.purchasedAt)],
+      ['Canal de pago', p.bookingChannel === 'online' ? 'En línea' : 'En caja'],
+      ['Transacción', p.transactionId ?? 'No disponible'],
+      ['Total pagado', money(p.total)],
+    ]);
+    for (const l of p.lines) {
+      pdfFieldTable(doc, [
+        ['Servicio', l.service],
+        ['Fecha y hora', l.startAt ? `${localText(l.startAt)} a ${localText(l.endAt).slice(11)}` : 'Sin horario'],
+        ['Lugar', l.laboratory],
+        ['Estado', l.stateLabel],
+        ['Precio', money(l.price)],
+      ]);
+    }
+    pdfNote(doc, 'Pago de demostración académica: no se realizó ningún cargo real. Los servicios no se cancelan ni se reembolsan y no se cobran otra vez en caja. Registre su llegada en recepción con una identificación oficial, de 15 minutos antes a 15 minutos después de la hora de cada servicio.');
+  });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="comprobante-${p.folio}.pdf"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(pdf);
 });
 
 // GET /api/services/123/result?patientId=: the simulated result (D-48), only for the person of the booking or the guardian of a linked minor (RN-14, RN-53) xd

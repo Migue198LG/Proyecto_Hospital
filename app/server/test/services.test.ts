@@ -277,3 +277,41 @@ describe('error mapping of the block 51160-51179', () => {
     }
   });
 });
+
+describe('«Simular pago rechazado» (D-138)', () => {
+  it('declined creates nothing: no folio, no lines, and the patient\'s services do not change', async () => {
+    const cookie = await patient();
+    const before = await call('GET', '/api/services', { cookie });
+    const r = await buy(cookie, { lines: [{ serviceId: 1, startAt: startAt() }], simulate: 'declined' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.outcome, 'declined');
+    assert.equal(r.body.folio, null);
+    assert.deepEqual(r.body.lines, []);
+    const after = await call('GET', '/api/services', { cookie });
+    assert.deepEqual(after.body, before.body);
+    const ok = await buy(cookie, { lines: [{ serviceId: 1, startAt: startAt() }] });
+    assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  });
+
+  it('any other simulate value is 400', async () => {
+    const r = await buy(await patient(), { lines: [{ serviceId: 1, startAt: startAt() }], simulate: 'maybe' });
+    assert.equal(r.status, 400);
+  });
+});
+
+describe('purchase receipt as PDF (UI-P10)', () => {
+  it('the buyer downloads it; another patient gets the same 404 as an unknown folio', async () => {
+    const cookie = await patient();
+    const a = await buy(cookie, { lines: [{ serviceId: 1, startAt: startAt(6) }] }, KEY_2);
+    assert.equal(a.status, 201, JSON.stringify(a.body));
+    const res = await fetch(`${base}/api/services/purchases/${a.body.folio}/receipt.pdf`, { headers: { Cookie: cookie, Origin: ORIGIN, 'X-Forwarded-For': OUTSIDE } });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'application/pdf');
+    assert.match(res.headers.get('content-disposition') ?? '', /comprobante-SRV-/);
+    assert.equal((await res.arrayBuffer()).byteLength > 500, true);
+    const other = await call('GET', `/api/services/purchases/${a.body.folio}/receipt.pdf`, { cookie: await login('otro.demo@correo.demo') });
+    const unknown = await call('GET', '/api/services/purchases/SRV-2026-999999/receipt.pdf', { cookie });
+    assert.equal(other.status, unknown.status);
+    assert.equal(other.status, 404);
+  });
+});

@@ -101,6 +101,14 @@ export type ErrorCode =
   | 'SALE_INCIDENT_REVIEWED'
   | 'PATIENT_RECORD_NOT_FOUND'
   | 'CATALOG_LOG_IMMUTABLE'
+  | 'MINOR_INVALID'
+  | 'MINOR_ADULT'
+  | 'MINOR_OTHER_GUARDIAN'
+  | 'MINOR_ALREADY_LINKED'
+  | 'MINOR_BIRTH_MISMATCH'
+  | 'MINOR_NOT_LINKABLE'
+  | 'MINOR_NOT_LINKED'
+  | 'MINOR_LINK_RACE'
   | 'ALLERGY_NOT_FOUND'
   | 'ALLERGY_NOT_WITHDRAWABLE'
   | 'HEALTH_REPORT_NOT_ALLOWED'
@@ -486,6 +494,8 @@ export type PaymentState = 'issued' | 'paid' | 'expired' | 'canceled' | 'none';
 /** POST /api/appointments/:folio/payment, header Idempotency-Key (UUID, required). patientId only selects among the patients of the session (itself or a linked minor); the paying account is always the signed-in one (SPEC-012, SPEC-009/CA-08) xd */
 export interface PayAppointmentRequest {
   patientId?: number;
+  /** «Simular pago rechazado» of the demonstration (D-138): the answer is outcome declined and nothing is recorded */
+  simulate?: 'declined';
 }
 
 /** POST /api/appointments/:folio/payment 200 for every business outcome, including declined, duplicate and late (D-24: a late payment is refunded in full, never reactivates the appointment). The same key with the same content returns the stored result with replayed true xd */
@@ -651,6 +661,41 @@ export interface RegisterTechnicianResponse {
   active: boolean;
 }
 export type PatientGender = 'female' | 'male' | 'other' | 'undisclosed';
+/** GET /api/me/minors: one row per person with an active guardian link to the session's account (UI-P12; D-34, D-67) xd */
+export interface MinorItem {
+  patientId: number;
+  names: string;
+  lastName1: string;
+  lastName2: string | null;
+  birthDate: string;
+  gender: PatientGender | null;
+  curp: string;
+  relationship: string;
+  linkedAt: string;
+  age: number;
+  /** false once the person turned 18: the guardian still sees them until their own account exists, but books nothing (D-34) */
+  canBook: boolean;
+}
+/** POST /api/me/minors: add a new minor by CURP, or relink one this account unlinked before (D-67) xd */
+export interface LinkMinorRequest {
+  curp: string;
+  names: string;
+  lastName1: string;
+  lastName2?: string | null;
+  birthDate: string;
+  gender: PatientGender;
+  relationship: string;
+}
+/** POST /api/me/minors 201: created is false when an earlier link was renewed; the registered data are returned unchanged xd */
+export interface LinkMinorResponse {
+  patientId: number;
+  created: boolean;
+  names: string;
+  lastName1: string;
+  lastName2: string | null;
+  birthDate: string;
+  relationship: string;
+}
 /** POST /api/staff/registration/patients: an adult; with loginEmail the patient also gets an account whose initial password is shown once xd */
 export interface RegisterPatientByReceptionRequest {
   firstName: string;
@@ -1137,6 +1182,8 @@ export interface ServiceSlot {
 /** POST /api/services/purchases (header Idempotency-Key: UUID): paid in the same step (D-83); 1 to 10 lines */
 export interface PurchaseServicesRequest {
   patientId?: number;
+  /** «Simular pago rechazado» of the demonstration (D-138): the answer is outcome declined and nothing is created or recorded */
+  simulate?: 'declined';
   lines: Array<{ serviceId: number; specialtyId?: number | null; startAt: string }>;
   /** The total the screen showed; the database compares it with the live prices after freezing them (SALE_TOTAL_CHANGED, 51028) and it is part of the idempotency fingerprint (review 2026-12-06) */
   expectedTotal: number;

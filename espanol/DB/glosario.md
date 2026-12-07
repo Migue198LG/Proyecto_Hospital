@@ -104,6 +104,7 @@ Fuente: `docs/07-data-model.md` v0.15 más los cambios de `019_servicios.sql` (5
 | Cita gratuita de seguimiento y reposición (`029_reposicion_gratuita.sql`) | Función `fn_beneficios_gratuitos`; procedimientos `usp_agendar_cita_gratuita_con_referencia` (interno), `usp_agendar_cita_gratuita`, `usp_agendar_cita_gratuita_recepcion`, `usp_listar_beneficios_gratuitos_con_referencia` (interno), `usp_listar_beneficios_gratuitos`, `usp_listar_beneficios_gratuitos_recepcion`. Sin tablas ni columnas nuevas: la liga con la original ya existe en `reemplazo_cita` |
 | Correcciones del escaneo de seguridad (`032_correcciones_escaneo.sql`) | `receta.nombre_doctor_congelado` y `receta.nombre_paciente_congelado` pasan a `nvarchar(200)` y `usp_cerrar_consulta_con_referencia` (018) se redefine con el límite de 200 (hallazgo F14); índices no únicos `ix_bitacora_evento_cuenta_tipo_acceso` e `ix_bitacora_evento_cuenta_tipo_cuenta` para el bloqueo de acceso de 013 (hallazgos F7 y F20) |
 | Cambio obligatorio de contraseña (`033_cambio_contrasena_obligatorio.sql`) | `cuenta_usuario.debe_cambiar_contrasena` (bit, 0 por omisión) marca una cuenta cuya contraseña fijó otra persona: nacen en 1 las de personal que crea recepción o el administrador (`usp_crear_cuenta_personal`) y las de paciente que crea recepción (`usp_registrar_paciente_recepcion_con_referencia`); solo `usp_cambiar_contrasena_propia_con_referencia` la regresa a 0; `usp_leer_actor_sesion` la devuelve como `mustChangePassword`, y el disparador de 001 se redefine para poder actualizarla (D-150) |
+| Mis menores del tutor (`034_menores_tutor.sql`, UI-P12) | Procedimientos `usp_listar_menores_tutor`, `usp_vincular_menor_tutor_con_referencia` (interno), `usp_vincular_menor_tutor`, `usp_desvincular_menor_tutor_con_referencia` (interno), `usp_desvincular_menor_tutor`; candado de aplicación `menor_curp_<CURP>` |
 | Rol de base de datos | `rol_portal_paciente` |
 | Inicio de sesión y usuario | `app_hospital` |
 
@@ -137,6 +138,7 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51210–51219 | `028_perfil_alta_paciente.sql` | Alta propia del paciente y perfil de salud (SPEC-010) |
 | 51220–51229 | `029_reposicion_gratuita.sql` | Seguimiento y reposición gratuitos (D-80, SPEC-006) |
 | 51230–51249 | `030_administracion_revision.sql` | Cola de revisión, anulaciones, expedientes y bitácora del catálogo (SPEC-016, SPEC-018, ADM-28) |
+| 51250–51259 | `034_menores_tutor.sql` | Agregar, volver a vincular y desvincular menores (D-67, D-133) |
 
 | Número | ErrorCode | Significado |
 | --- | --- | --- |
@@ -279,6 +281,14 @@ Números que lanzan los procedimientos con `THROW` y nombre de `ErrorCode` que l
 | 51240 | `SALE_INCIDENT_REVIEWED` (409) | La incidencia de venta ya fue revisada |
 | 51242 | `PATIENT_RECORD_NOT_FOUND` (404) | El paciente del expediente no existe (SPEC-018) |
 | 51244 | `CATALOG_LOG_IMMUTABLE` (409) | La bitácora de cambios del catálogo es de solo inserción (ADM-28; RN-17) |
+| 51250 | `MINOR_INVALID` (400) | Datos del menor no válidos: CURP, nombre, género, parentesco o fecha de nacimiento (`034_menores_tutor.sql`) |
+| 51251 | `MINOR_ADULT` (422) | La CURP o la fecha de nacimiento son de alguien de 18 años o más (D-67) |
+| 51252 | `MINOR_OTHER_GUARDIAN` (409) | El menor tiene un vínculo activo con otro tutor (D-67) |
+| 51253 | `MINOR_ALREADY_LINKED` (409) | El menor ya está vinculado a esta cuenta |
+| 51254 | `MINOR_BIRTH_MISMATCH` (422) | Al volver a vincular, la fecha de nacimiento escrita no coincide con la registrada |
+| 51255 | `MINOR_NOT_LINKABLE` (409) | El expediente existe pero esta cuenta nunca fue su tutora, o tiene cuenta propia: no se vincula desde el portal (D-67) |
+| 51256 | `MINOR_NOT_LINKED` (404) | Desvincular a alguien sin vínculo activo con esta cuenta; solo el tutor desvincula (D-133) |
+| 51257 | `MINOR_LINK_RACE` (409) | Otra operación vinculaba la misma CURP al mismo tiempo |
 
 Los errores solo de la aplicación (sin número SQL) de identidad son `LOGIN_FORMAT_INVALID` (400), `LOGIN_FAILED` (401), `CURRENT_PASSWORD_WRONG` (403), `FORBIDDEN_ROLE` (403), `ORIGIN_REJECTED` (403) y `RATE_LIMITED` (429, desactivado hasta Q-2). `51016`, `51022`, `51040` y `51037` significan, tras el corte de D-87, que la cuenta de la sesión dejó de ser válida (`SESSION_INVALID`); mientras no haya corte siguen siendo errores de configuración (500).
 

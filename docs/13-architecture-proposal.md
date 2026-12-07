@@ -48,8 +48,8 @@ Microservices are rejected for this version. A single deployable that checks the
 | `portal-web` | Public (DMZ) | Spanish patient and guardian interface, mobile first; keeps only an opaque session reference in a host-only cookie; calls `patient-api` over mutual TLS; relays payment notifications unchanged to the core | Hold database credentials, staff code, password hashes, or durable patient data; decide who the patient is | None |
 | `patient-api` | Application (private) | Patient and guardian use cases only; patient sign-in and server-side sessions; derives the subject from the session; authorizes own and linked-minor data (RN-55); one transaction per call; verifies payment events; streams PDFs | Serve staff use cases; take a patient identifier from the caller as authority; decide network position | `EXECUTE` on patient procedures and audience views only |
 | `hospital-web` | Application (private), reachable only from staff segments | Interfaces and use cases of doctors, reception, cashier, and administrator; staff sign-in with the institutional identifier (D-27); network check on every request (RNF-03); consultation autosave and closure (D-30) | Accept forwarded addresses from the portal or the public zone; be reachable from the Internet | `EXECUTE` on staff procedures and views |
-| `worker-scheduling` | Application (private), no Internet egress | Expiration (RN-06), the unresolved-appointment queue (D-24), the automatic Realizado and No acudió of services (RN-39; D-83), simulated refund execution (D-38) | Read clinical content | Its own login, scheduling and payment procedures |
-| `worker-documents` | Application (private), no Internet egress | Simulated result generation (RN-53, P-30); it sends no e-mail (D-76) | Send e-mail (D-76) | Its own login: write result rows |
+| `worker-scheduling` | Application (private), no Internet egress | Expiration (RN-06), the unresolved-appointment queue (D-24), the automatic No-show of consultations (RN-63; D-131), the automatic Realizado and No acudió of services (RN-39; D-83), simulated refund execution (D-38) | Read clinical content | Its own login, scheduling and payment procedures |
+| `worker-documents` | Application (private), no Internet egress | Simulated result generation (RN-53; one generic template, D-122); it sends no e-mail (D-76) | Send e-mail (D-76) | Its own login: write result rows |
 | Payment simulator | Outside the trust zones (academic only) | Plays the external provider: shows the simulated payment page and sends a signed notification (D-38) | Write to the database | None |
 | SQL Server | Data (private) | Single source of truth: schema, procedures, views, functions, audit | Accept connections from the public zone or the Internet | Separate logins per process; a separate migration identity |
 
@@ -79,7 +79,7 @@ The portal is never a trusted proxy for `hospital-web`, and the public zone neve
 
 - **Patients and guardians** sign in with their registered e-mail (D-27) on the portal. `patient-api` verifies the password and creates a server-side session (the deferred `user_session` table in `07-data-model.md`). The portal holds only the session's opaque identifier, so it cannot mint or extend sessions. Optional second factor for patients and password recovery need a specification; SPEC-004 leaves recovery out of scope.
 - **Staff** sign in only in `hospital-web` with the institutional identifier and password, from a staff segment (D-27; D-41). The portal has no staff sign-in. That splits UI-C01 into two screens and makes the P-10 question about testing staff passwords from outside moot.
-- **Administrator**: reads all hospital data except a consultation in progress (D-35; RN-58), so it is the highest-value account. A mandatory second factor is proposed for it, and logging of its reads is P-12.
+- **Administrator**: reads all hospital data except a consultation in progress (D-35; RN-58), so it is the highest-value account. A mandatory second factor is proposed for it; its reads are not logged in the academic version (D-120).
 - **Doctors, reception, cashier**: a second factor is proposed for evaluation against usability on shared workstations. Short idle timeouts with fast re-authentication preserve both security and clinical flow; the session values in the project plan are proposals.
 - **No single sign-on across zones**: separate cookies, session stores, and audiences. A person who is both staff and patient keeps two accounts, since each account has exactly one role (D-71).
 - **Authorization lives only in the core**: role plus data scope (the D-24 clinical window, the assigned doctor, RN-14, RN-31, RN-55, RN-58), applied in `patient-api` and `hospital-web` and backed by database permissions.
@@ -117,7 +117,7 @@ The portal is never a trusted proxy for `hospital-web`, and the public zone neve
 | Workers | Separate logins by sensitivity, outbound allow-list, no inbound ports | A worker compromise spreading or leaking data |
 | SQL Server | No public network access, logins per process with `EXECUTE` only, insert-only audit with blocking triggers, no concatenated dynamic SQL, cross-database ownership chaining and `TRUSTWORTHY` off, a separate migration identity, encrypted backups | Data theft, privilege escalation, audit tampering |
 | Operations | Separate pipelines, secrets, and administrator identities per zone; secret rotation; host-level separation in production | One stolen credential deploying or reading everything |
-| Monitoring | Logs without clinical content, correlation identifiers, alerts on enumeration, on authorization failures, on staff requests from outside, and on bulk administrator reads (P-10, P-12) | Undetected abuse |
+| Monitoring | Logs without clinical content, correlation identifiers, alerts on enumeration, on authorization failures, on staff requests from outside, and on bulk administrator reads (P-10; D-120 logs no administrator reads in the academic version) | Undetected abuse |
 
 Abuse cases the design must withstand, to be turned into tests:
 
@@ -127,7 +127,7 @@ Abuse cases the design must withstand, to be turned into tests:
 | A logged-in patient changes an identifier in a request | Rejected by the ownership check in the core (RNF-04) |
 | Forged payment notification | Rejected by signature verification in the core; no status change |
 | Forged `X-Forwarded-For` toward `hospital-web` from outside | No route from outside; if one existed, the connection address decides (RNF-03) |
-| Compromised staff workstation or insider | Limited by role and scope, audited (RN-17); the administrator's read-all access is the largest residual risk (P-12) |
+| Compromised staff workstation or insider | Limited by role and scope, audited (RN-17); the administrator's read-all access is the largest residual risk, and its reads are not logged in the academic version (D-120) |
 | Stolen backup | Encrypted backups; key custody to be decided |
 | Flood of availability queries | Edge and per-session limits; short cache; the database stays protected for clinical work |
 
@@ -252,7 +252,7 @@ Leaning: the hospital-hosted core when the hospital has or will contract round-t
 7. PDF storage: SQL Server for this version, or a private object store. Recommended: SQL Server.
 8. Real placement under P-10: hospital-hosted or cloud-hosted core. Recommended: hospital-hosted if round-the-clock IT operations exist.
 9. Second factor: mandatory for the administrator; evaluated for other staff against usability. Recommended: yes.
-10. The doctor's non-clinical functions served by `hospital-web` until P-10 decides otherwise. Recommended: yes.
+10. The doctor's non-clinical functions served by `hospital-web` until P-10 decides otherwise. Recommended: yes. *D-122 (2026-11-30) keeps every doctor function on site, which this recommendation already assumes.*
 11. Separate pipelines, secrets, and administrator identities per zone. Recommended: yes.
 12. SQL Server edition, high availability, and recovery targets (RNF-09). Needs figures from the owner.
 13. A written downtime procedure for clinical care. Needs the owner.

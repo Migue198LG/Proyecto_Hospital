@@ -348,3 +348,34 @@ describe('error mapping (SPEC-012)', () => {
     }
   });
 });
+
+describe('«Simular pago rechazado» (D-138)', () => {
+  it('declined records nothing (the appointment stays unpaid with its deadline), other values are 400, a foreign folio is refused, and paying still works', async () => {
+    const cookie = await patient();
+    // Doctor 2 (Monday, Wednesday and Friday afternoons): no other test of this file books it, so the one-pending-per-doctor rule does not interfere xd
+    let startAt = '';
+    for (let d = 5; d < 15 && !startAt; d++) {
+      const date = toOffsetIso(new Date(Date.now() + d * 86_400_000)).slice(0, 10);
+      if ([1, 3, 5].includes(new Date(`${date}T12:00:00-06:00`).getUTCDay())) startAt = `${date}T16:00:00-06:00`;
+    }
+    const booked = await call('POST', '/api/appointments', { cookie, body: { doctorId: 2, specialtyId: 1, startAt } });
+    assert.equal(booked.status, 201, JSON.stringify(booked.body));
+    const folio: string = booked.body.folio;
+    const before = await call('GET', `/api/appointments/${folio}`, { cookie });
+    const r = await pay(folio, cookie, KEY_1, { simulate: 'declined' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.outcome, 'declined');
+    assert.equal(r.body.paymentState, 'issued');
+    assert.equal(r.body.transactionId, null);
+    assert.equal(r.body.paidAt, null);
+    const after = await call('GET', `/api/appointments/${folio}`, { cookie });
+    assert.deepEqual(after.body, before.body);
+    assert.equal((await pay(folio, cookie, KEY_2, { simulate: 'approved' })).status, 400);
+    const other = await pay(folio, await login('otro.demo@correo.demo'), KEY_3, { simulate: 'declined' });
+    assert.notEqual(other.status, 200);
+    // The key of the declined attempt was never stored: it pays with it now xd
+    const ok = await pay(folio, cookie, KEY_1);
+    assert.equal(ok.body.outcome, 'matched', JSON.stringify(ok.body));
+    assert.equal(ok.body.replayed, false);
+  });
+});

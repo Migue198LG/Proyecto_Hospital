@@ -1,6 +1,6 @@
 # Hospital network access
 
-Status: research note, 2026-10-21. Not a decision: it informs D-41 and the open question P-10; no provider, stack, database host, or infrastructure is chosen.
+Status: research note, 2026-10-21; note on D-122 added 2026-11-30. Not a decision: it informs D-41 and the open question P-10; no provider, stack, database host, or infrastructure is chosen.
 
 This note studies how the rule that protected staff functions work only on site, inside the hospital network, could be enforced, and what each option assumes and costs. Product names are examples taken from official documentation, never selections. A number in brackets, such as [3], points to the Sources table; statements without one are this note's own analysis. Nothing described here is implemented, and the recommendations are proposals.
 
@@ -13,7 +13,7 @@ This note studies how the rule that protected staff functions work only on site,
 | Patient-facing functions stay reachable from the Internet with authentication and authorization | Confirmed | D-41 |
 | Authentication and role-based authorization are enforced on the server for every page and API request; network position never grants a permission by itself | Confirmed | RNF-04; RN-21; D-41 |
 | An IP allow-list, when used, holds the hospital network's own addresses, never a shared remote-VPN address pool | Confirmed | D-41 |
-| Production design, provider, topology, stack, database host, the network policy for the doctor's non-clinical functions (schedule, profile, cancellation requests), and behavior when the connection is lost | Open | P-10 |
+| Production design, provider, topology, stack, database host, the network policy for the doctor's non-clinical functions (schedule, profile, cancellation requests; resolved by D-122, 2026-11-30: on site only), and behavior when the connection is lost | Open | P-10 |
 
 RNF-03, RNF-11, and RN-21 were aligned with D-41 in their owner documents on 2026-10-21; this note does not define or change them.
 
@@ -68,7 +68,7 @@ The same vendors offer remote-access products: Azure point-to-site [17], AWS Cli
 
 ### Option D: split exposure with per-route enforcement
 
-One backend publishes two entry points: a public host name for the patient portal and patient APIs, and a private or allow-listed host name for staff functions. A route classification in configuration marks every page and API as patient, protected, or system, and unclassified routes are denied by default. The network check runs on every protected request, including direct API calls, consultation autosave requests (D-30), downloads, and background requests, not only when pages load; RNF-03 already requires rejecting direct API requests. Because the check repeats on every request, a session opened on site stops working for protected functions as soon as its requests arrive from outside, for example after a laptop switches to a phone hotspot. The shared sign-in of RF-01 needs one design point: RNF-11 currently reports missing network access after the credential is verified, which would let an outsider test staff passwords; because staff identifiers and patient e-mails have different formats, the server could reject a staff identifier coming from outside before any account lookup without revealing whether the account exists. That choice is recorded as open in P-10. The network policy for the doctor's schedule, profile, and cancellation requests is still open (P-10).
+One backend publishes two entry points: a public host name for the patient portal and patient APIs, and a private or allow-listed host name for staff functions. A route classification in configuration marks every page and API as patient, protected, or system, and unclassified routes are denied by default. The network check runs on every protected request, including direct API calls, consultation autosave requests (D-30), downloads, and background requests, not only when pages load; RNF-03 already requires rejecting direct API requests. Because the check repeats on every request, a session opened on site stops working for protected functions as soon as its requests arrive from outside, for example after a laptop switches to a phone hotspot. The shared sign-in of RF-01 needs one design point: RNF-11 currently reports missing network access after the credential is verified, which would let an outsider test staff passwords; because staff identifiers and patient e-mails have different formats, the server could reject a staff identifier coming from outside before any account lookup without revealing whether the account exists. That choice is recorded as open in P-10. Since D-122 (2026-11-30) the doctor's schedule, profile, and cancellation requests are on site only, like the clinical functions.
 
 ## Academic demonstration approach
 
@@ -102,7 +102,7 @@ Status: Open (P-10). A real hospital would need to decide and verify at least th
 4. Whether any remote-access VPN or remote desktop exists today, and how it is kept away from protected functions.
 5. Which proxies, load balancers, or CDN sit in front of the application, which of them are trusted, and how direct access to the origin and the database is blocked.
 6. The IPv6 policy for the staff entry point, and internal versus public DNS for the staff host name.
-7. The network policy for the doctor's schedule, profile, and cancellation requests.
+7. The network policy for the doctor's schedule, profile, and cancellation requests (*resolved by D-122, 2026-11-30: on site only*).
 8. Behavior when a device leaves the hospital network during an operation: autosave fails visibly and closure stays blocked (D-30); session timeout and logout rules are still open.
 9. Whether rejected off-site attempts on protected routes are recorded in the audit log, and with what data.
 10. Verification: an external test from outside networks before go-live and after every network change, a periodic review of the allow-list, and an inventory of every entry point.
@@ -163,4 +163,4 @@ All sources were checked on 2026-10-21. Vendor pages are cited only for what the
 
 ## What this note does not decide
 
-This note chooses no provider, VPN or firewall product, hosting model, stack, database host, ISP, or production topology; those stay open in P-10. It does not answer the network policy for the doctor's non-clinical functions or the behavior on connection loss (P-10), does not change the wording of RNF-03, RNF-11, or RN-21, and does not claim that any control exists or has been tested.
+This note chooses no provider, VPN or firewall product, hosting model, stack, database host, ISP, or production topology; those stay open in P-10. It does not answer the behavior on connection loss (P-10), and the network policy for the doctor's non-clinical functions was decided later by D-122; does not change the wording of RNF-03, RNF-11, or RN-21, and does not claim that any control exists or has been tested.
