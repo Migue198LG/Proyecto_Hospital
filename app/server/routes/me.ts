@@ -40,6 +40,8 @@ export async function changeOwnPassword(tokenHash: Buffer, rawBody: unknown): Pr
   const current = password(b.currentPassword);
   const next = password(b.newPassword);
   if (password(b.confirmPassword) !== next) throw new AppError('VALIDATION_ERROR');
+  // D-119 rule 5: 8 characters at least and different from the current one; checked before the limiter and Argon2id work xd
+  if (next.length < 8 || next === current) throw new AppError('VALIDATION_ERROR');
   const stored = await identity.sessionCredential(tokenHash);
   await verifyCurrentPassword(stored.accountId, stored.passwordHash, current);
   await identity.changePassword(tokenHash, stored.passwordHash, await hashPassword(next), config.session.revokeOtherSessionsOnPasswordChange);

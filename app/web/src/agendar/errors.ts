@@ -15,6 +15,7 @@ const TITLES: Record<ErrorCode, string> = {
   VALIDATION_ERROR: 'Faltan datos o no son válidos.',
   NOT_FOUND: 'No encontramos lo que buscaba.',
   OUTSIDE_HOSPITAL_NETWORK: 'Esta función solo está disponible dentro de la red del hospital.',
+  PASSWORD_CHANGE_REQUIRED: 'Debe cambiar su contraseña antes de continuar.',
   DB_UNAVAILABLE: 'El sistema no está disponible en este momento.',
   AGENDA_BUSY: 'La agenda está ocupada en este momento.',
   CHECKIN_NOT_PAID: 'La cita no está pagada.',

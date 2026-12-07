@@ -12,6 +12,7 @@ user_account,is_active,cuenta_usuario,activo
 user_account,created_at,cuenta_usuario,fecha_creacion
 user_account,deactivated_at,cuenta_usuario,fecha_desactivacion
 user_account,reactivated_at,cuenta_usuario,fecha_reactivacion
+user_account,must_change_password,cuenta_usuario,debe_cambiar_contrasena
 employee,employee_id,empleado,id_empleado
 employee,user_account_id,empleado,id_cuenta_usuario
 employee,employee_number,empleado,numero_empleado

@@ -15,6 +15,7 @@ const ERROR_TITLES: Record<ErrorCode, string> = {
   VALIDATION_ERROR: 'No se pudo cargar la revisión.',
   NOT_FOUND: 'No se encontró la revisión.',
   OUTSIDE_HOSPITAL_NETWORK: 'Acceso solo desde la red del hospital.',
+  PASSWORD_CHANGE_REQUIRED: 'Debe cambiar su contraseña antes de continuar.',
   DB_UNAVAILABLE: 'La base de datos no está disponible.',
   AGENDA_BUSY: 'No se pudo cargar la revisión.',
   CHECKIN_NOT_PAID: 'La cita no está pagada.',

@@ -28,6 +28,7 @@ interface MockAccount {
   deactivatedAt: string | null;
   reactivatedAt: string | null;
   hash: string;
+  mustChange: boolean; // D-119: password set by someone else, not yet changed by its owner xd
 }
 
 interface MockSession {
@@ -38,7 +39,7 @@ interface MockSession {
 }
 
 const minor: SessionPatient = { patientId: 2, name: 'Paciente Demo Menor', birthDate: '2018-03-10', isOwn: false, isMinor: true };
-const seeds: Array<Omit<MockAccount, 'hash' | 'contactEmail' | 'phone' | 'createdAt' | 'deactivatedAt' | 'reactivatedAt'>> = [
+const seeds: Array<Omit<MockAccount, 'hash' | 'mustChange' | 'contactEmail' | 'phone' | 'createdAt' | 'deactivatedAt' | 'reactivatedAt'>> = [
   { id: 1, role: 'patient', access: 'paciente.demo@correo.demo', identifier: null, displayName: 'Paciente Demo', active: true, patientId: 1, employeeId: null, doctorId: null,
     patients: [{ patientId: 1, name: 'Paciente Demo Adulto', birthDate: '1990-05-15', isOwn: true, isMinor: false }, minor] },
   { id: 2, role: 'patient', access: 'otro.demo@correo.demo', identifier: null, displayName: 'Paciente Demo Inactivo', active: true, patientId: 3, employeeId: null, doctorId: null,
@@ -60,7 +61,7 @@ const sessions = new Map<string, MockSession>();
 function load(): Promise<MockAccount[]> {
   accounts ??= hashPassword(MOCK_PASSWORD).then((hash) =>
     seeds.map((s) => ({
-      ...s, hash, contactEmail: null, phone: null, createdAt: '2026-01-01T00:00:00.000-06:00',
+      ...s, hash, mustChange: false, contactEmail: null, phone: null, createdAt: '2026-01-01T00:00:00.000-06:00',
       deactivatedAt: s.active ? null : '2026-06-01T00:00:00.000-06:00', reactivatedAt: null,
     })),
   );
@@ -72,7 +73,7 @@ const keyOf = (tokenHash: Buffer) => tokenHash.toString('hex');
 const normalize = (access: string) => (access.includes('@') ? access.normalize('NFKC').trim().toLowerCase() : access.normalize('NFKC').trim().toUpperCase());
 
 function toActor(a: MockAccount): Actor {
-  return { accountId: a.id, role: a.role, identifier: a.identifier, displayName: a.displayName, patientId: a.patientId, employeeId: a.employeeId, doctorId: a.doctorId, patients: a.patients };
+  return { accountId: a.id, role: a.role, identifier: a.identifier, displayName: a.displayName, patientId: a.patientId, employeeId: a.employeeId, doctorId: a.doctorId, patients: a.patients, mustChangePassword: a.mustChange };
 }
 
 // Valid, non revoked session of an active account; refreshes the activity when asked (same rules as usp_validar_sesion) xd
@@ -205,6 +206,7 @@ export async function changePassword(tokenHash: Buffer, currentHash: string, new
   const { account, session } = await resolve(tokenHash, null, false);
   if (account.hash !== currentHash) throw new AppError('PASSWORD_STALE');
   account.hash = newHash;
+  account.mustChange = false; // only the own change clears the flag (D-119) xd
   if (revokeOthers) revokeAll(account.id, session);
 }
 
@@ -277,6 +279,12 @@ export function setMockDoctorHasAppointments(employeeId: number, has: boolean): 
   else doctorsWithAppointments.delete(employeeId);
 }
 
+// Test helper: sets or clears the must-change-password flag of the account with that access value (D-119) xd
+export async function setMockMustChange(access: string, value: boolean): Promise<void> {
+  const a = (await load()).find((x) => x.access === normalize(access));
+  if (a) a.mustChange = value;
+}
+
 export interface DoctorRegistration {
   firstName: string;
   lastNamePaternal: string;
@@ -304,7 +312,7 @@ export async function registerDoctor(tokenHash: Buffer, d: DoctorRegistration, p
   const fullName = [d.firstName, d.lastNamePaternal, d.lastNameMaternal].filter(Boolean).join(' ');
   all.push({
     id, role: 'doctor', access: identifier, identifier, displayName: `Dr. ${d.firstName} ${d.lastNamePaternal}`, active: true, patientId: null, employeeId, doctorId: employeeId,
-    patients: [], contactEmail: null, phone: null, createdAt: new Date().toISOString(), deactivatedAt: null, reactivatedAt: null, hash: passwordHash,
+    patients: [], contactEmail: null, phone: null, createdAt: new Date().toISOString(), deactivatedAt: null, reactivatedAt: null, hash: passwordHash, mustChange: true, // D-119, finding F28 xd
   });
   keys.forEach((k) => staffKeys.add(k));
   registered.set(employeeId, { curp: d.curp, number: d.employeeNumber, license: d.professionalLicense, specialtyId: d.specialtyId, specialty: d.specialtyName, fullName, attendsMinors: d.attendsMinors });

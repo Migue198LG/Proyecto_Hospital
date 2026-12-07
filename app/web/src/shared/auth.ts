@@ -26,9 +26,12 @@ export function homeFor(role: Role): string {
 
 let current: Promise<SessionInfo> | undefined;
 
-// One session request per page load; a 401 sends the page to the sign-in screen (see api.ts) xd
+// One session request per page load; a 401 sends the page to the sign-in screen (see api.ts); a person who must change the password goes to UI-C05 (D-119) xd
 export function currentSession(): Promise<SessionInfo> {
-  current ??= api.session();
+  current ??= api.session().then((info) => {
+    if (info.mustChangePassword && location.pathname !== '/login.html') location.assign('/login.html?cambiar=1');
+    return info;
+  });
   return current;
 }
 

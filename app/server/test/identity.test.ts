@@ -15,7 +15,7 @@ process.env.APP_ORIGIN = 'http://localhost:3000';
 process.env.SESSION_IDLE_MINUTES = '';
 
 const { createApp } = await import('../app.js');
-const { resetMockIdentity, setMockHash, MOCK_PASSWORD, getCredential, startSession, validateSession, recordFailure, accessLockRemainingMs } = await import('../identityMock.js');
+const { resetMockIdentity, setMockHash, setMockMustChange, MOCK_PASSWORD, getCredential, startSession, validateSession, recordFailure, accessLockRemainingMs } = await import('../identityMock.js');
 const { assertOwnChangeAllowed, recordOwnChangeAttempt } = await import('../ownChangeLimiter.js');
 const { hashPassword, needsRehash, verifyPassword, verifyStats, DUMMY_HASH } = await import('../password.js');
 const { clientAddress } = await import('../network.js');
@@ -656,6 +656,100 @@ describe('own credentials (CA-14, CA-15, CA-16)', () => {
     }
     const rec = await login('REC-00001');
     assert.equal((await call('PATCH', '/api/staff/me/contact', { cookie: rec, body: { contactEmail: null, phone: null } })).body.code, 'FORBIDDEN_ROLE'); // only the doctor for now xd
+  });
+});
+
+describe('forced password change (D-119; findings F1, F3, F28)', () => {
+  const NEW = 'Clave-Nueva-2026';
+  const change = (cookie: string, body: Record<string, string>, from = INSIDE) => call('PATCH', '/api/staff/me/password', { cookie, from, body });
+
+  it('a flagged account signs in with mustChangePassword true and the flag is read on every request; unflagged accounts say false', async () => {
+    await setMockMustChange('paciente.demo@correo.demo', true);
+    const r = await call('POST', '/api/auth/login', { body: { access: 'paciente.demo@correo.demo', password: MOCK_PASSWORD }, from: OUTSIDE });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.mustChangePassword, true);
+    const ok = await login('REC-00001');
+    assert.equal((await call('GET', '/api/auth/session', { cookie: ok })).body.mustChangePassword, false);
+    await setMockMustChange('REC-00001', true); // set after the session exists: the next request already sees it xd
+    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: ok })).body.code, 'PASSWORD_CHANGE_REQUIRED');
+  });
+
+  it('a flagged session reaches only the session read, sign-out and the own password change; any other route is 403', async () => {
+    await setMockMustChange('paciente.demo@correo.demo', true);
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    const refused = await call('GET', '/api/patients/1/appointments', { cookie: c, from: OUTSIDE });
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.code, 'PASSWORD_CHANGE_REQUIRED');
+    assert.equal((await call('POST', '/api/appointments', { cookie: c, from: OUTSIDE, body: {} })).body.code, 'PASSWORD_CHANGE_REQUIRED');
+    assert.equal((await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: {} })).body.code, 'PASSWORD_CHANGE_REQUIRED');
+    assert.equal((await call('GET', '/api/auth/session', { cookie: c, from: OUTSIDE })).body.mustChangePassword, true);
+    const ok = await call('PATCH', '/api/me/password', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newPassword: NEW, confirmPassword: NEW } });
+    assert.equal(ok.status, 204);
+    const after = await call('GET', '/api/patients/1/appointments', { cookie: c, from: OUTSIDE });
+    assert.notEqual(after.body?.code, 'PASSWORD_CHANGE_REQUIRED');
+    assert.equal((await call('GET', '/api/auth/session', { cookie: c, from: OUTSIDE })).body.mustChangePassword, false);
+  });
+
+  it('sign-out works while flagged', async () => {
+    await setMockMustChange('REC-00001', true);
+    const c = await login('REC-00001');
+    assert.equal((await call('POST', '/api/auth/logout', { cookie: c })).status, 204);
+    assert.equal((await call('GET', '/api/auth/session', { cookie: c })).status, 401);
+  });
+
+  it('spelling variants of a non-listed route never get through (trailing slash, case, double slash, encoded slash, query, HEAD)', async () => {
+    await setMockMustChange('paciente.demo@correo.demo', true);
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    for (const path of ['/api/patients/1/appointments/', '/api/Patients/1/appointments', '/api//patients/1/appointments', '/api/patients%2F1/appointments', '/api/patients/1/appointments?x=1', '/api/me/email/', '/api/ME/email']) {
+      const r = await call('GET', path, { cookie: c, from: OUTSIDE });
+      assert.notEqual(r.status, 200, path);
+      assert.ok(['PASSWORD_CHANGE_REQUIRED', 'NOT_FOUND', 'VALIDATION_ERROR'].includes(r.body?.code), `${path} ${JSON.stringify(r.body)}`);
+    }
+    // Variants of the listed routes are refused as well: only the exact pair passes xd
+    for (const [method, path] of [['GET', '/api/auth/session/'], ['GET', '/api/AUTH/session'], ['PATCH', '/api/me/password/'], ['PATCH', '/api//me/password'], ['POST', '/api/auth/logout/']] as const) {
+      const r = await call(method, path, { cookie: c, from: OUTSIDE, body: method === 'PATCH' ? {} : undefined });
+      assert.equal(r.body?.code, 'PASSWORD_CHANGE_REQUIRED', `${method} ${path}`);
+    }
+    // A method that is not the listed one on a listed path is refused too xd
+    assert.equal((await call('GET', '/api/me/password', { cookie: c, from: OUTSIDE })).body?.code, 'PASSWORD_CHANGE_REQUIRED');
+  });
+
+  it('the own change must differ from the current password and have at least 8 characters, checked before the verification', async () => {
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    const same = await call('PATCH', '/api/me/password', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newPassword: MOCK_PASSWORD, confirmPassword: MOCK_PASSWORD } });
+    assert.equal(same.body.code, 'VALIDATION_ERROR');
+    const short = await call('PATCH', '/api/me/password', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newPassword: '1234567', confirmPassword: '1234567' } });
+    assert.equal(short.body.code, 'VALIDATION_ERROR');
+    // A wrong current password with an invalid new one is still a validation error, and it did not count against the limiter xd
+    const noCount = await call('PATCH', '/api/me/password', { cookie: c, from: OUTSIDE, body: { currentPassword: 'mal', newPassword: 'corta', confirmPassword: 'corta' } });
+    assert.equal(noCount.body.code, 'VALIDATION_ERROR');
+  });
+
+  it('PATCH /api/staff/me/password: reception, cash desk and administration change their own and sign in with the new one', async () => {
+    for (const access of ['REC-00001', 'CAJ-00001', 'ADM-00001']) {
+      const c = await login(access);
+      const r = await change(c, { currentPassword: MOCK_PASSWORD, newPassword: NEW, confirmPassword: NEW });
+      assert.equal(r.status, 204, `${access} ${JSON.stringify(r.body)}`);
+      assert.equal((await call('POST', '/api/auth/login', { body: { access, password: MOCK_PASSWORD } })).body.code, 'LOGIN_FAILED');
+      assert.equal((await call('POST', '/api/auth/login', { body: { access, password: NEW } })).status, 200);
+    }
+  });
+
+  it('a patient is still refused on the staff route; a cashier from outside answers OUTSIDE_HOSPITAL_NETWORK', async () => {
+    const pat = await login('paciente.demo@correo.demo', OUTSIDE);
+    assert.equal((await change(pat, { currentPassword: MOCK_PASSWORD, newPassword: NEW, confirmPassword: NEW }, OUTSIDE)).status, 403);
+    const caj = await login('CAJ-00001');
+    const r = await change(caj, { currentPassword: MOCK_PASSWORD, newPassword: NEW, confirmPassword: NEW }, OUTSIDE);
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  });
+
+  it('a flagged cashier changes the password through the staff route and then works', async () => {
+    await setMockMustChange('CAJ-00001', true);
+    const c = await login('CAJ-00001');
+    assert.equal((await call('GET', '/api/staff/cashier/sales', { cookie: c })).body.code, 'PASSWORD_CHANGE_REQUIRED');
+    assert.equal((await change(c, { currentPassword: MOCK_PASSWORD, newPassword: NEW, confirmPassword: NEW })).status, 204);
+    assert.notEqual((await call('GET', '/api/staff/cashier/sales', { cookie: c })).body?.code, 'PASSWORD_CHANGE_REQUIRED');
   });
 });
 

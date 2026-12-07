@@ -272,7 +272,7 @@ describe('the request (validation before the data)', () => {
 describe('the guardian of an adult ward only reads (D-67; same rule as the database)', () => {
   // The mock identities have no adult ward, so the actor is built by hand: a linked guardian of patient 1, who is an adult xd
   const guardianOfAdult = {
-    accountId: 99, role: 'patient' as const, identifier: null, displayName: 'Tutor de un adulto', patientId: null, employeeId: null, doctorId: null,
+    accountId: 99, role: 'patient' as const, identifier: null, displayName: 'Tutor de un adulto', patientId: null, employeeId: null, doctorId: null, mustChangePassword: false,
     patients: [{ patientId: 1, name: 'Paciente Demo Adulto', birthDate: '1990-05-15', isOwn: false, isMinor: false }],
   };
 

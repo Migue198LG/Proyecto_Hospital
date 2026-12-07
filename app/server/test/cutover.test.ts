@@ -99,7 +99,7 @@ describe('cut-over: no demo actors in the patient routes (015, D-87 ended)', () 
 
 describe('assertCanActForPatient: the rule the database wrappers apply (015)', () => {
   const actor = {
-    accountId: 1, role: 'patient' as const, identifier: null, displayName: 'Tutor', patientId: 1, employeeId: null, doctorId: null,
+    accountId: 1, role: 'patient' as const, identifier: null, displayName: 'Tutor', patientId: 1, employeeId: null, doctorId: null, mustChangePassword: false,
     patients: [
       { patientId: 1, name: 'Propio', birthDate: '1990-01-01', isOwn: true, isMinor: false },
       { patientId: 2, name: 'Menor', birthDate: '2018-01-01', isOwn: false, isMinor: true },

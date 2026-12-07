@@ -492,6 +492,23 @@ EXEC #rej N'Como la aplicacion: usp_registrar_paciente_recepcion con el token de
 GO
 
 -- ============================================================ xd
+-- D-119: cambio obligatorio de una contrasena que fijo otra persona (033) xd
+-- ============================================================ xd
+EXEC #q N'D-119: el paciente con cuenta que registro recepcion debe cambiar su contrasena', N'(SELECT cu.debe_cambiar_contrasena FROM dbo.cuenta_usuario AS cu JOIN dbo.paciente AS p ON p.id_cuenta_usuario = cu.id_cuenta_usuario WHERE p.curp = ''[[c7]]'') = 1';
+EXEC #q N'D-119: el paciente que se dio de alta solo no', N'(SELECT debe_cambiar_contrasena FROM dbo.cuenta_usuario WHERE correo_acceso = N''[[m0]]'') = 0';
+EXEC #q N'D-119: los dos doctores, el recepcionista y el cajero que creo recepcion y el recepcionista que creo el administrador deben cambiarla (la baja y la reactivacion del cajero la conservan)', N'(SELECT COUNT(*) FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.curp IN (''[[c9]]'', ''[[c10]]'', ''[[c11]]'', ''[[c12]]'', ''[[c13]]'') AND cu.debe_cambiar_contrasena = 1) = 5';
+EXEC #q N'D-119: las cuentas sembradas no', N'(SELECT COUNT(*) FROM dbo.cuenta_usuario WHERE id_cuenta_usuario IN ([[rec]], [[adm]]) AND debe_cambiar_contrasena = 0) = 2';
+EXEC #q N'D-119: el actor de la sesion trae mustChangePassword', N'EXISTS (SELECT 1 FROM sys.dm_exec_describe_first_result_set(N''EXEC dbo.usp_leer_actor_sesion @id_cuenta = 1, @id_sesion = 1'', NULL, 0) WHERE name = ''mustChangePassword'' AND system_type_name = ''bit'')';
+EXEC #c N'D-119: el cajero nuevo cambia su propia contrasena', 0, N'DECLARE @c int = (SELECT id_cuenta_usuario FROM dbo.empleado WHERE curp = ''[[c12]]''), @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-[[run]]-CJN''); INSERT INTO dbo.sesion_usuario (id_cuenta_usuario, hash_token, fecha_creacion, fecha_ultima_actividad, fecha_vencimiento, ip_cliente) VALUES (@c, @tk, SYSUTCDATETIME(), SYSUTCDATETIME(), NULL, ''10.0.0.7''); EXEC dbo.usp_cambiar_contrasena_propia_con_referencia @hash_token = @tk, @hash_actual_verificado = ''[[hp]]'', @hash_nuevo = ''$argon2id$v=19$m=19456,t=2,p=1$bnVldmE$bnVldmFudWV2YQ'', @revocar_otras = 1;';
+EXEC #q N'D-119: el cambio propio guarda el hash nuevo y regresa la marca a 0', N'(SELECT COUNT(*) FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.curp = ''[[c12]]'' AND cu.debe_cambiar_contrasena = 0 AND cu.hash_contrasena = ''$argon2id$v=19$m=19456,t=2,p=1$bnVldmE$bnVldmFudWV2YQ'') = 1';
+EXEC #q N'D-119: los demas siguen con la marca', N'(SELECT COUNT(*) FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.curp IN (''[[c9]]'', ''[[c10]]'', ''[[c11]]'', ''[[c13]]'') AND cu.debe_cambiar_contrasena = 1) = 4';
+EXEC #c N'D-119: un UPDATE de la marca pasa por el disparador de 001', 0, N'UPDATE dbo.cuenta_usuario SET debe_cambiar_contrasena = 1 WHERE id_cuenta_usuario = (SELECT id_cuenta_usuario FROM dbo.empleado WHERE curp = ''[[c12]]'');';
+EXEC #q N'D-119: la marca quedo en 1', N'(SELECT cu.debe_cambiar_contrasena FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.curp = ''[[c12]]'') = 1';
+EXEC #c N'D-119: inicio de sesion con rehash del cajero marcado', 0, N'DECLARE @c int = (SELECT id_cuenta_usuario FROM dbo.empleado WHERE curp = ''[[c12]]''), @tk binary(32) = HASHBYTES(''SHA2_256'', N''tok16-[[run]]-CJ2''); EXEC dbo.usp_iniciar_sesion_con_referencia @id_cuenta = @c, @hash_verificado = ''$argon2id$v=19$m=19456,t=2,p=1$bnVldmE$bnVldmFudWV2YQ'', @hash_token = @tk, @ip_cliente = NULL, @minutos_vida_maxima = NULL, @hash_nuevo = ''$argon2id$v=19$m=19456,t=3,p=1$b3Rybw$b3Ryb290cm8'', @fecha_referencia = NULL;';
+EXEC #q N'D-119: el rehash guarda el hash nuevo pero no limpia la marca', N'(SELECT COUNT(*) FROM dbo.empleado AS e JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE e.curp = ''[[c12]]'' AND cu.debe_cambiar_contrasena = 1 AND cu.hash_contrasena = ''$argon2id$v=19$m=19456,t=3,p=1$b3Rybw$b3Ryb290cm8'') = 1';
+GO
+
+-- ============================================================ xd
 -- Resumen xd
 -- ============================================================ xd
 DECLARE @total int = (SELECT COUNT(*) FROM #res), @fallas int = (SELECT COUNT(*) FROM #res WHERE ok = 0);
