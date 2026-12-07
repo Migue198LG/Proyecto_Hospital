@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // One staff member with the deactivate or reactivate action, which asks for a reason.
 import type { StaffListItem } from '../../../../shared/contract.js';
-import { button, field } from '../../recepcion-comun/controls.js';
+import { button, field } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { canToggle, type Change } from '../state.js';
 

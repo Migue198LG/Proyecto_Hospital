@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Fields of a doctor (license, specialty, minors) or a technician (one laboratory, D-84).
-import { field, radios } from '../../recepcion-comun/controls.js';
+import { field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { state } from '../state.js';
 

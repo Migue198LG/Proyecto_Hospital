@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R01). Other teams change this file only through a reviewed PR.
 // Check-in form: identity document (D-55), the guardian for a minor (D-70) and, for a service, a technician of its laboratory (D-84).
-import { button, field, radios } from '../../recepcion-comun/controls.js';
+import { button, field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import type { CheckInForm, DocType } from '../state.js';
 

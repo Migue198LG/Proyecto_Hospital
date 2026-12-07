@@ -2,7 +2,7 @@
 // Entry point of «Registrar paciente»: validates the form and sends the registration.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../recepcion-comun/controls.js';
+import { errorText, focusFirstError } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { orNull } from '../recepcion-comun/validate.js';
 import { resetForm, state, validate } from './state.js';

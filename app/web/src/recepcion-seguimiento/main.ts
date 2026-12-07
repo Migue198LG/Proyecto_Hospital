@@ -2,7 +2,7 @@
 // Entry point of «Consultas en curso»: loads both lists and sends the declaration of an incomplete consultation.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../recepcion-comun/controls.js';
+import { errorText, focusFirstError } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { checkDeclaration, startDeclaration, state } from './state.js';
 import { render } from './view.js';

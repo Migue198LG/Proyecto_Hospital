@@ -2,7 +2,7 @@
 // Entry point of «Citas sin costo»: finds the patient's benefits and books one for a doctor, day and start.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError, keepFocus } from '../recepcion-comun/controls.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { checkBooking, startBooking, state, type Booking } from './state.js';
 import { render } from './view.js';

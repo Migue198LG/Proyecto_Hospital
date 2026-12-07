@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R03). Other teams change this file only through a reviewed PR.
 // The registration fields of an adult patient; the portal account e-mail is optional.
 import type { PatientGender } from '../../../../shared/contract.js';
-import { field, radios } from '../../recepcion-comun/controls.js';
+import { field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { state, type FieldName } from '../state.js';
 

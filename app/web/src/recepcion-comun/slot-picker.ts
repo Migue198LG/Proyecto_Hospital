@@ -2,7 +2,7 @@
 // A day field and the free starts of that day as radio rows; used for services and for free appointments.
 import { el } from '../ui/dom.js';
 import { formatTime } from '../ui/format.js';
-import { field, message, radios } from './controls.js';
+import { field, message, radios } from '../ui/controls.js';
 
 export interface SlotOption {
   startAt: string;

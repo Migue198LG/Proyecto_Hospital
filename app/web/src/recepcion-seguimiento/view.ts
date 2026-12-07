@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R08). Other teams change this file only through a reviewed PR.
 // Draws «Consultas en curso»: consultations reception may declare incomplete, and appointments to follow up.
 import type { ReceptionFollowUpItem, ReceptionInProgressItem } from '../../../shared/contract.js';
-import { button, heading, message } from '../recepcion-comun/controls.js';
+import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { formatDate, formatTime } from '../ui/format.js';
 import { declareForm, type DeclareActions } from './components/declare-form.js';

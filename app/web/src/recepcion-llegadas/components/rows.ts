@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R01). Other teams change this file only through a reviewed PR.
 // One row per consultation or service of today, with its state and the «Registrar llegada» action when it applies.
 import type { ArrivalItem, StaffServiceTodayItem } from '../../../../shared/contract.js';
-import { button } from '../../recepcion-comun/controls.js';
+import { button } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatTime } from '../../ui/format.js';
 

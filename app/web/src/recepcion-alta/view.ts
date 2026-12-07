@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Draws «Registrar personal»: the form, or the result with the temporary password shown once.
 import type { StaffKind } from '../../../shared/contract.js';
-import { button, heading, radios } from '../recepcion-comun/controls.js';
+import { button, heading, radios } from '../ui/controls.js';
 import { ONCE_TEXT } from '../recepcion-comun/validate.js';
 import { el } from '../ui/dom.js';
 import { personFields } from './components/person-fields.js';

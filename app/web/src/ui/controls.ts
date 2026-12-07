@@ -1,7 +1,7 @@
-// Owner: team front-recepcion (UI-R01–UI-R08). Other teams change this file only through a reviewed PR.
-// Small form and message pieces shared by the reception pages: buttons, labeled fields, radio groups and state messages.
+// Owner: front teams (reception, cashier and administration). Changes through a reviewed PR.
+// Small form and message pieces shared by the staff pages: buttons, labeled fields, radio groups and state messages.
 import { ApiClientError } from '../api.js';
-import { el } from '../ui/dom.js';
+import { el } from './dom.js';
 
 const BTN = 'min-h-11 rounded-md px-4 py-2 font-medium disabled:opacity-60';
 
@@ -67,7 +67,10 @@ export function radios<T extends string>(p: RadioProps<T>): HTMLElement {
   const rows = p.options.map(([value, label]) => {
     const input = el('input', { class: 'size-5 accent-mint', attrs: { type: 'radio', name: p.name, value } });
     input.checked = value === p.selected;
-    if (p.error) input.setAttribute('aria-describedby', `${p.name}-error`);
+    if (p.error) {
+      input.setAttribute('aria-describedby', `${p.name}-error`);
+      input.setAttribute('aria-invalid', 'true');
+    }
     input.addEventListener('change', () => p.onSelect(value));
     return el('label', { class: 'flex min-h-11 cursor-pointer items-center gap-3 border-b border-line-soft px-2 has-checked:bg-mint-bg' }, [input, el('span', { text: label })]);
   });
@@ -78,7 +81,7 @@ export function radios<T extends string>(p: RadioProps<T>): HTMLElement {
 
 // Focus the first input that carries an error, after a render.
 export function focusFirstError(root: HTMLElement): void {
-  root.querySelector<HTMLElement>('[aria-invalid="true"], fieldset [aria-describedby]')?.focus();
+  root.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus();
 }
 
 // Redraws and puts the focus back on the same control (by id, or by radio name and value), so arrow keys keep working.
@@ -92,4 +95,29 @@ export function keepFocus(root: HTMLElement, draw: () => void): void {
   } else if (id) {
     document.getElementById(id)?.focus();
   }
+}
+
+export interface CheckProps {
+  id: string;
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  hint?: string;
+  error?: string;
+  onChange: (checked: boolean) => void;
+}
+
+// A native checkbox in a label row; a fixed one (disabled) still reads its label and hint.
+export function checkbox(p: CheckProps): HTMLElement {
+  const input = el('input', { class: 'size-5 shrink-0 accent-mint', attrs: { type: 'checkbox', id: p.id } });
+  input.checked = p.checked;
+  input.disabled = p.disabled ?? false;
+  input.addEventListener('change', () => p.onChange(input.checked));
+  const ids = [p.hint ? `${p.id}-hint` : '', p.error ? `${p.id}-error` : ''].filter(Boolean).join(' ');
+  if (ids) input.setAttribute('aria-describedby', ids);
+  if (p.error) input.setAttribute('aria-invalid', 'true');
+  const text: Node[] = [el('span', { text: p.label })];
+  if (p.hint) text.push(el('span', { class: 'block text-sm text-ink-soft', text: p.hint, attrs: { id: `${p.id}-hint` } }));
+  const row = el('label', { class: 'flex min-h-11 cursor-pointer items-center gap-3 border-b border-line-soft px-2 has-checked:bg-mint-bg', attrs: { for: p.id } }, [input, el('span', {}, text)]);
+  return p.error ? el('div', {}, [row, el('p', { class: 'text-sm text-error', text: p.error, attrs: { id: `${p.id}-error` } })]) : row;
 }

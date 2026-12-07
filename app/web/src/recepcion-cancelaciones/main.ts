@@ -2,7 +2,7 @@
 // Entry point of «Cancelaciones»: loads the requests and sends reception's decision.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../recepcion-comun/controls.js';
+import { errorText, focusFirstError } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { checkDecision, startDecision, state } from './state.js';
 import { render } from './view.js';

@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
 // One cancellation request with «Aprobar» and «Rechazar» while it can still be decided, and the decision form when open.
 import type { ReceptionCancellationRequestItem } from '../../../../shared/contract.js';
-import { button, field } from '../../recepcion-comun/controls.js';
+import { button, field } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatTime } from '../../ui/format.js';
 import type { Decision } from '../state.js';

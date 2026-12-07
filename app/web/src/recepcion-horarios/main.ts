@@ -2,7 +2,7 @@
 // Entry point of «Horarios de médicos»: loads specialties and rooms, the chosen doctor's blocks, and saves a new weekly schedule.
 import '../style.css';
 import { api, ApiClientError } from '../api.js';
-import { errorText, focusFirstError, keepFocus } from '../recepcion-comun/controls.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { checkDraft, emptyBlock, startDraft, state } from './state.js';
 import { formatBirthDate } from '../ui/format.js';

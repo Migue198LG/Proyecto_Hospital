@@ -2,7 +2,7 @@
 // Entry point of «Personal»: loads one kind of staff and sends activation changes.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../recepcion-comun/controls.js';
+import { errorText, focusFirstError } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { state } from './state.js';
 import { render } from './view.js';

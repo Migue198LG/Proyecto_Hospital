@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R05). Other teams change this file only through a reviewed PR.
 // Purchases registered at reception, newest first, with their payment status at the cashier.
 import type { ServicePurchaseStatus } from '../../../../shared/contract.js';
-import { message } from '../../recepcion-comun/controls.js';
+import { message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
 

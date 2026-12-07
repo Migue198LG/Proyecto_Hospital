@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R08). Other teams change this file only through a reviewed PR.
 // Draws «Citas sin costo»: search by patient number, the benefits with their deadline and the booking form.
 import type { FreeBenefitItem } from '../../../shared/contract.js';
-import { button, field, heading, message } from '../recepcion-comun/controls.js';
+import { button, field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { formatDate, formatTime } from '../ui/format.js';
 import { bookingForm, type BookingActions } from './components/booking-form.js';

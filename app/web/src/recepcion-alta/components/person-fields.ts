@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // The fields every staff member has: name, CURP, employee number, hire date and contact.
-import { field } from '../../recepcion-comun/controls.js';
+import { field } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { state, type FieldName } from '../state.js';
 

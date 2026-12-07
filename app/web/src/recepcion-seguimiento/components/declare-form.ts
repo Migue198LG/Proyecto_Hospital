@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R08). Other teams change this file only through a reviewed PR.
 // Form to declare a consultation incomplete: care given and an administrative reason; it cannot be undone.
-import { button, field, radios } from '../../recepcion-comun/controls.js';
+import { button, field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import type { Care, Declaration } from '../state.js';
 

@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R08). Other teams change this file only through a reviewed PR.
 // Books the free appointment: a doctor of the same specialty (the original one preselected), a day and a start.
-import { button, message, radios } from '../../recepcion-comun/controls.js';
+import { button, message, radios } from '../../ui/controls.js';
 import { slotPicker } from '../../recepcion-comun/slot-picker.js';
 import { el } from '../../ui/dom.js';
 import type { Booking } from '../state.js';

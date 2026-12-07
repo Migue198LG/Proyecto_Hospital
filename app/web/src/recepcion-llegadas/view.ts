@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R01). Other teams change this file only through a reviewed PR.
 // Draws «Llegadas de hoy» from the state; main.ts calls it again after every change.
-import { button, heading, message } from '../recepcion-comun/controls.js';
+import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { renderCheckInForm } from './components/checkin-form.js';
 import { consultationRow, serviceRow } from './components/rows.js';

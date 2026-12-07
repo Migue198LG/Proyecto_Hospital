@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R06). Other teams change this file only through a reviewed PR.
 // Draws «Registro del día» from the state.
-import { button, field, heading, message } from '../recepcion-comun/controls.js';
+import { button, field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { formatDate } from '../ui/format.js';
 import { registryRow } from './components/registry-row.js';

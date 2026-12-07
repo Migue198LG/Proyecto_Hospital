@@ -2,7 +2,7 @@
 // Entry point of «Registro del día»: mounts the frame and loads the chosen day.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText } from '../recepcion-comun/controls.js';
+import { errorText } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { state } from './state.js';
 import { render } from './view.js';

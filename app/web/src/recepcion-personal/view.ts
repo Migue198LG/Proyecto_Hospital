@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Draws «Personal»: a choice of staff kind, the list and the link to register someone.
 import type { StaffKind } from '../../../shared/contract.js';
-import { button, heading, message, radios } from '../recepcion-comun/controls.js';
+import { button, heading, message, radios } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { staffRow, type RowActions } from './components/staff-row.js';
 import { state } from './state.js';

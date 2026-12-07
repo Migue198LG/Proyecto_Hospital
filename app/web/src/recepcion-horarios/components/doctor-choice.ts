@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
 // Specialty, then doctor, both as radio groups.
-import { message, radios } from '../../recepcion-comun/controls.js';
+import { message, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { state } from '../state.js';
 

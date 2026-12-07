@@ -2,7 +2,7 @@
 // Entry point of «Compra de servicios»: loads the catalog, the day's starts and the purchases, and registers a purchase.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError, keepFocus } from '../recepcion-comun/controls.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { addLine, checkPurchase, newPurchase, state, total } from './state.js';
 import { render } from './view.js';

@@ -2,7 +2,7 @@
 // Entry point of «Registrar personal»: loads the specialties and sends the registration of the chosen kind.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../recepcion-comun/controls.js';
+import { errorText, focusFirstError } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { orNull } from '../recepcion-comun/validate.js';
 import { resetForm, state, validate, type Result } from './state.js';

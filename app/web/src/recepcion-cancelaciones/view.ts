@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
 // Draws «Cancelaciones» from the state: pending requests first, as the API sends them.
-import { button, heading, message } from '../recepcion-comun/controls.js';
+import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { requestRow, type RowActions } from './components/request-row.js';
 import { state } from './state.js';
