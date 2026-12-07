@@ -2,7 +2,7 @@
 // expired (D-24) and the free follow-up (D-80). A rejected payment records nothing and the appointment stays pending (D-138);
 // when the payment gets no answer, the page reads the appointment again instead of charging twice (D-145).
 import { cap, clock, groups, longDate, mxn, parseDay, stamp } from './fechas';
-import { type Appointment, appointmentNow, doctor, payAppointment, payBy, personById, specialty } from './mock';
+import { type Appointment, appointmentNow, doctor, payAppointment, payBy, personById, specialty } from './datos';
 import { ICON, esc, param, renderHeader, steps } from './portal';
 import { atTime, payAction, refundPolicy, statusTag } from './textos';
 

@@ -1,7 +1,7 @@
 // UI-P10 Fecha y horario: a day, shift and hour for each service, from the next 30-minute slot today up to 3 months (D-83).
 // Each service lasts one hour in the laboratory of its specialty; the night shift runs from 9:00 p.m. to 7:00 a.m.
 import { MON, cap, clock, dayKey, longDate, mxn, parseDay } from './fechas';
-import { NOW, firstServiceSlot, labOf, personById, service } from './mock';
+import { NOW, firstServiceSlot, labOf, personById, service } from './datos';
 import { SVC_DRAFT, fieldErr, esc, readSvcDraft, renderHeader, steps } from './portal';
 
 renderHeader('servicios');

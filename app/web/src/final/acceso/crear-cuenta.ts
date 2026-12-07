@@ -1,7 +1,7 @@
 // UI-C02 Crear cuenta de paciente (RN-54; D-60; D-61; D-63), with "Active su cuenta" for a former linked minor (D-68)
 // and the CURP already registered by reception without an account (D-137).
 import { $, show, fieldError, bindEye, busy } from '../ui';
-import { register, findFormerMinor } from './mock';
+import { register } from './servidor';
 
 const CURP = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -9,7 +9,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const form = $<HTMLFormElement>('#form');
 const inp = (id: string) => $<HTMLInputElement>('#' + id);
 const h1 = $('#h1');
-let formerMinor = false; // the form was opened from "Active su cuenta"
+const formerMinor = false; // «Active su cuenta» (D-68) is not on the server yet
 
 // ---------- Views ----------
 function view(which: 'form' | 'activar' | 'listo'): void {
@@ -74,40 +74,10 @@ inp('act-curp').addEventListener('input', () => {
 $<HTMLButtonElement>('#act-continuar').addEventListener('click', async (e) => {
   const c = inp('act-curp').value.trim();
   if (!CURP.test(c)) return fieldError($('#fld-act'), 'Escriba su CURP completa de 18 caracteres.');
-  const r = await busy(e.currentTarget as HTMLButtonElement, 'Buscando…', () => findFormerMinor(c));
-  if (r.ok) {
-    formerMinor = true;
-    // Name and date of birth come from the record and cannot be changed here.
-    inp('nombre').value = r.name;
-    inp('dia').value = String(r.day);
-    $<HTMLSelectElement>('#mes').value = String(r.month);
-    inp('anio').value = String(r.year);
-    ['nombre', 'dia', 'anio'].forEach((id) => (inp(id).readOnly = true));
-    $<HTMLSelectElement>('#mes').disabled = true;
-    $('#fld-nombre').classList.add('ro');
-    $('#fld-nac').classList.add('ro');
-    inp('curp').value = c;
-    inp('curp').readOnly = true;
-    show($('#exp-help'), true);
-    show($('#aviso-activar'), false);
-    show($('#aviso-menor'), true);
-    show($('#duplicado'), false);
-    view('form');
-    $('#lead').textContent = `${r.name.split(' ')[0]}, cree su propia cuenta.`;
-    return;
-  }
-  const out = {
-    no_encontrada: ['No encontramos un expediente con esa CURP.', '', 'Cree una cuenta nueva'],
-    con_cuenta: ['Ya existe una cuenta de paciente ligada a esta CURP.', 'iniciar-sesion.html', 'Iniciar sesión'],
-    menor_de_18: ['Todavía no puede crear su cuenta: podrá hacerlo al cumplir 18 años. Mientras tanto, su tutor administra su información.', '', ''],
-    no_vinculado: ['Esta CURP no corresponde a un menor vinculado a un tutor.', '', 'Cree una cuenta nueva'],
-  }[r.error];
-  fieldError($('#fld-act'), out[0]);
-  const link = $<HTMLAnchorElement>('#act-link');
-  link.textContent = out[2];
-  link.href = out[1] || '#';
-  link.onclick = out[1] ? null : (ev) => { ev.preventDefault(); view('form'); };
-  show($('#act-salida'), !!out[2]);
+  // D-68 has no server route yet: the activation of a former linked minor is done at reception for now.
+  void e;
+  fieldError($('#fld-act'), 'Por ahora la activación de un expediente de menor se hace en recepción del hospital, con una identificación oficial.');
+  show($('#act-salida'), false);
 });
 
 // ---------- Validation ----------
@@ -172,25 +142,29 @@ form.addEventListener('submit', async (e) => {
     return;
   }
 
-  const r = await busy($<HTMLButtonElement>('#crear'), 'Creando…', () => register(inp('curp').value.trim(), inp('correo').value.trim()));
+  const d = Number(inp('dia').value), m = Number($<HTMLSelectElement>('#mes').value), y = Number(inp('anio').value);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const height = inp('estatura').value.trim(), weight = inp('peso').value.trim().replace(',', '.');
+  const allergies = [...list.querySelectorAll('input')].map((i) => i.value.trim()).filter((v) => v.length > 0);
+  const r = await busy($<HTMLButtonElement>('#crear'), 'Creando…', () => register({
+    fullName: inp('nombre').value, birthDate: `${y}-${two(m)}-${two(d)}`, curp: inp('curp').value.trim(), email: inp('correo').value.trim(),
+    password: inp('clave').value, phone: inp('tel').value, gender: $<HTMLSelectElement>('#genero').value,
+    heightCm: height ? Number(height) : null, weightKg: weight ? Number(weight) : null, allergies,
+  }));
   if (r.ok) {
-    $('#listo-titulo').textContent = formerMinor ? 'Su cuenta quedó vinculada a su expediente; el acceso de su tutor terminó.' : 'Su cuenta está lista';
-    $('#listo-texto').textContent = formerMinor ? 'Desde ahora usted administra sus citas y su información. Inicie sesión con su correo.' : 'Inicie sesión con su correo y su contraseña para agendar su primera consulta.';
+    $('#listo-titulo').textContent = 'Su cuenta está lista';
+    $('#listo-texto').textContent = r.healthSaved
+      ? 'Inicie sesión con su correo y su contraseña para agendar su primera consulta.'
+      : 'Inicie sesión con su correo y su contraseña. No se pudieron guardar su estatura, peso o alergias: agréguelos en «Mis datos».';
     view('listo');
     return;
   }
-  const dup = {
-    curp_con_cuenta: ['curp', 'Ya existe una cuenta de paciente ligada a esta CURP.', 'Cada paciente tiene una sola cuenta. Inicie sesión con ella; si no recuerda su correo, acuda a recepción del hospital.', 'Ya existe una cuenta de paciente ligada a esta CURP.'],
-    curp_recepcion: ['curp', 'Usted ya está registrado en el hospital.', 'Para activar su acceso al portal con ese mismo registro, acuda a recepción con una identificación oficial. No se creó una cuenta nueva.', 'Esta CURP ya está registrada en el hospital.'],
-    curp_exmenor: ['curp', 'Ya tiene un expediente como menor vinculado a un tutor.', 'Si ya cumplió 18 años, cree su cuenta desde «Active su cuenta» para conservar su expediente.', 'Esta CURP pertenece a un expediente de menor vinculado.'],
-    correo_registrado: ['correo', 'Ya existe una cuenta con este correo.', 'Inicie sesión con él o escriba otro correo.', 'Ya existe una cuenta con este correo.'],
-    falla: ['', 'No se pudo crear la cuenta.', 'Intente de nuevo en unos minutos.', ''],
-  }[r.error];
-  if (dup[0]) fieldError($('#fld-' + dup[0]), dup[3]);
-  $('#dup-titulo').textContent = dup[1];
-  $('#dup-texto').textContent = dup[2];
-  show($('#dup-login'), r.error === 'curp_con_cuenta' || r.error === 'correo_registrado');
-  show($('#dup-activar'), r.error === 'curp_exmenor');
+  // The server answers one message for a CURP or e-mail already in use, so it never reveals which one exists (RNF-11).
+  if (r.error === 'menor') fieldError($('#fld-nac'), r.message);
+  $('#dup-titulo').textContent = r.error === 'no_disponible' ? 'No pudimos crear la cuenta con estos datos.' : 'No se pudo crear la cuenta.';
+  $('#dup-texto').textContent = r.message;
+  show($('#dup-login'), r.error === 'no_disponible');
+  show($('#dup-activar'), false);
   show($('#duplicado'), true);
   $('#duplicado').focus();
 });

@@ -2,7 +2,7 @@
 // The guardian reports health data with «Reportado por el tutor» only while the minor is under 18; after 18 it is read-only.
 // No prescriptions in the portal (D-142). Once the link ended, nothing of the record is shown (D-133).
 import { cap, clock, longDate, parseDay } from './fechas';
-import { type Appointment, type Health, type Measure, type Purchase, ageOf, addAllergy, appointments, doctor, health, personById, purchases, saveMeasure, service, labOf, withdrawAllergy } from './mock';
+import { type Appointment, type Health, type Measure, type Purchase, ageOf, addAllergy, appointments, doctor, health, personById, purchases, saveMeasure, service, labOf, withdrawAllergy, SELF_ID } from './datos';
 import { ICON, esc, focusLater, param, renderHeader } from './portal';
 import { docName, espName, statusTag, whenRange } from './textos';
 
@@ -68,7 +68,7 @@ function render(): void {
         <div><dt>Fecha de nacimiento</dt><dd>${esc(nac)}</dd></div>
         <div><dt>CURP</dt><dd><span class="num">${esc(m.curp)}</span></dd></div>
         <div><dt>Género</dt><dd>${esc(m.gender)}</dd></div>
-        <div><dt>Tutora</dt><dd>${esc(personById('lucia').name)} (${esc(m.relation ?? 'Madre')})</dd></div>
+        <div><dt>Tutora</dt><dd>${esc(personById(SELF_ID).name)} (${esc(m.relation ?? 'Madre')})</dd></div>
       </dl>
       <p class="sub">Usted ve de ${esc(m.first)} lo mismo que vería en su propio portal. Para corregir su nombre, fecha de nacimiento o CURP, acuda a recepción.</p>
     </section>

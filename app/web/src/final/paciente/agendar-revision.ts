@@ -1,7 +1,7 @@
 // UI-P03 Revisión: what happens after confirming (payment, arrival, cancellation, no date changes) and the confirmation itself.
 // The server checks the slot again: if it was taken, or the patient already has an unpaid appointment with that doctor, nothing is created.
 import { cap, clock, longDate, mxn, parseDay } from './fechas';
-import { book, caseById, doctor, personById, specialty } from './mock';
+import { book, caseById, doctor, personById, specialty } from './datos';
 import { DRAFT, type Draft, ICON, esc, param, renderHeader, steps } from './portal';
 import { refundPolicy } from './textos';
 

@@ -2,7 +2,7 @@
 // A minor sees Pediatría and the doctors of other specialties who also see minors; an adult does not see Pediatría (D-69).
 // With ?caso=ID it books the free follow-up of an incomplete consultation: person and specialty fixed (D-80).
 import { MON, cap, clock, dayKey, longDate, mxn, parseDay } from './fechas';
-import { NOW, SHIFT_TEXT, SPECIALTIES, type Specialty, ageOf, appointmentNow, caseById, doctor, freeStarts, nextFree, peopleNow, specialty } from './mock';
+import { NOW, SHIFT_TEXT, SPECIALTIES, type Specialty, ageOf, appointmentNow, caseById, doctor, freeStarts, nextFree, peopleNow, specialty, whenSlotsArrive, SELF_ID } from './datos';
 import { DRAFT, type Draft, ICON, esc, fieldErr, param, renderHeader, steps } from './portal';
 import { daysText } from './textos';
 
@@ -18,7 +18,7 @@ const kase = caseId ? caseById(caseId) : null;
 const origin = kase ? appointmentNow(kase.folio) : null;
 const segOpen = !!(kase && origin && !kase.choice && new Date(kase.deadline) > NOW);
 
-const st: State = { persona: 'lucia', esp: null, doc: null, month: 0, day: null, hour: null, tried: false };
+const st: State = { persona: SELF_ID, esp: null, doc: null, month: 0, day: null, hour: null, tried: false };
 if (segOpen) Object.assign(st, { persona: origin!.personId, esp: origin!.espId, doc: origin!.docId });
 // Coming back from the review keeps the choices.
 try {
@@ -101,7 +101,7 @@ function render(): void {
     const tiles = esp.doctors.map((d) => {
       const on = d.id === st.doc;
       const next = nextFree(d.id);
-      return `<label class="tile${on ? ' is-on' : ''}" for="doc-${d.id}"><input type="radio" name="medico" id="doc-${d.id}" value="${d.id}"${on ? ' checked' : ''}><span class="tile-body"><span class="tile-name">${esc(d.name)}</span><span class="tile-meta">${esc(SHIFT_TEXT[d.shift])}</span><span class="tile-meta">${esc(daysText(d.days))}</span><span class="tile-row"><span>Próxima fecha disponible</span><b>${next ? esc(cap(longDate(parseDay(next)))) : 'Sin fechas en 3 meses'}</b></span>${on ? `<span class="tile-sel" aria-hidden="true">${ICON.check}Su elección</span>` : ''}</span></label>`;
+      return `<label class="tile${on ? ' is-on' : ''}" for="doc-${d.id}"><input type="radio" name="medico" id="doc-${d.id}" value="${d.id}"${on ? ' checked' : ''}><span class="tile-body"><span class="tile-name">${esc(d.name)}</span><span class="tile-meta">${esc(SHIFT_TEXT[d.shift])}</span><span class="tile-meta">${esc(daysText(d.days))}</span><span class="tile-row"><span>Próxima fecha disponible</span><b>${next ? esc(cap(longDate(parseDay(next)))) : next === undefined ? 'Buscando…' : 'Sin fechas en 3 meses'}</b></span>${on ? `<span class="tile-sel" aria-hidden="true">${ICON.check}Su elección</span>` : ''}</span></label>`;
     }).join('');
     html += `<p class="help">Médicos de ${esc(esp.name)}.</p>
       <details class="more"><summary><span class="m-open">Leer más</span><span class="m-close">Leer menos</span></summary><div><p>Cada médico atiende en un turno y días fijos. Al elegirlo, abajo verá sus días y horarios libres.</p></div></details>
@@ -186,7 +186,7 @@ main.addEventListener('change', (e) => {
   else if (t.name === 'especialidad') Object.assign(st, { esp: t.value, doc: null, month: 0, day: null, hour: null });
   else if (t.name === 'medico') {
     // The calendar opens on the month of the doctor's next free date.
-    const next = nextFree(t.value);
+    const next = nextFree(t.value) ?? null;
     const m = next ? (parseDay(next).getFullYear() - NOW.getFullYear()) * 12 + parseDay(next).getMonth() - NOW.getMonth() : 0;
     Object.assign(st, { doc: t.value, month: Math.max(0, Math.min(3, m)), day: null, hour: null });
   } else if (t.name === 'dia') Object.assign(st, { day: t.value, hour: null });
@@ -213,4 +213,5 @@ main.addEventListener('click', (e) => {
   location.href = `agendar-revision.html${segOpen ? `?caso=${encodeURIComponent(caseId)}` : ''}`;
 });
 
+whenSlotsArrive(() => { const keep = document.activeElement?.id; render(); if (keep) document.getElementById(keep)?.focus(); });
 render();

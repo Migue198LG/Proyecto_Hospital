@@ -1,7 +1,7 @@
 // UI-P08 Seguimiento de reembolsos: every refund of the patient and their minors, by origin, with three steps
 // (right to a refund, in process, done). Refunds are processed online, never at the cash desk (D-04; simulated, D-38).
 import { cap, clock, longDate, mxn, parseDay, stamp } from './fechas';
-import { NOW, type Refund, appointmentNow, doctor, peopleNow, personById, refundDone, refunds, specialty } from './mock';
+import { NOW, type Refund, appointmentNow, doctor, peopleNow, personById, refundDone, refunds, specialty } from './datos';
 import { ICON, esc, param, renderHeader } from './portal';
 
 renderHeader('citas');

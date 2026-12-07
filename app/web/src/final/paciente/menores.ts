@@ -2,7 +2,7 @@
 // and «Agregar o vincular menor» by CURP (D-67): a minor already guarded once by this account is relinked with the record;
 // an adult or a minor linked to another guardian is rejected.
 import { longDate, parseDay } from './fechas';
-import { type Appointment, NOW, ageOf, appointments, linkMinor, peopleNow, unlinkMinor } from './mock';
+import { type Appointment, NOW, ageOf, appointments, linkMinor, peopleNow, unlinkMinor } from './datos';
 import { ICON, esc, renderHeader } from './portal';
 import { espName, when } from './textos';
 

@@ -1,6 +1,6 @@
 // Texts about an appointment shared by Inicio, Citas and the booking receipt.
 import { clock, dayKey, longDate, parseDay, range, stamp } from './fechas';
-import { type Appointment, NOW, STATUS, doctor, payBy, specialty } from './mock';
+import { type Appointment, NOW, STATUS, doctor, payBy, specialty } from './datos';
 
 const today = dayKey(NOW);
 const tomorrow = (() => { const d = new Date(NOW); d.setDate(d.getDate() + 1); return dayKey(d); })();

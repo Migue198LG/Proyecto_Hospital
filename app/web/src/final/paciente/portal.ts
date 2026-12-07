@@ -1,19 +1,19 @@
 // Shared pieces of the patient portal: session check, header with the main menu, HTML escaping and icons.
-import { hasMinors, personById, resetDemo } from './mock';
+import { api } from '../../api.js';
+import { cuenta } from './cuenta';
 
 export type Page = 'inicio' | 'agendar' | 'citas' | 'servicios' | 'menores' | 'datos';
 
 const SESSION = 'portal.sesion';
 
-/** The patient portal opens only with a patient session (set by «Iniciar sesión»); without one it goes to sign-in. */
+/** The session itself is checked by datos.ts against the server (GET /api/auth/session) before the page draws. */
 export function requireSession(): void {
-  const s = sessionStorage.getItem(SESSION);
-  if (!s || JSON.parse(s).role !== 'paciente') location.replace('../iniciar-sesion.html');
+  /* checked on the server */
 }
 
 export function signOut(): void {
   sessionStorage.removeItem(SESSION);
-  location.href = '../index.html';
+  void api.logout().catch(() => undefined).then(() => { location.href = '../index.html'; });
 }
 
 /** Escapes text placed inside an HTML template. */
@@ -23,13 +23,13 @@ export function esc(v: unknown): string {
 
 export function renderHeader(current: Page): void {
   requireSession();
-  const who = personById('lucia').name.split(' ').slice(0, 2).join(' ');
+  const who = cuenta.who;
   const items: [Page, string, string][] = [
     ['inicio', 'Inicio', 'inicio.html'], ['agendar', 'Agendar consulta', 'agendar.html'], ['citas', 'Citas', 'citas.html'],
     ['servicios', 'Servicios', 'servicios.html'], ['menores', 'Mis menores', 'menores.html'], ['datos', 'Mis datos', 'mis-datos.html'],
   ];
   const links = items
-    .filter(([id]) => id !== 'menores' || hasMinors())
+    .filter(([id]) => id !== 'menores' || cuenta.hasMinors)
     .map(([id, label, href]) => `<a href="${href}"${id === current ? ' aria-current="page"' : ''}>${label}</a>`)
     .join('');
   const bar = document.querySelector<HTMLElement>('header.bar')!;
@@ -40,11 +40,12 @@ export function renderHeader(current: Page): void {
     <details class="menu"><summary>Menú</summary><nav class="menu-list" aria-label="Menú principal">${links}<button type="button" data-salir>Cerrar sesión (${esc(who)})</button></nav></details>
   </div>`;
   bar.querySelectorAll('[data-salir]').forEach((b) => b.addEventListener('click', signOut));
-  // Footer line of the demonstration: the data are simulated and can be reset.
+  // Footer line of the demonstration: the data come from the hospital database; payments are simulated (D-38).
   const foot = document.createElement('footer');
   foot.className = 'wrap demo-foot';
-  foot.innerHTML = `<p>Versión académica: datos de ejemplo y pagos simulados. Hoy en la demostración: martes 17 de noviembre de 2026, 9:30 a.&nbsp;m. <button type="button" class="linkbtn">Reiniciar datos de ejemplo</button></p>`;
-  foot.querySelector('button')!.addEventListener('click', () => { resetDemo(); location.reload(); });
+  const line = document.createElement('p');
+  line.textContent = 'Versión académica: datos de la base del hospital y pagos simulados.';
+  foot.append(line);
   document.body.appendChild(foot);
 }
 

@@ -31,6 +31,12 @@
             </div>
           </div>
           <form id="form" novalidate aria-labelledby="h-cambio">
+            <div class="fld" id="fld-actual">
+              <label for="actual">Contraseña temporal</label>
+              <p class="hint" id="actual-h">La que le entregaron y con la que acaba de entrar.</p>
+              <div class="ctl"><input id="actual" type="password" autocomplete="current-password" aria-required="true" aria-describedby="actual-h actual-err"></div>
+              <p class="msg err" id="actual-err"></p>
+            </div>
             <div class="fld" id="fld-nueva">
               <label for="nueva">Contraseña nueva</label>
               <p class="hint" id="nueva-h">No puede ser igual a la contraseña temporal.</p>

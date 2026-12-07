@@ -1,6 +1,6 @@
 // UI-C01 Iniciar sesión: one field for the patient's e-mail or a staff identifier (D-27), recognized by its format.
 import { $, show, fieldError, bindEye, bindCaps, busy } from '../ui';
-import { login } from './mock';
+import { HOME, login } from './servidor';
 
 const form = $<HTMLFormElement>('#form');
 const user = $<HTMLInputElement>('#usuario');
@@ -63,15 +63,7 @@ form.addEventListener('submit', async (e) => {
 
   const r = await busy(submit, 'Entrando…', () => login(v, pass.value));
   if (r.ok) {
-    sessionStorage.setItem('portal.sesion', JSON.stringify({ role: r.role, name: r.name }));
-    const home: Record<string, string> = { paciente: 'paciente/inicio.html', medico: 'medico/agenda.html' };
-    if (home[r.role]) {
-      location.href = home[r.role];
-      return;
-    }
-    // The staff portals are built role by role; their sign-in will open the role's home when each is ready.
-    $('#entro-texto').textContent = `Entró como ${r.name}. Su inicio se abre aquí cuando el portal de su rol esté listo.`;
-    show(done, true);
+    location.href = HOME[r.role];
     return;
   }
   switch (r.error) {
@@ -87,11 +79,11 @@ form.addEventListener('submit', async (e) => {
     case 'bloqueada':
       return showAlert('Hubo demasiados intentos fallidos con este dato. Por seguridad, espere 15 minutos e intente de nuevo.');
     case 'temporal':
-      // D-136 and D-149: with a temporary password the account can only change it.
-      location.href = `cambiar-contrasena.html?cuenta=${staff ? 'personal' : 'paciente'}`;
+      // D-136, D-149 and D-150: with a password set by someone else the account can only change it.
+      location.href = 'cambiar-contrasena.html';
       return;
     default:
-      return showAlert('No se pudo iniciar sesión. Intente de nuevo en unos minutos.');
+      return showAlert(r.message ?? 'No se pudo iniciar sesión. Intente de nuevo en unos minutos.');
   }
 });
 

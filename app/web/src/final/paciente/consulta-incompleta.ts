@@ -1,7 +1,7 @@
 // UI-P13 Consulta incompleta: administrative data of the case, never clinical content (D-57; D-81), and the choice
 // between a free follow-up booked within 48 hours (D-80) and a 100% refund with no administrator validation (D-79).
 import { cap, clock, longDate, mxn, parseDay, stamp } from './fechas';
-import { NOW, appointmentNow, caseById, chooseRefund, doctor, personById, refundDone, refundOf, specialty } from './mock';
+import { NOW, appointmentNow, caseById, chooseRefund, doctor, personById, refundDone, refundOf, specialty } from './datos';
 import { ICON, esc, fieldErr, param, renderHeader } from './portal';
 import { atTime } from './textos';
 

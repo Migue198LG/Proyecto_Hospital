@@ -1,7 +1,7 @@
 // UI-P06 Cancelar cita: online, before the start (D-36): 100% from 48 hours before, 50% from 24 hours, nothing under 24 hours;
 // an unpaid appointment has nothing to refund and a free follow-up is lost without refund (D-80). Services are not cancelable (D-78).
 import { cap, clock, longDate, mxn, parseDay, stamp } from './fechas';
-import { NOW, STATUS, appointmentNow, cancelAppointment, doctor, hoursBefore, personById, refundPct, specialty, startOf } from './mock';
+import { NOW, STATUS, appointmentNow, cancelAppointment, doctor, hoursBefore, personById, refundPct, specialty, startOf } from './datos';
 import { ICON, esc, param, renderHeader } from './portal';
 
 renderHeader('citas');

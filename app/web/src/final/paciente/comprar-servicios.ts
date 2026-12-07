@@ -1,7 +1,7 @@
 // UI-P10 Comprar servicios, step 1: person and services by area (D-83). Services are bought apart from consultations and are
 // never linked to a prescription (D-77); the purchase is paid online at the end and nothing is created until it is paid (D-138).
 import { mxn } from './fechas';
-import { SERVICES, SERVICE_AREAS, ageOf, peopleNow, service } from './mock';
+import { SERVICES, SERVICE_AREAS, ageOf, peopleNow, service, SELF_ID } from './datos';
 import { ICON, SVC_DRAFT, type SvcDraft, esc, fieldErr, readSvcDraft, renderHeader, steps } from './portal';
 
 renderHeader('servicios');
@@ -9,7 +9,7 @@ const main = document.querySelector<HTMLElement>('#contenido')!;
 const people = peopleNow();
 const hasKids = people.some((p) => p.kind !== 'self');
 const prev = readSvcDraft();
-const st = { persona: prev?.personId ?? 'lucia', area: 'todas', picked: prev?.svcIds ?? ([] as string[]), tried: false };
+const st = { persona: prev?.personId ?? SELF_ID, area: 'todas', picked: prev?.svcIds ?? ([] as string[]), tried: false };
 
 function render(): void {
   const persona = people.find((p) => p.id === st.persona) ?? people[0];

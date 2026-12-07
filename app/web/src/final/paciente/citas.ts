@@ -1,7 +1,7 @@
 // UI-P05 Citas: the patient's and their minors' appointments with filters, and the detail of the chosen one.
 // The portal shows no prescription content (D-142): an attended appointment shows only the folio of the printed prescription.
 import { cap, clock, groups, longDate, mxn, parseDay, stamp } from './fechas';
-import { type Appointment, type Case, NOW, STATUS, ageOf, appointments, cases, doctor, hoursBefore, payBy, peopleNow, personById, refundDone, refundOf, specialty } from './mock';
+import { type Appointment, type Case, NOW, STATUS, ageOf, appointments, cases, doctor, hoursBefore, payBy, peopleNow, personById, refundDone, refundOf, specialty, SELF_ID } from './datos';
 import { ICON, esc, param, renderHeader } from './portal';
 import { payAction, statusTag } from './textos';
 
@@ -70,7 +70,7 @@ function detail(a: Appointment): string {
   const c = a.caseId ? cs.find((x) => x.id === a.caseId) : null;
   const r = refundOf(a.folio);
   const det: [string, string, string?][] = [['Estado', statusTag(a).text], ['Paciente', kid ? `${p.name}, ${ageOf(p)} años` : p.name]];
-  if (kid) det.push([p.relation === 'Padre' ? 'Tutor' : 'Tutora', personById('lucia').name]);
+  if (kid) det.push([p.relation === 'Padre' ? 'Tutor' : 'Tutora', personById(SELF_ID).name]);
   det.push(['Especialidad', specialty(a.espId).name], ['Médico', doc.name], ['Fecha', cap(longDate(parseDay(a.day), true))], ['Horario', `${clock(a.start)} a ${clock(a.start + 120)}`]);
   if (upcoming(a) || a.status === 6) det.push(['Consultorio', doc.office]);
   if (a.free) det.push(['Importe', 'Sin costo'], ['Cita original', a.free.originFolio], ...(a.free.caseId ? [['Caso', a.free.caseId] as [string, string]] : []), ['Si la cancela', 'Sin reembolso; pierde la cita sin costo']);

@@ -1,7 +1,7 @@
 // UI-P01 Inicio del paciente: next appointment, pending payments, paid appointments, incomplete-consultation cases and minors.
 // The home never shows an in-hospital payment order (D-56).
 import { stamp } from './fechas';
-import { type Appointment, type Case, NOW, appointments, cases, doctor, peopleNow, personById } from './mock';
+import { type Appointment, type Case, NOW, appointments, cases, doctor, peopleNow, personById, SELF_ID } from './datos';
 import { ICON, esc, renderHeader } from './portal';
 import { arrival, docName, espName, payAction, when } from './textos';
 
@@ -63,7 +63,7 @@ function caseNotice(list: { c: Case; a: Appointment }[], kid: string): string {
 async function load(): Promise<void> {
   const [all, cs] = await Promise.all([appointments(), cases()]);
   const people = peopleNow();
-  const self = all.filter((a) => a.personId === 'lucia');
+  const self = all.filter((a) => a.personId === SELF_ID);
   const kidsIds = people.filter((p) => p.kind === 'minor').map((p) => p.id);
   const kids = all.filter((a) => kidsIds.includes(a.personId));
   const due = (l: Appointment[]) => l.filter((a) => a.status === 1).sort(byStart);
@@ -71,7 +71,7 @@ async function load(): Promise<void> {
   const nextOf = (l: Appointment[]) => [...due(l), ...paid(l)].sort(byStart)[0];
   const openCases = (ids: string[]) => cs.filter((c) => !c.choice).map((c) => ({ c, a: all.find((a) => a.folio === c.folio)! })).filter(({ a }) => ids.includes(a.personId));
 
-  let html = `<div class="home">${hero(nextOf(self), false)}<div class="boxes">${box('due', due(self), false, 'h2')}${box('paid', paid(self), false, 'h2')}</div>${caseNotice(openCases(['lucia']), '')}`;
+  let html = `<div class="home">${hero(nextOf(self), false)}<div class="boxes">${box('due', due(self), false, 'h2')}${box('paid', paid(self), false, 'h2')}</div>${caseNotice(openCases([SELF_ID]), '')}`;
 
   const minors = people.filter((p) => p.kind !== 'self');
   if (minors.length) {

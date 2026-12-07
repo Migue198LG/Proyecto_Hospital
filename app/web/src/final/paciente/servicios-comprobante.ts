@@ -1,7 +1,7 @@
 // UI-P10 Confirmación: receipt of a paid service purchase, with each service's hour, laboratory and arrival window.
 // Services are paid once (never charged again at the cash desk) and are neither cancelable nor refundable (D-78; D-83).
 import { cap, clock, longDate, mxn, parseDay, stamp } from './fechas';
-import { labOf, personById, purchaseNow, service } from './mock';
+import { labOf, personById, purchaseNow, service } from './datos';
 import { ICON, esc, param, renderHeader, steps } from './portal';
 
 renderHeader('servicios');

@@ -1,6 +1,32 @@
 // Owner: team api. Other teams change this file only through a reviewed PR.
 // The only place that calls fetch: every failure arrives as ApiClientError with the server's code and Spanish message.
 import type {
+  AppointmentPaymentDetail,
+  BookAppointmentRequest,
+  BookAppointmentResponse,
+  CancelAppointmentResponse,
+  CancellationPreview,
+  ChangeLoginEmailRequest,
+  HealthProfile,
+  LinkMinorRequest,
+  LinkMinorResponse,
+  MinorItem,
+  PatientAppointment,
+  PatientPrescriptionItem,
+  PatientServiceItem,
+  PatientServiceResult,
+  PayAppointmentRequest,
+  PayAppointmentResponse,
+  PurchaseServicesRequest,
+  PurchaseServicesResponse,
+  RefundItem,
+  UpdateContactRequest,
+  WithdrawAllergyRequest,
+  AddAllergyRequest,
+  ChangePasswordRequest,
+  RegisterPatientRequest,
+  RegisterPatientResponse,
+  ReportMeasurementRequest,
   AccountStateResponse,
   AppointmentStatusLogItem,
   CatalogChangeLogItem,
@@ -98,6 +124,7 @@ async function request<T>(path: string, init: RequestInit = {}, canTimeOut = tru
   } finally {
     clearTimeout(timer);
   }
+  if (res.status === 204) return undefined as T; // sign-out and password changes answer with no body
   const data: unknown = await res.json().catch(() => undefined);
   if (!res.ok) {
     if (res.status === 401 && isApiError(data) && data.code === 'SESSION_INVALID') location.assign(LOGIN_PAGE);
@@ -109,7 +136,14 @@ async function request<T>(path: string, init: RequestInit = {}, canTimeOut = tru
 
 const post = <T>(path: string, body: unknown): Promise<T> =>
   request<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, false);
+// Payments and purchases carry an Idempotency-Key header (UUID): a retry with the same key returns the stored result
+const postKey = <T>(path: string, body: unknown, key: string): Promise<T> =>
+  request<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) }, false);
+const del = <T>(path: string): Promise<T> => request<T>(path, { method: 'DELETE' }, false);
+const patch = <T>(path: string, body: unknown): Promise<T> =>
+  request<T>(path, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, false);
 const enc = (value: number | string): string => encodeURIComponent(String(value));
+const healthBase = (patientId?: number): string => (patientId === undefined ? '/api/me/health' : `/api/patients/${enc(patientId)}/health`);
 
 /** Filters of a log read: local dates YYYY-MM-DD, both ends included; folio for the appointment logs, serviceId for the catalog log. */
 export interface LogFilter {
@@ -133,7 +167,34 @@ function logQuery(f: LogFilter): string {
 export const api = {
   login: (body: LoginRequest) => post<SessionInfo>('/api/auth/login', body),
   session: () => request<SessionInfo>('/api/auth/session'),
-  logout: () => post<unknown>('/api/auth/logout', {}),
+  logout: () => post<undefined>('/api/auth/logout', {}),
+  register: (body: RegisterPatientRequest) => post<RegisterPatientResponse>('/api/auth/register', body),
+  // Own password: the patient at /api/me, staff at /api/staff/me (D-64; D-150)
+  changePassword: (staff: boolean, body: ChangePasswordRequest) => patch<undefined>(staff ? '/api/staff/me/password' : '/api/me/password', body),
+  reportMeasurement: (body: ReportMeasurementRequest, patientId?: number) => post<HealthProfile>(`${healthBase(patientId)}/measurements`, body),
+  addAllergy: (body: AddAllergyRequest, patientId?: number) => post<HealthProfile>(`${healthBase(patientId)}/allergies`, body),
+  // Patient portal (patient session; patientId selects the own record or a linked minor, SPEC-009/CA-08)
+  health: (patientId?: number) => request<HealthProfile>(healthBase(patientId)),
+  withdrawAllergy: (allergyId: number, body: WithdrawAllergyRequest, patientId?: number) =>
+    post<HealthProfile>(`${healthBase(patientId)}/allergies/${enc(allergyId)}/withdraw`, body),
+  updateProfile: (body: UpdateContactRequest) => patch<unknown>('/api/me/profile', body),
+  changeEmail: (body: ChangeLoginEmailRequest) => patch<undefined>('/api/me/email', body),
+  minors: () => request<MinorItem[]>('/api/me/minors'),
+  linkMinor: (body: LinkMinorRequest) => post<LinkMinorResponse>('/api/me/minors', body),
+  unlinkMinor: (patientId: number) => del<unknown>(`/api/me/minors/${enc(patientId)}`),
+  patientAppointments: (patientId: number) => request<PatientAppointment[]>(`/api/patients/${enc(patientId)}/appointments`),
+  patientRefunds: (patientId: number) => request<RefundItem[]>(`/api/patients/${enc(patientId)}/refunds`),
+  patientFreeBenefits: (patientId: number) => request<FreeBenefitItem[]>(`/api/patients/${enc(patientId)}/free-appointments`),
+  patientPrescriptions: (patientId: number) => request<PatientPrescriptionItem[]>(`/api/patients/${enc(patientId)}/prescriptions`),
+  bookAppointment: (body: BookAppointmentRequest) => post<BookAppointmentResponse>('/api/appointments', body),
+  bookFreeOwn: (folio: string, body: BookFreeAppointmentRequest) => post<FreeAppointmentResponse>(`/api/appointments/${enc(folio)}/free-appointment`, body),
+  paymentDetail: (folio: string, patientId: number) => request<AppointmentPaymentDetail>(`/api/appointments/${enc(folio)}?patientId=${enc(patientId)}`),
+  payAppointment: (folio: string, body: PayAppointmentRequest, key: string) => postKey<PayAppointmentResponse>(`/api/appointments/${enc(folio)}/payment`, body, key),
+  cancellationPreview: (folio: string, patientId: number) => request<CancellationPreview>(`/api/appointments/${enc(folio)}/cancellation?patientId=${enc(patientId)}`),
+  cancelAppointment: (folio: string, patientId: number) => post<CancelAppointmentResponse>(`/api/appointments/${enc(folio)}/cancel`, { patientId }),
+  patientServices: (patientId: number) => request<PatientServiceItem[]>(`/api/services?patientId=${enc(patientId)}`),
+  purchaseServices: (body: PurchaseServicesRequest, key: string) => postKey<PurchaseServicesResponse>('/api/services/purchases', body, key),
+  serviceResult: (requestId: number, patientId: number) => request<PatientServiceResult>(`/api/services/${enc(requestId)}/result?patientId=${enc(patientId)}`),
   specialties: () => request<Specialty[]>('/api/specialties'),
   // Reception (hospital network only; never clinical, payment or result data)
   arrivals: () => request<ArrivalItem[]>('/api/staff/arrivals'),

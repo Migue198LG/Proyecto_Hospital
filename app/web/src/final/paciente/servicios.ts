@@ -1,7 +1,7 @@
 // UI-P11 Servicios: every service bought for the patient and their minors, with place, technician, arrival and result.
 // Services are paid when bought and are neither cancelable nor refundable (D-78; D-83); one service takes one hour.
 import { cap, clock, longDate, mxn, parseDay, stamp } from './fechas';
-import { NOW, type Purchase, type ServiceItem, labOf, peopleNow, personById, purchases, service } from './mock';
+import { NOW, type Purchase, type ServiceItem, labOf, peopleNow, personById, purchases, service } from './datos';
 import { ICON, esc, renderHeader } from './portal';
 
 renderHeader('servicios');

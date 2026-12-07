@@ -1,7 +1,7 @@
 // UI-P02 Mis datos: personal data (phone and gender editable), e-mail and password (D-64), and reported health data (D-61; D-66).
 // What the doctor recorded in consultation is shown apart and cannot be changed here. Prescriptions are printed at closure (D-142).
 import { longDate, parseDay } from './fechas';
-import { type Allergy, type Measure, ageOf, addAllergy, changeEmail, changePassword, health, me, saveContact, saveMeasure, withdrawAllergy } from './mock';
+import { type Allergy, type Measure, ageOf, addAllergy, changeEmail, changePassword, health, me, saveContact, saveMeasure, withdrawAllergy } from './datos';
 import { ICON, esc, focusLater, renderHeader } from './portal';
 
 renderHeader('datos');
@@ -189,7 +189,7 @@ main.addEventListener('submit', async (e) => {
     if (!cur) return set('Escriba su contraseña actual.', 'pw');
     if (nueva.length < 8) return set('La nueva contraseña debe tener al menos 8 caracteres.', 'new');
     if (nueva !== rep) return set('Las contraseñas nuevas no coinciden. Escríbala igual en los dos campos.', 'rep');
-    const r = await changePassword(cur);
+    const r = await changePassword(cur, nueva);
     if (!r.ok) return set('La contraseña actual no es correcta.', 'pw');
     return set('Listo. Su contraseña cambió.', '');
   }

@@ -1,7 +1,7 @@
 // UI-P10 Revisión y pago: the services are paid online in this step and the purchase exists only once paid (D-83).
 // A rejected payment buys nothing and records no charge (D-138); a payment with no answer is not retried blindly (D-145).
 import { cap, clock, longDate, mxn, parseDay } from './fechas';
-import { buyServices, labOf, personById, service } from './mock';
+import { buyServices, labOf, personById, service } from './datos';
 import { ICON, SVC_DRAFT, esc, readSvcDraft, renderHeader, steps } from './portal';
 
 renderHeader('servicios');
