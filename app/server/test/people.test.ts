@@ -90,7 +90,7 @@ describe('doctor registration (D-27, D-35, SPEC-011)', () => {
     assert.ok(!JSON.stringify(again.body).includes(r.body.initialPassword));
   });
 
-  it('a doctor registered by reception must change the initial password before anything else (D-119, finding F28)', async () => {
+  it('a doctor registered by reception must change the initial password before anything else (D-150, finding F28)', async () => {
     const rec = await login('REC-00001');
     const r = await call('POST', '/api/staff/reception/doctors', { cookie: rec, body: doctor(9) });
     const signIn = await call('POST', '/api/auth/login', { body: { access: r.body.identifier, password: r.body.initialPassword } });

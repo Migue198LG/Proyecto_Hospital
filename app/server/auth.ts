@@ -90,7 +90,7 @@ export const attachSession: RequestHandler = async (req: Request, res: Response,
   next();
 };
 
-// The only requests a session with the must-change-password flag may make (D-119): method plus exact path. Anything else, spelling variants
+// The only requests a session with the must-change-password flag may make (D-150): method plus exact path. Anything else, spelling variants
 // included, is refused, because only an exact match passes xd
 const OPEN_WHILE_MUST_CHANGE = new Set(['GET /api/auth/session', 'POST /api/auth/logout', 'POST /api/auth/login', 'PATCH /api/me/password', 'PATCH /api/staff/me/password']);
 

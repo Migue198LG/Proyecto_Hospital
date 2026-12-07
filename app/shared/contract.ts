@@ -427,7 +427,7 @@ export interface SessionInfo {
   displayName: string;
   identifier: string | null;
   patients: SessionPatient[];
-  /** True while the password was set by someone else (D-119): only session read, sign-out, sign-in and the own password change are open */
+  /** True while the password was set by someone else (D-150): only session read, sign-out, sign-in and the own password change are open */
   mustChangePassword: boolean;
 }
 

@@ -49,7 +49,7 @@ export function createApp(): express.Express {
   app.use('/api', requireSameOrigin);
   app.use(express.json());
   app.use('/api', attachSession);
-  // Deny by default for a session whose password someone else set (D-119; finding F1): only the five exact pairs stay open xd
+  // Deny by default for a session whose password someone else set (D-150; finding F1): only the five exact pairs stay open xd
   app.use('/api', requirePasswordChangeDone);
 
   let healthWarned = false;

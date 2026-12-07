@@ -660,7 +660,7 @@ describe('own credentials (CA-14, CA-15, CA-16)', () => {
   });
 });
 
-describe('forced password change (D-119; findings F1, F3, F28)', () => {
+describe('forced password change (D-150; findings F1, F3, F28)', () => {
   const NEW = 'Clave-Nueva-2026';
   const change = (cookie: string, body: Record<string, string>, from = INSIDE) => call('PATCH', '/api/staff/me/password', { cookie, from, body });
 
@@ -753,7 +753,7 @@ describe('forced password change (D-119; findings F1, F3, F28)', () => {
     assert.notEqual((await call('GET', '/api/staff/cashier/sales', { cookie: c })).body?.code, 'PASSWORD_CHANGE_REQUIRED');
   });
 
-  it('a forced change revokes the other sessions even when PASSWORD_REVOKE_OTHER_SESSIONS is off; a voluntary one then keeps them (review of D-119)', async () => {
+  it('a forced change revokes the other sessions even when PASSWORD_REVOKE_OTHER_SESSIONS is off; a voluntary one then keeps them (review of D-150)', async () => {
     const saved = config.session.revokeOtherSessionsOnPasswordChange;
     config.session.revokeOtherSessionsOnPasswordChange = false;
     try {

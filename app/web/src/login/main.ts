@@ -1,4 +1,4 @@
-// Owner: server/DB team (project owner), UI-C01 and UI-C05. Minimal sign-in screen (one access field and the password) plus the change-password form for a forced first change or ?cambiar=1 (D-119). xd
+// Owner: server/DB team (project owner), UI-C01 and UI-C05. Minimal sign-in screen (one access field and the password) plus the change-password form for a forced first change or ?cambiar=1 (D-150). xd
 import '../style.css';
 import { api, ApiClientError } from '../api.js';
 import type { ChangePasswordRequest, Role, SessionInfo } from '../../../shared/contract.js';
@@ -141,7 +141,7 @@ async function sendPasswordChange(role: Role, body: ChangePasswordRequest): Prom
   throw new Error(texts[code] ?? (serverMessage || 'Ocurrió un error inesperado.'));
 }
 
-// UI-C05: change-password form; "forced" adds the explanatory line (D-119) xd
+// UI-C05: change-password form; "forced" adds the explanatory line (D-150) xd
 function showChangeForm(info: SessionInfo, forced: boolean): void {
   const field = (id: string, label: string, autocomplete: string, first: boolean) => {
     const input = el('input', {

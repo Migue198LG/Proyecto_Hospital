@@ -43,7 +43,7 @@ Settings of the stack (all in `.env`; `.env.example` explains them):
 
 ### Demo accounts
 
-All seeded accounts share one public, fictitious demonstration password: **`demo-hospital-2026`**. It is the only credential that may be published; it works only on the seeded accounts of this academic version. The accounts are in `espanol/DB/007_datos_prueba.sql`; each is stored as an Argon2id hash (D-88). An account that reception or the administrator creates during the demonstration starts with a generated password that is shown once; at its first sign-in the person must change it (screen UI-C05, D-119). Anyone signed in can change their own password at `/login.html?cambiar=1`.
+All seeded accounts share one public, fictitious demonstration password: **`demo-hospital-2026`**. It is the only credential that may be published; it works only on the seeded accounts of this academic version. The accounts are in `espanol/DB/007_datos_prueba.sql`; each is stored as an Argon2id hash (D-88). An account that reception or the administrator creates during the demonstration starts with a generated password that is shown once; at its first sign-in the person must change it (screen UI-C05, D-150). Anyone signed in can change their own password at `/login.html?cambiar=1`.
 
 | Role | Access value (type it as is) | Notes |
 | --- | --- | --- |
@@ -352,7 +352,7 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 - An authenticated actor in the appointment status log: bookings from the app record the session's account (the patient's or the guardian's) through the mandatory `@id_cuenta_actor` of `usp_agendar_cita` (015).
 - HTTPS between the browser and the server (`SESSION_COOKIE_SECURE=true` once the site uses it).
 - Hardening the security scan of 2026-12-07 left pending (SPEC-021, "Verification and result"): a per-address limit on `POST /api/auth/login` before hashing; a `Host` allowlist built from `APP_ORIGIN` against DNS rebinding; an aggregate limit per IPv6 prefix and a global ceiling on self-registrations; and a `pageshow` handler in `app/web` so a page restored from the back-forward cache after sign-out does not show patient data.
-- Points the same scan left to the owner (forcing the change of a generated first password and the own-password change of reception, cashier and administrator are built since D-119): the lock per access value from any address, which lets anyone lock an account for 15 minutes (CA-18 of SPEC-009, D-103); the distinct "CURP taken" and "e-mail taken" answers (D-60); the reception correction of a claimed CURP that D-64 promises; and a cap on held or future appointments per patient.
+- Points the same scan left to the owner (forcing the change of a generated first password and the own-password change of reception, cashier and administrator are built since D-150): the lock per access value from any address, which lets anyone lock an account for 15 minutes (CA-18 of SPEC-009, D-103); the distinct "CURP taken" and "e-mail taken" answers (D-60); the reception correction of a claimed CURP that D-64 promises; and a cap on held or future appointments per patient.
 
 All of this is deferred to the final submission (`docs/09-roadmap.md`, "Deferred to the final submission: security hardening"). `DB_TRUST_SERVER_CERTIFICATE=true` is acceptable only when the database runs on the same laptop as the server.
 

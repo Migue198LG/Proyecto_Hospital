@@ -22,7 +22,7 @@ interface ActorRow {
   patientId: number | null;
   employeeId: number | null;
   doctorId: number | null;
-  mustChangePassword: unknown; // bit column of usp_leer_actor_sesion (D-119) xd
+  mustChangePassword: unknown; // bit column of usp_leer_actor_sesion (D-150) xd
 }
 
 // The session procedures answer two result sets: the account and the patients it may act for xd
