@@ -1,5 +1,7 @@
 # App del hospital: ejecutarla con la base de datos real
 
+> **Front (2026-12-07):** a petición del dueño se eliminaron las páginas de la segunda entrega (`/login.html`, `agendar`, `comprobante`, `mis-citas`, `medico`, `recepcion`, `caja`, `admin`). La raíz `/` ahora abre el front final en `/final/index.html` (acceso, portal del paciente y portal del médico). Sus pantallas todavía funcionan con datos simulados (`mock.ts`) y aún no se conectan a la API, y las pantallas de recepción, caja y administración faltan por construir; el servidor, la API y la base de datos de abajo no cambian.
+
 > **Estado (2026-12-05):** los scripts de la base `001`–`025` están en `main` (`025`, la revisión final, con el PR 27); constrúyelos con `hospital_completo.sql`. El inicio de sesión (`/login.html`), el corte de identidad y los módulos restantes (personas, listas de llegadas, consultas, servicios, cancelaciones, pagos, caja, administración) se fusionaron el 2026-12-05 (PR 24). Las secciones 7 y 8 se escribieron antes y todavía pueden describir el flujo anterior (por ejemplo el selector de pacientes de demostración); donde no coincidan con la pantalla de inicio de sesión, entra con las cuentas de «Cuentas de demostración».
 
 ## 1. Qué es
@@ -43,7 +45,7 @@ Ajustes de la pila (todos en `.env`; `.env.example` los explica):
 
 ### Cuentas de demostración
 
-Todas las cuentas sembradas comparten una contraseña de demostración pública y ficticia: **`demo-hospital-2026`**. Es la única credencial que puede publicarse; solo sirve en las cuentas sembradas de esta versión académica. Las cuentas están en `espanol/DB/007_datos_prueba.sql`; cada una se guarda como un hash Argon2id (D-88). Una cuenta que recepción o el administrador crean durante la demostración empieza con una contraseña generada que se muestra una sola vez; en su primer inicio de sesión la persona debe cambiarla (pantalla UI-C05, D-150). Cualquier persona con sesión puede cambiar su contraseña en `/login.html?cambiar=1`.
+Todas las cuentas sembradas comparten una contraseña de demostración pública y ficticia: **`demo-hospital-2026`**. Es la única credencial que puede publicarse; solo sirve en las cuentas sembradas de esta versión académica. Las cuentas están en `espanol/DB/007_datos_prueba.sql`; cada una se guarda como un hash Argon2id (D-88). Una cuenta que recepción o el administrador crean durante la demostración empieza con una contraseña generada que se muestra una sola vez; en su primer inicio de sesión la persona debe cambiarla (pantalla UI-C05, D-150). El front final cambia la contraseña en `/final/cambiar-contrasena.html` (simulado hasta que se conecte a la API).
 
 | Rol | Valor de acceso (escríbelo tal cual) | Notas |
 | --- | --- | --- |
@@ -128,7 +130,7 @@ npm run build
 npm start
 ```
 
-Abre http://localhost:3000. Revisa http://localhost:3000/api/health: debe mostrar `{"ok":true,"db":"up"}`.
+Abre http://localhost:3000 (redirige a `/final/index.html`). Revisa http://localhost:3000/api/health: debe mostrar `{"ok":true,"db":"up"}`.
 
 En modo base de datos el servidor también ejecuta un barrido cada 60 segundos (D-89): vence las citas sin pagar que pasaron su plazo de 8 horas, marca como No acudió las consultas pagadas sin llegada 15 minutos después de su inicio y sin consulta iniciada (D-91; sin reembolso, y recepción no la registra) y completa los reembolsos simulados después de `REFUND_SIMULATED_DELAY_MINUTES` (5 por omisión; el retraso es una pregunta abierta en SPEC-013). Por eso la base cambia sola mientras el servidor corre: un reembolso "en proceso" pasa a "completado" unos minutos después. Las lecturas y las cancelaciones aplican por su cuenta la misma inasistencia, así que una cita que ya rebasó ese punto se lee como No acudió antes de que corra el barrido.
 
