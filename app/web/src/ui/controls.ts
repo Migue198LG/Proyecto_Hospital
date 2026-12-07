@@ -36,18 +36,27 @@ export interface FieldProps {
   error?: string;
   type?: string;
   hint?: string;
+  autocomplete?: string;
+  inputmode?: string;
+  placeholder?: string;
+  attrs?: Record<string, string>;
   onInput: (value: string) => void;
 }
 
 export function field(p: FieldProps): HTMLElement {
-  const input = el('input', { class: 'min-h-11 w-full rounded-md border border-line px-3 py-2', attrs: { id: p.id, type: p.type ?? 'text', autocomplete: 'off' } });
+  const attrs: Record<string, string> = { id: p.id, type: p.type ?? 'text', autocomplete: p.autocomplete ?? 'off' };
+  if (p.inputmode) attrs.inputmode = p.inputmode;
+  if (p.placeholder) attrs.placeholder = p.placeholder;
+  Object.assign(attrs, p.attrs);
+  const input = el('input', { class: 'min-h-11 w-full rounded-md border border-line px-3 py-2', attrs });
   input.value = p.value;
   input.addEventListener('input', () => p.onInput(input.value));
   const parts: Node[] = [el('label', { class: 'font-medium', text: p.label, attrs: { for: p.id } })];
-  if (p.hint) parts.push(el('p', { class: 'text-sm text-ink-soft', text: p.hint }));
+  if (p.hint) parts.push(el('p', { class: 'text-sm text-ink-soft', text: p.hint, attrs: { id: `${p.id}-hint` } }));
   parts.push(input);
+  const described = [p.hint ? `${p.id}-hint` : '', p.error ? `${p.id}-error` : ''].filter(Boolean).join(' ');
+  if (described) input.setAttribute('aria-describedby', described);
   if (p.error) {
-    input.setAttribute('aria-describedby', `${p.id}-error`);
     input.setAttribute('aria-invalid', 'true');
     parts.push(el('p', { class: 'text-sm text-error', text: p.error, attrs: { id: `${p.id}-error` } }));
   }
@@ -84,16 +93,23 @@ export function focusFirstError(root: HTMLElement): void {
   root.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus();
 }
 
+// Input types that support a selection range (e-mail and number do not).
+const TYPED = new Set(['text', 'password', 'search', 'tel', 'url']);
+
 // Redraws and puts the focus back on the same control (by id, or by radio name and value), so arrow keys keep working.
 export function keepFocus(root: HTMLElement, draw: () => void): void {
   const active = document.activeElement;
   const input = active instanceof HTMLInputElement ? active : undefined;
   const id = active instanceof HTMLElement && root.contains(active) ? active.id : '';
+  const caret = input && TYPED.has(input.type) ? [input.selectionStart, input.selectionEnd] : undefined;
   draw();
   if (input?.type === 'radio' && input.name) {
     root.querySelector<HTMLElement>(`input[name="${CSS.escape(input.name)}"][value="${CSS.escape(input.value)}"]`)?.focus();
   } else if (id) {
-    document.getElementById(id)?.focus();
+    const next = document.getElementById(id);
+    next?.focus();
+    // A redraw while typing keeps the caret where it was.
+    if (caret && next instanceof HTMLInputElement && TYPED.has(next.type)) next.setSelectionRange(caret[0], caret[1]);
   }
 }
 

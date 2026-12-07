@@ -62,3 +62,18 @@ export function hospitalDay(iso: string = new Date().toISOString()): string {
   const { year, month, day } = hospitalParts(iso);
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
+
+// Minutes after midnight in hospital time: '2026-12-01T09:30:00-06:00' -> 570
+export function hospitalMinutes(iso: string): number {
+  const { hour, minute } = hospitalParts(iso);
+  return hour * 60 + minute;
+}
+
+// 'YYYY-MM-DD' -> 'Jueves 5 de noviembre de 2026'
+export const formatDay = (day: string): string => formatDate(`${day}T12:00:00-06:00`);
+
+// 'Jueves 5 de noviembre de 2026, 9:00 a. m.'
+export const formatDateTime = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
+
+// A línea de captura in blocks of four digits.
+export const formatReference = (ref: string): string => ref.replace(/(\d{4})(?=\d)/g, '$1 ');
