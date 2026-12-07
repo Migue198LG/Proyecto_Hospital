@@ -79,8 +79,8 @@ Documentos (enlaces desde esta carpeta):
 
 - [README del repositorio](../../README.md): reglas generales de Git y del proyecto.
 - [Contrato de la API](../../../app/shared/contract.ts)
-- [Cliente de la API](../../../app/web/src/api.ts)
-- [Ayudantes de sesión](../../../app/web/src/shared/session.ts)
+- `Cliente de la API`
+- `Ayudantes de sesión`
 - [Vista UI-P03 en el diseño de vistas](../../docs/04-view-design.md)
 - [Decisiones D-85 (pila tecnológica), D-86 (los lienzos mandan) y D-69 (edad y especialidad)](../../docs/00-context.md)
 - [Reglas de negocio de la cita](../../docs/03-business-rules.md)

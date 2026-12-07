@@ -35,14 +35,14 @@ UQ_RE = re.compile(r"\bUQ\s+(?P<name>uq_[a-z0-9_]+)(?:\s+filtered)?(?:\s*\((?P<c
                    r"(?:\s+where\s+(?P<where>.*))?")
 # Home tables per panel; every dictionary table must appear exactly once. xd
 PANELS = [
-    ("er-logical-scheduling-payments", ["schedule_block", "doctor_unavailability", "appointment_status", "cancellation_policy",
+    ("er-logical-scheduling-payments", ["schedule_block", "appointment_status", "cancellation_policy",
                                         "appointment", "cancellation_request", "service_booking", "payment_reference",
                                         "payment_provider_event", "online_payment", "refund_request",
                                         "guardian_access_grant", "consultation_follow_up_case",
                                         "appointment_replacement"]),  # D-36 case; D-42/D-43 free replacements xd
     ("er-logical-people-clinical", ["role", "user_account", "employee", "doctor", "patient", "self_reported_health_entry",
                                     "medical_record", "patient_allergy",
-                                    "patient_condition", "prescription", "prescription_addendum",
+                                    "patient_condition", "prescription",
                                     "prescription_item", "prescription_service_item", "technician",
                                     "guardian",
                                     "patient_guardian"]),  # D-33/D-34 additions; D-46 self-reported entries; D-55 prescription as consultation record; D-76 removed the e-mail tables; D-77 service lines xd

@@ -192,7 +192,7 @@ Documents (links from this folder):
 - [Decisions D-*](../../../docs/00-context.md)
 - [Business rules](../../../docs/03-business-rules.md)
 - [View design UI-D01 to UI-D06 and UI-C01 to UI-C03](../../../docs/04-view-design.md)
-- [API contract](../../../app/shared/contract.ts) and [API client](../../../app/web/src/api.ts)
+- [API contract](../../../app/shared/contract.ts) and `API client`
 
 Golden rule (D-86): the canvases are the source of what is built. If a document and a canvas disagree, follow the canvas and tell the owner.
 

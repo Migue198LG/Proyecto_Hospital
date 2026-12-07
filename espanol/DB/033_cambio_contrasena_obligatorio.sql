@@ -1,6 +1,6 @@
 /*
   033_cambio_contrasena_obligatorio.sql xd
-  Decision D-119 del dueno (2026-12-07), respuesta a los hallazgos F1, F3 y F28 del escaneo de Claude Security: una cuenta cuya contrasena fijo otra
+  Decision D-150 del dueno (2026-12-07), respuesta a los hallazgos F1, F3 y F28 del escaneo de Claude Security: una cuenta cuya contrasena fijo otra
   persona debe cambiarla antes de usar el sistema. Se puede volver a correr: la columna se agrega solo si falta y lo demas es CREATE OR ALTER xd
   1) cuenta_usuario.debe_cambiar_contrasena bit NOT NULL DEFAULT 0. Las cuentas existentes (semillas y demostracion) y el alta propia del paciente
      quedan en 0; las cuentas de personal que crea recepcion o el administrador (usp_crear_cuenta_personal: doctor, recepcionista y cajero) y las de

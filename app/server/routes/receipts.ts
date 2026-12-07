@@ -20,7 +20,7 @@ export const receiptsRouter = Router();
 const FOLIO = /^CIT-\d{4}-\d{6}$/;
 
 // "dd/mm/aaaa hh:mm" in the hospital's fixed -06:00 offset, 24-hour; the receipt text is Spanish xd
-function localText(value: string | null): string {
+export function localText(value: string | null): string {
   if (!value) return 'No disponible';
   const iso = value.length > 19 ? value : toOffsetIso(new Date(value));
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 16)}`;

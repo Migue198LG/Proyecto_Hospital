@@ -111,7 +111,7 @@ La primera línea de comentario de cada archivo dice quién es su dueño. Conser
 
    Deja `USE_MOCKS=true` por ahora.
 
-2. Lee el código en este orden: [contract.ts](../../../app/shared/contract.ts), [errors.ts](../../../app/server/errors.ts), [db.ts](../../../app/server/db.ts), [dbNames.ts](../../../app/server/dbNames.ts), luego tus tres rutas y [api.ts](../../../app/web/src/api.ts).
+2. Lee el código en este orden: [contract.ts](../../../app/shared/contract.ts), [errors.ts](../../../app/server/errors.ts), [db.ts](../../../app/server/db.ts), [dbNames.ts](../../../app/server/dbNames.ts), luego tus tres rutas y `api.ts`.
 
 3. Entiende cómo una ruta llega a la base de datos. Así funciona hoy:
    - `execProc(name, inputs)` en `db.ts` llama a un procedimiento almacenado. Cada entrada es `{ type: sql.Int, value: 5 }` y la clave es el nombre del parámetro sin `@`. Devuelve la lista de conjuntos de resultados, así que `const [rows] = await execProc(...)` da el primero.

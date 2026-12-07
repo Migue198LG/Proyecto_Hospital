@@ -28,7 +28,7 @@ interface MockAccount {
   deactivatedAt: string | null;
   reactivatedAt: string | null;
   hash: string;
-  mustChange: boolean; // D-119: password set by someone else, not yet changed by its owner xd
+  mustChange: boolean; // D-150: password set by someone else, not yet changed by its owner xd
 }
 
 interface MockSession {
@@ -113,6 +113,16 @@ export function resetMockIdentity(): void {
   staffKeys.clear();
   doctorsWithAppointments.clear();
   registered.clear();
+}
+
+// Patients a mock account may act for, read and replaced by the minors mock (minorsMock.ts) when a minor is linked or unlinked; a new array
+// is assigned each time so the seeds are never changed and resetMockIdentity restores them xd
+export async function mockAccountPatients(accountId: number): Promise<SessionPatient[]> {
+  return (await load()).find((a) => a.id === accountId)?.patients ?? [];
+}
+export async function setMockAccountPatients(accountId: number, patients: SessionPatient[]): Promise<void> {
+  const a = (await load()).find((x) => x.id === accountId);
+  if (a) a.patients = patients;
 }
 
 // Test helper: replaces the stored hash of an account (for example with the seeded placeholder marker) xd
@@ -206,7 +216,7 @@ export async function changePassword(tokenHash: Buffer, currentHash: string, new
   const { account, session } = await resolve(tokenHash, null, false);
   if (account.hash !== currentHash) throw new AppError('PASSWORD_STALE');
   account.hash = newHash;
-  account.mustChange = false; // only the own change clears the flag (D-119) xd
+  account.mustChange = false; // only the own change clears the flag (D-150) xd
   if (revokeOthers) revokeAll(account.id, session);
 }
 
@@ -279,7 +289,7 @@ export function setMockDoctorHasAppointments(employeeId: number, has: boolean): 
   else doctorsWithAppointments.delete(employeeId);
 }
 
-// Test helper: sets or clears the must-change-password flag of the account with that access value (D-119) xd
+// Test helper: sets or clears the must-change-password flag of the account with that access value (D-150) xd
 export async function setMockMustChange(access: string, value: boolean): Promise<void> {
   const a = (await load()).find((x) => x.access === normalize(access));
   if (a) a.mustChange = value;
@@ -312,7 +322,7 @@ export async function registerDoctor(tokenHash: Buffer, d: DoctorRegistration, p
   const fullName = [d.firstName, d.lastNamePaternal, d.lastNameMaternal].filter(Boolean).join(' ');
   all.push({
     id, role: 'doctor', access: identifier, identifier, displayName: `Dr. ${d.firstName} ${d.lastNamePaternal}`, active: true, patientId: null, employeeId, doctorId: employeeId,
-    patients: [], contactEmail: null, phone: null, createdAt: new Date().toISOString(), deactivatedAt: null, reactivatedAt: null, hash: passwordHash, mustChange: true, // D-119, finding F28 xd
+    patients: [], contactEmail: null, phone: null, createdAt: new Date().toISOString(), deactivatedAt: null, reactivatedAt: null, hash: passwordHash, mustChange: true, // D-150, finding F28 xd
   });
   keys.forEach((k) => staffKeys.add(k));
   registered.set(employeeId, { curp: d.curp, number: d.employeeNumber, license: d.professionalLicense, specialtyId: d.specialtyId, specialty: d.specialtyName, fullName, attendsMinors: d.attendsMinors });

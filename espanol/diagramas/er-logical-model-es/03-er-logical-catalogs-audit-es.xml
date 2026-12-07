@@ -156,7 +156,7 @@
           <mxGeometry x="0" y="142" width="310" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L3-t-service" value="Servicio" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L3-capa-entidades">
-          <mxGeometry x="1060" y="990" width="320" height="256" as="geometry" />
+          <mxGeometry x="1060" y="990" width="320" height="234" as="geometry" />
         </mxCell>
         <mxCell id="L3-t-service-id" value="service" style="shape=partialRectangle;top=0;left=0;right=0;bottom=1;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Courier New;fontSize=13;fillColor=none;strokeColor=#808080;fontColor=#1A1A1A;" vertex="1" parent="L3-t-service" connectable="0">
           <mxGeometry x="0" y="30" width="320" height="24" as="geometry" />
@@ -188,11 +188,8 @@
         <mxCell id="L3-t-service-c-requires_prescription" value="requires_prescription bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
           <mxGeometry x="0" y="186" width="320" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="L3-t-service-c-is_custom" value="is_custom bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
-          <mxGeometry x="0" y="208" width="320" height="22" as="geometry" />
-        </mxCell>
         <mxCell id="L3-t-service-c-is_active" value="is_active bit" style="shape=partialRectangle;top=0;left=0;right=0;bottom=0;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=64;fontFamily=Courier New;fontSize=12;fillColor=none;fontColor=#1A1A1A;container=1;collapsible=0;recursiveResize=0;" vertex="1" parent="L3-t-service" connectable="0">
-          <mxGeometry x="0" y="230" width="320" height="22" as="geometry" />
+          <mxGeometry x="0" y="208" width="320" height="22" as="geometry" />
         </mxCell>
         <mxCell id="L3-t-specialty_service" value="Servicio por especialidad" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=1;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fontSize=15;fillColor=#EDEDED;swimlaneFillColor=#FFFFFF;strokeColor=#1A1A1A;fontColor=#1A1A1A;" vertex="1" parent="L3-capa-entidades">
           <mxGeometry x="540" y="430" width="270" height="170" as="geometry" />
@@ -654,14 +651,11 @@
         <mxCell id="L3-uq-intro" value="A nivel de tabla: nombre del índice, columnas en orden y cláusula WHERE. Sus columnas no llevan marca UK; una llave foránea que es única solo así conserva el extremo cero o más (G-1)." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#1A1A1A;strokeColor=none;fillColor=none;" vertex="1" parent="L3-capa-notas" connectable="0">
           <mxGeometry x="40" y="1986" width="2400" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="L3-uq-service" value="&lt;b&gt;Servicio&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(service)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_service_custom (is_custom)&lt;br&gt;&amp;nbsp;&amp;nbsp;WHERE is_custom = 1&lt;/font&gt;&lt;br&gt;&lt;i&gt;filtrado&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L3-capa-notas" connectable="0">
-          <mxGeometry x="40" y="2022" width="1185" height="100" as="geometry" />
-        </mxCell>
         <mxCell id="L3-uq-specialty_service" value="&lt;b&gt;Servicio por especialidad&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(specialty_service)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_specialty_service (specialty_id, service_id)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L3-capa-notas" connectable="0">
-          <mxGeometry x="1425" y="2022" width="1185" height="90" as="geometry" />
+          <mxGeometry x="40" y="2022" width="1185" height="90" as="geometry" />
         </mxCell>
         <mxCell id="L3-uq-medication" value="&lt;b&gt;Medicamento&lt;/b&gt; &lt;font face=&quot;Courier New&quot;&gt;(medication)&lt;/font&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;uq_medication_name_presentation (name, presentation)&lt;/font&gt;&lt;br&gt;&lt;i&gt;compuesto&lt;/i&gt;" style="rounded=0;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=6;fontSize=12;fontColor=#1A1A1A;strokeColor=#1A1A1A;fillColor=#FFFFFF;" vertex="1" parent="L3-capa-notas" connectable="0">
-          <mxGeometry x="1425" y="2132" width="1185" height="90" as="geometry" />
+          <mxGeometry x="1425" y="2022" width="1185" height="90" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

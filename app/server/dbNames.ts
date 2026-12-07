@@ -165,6 +165,9 @@ export const PROC_REGISTER_PATIENT_SELF = 'usp_registrar_paciente_con_cuenta'; /
 export const PROC_PATIENT_HEALTH = 'usp_obtener_salud_paciente'; // @id_cuenta_actor, @id_paciente -> set 1: profile, set 2: allergies, set 3: measurements, set 4: conditions xd
 export const PROC_PATIENT_UPDATE_CONTACT = 'usp_actualizar_contacto_paciente'; // @id_cuenta_actor, @id_paciente, @telefono, @genero, @cambiar_telefono, @cambiar_genero -> phone, gender xd
 export const PROC_PATIENT_REPORT_MEASUREMENT = 'usp_registrar_medida_autorreportada'; // @id_cuenta_actor, @id_paciente, @estatura_cm, @peso_kg -> reportedAt xd
+export const PROC_LIST_MINORS = 'usp_listar_menores_tutor'; // @id_cuenta_actor -> patientId, names, lastName1, lastName2, birthDate, gender, curp, relationship, linkedAt, age, canBook xd
+export const PROC_LINK_MINOR = 'usp_vincular_menor_tutor'; // @id_cuenta_actor, @curp, @nombre, @apellido_paterno, @apellido_materno, @fecha_nacimiento, @genero, @parentesco -> patientId, created, names, lastName1, lastName2, birthDate, relationship xd
+export const PROC_UNLINK_MINOR = 'usp_desvincular_menor_tutor'; // @id_cuenta_actor, @id_paciente -> patientId, unlinkedAt xd
 export const PROC_PATIENT_ADD_ALLERGY = 'usp_agregar_alergia_autorreportada'; // @id_cuenta_actor, @id_paciente, @descripcion -> allergyId xd
 export const PROC_PATIENT_WITHDRAW_ALLERGY = 'usp_retirar_alergia_autorreportada'; // @id_cuenta_actor, @id_paciente, @id_alergia, @motivo -> allergyId, deactivatedAt xd
 
