@@ -351,6 +351,8 @@ If a function example returns an error, check its parameters with `espanol/DB/gl
 - Protection against abusive or repeated bookings (rate limiting).
 - An authenticated actor in the appointment status log: bookings from the app record the session's account (the patient's or the guardian's) through the mandatory `@id_cuenta_actor` of `usp_agendar_cita` (015).
 - HTTPS between the browser and the server (`SESSION_COOKIE_SECURE=true` once the site uses it).
+- Hardening the security scan of 2026-12-07 left pending (SPEC-021, "Verification and result"): a per-address limit on `POST /api/auth/login` before hashing; a `Host` allowlist built from `APP_ORIGIN` against DNS rebinding; an aggregate limit per IPv6 prefix and a global ceiling on self-registrations; and a `pageshow` handler in `app/web` so a page restored from the back-forward cache after sign-out does not show patient data.
+- Points the same scan left to the owner: forcing the change of a generated first password (Q-11, P-02); the own-password change of reception, cashier and administrator (open in SPEC-009); the lock per access value from any address, which lets anyone lock an account for 15 minutes (CA-18 of SPEC-009, D-103); the distinct "CURP taken" and "e-mail taken" answers (D-60); the reception correction of a claimed CURP that D-64 promises; and a cap on held or future appointments per patient.
 
 All of this is deferred to the final submission (`docs/09-roadmap.md`, "Deferred to the final submission: security hardening"). `DB_TRUST_SERVER_CERTIFICATE=true` is acceptable only when the database runs on the same laptop as the server.
 

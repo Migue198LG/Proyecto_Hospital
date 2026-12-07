@@ -83,6 +83,28 @@ Existing objects relied on: `requireHospitalNetwork` and the staff-role placehol
 
 Pending. Record here: the commit under test, the date, the scan run (or the fallback used), the triage table, the audit outputs summarized without secret values, the result of every criterion above with its evidence, accepted deviations with the owner's confirmation, and what was only documented. Do not mark the specification as verified while any criterion is unmet.
 
+### Claude Security scan of main (2026-12-07)
+
+Commit under test: `bc7189f` (main after PRs 29 to 33). Scope: `app/`, `espanol/DB` and `docker/` (223 tracked files), effort medium, 60 of 60 researchers returned, one verification run, 8,309 seconds. The stamp is "unverified" only because finding F15 points at a file outside the scanned tree (a root `.env` in the history), so the renderer kept it out of the JSONL and SARIF files. There are no critical or high findings (CA-02). Past security fixes were not followed up, because `git log` timed out in this checkout. The report stays outside the repository; its Coverage section lists the places the scan did not follow up. The fixes went into their own branches, each verified from scratch: `seg-nombres-indice` (database) and `seg-credenciales` (server).
+
+| Finding | Severity | Location | Outcome |
+| --- | --- | --- | --- |
+| F14 | LOW | `espanol/DB/018_consultas.sql:652` | Fixed on `seg-nombres-indice`: migration 032 widens the frozen doctor and patient names of the prescription to nvarchar(200) and redefines the closing procedure with that limit, so a patient with three 60-character name parts (182 characters) can have the consultation closed. |
+| F7, with F20 | MEDIUM | `app/server/routes/auth.ts:70`; `espanol/DB/013_identidad_sesiones.sql:349` | Partly fixed on `seg-nombres-indice`: two indexes on `bitacora_evento_cuenta` serve the sign-in lock query, so it no longer reads the whole log. Pending hardening: a per-address limit on `POST /api/auth/login` before hashing. It was not applied, because staff behind one hospital NAT address would share it. |
+| F12 | LOW | `app/server/routes/me.ts:32` | Fixed on `seg-credenciales`: wrong current passwords count per account and lock the check (PROVISIONAL, SPEC-009). |
+| F5 | MEDIUM | `app/server/routes/me.ts:51` | Fixed on `seg-credenciales`: e-mail changes that reach the uniqueness check count per account; the distinct answer stays (D-60). |
+| F10 | LOW | `app/server/identityMock.ts:130` | Fixed on `seg-credenciales`: the mock store of failed sign-ins has a key cap. |
+| F13 | LOW | `app/web/src/shared/auth.ts:39` | Server half fixed on `seg-credenciales` (HTML served with `Cache-Control: no-store`). The page half, a `pageshow` handler in `app/web`, is open for the team. |
+| F1, with F28 | MEDIUM; LOW | `app/server/routes/registration.ts:239`; `app/server/routes/people.ts:111` | Owner decision: forcing a change of a generated first password needs a screen in `app/web` and is part of Q-11 and P-02, open in SPEC-009. |
+| F3 | MEDIUM | `app/server/routes/registration.ts:142` | Owner decision: the own-password change of reception, cashier and administrator is open in SPEC-009 (only the doctor's route is open). |
+| F2, with F18 | MEDIUM | `app/server/routes/auth.ts:63` | Owner decision: CA-18 of SPEC-009, under D-103, specifies the lock per access value from any address. Locking per value and address, or not counting off-network attempts for network-only roles, would change that rule. |
+| F4 | MEDIUM | `app/server/routes/registration.ts:355` | Owner decision: D-60, D-68 and CA-02 and CA-03 of SPEC-010 keep the distinct answers; not enumerating CURP or e-mail stays a proposal. |
+| F6 | MEDIUM | `app/server/routes/registration.ts:335` | Owner decision: D-60 accepts a format-only CURP check. The reception correction that D-64 promises is not built, so a CURP claimed by someone else has no way out in the application; this gap is reported to the owner. |
+| F8 | MEDIUM | `espanol/DB/005_procedimientos.sql:248` | Owner decision: a cap on held or future appointments per patient is a business rule, and none exists. |
+| F9, with F21 | MEDIUM | `app/server/auth.ts:60`, `:72` | Pending hardening: a Host allowlist built from `APP_ORIGIN`. It was not applied, because it would break LAN and demo access whenever `APP_ORIGIN` does not list every name in use. |
+| F11 | LOW | `app/server/routes/registration.ts:293` | Pending hardening: an aggregate limit per IPv6 /48 or /56 and a global ceiling on self-registrations. |
+| F15 | LOW | commit `d48bb07` (history) | History is not rewritten. The two passwords in that commit do not match the current development container's values (compared without printing them), the main checkout has no root `.env`, and the repository is private. CA-04 still needs the owner to confirm the rotation on every machine that used that file. |
+
 ### Open questions (owner)
 
 - Claude Security availability: it needs a paid plan, is token-heavy and its shell CLI does not run on macOS; the owner confirms before the gate relies on it (the fallback above is recorded, not silent).
