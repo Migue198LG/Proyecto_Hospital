@@ -7,6 +7,7 @@ import { requirePatient } from '../auth.js';
 import { config } from '../config.js';
 import { AppError } from '../errors.js';
 import { identity } from '../identity.js';
+import { assertOwnChangeAllowed, clearOwnChangeAttempts, recordOwnChangeAttempt } from '../ownChangeLimiter.js';
 import { hashPassword, PASSWORD_MAX_LENGTH, verifyPassword } from '../password.js';
 
 export const meRouter = Router();
@@ -21,6 +22,18 @@ function password(value: unknown): string {
   return value;
 }
 
+// Verifies the current password of the session's account. Wrong ones count per account and, at the limit, the route answers RATE_LIMITED before
+// verifying (findings F12 and F5 of the security scan; ownChangeLimiter.ts); a verified one ends the streak xd
+async function verifyCurrentPassword(accountId: number, storedHash: string, current: string): Promise<void> {
+  const key = `password:${accountId}`;
+  assertOwnChangeAllowed(key);
+  if (!(await verifyPassword(storedHash, current))) {
+    recordOwnChangeAttempt(key);
+    throw new AppError('CURRENT_PASSWORD_WRONG');
+  }
+  clearOwnChangeAttempts(key);
+}
+
 // Password change shared by the patient and the doctor: current password, new password and confirmation (CA-14).
 // A wrong current password answers 403 without calling the change and without an event xd
 export async function changeOwnPassword(tokenHash: Buffer, rawBody: unknown): Promise<void> {
@@ -29,7 +42,7 @@ export async function changeOwnPassword(tokenHash: Buffer, rawBody: unknown): Pr
   const next = password(b.newPassword);
   if (password(b.confirmPassword) !== next) throw new AppError('VALIDATION_ERROR');
   const stored = await identity.sessionCredential(tokenHash);
-  if (!(await verifyPassword(stored.passwordHash, current))) throw new AppError('CURRENT_PASSWORD_WRONG');
+  await verifyCurrentPassword(stored.accountId, stored.passwordHash, current);
   await identity.changePassword(tokenHash, stored.passwordHash, await hashPassword(next), config.session.revokeOtherSessionsOnPasswordChange);
 }
 
@@ -39,7 +52,9 @@ meRouter.patch('/me/password', requirePatient, async (req, res) => {
   res.status(204).end();
 });
 
-// PATCH /api/me/email: the new e-mail becomes the login identifier (D-64); stored trimmed and lowercase xd
+// PATCH /api/me/email: the new e-mail becomes the login identifier (D-64); stored trimmed and lowercase. "Ya existe una cuenta con este correo"
+// stays (D-60), but every change that reaches the uniqueness check counts per account, so the route cannot be used to test many addresses (finding
+// F5 of the security scan) xd
 meRouter.patch('/me/email', requirePatient, async (req, res) => {
   const b = bodyOf(req.body) as Partial<Record<keyof ChangeLoginEmailRequest, unknown>>;
   const current = password(b.currentPassword);
@@ -47,7 +62,10 @@ meRouter.patch('/me/email', requirePatient, async (req, res) => {
   const email = b.newEmail.trim().toLowerCase();
   if (email.length === 0 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('VALIDATION_ERROR');
   const stored = await identity.sessionCredential(req.sessionTokenHash!);
-  if (!(await verifyPassword(stored.passwordHash, current))) throw new AppError('CURRENT_PASSWORD_WRONG');
+  const emailKey = `email:${stored.accountId}`;
+  assertOwnChangeAllowed(emailKey);
+  await verifyCurrentPassword(stored.accountId, stored.passwordHash, current);
+  recordOwnChangeAttempt(emailKey);
   const loginEmail = await identity.changeLoginEmail(req.sessionTokenHash!, stored.passwordHash, email);
   res.json({ loginEmail });
 });
