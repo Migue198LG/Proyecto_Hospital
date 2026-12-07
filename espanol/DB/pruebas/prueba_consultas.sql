@@ -406,6 +406,26 @@ SET @rv = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FRO
 SET @sql = CONCAT(N'EXEC dbo.usp_cerrar_consulta_con_referencia @folio_cita = ''', @f3, N''', @id_cuenta_doctor = ', @cta_doc, N', @revision = ''', @rv, N''', @ip_cliente = ''', @ip, N''', @fecha_referencia = ''', CONVERT(varchar(30), DATEADD(minute, 45, @i3), 126), N''';');
 EXEC #t N'Cierre (CA-20): sin medicamentos se emite', @sql, 0;
 
+-- ===== Nombre largo (hallazgo F14 del escaneo, 032): tres partes de 60 caracteres dan un nombre congelado de 182 y la consulta se cierra xd
+DECLARE @pl int, @cl int, @fl varchar(20), @il datetime2(3), @rvl varchar(18);
+INSERT INTO dbo.paciente (nombre, apellido_paterno, apellido_materno, fecha_nacimiento)
+VALUES (LEFT(N'Prueba' + REPLICATE(N'n', 60), 60), LEFT(N'PacienteLargo' + CAST(@run AS nvarchar(4)) + REPLICATE(N'p', 60), 60), REPLICATE(N'm', 60), '1991-01-01');
+SET @pl = SCOPE_IDENTITY();
+EXEC #nueva @run, 31, 2, @doc2, @e_mge, @room2, @s0, 1, @rec, @pl, @cl OUTPUT, @fl OUTPUT, @il OUTPUT;
+SET @sql = CONCAT(N'EXEC dbo.usp_iniciar_consulta_con_referencia @folio_cita = ''', @fl, N''', @id_cuenta_doctor = ', @cta_doc2, N', @fecha_referencia = ''', CONVERT(varchar(30), @il, 126), N''';');
+EXEC #t N'Nombre largo (F14): se inicia la consulta', @sql, 0;
+SET @rvl = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r WHERE r.id_cita = @cl);
+SET @sql = CONCAT(N'EXEC dbo.usp_guardar_consulta_con_referencia @folio_cita = ''', @fl, N''', @id_cuenta_doctor = ', @cta_doc2, N', @revision = ''', @rvl, N''', @diagnostico = N''Diagnóstico'', @tratamiento = N''Tratamiento'', @duracion = N''5 días'', @desenlace = N''Alta'', @medicamentos = N''[]'', @servicios = N''[]'', @fecha_referencia = ''', CONVERT(varchar(30), DATEADD(minute, 10, @il), 126), N''';');
+EXEC #t N'Nombre largo (F14): se guarda', @sql, 0;
+SET @rvl = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r WHERE r.id_cita = @cl);
+SET @sql = CONCAT(N'EXEC dbo.usp_cerrar_consulta_con_referencia @folio_cita = ''', @fl, N''', @id_cuenta_doctor = ', @cta_doc2, N', @revision = ''', @rvl, N''', @ip_cliente = ''', @ip, N''', @fecha_referencia = ''', CONVERT(varchar(30), DATEADD(minute, 20, @il), 126), N''';');
+EXEC #t N'Nombre largo (F14): un paciente con un nombre de 182 caracteres cierra su consulta', @sql, 0;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.receta WHERE id_cita = @cl AND estado = 'issued' AND LEN(nombre_paciente_congelado) = 182)
+                AND EXISTS (SELECT 1 FROM dbo.cita WHERE id_cita = @cl AND id_estado_cita = 6) THEN 1 ELSE 0 END;
+EXEC #verificar N'Nombre largo (F14): la receta congela los 182 caracteres sin recortar y la cita queda atendida', @ok, N'el nombre se recorto o la cita no quedo en estado 6';
+SET @ok = CASE WHEN COL_LENGTH(N'dbo.receta', N'nombre_paciente_congelado') = 400 AND COL_LENGTH(N'dbo.receta', N'nombre_doctor_congelado') = 400 THEN 1 ELSE 0 END;
+EXEC #verificar N'Nombre largo (F14): las dos columnas de nombres congelados admiten 200 caracteres', @ok, N'las columnas no son nvarchar(200)';
+
 -- ===== Compatibilidad con las consultas de la caja (012): folio y nombres de los medicamentos xd
 SET @sql = CONCAT(N'INSERT INTO #caja EXEC dbo.usp_buscar_receta_caja @identificador_cajero = ''', @id_caj, N''', @folio = ''', @fol, N''';');
 EXEC #t N'Caja: usp_buscar_receta_caja lee la receta emitida por su folio', @sql, 0;
