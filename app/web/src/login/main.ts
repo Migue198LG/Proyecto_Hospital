@@ -65,7 +65,14 @@ form.addEventListener('submit', (event) => {
   submit.disabled = true;
   api
     .login({ access: accessInput.value.trim(), password: passwordInput.value })
-    .then((info) => (info.mustChangePassword ? showChangeForm(info, true) : location.assign(homeFor(info.role))))
+    .then((info) => {
+      // A voluntary change asked with ?cambiar=1 before signing in is kept after the sign-in xd
+      if (info.mustChangePassword || new URLSearchParams(location.search).get('cambiar') === '1') {
+        passwordInput.value = '';
+        submit.disabled = false;
+        showChangeForm(info, info.mustChangePassword);
+      } else location.assign(homeFor(info.role));
+    })
     .catch((error: unknown) => {
       errorBox.textContent = message(error);
       passwordInput.value = '';
@@ -82,7 +89,11 @@ root.append(
   main,
 );
 
-function showSignIn(): void {
+// Back to the sign-in form (the session ended while UI-C05 was open): the button works again and the old password is gone xd
+function showSignIn(notice = ''): void {
+  passwordInput.value = '';
+  submit.disabled = false;
+  errorBox.textContent = notice;
   main.replaceChildren(el('h1', { class: 'text-2xl font-semibold', text: 'Iniciar sesión' }), form);
   accessInput.focus();
 }
@@ -118,7 +129,7 @@ async function sendPasswordChange(role: Role, body: ChangePasswordRequest): Prom
     if (Number.isFinite(seconds) && seconds > 0) minutes = Math.max(1, Math.ceil(seconds / 60));
   }
   if (code === 'SESSION_INVALID') {
-    showSignIn();
+    showSignIn('Su sesión venció. Inicie sesión de nuevo.');
     throw new Error('');
   }
   const texts: Partial<Record<string, string>> = {
@@ -170,8 +181,12 @@ function showChangeForm(info: SessionInfo, forced: boolean): void {
       error.textContent = 'Complete todos los campos.';
       return;
     }
-    if (nextValue.length < 8 || nextValue.length > 256) {
+    if (nextValue.length < 8) {
       error.textContent = 'La contraseña nueva debe tener al menos 8 caracteres.';
+      return;
+    }
+    if (nextValue.length > 256) {
+      error.textContent = 'La contraseña nueva puede tener como máximo 256 caracteres.';
       return;
     }
     if (nextValue !== confirmValue) {

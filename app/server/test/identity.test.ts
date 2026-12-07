@@ -15,6 +15,7 @@ process.env.APP_ORIGIN = 'http://localhost:3000';
 process.env.SESSION_IDLE_MINUTES = '';
 
 const { createApp } = await import('../app.js');
+const { config } = await import('../config.js');
 const { resetMockIdentity, setMockHash, setMockMustChange, MOCK_PASSWORD, getCredential, startSession, validateSession, recordFailure, accessLockRemainingMs } = await import('../identityMock.js');
 const { assertOwnChangeAllowed, recordOwnChangeAttempt } = await import('../ownChangeLimiter.js');
 const { hashPassword, needsRehash, verifyPassword, verifyStats, DUMMY_HASH } = await import('../password.js');
@@ -750,6 +751,25 @@ describe('forced password change (D-119; findings F1, F3, F28)', () => {
     assert.equal((await call('GET', '/api/staff/cashier/sales', { cookie: c })).body.code, 'PASSWORD_CHANGE_REQUIRED');
     assert.equal((await change(c, { currentPassword: MOCK_PASSWORD, newPassword: NEW, confirmPassword: NEW })).status, 204);
     assert.notEqual((await call('GET', '/api/staff/cashier/sales', { cookie: c })).body?.code, 'PASSWORD_CHANGE_REQUIRED');
+  });
+
+  it('a forced change revokes the other sessions even when PASSWORD_REVOKE_OTHER_SESSIONS is off; a voluntary one then keeps them (review of D-119)', async () => {
+    const saved = config.session.revokeOtherSessionsOnPasswordChange;
+    config.session.revokeOtherSessionsOnPasswordChange = false;
+    try {
+      await setMockMustChange('REC-00001', true);
+      const first = await login('REC-00001');
+      const second = await login('REC-00001'); // someone else who saw the initial password xd
+      assert.equal((await change(second, { currentPassword: MOCK_PASSWORD, newPassword: NEW, confirmPassword: NEW })).status, 204);
+      assert.equal((await call('GET', '/api/auth/session', { cookie: first })).status, 401);
+      assert.equal((await call('GET', '/api/auth/session', { cookie: second })).body.mustChangePassword, false);
+      const third = await login('REC-00001', INSIDE, NEW);
+      const NEWER = 'Clave-Mas-Nueva-2026';
+      assert.equal((await change(third, { currentPassword: NEW, newPassword: NEWER, confirmPassword: NEWER })).status, 204);
+      assert.equal((await call('GET', '/api/auth/session', { cookie: second })).status, 200);
+    } finally {
+      config.session.revokeOtherSessionsOnPasswordChange = saved;
+    }
   });
 });
 

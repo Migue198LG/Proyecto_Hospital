@@ -41,7 +41,7 @@ accountsRouter.patch('/me/contact', requireStaffRole('doctor'), requireNetworkUn
 // PATCH /api/staff/me/password: every staff role changes its own password (owner's answer D-119, findings F1/F3/F28; the doctor MED-10). Reception, cash
 // desk and administration stay network-only; the doctor may use it off site (D-99) xd
 accountsRouter.patch('/me/password', requireStaffRole('doctor', 'receptionist', 'cashier', 'administrator'), requireNetworkUnlessDoctor, async (req, res) => {
-  await changeOwnPassword(req.sessionTokenHash!, req.body);
+  await changeOwnPassword(req.sessionTokenHash!, req.body, req.actor!.mustChangePassword);
   res.status(204).end();
 });
 
