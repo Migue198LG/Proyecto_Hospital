@@ -114,7 +114,7 @@ function isApiError(data: unknown): data is ApiError {
 }
 
 // Reads time out after 10 s; a write never does, because it may already be committed when the network fails.
-async function request<T>(path: string, init: RequestInit = {}, canTimeOut = true): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}, canTimeOut = true): Promise<T> {
   const controller = new AbortController();
   const timer = canTimeOut ? setTimeout(() => controller.abort(), TIMEOUT_MS) : undefined;
   let res: Response;
