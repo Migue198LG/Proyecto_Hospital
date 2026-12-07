@@ -192,7 +192,7 @@ Documentos (enlaces desde esta carpeta):
 - [Decisiones D-*](../../../docs/00-context.md)
 - [Reglas de negocio](../../../docs/03-business-rules.md)
 - [Diseño de vistas UI-D01 a UI-D06 y UI-C01 a UI-C03](../../../docs/04-view-design.md)
-- [Contrato de la API](../../../../app/shared/contract.ts) y [cliente de la API](../../../../app/web/src/api.ts)
+- [Contrato de la API](../../../../app/shared/contract.ts) y `cliente de la API`
 
 Regla de oro (D-86): los lienzos son la fuente de lo que se construye. Si un documento y un lienzo no coinciden, sigue el lienzo y avisa al responsable.
 

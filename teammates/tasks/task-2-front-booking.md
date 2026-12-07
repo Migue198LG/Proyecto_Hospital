@@ -79,8 +79,8 @@ Documents (links from this folder):
 
 - [Repository README](../../README.md): general Git and project rules.
 - [API contract](../../app/shared/contract.ts)
-- [API client](../../app/web/src/api.ts)
-- [Session helpers](../../app/web/src/shared/session.ts)
+- `API client`
+- `Session helpers`
 - [View UI-P03 in the view design](../../docs/04-view-design.md)
 - [Decisions D-85 (stack), D-86 (the canvases rule), and D-69 (age and specialty)](../../docs/00-context.md)
 - [Business rules for the appointment](../../docs/03-business-rules.md)

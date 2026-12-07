@@ -111,7 +111,7 @@ First comment line of each file says its owner. Keep that line.
 
    Keep `USE_MOCKS=true` for now.
 
-2. Read the code in this order: [contract.ts](../../app/shared/contract.ts), [errors.ts](../../app/server/errors.ts), [db.ts](../../app/server/db.ts), [dbNames.ts](../../app/server/dbNames.ts), then your three routes and [api.ts](../../app/web/src/api.ts).
+2. Read the code in this order: [contract.ts](../../app/shared/contract.ts), [errors.ts](../../app/server/errors.ts), [db.ts](../../app/server/db.ts), [dbNames.ts](../../app/server/dbNames.ts), then your three routes and `api.ts`.
 
 3. Understand how a route reaches the database. This is how it works today:
    - `execProc(name, inputs)` in `db.ts` calls a stored procedure. Each input is `{ type: sql.Int, value: 5 }` and the key is the parameter name without `@`. It returns the list of result sets, so `const [rows] = await execProc(...)` gives the first result set.
