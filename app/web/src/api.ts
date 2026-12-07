@@ -2,6 +2,20 @@
 // The only place that calls fetch: every failure arrives as ApiClientError with the server's code and Spanish message.
 import type {
   AccountStateResponse,
+  BookFreeAppointmentRequest,
+  ChangeScheduleRequest,
+  ChangeScheduleResponse,
+  Doctor,
+  FreeAppointmentResponse,
+  FreeBenefitItem,
+  OnlineServiceItem,
+  RoomOption,
+  ScheduleBlockItem,
+  ServicePurchaseRequest,
+  ServicePurchaseResponse,
+  ServicePurchaseStatus,
+  ServiceSlot,
+  Slot,
   ApiError,
   ArrivalItem,
   ArrivalRegistryItem,
@@ -35,9 +49,11 @@ import type {
 
 export class ApiClientError extends Error implements ApiError {
   code: ApiError['code'];
+  folios: string[];
   constructor(e: ApiError) {
     super(e.message);
     this.code = e.code;
+    this.folios = e.folios ?? [];
   }
 }
 
@@ -106,4 +122,22 @@ export const api = {
   registerTechnician: (body: RegisterTechnicianRequest) => post<RegisterTechnicianResponse>('/api/staff/registration/technicians', body),
   registerPatient: (body: RegisterPatientByReceptionRequest) =>
     post<RegisterPatientByReceptionResponse>('/api/staff/registration/patients', body),
+  // Services bought at the hospital: registered by reception, paid at the cash desk (D-83; D-144)
+  serviceCatalog: () => request<OnlineServiceItem[]>('/api/services/catalog'),
+  serviceSlots: (date: string) => request<ServiceSlot[]>(`/api/services/slots?date=${enc(date)}`),
+  servicePurchases: () => request<ServicePurchaseStatus[]>('/api/staff/reception/service-purchases'),
+  registerPurchase: (body: ServicePurchaseRequest) => post<ServicePurchaseResponse>('/api/staff/reception/service-purchases', body),
+  // Free follow-up and replacement appointments booked for a patient who is present (D-80)
+  doctors: (specialtyId: number, patientId?: number) =>
+    request<Doctor[]>(`/api/doctors?specialtyId=${enc(specialtyId)}${patientId === undefined ? '' : `&patientId=${enc(patientId)}`}`),
+  doctorSlots: (doctorId: number, date: string) => request<Slot[]>(`/api/doctors/${enc(doctorId)}/slots?date=${enc(date)}`),
+  freeBenefits: (patientId: number) => request<FreeBenefitItem[]>(`/api/staff/patients/${enc(patientId)}/free-appointments`),
+  bookFree: (folio: string, body: BookFreeAppointmentRequest) =>
+    post<FreeAppointmentResponse>(`/api/staff/appointments/${enc(folio)}/free-appointment`, body),
+  // Doctors' weekly schedules by blocks (D-141: a change that strands appointments is rejected)
+  rooms: () => request<RoomOption[]>('/api/staff/reception/rooms'),
+  schedule: (doctorId: number) => request<ScheduleBlockItem[]>(`/api/staff/reception/doctors/${enc(doctorId)}/schedule`),
+  changeSchedule: (doctorId: number, body: ChangeScheduleRequest) =>
+    request<ChangeScheduleResponse>(`/api/staff/reception/doctors/${enc(doctorId)}/schedule`,
+      { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, false),
 };

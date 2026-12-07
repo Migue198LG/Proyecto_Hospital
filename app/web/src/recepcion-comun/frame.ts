@@ -4,14 +4,17 @@ import type { SessionInfo } from '../../../shared/contract.js';
 import { api, ApiClientError, LOGIN_PAGE } from '../api.js';
 import { el } from '../ui/dom.js';
 
-export type PageId = 'llegadas' | 'registro' | 'seguimiento' | 'cancelaciones' | 'personal' | 'paciente';
+export type PageId = 'llegadas' | 'registro' | 'servicios' | 'seguimiento' | 'sin-costo' | 'cancelaciones' | 'personal' | 'horarios' | 'paciente';
 
 const PAGES: [PageId, string, string][] = [
   ['llegadas', 'Llegadas de hoy', '/recepcion-llegadas.html'],
   ['registro', 'Registro del día', '/recepcion-registro.html'],
+  ['servicios', 'Compra de servicios', '/recepcion-servicios.html'],
   ['seguimiento', 'Consultas en curso', '/recepcion-seguimiento.html'],
+  ['sin-costo', 'Citas sin costo', '/recepcion-sin-costo.html'],
   ['cancelaciones', 'Cancelaciones', '/recepcion-cancelaciones.html'],
   ['personal', 'Personal', '/recepcion-personal.html'],
+  ['horarios', 'Horarios de médicos', '/recepcion-horarios.html'],
   ['paciente', 'Registrar paciente', '/recepcion-paciente.html'],
 ];
 

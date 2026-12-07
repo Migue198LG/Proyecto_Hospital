@@ -80,3 +80,16 @@ export function radios<T extends string>(p: RadioProps<T>): HTMLElement {
 export function focusFirstError(root: HTMLElement): void {
   root.querySelector<HTMLElement>('[aria-invalid="true"], fieldset [aria-describedby]')?.focus();
 }
+
+// Redraws and puts the focus back on the same control (by id, or by radio name and value), so arrow keys keep working.
+export function keepFocus(root: HTMLElement, draw: () => void): void {
+  const active = document.activeElement;
+  const input = active instanceof HTMLInputElement ? active : undefined;
+  const id = active instanceof HTMLElement && root.contains(active) ? active.id : '';
+  draw();
+  if (input?.type === 'radio' && input.name) {
+    root.querySelector<HTMLElement>(`input[name="${CSS.escape(input.name)}"][value="${CSS.escape(input.value)}"]`)?.focus();
+  } else if (id) {
+    document.getElementById(id)?.focus();
+  }
+}

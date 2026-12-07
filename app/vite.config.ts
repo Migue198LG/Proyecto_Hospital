@@ -22,6 +22,9 @@ export default defineConfig(({ mode }) => {
           'recepcion-personal': resolve(import.meta.dirname, 'web/recepcion-personal.html'),
           'recepcion-alta': resolve(import.meta.dirname, 'web/recepcion-alta.html'),
           'recepcion-paciente': resolve(import.meta.dirname, 'web/recepcion-paciente.html'),
+          'recepcion-servicios': resolve(import.meta.dirname, 'web/recepcion-servicios.html'),
+          'recepcion-sin-costo': resolve(import.meta.dirname, 'web/recepcion-sin-costo.html'),
+          'recepcion-horarios': resolve(import.meta.dirname, 'web/recepcion-horarios.html'),
           // Final front (3rd delivery), built role by role after each canvas is approved.
           'final/index': resolve(import.meta.dirname, 'web/final/index.html'),
           'final/iniciar-sesion': resolve(import.meta.dirname, 'web/final/iniciar-sesion.html'),
