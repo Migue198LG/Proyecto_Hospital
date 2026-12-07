@@ -14,6 +14,14 @@ export default defineConfig(({ mode }) => {
         // One HTML entry per page; the root index only redirects to the final front xd
         input: {
           index: resolve(import.meta.dirname, 'web/index.html'),
+          // Reception, built under teammates/tasks/front-quality.md: bare shells and TypeScript modules in src/recepcion-*/.
+          'recepcion-llegadas': resolve(import.meta.dirname, 'web/recepcion-llegadas.html'),
+          'recepcion-registro': resolve(import.meta.dirname, 'web/recepcion-registro.html'),
+          'recepcion-seguimiento': resolve(import.meta.dirname, 'web/recepcion-seguimiento.html'),
+          'recepcion-cancelaciones': resolve(import.meta.dirname, 'web/recepcion-cancelaciones.html'),
+          'recepcion-personal': resolve(import.meta.dirname, 'web/recepcion-personal.html'),
+          'recepcion-alta': resolve(import.meta.dirname, 'web/recepcion-alta.html'),
+          'recepcion-paciente': resolve(import.meta.dirname, 'web/recepcion-paciente.html'),
           // Final front (3rd delivery), built role by role after each canvas is approved.
           'final/index': resolve(import.meta.dirname, 'web/final/index.html'),
           'final/iniciar-sesion': resolve(import.meta.dirname, 'web/final/iniciar-sesion.html'),
