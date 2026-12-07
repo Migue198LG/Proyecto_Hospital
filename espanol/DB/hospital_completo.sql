@@ -16347,7 +16347,7 @@ GO
   Correcciones del escaneo de Claude Security sobre main (bc7189f, 2026-12-07). Se puede volver a correr: ALTER condicionados, CREATE OR ALTER e
   indices creados solo si faltan. No abre errores nuevos xd
   1) Hallazgo F14: el nombre del paciente que se congela en la receta es nombre + apellido paterno + apellido materno con dos espacios, hasta
-     60 + 1 + 60 + 1 + 60 = 182 caracteres, y el del doctor lleva ademas el titulo (fn_nombre_doctor, hasta 187). Las columnas eran nvarchar(180) y
+     60 + 1 + 60 + 1 + 60 = 182 caracteres, y el del doctor lleva ademas el titulo (fn_nombre_doctor, hasta 189 con "Dr(a)."). Las columnas eran nvarchar(180) y
      usp_cerrar_consulta_con_referencia (018) rechazaba con 51153 todo nombre de mas de 180, asi que la consulta de un paciente con nombres largos
      nunca podia cerrarse: caducaba a estado 8 y daba una cita gratuita. Ahora las dos columnas son nvarchar(200) y el limite del cierre es 200;
      el cierre sigue sin recortar nombres en silencio. Ampliar una columna variable con restricciones CHECK que la mencionan esta permitido xd
