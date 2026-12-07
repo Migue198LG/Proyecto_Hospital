@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pagar con línea de captura · Hospital Callejas</title>
+  <link rel="stylesheet" href="/src/final/clinica.css">
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="bar">
+    <div class="wrap">
+      <a class="brand" href="index.html">Hospital Callejas</a>
+      <div class="pubacts"><a class="link48" href="index.html">Volver al inicio</a></div>
+    </div>
+  </header>
+  <main class="login-bg" id="contenido">
+    <svg class="grain" aria-hidden="true" focusable="false"><filter id="papel"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#papel)"/></svg>
+    <span class="appt a1" aria-hidden="true"></span><span class="appt a2" aria-hidden="true"></span><span class="appt a3" aria-hidden="true"></span><span class="appt a4" aria-hidden="true"></span>
+    <div class="card-wrap wrap max-w-[520px]">
+      <div class="access-card">
+        <h1 id="h-pagar">Pagar con línea de captura</h1>
+        <p class="lead">Para pagar una consulta que recepción le agendó. Escriba el folio de la cita y la línea de captura que vienen en su comprobante.</p>
+        <form id="form" novalidate aria-labelledby="h-pagar">
+          <div class="fld" id="fld-folio">
+            <label for="folio">Folio de la cita</label>
+            <div class="ctl"><input id="folio" type="text" class="upper" placeholder="CIT-2026-004812" autocomplete="off" spellcheck="false" aria-describedby="folio-err"></div>
+            <p class="msg err" id="folio-err"></p>
+          </div>
+          <div class="fld" id="fld-linea">
+            <label for="linea">Línea de captura</label>
+            <div class="ctl"><input id="linea" type="text" inputmode="numeric" placeholder="0482 7716 3390 2214 5081" autocomplete="off" spellcheck="false" aria-describedby="linea-err"></div>
+            <p class="msg err" id="linea-err"></p>
+          </div>
+          <button type="submit" class="btn primary" id="buscar">Buscar</button>
+        </form>
+
+        <div role="alert">
+          <div class="alert" id="alerta" hidden>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6M12 16.5v.01"/></svg>
+            <p id="alerta-texto"></p>
+          </div>
+        </div>
+
+        <section class="result" id="resultado" aria-labelledby="h-res" hidden>
+          <h2 id="h-res" tabindex="-1">Su pago</h2>
+          <span class="status" id="estado"></span>
+          <dl class="paygrid">
+            <div><dt>Monto</dt><dd class="big" id="monto"></dd></div>
+            <div><dt>Fecha límite</dt><dd id="limite"></dd></div>
+          </dl>
+          <div id="pagar-acts" class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center gap-x-7 gap-y-3">
+              <button type="button" class="btn primary" id="pagar">Pagar</button>
+              <button type="button" class="btn quiet" id="rechazar">Simular pago rechazado</button>
+            </div>
+            <p class="note-line">Pago simulado de la demostración: no se cobra dinero real.</p>
+          </div>
+          <p class="note-line" id="ayuda"></p>
+        </section>
+
+        <p class="note-line">Esta página no muestra datos personales ni de la consulta. Si tiene cuenta, también puede pagar desde «Citas».</p>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="/src/final/acceso/pagar-linea-captura.ts"></script>
+</body>
+</html>
