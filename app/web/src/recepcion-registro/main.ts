@@ -2,7 +2,7 @@
 // Entry point of «Registro del día»: mounts the frame and loads the chosen day.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText } from '../ui/controls.js';
+import { errorText, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { state } from './state.js';
 import { render } from './view.js';
@@ -11,7 +11,7 @@ const frame = await mountFrame('registro');
 
 if (frame) {
   const { main, live } = frame;
-  const update = (): void => render(main, { onDate: (v) => { state.date = v; }, onSearch: load });
+  const update = (): void => keepFocus(main, () => render(main, { onDate: (v) => { state.date = v; }, onSearch: load }));
 
   function load(): void {
     if (!state.date) return;

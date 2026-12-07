@@ -2,7 +2,7 @@
 // Entry point of «Llegadas de hoy»: mounts the frame, loads today's consultations and services and wires the check-in.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../ui/controls.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { hospitalDay } from '../ui/format.js';
 import { closeForm, openForm, state, validate } from './state.js';
@@ -12,7 +12,7 @@ const frame = await mountFrame('llegadas');
 
 if (frame) {
   const { main, live } = frame;
-  const update = (): void => render(main, { onOpen, onChange: update, onSubmit, onCancel, onRetry: load });
+  const update = (): void => keepFocus(main, () => render(main, { onOpen, onChange: update, onSubmit, onCancel, onRetry: load }));
 
   function load(): void {
     state.status = 'loading';

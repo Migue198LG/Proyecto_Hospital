@@ -2,7 +2,7 @@
 // Entry point of «Consultas en curso»: loads both lists and sends the declaration of an incomplete consultation.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../ui/controls.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { checkDeclaration, startDeclaration, state } from './state.js';
 import { render } from './view.js';
@@ -11,13 +11,13 @@ const frame = await mountFrame('seguimiento');
 
 if (frame) {
   const { main, live } = frame;
-  const update = (): void => render(main, {
+  const update = (): void => keepFocus(main, () => render(main, {
     onStart: (folio) => { startDeclaration(folio); update(); main.querySelector<HTMLElement>('input[name="care"]')?.focus(); },
     onChange: update,
     onConfirm: () => { void confirm(); },
     onCancel: () => { state.declaration = undefined; update(); },
     onRetry: load,
-  });
+  }));
 
   function load(): void {
     state.status = 'loading';

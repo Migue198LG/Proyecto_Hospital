@@ -2,7 +2,7 @@
 // Entry point of «Registrar paciente»: validates the form and sends the registration.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../ui/controls.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { orNull } from '../recepcion-comun/validate.js';
 import { resetForm, state, validate } from './state.js';
@@ -12,7 +12,7 @@ const frame = await mountFrame('paciente');
 
 if (frame) {
   const { main, live } = frame;
-  const update = (): void => render(main, { onChange: update, onSubmit: () => { void submit(); }, onAgain: () => { resetForm(); update(); } });
+  const update = (): void => keepFocus(main, () => render(main, { onChange: update, onSubmit: () => { void submit(); }, onAgain: () => { resetForm(); update(); } }));
 
   async function submit(): Promise<void> {
     if (!validate()) {

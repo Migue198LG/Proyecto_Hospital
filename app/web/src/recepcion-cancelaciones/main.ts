@@ -2,7 +2,7 @@
 // Entry point of «Cancelaciones»: loads the requests and sends reception's decision.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../ui/controls.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { checkDecision, startDecision, state } from './state.js';
 import { render } from './view.js';
@@ -11,13 +11,13 @@ const frame = await mountFrame('cancelaciones');
 
 if (frame) {
   const { main, live } = frame;
-  const update = (): void => render(main, {
+  const update = (): void => keepFocus(main, () => render(main, {
     onStart: (id, approve) => { startDecision(id, approve); update(); main.querySelector<HTMLElement>('#reason')?.focus(); },
     onReason: (v) => { if (state.decision) state.decision.reason = v; },
     onConfirm: () => { void confirm(); },
     onCancel: () => { state.decision = undefined; update(); },
     onRetry: load,
-  });
+  }));
 
   function load(): void {
     state.status = 'loading';

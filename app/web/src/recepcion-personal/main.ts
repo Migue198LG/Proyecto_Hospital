@@ -2,7 +2,7 @@
 // Entry point of «Personal»: loads one kind of staff and sends activation changes.
 import '../style.css';
 import { api } from '../api.js';
-import { errorText, focusFirstError } from '../ui/controls.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { state } from './state.js';
 import { render } from './view.js';
@@ -11,7 +11,7 @@ const frame = await mountFrame('personal');
 
 if (frame) {
   const { main, live } = frame;
-  const update = (): void => render(main, {
+  const update = (): void => keepFocus(main, () => render(main, {
     onKind: (kind) => { state.kind = kind; state.change = undefined; load(); },
     onStart: (employeeId, active) => {
       state.done = '';
@@ -23,7 +23,7 @@ if (frame) {
     onConfirm: () => { void confirm(); },
     onCancel: () => { state.change = undefined; update(); },
     onRetry: load,
-  });
+  }));
 
   function load(): void {
     state.status = 'loading';
