@@ -639,10 +639,13 @@ describe('own credentials (CA-14, CA-15, CA-16)', () => {
     for (let i = 0; i < 5; i += 1) recordOwnChangeAttempt('password:victima');
     for (let i = 0; i <= 50000; i += 1) recordOwnChangeAttempt(`password:relleno-${i}`);
     assert.throws(() => assertOwnChangeAllowed('password:victima'), (e: unknown) => e instanceof AppError && e.code === 'RATE_LIMITED');
+    for (let i = 0; i < 4; i += 1) await recordFailure(null, 'parcial.demo@correo.demo', OUTSIDE);
     for (let i = 0; i < 5; i += 1) await recordFailure(null, 'victima.demo@correo.demo', OUTSIDE);
     assert.ok((await accessLockRemainingMs('victima.demo@correo.demo', 5, 15)) > 0);
     for (let i = 0; i <= 50000; i += 1) await recordFailure(null, `relleno-${i}@correo.demo`, OUTSIDE);
     assert.ok((await accessLockRemainingMs('victima.demo@correo.demo', 5, 15)) > 0);
+    await recordFailure(null, 'parcial.demo@correo.demo', OUTSIDE); // the partial streak of four survived the flood: the fifth failure locks xd
+    assert.ok((await accessLockRemainingMs('parcial.demo@correo.demo', 5, 15)) > 0);
   });
 
   it('staff contact: only the two fields; any other field is 400', async () => {

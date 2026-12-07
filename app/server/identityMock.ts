@@ -141,17 +141,21 @@ export async function recordFailure(_accountId: number | null, access: string, i
   if (failures.size > MAX_FAILURE_KEYS) failures.delete(evictableFailureKey(key));
 }
 
-// The least recently touched key that cannot be locking its value: fewer failures than the limit, or the newest one older than the lock duration
-// (the lock starts at a failure, so it has ended). Flooding the map with fresh values therefore cannot drop the streak of a locked value (D-103);
-// only when every key may be locking does the least recently touched one go xd
+// The key to evict when the map is full. First the least recently touched key with a single failure or whose newest failure is older than the lock
+// duration (the lock starts at a failure, so it has ended); then one with fewer failures than the limit; only when every key may be locking does the
+// least recently touched one go. Flooding the map with fresh values (one failure each) therefore drops those values, not the streak of a locked or
+// partly locked value (D-103) xd
 function evictableFailureKey(current: string): string {
   const { maxAttempts, windowMinutes } = config.loginThrottle;
+  if (maxAttempts === null || windowMinutes === null) return failures.keys().next().value as string;
   const now = Date.now();
+  let partial: string | undefined;
   for (const [k, list] of failures) {
     if (k === current) continue;
-    if (maxAttempts === null || windowMinutes === null || list.length < maxAttempts || now - list[list.length - 1]!.at >= windowMinutes * 60000) return k;
+    if (list.length === 1 || now - list[list.length - 1]!.at >= windowMinutes * 60000) return k;
+    if (partial === undefined && list.length < maxAttempts) partial = k;
   }
-  return failures.keys().next().value as string;
+  return partial ?? (failures.keys().next().value as string);
 }
 
 // Stand-in for usp_clave_candado_acceso: the normalized value (NFKC plays the part of the collation) xd

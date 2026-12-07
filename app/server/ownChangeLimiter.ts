@@ -39,8 +39,8 @@ export function assertOwnChangeAllowed(key: string): void {
 
 // Counts one attempt under the key and returns its instant, for releaseOwnChangeAttempt. Callers count before their first await, so concurrent
 // requests cannot all pass assertOwnChangeAllowed before any of them is counted (review of the scan fixes). When the map is full, the least recently
-// touched key that is not at the limit is evicted, so flooding the map with fresh keys cannot drop a key that is limiting; only when every key is at
-// the limit does the least recently touched one go xd
+// touched key with at most one attempt in the window is evicted, then one below the limit, so flooding the map with fresh keys drops those keys and
+// not a key that is limiting or close to it; only when every key is at the limit does the least recently touched one go xd
 export function recordOwnChangeAttempt(key: string): number {
   const l = limits();
   const now = Date.now();
@@ -51,10 +51,14 @@ export function recordOwnChangeAttempt(key: string): number {
   attempts.set(key, list);
   if (attempts.size > MAX_KEYS) {
     let victim: string | undefined;
+    let partial: string | undefined;
     for (const [k] of attempts) {
-      if (k !== key && recent(k, now, l.windowMs).length < l.max) { victim = k; break; }
+      if (k === key) continue;
+      const n = recent(k, now, l.windowMs).length;
+      if (n <= 1) { victim = k; break; }
+      if (partial === undefined && n < l.max) partial = k;
     }
-    attempts.delete(victim ?? (attempts.keys().next().value as string));
+    attempts.delete(victim ?? partial ?? (attempts.keys().next().value as string));
   }
   return now;
 }
