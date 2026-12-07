@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R03). Other teams change this file only through a reviewed PR.
 // State of «Registrar paciente»: an adult registered by reception (D-124), with an optional portal account (D-137).
 import type { PatientGender, RegisterPatientByReceptionResponse } from '../../../shared/contract.js';
-import { curpError, optionalEmailError, required } from '../recepcion-comun/validate.js';
+import { curpError, optionalEmailError, required } from '../ui/validate.js';
 
 export type FieldName = 'firstName' | 'lastNamePaternal' | 'lastNameMaternal' | 'birthDate' | 'curp' | 'phone' | 'contactEmail' | 'loginEmail';
 

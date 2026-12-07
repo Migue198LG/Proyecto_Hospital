@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R03, UI-R04). Other teams change this file only through a reviewed PR.
+// Owner: front teams (reception, cashier and administration). Changes through a reviewed PR.
 // Format checks shared by the registration forms; the server checks them again and has the last word.
 const CURP = /^[A-Z]{4}\d{6}[HMX][A-Z]{5}[A-Z0-9]\d$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

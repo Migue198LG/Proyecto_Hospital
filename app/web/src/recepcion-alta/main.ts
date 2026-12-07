@@ -4,7 +4,7 @@ import '../style.css';
 import { api } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
-import { orNull } from '../recepcion-comun/validate.js';
+import { orNull } from '../ui/validate.js';
 import { resetForm, state, validate, type Result } from './state.js';
 import { render } from './view.js';
 

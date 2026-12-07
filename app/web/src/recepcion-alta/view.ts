@@ -2,7 +2,7 @@
 // Draws «Registrar personal»: the form, or the result with the temporary password shown once.
 import type { StaffKind } from '../../../shared/contract.js';
 import { button, heading, radios } from '../ui/controls.js';
-import { ONCE_TEXT } from '../recepcion-comun/validate.js';
+import { ONCE_TEXT } from '../ui/validate.js';
 import { el } from '../ui/dom.js';
 import { personFields } from './components/person-fields.js';
 import { roleFields } from './components/role-fields.js';

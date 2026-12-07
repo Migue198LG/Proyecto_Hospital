@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R03). Other teams change this file only through a reviewed PR.
 // Draws «Registrar paciente»: the form, or the result with the temporary password shown once.
 import { button, heading } from '../ui/controls.js';
-import { ONCE_TEXT } from '../recepcion-comun/validate.js';
+import { ONCE_TEXT } from '../ui/validate.js';
 import { el } from '../ui/dom.js';
 import { patientForm } from './components/patient-form.js';
 import { state } from './state.js';

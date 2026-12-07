@@ -2,6 +2,12 @@
 // The only place that calls fetch: every failure arrives as ApiClientError with the server's code and Spanish message.
 import type {
   AccountStateResponse,
+  AppointmentStatusLogItem,
+  CatalogChangeLogItem,
+  ConsultationHistoryLogItem,
+  LogPage,
+  PatientRecord,
+  ReceptionistAccountItem,
   CashierBuyer,
   CashierMedication,
   CashierPrescription,
@@ -105,6 +111,25 @@ const post = <T>(path: string, body: unknown): Promise<T> =>
   request<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, false);
 const enc = (value: number | string): string => encodeURIComponent(String(value));
 
+/** Filters of a log read: local dates YYYY-MM-DD, both ends included; folio for the appointment logs, serviceId for the catalog log. */
+export interface LogFilter {
+  from?: string;
+  to?: string;
+  folio?: string;
+  serviceId?: number;
+  page: number;
+  pageSize: number;
+}
+
+function logQuery(f: LogFilter): string {
+  const q = new URLSearchParams({ page: String(f.page), pageSize: String(f.pageSize) });
+  if (f.from) q.set('from', f.from);
+  if (f.to) q.set('to', f.to);
+  if (f.folio) q.set('folio', f.folio);
+  if (f.serviceId !== undefined) q.set('serviceId', String(f.serviceId));
+  return q.toString();
+}
+
 export const api = {
   login: (body: LoginRequest) => post<SessionInfo>('/api/auth/login', body),
   session: () => request<SessionInfo>('/api/auth/session'),
@@ -164,5 +189,13 @@ export const api = {
   cashierServiceSale: (body: CashierServiceSaleRequest) => post<CashierServiceSaleResponse>('/api/staff/cashier/service-sales', body),
   cashierReceipts: () => request<CashierReceipt[]>('/api/staff/cashier/receipts'),
   cashierReceipt: (folio: string) => request<CashierReceiptDetail>(`/api/staff/cashier/receipts/${enc(folio)}`),
+  // Administrator: receptionist accounts (D-47), read-only logs (D-120) and hospital records (D-35; D-42)
+  receptionistAccounts: () => request<ReceptionistAccountItem[]>('/api/staff/admin/receptionist-accounts'),
+  setReceptionistState: (accountId: number, active: boolean, reason: string) =>
+    post<AccountStateResponse>(`/api/staff/admin/receptionist-accounts/${enc(accountId)}/${active ? 'reactivate' : 'deactivate'}`, { reason }),
+  appointmentStatusLog: (f: LogFilter) => request<LogPage<AppointmentStatusLogItem>>(`/api/staff/admin/logs/appointment-status?${logQuery(f)}`),
+  consultationHistoryLog: (f: LogFilter) => request<LogPage<ConsultationHistoryLogItem>>(`/api/staff/admin/logs/consultation-history?${logQuery(f)}`),
+  catalogLog: (f: LogFilter) => request<LogPage<CatalogChangeLogItem>>(`/api/staff/admin/logs/catalog?${logQuery(f)}`),
+  patientRecord: (patientId: number) => request<PatientRecord>(`/api/staff/admin/records/patients/${enc(patientId)}`),
   cashierReceiptServices: (folio: string) => request<CashierReceiptServiceLine[]>(`/api/staff/cashier/receipts/${enc(folio)}/service-lines`),
 };

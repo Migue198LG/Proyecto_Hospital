@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // State of «Registrar personal»: the kind, the form values and errors, and the answer shown once (D-136).
 import type { Specialty, StaffKind } from '../../../shared/contract.js';
-import { curpError, optionalEmailError, required } from '../recepcion-comun/validate.js';
+import { curpError, optionalEmailError, required } from '../ui/validate.js';
 
 export type FieldName = 'firstName' | 'lastNamePaternal' | 'lastNameMaternal' | 'curp' | 'employeeNumber' | 'hireDate' | 'contactEmail' | 'phone' | 'license';
 
