@@ -1,5 +1,5 @@
 // Owner: team front-admin (UI-A09). Other teams change this file only through a reviewed PR.
-// Entry point of «Expedientes»: opens a patient's record by number.
+// Entry point of «Expedientes»: reads one patient's record by number.
 import '../style.css';
 import { api } from '../api.js';
 import { mountFrame } from '../admin-comun/frame.js';
@@ -13,14 +13,14 @@ if (frame) {
   const { main, live } = frame;
   const update = (): void => keepFocus(main, () => render(main, {
     onPatient: (v) => { state.patientId = v; },
-    onSearch: () => { void open(); },
+    onSearch: () => { void search(); },
   }));
 
-  async function open(): Promise<void> {
+  async function search(): Promise<void> {
     const id = Number(state.patientId);
-    state.patientError = Number.isInteger(id) && id > 0 ? undefined : 'Escriba el número de paciente.';
-    if (state.patientError) { update(); focusFirstError(main); return; }
-    Object.assign(state, { status: 'loading', record: undefined });
+    state.error = Number.isInteger(id) && id > 0 ? undefined : 'Escriba el número de paciente.';
+    if (state.error) { update(); focusFirstError(main); return; }
+    state.status = 'loading';
     update();
     try {
       state.record = await api.patientRecord(id);
@@ -28,10 +28,11 @@ if (frame) {
       live.textContent = `Expediente de ${state.record.header.fullName}.`;
     } catch (error) {
       state.status = 'failed';
-      state.error = errorText(error);
-      live.textContent = state.error;
+      state.loadError = errorText(error);
+      live.textContent = state.loadError;
     }
     update();
+    if (state.status === 'ready') document.getElementById('expediente')?.focus();
   }
 
   update();

@@ -14,7 +14,15 @@ if (frame) {
   const update = (): void => keepFocus(main, () => render(main, {
     onKind: (kind) => { Object.assign(state, { kind, status: 'idle', loaded: undefined, errors: {} }); update(); },
     onSearch: () => { void read(1); },
-    onPage: (page) => { void read(page); },
+    onPage: (page) => {
+      // The list redraws while it loads; the focus goes back to the page button, or to the other one when this one is now disabled.
+      const id = document.activeElement?.id ?? '';
+      void read(page).then(() => {
+        const same = document.getElementById(id);
+        const other = document.getElementById(id === 'page-next' ? 'page-prev' : 'page-next');
+        (same instanceof HTMLButtonElement && !same.disabled ? same : other)?.focus();
+      });
+    },
   }));
 
   async function fetchPage(f: LogFilter): Promise<Loaded> {

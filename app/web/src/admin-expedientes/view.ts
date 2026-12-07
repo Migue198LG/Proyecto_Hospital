@@ -2,7 +2,7 @@
 // Draws «Expedientes»: search by patient number and the read-only record.
 import { field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
-import { header, recordSections } from './components/sections.js';
+import { appointments, header, health, payments, prescriptions, sales, services } from './components/sections.js';
 import { state } from './state.js';
 
 export interface ViewActions {
@@ -10,24 +10,19 @@ export interface ViewActions {
   onSearch: () => void;
 }
 
-function body(): HTMLElement[] {
-  switch (state.status) {
-    case 'idle': return [];
-    case 'loading': return [message('loading', 'Cargando expediente…')];
-    case 'failed': return [message('error', state.error)];
-    case 'ready': return state.record ? [header(state.record), ...recordSections(state.record)] : [];
-  }
-}
-
 export function render(main: HTMLElement, a: ViewActions): void {
-  const search = el('form', { class: 'flex flex-wrap items-end gap-3', attrs: { novalidate: '' } }, [
-    el('div', { class: 'w-56' }, [field({ id: 'patient', label: 'Número de paciente', type: 'number', value: state.patientId, error: state.patientError, onInput: a.onPatient })]),
-    el('button', { class: 'min-h-11 rounded-md bg-mint px-4 py-2 font-medium text-white', text: 'Abrir expediente', attrs: { type: 'submit' } }),
+  const form = el('form', { class: 'flex flex-wrap items-end gap-3', attrs: { novalidate: '' } }, [
+    el('div', { class: 'w-56' }, [field({ id: 'patient', label: 'Número de paciente', type: 'number', value: state.patientId, error: state.error, onInput: a.onPatient })]),
+    el('button', { class: 'min-h-11 rounded-md bg-mint px-4 py-2 font-medium text-white', text: 'Consultar', attrs: { type: 'submit' } }),
   ]);
-  search.addEventListener('submit', (e) => { e.preventDefault(); a.onSearch(); });
-  main.replaceChildren(
-    heading('Expedientes', 'Solo lectura, solo desde la red del hospital. Una consulta en curso no se abre.'),
-    search,
-    el('div', { class: 'mt-8 flex max-w-3xl flex-col gap-8', attrs: { id: 'expediente', tabindex: '-1' } }, body()),
-  );
+  form.addEventListener('submit', (e) => { e.preventDefault(); a.onSearch(); });
+  const parts: HTMLElement[] = [heading('Expedientes', 'Solo lectura. Solo desde la red del hospital.'), form];
+  if (state.status === 'loading') parts.push(message('loading', 'Cargando expediente…'));
+  if (state.status === 'failed') parts.push(message('error', state.loadError));
+  const r = state.record;
+  if (state.status === 'ready' && r) {
+    parts.push(el('div', { class: 'mt-6 flex max-w-3xl flex-col gap-8', attrs: { id: 'expediente', tabindex: '-1', 'aria-label': 'Expediente' } },
+      [header(r), health(r), appointments(r), prescriptions(r), services(r), payments(r), sales(r)]));
+  }
+  main.replaceChildren(...parts);
 }

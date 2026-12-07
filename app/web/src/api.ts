@@ -33,6 +33,7 @@ import type {
   ConsultationHistoryLogItem,
   LogPage,
   PatientRecord,
+  PatientTicket,
   ReceptionistAccountItem,
   CashierBuyer,
   CashierMedication,
@@ -257,6 +258,8 @@ export const api = {
   appointmentStatusLog: (f: LogFilter) => request<LogPage<AppointmentStatusLogItem>>(`/api/staff/admin/logs/appointment-status?${logQuery(f)}`),
   consultationHistoryLog: (f: LogFilter) => request<LogPage<ConsultationHistoryLogItem>>(`/api/staff/admin/logs/consultation-history?${logQuery(f)}`),
   catalogLog: (f: LogFilter) => request<LogPage<CatalogChangeLogItem>>(`/api/staff/admin/logs/catalog?${logQuery(f)}`),
+  // Patient ticket (D-113; D-147): reception and the administrator
+  patientTicket: (patientId: number) => request<PatientTicket>(`/api/staff/tickets/patients/${enc(patientId)}`),
   patientRecord: (patientId: number) => request<PatientRecord>(`/api/staff/admin/records/patients/${enc(patientId)}`),
   cashierReceiptServices: (folio: string) => request<CashierReceiptServiceLine[]>(`/api/staff/cashier/receipts/${enc(folio)}/service-lines`),
 };

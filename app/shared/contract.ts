@@ -54,6 +54,7 @@ export type ErrorCode =
   | 'SALE_NOT_FOUND'
   | 'CASHIER_ACTOR_UNAVAILABLE'
   | 'BUYER_NOT_FOUND'
+  | 'TICKET_PATIENT_NOT_FOUND'
   | 'IMMUTABLE_RECORD'
   | 'PAYMENT_KEY_REUSED'
   | 'PAYMENT_NOT_APPLICABLE'
@@ -1556,6 +1557,14 @@ export interface PatientRecord {
   }>;
   payments: Array<{ kind: 'consultation_payment' | 'service_payment' | 'refund'; reference: string; amount: number; occurredAt: string; status: string }>;
   sales: Array<{ folio: string; soldAt: string; cashierId: string; total: number; voided: boolean }>;
+}
+/** GET /api/staff/tickets/patients/:id (reception and administrator, D-113; D-147): what the patient already paid for services and medications, summed (fn_ticket_paciente). No payments, sale details or clinical content */
+export interface PatientTicket {
+  patientId: number;
+  patientName: string;
+  issuedAt: string;
+  lines: Array<{ kind: 'service' | 'medication'; reference: string; itemName: string; quantity: number; unitPrice: number; lineTotal: number; createdAt: string }>;
+  total: number;
 }
 /** GET /api/staff/admin/logs/catalog?from=&to=&serviceId=&page=&pageSize= (ADM-28: service catalog changes, insert-only) */
 export interface CatalogChangeLogItem {

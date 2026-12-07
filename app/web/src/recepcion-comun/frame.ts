@@ -3,7 +3,7 @@
 import { mountStaffFrame, type Frame } from '../ui/staff-frame.js';
 
 export type { Frame };
-export type PageId = 'llegadas' | 'registro' | 'servicios' | 'seguimiento' | 'sin-costo' | 'cancelaciones' | 'personal' | 'horarios' | 'paciente';
+export type PageId = 'llegadas' | 'registro' | 'servicios' | 'seguimiento' | 'sin-costo' | 'cancelaciones' | 'personal' | 'horarios' | 'paciente' | 'ticket';
 
 const PAGES: [PageId, string, string][] = [
   ['llegadas', 'Llegadas de hoy', '/recepcion-llegadas.html'],
@@ -15,6 +15,7 @@ const PAGES: [PageId, string, string][] = [
   ['personal', 'Personal', '/recepcion-personal.html'],
   ['horarios', 'Horarios de médicos', '/recepcion-horarios.html'],
   ['paciente', 'Registrar paciente', '/recepcion-paciente.html'],
+  ['ticket', 'Ticket del paciente', '/recepcion-ticket.html'],
 ];
 
 export const mountFrame = (current: PageId): Promise<Frame | undefined> =>

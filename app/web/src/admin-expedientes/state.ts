@@ -1,13 +1,13 @@
 // Owner: team front-admin (UI-A09). Other teams change this file only through a reviewed PR.
-// State of «Expedientes»: the patient number searched and the record read (read-only; D-35; D-42).
+// State of «Expedientes»: the patient number and the record read (D-35; D-42; D-120). Read-only: no action edits anything.
 import type { PatientRecord } from '../../../shared/contract.js';
 
 export interface RecordState {
   patientId: string;
-  patientError: string | undefined;
+  error: string | undefined;
   status: 'idle' | 'loading' | 'ready' | 'failed';
-  error: string;
+  loadError: string;
   record: PatientRecord | undefined;
 }
 
-export const state: RecordState = { patientId: '', patientError: undefined, status: 'idle', error: '', record: undefined };
+export const state: RecordState = { patientId: '', error: undefined, status: 'idle', loadError: '', record: undefined };
