@@ -7,7 +7,7 @@ import { requirePatient } from '../auth.js';
 import { config } from '../config.js';
 import { AppError } from '../errors.js';
 import { identity } from '../identity.js';
-import { assertOwnChangeAllowed, clearOwnChangeAttempts, recordOwnChangeAttempt } from '../ownChangeLimiter.js';
+import { assertOwnChangeAllowed, clearOwnChangeAttempts, recordOwnChangeAttempt, releaseOwnChangeAttempt } from '../ownChangeLimiter.js';
 import { hashPassword, PASSWORD_MAX_LENGTH, verifyPassword } from '../password.js';
 
 export const meRouter = Router();
@@ -23,14 +23,13 @@ function password(value: unknown): string {
 }
 
 // Verifies the current password of the session's account. Wrong ones count per account and, at the limit, the route answers RATE_LIMITED before
-// verifying (findings F12 and F5 of the security scan; ownChangeLimiter.ts); a verified one ends the streak xd
+// verifying (findings F12 and F5 of the security scan; ownChangeLimiter.ts); a verified one ends the streak. The attempt is counted before the
+// Argon2id verification is awaited, so parallel guesses cannot all pass the check before any is counted xd
 async function verifyCurrentPassword(accountId: number, storedHash: string, current: string): Promise<void> {
   const key = `password:${accountId}`;
   assertOwnChangeAllowed(key);
-  if (!(await verifyPassword(storedHash, current))) {
-    recordOwnChangeAttempt(key);
-    throw new AppError('CURRENT_PASSWORD_WRONG');
-  }
+  recordOwnChangeAttempt(key);
+  if (!(await verifyPassword(storedHash, current))) throw new AppError('CURRENT_PASSWORD_WRONG');
   clearOwnChangeAttempts(key);
 }
 
@@ -64,8 +63,15 @@ meRouter.patch('/me/email', requirePatient, async (req, res) => {
   const stored = await identity.sessionCredential(req.sessionTokenHash!);
   const emailKey = `email:${stored.accountId}`;
   assertOwnChangeAllowed(emailKey);
-  await verifyCurrentPassword(stored.accountId, stored.passwordHash, current);
-  recordOwnChangeAttempt(emailKey);
+  // Counted before the first await, like the password, so parallel changes cannot all pass the check; taken back when the current password does
+  // not verify, because such a request never reaches the uniqueness check xd
+  const counted = recordOwnChangeAttempt(emailKey);
+  try {
+    await verifyCurrentPassword(stored.accountId, stored.passwordHash, current);
+  } catch (error) {
+    releaseOwnChangeAttempt(emailKey, counted);
+    throw error;
+  }
   const loginEmail = await identity.changeLoginEmail(req.sessionTokenHash!, stored.passwordHash, email);
   res.json({ loginEmail });
 });

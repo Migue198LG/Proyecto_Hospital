@@ -2,6 +2,7 @@
 // In-memory implementation of the identity service for USE_MOCKS=true: fictional accounts and sessions that follow the same rules as the
 // stored procedures (revocation, compare-and-set of the password hash, role matrix of the account states). Never used with a database. xd
 import type { AccountStateResponse, ReceptionistAccountItem, Role, SessionPatient, StaffListItem } from '../shared/contract.js';
+import { config } from './config.js';
 import { AppError } from './errors.js';
 import type { Actor, Credential } from './identity.js';
 import { resetOwnChangeLimiter } from './ownChangeLimiter.js';
@@ -137,7 +138,20 @@ export async function recordFailure(_accountId: number | null, access: string, i
   list.push({ ip, at: Date.now(), seq: (seq += 1) });
   failures.delete(key);
   failures.set(key, list);
-  if (failures.size > MAX_FAILURE_KEYS) failures.delete(failures.keys().next().value as string);
+  if (failures.size > MAX_FAILURE_KEYS) failures.delete(evictableFailureKey(key));
+}
+
+// The least recently touched key that cannot be locking its value: fewer failures than the limit, or the newest one older than the lock duration
+// (the lock starts at a failure, so it has ended). Flooding the map with fresh values therefore cannot drop the streak of a locked value (D-103);
+// only when every key may be locking does the least recently touched one go xd
+function evictableFailureKey(current: string): string {
+  const { maxAttempts, windowMinutes } = config.loginThrottle;
+  const now = Date.now();
+  for (const [k, list] of failures) {
+    if (k === current) continue;
+    if (maxAttempts === null || windowMinutes === null || list.length < maxAttempts || now - list[list.length - 1]!.at >= windowMinutes * 60000) return k;
+  }
+  return failures.keys().next().value as string;
 }
 
 // Stand-in for usp_clave_candado_acceso: the normalized value (NFKC plays the part of the collation) xd

@@ -15,7 +15,8 @@ process.env.APP_ORIGIN = 'http://localhost:3000';
 process.env.SESSION_IDLE_MINUTES = '';
 
 const { createApp } = await import('../app.js');
-const { resetMockIdentity, setMockHash, MOCK_PASSWORD, getCredential, startSession, validateSession } = await import('../identityMock.js');
+const { resetMockIdentity, setMockHash, MOCK_PASSWORD, getCredential, startSession, validateSession, recordFailure, accessLockRemainingMs } = await import('../identityMock.js');
+const { assertOwnChangeAllowed, recordOwnChangeAttempt } = await import('../ownChangeLimiter.js');
 const { hashPassword, needsRehash, verifyPassword, verifyStats, DUMMY_HASH } = await import('../password.js');
 const { clientAddress } = await import('../network.js');
 const { parseAccess } = await import('../routes/auth.js');
@@ -609,6 +610,39 @@ describe('own credentials (CA-14, CA-15, CA-16)', () => {
     const limited = await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: 'otro.demo@correo.demo' } });
     assert.equal(limited.status, 429);
     assert.equal(limited.body.code, 'RATE_LIMITED');
+  });
+
+  it('password (scan F12, review): 20 parallel wrong current passwords verify only five; the rest are RATE_LIMITED without Argon2 work', async () => {
+    const a = await login('paciente.demo@correo.demo', OUTSIDE);
+    const before = verifyStats.calls;
+    const replies = await Promise.all(Array.from({ length: 20 }, (_, i) => call('PATCH', '/api/me/password', { cookie: a, from: OUTSIDE, body: { currentPassword: `mal-${i}`, newPassword: 'nueva-clave-1', confirmPassword: 'nueva-clave-1' } })));
+    assert.equal(replies.filter((r) => r.body.code === 'CURRENT_PASSWORD_WRONG').length, 5);
+    assert.equal(replies.filter((r) => r.body.code === 'RATE_LIMITED').length, 15);
+    assert.equal(verifyStats.calls - before, 5);
+  });
+
+  it('e-mail (scan F5, review): 20 parallel changes reach the uniqueness check at most five times', async () => {
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    const replies = await Promise.all(Array.from({ length: 20 }, (_, i) => call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: i === 0 ? 'otro.demo@correo.demo' : `libre${i}@correo.demo` } })));
+    assert.equal(replies.filter((r) => r.status === 200 || r.status === 409).length, 5);
+    assert.equal(replies.filter((r) => r.body.code === 'RATE_LIMITED').length, 15);
+  });
+
+  it('e-mail (scan F5, review): a change whose current password is wrong does not use the e-mail budget', async () => {
+    const c = await login('paciente.demo@correo.demo', OUTSIDE);
+    for (let i = 0; i < 3; i += 1) assert.equal((await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: 'mal', newEmail: 'otro.demo@correo.demo' } })).body.code, 'CURRENT_PASSWORD_WRONG');
+    for (let i = 0; i < 5; i += 1) assert.equal((await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: 'otro.demo@correo.demo' } })).status, 409, `intento ${i}`);
+    assert.equal((await call('PATCH', '/api/me/email', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: 'otro.demo@correo.demo' } })).body.code, 'RATE_LIMITED');
+  });
+
+  it('key caps (scan F10, review): flooding the maps with fresh keys keeps a key that is at the limit', async () => {
+    for (let i = 0; i < 5; i += 1) recordOwnChangeAttempt('password:victima');
+    for (let i = 0; i <= 50000; i += 1) recordOwnChangeAttempt(`password:relleno-${i}`);
+    assert.throws(() => assertOwnChangeAllowed('password:victima'), (e: unknown) => e instanceof AppError && e.code === 'RATE_LIMITED');
+    for (let i = 0; i < 5; i += 1) await recordFailure(null, 'victima.demo@correo.demo', OUTSIDE);
+    assert.ok((await accessLockRemainingMs('victima.demo@correo.demo', 5, 15)) > 0);
+    for (let i = 0; i <= 50000; i += 1) await recordFailure(null, `relleno-${i}@correo.demo`, OUTSIDE);
+    assert.ok((await accessLockRemainingMs('victima.demo@correo.demo', 5, 15)) > 0);
   });
 
   it('staff contact: only the two fields; any other field is 400', async () => {

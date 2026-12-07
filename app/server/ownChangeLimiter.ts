@@ -37,16 +37,33 @@ export function assertOwnChangeAllowed(key: string): void {
   }
 }
 
-// Counts one attempt under the key; the least recently touched key is evicted when the map is full xd
-export function recordOwnChangeAttempt(key: string): void {
+// Counts one attempt under the key and returns its instant, for releaseOwnChangeAttempt. Callers count before their first await, so concurrent
+// requests cannot all pass assertOwnChangeAllowed before any of them is counted (review of the scan fixes). When the map is full, the least recently
+// touched key that is not at the limit is evicted, so flooding the map with fresh keys cannot drop a key that is limiting; only when every key is at
+// the limit does the least recently touched one go xd
+export function recordOwnChangeAttempt(key: string): number {
   const l = limits();
-  if (!l) return;
   const now = Date.now();
+  if (!l) return now;
   const list = recent(key, now, l.windowMs);
   list.push(now);
   attempts.delete(key);
   attempts.set(key, list);
-  if (attempts.size > MAX_KEYS) attempts.delete(attempts.keys().next().value as string);
+  if (attempts.size > MAX_KEYS) {
+    let victim: string | undefined;
+    for (const [k] of attempts) {
+      if (k !== key && recent(k, now, l.windowMs).length < l.max) { victim = k; break; }
+    }
+    attempts.delete(victim ?? (attempts.keys().next().value as string));
+  }
+  return now;
+}
+
+// Takes back one attempt counted by recordOwnChangeAttempt, for a request that turned out not to reach what the key counts xd
+export function releaseOwnChangeAttempt(key: string, at: number): void {
+  const list = attempts.get(key);
+  const i = list ? list.indexOf(at) : -1;
+  if (list && i >= 0) list.splice(i, 1);
 }
 
 // A verified current password ends the streak of wrong ones for that account xd
