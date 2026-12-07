@@ -2,8 +2,10 @@
 // In-memory implementation of the identity service for USE_MOCKS=true: fictional accounts and sessions that follow the same rules as the
 // stored procedures (revocation, compare-and-set of the password hash, role matrix of the account states). Never used with a database. xd
 import type { AccountStateResponse, ReceptionistAccountItem, Role, SessionPatient, StaffListItem } from '../shared/contract.js';
+import { config } from './config.js';
 import { AppError } from './errors.js';
 import type { Actor, Credential } from './identity.js';
+import { resetOwnChangeLimiter } from './ownChangeLimiter.js';
 import { hashPassword } from './password.js';
 
 // Fictional demo password of every mock account; documented in app/README.md. It only works with USE_MOCKS=true and is not a secret xd
@@ -104,7 +106,8 @@ function revokeAll(accountId: number, except?: MockSession): number {
 export function resetMockIdentity(): void {
   sessions.clear();
   accounts = undefined;
-  failures.length = 0;
+  failures.clear();
+  resetOwnChangeLimiter();
   successes.length = 0;
   staffKeys.clear();
   doctorsWithAppointments.clear();
@@ -117,7 +120,10 @@ export async function setMockHash(access: string, hash: string): Promise<void> {
   if (a) a.hash = hash;
 }
 
-const failures: Array<{ access: string; ip: string | null; at: number; seq: number }> = [];
+// Failed sign-ins by normalized access value. A map with a key cap (like the registration limiter) instead of one array scanned on every sign-in, so
+// anonymous failures with fresh values neither grow memory without limit nor slow every login (finding F10 of the security scan) xd
+const failures = new Map<string, Array<{ ip: string | null; at: number; seq: number }>>();
+const MAX_FAILURE_KEYS = 50000;
 const successes: Array<{ accountId: number; seq: number }> = []; // sign-in successes end the streak of failures (D-103) xd
 let seq = 0;
 
@@ -127,7 +133,29 @@ export async function getCredential(access: string): Promise<Credential | undefi
 }
 
 export async function recordFailure(_accountId: number | null, access: string, ip: string | null): Promise<void> {
-  failures.push({ access: normalize(access), ip, at: Date.now(), seq: (seq += 1) });
+  const key = normalize(access);
+  const list = failures.get(key) ?? [];
+  list.push({ ip, at: Date.now(), seq: (seq += 1) });
+  failures.delete(key);
+  failures.set(key, list);
+  if (failures.size > MAX_FAILURE_KEYS) failures.delete(evictableFailureKey(key));
+}
+
+// The key to evict when the map is full. First the least recently touched key with a single failure or whose newest failure is older than the lock
+// duration (the lock starts at a failure, so it has ended); then one with fewer failures than the limit; only when every key may be locking does the
+// least recently touched one go. Flooding the map with fresh values (one failure each) therefore drops those values, not the streak of a locked or
+// partly locked value (D-103) xd
+function evictableFailureKey(current: string): string {
+  const { maxAttempts, windowMinutes } = config.loginThrottle;
+  if (maxAttempts === null || windowMinutes === null) return failures.keys().next().value as string;
+  const now = Date.now();
+  let partial: string | undefined;
+  for (const [k, list] of failures) {
+    if (k === current) continue;
+    if (list.length === 1 || now - list[list.length - 1]!.at >= windowMinutes * 60000) return k;
+    if (partial === undefined && list.length < maxAttempts) partial = k;
+  }
+  return partial ?? (failures.keys().next().value as string);
 }
 
 // Stand-in for usp_clave_candado_acceso: the normalized value (NFKC plays the part of the collation) xd
@@ -138,9 +166,10 @@ export async function accessLockKey(access: string): Promise<string> {
 // Same rule as fn_bloqueo_acceso: the streak is every failure after the last success of the account the access resolves to (no time limit); the
 // failure number k * maxAttempts locks the value for lockMinutes from its instant xd
 export async function accessLockRemainingMs(access: string, maxAttempts: number, lockMinutes: number): Promise<number> {
-  const account = (await load()).find((x) => normalize(x.access) === normalize(access));
+  const key = normalize(access);
+  const account = (await load()).find((x) => normalize(x.access) === key);
   const lastSuccess = Math.max(0, ...successes.filter((s) => s.accountId === account?.id).map((s) => s.seq));
-  const streak = failures.filter((f) => f.access === normalize(access) && f.seq > lastSuccess).sort((a, b) => a.seq - b.seq);
+  const streak = (failures.get(key) ?? []).filter((f) => f.seq > lastSuccess);
   if (streak.length < maxAttempts) return 0;
   const trigger = streak[Math.floor(streak.length / maxAttempts) * maxAttempts - 1]!;
   return Math.max(0, trigger.at + lockMinutes * 60000 - Date.now());

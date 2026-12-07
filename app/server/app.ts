@@ -90,9 +90,15 @@ export function createApp(): express.Express {
   // Unknown API paths answer JSON instead of falling through to the static files xd
   app.use('/api', (_req, _res, next) => next(new AppError('NOT_FOUND')));
 
-  // Production: serve the built web app (dist/server/server/index.js -> dist/web) xd
+  // Production: serve the built web app (dist/server/server/index.js -> dist/web). The HTML pages go out with Cache-Control: no-store, so after
+  // "Cerrar sesión" the browser's Back button cannot bring back a page with the previous user's data from its back/forward cache (finding F13 of
+  // the security scan; the page-side half, a pageshow handler in app/web, is left to the team) xd
   const webDir = path.resolve(import.meta.dirname, '../../web');
-  app.use(express.static(webDir));
+  app.use(express.static(webDir, {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-store');
+    },
+  }));
 
   // Final handler: logs the real error, answers with a safe Spanish message xd
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
