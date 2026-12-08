@@ -42,6 +42,7 @@
 # | halfStart          | free start of halfDoctor at minute 30                | 2026-12-15T07:30:00-06:00  | 2026-12-16T14:30:00-06:00 | xd
 # | demoPassword       | the public demonstration password                    | see app/README.md, "Demo accounts" | same | xd
 # | receptionAccess    | receptionist account (sections 4b and 4c)            | REC-00001                  | REC-00001 | xd
+# | doctorAccess       | doctor account of section 4d (database: prescriptions from preparar_demo_recetas.sql) | DOC-MGE-00001 | DOC-MGE-00014 | xd
 # | patientAccess      | patient account that owns cancelFolio                | paciente.demo@correo.demo  | lucia.hernandez@correo.demo (patient 12, guardian of 13 and 19) | xd
 # | arrivalMinor       | paid appointment of a minor, today, arrival window open | 6                       | 91 (CIT-2026-000091, Demo Llegada Menor) | xd
 # | arrivalGuardian    | active guardian of that minor                        | 1                          | 11 (Demo Llegada Tutor) | xd
@@ -106,6 +107,7 @@
 @halfStart = 2026-12-15T07:30:00-06:00
 @demoPassword = <demo password, see app/README.md "Demo accounts">
 @receptionAccess = REC-00001
+@doctorAccess = DOC-MGE-00001
 @patientAccess = paciente.demo@correo.demo
 @arrivalMinor = 6
 @arrivalGuardian = 1
@@ -861,3 +863,104 @@ GET {{base}}/staff/reception-follow-up
 # - CANCEL_ACCOUNT_UNAUTHORIZED (403, THROW 51021) answers a guardian who cancels for a linked adult of the session (D-67), xd
 #   for example lucia.hernandez@correo.demo for patient 19. The seed gives that adult no appointment, so the folio check xd
 #   (404 APPOINTMENT_NOT_FOUND) comes first. Mock mode has no linked adult. xd
+
+###############################################################################
+# 4d. Rubric 3P (038_rubrica_3p.sql): the doctor's records, the patient ticket and the doctor deactivation. Sign in first (section 3b) with the account written xd
+# above each block. Database values: build 001-038, then espanol/DB/pruebas/preparar_demo_recetas.sql for the old prescriptions of DOC-MGE-00014. xd
+###############################################################################
+
+### Sign in as the doctor. Expected: 200 {role: "doctor"} (mock: DOC-MGE-00001; database: set @doctorAccess = DOC-MGE-00014 at the top)
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"access":"{{doctorAccess}}","password":"{{demoPassword}}"}
+
+### Doctor: log of the appointments of patient 12 (mock: patient 1). Expected: 200 {total, page, pageSize, items}; the diagnosis is null on other doctors' appointments
+GET {{base}}/staff/doctor/patient-log?patientId=12
+
+### Doctor: the same log by full name, without accents or capitals. Expected: 200 (the same rows)
+GET {{base}}/staff/doctor/patient-log?name=lucia%20hernandez%20ortega
+
+### Doctor: patient with no relation to this doctor. Expected: 200 {total: 0, items: []}
+GET {{base}}/staff/doctor/patient-log?patientId=999999
+
+### Doctor: neither filter, or both. Expected: 400 READ_FILTER_INVALID
+GET {{base}}/staff/doctor/patient-log
+
+### Doctor: a verb that writes. Expected: 405 METHOD_NOT_ALLOWED
+POST {{base}}/staff/doctor/patient-log?patientId=12
+Origin: http://localhost:3000
+
+### Doctor: every prescription this doctor issued, no 30-day limit. Expected: 200 {total, items: [{prescriptionFolio, medications: [...]}]}
+GET {{base}}/staff/doctor/prescriptions
+
+### Doctor: filtered by period and text. Expected: 200
+GET {{base}}/staff/doctor/prescriptions?from=2026-09-01&to=2026-12-31&q=lucia&page=1&pageSize=25
+
+### Doctor: the period ends before it starts. Expected: 400 PERIOD_INVALID
+GET {{base}}/staff/doctor/prescriptions?from=2026-12-31&to=2026-01-01
+
+### Doctor: page size over 100. Expected: 400 READ_FILTER_INVALID
+GET {{base}}/staff/doctor/prescriptions?pageSize=101
+
+### Sign in as reception (mock and database: REC-00001). Expected: 200
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"access":"REC-00001","password":"{{demoPassword}}"}
+
+### Reception: ticket of patient 10 (mock: patient 1). Expected: 200 PatientTicket {total = sum of lines}; 2555.00 and 5 lines in the seed before 038 data
+GET {{base}}/staff/tickets/patients/10
+
+### Reception: ticket of a patient that does not exist. Expected: 404 TICKET_PATIENT_NOT_FOUND
+GET {{base}}/staff/tickets/patients/999999
+
+### Reception: ticket with an invalid id. Expected: 400 VALIDATION_ERROR
+GET {{base}}/staff/tickets/patients/0
+
+### Reception: list the doctors to get the employee ids (database: DOC-ONC-00030 is rejected, DOC-ONC-00031 is accepted). Expected: 200
+GET {{base}}/staff/reception/staff?kind=doctor
+
+### Reception: deactivate a doctor with pending appointments (replace 30 by the employeeId of DOC-ONC-00030; mock: employee 2 only after the test helper). Expected: 409 DOCTOR_DEACTIVATION_BLOCKED with folios
+POST {{base}}/staff/reception/staff/30/status
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"active":false,"reason":"Baja de demostración"}
+
+### Reception: deactivate a doctor with no pending appointments (employeeId of DOC-ONC-00031). Expected: 200 {isActive: false}; the history stays
+POST {{base}}/staff/reception/staff/31/status
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"active":false,"reason":"Baja de demostración"}
+
+### Reception: reactivate that doctor. Expected: 200 {isActive: true}
+POST {{base}}/staff/reception/staff/31/status
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"active":true,"reason":"Reactivación de demostración"}
+
+### Reception registers a doctor (alta). Expected: 201 RegisterStaffResponse (the initial password is shown once); a second send with the same CURP: 409 STAFF_DUPLICATE
+POST {{base}}/staff/reception/doctors
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"firstName":"Prueba","lastNamePaternal":"Rubrica","lastNameMaternal":"Tres","curp":"PURT800101HDFRBR09","employeeNumber":"EMP-9003","hireDate":"2026-12-01","specialtyId":1,"professionalLicense":"90030303","attendsMinors":false}
+
+### Sign in as the administrator. Expected: 200
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{"access":"ADM-00001","password":"{{demoPassword}}"}
+
+### Administrator: ticket of patient 12 (mock: patient 1). Expected: 200 PatientTicket; 1080.00 and 5 lines in the seed before 038 data
+GET {{base}}/staff/tickets/patients/12
+
+### Sign out. Expected: 204
+POST {{base}}/auth/logout
+Origin: http://localhost:3000

@@ -1,6 +1,6 @@
 # Repository structure
 
-Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sources and the M1 date of 2026-10-26) 2026-10-26 (single-page copies of the Chen and logical ER XML), and 2026-10-27 (agent files tracked in Git), and 2026-11-22 (`espanol/DB/`, D-59), and 2026-11-30 (contents of `espanol/DB/`). This document describes every folder, what belongs in it, and the naming rules, so a new file lands in the right place.
+Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sources and the M1 date of 2026-10-26) 2026-10-26 (single-page copies of the Chen and logical ER XML), and 2026-10-27 (agent files tracked in Git), and 2026-11-22 (`espanol/DB/`, D-59), and 2026-11-30 (contents of `espanol/DB/`), and 2026-12-07 (name exception for the rubric map). This document describes every folder, what belongs in it, and the naming rules, so a new file lands in the right place.
 
 ## Tree
 
@@ -34,7 +34,7 @@ Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sou
 | --- | --- | --- |
 | `README.md` | Orientation, reading order, status table, submission links | Rules, requirements, or decisions (they live in `docs/`) |
 | `contexto/` | The three original PDFs | Anything else; the PDFs are never edited |
-| `docs/NN-*.md` | Project-level documents: context and decisions (00), problem statement (01), requirements (02), business rules (03), view map (04), working method (05), source extraction (06), data model and dictionary (07), architecture (08, pending the stack), roadmap and rubric coverage (09), this structure (10), and dated research notes that inform decisions without making them: hospital-network access (11), prescription-required medicines (12), and the application architecture proposal (13) | Feature behavior (`specs/`), dated planning (`plans/`), generated files |
+| `docs/NN-*.md` | Project-level documents: context and decisions (00), problem statement (01), requirements (02), business rules (03), view map (04), working method (05), source extraction (06), data model and dictionary (07), architecture (08, pending the stack), roadmap and rubric coverage (09), this structure (10), and dated research notes that inform decisions without making them: hospital-network access (11), prescription-required medicines (12), and the application architecture proposal (13), plus the unnumbered rubric map `rubric-3p-map.md` (where each row of the third-term rubric is shown) | Feature behavior (`specs/`), dated planning (`plans/`), generated files |
 | `docs/briefs/` | One Markdown brief per visual asset: purpose, content, style, format, constraints, instructions for Claude Design, checklist, and the result actually obtained | Diagram images or diagram sources (editable XML sources go to `espanol/diagramas/`); the brief points to the Claude Design artifact and to the text tables |
 | `docs/diagrams/` | Textual definitions of diagrams (process, entity, store, and flow tables) used by the briefs | Diagram sources in DOT or Mermaid and rendered images; the ER relationship tables live in `docs/07-data-model.md` |
 | `specs/` | `SPEC-NNN` specifications created with `scripts/new_spec.sh`, plus `template.md` | Global rules or decisions; a spec cites them |
@@ -54,7 +54,7 @@ Status: reference v0.1, 2026-10-17; updated 2026-10-22 (editable XML diagram sou
 
 ## Naming rules
 
-- Documents: `docs/NN-<slug>.md`; numbers are never reused, and `08` stays reserved for the architecture document.
+- Documents: `docs/NN-<slug>.md`; numbers are never reused, and `08` stays reserved for the architecture document. Name exception (2026-12-07, the rubric block): `docs/rubric-3p-map.md`, the map of the third-term rubric (where each row is shown), keeps a descriptive name without a number and is the only document under `docs/` that does; it has its Spanish mirror at the same path and is linked from `docs/09-roadmap.md`.
 - Specifications: `specs/NNN-<slug>.md`, allocated by `scripts/new_spec.sh`; the first heading starts with `SPEC-NNN`.
 - Plans: `plans/YYYY-MM-DD-<slug>.md`.
 - Briefs: `docs/briefs/<asset-slug>.md`, lowercase and hyphenated. The slug names the Claude Design artifact (with the `-es` suffix for M1 diagrams) and the future `design/<slug>/` folder.

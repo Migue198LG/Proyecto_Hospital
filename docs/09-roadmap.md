@@ -34,6 +34,10 @@ Status: draft v0.11, 2026-11-30 (D-132–D-133: a D-132–D-133 note added and t
 | Four functions | 7.5% | Named in `07-data-model.md` (proposed); SQL in M3 | Schema | Planned |
 | Appointment insertion from the application with validations | 30% | [SPEC-001](../specs/001-schedule-appointment.md) implemented in M4 | Stack (D-85); P-01/P-05 (P-03 resolved by D-127) | Planned |
 
+### Final submission (third term)
+
+The 11 rows of the third-term rubric, with the route, the SQL object, and the demonstration that shows each one and the differences to mention to the instructor, are in [the rubric map](rubric-3p-map.md); what each row asks and the decisions that cover it are in `../plans/2026-12-06-final-delivery-rubric.md`. The front runs on the API; only two doctor screens (prescription list with the whole history, patient log) do not use the new routes yet, so the map shows those two points through the API and SSMS. Statuses there describe what is built and shown, never an approval.
+
 ### Evidence log
 
 | Date | Item | Result |

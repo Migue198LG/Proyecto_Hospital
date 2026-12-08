@@ -1,6 +1,6 @@
 # Estructura del repositorio
 
-Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML editables de los diagramas y fecha de M1 del 2026-10-26) el 2026-10-26 (copias de una sola página de los XML del ER de Chen y del ER lógico) y el 2026-10-27 (archivos de agentes versionados en Git), el 2026-11-22 (`espanol/DB/`, D-59) y el 2026-11-30 (contenido de `espanol/DB/`). Este documento describe cada carpeta, qué pertenece a ella y las reglas de nombres, para que un archivo nuevo quede en el lugar correcto.
+Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML editables de los diagramas y fecha de M1 del 2026-10-26) el 2026-10-26 (copias de una sola página de los XML del ER de Chen y del ER lógico) y el 2026-10-27 (archivos de agentes versionados en Git), el 2026-11-22 (`espanol/DB/`, D-59) el 2026-11-30 (contenido de `espanol/DB/`) y el 2026-12-07 (excepción de nombre del mapa de la rúbrica). Este documento describe cada carpeta, qué pertenece a ella y las reglas de nombres, para que un archivo nuevo quede en el lugar correcto.
 
 ## Árbol
 
@@ -34,7 +34,7 @@ Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML edit
 | --- | --- | --- |
 | `README.md` | Orientación, orden de lectura, tabla de situación, enlaces de entrega | Reglas, requisitos o decisiones (viven en `docs/`) |
 | `contexto/` | Los tres PDFs originales | Cualquier otra cosa; los PDFs nunca se editan |
-| `docs/NN-*.md` | Documentos de nivel de proyecto: contexto y decisiones (00), problemática (01), requerimientos (02), reglas de negocio (03), mapa de vistas (04), método de trabajo (05), extracción de fuentes (06), modelo y diccionario de datos (07), arquitectura (08, pendiente del stack), hoja de ruta y cobertura de la rúbrica (09), esta estructura (10) y notas de investigación fechadas que informan decisiones sin tomarlas: acceso desde la red del hospital (11), medicamentos que requieren receta (12) y la propuesta de arquitectura de la aplicación (13) | Comportamiento de funcionalidades (`specs/`), planeación con fecha (`plans/`), archivos generados |
+| `docs/NN-*.md` | Documentos de nivel de proyecto: contexto y decisiones (00), problemática (01), requerimientos (02), reglas de negocio (03), mapa de vistas (04), método de trabajo (05), extracción de fuentes (06), modelo y diccionario de datos (07), arquitectura (08, pendiente del stack), hoja de ruta y cobertura de la rúbrica (09), esta estructura (10) y notas de investigación fechadas que informan decisiones sin tomarlas: acceso desde la red del hospital (11), medicamentos que requieren receta (12) y la propuesta de arquitectura de la aplicación (13), más el mapa de la rúbrica sin número `rubric-3p-map.md` (dónde se muestra cada fila de la rúbrica del tercer parcial) | Comportamiento de funcionalidades (`specs/`), planeación con fecha (`plans/`), archivos generados |
 | `docs/briefs/` | Un brief en Markdown por activo visual: propósito, contenido, estilo, formato, restricciones, instrucciones para Claude Design, lista de aceptación y el resultado realmente obtenido | Imágenes o fuentes de diagramas (las fuentes XML editables van en `espanol/diagramas/`); el brief apunta al artefacto de Claude Design y a las tablas textuales |
 | `docs/diagrams/` | Definiciones textuales de diagramas (tablas de procesos, entidades, almacenes y flujos) que usan los briefs | Fuentes de diagramas en DOT o Mermaid e imágenes generadas; las tablas de relaciones ER viven en `docs/07-data-model.md` |
 | `specs/` | Especificaciones `SPEC-NNN` creadas con `scripts/new_spec.sh`, más `template.md` | Reglas o decisiones globales; una spec las cita |
@@ -54,7 +54,7 @@ Estado: referencia v0.1, 2026-10-17; actualizado el 2026-10-22 (fuentes XML edit
 
 ## Reglas de nombres
 
-- Documentos: `docs/NN-<slug>.md`; los números nunca se reutilizan y `08` queda reservado para el documento de arquitectura.
+- Documentos: `docs/NN-<slug>.md`; los números nunca se reutilizan y `08` queda reservado para el documento de arquitectura. Excepción de nombre (2026-12-07, el bloque de rúbrica): `docs/rubric-3p-map.md`, el mapa de la rúbrica del tercer parcial (dónde se muestra cada fila), conserva un nombre descriptivo sin número y es el único documento de `docs/` que lo tiene; su espejo en español está en la misma ruta y se enlaza desde `docs/09-roadmap.md`.
 - Especificaciones: `specs/NNN-<slug>.md`, asignadas por `scripts/new_spec.sh`; el primer encabezado empieza con `SPEC-NNN`.
 - Planes: `plans/YYYY-MM-DD-<slug>.md`.
 - Briefs: `docs/briefs/<slug-del-activo>.md`, en minúsculas y con guiones. El slug nombra el artefacto de Claude Design (con el sufijo `-es` para los diagramas de M1) y la futura carpeta `design/<slug>/`.

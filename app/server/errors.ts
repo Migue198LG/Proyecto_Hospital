@@ -71,7 +71,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   CURP_RECORD_WITHOUT_ACCOUNT: { sqlNumber: 51063, status: 409, message: 'Esta CURP ya está registrada en recepción sin cuenta; acuda a recepción.' },
   STAFF_DUPLICATE: { sqlNumber: 51064, status: 409, message: 'Ya existe un empleado con esa CURP, número de empleado o cédula.' },
   PATIENT_ALREADY_REGISTERED: { sqlNumber: 51065, status: 409, message: 'Este paciente ya está registrado.' },
-  DOCTOR_DEACTIVATION_BLOCKED: { sqlNumber: 51066, status: 409, message: 'El médico tiene citas asignadas pendientes y no se puede dar de baja (D-116).' },
+  DOCTOR_DEACTIVATION_BLOCKED: { sqlNumber: 51066, status: 409, message: 'El médico tiene citas asignadas pendientes y no se puede dar de baja.' },
   TECHNICIAN_LABORATORY_INVALID: { sqlNumber: 51067, status: 422, message: 'El laboratorio del técnico no es válido.' },
   IDENTIFIER_SEQUENCE_EXHAUSTED: { sqlNumber: 51068, status: 500, message: 'Se agotó la secuencia de identificadores de este rol.' },
   // Consultation and prescription (M5, 018_consultas.sql, block 51140-51159); 51152 and 51153 are internal and fall to INTERNAL_ERROR xd
@@ -167,7 +167,7 @@ export const SQL_NUMBER_ALIASES: ReadonlyMap<number, ErrorCode> = new Map<number
 ]);
 
 export class AppError extends Error {
-  constructor(public code: ErrorCode, message?: string, public retryAfterSeconds?: number) {
+  constructor(public code: ErrorCode, message?: string, public retryAfterSeconds?: number, public folios?: string[]) {
     super(message ?? ERROR_TABLE[code].message);
   }
 }
@@ -179,6 +179,7 @@ export function toApiError(err: unknown): { status: number; body: ApiError } {
   if (err instanceof AppError) {
     const body: ApiError = { code: err.code, message: err.message };
     if (err.retryAfterSeconds !== undefined) body.retryAfterMinutes = Math.max(1, Math.ceil(err.retryAfterSeconds / 60));
+    if (err.folios?.length) body.folios = [...new Set(err.folios)].slice(0, 20); // a mock or a route may name the appointments in the way xd
     return { status: ERROR_TABLE[err.code].status, body };
   }
   const bodyErr = err as { type?: string; status?: number } | null;
@@ -201,7 +202,7 @@ export function toApiError(err: unknown): { status: number; body: ApiError } {
   const code: ErrorCode = alias ?? hit ?? 'INTERNAL_ERROR';
   const out: ApiError = { code, message: ERROR_TABLE[code].message };
   // The folios of the appointments in the way go in the body; the SQL text itself is never returned xd
-  if (code === 'SCHEDULE_STRANDS_APPOINTMENTS') {
+  if (code === 'SCHEDULE_STRANDS_APPOINTMENTS' || code === 'DOCTOR_DEACTIVATION_BLOCKED') {
     const folios = (e?.message ?? '').match(/CIT-\d{4}-\d{6}/g);
     if (folios) out.folios = [...new Set(folios)].slice(0, 20);
   }

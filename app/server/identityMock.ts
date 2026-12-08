@@ -274,18 +274,18 @@ export async function setStaffAccountState(tokenHash: Buffer, employeeId: number
   if (!target) throw new AppError('ACCOUNT_NOT_FOUND');
   if (!['doctor', 'cashier'].includes(target.role)) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
   // D-116: a doctor with appointments in effective state 1 or 2 is not deactivated (PROVISIONAL until the owner confirms the exact rule), as in usp_cambiar_estado_cuenta_personal xd
-  if (target.role === 'doctor' && !active && target.active && doctorsWithAppointments.has(employeeId)) throw new AppError('DOCTOR_DEACTIVATION_BLOCKED');
+  if (target.role === 'doctor' && !active && target.active && doctorsWithAppointments.has(employeeId)) throw new AppError('DOCTOR_DEACTIVATION_BLOCKED', undefined, undefined, doctorsWithAppointments.get(employeeId));
   return setState(account, target, active, reason);
 }
 
 // ---- Registration of doctors (016_registro_personas.sql; D-116) xd
 const staffKeys = new Set<string>(); // CURP, employee number and license already used by a registered doctor (the seeds are not listed) xd
-const doctorsWithAppointments = new Set<number>(); // employee ids with appointments in effective state 1 or 2 (test helper) xd
+const doctorsWithAppointments = new Map<number, string[]>(); // employee id -> folios of the appointments in effective state 1 or 2 that block the deactivation (test helper) xd
 const registered = new Map<number, { curp: string; number: string; license: string; specialtyId: number; specialty: string; fullName: string; attendsMinors: boolean }>();
 
 // Test helper: marks a mock doctor as having assigned pending appointments, so the deactivation is rejected like the database does xd
-export function setMockDoctorHasAppointments(employeeId: number, has: boolean): void {
-  if (has) doctorsWithAppointments.add(employeeId);
+export function setMockDoctorHasAppointments(employeeId: number, has: boolean, folios: string[] = ['CIT-2026-000001']): void {
+  if (has) doctorsWithAppointments.set(employeeId, folios);
   else doctorsWithAppointments.delete(employeeId);
 }
 

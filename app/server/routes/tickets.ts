@@ -1,12 +1,13 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR.
 // Patient ticket of the final-submission rubric (D-113; D-147): the total the patient already paid for services and medications. Reception and the
-// administrator issue it. The administrator goes through usp_ticket_paciente; that procedure only accepts an administrator, so reception reads
-// fn_ticket_paciente directly (a SELECT, allowed by D-51) until the database gives reception its own procedure. Reception sees only the ticket lines.
+// administrator issue it through usp_emitir_ticket_paciente (038_rubrica_3p.sql), which accepts both roles; the database sums the total and the app identity
+// has no SELECT on patients (D-51). Reception sees only the ticket lines. xd
 import { Router } from 'express';
 import type { PatientTicket } from '../../shared/contract.js';
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
-import { getPool, sql } from '../db.js';
+import { execProc, sql } from '../db.js';
+import { PROC_ISSUE_PATIENT_TICKET } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import { toOffsetIso } from '../time.js';
 import { onBadPathEncoding, parseIdText } from './catalog.js';
@@ -28,29 +29,31 @@ function mockTicket(id: number): PatientTicket {
   return { patientId: id, patientName: name, issuedAt: toOffsetIso(new Date()), lines, total: lines.reduce((n, l) => n + l.lineTotal, 0) };
 }
 
+// One procedure for both roles (038): it checks the account (reception or administrator, 51016) and the patient (51242) and the database sums the total.
+// exec is a parameter only so a test can stand in for the database xd
+export async function runTicketWithProcedure(exec: typeof execProc, identifier: string, patientId: number): Promise<PatientTicket> {
+  let sets: Row[][];
+  try {
+    sets = await exec<Row>(PROC_ISSUE_PATIENT_TICKET, { identificador_personal: { type: sql.VarChar(20), value: identifier }, id_paciente: { type: sql.Int, value: patientId } });
+  } catch (e) {
+    if ((e as { number?: number } | null)?.number === 51242) throw new AppError('TICKET_PATIENT_NOT_FOUND'); // keeps the contract of the ticket view xd
+    throw e;
+  }
+  const head = sets[0]?.[0];
+  if (!head) throw new AppError('INTERNAL_ERROR');
+  const lines: PatientTicket['lines'] = (sets[1] ?? []).map((r) => ({
+    kind: r.kind === 'service' ? 'service' : 'medication', reference: String(r.reference), itemName: String(r.itemName), quantity: Number(r.quantity),
+    unitPrice: Number(r.unitPrice), lineTotal: Number(r.lineTotal), createdAt: iso(r.createdAt),
+  }));
+  return { patientId: Number(head.patientId), patientName: String(head.patientName), issuedAt: toOffsetIso(new Date()), lines, total: Number(head.total) };
+}
+
 ticketsRouter.get('/tickets/patients/:id', requireStaffRole('receptionist', 'administrator'), async (req, res) => {
   const id = parseIdText(req.params.id);
   const actor = req.actor;
   if (!actor?.identifier) throw new AppError('SESSION_INVALID');
   if (config.useMocks) return res.json(mockTicket(id));
-  const pool = await getPool();
-  const person = await pool.request().input('id', sql.Int, id).query(
-    `SELECT CONCAT(p.nombre, N' ', p.apellido_paterno, CASE WHEN p.apellido_materno IS NULL THEN N'' ELSE N' ' + p.apellido_materno END) AS fullName
-     FROM dbo.paciente AS p WHERE p.id_paciente = @id`,
-  );
-  const fullName = (person.recordset[0] as Row | undefined)?.fullName;
-  if (fullName === undefined) throw new AppError('TICKET_PATIENT_NOT_FOUND');
-  const rows = actor.role === 'administrator'
-    ? (await pool.request().input('identificador_administrador', sql.VarChar(20), actor.identifier).input('id_paciente', sql.Int, id).execute('usp_ticket_paciente')).recordset as Row[]
-    : (await pool.request().input('id', sql.Int, id).query(
-      'SELECT t.kind, t.reference, t.itemName, t.quantity, t.unitPrice, t.lineTotal, t.createdAt FROM dbo.fn_ticket_paciente(@id) AS t ORDER BY t.createdAt, t.reference',
-    )).recordset as Row[];
-  const lines: PatientTicket['lines'] = rows.map((r) => ({
-    kind: r.kind === 'service' ? 'service' : 'medication', reference: String(r.reference), itemName: String(r.itemName), quantity: Number(r.quantity),
-    unitPrice: Number(r.unitPrice), lineTotal: Number(r.lineTotal), createdAt: iso(r.createdAt),
-  }));
-  const body: PatientTicket = { patientId: id, patientName: String(fullName), issuedAt: toOffsetIso(new Date()), lines, total: Math.round(lines.reduce((n, l) => n + l.lineTotal * 100, 0)) / 100 };
-  res.json(body);
+  res.json(await runTicketWithProcedure(execProc, actor.identifier, id));
 });
 
 ticketsRouter.use(onBadPathEncoding);

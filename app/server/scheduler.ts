@@ -5,6 +5,20 @@ import { PARAMS, PROC_RUN_SWEEPS } from './dbNames.js';
 
 const INTERVAL_MS = 60_000;
 const FIRST_RUN_MS = 10_000;
+const MIN_GAP_MS = 15_000; // a sweep that succeeded less than this ago is not repeated, whoever asks (timer or read) xd
+
+// Test seams: the procedure caller and the clock, replaced only by the tests; the production behavior is unchanged xd
+let exec: typeof execProc = execProc;
+let clock: () => number = Date.now;
+export function setSchedulerTestHooks(hooks: { exec?: typeof execProc; clock?: () => number }): void {
+  exec = hooks.exec ?? execProc;
+  clock = hooks.clock ?? Date.now;
+  lastSuccessAt = undefined;
+  failing = false;
+  warned.clear();
+}
+let lastSuccessAt: number | undefined;
+const recent = () => lastSuccessAt !== undefined && clock() - lastSuccessAt < MIN_GAP_MS;
 
 let timer: NodeJS.Timeout | undefined;
 let first: NodeJS.Timeout | undefined;
@@ -13,11 +27,18 @@ const warned = new Set<string>();
 let failing = false;
 
 // One sweep run: expires unpaid holds, marks the automatic consultation no-show (D-91) and completes simulated refunds (D-89, D-38); never two at once xd
-async function runOnce(): Promise<void> {
-  if (inFlight) return;
+export async function runOnce(): Promise<void> {
+  if (inFlight || recent()) return;
   inFlight = (async () => {
     try {
-      await execProc(PROC_RUN_SWEEPS, { [PARAMS.refundDelayMinutes]: { type: sql.Int, value: config.refundSimulatedDelayMinutes } });
+      const [counts] = await exec<{ expiredCount?: number; noShowCount?: number; completedRefunds?: number }>(PROC_RUN_SWEEPS, { [PARAMS.refundDelayMinutes]: { type: sql.Int, value: config.refundSimulatedDelayMinutes } });
+      lastSuccessAt = clock();
+      // Evidence for the demonstration: the server, not a script, did the work. Silent when nothing changed, so the log does not fill every minute xd
+      const row = counts?.[0];
+      const expired = Number(row?.expiredCount ?? 0);
+      const noShow = Number(row?.noShowCount ?? 0);
+      const refunds = Number(row?.completedRefunds ?? 0);
+      if (expired + noShow + refunds > 0) console.log(`Sweep: ${expired} expired (8 h), ${noShow} no-show (+15 min), ${refunds} refunds completed`);
       if (failing) {
         failing = false;
         warned.clear();
@@ -38,6 +59,12 @@ async function runOnce(): Promise<void> {
     }
   })();
   await inFlight;
+}
+
+// Asks for a sweep without waiting for it (D-89: reading the data also applies the sweeps). Skipped while one runs or after a recent success; never throws xd
+export function requestSweep(): void {
+  if (inFlight || recent()) return;
+  void runOnce().catch(() => undefined);
 }
 
 // Database mode only: the sweeps also run on read/write inside the procedures, this timer covers idle periods xd

@@ -13,7 +13,7 @@
   DETEN el servidor de la aplicacion antes de preparar y mantenlo detenido hasta terminar los guiones 01 a 06: su temporizador corre usp_ejecutar_barridos cada
   60 s y consumiria C, C2, E y E2, que se dejan con los umbrales ya cumplidos (plazo vencido, mas de 16 min desde el inicio) para que los guiones muestren el cambio
   en cuanto se preparan. Arrancalo despues y usa G (la receta) en la aplicacion xd
-  Escenarios (A a I mas los dos extra C2 y E2, que dejan cada guion de demo_ssms/ independiente de los demas):
+  Escenarios (A a I mas los extra C2, C3 y E2, que dejan cada guion de demo_ssms/ independiente de los demas):
     A   cita pagada que empieza en unas 30 h: cancelarla da 50 % (03_cancelaciones.sql)
     B   cita pagada que empieza en unas 10 h: cancelarla da 0 % (03)
     C   cita sin pagar creada hace 8 h 10 min: su plazo de 8 h ya vencio al preparar y el barrido la cancela por falta de pago (01_sp_vencer_citas.sql)
@@ -25,6 +25,10 @@
     G   cita pagada de hoy con la llegada registrada, lista para que el doctor elabore la receta
     H   un paciente con dos citas pagadas de dos doctores distintos (H1 y H2), para leer la bitacora (05_trigger_update.sql)
     I   cita pagada que empieza en unas 72 h: cancelarla da 100 % (03)
+    C3  igual que C, creada hace 7 h 55 min: su plazo vence unos 5 minutos despues de preparar (vencimiento en vivo)
+  Las cuentas "Demo <escenario> Escenario" inician sesion con la contrasena publica de demostracion (el hash es el de 007_datos_prueba.sql); la tabla final
+  muestra el acceso del paciente (correo) y del medico de cada cita (identificador institucional). Los medicos DOC-ONC-00030 y DOC-ONC-00031 quedan
+  reservados para la baja de demo_ssms/07_baja_medico.sql y nunca se eligen aqui xd
   Hora local = UTC menos 6 horas (fn_hora_local); las horas "unas N h" se cuentan desde el momento de correr este archivo xd
 */
 USE Hospital;
@@ -117,6 +121,7 @@ INSERT INTO #doc (id_doctor, id_cuenta, id_especialidad, id_consultorio_alt, id_
 SELECT d.id_doctor, e.id_cuenta_usuario, d.id_especialidad, alt.id_consultorio, alt.id_turno
 FROM dbo.doctor AS d
 JOIN dbo.empleado AS e ON e.id_empleado = d.id_doctor AND e.activo = 1
+JOIN dbo.cuenta_usuario AS cud ON cud.id_cuenta_usuario = e.id_cuenta_usuario AND cud.identificador_institucional NOT IN ('DOC-ONC-00030', 'DOC-ONC-00031') -- reservados para la baja (07_baja_medico.sql) xd
 JOIN dbo.especialidad AS s ON s.id_especialidad = d.id_especialidad AND s.activo = 1 AND s.codigo_institucional <> 'PED'
 CROSS APPLY (SELECT TOP (1) bh.id_consultorio, bh.id_turno FROM dbo.bloque_horario AS bh
              JOIN dbo.consultorio AS co ON co.id_consultorio = bh.id_consultorio AND co.activo = 1
@@ -145,6 +150,7 @@ INSERT INTO @esc (n, esc, pac, desde_min, hasta_min, obj_min, ref_min, pagar, po
  (2,  'B',  'B',   120,  1320,   600, NULL, 1, NULL,       N'Cancelar con menos de 24 h: banda del 0 % (03_cancelaciones, caso 1)'),
  (11, 'C',   'C',  2400,  6000,  2400, -490, 0, NULL,       N'Sin pagar, creada hace 8 h 10 min: el plazo de 8 h ya vencio y el barrido la pasa a Cancelada por falta de pago (01_sp_vencer_citas)'),
  (12, 'C2', 'C2', 2400,  6000,  2430, -495, 0, NULL,       N'Sin pagar, creada hace 8 h 15 min: plazo vencido, cancelacion por falta de pago (03_cancelaciones, caso 4)'),
+ (13, 'C3', 'C3', 2400,  6000,  2460, -475, 0, NULL,       N'Sin pagar, creada hace 7 h 55 min: su plazo de 8 h vence unos 5 minutos despues de preparar, para mostrar el vencimiento en vivo (01_sp_vencer_citas o el barrido del servidor)'),
  (3,  'D',   'D',  3000,  9000,  3000,    0, 0, NULL,       N'Sin pagar, para pagarla en vivo y pasar de Agendada a Pagada (04_estatus, parte 1)'),
  (4,  'E',  'E',   -60,   -17,   -30, NULL, 1, NULL,       N'Pagada, empezo hace mas de 16 min (entre 17 y 60), sin llegada: pasa a No acudio con el barrido (02_sp_marcar_inasistencias)'),
  (5,  'E2', 'E2',  -60,   -17,   -30, NULL, 1, NULL,       N'Igual que E, para pasar de Pagada a No acudio en 04_estatus (parte 2)'),
@@ -183,7 +189,7 @@ BEGIN
         SET @letra = CHAR(64 + @k);
         SET @nac = DATEADD(day, @corrida, CAST('1980-01-01' AS date));
         INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, hash_contrasena)
-        VALUES (@rol_pac, CONCAT(N'demo.esc.c', @corrida, N'.', LOWER(@pc), N'@demo.local'), 'demo-hash-no-valido');
+        VALUES (@rol_pac, CONCAT(N'demo.esc.c', @corrida, N'.', LOWER(@pc), N'@demo.local'), '$argon2id$v=19$m=19456,t=2,p=1$fhQu09UXN3kVRrV/lrd/bA$MQkI5gIBGYCpw3ARpI/HlvST3SxzF7WbGMOfcvaDuQU');
         SET @cta = SCOPE_IDENTITY();
         INSERT INTO dbo.paciente (id_cuenta_usuario, nombre, apellido_paterno, apellido_materno, fecha_nacimiento, genero, curp, correo_contacto, fecha_vinculacion_cuenta)
         VALUES (@cta, N'Demo ' + @pc, N'Escenario', N'Corrida ' + RIGHT('000' + CAST(@corrida AS varchar(3)), 3), @nac, 'undisclosed',
@@ -324,11 +330,16 @@ SELECT s.esc AS escenario, c.folio,
        CAST(DATEDIFF(minute, @ahora, c.fecha_inicio) / 60.0 AS decimal(6,1)) AS horas_al_inicio,
        CONVERT(varchar(16), dbo.fn_hora_local(c.fecha_limite_pago), 120) AS plazo_pago_local,
        s.via,
+       pcu.correo_acceso AS acceso_paciente,
+       dcu.identificador_institucional AS acceso_medico,
        s.uso AS para_que_sirve
 FROM @sal AS s
 JOIN dbo.cita AS c ON c.id_cita = s.id_cita
 JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
 JOIN dbo.estado_cita AS ec ON ec.id_estado_cita = c.id_estado_cita
+LEFT JOIN dbo.cuenta_usuario AS pcu ON pcu.id_cuenta_usuario = p.id_cuenta_usuario
+LEFT JOIN dbo.empleado AS de ON de.id_empleado = c.id_doctor
+LEFT JOIN dbo.cuenta_usuario AS dcu ON dcu.id_cuenta_usuario = de.id_cuenta_usuario
 ORDER BY s.n;
 PRINT CONCAT(N'Escenarios de la corrida ', @corrida, N' preparados a las ', CONVERT(varchar(16), dbo.fn_hora_local(@ahora), 120), N' (hora local). xd');
 

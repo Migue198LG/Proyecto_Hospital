@@ -3,7 +3,7 @@
 // revision, required fields, atomic closure, the doctor's prescription). Fictional data; the real behavior is proved in
 // espanol/DB/pruebas/prueba_consultas.sql, not here. xd
 import type {
-  CloseConsultationResponse, ConsultationDetail, DeclareIncompleteResponse, MedicationLine, PrescriptionView,
+  CloseConsultationResponse, DoctorPrescriptionListItem, LogPage, ConsultationDetail, DeclareIncompleteResponse, MedicationLine, PrescriptionView,
   ReceptionInProgressItem, SaveConsultationRequest, SaveConsultationResponse, ServiceLine,
 } from '../shared/contract.js';
 import { AppError } from './errors.js';
@@ -191,4 +191,37 @@ export function doctorPrescription(folio: string, doctor: string): PrescriptionV
   const c = [...cases.values()].find((x) => (x.prescriptionFolio === folio || x.folio === folio) && x.state === 'issued' && x.doctor === doctor);
   if (!c) throw new AppError('CONSULTATION_PRESCRIPTION_NOT_FOUND');
   return view(c);
+}
+
+// Rubric 3P (038, usp_listar_recetas_doctor): the whole history of the doctor's issued prescriptions, newest first, with no 30-day limit. The fixed rows are older
+// than 30 days on purpose; the prescriptions issued in this mock session are added. Another doctor's, an incomplete one and one in progress never appear xd
+const DAY = 24 * HOUR;
+const fixedHistory = (): Array<DoctorPrescriptionListItem & { doctorIdentifier: string }> => [
+  { prescriptionFolio: 'REC-2026-000901', issuedAt: toOffsetIso(new Date(Date.now() - 40 * DAY)), appointmentFolio: 'CIT-2026-000901', patientId: 1, patient: 'Paciente Demo Adulto', patientAgeYears: 35, doctor: DOCTOR_NAME, doctorLicense: 'CED-0000001', diagnosis: 'Faringitis aguda', treatment: 'Antiinflamatorio y reposo', treatmentDuration: '7 días', observations: null, medications: [{ lineNumber: 1, text: 'Ibuprofeno 400 mg', instructions: 'Una tableta cada 8 horas con alimento' }], doctorIdentifier: DOCTOR },
+  { prescriptionFolio: 'REC-2026-000902', issuedAt: toOffsetIso(new Date(Date.now() - 25 * DAY)), appointmentFolio: 'CIT-2026-000902', patientId: 2, patient: 'Paciente Demo Menor', patientAgeYears: 8, doctor: DOCTOR_NAME, doctorLicense: 'CED-0000001', diagnosis: 'Control de niño sano', treatment: 'Sin tratamiento farmacológico', treatmentDuration: '4 semanas', observations: 'Volver a control', medications: [], doctorIdentifier: DOCTOR },
+];
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export function doctorPrescriptionList(doctor: string, f: { from: string | null; to: string | null; q: string | null }, page: number, pageSize: number): LogPage<DoctorPrescriptionListItem> {
+  const inRange = (d: string | null) => d === null || (d >= '2000-01-01' && d <= '2999-12-31');
+  if (!inRange(f.from) || !inRange(f.to) || (f.from !== null && f.to !== null && f.to < f.from)) throw new AppError('PERIOD_INVALID');
+  if (page < 1 || page > 1_000_000 || pageSize < 1 || pageSize > 100) throw new AppError('READ_FILTER_INVALID');
+  const issued: Array<DoctorPrescriptionListItem & { doctorIdentifier: string }> = [...cases.values()]
+    .filter((c) => c.state === 'issued')
+    .map((c) => {
+      const v = view(c);
+      return {
+        prescriptionFolio: v.prescriptionFolio, issuedAt: v.issuedAt, appointmentFolio: v.appointmentFolio, patientId: c.patientId, patient: v.patient, patientAgeYears: v.patientAgeYears,
+        doctor: v.doctor, doctorLicense: v.doctorLicense, diagnosis: v.diagnosis, treatment: v.treatment, treatmentDuration: v.treatmentDuration, observations: v.observations,
+        medications: v.medications.map((m, i) => ({ lineNumber: i + 1, text: m.text, instructions: m.instructions })), doctorIdentifier: c.doctor,
+      };
+    });
+  const q = f.q === null ? null : plain(f.q);
+  const hit = [...fixedHistory(), ...issued]
+    .filter((r) => r.doctorIdentifier === doctor)
+    .filter((r) => (f.from === null || r.issuedAt.slice(0, 10) >= f.from) && (f.to === null || r.issuedAt.slice(0, 10) <= f.to))
+    .filter((r) => q === null || plain(r.prescriptionFolio).includes(q) || plain(r.appointmentFolio).includes(q) || plain(r.patient).includes(q))
+    .sort((a, b) => Date.parse(b.issuedAt) - Date.parse(a.issuedAt))
+    .map(({ doctorIdentifier: _d, ...row }) => row);
+  return { total: hit.length, page, pageSize, items: hit.slice((page - 1) * pageSize, page * pageSize) };
 }

@@ -87,10 +87,11 @@ INSERT INTO #a_personal (orden, num_empleado, id_rol, nombre, apellido_paterno, 
     (42, 'EMP-00042', 2, N'Brenda', N'Galindo', N'Sierra', 'GASB710715MDFLNDA2', N'brenda.galindo@hospital.demo', '5541307062', 'ORT', 1, 1, 35),
     (43, 'EMP-00043', 2, N'Marcos', N'Espinosa', N'Lira', 'EILM741222HDFSPNA3', N'marcos.espinosa@hospital.demo', '5541314373', 'ORT', 1, 0, 36),
     (44, 'EMP-00044', 2, N'Yolanda', N'Merino', N'Cano', 'MECY770501MDFRNNA4', N'yolanda.merino@hospital.demo', '5541321684', 'ORT', 1, 0, 37),
-    (45, 'EMP-00045', 2, N'Ramiro', N'Luna', N'Estrada', 'LUER801008HDFNSTA5', N'ramiro.luna@hospital.demo', '5541328995', 'PED', 1, 0, 38),
-    (46, 'EMP-00046', 2, N'Alejandra', N'Pacheco', N'Varela', 'PAVA830315MDFCHCA6', N'alejandra.pacheco@hospital.demo', '5541336306', 'PED', 1, 0, 39),
-    (47, 'EMP-00047', 2, N'Julio', N'Santana', N'Mejía', 'SAMJ860822HDFNTNA7', N'julio.santana@hospital.demo', '5541343617', 'PED', 1, 0, 40),
-    (48, 'EMP-00048', 2, N'Verónica', N'Rosales', N'Guzmán', 'ROGV890101MDFSLSA8', N'veronica.rosales@hospital.demo', '5541350928', 'PED', 1, 0, 41);
+    -- Los cuatro pediatras (EMP-00045 a 00048) llevan atiende_menores = 1, a pedido del dueño: así la lista de personal de recepción y la reserva de menores los muestran como médicos que atienden menores xd
+    (45, 'EMP-00045', 2, N'Ramiro', N'Luna', N'Estrada', 'LUER801008HDFNSTA5', N'ramiro.luna@hospital.demo', '5541328995', 'PED', 1, 1, 38),
+    (46, 'EMP-00046', 2, N'Alejandra', N'Pacheco', N'Varela', 'PAVA830315MDFCHCA6', N'alejandra.pacheco@hospital.demo', '5541336306', 'PED', 1, 1, 39),
+    (47, 'EMP-00047', 2, N'Julio', N'Santana', N'Mejía', 'SAMJ860822HDFNTNA7', N'julio.santana@hospital.demo', '5541343617', 'PED', 1, 1, 40),
+    (48, 'EMP-00048', 2, N'Verónica', N'Rosales', N'Guzmán', 'ROGV890101MDFSLSA8', N'veronica.rosales@hospital.demo', '5541350928', 'PED', 1, 1, 41);
 GO
 
 -- Consecutivos de acceso por rol, en el orden de la lista (el doctor inactivo de Dermatologia recibe el 13) xd

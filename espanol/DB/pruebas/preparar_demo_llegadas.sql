@@ -20,6 +20,8 @@
   de una especialidad permitida, con un consultorio de sus bloques. Respeta los indices unicos de las citas activas xd
   No se ejecuta dos veces el mismo dia: si ya hay citas preparadas con inicio hoy, avisa y no hace nada xd
   Si algun inicio cae en otro dia local (cerca de la medianoche), se omite xd
+  Los medicos DOC-ONC-00030 y DOC-ONC-00031 quedan reservados para la baja de demo_ssms/07_baja_medico.sql y nunca se eligen aqui. Las cuentas Demo Llegada
+  inician sesion con la contrasena publica de demostracion (mismo hash que 007_datos_prueba.sql) xd
 */
 USE Hospital;
 GO
@@ -152,6 +154,7 @@ BEGIN TRY
         SELECT TOP (1) @doc = d.id_doctor, @esp = d.id_especialidad, @room = r.id_consultorio, @turno = r.id_turno
         FROM dbo.doctor AS d
         JOIN dbo.empleado AS e ON e.id_empleado = d.id_doctor AND e.activo = 1
+        JOIN dbo.cuenta_usuario AS cud ON cud.id_cuenta_usuario = e.id_cuenta_usuario AND cud.identificador_institucional NOT IN ('DOC-ONC-00030', 'DOC-ONC-00031') -- reservados para la baja (07_baja_medico.sql) xd
         JOIN dbo.especialidad AS s ON s.id_especialidad = d.id_especialidad AND s.activo = 1
         CROSS APPLY (SELECT TOP (1) y.id_consultorio, y.id_turno, y.prioridad
                      FROM (SELECT b.id_consultorio, b.id_turno, 0 AS prioridad

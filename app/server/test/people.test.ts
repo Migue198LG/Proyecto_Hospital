@@ -171,10 +171,13 @@ describe('doctor registration (D-27, D-35, SPEC-011)', () => {
 describe('doctor deactivation (D-116, REC-35)', () => {
   it('a doctor with pending appointments is not deactivated: 409 DOCTOR_DEACTIVATION_BLOCKED and the doctor stays active', async () => {
     const rec = await login('REC-00001');
-    setMockDoctorHasAppointments(2, true);
+    setMockDoctorHasAppointments(2, true, ['CIT-2026-000010', 'CIT-2026-000011']);
     const r = await call('POST', '/api/staff/reception/staff/2/status', { cookie: rec, body: { active: false, reason: 'Renuncia' } });
     assert.equal(r.status, 409);
     assert.equal(r.body.code, 'DOCTOR_DEACTIVATION_BLOCKED');
+    assert.doesNotMatch(r.body.message, /D-\d+/, 'the message does not cite a decision');
+    assert.equal(r.body.message, 'El médico tiene citas asignadas pendientes y no se puede dar de baja.');
+    assert.deepEqual(r.body.folios, ['CIT-2026-000010', 'CIT-2026-000011'], 'the 409 of the route carries the folios that block it');
     const list = await call('GET', '/api/staff/reception/staff?kind=doctor', { cookie: rec });
     assert.equal(list.body.find((x: { employeeId: number }) => x.employeeId === 2).active, true);
     assert.ok((await login('DOC-MGE-00001')).length > 0); // nothing was revoked or deleted xd
@@ -196,5 +199,23 @@ describe('doctor deactivation (D-116, REC-35)', () => {
     const adm = await login('ADM-00001');
     const r = await call('POST', '/api/staff/reception/staff/2/status', { cookie: adm, body: { active: false, reason: 'No' } });
     assert.equal(r.status, 403);
+  });
+});
+
+describe('the folios in the way of a doctor deactivation (rubric 3P; D-126)', () => {
+  it('the 51066 raised by the procedure carries the folios of its message in the body, deduplicated, never the SQL text', async () => {
+    const { toApiError } = await import('../errors.js');
+    const sqlError = Object.assign(new Error('Baja rechazada: citas CIT-2026-000010, CIT-2026-000011 y CIT-2026-000010.'), { number: 51066 });
+    const { status, body } = toApiError(sqlError);
+    assert.equal(status, 409);
+    assert.equal(body.code, 'DOCTOR_DEACTIVATION_BLOCKED');
+    assert.deepEqual(body.folios, ['CIT-2026-000010', 'CIT-2026-000011']);
+    assert.doesNotMatch(body.message, /CIT-|Baja rechazada|D-\d+/);
+  });
+
+  it('an AppError can carry the folios too (for a mock of the deactivation)', async () => {
+    const { toApiError, AppError } = await import('../errors.js');
+    const { body } = toApiError(new AppError('DOCTOR_DEACTIVATION_BLOCKED', undefined, undefined, ['CIT-2026-000012', 'CIT-2026-000012']));
+    assert.deepEqual(body.folios, ['CIT-2026-000012']);
   });
 });
