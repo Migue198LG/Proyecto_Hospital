@@ -2,6 +2,7 @@
 // Draws «Recepcionistas»: what the administrator may do, the accounts and the creation form.
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { unknownResult } from '../ui/unknown.js';
 import { accountRow, emptyAccounts, type RowActions } from './components/account-row.js';
 import { newForm, type FormActions } from './components/new-form.js';
 import { state } from './state.js';
@@ -16,6 +17,7 @@ export function render(main: HTMLElement, a: ViewActions): void {
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando cuentas…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.error), button('Reintentar', a.onRetry)); return; }
   const parts: HTMLElement[] = [intro];
+  if (state.unknown) parts.push(unknownResult(state.unknown));
   if (state.done) parts.push(message('ok', state.done));
   parts.push(state.creating ? newForm(a) : el('div', { class: 'mb-6' }, [button('Nueva cuenta de recepción', a.onOpen)]));
   parts.push(el('section', { class: 'mt-6' }, [

@@ -22,17 +22,23 @@ if (frame) {
     onCancel: () => { state.booking = undefined; update(); },
   }));
 
+  // Only the latest search is drawn; a late answer for another patient is discarded xd
+  let seq = 0;
   async function search(): Promise<void> {
     const id = Number(state.patientId);
     state.patientError = Number.isInteger(id) && id > 0 ? undefined : 'Escriba el número de paciente.';
     if (state.patientError) { update(); focusFirstError(main); return; }
     Object.assign(state, { status: 'loading', booking: undefined, done: undefined });
     update();
+    const mine = ++seq;
     try {
-      state.benefits = await api.freeBenefits(id);
+      const benefits = await api.freeBenefits(id);
+      if (mine !== seq) return;
+      state.benefits = benefits;
       state.status = 'ready';
       live.textContent = `${state.benefits.length} resultado(s).`;
     } catch (error) {
+      if (mine !== seq) return;
       state.status = 'failed';
       state.loadError = errorText(error);
       live.textContent = state.loadError;
@@ -54,6 +60,8 @@ if (frame) {
       b.doctorStatus = 'failed';
       b.errors.server = errorText(error);
     }
+    // The answer belongs to this booking only; a booking closed or replaced meanwhile is not redrawn xd
+    if (state.booking !== b) return;
     update();
     main.querySelector<HTMLElement>('input[name="doctor"]:checked, input[name="doctor"]')?.focus();
   }
@@ -64,14 +72,19 @@ if (frame) {
     update();
     const doctorId = b.doctorId;
     if (!date || doctorId === undefined) return;
+    const current = (): boolean => state.booking === b && b.date === date && b.doctorId === doctorId;
     try {
-      b.slots = await api.doctorSlots(doctorId, date);
+      const slots = await api.doctorSlots(doctorId, date);
+      if (!current()) return;
+      b.slots = slots;
       b.slotStatus = 'ready';
     } catch (error) {
+      if (!current()) return;
       b.slotStatus = 'failed';
       b.errors.slot = errorText(error);
     }
-    if (b.date === date && b.doctorId === doctorId) { update(); document.getElementById('free-day')?.focus(); }
+    update();
+    document.getElementById('free-day')?.focus();
   }
 
   async function confirm(): Promise<void> {
@@ -92,6 +105,7 @@ if (frame) {
       live.textContent = b.errors.server;
     }
     update();
+    if (b.errors.server) focusFirstError(main);
   }
 
   update();

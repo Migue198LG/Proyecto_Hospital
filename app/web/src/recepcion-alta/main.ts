@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Entry point of «Registrar personal»: loads the specialties and sends the registration of the chosen kind.
 import '../style.css';
-import { api } from '../api.js';
+import { api, isLost } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { orNull } from '../ui/validate.js';
@@ -46,17 +46,34 @@ if (frame) {
       return;
     }
     state.sending = true;
+    state.unknown = '';
     update();
     try {
       state.result = await send();
       live.textContent = `Se registró a ${state.result.fullName}.`;
     } catch (error) {
-      state.errors.server = errorText(error);
-      live.textContent = state.errors.server;
+      if (isLost(error)) await afterLost();
+      else state.errors.server = errorText(error);
+      live.textContent = state.unknown || (state.errors.server ?? '');
     }
     state.sending = false;
     update();
-    main.querySelector<HTMLElement>('[role="status"]')?.focus();
+    main.querySelector<HTMLElement>('[role="status"], [data-unknown], [role="alert"]')?.focus();
+  }
+
+  // D-145: the registration got no answer; the staff list is read again to see whether the employee number is there before another attempt xd
+  async function afterLost(): Promise<void> {
+    const kind = state.kind;
+    const number = state.values.employeeNumber.trim();
+    if (!kind) return;
+    try {
+      const found = (await api.staff(kind)).find((x) => x.employeeNumber === number);
+      state.unknown = found
+        ? `${found.fullName} sí quedó registrado${found.identifier ? ` (${found.identifier})` : ''}, pero la respuesta no llegó${kind === 'technician' ? '' : ' y la contraseña temporal no se mostró'}. No lo registre otra vez.`
+        : 'Se revisó la lista del personal y no aparece este número de empleado: puede enviar el formulario otra vez.';
+    } catch {
+      state.unknown = 'Tampoco se pudo revisar la lista del personal: búsquelo en «Personal» antes de intentarlo otra vez.';
+    }
   }
 
   update();

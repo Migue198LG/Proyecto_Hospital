@@ -35,7 +35,7 @@ function rows(a: Appointment, self: SessionPatient): [string, string][] {
   return out;
 }
 
-export function detail(a: Appointment, self: SessionPatient): HTMLElement {
+export function detail(a: Appointment, self: SessionPatient, onPdf: (a: Appointment) => void): HTMLElement {
   const receipt = upcoming(a) || a.statusNo === 6;
   const title = a.freeOrigin ? 'Cita de seguimiento sin costo' : receipt ? 'Comprobante de cita' : 'Detalle de la cita';
   const parts: Node[] = [
@@ -51,9 +51,10 @@ export function detail(a: Appointment, self: SessionPatient): HTMLElement {
   if (upcoming(a) && !a.freeOrigin) {
     parts.push(el('p', { class: 'text-sm text-ink-soft', text: 'Política de cancelación: puede cancelar en línea antes de la hora de inicio; reembolso del 100% con 48 horas o más de anticipación, del 50% de 24 a menos de 48 horas y del 0% con menos de 24 horas.' }));
   }
-  if (receipt) {
+  // The server issues the PDF only for a paid appointment (D-52) xd
+  if (receipt && a.statusNo !== 1) {
     const pdf = el('button', { class: 'min-h-11 self-start rounded-md border border-line px-4 py-2 font-medium', text: 'Descargar comprobante (PDF)', attrs: { type: 'button' } });
-    pdf.addEventListener('click', () => window.print());
+    pdf.addEventListener('click', () => onPdf(a));
     parts.push(pdf);
   }
   return el('aside', { class: 'flex flex-col gap-3 rounded-lg border border-line-soft p-5', attrs: { 'aria-labelledby': 'detail-title' } }, parts);

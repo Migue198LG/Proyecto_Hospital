@@ -22,6 +22,10 @@ function item(title: string, lines: string[]): HTMLElement {
   ]);
 }
 
+// A system event has no user and no role worth repeating («Sistema (Sistema)»); roles read in Spanish xd
+const ROLE: Record<string, string> = { doctor: 'médico', receptionist: 'recepción', cashier: 'caja', administrator: 'administración', patient: 'paciente' };
+const who = (user: string | null, role: string): string => (user ? `${user} (${ROLE[role] ?? role})` : 'Sistema');
+
 export const statusRow = (x: AppointmentStatusLogItem): HTMLElement => item(`${x.folio}: ${x.previousStatus} → ${x.newStatus}`, [
   `${when(x.loggedAt)}; ${x.actor}`,
   `Costo ${formatMoney(x.cost)}; ${x.policy}${x.band ? `; ${x.band}` : ''}${x.refundedAmount ? `; reembolso ${formatMoney(x.refundedAmount)}` : ''}`,
@@ -29,7 +33,7 @@ export const statusRow = (x: AppointmentStatusLogItem): HTMLElement => item(`${x
 ]);
 
 export const historyRow = (x: ConsultationHistoryLogItem): HTMLElement => item(`${x.folio}: ${OUTCOME[x.outcome]}`, [
-  `${when(x.loggedAt)}; ${x.username ?? 'Sistema'} (${x.role})${x.ip ? `; IP ${x.ip}` : ''}`,
+  `${when(x.loggedAt)}; ${who(x.username, x.role)}${x.ip ? `; IP ${x.ip}` : ''}`,
   `${x.patient} con ${x.doctor}; ${x.specialty}; ${x.room}`,
   x.prescriptionFolio ? `Receta ${x.prescriptionFolio}` : '',
 ]);

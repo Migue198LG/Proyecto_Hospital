@@ -4,7 +4,7 @@ import { el } from '../../ui/dom.js';
 import { formatDate, formatTime } from '../../ui/format.js';
 import type { Appointment } from '../../paciente-comun/records.js';
 import { statusClass, statusText } from '../../paciente-comun/texts.js';
-import { caseOf, refundOf, upcoming } from '../state.js';
+import { caseOf, refundOf, replacementOf, upcoming } from '../state.js';
 import { caseLine, extraLine } from './case-line.js';
 
 const LINK = 'inline-flex min-h-11 items-center font-medium text-mint underline underline-offset-4';
@@ -29,6 +29,7 @@ function actions(a: Appointment, selected: boolean, r: RowActions): HTMLElement 
   const f = encodeURIComponent(a.folio);
   if (a.statusNo === 1) list.push(link('Pagar en línea', `/final/paciente/agendar-comprobante.html?folio=${f}`, `Pagar en línea la cita ${a.folio}`));
   if (upcoming(a) && Date.parse(a.startAt) > Date.now()) list.push(link('Cancelar cita', `/final/paciente/cancelar.html?folio=${f}`, `Cancelar cita ${a.folio}`));
+  if (replacementOf(a.folio)) list.push(link('Agendar reposición sin costo', `/final/paciente/agendar.html?caso=${f}`, `Agendar reposición sin costo de la cita ${a.folio}`));
   if (caseOf(a.folio)) list.push(link('Ver caso', `/final/paciente/consulta-incompleta.html?caso=${f}`, `Ver caso de la cita ${a.folio}`));
   const refund = refundOf(a.folio);
   if (refund) list.push(link('Seguimiento del reembolso', `/final/paciente/reembolsos.html?id=${refund.refundId}`, `Seguimiento del reembolso de la cita ${a.folio}`));

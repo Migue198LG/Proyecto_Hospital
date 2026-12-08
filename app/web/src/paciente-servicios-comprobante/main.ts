@@ -3,6 +3,7 @@
 import '../style.css';
 import { api } from '../api.js';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
+import { announcePdf, purchasePdf } from '../paciente-comun/pdf.js';
 import { errorText, keepFocus } from '../ui/controls.js';
 import { folio, fresh, state } from './state.js';
 import { render } from './view.js';
@@ -11,7 +12,7 @@ const frame = await mountPatientFrame('servicios');
 
 if (frame) {
   const { main, live, people } = frame;
-  const update = (): void => keepFocus(main, () => render(main, people, { onPdf: () => window.print(), onRetry: load }));
+  const update = (): void => keepFocus(main, () => render(main, people, { onPdf: () => { if (state.person) announcePdf(purchasePdf(folio, state.person.patientId), live); }, onRetry: load }));
 
   function load(): void {
     state.status = 'loading';

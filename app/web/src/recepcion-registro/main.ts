@@ -13,22 +13,27 @@ if (frame) {
   const { main, live } = frame;
   const update = (): void => keepFocus(main, () => render(main, { onDate: (v) => { state.date = v; }, onSearch: load }));
 
+  // Only the latest day asked for is drawn; a late answer is discarded xd
+  let seq = 0;
   function load(): void {
     if (!state.date) return;
+    const mine = ++seq;
     state.status = 'loading';
     update();
     api.arrivalRegistry(state.date)
       .then((items) => {
+        if (mine !== seq) return;
         state.items = items;
         state.status = 'ready';
         live.textContent = `${items.length} registros.`;
       })
       .catch((error: unknown) => {
+        if (mine !== seq) return;
         state.status = 'failed';
         state.error = errorText(error);
         live.textContent = state.error;
       })
-      .finally(update);
+      .finally(() => { if (mine === seq) update(); });
   }
 
   load();

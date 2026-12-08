@@ -3,6 +3,7 @@
 import type { StaffKind } from '../../../shared/contract.js';
 import { button, heading, message, radios } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { unknownResult } from '../ui/unknown.js';
 import { staffRow, type RowActions } from './components/staff-row.js';
 import { state } from './state.js';
 
@@ -30,6 +31,7 @@ export function render(main: HTMLElement, a: ViewActions): void {
     el('p', { class: 'mb-4' }, [el('a', { class: 'font-medium text-mint underline underline-offset-4', text: 'Registrar personal', attrs: { href: '/recepcion-alta.html' } })]),
     el('div', { class: 'mb-4 max-w-md' }, [radios<StaffKind>({ name: 'kind', legend: 'Tipo de personal', options: KINDS, selected: state.kind, onSelect: a.onKind })]),
   ];
+  if (state.unknown) parts.push(unknownResult('La lista ya se recargó: revise si el cambio quedó antes de intentarlo otra vez.'));
   if (state.done) parts.push(message('ok', state.done));
   main.replaceChildren(...parts, list(a));
 }

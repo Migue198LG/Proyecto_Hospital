@@ -15,6 +15,9 @@ const CHOICE: Record<string, string> = { refund: 'reembolso', follow_up: 'cita d
 const CASE: Record<string, string> = { awaiting_choice: 'espera la elección del paciente', closed: 'caso cerrado' };
 // A code the screen does not know is shown as it came, never hidden.
 const say = (map: Record<string, string>, code: string): string => map[code] ?? code;
+// The database keeps these states in English; the screen says them in Spanish (UI text rule) xd
+const FULFILLMENT: Record<string, string> = { pending_collection: 'pendiente de cobro', to_perform: 'por realizar', arrival_registered: 'llegada registrada', performed: 'realizado', no_show: 'no acudió' };
+const PAY_STATE: Record<string, string> = { paid: 'pagado', pending: 'pendiente', processing: 'en proceso', failed: 'fallido', completed: 'realizado' };
 const PAY = { consultation_payment: 'Pago de consulta', service_payment: 'Pago de servicio', refund: 'Reembolso' };
 
 function section(title: string, items: HTMLElement[], empty: string): HTMLElement {
@@ -63,11 +66,11 @@ export const prescriptions = (r: Rec): HTMLElement => section('Recetas emitidas'
 }), 'Sin recetas emitidas.');
 
 export const services = (r: Rec): HTMLElement => section('Servicios', r.services.map((s) => item(`${s.serviceName}, ${s.reservationFolio}`, [
-  `${s.laboratory}; ${when(s.scheduledAt)}; ${s.quantity} × ${formatMoney(s.unitPrice)}; ${s.fulfillment}`, s.resultSummary && `Resultado: ${s.resultSummary}`,
+  `${s.laboratory}; ${when(s.scheduledAt)}; ${s.quantity} × ${formatMoney(s.unitPrice)}; ${say(FULFILLMENT, s.fulfillment)}`, s.resultSummary && `Resultado: ${s.resultSummary}`,
 ])), 'Sin servicios.');
 
 export const payments = (r: Rec): HTMLElement => section('Pagos y reembolsos en línea', r.payments.map((p) => item(`${PAY[p.kind]}: ${formatMoney(p.amount)}`, [
-  `${p.reference}; ${when(p.occurredAt)}; ${p.status}`,
+  `${p.reference}; ${when(p.occurredAt)}; ${say(PAY_STATE, p.status)}`,
 ])), 'Sin pagos.');
 
 export const sales = (r: Rec): HTMLElement => section('Ventas en caja', r.sales.map((s) => item(`${s.folio}: ${formatMoney(s.total)}`, [

@@ -1,9 +1,9 @@
 // Owner: team front-paciente (UI-P05). Other teams change this file only through a reviewed PR.
 // The explanation under the detail of an appointment, one per status.
 import { addHours } from '../../ui/days.js';
-import { formatTime } from '../../ui/format.js';
+import { formatDateTime, formatTime } from '../../ui/format.js';
 import { firstName, type Appointment } from '../../paciente-comun/records.js';
-import { caseOf, refundOf } from '../state.js';
+import { caseOf, refundOf, replacementOf } from '../state.js';
 
 export function detailNote(a: Appointment): string {
   const kid = !a.person.isOwn;
@@ -23,8 +23,11 @@ export function detailNote(a: Appointment): string {
       return 'Cuando el médico cancela, le corresponde el reembolso del 100%, que se procesa en línea. Siga el reembolso en «Seguimiento de reembolsos».';
     case 6:
       return 'La receta se le entregó impresa al terminar la consulta. En caja se busca por su folio.';
-    case 7:
-      return 'No hubo registro de llegada en los 15 minutos de tolerancia. Una cita con «No acudió» no tiene reembolso.';
+    case 7: {
+      const r = replacementOf(a.folio);
+      const base = 'No hubo registro de llegada en los 15 minutos de tolerancia. Una cita con «No acudió» no tiene reembolso.';
+      return r ? `${base} Puede agendar una reposición sin costo de la misma especialidad hasta el ${formatDateTime(r.deadline).toLowerCase()}.` : base;
+    }
     default: {
       const open = caseOf(a.folio)?.item.state === 'available';
       return open

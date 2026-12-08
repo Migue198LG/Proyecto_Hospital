@@ -31,6 +31,8 @@ export interface SaleState {
   buyerName: string;
   services: CashierServiceLine[];
   serviceStatus: Status;
+  // The server's reason when the buyer's services could not be read xd
+  serviceError: string;
   chosen: Set<number>;
   lookupFolio: string;
   lookup: CashierPrescription | undefined;
@@ -50,7 +52,7 @@ export interface SaleState {
 }
 
 const fresh = (): Omit<SaleState, 'status' | 'loadError' | 'medications' | 'purchases'> => ({
-  mode: undefined, query: '', results: [], resultStatus: 'idle', buyer: undefined, buyerName: '', services: [], serviceStatus: 'idle', chosen: new Set(),
+  mode: undefined, query: '', results: [], resultStatus: 'idle', buyer: undefined, buyerName: '', services: [], serviceStatus: 'idle', serviceError: '', chosen: new Set(),
   lookupFolio: '', lookup: undefined, lookupStatus: 'idle', lookupError: '', medId: undefined, quantity: '1', lines: [], source: undefined, folio: '',
   confirmed: false, antibioticRecorded: false, errors: {}, token: crypto.randomUUID(), sending: false, receipt: undefined,
 });

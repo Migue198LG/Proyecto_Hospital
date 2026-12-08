@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R05). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
 // Draws «Compra de servicios»: buyer, services with their start, total, registration and the recent purchases.
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';

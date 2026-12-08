@@ -21,11 +21,16 @@ export function consultationRow(a: ArrivalItem, onCheckIn: () => void, form: HTM
   return row(a.patient, lines, badge, canCheck ? button('Registrar llegada', onCheckIn, false) : undefined, form);
 }
 
-export function serviceRow(s: StaffServiceTodayItem, onCheckIn: () => void, form: HTMLElement | undefined): HTMLElement {
+// D-109: unpaid once start + 15 minutes passed, so the cashier can no longer collect it in its hour xd
+export const collectionExpired = (s: StaffServiceTodayItem): boolean =>
+  !s.paid && s.state === 'pending_collection' && Date.now() > Date.parse(s.startAt) + 15 * 60_000;
+
+export function serviceRow(s: StaffServiceTodayItem, onCheckIn: () => void, onMove: () => void, form: HTMLElement | undefined): HTMLElement {
   const when = s.startAt && s.endAt ? `${formatTime(s.startAt)} a ${formatTime(s.endAt)}` : 'Sin horario asignado';
   const lines = [`Servicio ${s.folio}: ${s.service}, ${s.laboratory}`, when];
   if (s.technician) lines.push(`Técnico: ${s.technician}`);
   const badge = s.arrivedAt ? `Llegó ${formatTime(s.arrivedAt)}` : s.stateLabel;
   const canCheck = !s.arrivedAt && s.paid && s.state === 'to_perform' && !form;
-  return row(s.customer, lines, badge, canCheck ? button('Registrar llegada', onCheckIn, false) : undefined, form);
+  const action = canCheck ? button('Registrar llegada', onCheckIn, false) : collectionExpired(s) && !form ? button('Reprogramar', onMove, false) : undefined;
+  return row(s.customer, lines, collectionExpired(s) ? 'Cobro vencido' : badge, action, form);
 }

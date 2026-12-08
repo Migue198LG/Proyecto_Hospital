@@ -1,7 +1,7 @@
 // Owner: team front-acceso (UI-C02). Other teams change this file only through a reviewed PR.
 // Patient self-registration (RN-54; D-60; D-61; D-63) on /api/auth/register.
 import type { PatientGender } from '../../../shared/contract.js';
-import { api, ApiClientError } from '../api.js';
+import { api, ApiClientError, isLost } from '../api.js';
 
 export interface NewPatient {
   fullName: string;
@@ -16,7 +16,7 @@ export interface NewPatient {
   allergies: string[];
 }
 
-export type RegisterResult = { ok: true; healthSaved: boolean } | { ok: false; kind: 'clash' | 'minor' | 'data' | 'other'; message: string };
+export type RegisterResult = { ok: true; healthSaved: boolean } | { ok: false; kind: 'clash' | 'minor' | 'data' | 'unknown' | 'other'; message: string };
 
 const GENDERS: readonly string[] = ['female', 'male', 'other', 'undisclosed'];
 const isGender = (g: string): g is PatientGender => GENDERS.includes(g);
@@ -53,7 +53,11 @@ export async function register(p: NewPatient): Promise<RegisterResult> {
       password: p.password, confirmPassword: p.password, phone: p.phone.trim() || null, gender: isGender(p.gender) ? p.gender : null,
     });
   } catch (error) {
-    return { ok: false, kind: kindOf(error), message: error instanceof Error ? error.message : 'No se pudo crear la cuenta.' };
+    if (!isLost(error)) return { ok: false, kind: kindOf(error), message: error instanceof Error ? error.message : 'No se pudo crear la cuenta.' };
+    // D-145: the answer never arrived; signing in with the same data tells whether the account exists before another attempt xd
+    const exists = await api.login({ access: p.email.trim(), password: p.password }).then(() => true, () => false);
+    if (!exists) return { ok: false, kind: 'unknown', message: 'La respuesta del servidor no llegó y no se encontró la cuenta. Revise su conexión y envíe el formulario otra vez.' };
+    await api.logout().catch(() => undefined);
   }
   if (p.heightCm === null && p.weightKg === null && !p.allergies.length) return { ok: true, healthSaved: true };
   try {

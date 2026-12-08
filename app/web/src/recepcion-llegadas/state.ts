@@ -12,7 +12,20 @@ export interface CheckInForm {
   guardianPresent: boolean;
   technicianId: number | undefined;
   technicians: ServiceTechnicianItem[];
+  // The laboratory's technicians are read when the form opens; until then the list is not empty, only unknown xd
+  techniciansLoading: boolean;
   errors: { doc?: string; other?: string; guardian?: string; technician?: string; server?: string };
+  sending: boolean;
+}
+
+/** D-109: a service whose collection expired, moved to another hour with the same folio and frozen price. */
+export interface MoveForm {
+  requestId: number;
+  date: string;
+  slots: { startAt: string; endAt: string }[];
+  slotStatus: 'idle' | 'loading' | 'ready' | 'failed';
+  slotStart: string | undefined;
+  error: string;
   sending: boolean;
 }
 
@@ -22,14 +35,19 @@ export interface ArrivalsState {
   arrivals: ArrivalItem[];
   services: StaffServiceTodayItem[];
   form: CheckInForm | undefined;
+  move: MoveForm | undefined;
   done: string;
+  // D-145: the last check-in got no answer; the lists were reloaded xd
+  unknown: boolean;
 }
 
-export const state: ArrivalsState = { status: 'loading', loadError: '', arrivals: [], services: [], form: undefined, done: '' };
+export const state: ArrivalsState = { status: 'loading', loadError: '', arrivals: [], services: [], form: undefined, move: undefined, done: '', unknown: false };
 
 export function openForm(kind: CheckInForm['kind'], id: number): void {
   state.done = '';
-  state.form = { kind, id, docType: undefined, otherName: '', guardianPresent: false, technicianId: undefined, technicians: [], errors: {}, sending: false };
+  state.unknown = false;
+  state.move = undefined;
+  state.form = { kind, id, docType: undefined, otherName: '', guardianPresent: false, technicianId: undefined, technicians: [], techniciansLoading: kind === 'service', errors: {}, sending: false };
 }
 
 export function closeForm(): void {

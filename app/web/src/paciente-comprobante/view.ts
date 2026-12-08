@@ -54,7 +54,8 @@ export function render(main: HTMLElement, a: ViewActions): void {
   const extra = notes(appt);
   if (extra) parts.push(extra);
   const actions: Node[] = [];
-  if (state.phase !== 'expired') {
+  // The server issues the PDF only once the appointment is paid (D-52) xd
+  if (state.phase === 'paid') {
     const pdf = button('Descargar comprobante (PDF)', a.onPdf, false);
     pdf.id = 'pdf';
     actions.push(pdf);

@@ -1,7 +1,8 @@
-// Owner: team front-recepcion (UI-R05). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
 // Entry point of «Compra de servicios»: loads the catalog, the day's starts and the purchases, and registers a purchase.
 import '../style.css';
 import { api } from '../api.js';
+import { formatMoney } from '../ui/format.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { addLine, checkPurchase, newPurchase, state, total } from './state.js';
@@ -15,7 +16,7 @@ if (frame) {
     onChange: update,
     onDate: (value) => { void loadSlots(value); },
     onAdd: () => {
-      if (addLine()) { live.textContent = `Servicio agregado. Total ${total()} pesos.`; update(); return; }
+      if (addLine()) { live.textContent = `Servicio agregado. Total ${formatMoney(total())}.`; update(); return; }
       update();
       focusFirstError(main);
     },
@@ -39,10 +40,14 @@ if (frame) {
     state.errors.slot = undefined;
     update();
     if (!date) return;
+    // A late answer for a date no longer chosen is discarded xd
     try {
-      state.slots = await api.serviceSlots(date);
+      const slots = await api.serviceSlots(date);
+      if (state.date !== date) return;
+      state.slots = slots;
       state.slotStatus = 'ready';
     } catch (error) {
+      if (state.date !== date) return;
       state.slotStatus = 'failed';
       state.errors.slot = errorText(error);
     }
@@ -70,6 +75,7 @@ if (frame) {
     }
     state.sending = false;
     update();
+    if (state.errors.server) focusFirstError(main);
   }
 
   load();

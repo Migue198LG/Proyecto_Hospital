@@ -1,6 +1,7 @@
 // Owner: team front-paciente (UI-P05). Other teams change this file only through a reviewed PR.
 // Entry point of «Citas»: the appointments of the patient and of their minors, with filters and the detail of the chosen one.
 import '../style.css';
+import { announcePdf, appointmentPdf } from '../paciente-comun/pdf.js';
 import { api } from '../api.js';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
 import { loadRecords } from '../paciente-comun/records.js';
@@ -29,6 +30,7 @@ if (frame) {
     onOriginal(folio) { state.filters = { ...NO_FILTERS }; actions.onSelect(folio); },
     onFilter(key, value) { state.filters[key] = value; update(); },
     onClear() { state.filters = { ...NO_FILTERS }; update(); },
+    onPdf(a) { announcePdf(appointmentPdf(a.folio, a.person.patientId), live); },
     onRetry: load,
   };
 

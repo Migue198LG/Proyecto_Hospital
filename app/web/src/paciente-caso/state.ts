@@ -17,7 +17,7 @@ export interface CaseState {
 export const caseId = new URLSearchParams(location.search).get('caso') ?? '';
 
 export const state: CaseState = {
-  status: 'loading', error: '', records: { appointments: [], cases: [], refunds: [] }, pick: undefined, tried: false, confirming: false, notice: '',
+  status: 'loading', error: '', records: { appointments: [], cases: [], replacements: [], refunds: [] }, pick: undefined, tried: false, confirming: false, notice: '',
 };
 
 export const current = (): Records['cases'][number] | undefined => state.records.cases.find((c) => c.item.folio === caseId);
