@@ -27,7 +27,7 @@ function notes(a: Appointment): HTMLElement | undefined {
   const kid = !a.person.isOwn;
   const parts: Node[] = [];
   if (pendingPhase()) {
-    parts.push(el('p', {}, [el('strong', { text: 'Recuerde: ' }), `registre ${kid ? 'la' : 'su'} llegada en recepción con una identificación oficial${kid ? ' (la de quien acompaña al menor como tutor)' : ''}. Tiene 15 minutos de tolerancia, ${arrivalWindow(a)}. Después, la cita se marca «No acudió» y no hay reembolso.`]));
+    parts.push(el('p', {}, [el('strong', { text: 'Recuerde: ' }), `registre ${kid ? 'la' : 'su'} llegada en recepción con una identificación oficial${kid ? ' (la de quien acompaña al menor como tutor)' : ''}. Tiene 15 minutos de tolerancia (${arrivalWindow(a)}). Después, la cita se marca «No acudió» y no hay reembolso.`]));
   }
   parts.push(el('details', {}, [
     el('summary', { class: 'min-h-11 cursor-pointer content-center font-medium text-mint', text: 'Ver política de cancelación' }),

@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Entry point of «Personal»: loads one kind of staff and sends activation changes.
 import '../style.css';
-import { api } from '../api.js';
+import { api, ApiClientError } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { state } from './state.js';
@@ -15,7 +15,7 @@ if (frame) {
     onKind: (kind) => { state.kind = kind; state.change = undefined; load(); },
     onStart: (employeeId, active) => {
       state.done = '';
-      state.change = { employeeId, active, reason: '', error: '', sending: false };
+      state.change = { employeeId, active, reason: '', error: '', folios: [], sending: false };
       update();
       main.querySelector<HTMLElement>('#reason')?.focus();
     },
@@ -38,6 +38,7 @@ if (frame) {
     const c = state.change;
     if (!c) return;
     c.error = c.reason.trim() ? '' : 'Escriba el motivo.';
+    c.folios = [];
     if (c.error) {
       update();
       focusFirstError(main);
@@ -54,6 +55,7 @@ if (frame) {
     } catch (error) {
       c.sending = false;
       c.error = errorText(error);
+      c.folios = error instanceof ApiClientError ? error.folios : [];
       update();
       focusFirstError(main);
     }

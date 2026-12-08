@@ -7,6 +7,8 @@ export interface Change {
   active: boolean;
   reason: string;
   error: string;
+  // Folios that block a doctor's deactivation, as the server lists them (D-126) xd
+  folios: string[];
   sending: boolean;
 }
 
