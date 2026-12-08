@@ -14,7 +14,6 @@ export interface Appointment extends PatientAppointment {
   statusNo: number;
   /** The case or No-show this free follow-up or replacement comes from (D-80), when it is one. */
   freeOrigin: FreeBenefitItem | undefined;
-  prescriptionFolio: string | undefined;
 }
 
 const statusNumber = (text: string): number => Number(Object.entries(STATUS).find(([, t]) => t === text)?.[0] ?? 0);
@@ -22,16 +21,15 @@ export const byStart = (a: { startAt: string }, b: { startAt: string }): number 
 
 async function personAppointments(person: SessionPatient, withRefunds = true): Promise<{ list: Appointment[]; benefits: FreeBenefitItem[]; refunds: RefundItem[] }> {
   const id = person.patientId;
-  const [appts, benefits, rx, refunds] = await Promise.all([
+  // The portal shows no prescriptions (D-142): the patient receives the printed prescription when the consultation closes.
+  const [appts, benefits, refunds] = await Promise.all([
     api.patientAppointments(id),
     api.patientFreeBenefits(id).catch((): FreeBenefitItem[] => []),
-    api.patientPrescriptions(id).catch(() => []),
     withRefunds ? api.patientRefunds(id).catch((): RefundItem[] => []) : Promise.resolve([]),
   ]);
   const origin = new Map(benefits.filter((b) => b.freeFolio).map((b) => [b.freeFolio ?? '', b]));
-  const rxOf = new Map(rx.map((r) => [r.appointmentFolio, r.prescriptionFolio]));
   const list = appts.map((a): Appointment => ({
-    ...a, person, statusNo: statusNumber(a.status), freeOrigin: origin.get(a.folio), prescriptionFolio: rxOf.get(a.folio),
+    ...a, person, statusNo: statusNumber(a.status), freeOrigin: origin.get(a.folio),
   }));
   return { list, benefits, refunds };
 }
