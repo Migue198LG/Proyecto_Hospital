@@ -41,6 +41,45 @@ Para mencionar al profesor; aquí no se cambia ninguna.
 11. **Trigger UPDATE.** Es INSTEAD OF UPDATE, DELETE y *rechaza* el cambio, para que la bitácora sea de solo inserción. El de INSERT valida la fila (D-115). Como extra, hay un trigger que *registra* en la bitácora del catálogo.
 12. **Historial del paciente.** El paciente lo ve en la app por su sesión. La búsqueda por id o nombre completo se muestra en SSMS.
 
+## Guion de la demostración
+
+Ensayado el 2026-12-08 sobre una base construida desde `main` (f3136cc, más el PR 46): cada fila del mapa funcionó en la app y en SSMS. Síguelo en este orden sobre una sola base, para que ningún escenario se use dos veces. Toma los correos, los identificadores de los médicos y los folios de la tabla final de `preparar_escenarios_demo.sql` (columnas `folio`, `acceso_paciente` y `acceso_medico`); los que se nombran aquí son los de una primera corrida y cambian en cada corrida. Los números de «Qué decir» son los de «Diferencias entre la rúbrica y las decisiones», arriba.
+
+### Antes de la clase
+
+1. Construye la base el mismo día: `npm run demo:local-reset` en la laptop del presentador o `npm run demo:reset` con Docker (`espanol/DB/pruebas/demo_ssms/README.md`). Prepara los escenarios menos de 2 horas antes de la clase y dentro del horario de los médicos; si no, G entra directo y no puede empezar antes de su hora, y se mueven las bandas de reembolso de A, B e I.
+2. Deja detenido el servidor de la aplicación hasta el paso 3 de abajo.
+3. Las pantallas del personal solo funcionan desde las direcciones de `HOSPITAL_NETWORK_CIDRS` (`app/README.md`); revisa que la dirección del navegador esté en la lista.
+
+### Frente al profesor
+
+| Paso | Punto de la rúbrica | Quién | Qué hacer | Qué se ve | Qué decir |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2 procedimientos almacenados | SSMS, servidor detenido | Corre `01_sp_vencer_citas.sql` (C) y `02_sp_marcar_inasistencias.sql` (E) | Antes y después: C pasa a «Cancelada por falta de pago» y E a «No acudió» | 6 y 1 |
+| 2 | 2 triggers | SSMS, servidor detenido | Corre `06_trigger_insert.sql` y `05_trigger_update.sql` (H; los dos se deshacen); opcional `10_trigger_bitacora_catalogo.sql` | Los errores 51090 y 51100; la bitácora no cambia | 11 |
+| 3 | Actualizar el estatus (temporizador) | Servidor | Arranca el servidor; no corras `03` ni `04`, que consumen A, B, I, C2, F, D y E2 | En menos de un minuto el registro muestra «Sweep: …»; C3 vence unos 5 minutos después de la preparación | 6 |
+| 4 | Cancelar una cita | Paciente A | «Citas», «Cancelar cita» | La vista previa del 50 % con las tres bandas, luego «Cancelada por el paciente» y el reembolso en proceso | 4 |
+| 5 | Cancelar una cita | Pacientes B e I | Lo mismo | B: 0 %. I: 100 %, y «Ver seguimiento del reembolso» | 4 |
+| 6 | Cancelar una cita (médico) | `REC-00001` | «Cancelaciones», la solicitud de F con su motivo, «Aprobar», «Confirmar aprobación» | «Cancelada por el doctor», reembolso del 100 % | 5 |
+| 7 | Actualizar el estatus | Paciente D | «Citas», «Pagar en línea», «Pagar en línea» | «Pago verificado»: estado 1 a 2 | — |
+| 8 | Actualizar el estatus y 8 horas (temporizador) | SSMS | Corre `09_barrido_servidor.sql` | Los cambios a 3 y 7 que escribió el sistema (C2, C3, E2), con la hora local | 6 y 1 |
+| 9 | Dar de alta y de baja a un médico | `REC-00001` | «Personal», «Registrar personal», «Médico»; llena con datos ficticios, «Registrar» | El identificador generado y una contraseña temporal que se muestra una sola vez | — |
+| 10 | Dar de alta y de baja a un médico | `REC-00001` | «Personal»: «Desactivar» a DOC-ONC-00030 con un motivo, luego a DOC-ONC-00031 | 00030 se rechaza con «Cita que impide la baja» y su folio; 00031 «Se desactivó la cuenta» | 10 |
+| 11 | Generar una receta | El médico de G (`acceso_medico`) | «Agenda», «Ir a consultas», «Iniciar consulta»; escribe peso, estatura, hallazgos, diagnóstico, tratamiento, su duración, 2 o 3 medicamentos con indicaciones y el resultado; espera «Guardado»; «Cerrar consulta y emitir receta», «Cerrar y emitir receta» | El folio RCT-, la cita «Atendida», «Ver receta» e «Imprimir receta» (PDF) | 3; el paciente la recibe impresa y no la ve en el portal (D-142) |
+| 12 | Emitir el total del paciente | `REC-00001` | «Ticket del paciente»: 10, luego 12 | $2,555.00 y $1,080.00, en 5 líneas cada uno | 2 |
+| 13 | Mostrar todas las recetas que emitió el médico | DOC-MGE-00014 | «Recetas» | 6 recetas, de la más reciente a la más antigua; SSMS `08` (b) por cédula y por nombre | 7 |
+| 14 | Mostrar al médico la bitácora de sus pacientes | DOC-MGE-00014 | «Bitácora de citas»: «Nombre completo» `lucia hernandez ortega`, o «Número de paciente» 12 | 14 movimientos de 4 médicos; el diagnóstico solo en las citas del propio médico; SSMS `08` (a) | 9 |
+| 15 | Mostrar solo las citas del médico | SSMS | `08_lecturas_rubrica.sql`, parte (e) | Las citas del Dr. Andrés Salas Quiroga | 8 |
+| 16 | Historial de citas del paciente | `lucia.hernandez@correo.demo` | «Citas», «Persona»: Lucía Hernández Ortega | 5 citas en 4 estados; SSMS `08` (h) | 12 |
+| 17 | Dar de alta y de baja a un médico (base) | SSMS | `07_baja_medico.sql` | 51066 con el folio; 00031 dado de baja con su historial conservado, y luego reactivado | 10 |
+
+### Detalles conocidos
+
+- La pantalla de la consulta muestra «Esta función todavía no está disponible.» en los bloques de padecimientos y alergias, consultas anteriores y resultados de servicios. No son puntos de la rúbrica.
+- En «Recetas», las dos recetas de la semilla llevan folio `REC-` y las emitidas `RCT-`, hasta que se corrija la semilla.
+- Si el paso 10 ya dio de baja a DOC-ONC-00031, `07_baja_medico.sql` primero lo reactiva e imprime un aviso; la corrida sigue siendo válida.
+- «Llegadas de hoy» lista las citas «Demo Llegada»; la que no tenga la llegada registrada a los 15 minutos de su inicio pasa a «No acudió».
+
 ## Lo que aún no se muestra
 
 - La recarga de la base de `scripts/demo-db.mjs` (la laptop del presentador, D-146) se probó con SQL Server 2022 en un contenedor desechable; su corrida en SQL Server 2025 Express con TCP 1433 y modo mixto todavía la tiene que hacer el presentador.
