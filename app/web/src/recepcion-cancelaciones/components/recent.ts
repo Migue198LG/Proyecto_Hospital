@@ -7,12 +7,15 @@ import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
 import { state } from '../state.js';
 
 const BY_PATIENT = 'Cancelada por el paciente';
+// canceledBy is the actor's role code; an empty value (no recorded actor) names nobody xd
+const ACTOR: Record<string, string> = { patient: 'el paciente', doctor: 'el médico', receptionist: 'recepción', cashier: 'caja', administrator: 'administración', system: 'el sistema' };
+const by = (code: string): string => (code ? ` por ${ACTOR[code] ?? code}` : '');
 
 function row(x: RecentCancellationItem): HTMLElement {
   return el('li', { class: 'border-b border-line-soft py-3' }, [
     el('p', { class: 'font-medium', text: `${x.patient}, cita ${x.folio}` }),
     el('p', { class: 'text-sm text-ink-soft', text: `${x.doctor}: ${formatDate(x.startAt)}, ${formatTime(x.startAt)}` }),
-    el('p', { class: 'text-sm text-ink-soft', text: `Cancelada el ${formatDate(x.canceledAt)}, ${formatTime(x.canceledAt)} por ${x.canceledBy}. Reembolso en línea: ${formatMoney(x.refundAmount)}` }),
+    el('p', { class: 'text-sm text-ink-soft', text: `Cancelada el ${formatDate(x.canceledAt)}, ${formatTime(x.canceledAt)}${by(x.canceledBy)}. Reembolso en línea: ${formatMoney(x.refundAmount)}` }),
   ]);
 }
 

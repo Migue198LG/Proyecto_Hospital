@@ -71,6 +71,7 @@ if (frame) {
     const v = state.values;
     state.sending = true;
     update();
+    let created = false;
     try {
       const r = await api.registerReceptionist({
         firstName: v.firstName.trim(), lastNamePaternal: v.lastNamePaternal.trim(), lastNameMaternal: orNull(v.lastNameMaternal), curp: v.curp.trim().toUpperCase(),
@@ -78,12 +79,14 @@ if (frame) {
       });
       state.created = { fullName: r.fullName, identifier: r.identifier, password: r.initialPassword };
       live.textContent = `Se creó la cuenta ${r.identifier}.`;
-      state.accounts = await api.receptionistAccounts();
+      created = true;
     } catch (error) {
       if (isLost(error)) await afterLostCreate();
       else state.errors.server = errorText(error);
       live.textContent = state.unknown || (state.errors.server ?? '');
     }
+    // The refresh is apart from the creation: if it fails, the temporary password stays on screen, since it is shown only once (D-136; D-150) xd
+    if (created) state.accounts = await api.receptionistAccounts().catch(() => state.accounts);
     state.sending = false;
     update();
     main.querySelector<HTMLElement>('[role="status"], [data-unknown], [role="alert"]')?.focus();

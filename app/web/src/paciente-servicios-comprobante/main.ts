@@ -12,7 +12,7 @@ const frame = await mountPatientFrame('servicios');
 
 if (frame) {
   const { main, live, people } = frame;
-  const update = (): void => keepFocus(main, () => render(main, people, { onPdf: () => { if (state.person) announcePdf(purchasePdf(folio, state.person.patientId), live); }, onRetry: load }));
+  const update = (): void => keepFocus(main, () => render(main, people, { onPdf: () => { if (state.person) announcePdf(purchasePdf(folio, state.person.patientId), folio, live, update); }, onRetry: load }));
 
   function load(): void {
     state.status = 'loading';

@@ -33,13 +33,15 @@ const TIMEOUT_MS = 10_000;
 export const LOGIN_PAGE = '/final/iniciar-sesion.html';
 export const CHANGE_PASSWORD_PAGE = '/final/cambiar-contrasena.html';
 export const NETWORK_PAGE = '/final/solo-red.html';
+// The doctor's pages show the network failure in place: a failed autosave stays on screen and blocks closure (D-30; RN-45). xd
+const DOCTOR_PAGES = '/final/medico/';
 
 // D-150 and D-41: these answers mean the page itself cannot be used, so the browser goes to the page that explains it.
 // The sign-in page shows the network error in place, and each destination page never redirects to itself.
 function leaveFor(code: string): void {
   const here = location.pathname;
   if (code === 'PASSWORD_CHANGE_REQUIRED' && here !== CHANGE_PASSWORD_PAGE) location.assign(CHANGE_PASSWORD_PAGE);
-  if (code === 'OUTSIDE_HOSPITAL_NETWORK' && here !== NETWORK_PAGE && here !== LOGIN_PAGE) location.assign(NETWORK_PAGE);
+  if (code === 'OUTSIDE_HOSPITAL_NETWORK' && here !== NETWORK_PAGE && here !== LOGIN_PAGE && !here.startsWith(DOCTOR_PAGES)) location.assign(NETWORK_PAGE);
 }
 
 function isApiError(data: unknown): data is ApiError {

@@ -30,7 +30,7 @@ if (frame) {
     onOriginal(folio) { state.filters = { ...NO_FILTERS }; actions.onSelect(folio); },
     onFilter(key, value) { state.filters[key] = value; update(); },
     onClear() { state.filters = { ...NO_FILTERS }; update(); },
-    onPdf(a) { announcePdf(appointmentPdf(a.folio, a.person.patientId), live); },
+    onPdf(a) { announcePdf(appointmentPdf(a.folio, a.person.patientId), a.folio, live, update); },
     onRetry: load,
   };
 

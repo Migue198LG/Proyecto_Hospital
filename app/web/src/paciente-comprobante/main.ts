@@ -24,7 +24,7 @@ if (frame) {
         .then(() => { state.copied = 'ok'; }, () => { state.copied = 'no'; })
         .finally(update);
     },
-    onPdf() { if (state.appointment) announcePdf(appointmentPdf(state.appointment.folio, state.appointment.person.patientId), live); },
+    onPdf() { if (state.appointment) announcePdf(appointmentPdf(state.appointment.folio, state.appointment.person.patientId), state.appointment.folio, live, update); },
     onRetry: load,
   };
 

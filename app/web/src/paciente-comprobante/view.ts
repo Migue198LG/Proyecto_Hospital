@@ -4,6 +4,7 @@ import { button, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { refundPolicy, statusClass, statusText } from '../paciente-comun/texts.js';
 import type { Appointment } from '../paciente-comun/records.js';
+import { pdfNote } from '../paciente-comun/pdf.js';
 import { receipt } from './components/aside.js';
 import { arrivalWindow, settled } from './components/outcome.js';
 import { payment, type PaymentActions } from './components/payment.js';
@@ -62,6 +63,8 @@ export function render(main: HTMLElement, a: ViewActions): void {
   }
   actions.push(el('a', { class: LINK, text: 'Ir a mis citas', attrs: { href: `/final/paciente/citas.html?folio=${encodeURIComponent(appt.folio)}` } }));
   parts.push(el('div', { class: 'flex flex-wrap items-center gap-x-6 gap-y-3 print:hidden' }, actions));
+  const note = state.phase === 'paid' ? pdfNote(appt.folio) : undefined;
+  if (note) parts.push(note);
   main.replaceChildren(el('div', { class: 'grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]' }, [
     el('div', { class: 'flex min-w-0 flex-col gap-6 print:hidden' }, parts), el('div', { class: 'lg:self-start' }, [receipt(appt)]),
   ]));

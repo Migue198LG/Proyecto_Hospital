@@ -5,6 +5,7 @@ import { button, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { addHours } from '../ui/days.js';
 import { formatDateTime, formatMoney, formatTime } from '../ui/format.js';
+import { pdfNote } from '../paciente-comun/pdf.js';
 import { lineWhen } from '../paciente-comun/purchase.js';
 import { firstName } from '../paciente-comun/records.js';
 import { flowSteps } from '../paciente-comun/steps.js';
@@ -61,6 +62,8 @@ export function render(main: HTMLElement, people: SessionPatient[], a: { onPdf: 
   const pdf = button('Descargar comprobante (PDF)', a.onPdf, false);
   pdf.id = 'pdf';
   parts.push(el('div', { class: 'flex flex-wrap items-center gap-x-6 gap-y-3' }, [pdf, back]));
+  const note = pdfNote(first.folio);
+  if (note) parts.push(note);
   const aside = el('aside', { class: 'flex flex-col gap-3 rounded-lg border border-line-soft p-5', attrs: { 'aria-label': 'Comprobante de compra' } }, [
     el('div', { class: 'flex flex-wrap items-baseline justify-between gap-2' }, [el('h2', { class: 'text-xl font-semibold', text: 'Comprobante de compra' }), el('span', { class: 'text-sm text-ink-soft', text: `Folio ${first.folio}` })]),
     el('dl', {}, [row('Paciente', p.name), ...lines.map((l) => row(l.service, `${l.startAt ? lineWhen(l.startAt) : 'Sin horario'}, ${l.laboratory}`))]),
