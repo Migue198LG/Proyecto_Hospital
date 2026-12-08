@@ -15,6 +15,8 @@ process.env.SESSION_IDLE_MINUTES_PATIENT = '';
 
 const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD, setMockDoctorHasAppointments } = await import('../identityMock.js');
+const { resetRegistrationMock } = await import('../registrationMock.js');
+const { resetMinorsMock } = await import('../minorsMock.js');
 const { generateInitialPassword, parseDoctorBody } = await import('../routes/people.js');
 const { verifyPassword } = await import('../password.js');
 
@@ -33,7 +35,12 @@ after(() => {
   server.close();
   server.closeAllConnections?.();
 });
-beforeEach(() => resetMockIdentity());
+// The three mocks are reset together: the id counters live in registrationMock and the accounts in identityMock xd
+beforeEach(() => {
+  resetMockIdentity();
+  resetRegistrationMock();
+  resetMinorsMock();
+});
 
 interface Reply {
   status: number;

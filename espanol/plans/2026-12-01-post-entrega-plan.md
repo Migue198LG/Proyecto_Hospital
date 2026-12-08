@@ -96,7 +96,7 @@ Respondidas por el propietario el 2026-12-01 y registradas en `docs/00-context.m
 | Q-8 | Una consulta pagada con llegada registrada que el médico nunca inicia: en qué estado termina y quién lo establece | D-43; D-57; REC-30 |
 | Q-9 | Las lecturas de compra de servicios en el hospital que revierten D-83 en parte (pago posterior, ventas nocturnas, compras pendientes de cobro): C-01, C-02, C-27, REC-23/CAJ-03, CAJ-05. **Respondida por D-94 (2026-12-02):** se adoptan todas; **precisada por D-105–D-111 (2026-12-04)** | plan de alineación, sección 4 |
 | Q-10 | El CHECK de la CURP acepta `[HMX]` en la posición 11 mientras la lectura del lienzo ACC-05 dice `[HM]` | ACC-05 |
-| Q-11 | La primera contraseña de una cuenta nueva del personal y cómo llega a la persona, dado que el sistema no envía correo | D-76; SPEC-004 |
+| Q-11 | La primera contraseña de una cuenta nueva del personal y cómo llega a la persona, dado que el sistema no envía correo. **Respondida por D-136 (2026-12-06):** el servidor la genera y se muestra una sola vez | D-76; SPEC-004 |
 | Q-12 | Siguen abiertas desde los documentos: P-02, P-03, P-05, P-07, P-08, P-12, P-28, P-30, P-31 (resto), P-33, P-35 | `docs/00-context.md` |
 
 ## 7. Verificación de este plan

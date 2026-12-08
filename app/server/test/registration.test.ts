@@ -16,6 +16,7 @@ process.env.SESSION_IDLE_MINUTES_PATIENT = '';
 const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
 const reg = await import('../registrationMock.js');
+const { resetMinorsMock } = await import('../minorsMock.js');
 const { resetRegistrationLimiter, registrationLimits } = await import('../routes/registration.js');
 
 const INSIDE = '10.1.1.5';
@@ -37,6 +38,7 @@ after(() => {
 beforeEach(() => {
   resetMockIdentity();
   reg.resetRegistrationMock();
+  resetMinorsMock();
   resetRegistrationLimiter();
   ipCounter = 0;
 });

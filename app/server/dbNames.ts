@@ -177,3 +177,6 @@ export const VIEW_RECEPTION_ROOMS = 'vw_consultorios_recepcion'; // roomId, code
 // Rubric 3P block (038_rubrica_3p.sql). The doctor and the staff member are the institutional identifier of the session, never a value of the request (D-87) xd
 export const PROC_DOCTOR_PRESCRIPTION_LIST = 'usp_listar_recetas_doctor'; // @identificador_doctor varchar(20), @desde date NULL, @hasta date NULL, @texto nvarchar(200) NULL, @pagina int, @tamano int, @total int OUTPUT -> prescriptionFolio, issuedAt (UTC), appointmentFolio, patientId, patient, patientAgeYears, doctor, doctorLicense, diagnosis, treatment, treatmentDuration, observations, medications (JSON text or NULL) xd
 export const PROC_ISSUE_PATIENT_TICKET = 'usp_emitir_ticket_paciente'; // @identificador_personal varchar(20) (reception or administrator), @id_paciente int -> set 1: patientId, patientName, total; set 2: kind, reference, itemName, quantity, unitPrice, lineTotal, createdAt xd
+
+// Temporary password (040_contrasena_temporal.sql; D-136, D-149): the actor is the session token, never a value of the request xd
+export const PROC_ISSUE_TEMPORARY_PASSWORD = 'usp_emitir_contrasena_temporal'; // @hash_token, @tipo_objetivo varchar(10) account|employee|patient, @id_objetivo int, @hash_contrasena, @ip_cliente -> accountId, role, identifier, issuedAt, revokedSessions xd

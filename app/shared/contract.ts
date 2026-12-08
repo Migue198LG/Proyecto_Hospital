@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'VALIDATION_ERROR'
   | 'NOT_FOUND'
   | 'OUTSIDE_HOSPITAL_NETWORK'
+  | 'TEMPORARY_PASSWORD_ACCOUNT_INACTIVE'
   | 'PASSWORD_CHANGE_REQUIRED'
   | 'DB_UNAVAILABLE'
   | 'AGENDA_BUSY'
@@ -598,6 +599,14 @@ export interface RegisterDoctorRequest {
   attendsMinors?: boolean;
   contactEmail?: string | null;
   phone?: string | null;
+}
+/** POST .../temporary-password (D-136, D-149): a new temporary password for an existing account, shown once (no-store); the account must change it at its next sign-in (D-150) and its sessions are revoked. identifier is null for a patient xd */
+export interface TemporaryPasswordResponse {
+  accountId: number;
+  role: 'patient' | 'doctor' | 'receptionist' | 'cashier';
+  identifier: string | null;
+  temporaryPassword: string;
+  issuedAt: string;
 }
 export interface RegisterStaffResponse {
   employeeId: number;

@@ -1,8 +1,7 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // Registration of doctors by reception and the staff list (016_registro_personas.sql; D-116, D-27, D-35). Mounted under /api/staff, behind the hospital
-// network; each route then runs session and role (D-41). The initial password is generated here (PROVISIONAL reading of Q-11/P-02), hashed with
+// network; each route then runs session and role (D-41). The initial password is generated here (D-136), hashed with
 // Argon2id (D-88), sent to the database only as a hash and returned once to whoever creates the account; it is never logged or stored in clear. xd
-import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import type { RegisterDoctorRequest, RegisterStaffResponse, StaffListItem } from '../../shared/contract.js';
 import { requireStaffRole } from '../auth.js';
@@ -13,7 +12,7 @@ import { AppError } from '../errors.js';
 import * as mock from '../identityMock.js';
 import * as mocks from '../mocks.js';
 import { clientAddress } from '../network.js';
-import { hashPassword } from '../password.js';
+import { generateTemporaryPassword, hashPassword } from '../password.js';
 import { onBadPathEncoding, parseDateText } from './catalog.js';
 
 export const peopleRouter = Router();
@@ -42,9 +41,9 @@ function text(value: unknown, max: number, required = true): string | null {
   return v;
 }
 
-// Initial password of a new account: 16 characters from 12 random bytes; shown once to whoever creates the account (Q-11/P-02, PROVISIONAL) xd
+// Initial password of a new account: the same generator as a temporary password (D-136); shown once to whoever creates the account xd
 export function generateInitialPassword(): string {
-  return randomBytes(12).toString('base64url');
+  return generateTemporaryPassword();
 }
 
 // Validates the body of a doctor registration against the same limits as the procedure (a bad value is a 400 in mock and database modes alike) xd
@@ -118,8 +117,9 @@ peopleRouter.get('/reception/staff', requireStaffRole('receptionist'), async (re
   const kind = req.query.kind;
   if (kind !== undefined && !['doctor', 'receptionist', 'cashier', 'technician'].includes(String(kind))) throw new AppError('VALIDATION_ERROR');
   if (config.useMocks) {
-    if (kind !== undefined && kind !== 'doctor') return res.json([] as StaffListItem[]);
-    return res.json(await mock.listDoctorStaff());
+    // Technicians have no account in the mock identity service; block 5 completes kind=technician xd
+    const staff = await mock.listStaff();
+    return res.json(staff.filter((s) => kind === undefined || s.kind === kind) as StaffListItem[]);
   }
   const rows = await query<Record<string, unknown>>(
     `SELECT employeeId, kind, fullName, employeeNumber, identifier, active, specialtyId, specialty, professionalLicense, attendsMinors, laboratory FROM ${VIEW_RECEPTION_STAFF} ORDER BY employeeId`,
