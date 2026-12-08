@@ -25,7 +25,7 @@ export function results(a: LogActions): HTMLElement {
   if (!r.items.length) {
     return el('div', { class: 'py-6' }, [
       el('h2', { class: 'text-lg font-semibold', text: 'Sin movimientos', attrs: { id: 'bitacora-total', tabindex: '-1' } }),
-      el('p', { class: 'text-ink-soft', text: 'Solo aparecen los pacientes que tienen o tuvieron cita con usted. Revise el nombre o el número.' }),
+      el('p', { class: 'text-ink-soft', text: 'Solo aparecen los pacientes que tienen o tuvieron cita con usted. Revise que el nombre esté completo, con sus apellidos, o el número.' }),
     ]);
   }
   const parts: HTMLElement[] = [
@@ -46,7 +46,7 @@ export const failed = (text: string): HTMLElement => alertBox(text);
 export function render(main: HTMLElement, a: LogActions): LogAreas {
   const intro = readMore(
     'Cada cambio de estado de las citas de un paciente que tiene o tuvo cita con usted.',
-    'Busque por nombre o por número de paciente. El diagnóstico solo aparece en sus propias consultas atendidas; en las demás se ve «—».',
+    'Busque por el nombre completo o por el número de paciente. El diagnóstico solo aparece en sus propias consultas atendidas; en las demás se ve «—».',
     'bitacora-ayuda',
   );
   const form = el('div', {}, [searchForm(a)]);

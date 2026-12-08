@@ -17,7 +17,10 @@ export interface LogState {
 
 export const state: LogState = { by: 'name', text: '', error: undefined, filter: undefined, page: 1, result: undefined };
 
-/** Checks the text as the server does (a name of 3 to 200 characters, or a patient number) and keeps the filter; false with an error. xd */
+/**
+ * Checks the text as the server does (a patient number, or the full name of 3 to 200 characters, which the server matches whole, ignoring
+ * accents and case) and keeps the filter; false with an error. A name needs at least the first name and a surname. xd
+ */
 export function prepareSearch(): boolean {
   const text = state.text.trim();
   if (state.by === 'number') {
@@ -25,9 +28,10 @@ export function prepareSearch(): boolean {
     state.error = ok ? undefined : 'Escriba el número de paciente, solo dígitos.';
     if (ok) state.filter = { patientId: Number(text) };
   } else {
-    const ok = text.length >= 3 && text.length <= 200;
-    state.error = ok ? undefined : 'Escriba al menos 3 letras del nombre del paciente.';
-    if (ok) state.filter = { name: text };
+    const name = text.replace(/\s+/g, ' ');
+    const ok = name.length >= 3 && name.length <= 200 && name.includes(' ');
+    state.error = ok ? undefined : 'Escriba el nombre completo del paciente, con sus apellidos.';
+    if (ok) state.filter = { name };
   }
   if (state.error) return false;
   state.page = 1;

@@ -12,11 +12,12 @@ export interface SearchActions {
 }
 
 export function searchForm(a: SearchActions): HTMLFormElement {
-  const options: [SearchBy, string][] = [['name', 'Nombre del paciente'], ['number', 'Número de paciente']];
+  const options: [SearchBy, string][] = [['name', 'Nombre completo'], ['number', 'Número de paciente']];
   const byName = state.by === 'name';
   const input = field({
     id: 'buscar-paciente',
-    label: byName ? 'Nombre del paciente' : 'Número de paciente',
+    label: byName ? 'Nombre completo del paciente' : 'Número de paciente',
+    hint: byName ? 'Con sus apellidos, como está registrado. No importan los acentos ni las mayúsculas.' : undefined,
     value: state.text,
     error: state.error,
     inputmode: byName ? undefined : 'numeric',
