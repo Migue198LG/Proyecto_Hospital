@@ -30,7 +30,7 @@ export function mountPublicFrame(links: [string, string][] = [['Volver al inicio
   const width = narrow ? 'max-w-xl' : 'max-w-5xl';
   const main = el('main', { class: `mx-auto w-full ${width} px-4 py-8`, attrs: { id: 'contenido', tabindex: '-1' } });
   const footer = el('footer', { class: 'border-t border-line-soft' }, [
-    el('p', { class: 'mx-auto max-w-5xl px-4 py-4 text-sm text-ink-soft', text: 'Hospital Callejas · Versión académica: los pagos son simulados.' }),
+    el('p', { class: 'mx-auto max-w-5xl px-4 py-4 text-sm text-ink-soft', text: 'Hospital Callejas. Versión académica: los pagos son simulados.' }),
   ]);
   root.replaceChildren(skip, header(links), live, main, footer);
   return { main, live };

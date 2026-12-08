@@ -27,7 +27,7 @@ function decisionForm(d: Decision, a: RowActions): HTMLElement {
 
 export function requestRow(x: ReceptionCancellationRequestItem, d: Decision | undefined, a: RowActions): HTMLElement {
   const lines = [
-    `Cita ${x.folio} · ${formatDate(x.startAt)}, ${formatTime(x.startAt)}`,
+    `Cita ${x.folio}: ${formatDate(x.startAt)}, ${formatTime(x.startAt)}`,
     `Solicitó ${x.doctor} el ${formatDate(x.requestedAt)}, ${formatTime(x.requestedAt)}`,
     `Motivo: «${x.reason}»`,
   ];

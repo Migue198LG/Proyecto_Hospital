@@ -18,7 +18,7 @@ function doctorChoice(b: Booking, a: BookingActions): HTMLElement {
   if (b.doctorStatus === 'failed') return message('error', b.errors.server ?? 'No se pudieron cargar los médicos.');
   return radios<string>({ name: 'doctor', legend: `Médico de ${b.benefit.specialty}`, error: b.errors.doctor,
     selected: b.doctorId === undefined ? undefined : String(b.doctorId), onSelect: (v) => a.onDoctor(Number(v)),
-    options: b.doctors.map((d) => [String(d.id), `${d.name} · ${d.shift}, ${d.days.join(', ')}`]) });
+    options: b.doctors.map((d) => [String(d.id), `${d.name} (${d.shift}, ${d.days.join(', ')})`]) });
 }
 
 export function bookingForm(b: Booking, a: BookingActions): HTMLElement {

@@ -24,7 +24,7 @@ function header(session: SessionInfo, area: string): HTMLElement {
   });
   return el('header', { class: 'border-b border-line-soft' }, [
     el('div', { class: 'mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3' }, [
-      el('p', { class: 'font-semibold', text: `Hospital Callejas · ${area}` }),
+      el('p', { class: 'font-semibold', text: `Hospital Callejas, ${area}` }),
       el('div', { class: 'flex flex-wrap items-center gap-4 text-sm' }, [
         el('span', { text: `${session.displayName}${session.identifier ? ` (${session.identifier})` : ''}` }),
         out,

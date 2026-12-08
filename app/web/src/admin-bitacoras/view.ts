@@ -34,7 +34,7 @@ function results(a: ViewActions): HTMLElement[] {
   prev.disabled = page.page <= 1;
   next.disabled = page.page >= pages;
   return [
-    el('p', { class: 'text-sm text-ink-soft', text: `${page.total} registro(s) · página ${page.page} de ${pages}` }),
+    el('p', { class: 'text-sm text-ink-soft', text: `${page.total} registro(s), página ${page.page} de ${pages}` }),
     el('ul', { class: 'max-w-3xl' }, rows()),
     el('div', { class: 'flex flex-wrap gap-3' }, [prev, next]),
   ];

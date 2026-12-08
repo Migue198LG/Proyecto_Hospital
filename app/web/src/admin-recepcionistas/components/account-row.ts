@@ -29,10 +29,10 @@ function changeForm(c: Change, a: RowActions): HTMLElement {
 export function accountRow(x: ReceptionistAccountItem, a: RowActions): HTMLElement {
   const c = state.change?.account.accountId === x.accountId ? state.change : undefined;
   const dates = [`Alta ${formatDate(x.createdAt)}`, x.deactivatedAt ? `desactivada ${formatDate(x.deactivatedAt)}` : '', x.reactivatedAt ? `reactivada ${formatDate(x.reactivatedAt)}` : '']
-    .filter(Boolean).join(' · ');
+    .filter(Boolean).join(', ');
   const top = el('div', { class: 'flex flex-wrap items-start justify-between gap-3' }, [
     el('div', { class: 'min-w-0' }, [
-      el('p', { class: 'font-medium', text: `${x.name} · ${x.identifier}` }),
+      el('p', { class: 'font-medium', text: `${x.name} (${x.identifier})` }),
       el('p', { class: `text-sm ${x.isActive ? 'text-mint' : 'text-error'}`, text: x.isActive ? 'Activa' : 'Desactivada' }),
       el('p', { class: 'text-sm text-ink-soft', text: dates }),
     ]),

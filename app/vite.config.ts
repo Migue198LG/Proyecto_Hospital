@@ -33,9 +33,6 @@ export default defineConfig(({ mode }) => {
           'admin-bitacoras': resolve(import.meta.dirname, 'web/admin-bitacoras.html'),
           'admin-expedientes': resolve(import.meta.dirname, 'web/admin-expedientes.html'),
           'admin-ticket': resolve(import.meta.dirname, 'web/admin-ticket.html'),
-          'admin-recepcionistas': resolve(import.meta.dirname, 'web/admin-recepcionistas.html'),
-          'admin-bitacoras': resolve(import.meta.dirname, 'web/admin-bitacoras.html'),
-          'admin-expedientes': resolve(import.meta.dirname, 'web/admin-expedientes.html'),
           // Final front (3rd delivery), built role by role after each canvas is approved.
           'final/index': resolve(import.meta.dirname, 'web/final/index.html'),
           'final/iniciar-sesion': resolve(import.meta.dirname, 'web/final/iniciar-sesion.html'),

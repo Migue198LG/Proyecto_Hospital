@@ -13,8 +13,8 @@ const WINDOW: Record<ArrivalRegistryItem['windowState'], string> = {
 };
 
 export function registryRow(x: ArrivalRegistryItem): HTMLElement {
-  const what = x.kind === 'consultation' ? `Consulta ${x.folio} · ${x.doctor ?? ''}` : `Servicio ${x.folio} · ${x.service ?? ''}`;
-  const lines = [what, `${formatTime(x.startAt)} a ${formatTime(x.endAt)}${x.place ? ` · ${x.place}` : ''}`];
+  const what = x.kind === 'consultation' ? `Consulta ${x.folio}${x.doctor ? `: ${x.doctor}` : ''}` : `Servicio ${x.folio}${x.service ? `: ${x.service}` : ''}`;
+  const lines = [what, `${formatTime(x.startAt)} a ${formatTime(x.endAt)}${x.place ? `, ${x.place}` : ''}`];
   if (x.isMinor) lines.push(`Menor. Tutora o tutor: ${x.guardianName ?? 'sin registrar'}`);
   if (x.technician) lines.push(`Técnico: ${x.technician}`);
   if (x.isFree) lines.push('Sin costo');

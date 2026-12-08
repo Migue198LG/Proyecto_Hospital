@@ -14,7 +14,7 @@ function row(name: string, lines: string[], badge: string, action: HTMLElement |
 }
 
 export function consultationRow(a: ArrivalItem, onCheckIn: () => void, form: HTMLElement | undefined): HTMLElement {
-  const lines = [`Consulta ${a.folio} · ${a.doctor}${a.room ? `, ${a.room}` : ''}`, `${formatTime(a.startAt)} a ${formatTime(a.endAt)}`];
+  const lines = [`Consulta ${a.folio}: ${a.doctor}${a.room ? `, ${a.room}` : ''}`, `${formatTime(a.startAt)} a ${formatTime(a.endAt)}`];
   if (a.isMinor) lines.push(`Menor. Tutora o tutor: ${a.guardianName ?? 'sin registrar'}`);
   const badge = a.arrivedAt ? `Llegó ${formatTime(a.arrivedAt)}` : !a.paid ? 'Pendiente de pago' : a.status;
   const canCheck = !a.arrivedAt && a.paid && a.windowOpen && !form;
@@ -23,7 +23,7 @@ export function consultationRow(a: ArrivalItem, onCheckIn: () => void, form: HTM
 
 export function serviceRow(s: StaffServiceTodayItem, onCheckIn: () => void, form: HTMLElement | undefined): HTMLElement {
   const when = s.startAt && s.endAt ? `${formatTime(s.startAt)} a ${formatTime(s.endAt)}` : 'Sin horario asignado';
-  const lines = [`Servicio ${s.folio} · ${s.service}, ${s.laboratory}`, when];
+  const lines = [`Servicio ${s.folio}: ${s.service}, ${s.laboratory}`, when];
   if (s.technician) lines.push(`Técnico: ${s.technician}`);
   const badge = s.arrivedAt ? `Llegó ${formatTime(s.arrivedAt)}` : s.stateLabel;
   const canCheck = !s.arrivedAt && s.paid && s.state === 'to_perform' && !form;

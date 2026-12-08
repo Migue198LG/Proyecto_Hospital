@@ -16,13 +16,13 @@ export interface MedActions {
 
 function medLabel(m: CashierMedication): string {
   const marks = [m.prescriptionRequired ? 'requiere receta' : '', m.antibiotic ? 'antibiótico' : ''].filter(Boolean).join(', ');
-  return `${m.name} ${m.presentation} · ${formatMoney(m.unitPrice)} por ${m.saleUnit} · ${m.stock} en existencia${marks ? ` · ${marks}` : ''}`;
+  return `${m.name} ${m.presentation}: ${formatMoney(m.unitPrice)} por ${m.saleUnit}, ${m.stock} en existencia${marks ? `; ${marks}` : ''}`;
 }
 
 function lineList(a: MedActions): HTMLElement {
   if (!state.lines.length) return el('p', { class: 'text-ink-soft', text: 'Aún no hay medicamentos en la venta.' });
   return el('ul', {}, state.lines.map((l, i) => el('li', { class: 'flex flex-wrap items-center justify-between gap-3 border-b border-line-soft py-2' }, [
-    el('p', { text: `${l.quantity} × ${l.med.name} ${l.med.presentation} · ${formatMoney(l.med.unitPrice * l.quantity)}` }),
+    el('p', { text: `${l.quantity} × ${l.med.name} ${l.med.presentation}: ${formatMoney(l.med.unitPrice * l.quantity)}` }),
     button(`Quitar ${l.med.name}`, () => a.onRemove(i), false),
   ])));
 }

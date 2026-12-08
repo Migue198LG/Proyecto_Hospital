@@ -15,8 +15,8 @@ export function serviceSection(onChange: () => void): HTMLElement | undefined {
     body = el('fieldset', { class: 'flex flex-col' }, [
       el('legend', { class: 'mb-1 font-medium', text: 'Servicios por cobrar' }),
       ...state.services.map((l) => checkbox({
-        id: `svc-${l.requestId}`, label: `${l.service} · ${formatMoney(l.price)}`, checked: state.chosen.has(l.requestId), disabled: l.mandatory,
-        hint: `${l.folio} · ${l.laboratory}${l.startAt ? ` · ${formatDate(l.startAt)}, ${formatTime(l.startAt)}` : ''} · ${l.stateLabel}${l.mandatory ? ' · se cobra en esta venta' : ''}`,
+        id: `svc-${l.requestId}`, label: `${l.service}, ${formatMoney(l.price)}`, checked: state.chosen.has(l.requestId), disabled: l.mandatory,
+        hint: `${l.folio}, ${l.laboratory}${l.startAt ? `; ${formatDate(l.startAt)}, ${formatTime(l.startAt)}` : ''}; ${l.stateLabel}${l.mandatory ? '; se cobra en esta venta' : ''}`,
         onChange: (on) => { if (on) state.chosen.add(l.requestId); else state.chosen.delete(l.requestId); onChange(); },
       })),
     ]);

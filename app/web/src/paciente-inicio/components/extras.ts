@@ -17,7 +17,7 @@ export function casesNotice(list: FreeBenefitItem[], who: string): HTMLElement |
     const term = open ? `Tiene hasta el ${lowerFirst(formatDateTime(c.deadline))} para reagendarla sin costo.` : 'Solo puede pedir reembolso: pasaron las 48 horas para reagendarla sin costo.';
     return el('li', { class: 'flex flex-col gap-1 border-t border-line-soft pt-2' }, [
       el('span', { class: 'font-semibold', text: `${c.specialty} con ${c.originalDoctor}` }),
-      el('span', { class: 'text-sm', text: `${when(c.originalStartAt)} · Caso ${c.folio}` }),
+      el('span', { class: 'text-sm', text: `Caso ${c.folio}: ${when(c.originalStartAt)}` }),
       el('span', { class: 'text-sm', text: term }),
       el('a', { class: LINK, text: 'Ver detalle del caso', attrs: { href: `/final/paciente/consulta-incompleta.html?caso=${encodeURIComponent(c.folio)}` } }),
     ]);

@@ -9,8 +9,8 @@ export function pendingList(items: CashierServicePurchase[], onCollect: (p: Cash
   const body = items.length
     ? el('ul', {}, items.map((p) => el('li', { class: 'flex flex-wrap items-center justify-between gap-3 border-b border-line-soft py-2' }, [
       el('div', {}, [
-        el('p', { class: 'font-medium', text: `${p.folio} · ${p.customer}` }),
-        el('p', { class: 'text-sm text-ink-soft', text: `${p.customerKind === 'patient' ? 'Paciente' : 'Cliente sin cuenta'} · ${p.pendingCount} servicio(s) · ${formatMoney(p.amount)}` }),
+        el('p', { class: 'font-medium', text: `${p.folio}: ${p.customer}` }),
+        el('p', { class: 'text-sm text-ink-soft', text: `${p.customerKind === 'patient' ? 'Paciente' : 'Cliente sin cuenta'}, ${p.pendingCount} servicio(s), ${formatMoney(p.amount)}` }),
       ]),
       button(`Cobrar ${p.folio}`, () => onCollect(p), false),
     ])))
