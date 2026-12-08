@@ -1304,7 +1304,8 @@ export interface ServicePurchaseRequestLine {
   endAt: string;
   state: string;
   price: number;
-  collectibleUntil: string;
+  /** null when the request is no longer pending collection (a same-key repeat of a collected purchase) xd */
+  collectibleUntil: string | null;
 }
 
 /** 201 (new) or 200 (alreadyRegistered) of POST /api/staff/reception/service-purchases */
