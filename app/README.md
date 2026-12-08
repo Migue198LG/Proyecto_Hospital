@@ -68,7 +68,7 @@ The accounts of the rubric scenarios ("Demo A Escenario" and so on, created by `
 | D | Payment of an unpaid appointment (status 1 to 2), also "Simular pago rechazado" | The patient |
 | E, E2 | No-show (status 2 to 7), set by the timer | The patient to look; nobody to trigger it |
 | F | Doctor's cancellation request already pending: reception approves it and the refund is 100% | `REC-00001` on site (decision route); the doctor is `acceso_medico` |
-| G | Today's paid appointment with its arrival, ready for the prescription | The doctor `acceso_medico` (on site) starts, writes, and closes; the patient reads it |
+| G | Today's paid appointment with its arrival, ready for the prescription | The doctor `acceso_medico` (on site) starts, writes, and closes; the patient receives the prescription printed at closure (D-142) |
 | H | Two appointments of two doctors for the same patient, to read the log | The doctor `acceso_medico` of H1 (log route) |
 
 The doctors DOC-ONC-00030 (its deactivation is rejected: it has a future paid appointment) and DOC-ONC-00031 (its deactivation is accepted) are reserved for SSMS script `07_baja_medico.sql`; no preparation picks them, so do not use them for anything else. Seed patients 10 and 12 give the tickets of the rubric, and DOC-MGE-00014 and patient 12 the log and the prescription list.

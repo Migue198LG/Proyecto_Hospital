@@ -1,6 +1,6 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-// Sweep scheduler of the rubric (038): the evidence line "Sweep: ..." only when something changed, no second sweep within 15 s of a success (requestSweep and the
-// timer share the rule), no overlap while one runs, and a request that never throws. The procedure caller and the clock are stubbed; no database. xd
+// Sweep scheduler of the rubric (038): the evidence line "Sweep: ..." only when something changed, no second sweep that a read asks for within 15 s of a success (the
+// timer tick ignores that gap, so ticks stay 60 s apart), no overlap while one runs, and a request that never throws. The procedure caller and the clock are stubbed; no database. xd
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
@@ -48,16 +48,31 @@ describe('the sweep log line (D3)', () => {
 describe('requestSweep (D-89: reading asks for a sweep, never waits for it)', () => {
   it('runs once, then not again within 15 s of the success, and runs again after 15 s', async () => {
     setSchedulerTestHooks({ exec: counts(0, 0, 1) as never, clock: () => now });
+    const settle = async () => { await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)); };
     requestSweep();
-    await runOnce(); // returns at once when a run is in flight or the last success is recent: never a second call xd
+    await settle();
     assert.equal(calls.length, 1);
     now += 14_000;
     requestSweep();
-    await runOnce();
+    await settle();
     assert.equal(calls.length, 1, 'still inside the 15 s window');
     now += 2_000;
-    await runOnce();
+    requestSweep();
+    await settle();
     assert.equal(calls.length, 2, 'after 15 s a sweep runs again');
+  });
+
+  it('a read at T+46 does not delay the timer tick of T+60: the tick ignores the 15 s gap xd', async () => {
+    setSchedulerTestHooks({ exec: counts(0, 0, 0) as never, clock: () => now });
+    await runOnce(); // tick at T
+    now += 46_000;
+    requestSweep(); // a read of /refunds at T+46
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    assert.equal(calls.length, 2);
+    now += 14_000;
+    await runOnce(); // tick at T+60, 14 s after the read's sweep
+    assert.equal(calls.length, 3, 'the tick of T+60 runs');
   });
 
   it('does not overlap a sweep in flight and returns before it finishes', async () => {

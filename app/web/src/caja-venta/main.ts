@@ -5,7 +5,7 @@ import type { CashierBuyer, CashierSaleResponse } from '../../../shared/contract
 import { api } from '../api.js';
 import { mountFrame } from '../caja-comun/frame.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
-import { addMedication, checkSale, chooseServices, chosenServices, hasAntibiotic, needsPrescription, newSale, state, total } from './state.js';
+import { addMedication, checkSale, chooseServices, chosenServices, hasAntibiotic, hospitalPrescription, needsPrescription, newSale, state, total } from './state.js';
 import { render } from './view.js';
 
 const frame = await mountFrame('venta');
@@ -95,20 +95,26 @@ if (frame) {
     update();
   }
 
-  // The verification fields go only when the sale needs them; the antibiotic ones only with an antibiotic (012_ventas_caja.sql).
+  // The verification fields go only when the sale needs them; an antibiotic adds only its register entry (035_retirar_anulaciones_incidencias_venta.sql; D-119 point 3).
   function verification() {
     if (!needsPrescription() || !state.source) return {};
     return {
       prescriptionSource: state.source, prescriptionConfirmed: state.confirmed,
       ...(state.source === 'hospital' ? { prescriptionFolio: state.folio.trim() } : {}),
-      ...(hasAntibiotic() && state.documentAction ? { antibioticRecorded: true, validityAndBalanceConfirmed: true, documentAction: state.documentAction } : {}),
+      ...(hasAntibiotic() ? { antibioticRecorded: state.antibioticRecorded } : {}),
     };
+  }
+
+  // With a hospital prescription the server takes the prescription's patient as the buyer; only a chosen patient is sent, and it must be that one (D-119 point 3).
+  function buyerFields() {
+    const b = state.buyer;
+    if (hospitalPrescription()) return state.mode === 'registered' && b?.kind === 'patient' ? { patientId: b.id } : {};
+    return state.mode === 'name' || !b ? { buyerName: state.buyerName.trim() } : b.kind === 'patient' ? { patientId: b.id } : { walkInCustomerId: b.id };
   }
 
   async function pay(): Promise<void> {
     if (!checkSale()) { update(); focusFirstError(main); return; }
-    const b = state.buyer;
-    const buyer = state.mode === 'name' || !b ? { buyerName: state.buyerName.trim() } : b.kind === 'patient' ? { patientId: b.id } : { walkInCustomerId: b.id };
+    const buyer = buyerFields();
     const meds = state.lines.map((l) => ({ medicationId: l.med.medicationId, quantity: l.quantity }));
     const common = { collectionToken: state.token, expectedTotal: total(), ...buyer, ...verification() };
     state.sending = true;

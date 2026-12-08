@@ -361,6 +361,7 @@ BEGIN
                     AND HAS_PERMS_BY_NAME('dbo.fn_citas_cubiertas_doctor', 'OBJECT', 'SELECT') = 0
                     AND HAS_PERMS_BY_NAME('dbo.bloque_horario', 'OBJECT', 'SELECT') = 0
                     AND HAS_PERMS_BY_NAME('dbo.bloque_horario', 'OBJECT', 'INSERT') = 0 THEN 1 ELSE 0 END;
+    REVERT;
     EXEC #verificar N'D-51: la aplicacion ejecuta el envoltorio de horario y lee las dos vistas', @ok, N'falta un permiso';
     EXEC #verificar N'D-51: la aplicacion no ejecuta el interno ni toca la tabla de horarios', @ok2, N'sobra un permiso';
 END;

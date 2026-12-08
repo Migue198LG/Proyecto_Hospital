@@ -68,7 +68,7 @@ Las cuentas de los escenarios de la rúbrica («Demo A Escenario», etc., que cr
 | D | Pago de una cita sin pagar (estado 1 a 2), también «Simular pago rechazado» | El paciente |
 | E, E2 | No acudió (estado 2 a 7), que marca el temporizador | El paciente para mirar; nadie para provocarlo |
 | F | Solicitud de cancelación del médico ya pendiente: recepción la aprueba y el reembolso es del 100 % | `REC-00001` en sitio (ruta de la decisión); el médico es `acceso_medico` |
-| G | Cita pagada de hoy con su llegada, lista para la receta | El médico `acceso_medico` (en sitio) inicia, escribe y cierra; el paciente la lee |
+| G | Cita pagada de hoy con su llegada, lista para la receta | El médico `acceso_medico` (en sitio) inicia, escribe y cierra; el paciente recibe la receta impresa al cerrar (D-142) |
 | H | Dos citas de dos médicos del mismo paciente, para leer la bitácora | El médico `acceso_medico` de H1 (ruta de la bitácora) |
 
 Los médicos DOC-ONC-00030 (su baja se rechaza: tiene una cita futura pagada) y DOC-ONC-00031 (su baja se acepta) están reservados para el guion de SSMS `07_baja_medico.sql`; ninguna preparación los elige, así que no los uses para otra cosa. Los pacientes 10 y 12 de la semilla dan los tickets de la rúbrica, y DOC-MGE-00014 con el paciente 12 dan la bitácora y la lista de recetas.

@@ -128,12 +128,28 @@ DELETE FROM #r_med;
 INSERT INTO #r_med EXEC dbo.usp_recetas_emitidas_medico @nombre_completo = N'andres salas quiroga';
 SET @ok = CASE WHEN @n > 0 AND (SELECT COUNT(*) FROM #r_med) = @n THEN 1 ELSE 0 END;
 EXEC #verificar N'(b) usp_recetas_emitidas_medico: "andres salas quiroga" da las mismas filas que "Andrés Salas Quiroga"', @ok, N'filas distintas';
+-- La cedula de Salas se lee de la base (007: 10000000 + orden_doctor * 7919), nunca se escribe a mano xd
+DECLARE @ced varchar(20) = (SELECT d.cedula_profesional FROM dbo.doctor AS d JOIN dbo.empleado AS e ON e.id_empleado = d.id_doctor
+                            JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = e.id_cuenta_usuario WHERE cu.identificador_institucional = 'DOC-MGE-00014');
+DELETE FROM #ctx WHERE k = 'ced_salas';
+INSERT INTO #ctx (k, v) VALUES ('ced_salas', @ced);
 DELETE FROM #r_med;
-INSERT INTO #r_med EXEC dbo.usp_recetas_emitidas_medico @cedula = '10079190';
-SET @ok = CASE WHEN (SELECT COUNT(*) FROM #r_med) >= 1 AND NOT EXISTS (SELECT 1 FROM #r_med WHERE issuedAt >= DATEADD(day, -30, dbo.fn_hora_local(SYSUTCDATETIME()))) THEN 1 ELSE 0 END;
-EXEC #verificar N'(b) La cedula 10079190 da una receta de hace mas de 30 dias', @ok, N'sin la receta antigua';
+INSERT INTO #r_med EXEC dbo.usp_recetas_emitidas_medico @cedula = @ced;
+SET @n = (SELECT COUNT(*) FROM dbo.receta WHERE estado = 'issued' AND cedula_doctor_congelada = @ced);
+-- Una fila por linea de medicamento: se cuentan los folios distintos xd
+SET @ok = CASE WHEN @ced IS NOT NULL AND @n >= 1 AND (SELECT COUNT(DISTINCT prescriptionFolio) FROM #r_med) = @n
+                AND NOT EXISTS (SELECT 1 FROM #r_med WHERE doctorLicense <> @ced) THEN 1 ELSE 0 END;
+EXEC #verificar N'(b) La cedula de DOC-MGE-00014 (leida de la base) da todas sus recetas emitidas y solo las suyas', @ok, N'filas distintas';
+-- Historial completo: la receta emitida mas antigua, de hace mas de 30 dias, tambien sale por la cedula de quien la emitio (ambas se leen de la base) xd
+DECLARE @ced_vieja varchar(20), @folio_viejo varchar(30);
+SELECT TOP (1) @ced_vieja = cedula_doctor_congelada, @folio_viejo = folio FROM dbo.receta
+WHERE estado = 'issued' AND fecha_emision < DATEADD(day, -30, SYSUTCDATETIME()) ORDER BY fecha_emision, id_receta;
+DELETE FROM #r_med;
+IF @ced_vieja IS NOT NULL INSERT INTO #r_med EXEC dbo.usp_recetas_emitidas_medico @cedula = @ced_vieja;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #r_med WHERE prescriptionFolio = @folio_viejo) THEN 1 ELSE 0 END;
+EXEC #verificar N'(b) La receta emitida mas antigua (de hace mas de 30 dias) sale por la cedula de su medico', @ok, N'sin la receta antigua';
 EXEC #esperar N'(b) Sin cedula ni nombre: 51009', N'EXEC dbo.usp_recetas_emitidas_medico', 51009;
-EXEC #esperar N'(b) La aplicacion no ejecuta usp_recetas_emitidas_medico (229)', N'EXEC dbo.usp_recetas_emitidas_medico @cedula = ''10079190''', 229, NULL, 1;
+EXEC #esperar N'(b) La aplicacion no ejecuta usp_recetas_emitidas_medico (229)', N'EXEC dbo.usp_recetas_emitidas_medico @cedula = ''{ced_salas}''', 229, NULL, 1;
 GO
 
 -- ===== usp_listar_recetas_doctor xd

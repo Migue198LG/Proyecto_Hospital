@@ -1,7 +1,7 @@
 /*
   preparar_demo_recetas.sql xd
   PROVISIONAL: ayuda para la demostracion de la rubrica 3P, punto (b) (recetas emitidas por medico). NO forma parte del script unico hospital_completo.sql xd
-  Agrega 4 recetas EMITIDAS del medico DOC-MGE-00014 (Dr. Andres Salas Quiroga, cedula 10079190) a unos -40, -25, -12 y -3 dias, con las duraciones
+  Agrega 4 recetas EMITIDAS del medico DOC-MGE-00014 (Dr. Andres Salas Quiroga, cedula 10110866 por la semilla 007: 10000000 + 14 * 7919) a unos -40, -25, -12 y -3 dias, con las duraciones
   "7 dias", "10 dias", "14 dias" y "4 semanas", para que usp_recetas_emitidas_medico y usp_listar_recetas_doctor muestren todas las recetas del medico y mas
   de 30 dias de historial xd
   Uso: sqlcmd -b -I -d Hospital -i preparar_demo_recetas.sql   (correrlo UNA vez, ANTES de preparar_escenarios_demo.sql, porque reserva horas pasadas del medico) xd

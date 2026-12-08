@@ -777,7 +777,10 @@ EXEC #verificar N'CA-19: los cuatro disparadores de solo insercion existen y est
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_venta_token_cobro' AND object_id = OBJECT_ID(N'dbo.venta') AND is_unique = 1 AND has_filter = 1)
                 AND COL_LENGTH('dbo.venta', 'token_cobro') = 40 THEN 1 ELSE 0 END;
 EXEC #verificar N'El token de cobro es varchar(40) con un indice unico filtrado', @ok, N'falta el token o su indice';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.venta WHERE token_cobro IS NULL AND folio_recibo NOT LIKE 'VTA-9999-%' AND estado = 'finalized' AND monto_total <> dbo.fn_total_venta(id_venta)) THEN 1 ELSE 0 END;
+-- Se excluyen las ventas que crean las pruebas sin token: VTA-9999 (esta prueba) y VTA-2096 (prueba_administracion_revision.sql, una venta xd
+-- finalizada sin lineas para el expediente), para que el orden en que corren las suites sobre la misma base no cambie el resultado xd
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.venta WHERE token_cobro IS NULL AND folio_recibo NOT LIKE 'VTA-9999-%' AND folio_recibo NOT LIKE 'VTA-2096-%'
+                                AND estado = 'finalized' AND monto_total <> dbo.fn_total_venta(id_venta)) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-17: la migracion no cambio los totales de la semilla', @ok, N'hay totales que no cuadran';
 
 -- ===== El rol de la sesion de la aplicacion no cambia: el tiempo de espera de bloqueos sigue como estaba (la aplicacion reusa conexiones) xd

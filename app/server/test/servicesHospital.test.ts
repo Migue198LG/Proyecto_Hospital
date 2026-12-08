@@ -16,7 +16,7 @@ process.env.SESSION_MAX_MINUTES = '';
 
 const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
-const { resetServicesHospitalMock, parseServicePurchaseBody, parseServiceSaleBody, purchaseLinesJson, saleLinesJson } = await import('../routes/servicesHospital.js');
+const { resetServicesHospitalMock, parseServicePurchaseBody, parseServiceSaleBody, purchaseLinesJson, saleLinesJson, toRequestLine } = await import('../routes/servicesHospital.js');
 const { toApiError } = await import('../errors.js');
 
 const INSIDE = '10.1.1.5';
@@ -284,5 +284,13 @@ describe('SQL numbers of 021 map to their codes', () => {
       assert.equal(out.status, status, String(number));
     }
     for (const number of [51120, 51127, 51128, 51132, 51171, 50021]) assert.equal(toApiError(Object.assign(new Error('x'), { number })).body.code, 'INTERNAL_ERROR', String(number));
+  });
+});
+
+describe('request lines of the database path', () => {
+  it('a same-key repeat of a collected purchase keeps collectibleUntil null, never the string "null" xd', () => {
+    const base = { requestId: 1, serviceId: 2, service: 'Biometría hemática', laboratory: 'Laboratorio de Servicios generales', startAt: new Date('2026-12-10T16:30:00Z'), endAt: new Date('2026-12-10T17:30:00Z'), state: 'to_perform', price: 320 };
+    assert.equal(toRequestLine({ ...base, collectibleUntil: null }).collectibleUntil, null);
+    assert.equal(typeof toRequestLine({ ...base, collectibleUntil: new Date('2026-12-10T16:45:00Z') }).collectibleUntil, 'string');
   });
 });

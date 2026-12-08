@@ -26,7 +26,6 @@ function rows(a: Appointment, self: SessionPatient): [string, string][] {
   else if (paidAt) out.push(['Pagado', `${formatMoney(a.price)}, el ${lowerFirst(formatDateTime(paidAt))}`]);
   const r = refundOf(a.folio);
   if (a.statusNo === 4 || a.statusNo === 5) out.push(['Reembolso', r ? `${formatMoney(r.amount)} (${r.percent}%)` : 'Sin reembolso']);
-  if (a.prescriptionFolio) out.push(['Receta', a.prescriptionFolio]);
   const c = caseOf(a.folio);
   if (c) {
     out.push(['Caso', c.item.folio], ['Su elección', CHOICE[c.item.state] ?? 'Pendiente']);

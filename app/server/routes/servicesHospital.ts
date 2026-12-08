@@ -157,11 +157,11 @@ export function saleLinesJson(lines: CashierServiceSaleLine[]): string {
 
 // ---- Row mappers xd
 
-function toRequestLine(r: Record<string, unknown>): ServicePurchaseRequestLine {
+export function toRequestLine(r: Record<string, unknown>): ServicePurchaseRequestLine {
   return {
     requestId: Number(r.requestId), serviceId: Number(r.serviceId), service: String(r.service), laboratory: String(r.laboratory),
     startAt: iso(r.startAt), endAt: iso(r.endAt), state: String(r.state), price: Number(r.price),
-    collectibleUntil: iso(r.collectibleUntil),
+    collectibleUntil: isoOrNull(r.collectibleUntil),
   };
 }
 
