@@ -18,7 +18,7 @@ Microservices are rejected for this version. A single deployable that checks the
 | Authentication and authorization are enforced on the server for every request, even with a known identifier | RNF-04 | The core authorizes every patient request itself; the portal is an untrusted client |
 | Consultation closure is one atomic transaction across the prescription with its medication and service lines, scheduling, and history (D-55; D-56; D-77) | D-30; RN-45; SPEC-002/CA-15, SPEC-002/CA-16 | One database and one transactional core; no saga for closure |
 | Sales, payment verification against expiration, booking, and staff account creation also cross modules | SPEC-002 step 7; D-24; RN-02/RN-03; D-27 | Same: single-transaction use cases inside the core |
-| The system sends no e-mail; the final prescription and the appointment receipt are PDFs viewed and downloaded in the portal | D-52; D-76; RN-67 | No e-mail outbox or provider; the PDF is rendered on request from the data frozen at closure |
+| The system sends no e-mail; the patient receives the final prescription printed when the consultation closes, and downloads the appointment receipt as a PDF in the portal; the doctor views and downloads as PDF only the prescriptions the doctor issued | D-52 (in part); D-76; D-142; RN-67 (withdrawn) | No e-mail outbox or provider; the PDF is rendered on request from the data frozen at closure |
 | A payment counts only with evidence verified on the server; the academic payment is simulated | RF-07; D-24; D-38 | Payment verification lives in the core; the simulator behaves as an external party |
 | Data scopes differ by audience: no clinical content for the cashier, no results for reception, read-all except the consultation in progress for the administrator | RN-14; RN-31; RN-53; RN-58 | Authorization and data projections are enforced in the core, never only in a user interface |
 | Audit logs are insert-only | RN-17; RN-44 | Database permissions and triggers, written in the same transaction |
@@ -101,7 +101,7 @@ The portal is never a trusted proxy for `hospital-web`, and the public zone neve
 | Booking | One command with an operation key: appointment, payment reference with its items, and audit in one transaction (RN-02, RN-03, RN-47; RF-05, RF-06); the reply carries the folio and the reference. Reception books the same use case through `hospital-web` |
 | Simulated payment | The patient is sent to the simulator, which sends a signed event through the relay to the core's inbox. The core verifies the signature and applies status 1 → 2 within the D-24 deadline. The portal only polls the status (RF-07; D-38) |
 | Own results and services | The core takes the patient from the session, checks ownership or the guardian link, and streams the PDF without caching. Under D-45 (2026-10-22) the guardian sees a linked minor's results until the former minor's adult account exists, and none afterwards |
-| Prescriptions and receipts | The portal lets the patient open and download the final prescription and the appointment receipt as PDFs (D-52; D-76; RN-67; UI-P04; UI-P05); no delivery status exists |
+| Prescriptions and receipts | The portal lets the patient open and download the appointment receipt as a PDF; the patient no longer views or downloads the prescription in the portal and receives it printed at closure (D-52 in part; D-76; D-142; RN-67 withdrawn; UI-P04; UI-P05); no delivery status exists |
 | Cancellation and refunds | The core computes the entitlement (RN-07, RN-59; services are not cancelable, D-78); the portal shows it. Refund execution goes through the outbox, simulated (D-38) |
 | Incomplete-consultation choice | The patient's choice is a `patient-api` command: the refund choice creates the refund in the same operation, with no administrator validation (D-79), and the follow-up choice is the booking of the free appointment, which reception may also make in `hospital-web` on the patient's behalf (D-80) |
 
@@ -155,7 +155,7 @@ Which component carries the most load is unknown. Consultation autosave writes e
 | `hospital-web` down | Clinical and front-desk work stops | Redundant instances; a written downtime procedure for clinical care (not yet in the documents) |
 | SQL Server down | Everything stops | High availability per edition; recovery targets RNF-09 |
 | `worker-scheduling` down | Expiration is still enforced at booking and availability reads (`03-business-rules.md`) | Catch up on restart |
-| `worker-documents` down | Results are delayed; closure and prescription downloads are unaffected | Catch up on restart |
+| `worker-documents` down | Results are delayed; closure and the doctor's prescription downloads are unaffected | Catch up on restart |
 | Portal-to-core link lost | Requests time out; some may have committed | Operation keys and status queries |
 
 Growth path, only when the revisit triggers below fire: a reporting store fed from the database for administrator analytics; an integration worker for laboratory, imaging, or insurer systems; an object store for documents; and a decision on tenancy if several hospitals join. Scheduling, clinical, services, and cashier stay together while their transactions stay atomic.
@@ -179,7 +179,7 @@ Growth path, only when the revisit triggers below fire: a reporting store fed fr
     - from inside the portal container, SQL Server and `hospital-web` are unreachable;
     - `patient-api` without a session answers 401, and patient A asking for patient B's data answers 403;
     - an unsigned payment event is rejected;
-    - closure still succeeds while `worker-documents` is stopped, and the patient can download the final prescription.
+    - closure still succeeds while `worker-documents` is stopped, and the doctor can still view and download the prescription the doctor issued.
 - Limit: containers sharing one kernel are not production isolation; say so when presenting.
 
 ### Real installation
@@ -269,4 +269,4 @@ Leaning: the hospital-hosted core when the hospital has or will contract round-t
 
 ## Repository sources
 
-`00-context.md` (D-03, D-09, D-24, D-27, D-30, D-31, D-33, D-34, D-35, D-36, D-38, D-40, D-41, D-52, D-76, D-83; P-02, P-10, P-12, P-30, P-31), `02-requirements.md` (RF-05, RF-06, RF-07; RNF-01–RNF-04, RNF-07, RNF-09, RNF-10), `03-business-rules.md` (RN-02, RN-03, RN-06, RN-07, RN-14, RN-17, RN-21, RN-31, RN-39, RN-44, RN-45, RN-47, RN-48, RN-49, RN-53, RN-55, RN-58, RN-59, RN-67), `04-view-design.md` (UI-C01, UI-C03, UI-P05), `07-data-model.md`, `11-hospital-network-access.md`, `06-source-requirements.md`, the specifications SPEC-001, SPEC-002, and SPEC-004, and `../plans/2026-10-16-project-plan.md` for the proposals it cites as proposals.
+`00-context.md` (D-03, D-09, D-24, D-27, D-30, D-31, D-33, D-34, D-35, D-36, D-38, D-40, D-41, D-52, D-76, D-83, D-142; P-02, P-10, P-12, P-30, P-31), `02-requirements.md` (RF-05, RF-06, RF-07; RNF-01–RNF-04, RNF-07, RNF-09, RNF-10), `03-business-rules.md` (RN-02, RN-03, RN-06, RN-07, RN-14, RN-17, RN-21, RN-31, RN-39, RN-44, RN-45, RN-47, RN-48, RN-49, RN-53, RN-55, RN-58, RN-59, RN-67 (withdrawn)), `04-view-design.md` (UI-C01, UI-C03, UI-P05), `07-data-model.md`, `11-hospital-network-access.md`, `06-source-requirements.md`, the specifications SPEC-001, SPEC-002, and SPEC-004, and `../plans/2026-10-16-project-plan.md` for the proposals it cites as proposals.

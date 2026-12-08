@@ -4,6 +4,8 @@ Status: draft v0.1, 2026-11-18. Producer: Claude Design (Design artifact type; t
 
 ## Purpose
 
+**Superseded in part by D-142 (2026-12-06):** the patient, and a guardian for a minor, no longer view or download prescriptions in the portal, so every "Ver receta" and "Descargar PDF" prescription action and the prescription screen described below for the patient are withdrawn (RF-35 and RN-67 withdrawn); the patient receives the prescription printed when the consultation closes and still downloads the appointment receipt. The Result section is the historical record of what was produced.
+
 Part of the owner's series of one Claude Design canvas per role process, requested on 2026-11-01. This canvas covers what a signed-in patient sees outside the booking journeys: the patient home (UI-P01; RF-06/RF-08; RF-31; D-42; D-43; D-55), the patient's own data with self-reported health values (UI-P02; RF-02; RF-34; D-46; RN-57), and the guardian's minors section (UI-P12; RF-27; RF-35; D-34; D-45; D-52; RN-55/RN-56; RN-67; SPEC-008). Readers: the team, to review these views and their states before any implementation. Not a deliverable of the first academic submission. It reuses the design system "Clínica blanca" v0.1 recorded in [the patient consultation booking brief](patient-consultation-booking.md) and the decisions taken after the first canvases (D-52 to D-57).
 
 ## Content

@@ -20,7 +20,7 @@ Develop a web system that manages a hospital's appointments and associated opera
 
 - Facilitate patient registration and appointment requests with valid availability (RF-02, RF-05, RF-06).
 - Keep appointment statuses, payments, cancellations, refunds, and outcomes synchronized, including no-shows and free replacement and follow-up appointments (RF-07, RF-09, RF-10, RF-16, RF-28, RF-31).
-- Support doctors in reviewing medical history, recording consultations with autosave, and issuing final prescriptions that the patient views and downloads as a PDF in the portal (RF-11, RF-12, RF-35; D-30; D-52; D-76).
+- Support doctors in reviewing medical history, recording consultations with autosave, and issuing final prescriptions that the patient receives printed when the consultation closes and that only the issuing doctor views and downloads as a PDF (RF-11, RF-12; RF-35 withdrawn; D-30; D-76; D-142).
 - Facilitate medication and service sales with sales receipts and stock control (RF-13, RF-14).
 - Separate patient, doctor, reception, cashier, and administration responsibilities (RF-01, RF-03, RNF-03, RNF-04).
 - Record appointment and consultation activity in audit logs that cannot be edited or deleted (RF-15, RNF-08).
@@ -29,7 +29,7 @@ Each objective is measured through the acceptance criteria of the requirements i
 
 ## Proposed evidence of success
 
-Detailed criteria are in `02-requirements.md`. The demonstration must allow a valid appointment to be scheduled, reject one that violates the rules, confirm a simulated online payment, check the patient in within the consultation check-in window (D-43), cancel according to the policy, conduct an autosaved consultation, create its final prescription and let the patient view and download it as a PDF, and generate a receipt for a sale.
+Detailed criteria are in `02-requirements.md`. The demonstration must allow a valid appointment to be scheduled, reject one that violates the rules, confirm a simulated online payment, check the patient in within the consultation check-in window (D-43), cancel according to the policy, conduct an autosaved consultation, create its final prescription and hand it to the patient printed, and generate a receipt for a sale.
 
 It will also verify that reception cannot collect payments or view clinical content, and that reception, administration, cashier operations, and the doctor's consultation functions reject access from outside the hospital network, including through a remote-access VPN. Authentication and role permissions must still apply inside the hospital network. These are project criteria, not results already achieved.
 
