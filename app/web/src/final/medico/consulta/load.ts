@@ -1,9 +1,9 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
-// Reads the appointment and its consultation from the server into the page state. xd
+// Reads the appointment, its consultation and, while it is in progress, the patient's record from the server into the page state. xd
 import type { ConsultationDetail, ErrorCode } from '../../../../../shared/contract.js';
 import { findAppointment, forgetDays, type Appt } from '../comun/citas.js';
 import { errorCode, errorText } from '../comun/fallo.js';
-import { consultationOrNull } from '../comun/lecturas.js';
+import { consultationOrNull, patientFileOrNull } from '../comun/lecturas.js';
 import { STATUS_PAID } from '../comun/reglas.js';
 import { draftOf } from './draft.js';
 import { leaveForm, state, type Notice } from './state.js';
@@ -62,5 +62,7 @@ export async function load(): Promise<Notice | undefined> {
   if (!state.appt && state.detail) state.appt = apptFromDetail(state.detail);
   if (state.detail) adoptDetail(state.detail);
   else leaveForm();
+  // The record is read only while the consultation is in progress; a failure to read it never blocks writing the consultation. xd
+  state.file = state.detail?.state === 'in_progress' ? await patientFileOrNull(state.folio).catch(() => null) : null;
   return notice;
 }

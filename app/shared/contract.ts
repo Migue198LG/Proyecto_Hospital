@@ -76,6 +76,8 @@ export type ErrorCode =
   | 'CONSULTATION_REQUIRED_FIELDS'
   | 'INCOMPLETE_DECLARATION_NOT_ALLOWED'
   | 'CONSULTATION_PRESCRIPTION_NOT_FOUND'
+  | 'RECORD_NOT_OPEN'
+  | 'RECORD_APPOINTMENT_NOT_FOUND'
   | 'PRESCRIPTION_IMMUTABLE'
   | 'CONSULTATION_BEFORE_START'
   | 'CATALOG_VALIDATION'
@@ -1561,4 +1563,32 @@ export interface DoctorPrescriptionListItem {
   treatmentDuration: string;
   observations: string | null;
   medications: Array<{ lineNumber: number; text: string; instructions: string }>;
+}
+
+/** GET /api/staff/doctor/patient-file/:folio (UI-D03; D-24, D-61, D-122, D-142): the read-only record of the patient of one of the doctor's appointments,
+ * open from 24 hours before the paid appointment until its consultation ends. A previous consultation carries its prescription folio only when the
+ * requesting doctor issued it; other doctors' prescriptions are never sent. */
+export interface DoctorPatientFile {
+  header: { patientId: number; fullName: string; birthDate: string; age: number; gender: string | null; bloodType: string | null };
+  health: Array<{ kind: 'allergy' | 'condition' | 'measurement'; description: string; source: string; recordedAt: string; active: boolean }>;
+  consultations: Array<{ appointmentFolio: string; startAt: string; specialty: string; doctor: string; prescriptionFolio: string | null }>;
+  results: Array<{
+    requestId: number; reservationFolio: string; service: string; laboratory: string; startAt: string; generatedAt: string; version: number;
+    summary: string | null; isSimulated: boolean;
+  }>;
+}
+
+/** GET /api/staff/doctor/profile (D-121): the signed-in doctor's data and current and future schedule, read-only; e-mail and phone change through PATCH /api/staff/me/contact. */
+export interface DoctorProfile {
+  identifier: string;
+  fullName: string;
+  specialty: string;
+  license: string;
+  curp: string;
+  employeeNumber: string;
+  hiredOn: string;
+  seesMinors: boolean;
+  email: string | null;
+  phone: string | null;
+  schedule: Array<{ weekday: number; weekdayName: string; shift: string; startTime: string; endTime: string; roomCode: string; validFrom: string; validTo: string | null; isCurrent: boolean }>;
 }

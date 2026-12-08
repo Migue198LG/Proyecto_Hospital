@@ -4,7 +4,7 @@ import { button } from '../../../ui/controls.js';
 import { el } from '../../../ui/dom.js';
 import type { DoctorFrame } from '../comun/marco.js';
 import { patientBox } from '../ficha/patient-box.js';
-import { previousConsultations, serviceResults } from '../ficha/pending-sections.js';
+import { recordSections } from '../ficha/record.js';
 import { consultationForm } from './components/consultation-form.js';
 import { consultTitle } from './components/crumb-title.js';
 import { noticeView } from './components/notice.js';
@@ -44,6 +44,7 @@ export function render(frame: DoctorFrame, actions: Actions): void {
   if (notice) parts.push(noticeView(notice));
   if (appt) parts.push(patientBox(appt, detail));
   parts.push(...body(frame, actions));
-  if (appt) parts.push(previousConsultations(), serviceResults());
+  // The record shows while the consultation can be written; a closed or incomplete one keeps only its own outcome (UI-D03). xd
+  if (appt && detail?.state === 'in_progress') parts.push(...recordSections(state.file));
   frame.main.replaceChildren(...parts);
 }

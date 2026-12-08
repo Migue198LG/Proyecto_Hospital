@@ -1,6 +1,6 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
-// Reads built on the doctor's API: a small request pool and the consultation or null. xd
-import type { ConsultationDetail } from '../../../../../shared/contract.js';
+// Reads built on the doctor's API: a small request pool, the consultation or null, and the patient's record or null. xd
+import type { ConsultationDetail, DoctorPatientFile } from '../../../../../shared/contract.js';
 import { ApiClientError } from '../../../api.js';
 import { doctorApi } from '../../../api-medico.js';
 
@@ -21,6 +21,16 @@ export async function consultationOrNull(folio: string): Promise<ConsultationDet
     return await doctorApi.consultation(folio);
   } catch (error) {
     if (isCode(error, 'CONSULTATION_NOT_IN_PROGRESS')) return null;
+    throw error;
+  }
+}
+
+/** The patient's record, or null when this doctor may not open it now (outside the window of UI-D03, or not their appointment); other failures reject. xd */
+export async function patientFileOrNull(folio: string): Promise<DoctorPatientFile | null> {
+  try {
+    return await doctorApi.patientFile(folio);
+  } catch (error) {
+    if (isCode(error, 'RECORD_NOT_OPEN') || isCode(error, 'RECORD_APPOINTMENT_NOT_FOUND')) return null;
     throw error;
   }
 }

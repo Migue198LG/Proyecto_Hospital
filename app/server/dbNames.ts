@@ -176,4 +176,6 @@ export const VIEW_RECEPTION_ROOMS = 'vw_consultorios_recepcion'; // roomId, code
 
 // Rubric 3P block (038_rubrica_3p.sql). The doctor and the staff member are the institutional identifier of the session, never a value of the request (D-87) xd
 export const PROC_DOCTOR_PRESCRIPTION_LIST = 'usp_listar_recetas_doctor'; // @identificador_doctor varchar(20), @desde date NULL, @hasta date NULL, @texto nvarchar(200) NULL, @pagina int, @tamano int, @total int OUTPUT -> prescriptionFolio, issuedAt (UTC), appointmentFolio, patientId, patient, patientAgeYears, doctor, doctorLicense, diagnosis, treatment, treatmentDuration, observations, medications (JSON text or NULL) xd
+export const PROC_DOCTOR_PATIENT_FILE = 'usp_expediente_doctor'; // @identificador_doctor, @folio_cita -> 4 result sets: header, health, previous attended consultations (own prescription folio only), service results xd
+export const PROC_DOCTOR_PROFILE = 'usp_perfil_doctor'; // @identificador_doctor -> 2 result sets: the doctor's data, current and future schedule blocks xd
 export const PROC_ISSUE_PATIENT_TICKET = 'usp_emitir_ticket_paciente'; // @identificador_personal varchar(20) (reception or administrator), @id_paciente int -> set 1: patientId, patientName, total; set 2: kind, reference, itemName, quantity, unitPrice, lineTotal, createdAt xd

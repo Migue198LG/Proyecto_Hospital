@@ -83,6 +83,9 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   CONSULTATION_REQUIRED_FIELDS: { sqlNumber: 51145, status: 422, message: 'Para cerrar la consulta faltan diagnóstico, tratamiento, duración o desenlace.' },
   INCOMPLETE_DECLARATION_NOT_ALLOWED: { sqlNumber: 51146, status: 422, message: 'No se puede declarar incompleta esta consulta.' },
   CONSULTATION_PRESCRIPTION_NOT_FOUND: { sqlNumber: 51147, status: 404, message: 'La receta no existe.' },
+  // The doctor's patient record (UI-D03; 040_expediente_perfil_medico.sql) xd
+  RECORD_NOT_OPEN: { sqlNumber: 51280, status: 409, message: 'El expediente se abre 24 horas antes de una cita pagada y se cierra cuando termina la consulta.' },
+  RECORD_APPOINTMENT_NOT_FOUND: { sqlNumber: 51281, status: 404, message: 'La cita no existe para este médico.' },
   PRESCRIPTION_IMMUTABLE: { sqlNumber: 51150, status: 409, message: 'Una receta emitida no se puede cambiar ni borrar.' },
   CONSULTATION_BEFORE_START: { sqlNumber: 51151, status: 422, message: 'La consulta no puede empezar ni cerrarse antes de la hora programada.' },
   // Administrator catalogs (SPEC-017, 011_catalogos_admin.sql) xd

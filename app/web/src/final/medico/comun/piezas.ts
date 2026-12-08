@@ -1,7 +1,6 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
 // Small pieces of the doctor's pages built with el(): title, notes, alerts, status labels, links, «Leer más» and a busy button. xd
 import { el } from '../../../ui/dom.js';
-import { UNAVAILABLE } from './constantes.js';
 import { TONE_CLASS, type StatusText } from './estado.js';
 
 /** The page title (h1) with one line of introduction. xd */
@@ -27,14 +26,6 @@ export const statusLabel = (s: StatusText): HTMLElement => el('span', { class: `
 /** A navigation link styled as an action. xd */
 export const link = (text: string, href: string): HTMLAnchorElement =>
   el('a', { class: 'text-mint underline underline-offset-4 hover:no-underline', text, attrs: { href } });
-
-/** A section whose data have no endpoint yet; it never shows simulated data. xd */
-export function unavailableSection(title: string, id: string): HTMLElement {
-  return el('section', { class: 'mt-8', attrs: { 'aria-labelledby': id } }, [
-    el('h2', { class: 'text-lg font-semibold', text: title, attrs: { id } }),
-    el('p', { class: 'text-ink-soft', text: UNAVAILABLE }),
-  ]);
-}
 
 /** Help longer than two lines: one line and «Leer más / Leer menos», which shows or hides the rest. xd */
 export function readMore(first: string, rest: string, id: string): HTMLElement {

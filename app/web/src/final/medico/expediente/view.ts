@@ -1,10 +1,10 @@
 // Owner: team front-medico (UI-D03). Other teams change this file only through a reviewed PR. xd
-// Draws the record: the way back, the patient box, the way to the consultation and the sections without an endpoint. xd
+// Draws the record: the way back, the patient box, the way to the consultation and the record sections (UI-D03). xd
 import { el } from '../../../ui/dom.js';
 import { doctorPage, apptHref, recordOpen, started } from '../comun/reglas.js';
 import { alertBox, link, note, pageTitle } from '../comun/piezas.js';
 import { patientBox } from '../ficha/patient-box.js';
-import { previousConsultations, serviceResults } from '../ficha/pending-sections.js';
+import { recordSections } from '../ficha/record.js';
 import type { RecordState } from './state.js';
 
 const BUTTON = 'inline-flex min-h-11 items-center rounded-md bg-mint px-4 py-2 font-medium text-white';
@@ -41,7 +41,6 @@ export function render(main: HTMLElement, state: RecordState): void {
     ...notice,
     patientBox(a, state.detail),
     ...toConsultation,
-    previousConsultations(),
-    serviceResults(),
+    ...recordSections(state.file),
   );
 }
