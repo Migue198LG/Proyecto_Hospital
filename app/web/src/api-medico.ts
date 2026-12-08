@@ -15,6 +15,7 @@ import type {
   DoctorPatientLogItem,
   DoctorPrescriptionListItem,
   DoctorProfile,
+  RecordedAllergy,
   LogPage,
   PrescriptionView,
   SaveConsultationRequest,
@@ -71,6 +72,8 @@ export const doctorApi = {
   patientFile: (folio: string) => request<DoctorPatientFile>(`/api/staff/doctor/patient-file/${enc(folio)}`),
   /** The doctor's own data and schedule, read-only (D-121). xd */
   profile: () => request<DoctorProfile>('/api/staff/doctor/profile'),
+  // 041 (MED-04): one allergy found during the consultation in progress xd
+  recordAllergy: (folio: string, description: string) => write<RecordedAllergy>(`/api/staff/doctor/consultations/${enc(folio)}/allergies`, 'POST', { description }),
   /** Address of the prescription PDF (D-52) for a plain link: the server answers it as an attachment. xd */
   prescriptionPdfHref: (folio: string): string => `${prescriptionPath(folio)}/pdf`,
   /** Only the contact e-mail and phone (D-121; MED-10); 204 without a body. xd */

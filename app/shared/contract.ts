@@ -78,6 +78,10 @@ export type ErrorCode =
   | 'CONSULTATION_PRESCRIPTION_NOT_FOUND'
   | 'RECORD_NOT_OPEN'
   | 'RECORD_APPOINTMENT_NOT_FOUND'
+  | 'CASE_NOT_AWAITING_CHOICE'
+  | 'CASE_WITHOUT_PAYMENT'
+  | 'PUBLIC_LINE_NOT_FOUND'
+  | 'ALLERGY_ALREADY_RECORDED'
   | 'PRESCRIPTION_IMMUTABLE'
   | 'CONSULTATION_BEFORE_START'
   | 'CATALOG_VALIDATION'
@@ -1591,4 +1595,43 @@ export interface DoctorProfile {
   email: string | null;
   phone: string | null;
   schedule: Array<{ weekday: number; weekdayName: string; shift: string; startTime: string; endTime: string; roomCode: string; validFrom: string; validTo: string | null; isCurrent: boolean }>;
+}
+
+/** POST /api/appointments/:folio/incomplete-case/refund, body { patientId? } (041, D-79): the patient, or the active guardian of a minor, chooses the refund of an incomplete-consultation case; 100 % of the verified payment, processing, with no administrator validation xd */
+export interface IncompleteCaseRefundResponse {
+  folio: string;
+  refundAmount: number;
+  refundState: 'pending' | 'processing' | 'failed' | 'completed';
+  chosenAt: string;
+}
+
+/** GET /api/public/capture-line?folio=&reference= (041, D-139): no session; only for an appointment that reception booked for a patient without an account. Never personal or clinical data xd */
+export interface PublicCaptureLine {
+  folio: string;
+  appointmentStatus: string;
+  paymentState: PaymentState;
+  paymentDeadline: string | null;
+  amount: number;
+  currency: 'MXN';
+  paidAt: string | null;
+}
+
+/** POST /api/public/capture-line/payment, header Idempotency-Key (UUID), body { folio, reference } (041, D-139): the same outcomes as the patient's payment xd */
+export interface PublicPaymentResponse {
+  folio: string;
+  outcome: PaymentOutcome;
+  appointmentStatus: string;
+  paymentState: PaymentState;
+  amount: number;
+  paidAt: string | null;
+  transactionId: string | null;
+  refundAmount: number | null;
+  replayed: boolean;
+}
+
+/** POST /api/staff/doctor/consultations/:folio/allergies, body { description } (041, MED-04): the doctor records an allergy during the consultation in progress xd */
+export interface RecordedAllergy {
+  allergyId: number;
+  description: string;
+  recordedAt: string;
 }

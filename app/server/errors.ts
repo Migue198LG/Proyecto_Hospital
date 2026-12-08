@@ -86,6 +86,11 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   // The doctor's patient record (UI-D03; 040_expediente_perfil_medico.sql) xd
   RECORD_NOT_OPEN: { sqlNumber: 51280, status: 409, message: 'El expediente se abre 24 horas antes de una cita pagada y se cierra cuando termina la consulta.' },
   RECORD_APPOINTMENT_NOT_FOUND: { sqlNumber: 51281, status: 404, message: 'La cita no existe para este médico.' },
+  // 041: the refund choice of an incomplete-consultation case (D-79), the public capture-line page (D-139) and the doctor's allergy (MED-04) xd
+  CASE_NOT_AWAITING_CHOICE: { sqlNumber: 51282, status: 409, message: 'Esta cita no tiene un caso de consulta incompleta que espere su elección.' },
+  CASE_WITHOUT_PAYMENT: { sqlNumber: 51283, status: 409, message: 'Esta consulta no tiene un pago en línea que reembolsar.' },
+  PUBLIC_LINE_NOT_FOUND: { sqlNumber: 51284, status: 404, message: 'El folio y la referencia de pago no coinciden con una cita que se pague en esta página.' },
+  ALLERGY_ALREADY_RECORDED: { sqlNumber: 51285, status: 409, message: 'Esa alergia ya está registrada en el expediente.' },
   PRESCRIPTION_IMMUTABLE: { sqlNumber: 51150, status: 409, message: 'Una receta emitida no se puede cambiar ni borrar.' },
   CONSULTATION_BEFORE_START: { sqlNumber: 51151, status: 422, message: 'La consulta no puede empezar ni cerrarse antes de la hora programada.' },
   // Administrator catalogs (SPEC-017, 011_catalogos_admin.sql) xd

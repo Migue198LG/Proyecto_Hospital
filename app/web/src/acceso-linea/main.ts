@@ -1,25 +1,55 @@
 // Owner: team front-acceso (UI-C05). Other teams change this file only through a reviewed PR.
-// Payment by línea de captura of a consultation that reception booked for a patient without an account (D-139).
-// The server has no public route for it yet, so the page says so instead of pretending a payment (D-38 simulates it once it exists).
+// Payment by línea de captura of a consultation that reception booked for a patient without an account (D-139; 041). No session: the folio and the
+// reference go together, and the page shows only amount, deadline and status. The payment is simulated (D-38) and carries one key per attempt.
 import '../style.css';
+import { api } from '../api.js';
 import { mountPublicFrame } from '../acceso-comun/frame.js';
-import { el } from '../ui/dom.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
+import { cleanFolio, cleanReference, state, validate } from './state.js';
+import { render } from './view.js';
 
-const LINK = 'font-medium text-mint underline underline-offset-4';
-const { main } = mountPublicFrame();
+const { main, live } = mountPublicFrame();
+const focus = (id: string): void => document.getElementById(id)?.focus();
+const pair = (): [string, string] => [cleanFolio(state.values.folio), cleanReference(state.values.reference)];
 
-main.replaceChildren(el('div', { class: 'flex flex-col gap-4 rounded-lg border border-line-soft p-6' }, [
-  el('h1', { class: 'text-2xl font-semibold', text: 'Pagar una cita con línea de captura' }),
-  el('p', { text: 'Esta página sirve para pagar una consulta que recepción agendó para una persona sin cuenta, con el folio de la cita y su línea de captura.' }),
-  el('p', { class: 'rounded-md border border-amber px-4 py-3 text-amber', attrs: { role: 'status' } }, [
-    el('strong', { text: 'Todavía no está disponible. ' }),
-    'En esta versión del sistema aún no se puede consultar ni pagar una línea de captura sin iniciar sesión. No escriba aquí sus datos de pago.',
-  ]),
-  el('p', {}, [
-    'Si quiere agendar y pagar en línea, ',
-    el('a', { class: LINK, text: 'cree una cuenta', attrs: { href: '/final/crear-cuenta.html' } }),
-    ' o ',
-    el('a', { class: LINK, text: 'inicie sesión', attrs: { href: '/final/iniciar-sesion.html' } }),
-    '.',
-  ]),
-]));
+function fail(error: unknown): void {
+  state.alert = errorText(error);
+  live.textContent = state.alert;
+}
+
+const update = (): void => keepFocus(main, () => render(main, {
+  onInput(key, value) {
+    const hadError = Boolean(state.errors[key]);
+    state.values[key] = value;
+    delete state.errors[key];
+    if (hadError) update();
+  },
+  onSearch() {
+    if (state.busy) return;
+    state.alert = '';
+    if (validate().length) { update(); focusFirstError(main); return; }
+    state.busy = true;
+    update();
+    api.publicLine(...pair())
+      .then((line) => { state.line = line; live.textContent = `Cita ${line.folio} encontrada.`; })
+      .catch(fail)
+      .finally(() => { state.busy = false; update(); focus(state.line ? 'line-title' : 'alert'); });
+  },
+  onPay() {
+    if (state.busy || !state.line) return;
+    state.alert = '';
+    state.busy = true;
+    update();
+    api.payPublicLine(...pair(), state.key)
+      .then((paid) => { state.paid = paid; live.textContent = paid.outcome === 'matched' ? 'Pago registrado.' : 'El pago no se aplicó a la cita.'; })
+      .catch(fail)
+      .finally(() => { state.busy = false; update(); focus(state.alert ? 'alert' : 'line-title'); });
+  },
+  onAnother() {
+    Object.assign(state, { line: undefined, paid: undefined, alert: '', errors: {}, values: { folio: '', reference: '' }, key: crypto.randomUUID() });
+    update();
+    focus('folio');
+  },
+}));
+
+update();

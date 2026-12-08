@@ -11,13 +11,14 @@ export interface CaseState {
   pick: Pick | undefined;
   tried: boolean;
   confirming: boolean;
+  sending: boolean;
   notice: string;
 }
 
 export const caseId = new URLSearchParams(location.search).get('caso') ?? '';
 
 export const state: CaseState = {
-  status: 'loading', error: '', records: { appointments: [], cases: [], replacements: [], refunds: [] }, pick: undefined, tried: false, confirming: false, notice: '',
+  status: 'loading', error: '', records: { appointments: [], cases: [], replacements: [], refunds: [] }, pick: undefined, tried: false, confirming: false, sending: false, notice: '',
 };
 
 export const current = (): Records['cases'][number] | undefined => state.records.cases.find((c) => c.item.folio === caseId);

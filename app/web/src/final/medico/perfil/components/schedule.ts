@@ -11,8 +11,7 @@ const SECTION_ID = 'perfil-horario';
 const row = (b: Block): HTMLElement =>
   el('li', { text: `${b.weekdayName}: ${b.startTime} a ${b.endTime}, turno ${SHIFT[b.shift] ?? b.shift}, consultorio ${b.roomCode}` });
 
-function period(title: string, blocks: Block[]): HTMLElement {
-  const first = blocks[0]!;
+function period(title: string, first: Block, blocks: Block[]): HTMLElement {
   const until = first.validTo ? ` hasta el ${keyDateInSentence(first.validTo)}` : '';
   return el('div', { class: 'mt-3' }, [
     el('h3', { class: 'font-semibold', text: `${title}, desde el ${keyDateInSentence(first.validFrom)}${until}` }),
@@ -27,8 +26,8 @@ export function renderSchedule(profile: DoctorProfile | null): HTMLElement {
   else {
     const current = profile.schedule.filter((b) => b.isCurrent);
     const next = profile.schedule.filter((b) => !b.isCurrent);
-    if (current.length) parts.push(period('Horario vigente', current));
-    if (next.length) parts.push(period('Próximo horario', next));
+    if (current[0]) parts.push(period('Horario vigente', current[0], current));
+    if (next[0]) parts.push(period('Próximo horario', next[0], next));
     parts.push(el('p', { class: 'mt-2 text-sm text-ink-soft', text: 'Recepción registra y cambia su horario y su consultorio.' }));
   }
   return el('section', { class: 'mb-8', attrs: { 'aria-labelledby': SECTION_ID } }, parts);

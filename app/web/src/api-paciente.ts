@@ -13,6 +13,7 @@ import type {
   FreeAppointmentResponse,
   FreeBenefitItem,
   HealthProfile,
+  IncompleteCaseRefundResponse,
   LinkMinorRequest,
   LinkMinorResponse,
   MinorItem,
@@ -56,6 +57,8 @@ export const patientApi = {
   paymentDetail: (folio: string, patientId: number) => request<AppointmentPaymentDetail>(`/api/appointments/${enc(folio)}?patientId=${enc(patientId)}`),
   payAppointment: (folio: string, body: PayAppointmentRequest, key: string) => postKey<PayAppointmentResponse>(`/api/appointments/${enc(folio)}/payment`, body, key),
   cancellationPreview: (folio: string, patientId: number) => request<CancellationPreview>(`/api/appointments/${enc(folio)}/cancellation?patientId=${enc(patientId)}`),
+  // D-79 (041): the refund choice of an incomplete-consultation case xd
+  chooseCaseRefund: (folio: string, patientId: number) => post<IncompleteCaseRefundResponse>(`/api/appointments/${enc(folio)}/incomplete-case/refund`, { patientId }),
   cancelAppointment: (folio: string, patientId: number) => post<CancelAppointmentResponse>(`/api/appointments/${enc(folio)}/cancel`, { patientId }),
   patientServices: (patientId: number) => request<PatientServiceItem[]>(`/api/services?patientId=${enc(patientId)}`),
   purchaseServices: (body: PurchaseServicesRequest, key: string) => postKey<PurchaseServicesResponse>('/api/services/purchases', body, key),

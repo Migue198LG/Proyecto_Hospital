@@ -3,8 +3,9 @@
 import '../style.css';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
 import { loadRecords } from '../paciente-comun/records.js';
+import { api } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
-import { state } from './state.js';
+import { current, state } from './state.js';
 import { render, type ViewActions } from './view.js';
 
 const frame = await mountPatientFrame('citas');
@@ -25,13 +26,16 @@ if (frame) {
       update();
       focus('confirm-title');
     },
-    // D-79: the server has no route yet for the patient to choose the refund, so nothing is recorded and the page says so.
+    // D-79 (041): the server closes the case and creates the 100% refund; the page reloads the case, which then shows «Reembolso en proceso».
     onConfirm() {
-      state.confirming = false;
-      state.notice = 'Por ahora la solicitud de reembolso de una consulta incompleta no se puede registrar en línea en esta versión. Su caso no cambió.';
-      live.textContent = state.notice;
+      const c = current();
+      if (!c || state.sending) return;
+      state.sending = true;
       update();
-      focus('notice');
+      api.chooseCaseRefund(c.item.folio, c.item.patientId)
+        .then(() => { state.notice = 'Listo: su reembolso quedó en proceso y el caso se cerró.'; load(); })
+        .catch((error: unknown) => { state.notice = errorText(error); update(); })
+        .finally(() => { state.sending = false; state.confirming = false; live.textContent = state.notice; focus('notice'); });
     },
     onBack() { state.confirming = false; update(); focus('choice-go'); },
     onRetry: load,

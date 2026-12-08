@@ -30,7 +30,8 @@ export function choice(c: FreeBenefitItem, price: number, a: ChoiceActions): HTM
   ];
   if (!open) parts.push(el('p', { class: 'text-sm text-amber', text: follow }));
   if (state.confirming) {
-    const yes = button('Solicitar reembolso', a.onConfirm);
+    const yes = button(state.sending ? 'Enviando…' : 'Solicitar reembolso', a.onConfirm);
+    yes.disabled = state.sending;
     yes.id = 'confirm-go';
     parts.push(el('div', { class: 'flex flex-col gap-3 rounded-md border border-line px-4 py-3', attrs: { role: 'group', 'aria-labelledby': 'confirm-title' } }, [
       el('p', { class: 'font-semibold', text: `¿Solicitar el reembolso del caso ${c.folio}?`, attrs: { id: 'confirm-title', tabindex: '-1' } }),
