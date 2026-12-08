@@ -45,7 +45,6 @@ export function row(a: Appointment, selected: boolean, r: RowActions): HTMLEleme
   ];
   if (a.freeOrigin) parts.push(meta(`Ligada a la cita original ${a.freeOrigin.folio}.`));
   if (kid && upcoming(a)) parts.push(meta('Puede cancelar las citas de su menor con las mismas reglas que las suyas.'));
-  if (a.prescriptionFolio) parts.push(meta(`Receta ${a.prescriptionFolio}.`));
   const c = caseOf(a.folio);
   if (c) parts.push(meta(caseLine(c.item)));
   parts.push(el('p', { class: `text-sm font-medium ${statusClass(a)}`, text: statusText(a) }));

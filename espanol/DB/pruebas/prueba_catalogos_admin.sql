@@ -1,7 +1,7 @@
 /*
   prueba_catalogos_admin.sql xd
   Prueba autocontenida de los catalogos del administrador (011_catalogos_admin.sql, SPEC-017): especialidades, servicios y servicio
-  personalizado, medicamentos (alta, edicion, estado), entradas y ajustes de existencia, consultorios, permisos de la aplicacion
+  medicamentos (alta, edicion, estado), entradas y ajustes de existencia, consultorios, permisos de la aplicacion
   y lecturas de cada catalogo xd
   Crea sus propias filas con el prefijo 'PruebaCat' y un numero de corrida nuevo, asi que se puede correr varias veces xd
   Uso: sqlcmd -b -I -d <base_de_prueba> -i prueba_catalogos_admin.sql (termina con error si algun caso falla) xd
@@ -98,7 +98,7 @@ BEGIN
     UNION ALL
     SELECT @nombre, 'servicio', CONCAT_WS('|', id_servicio, CONVERT(varchar(max), CONVERT(varbinary(max), nombre), 2), CONVERT(varchar(40), precio), CONVERT(varchar(max), CONVERT(varbinary(max), ambito), 2),
            ISNULL(CONVERT(varchar(max), CONVERT(varbinary(max), descripcion), 2), '~'), CONVERT(varchar(1), reservable_en_linea), CONVERT(varchar(1), requiere_receta),
-           CONVERT(varchar(1), es_personalizado), CONVERT(varchar(1), activo))
+           CONVERT(varchar(1), activo))
     FROM dbo.servicio
     UNION ALL
     SELECT @nombre, 'especialidad_servicio', CONCAT_WS('|', id_especialidad_servicio, id_especialidad, id_servicio, CONVERT(varchar(1), activo),
@@ -210,7 +210,6 @@ INSERT INTO @muts (caso, sentencia) VALUES
     (N'fecha_retiro de una liga especialidad_servicio', N'UPDATE TOP (1) dbo.especialidad_servicio SET fecha_retiro = SYSUTCDATETIME() WHERE fecha_retiro IS NULL;'),
     (N'requiere_receta de un servicio', N'UPDATE TOP (1) dbo.servicio SET requiere_receta = 1 - requiere_receta;'),
     (N'ambito de un servicio', N'UPDATE TOP (1) dbo.servicio SET ambito = CASE ambito WHEN ''general'' THEN ''specialty'' ELSE ''general'' END;'),
-    (N'campos del servicio personalizado', N'UPDATE dbo.servicio SET descripcion = ISNULL(descripcion, N'''') + N''x'' WHERE es_personalizado = 1;'),
     (N'un centavo del precio de un servicio', N'UPDATE TOP (1) dbo.servicio SET precio = precio + 0.01;'),
     (N'un centavo del precio de una consulta', N'UPDATE TOP (1) dbo.especialidad SET precio_consulta = precio_consulta + 0.01;'),
     (N'un centavo del precio de un medicamento', N'UPDATE TOP (1) dbo.medicamento SET precio_unitario = precio_unitario + 0.01;'),
@@ -281,8 +280,8 @@ SET @sql = N'EXEC dbo.usp_crear_especialidad @identificador_administrador = ''{r
 EXEC #esperar N'CA-06: la aplicacion con una cuenta que no es administrador recibe 51040', @sql, 51040, NULL, 1;
 SET @sql = N'INSERT INTO dbo.especialidad (nombre, codigo_institucional, precio_consulta) VALUES (N''x'', ''ZZZ'', 1);';
 EXEC #esperar N'CA-06: la aplicacion no escribe especialidad directo (229)', @sql, 229, NULL, 1;
-SET @sql = N'UPDATE dbo.servicio SET precio = 1 WHERE es_personalizado = 1;';
-EXEC #esperar N'CA-06: la aplicacion no cambia el precio del personalizado directo (229)', @sql, 229, NULL, 1;
+SET @sql = N'UPDATE dbo.servicio SET precio = 1 WHERE nombre = N''Servicio personalizado'';';
+EXEC #esperar N'CA-06: la aplicacion no cambia el precio de un servicio directo (229)', @sql, 229, NULL, 1;
 SET @sql = N'SELECT COUNT(*) FROM dbo.medicamento;';
 EXEC #esperar N'CA-06: la aplicacion no lee medicamento directo (229)', @sql, 229, NULL, 1;
 SET @sql = N'EXEC dbo.usp_aplicar_movimiento_inventario @id_medicamento = 1, @tipo_movimiento = ''entry'', @cantidad = 1, @id_cuenta_actor = {adm_id};';
@@ -474,8 +473,8 @@ INSERT INTO #ctx (k, v) VALUES ('sg', CAST(@sg AS nvarchar(10))), ('se', CAST(@s
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sg) = 0
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se AND id_especialidad = @e1 AND activo = 1) = 1
                 AND (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @se) = 1
-                AND EXISTS (SELECT 1 FROM dbo.servicio WHERE id_servicio = @sg AND es_personalizado = 0 AND activo = 1 AND reservable_en_linea = 1 AND precio = 120.00)
-                AND EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND specialtyIds = N'[' + CAST(@e1 AS nvarchar(5)) + N']' AND scope = 'specialty' AND isCustom = 0)
+                AND EXISTS (SELECT 1 FROM dbo.servicio WHERE id_servicio = @sg AND activo = 1 AND reservable_en_linea = 1 AND precio = 120.00)
+                AND EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @se AND specialtyIds = N'[' + CAST(@e1 AS nvarchar(5)) + N']' AND scope = 'specialty')
                 THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-08: general sin ligas y de especialidad con exactamente una', @ok, N'las ligas no coinciden';
 EXEC #foto 'f7';
@@ -494,7 +493,7 @@ EXEC #esperar N'Un servicio de especialidad sin liga se rechaza (51045)', @sql, 
 SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}X1'', @precio = 10, @ambito = ''specialty'', @ids_especialidad = N''[32000]'';';
 EXEC #esperar N'Un servicio ligado a una especialidad inexistente se rechaza sin servicio huerfano (51042)', @sql, 51042;
 SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''{pref}X1'', @precio = 10, @ambito = ''general'', @es_personalizado = 1;';
-EXEC #esperar N'CA-07: no se crea un segundo servicio personalizado (51045)', @sql, 51045;
+EXEC #esperar N'CA-07: el parametro @es_personalizado ya no existe (8145)', @sql, 8145;
 SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''{adm}'', @nombre = N''   '', @precio = 10, @ambito = ''general'';';
 EXEC #esperar N'Un nombre de servicio vacio se rechaza (51041)', @sql, 51041;
 EXEC #igual N'CA-08: ninguno de esos rechazos dejo servicios ni ligas', 'f7';
@@ -594,21 +593,21 @@ EXEC #esperar N'Pasada la fecha del servicio pagado, sin servicios ni tecnicos a
 SET @sql = N'INSERT INTO #s_esp3 EXEC dbo.usp_cambiar_estado_especialidad @identificador_administrador = ''{adm}'', @id_especialidad = {e2}, @activo = 1;';
 EXEC #esperar N'Se reactiva la segunda especialidad de prueba', @sql, 0;
 
--- RN-18: al menos tres servicios activos distintos del personalizado; se desactivan todos menos tres y se restauran por el procedimiento xd
-INSERT INTO #svc_off (id_servicio) SELECT id_servicio FROM dbo.servicio WHERE activo = 1 AND es_personalizado = 0;
+-- RN-18: al menos tres servicios activos ; se desactivan todos menos tres y se restauran por el procedimiento xd
+INSERT INTO #svc_off (id_servicio) SELECT id_servicio FROM dbo.servicio WHERE activo = 1;
 DECLARE @k smallint;
-WHILE (SELECT COUNT(*) FROM dbo.servicio WHERE activo = 1 AND es_personalizado = 0) > 3
+WHILE (SELECT COUNT(*) FROM dbo.servicio WHERE activo = 1) > 3
 BEGIN
-    SELECT TOP (1) @k = id_servicio FROM dbo.servicio WHERE activo = 1 AND es_personalizado = 0 ORDER BY id_servicio;
+    SELECT TOP (1) @k = id_servicio FROM dbo.servicio WHERE activo = 1 ORDER BY id_servicio;
     INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = @adm, @id_servicio = @k, @activo = 0;
 END;
-SELECT TOP (1) @k = id_servicio FROM dbo.servicio WHERE activo = 1 AND es_personalizado = 0 ORDER BY id_servicio;
+SELECT TOP (1) @k = id_servicio FROM dbo.servicio WHERE activo = 1 ORDER BY id_servicio;
 INSERT INTO #ctx (k, v) VALUES ('k3', CAST(@k AS nvarchar(10)));
 EXEC #foto 'f7e';
 SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {k3}, @activo = 0;';
 EXEC #esperar N'RN-18: con tres servicios activos no se desactiva otro (51045)', @sql, 51045, N'tres servicios';
 EXEC #igual N'RN-18: el rechazo no cambio nada', 'f7e';
-SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.servicio WHERE activo = 1 AND es_personalizado = 0) = 3 THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.servicio WHERE activo = 1) = 3 THEN 1 ELSE 0 END;
 EXEC #verificar N'RN-18: quedan exactamente tres servicios activos', @ok, N'la cuenta no coincide';
 WHILE EXISTS (SELECT 1 FROM #svc_off AS o JOIN dbo.servicio AS s ON s.id_servicio = o.id_servicio WHERE s.activo = 0)
 BEGIN
@@ -616,7 +615,7 @@ BEGIN
     INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = @adm, @id_servicio = @k, @activo = 1;
 END;
 DELETE FROM #svc_off;
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.servicio AS s WHERE s.activo = 0 AND s.es_personalizado = 0 AND s.nombre NOT IN (N'Crioterapia') AND s.nombre NOT LIKE N'PruebaCat%')
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.servicio AS s WHERE s.activo = 0 AND s.nombre NOT IN (N'Crioterapia') AND s.nombre NOT LIKE N'PruebaCat%')
                 AND NOT EXISTS (SELECT 1 FROM dbo.servicio AS s JOIN dbo.especialidad_servicio AS es ON es.id_servicio = s.id_servicio
                                 WHERE s.activo = 1 AND s.ambito = 'specialty' AND es.activo = 0 AND NOT EXISTS (SELECT 1 FROM dbo.especialidad_servicio AS e2 WHERE e2.id_servicio = s.id_servicio AND e2.activo = 1)) THEN 1 ELSE 0 END;
 EXEC #verificar N'Los servicios de la semilla vuelven a estar activos, cada uno con su liga activa', @ok, N'no se restauraron';
@@ -857,34 +856,9 @@ EXEC #esperar N'D-96: reactivar y cambiar la lista en la misma llamada', @sql, 0
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @sd AND active = 1 AND specialtyIds = @l12 AND linkActive = 1) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-96: el servicio reactivado tiene sus dos ligas activas', @ok, N'las ligas no coinciden';
 
--- ===== CA-07: servicio personalizado xd
-DECLARE @sp smallint = (SELECT id_servicio FROM dbo.servicio WHERE es_personalizado = 1);
-INSERT INTO #ctx (k, v) VALUES ('sp', CAST(@sp AS nvarchar(10)));
-DECLARE @snap_sp nvarchar(400) = (SELECT CONCAT(nombre, N'|', precio, N'|', ambito, N'|', reservable_en_linea, N'|', activo, N'|', (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sp)) FROM dbo.servicio WHERE id_servicio = @sp);
-SET @ok = CASE WHEN @sp IS NOT NULL AND @snap_sp LIKE N'%|100.00|general|0|1|0' THEN 1 ELSE 0 END;
-EXEC #verificar N'CA-07: el servicio personalizado existe una vez con precio 100.00 y sin reserva en linea', @ok, @snap_sp;
-EXEC #foto 'f9';
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @precio = 99.00;';
-EXEC #esperar N'CA-07: no se cambia el precio del personalizado (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @precio = 100.00;';
-EXEC #esperar N'CA-07: tampoco se envia el precio del personalizado, aunque sea el mismo (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @reservable_en_linea = 1;';
-EXEC #esperar N'CA-07: no se hace reservable en linea (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @nombre = N''{pref}Renombrado'';';
-EXEC #esperar N'CA-07: no se renombra (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @activo = 0;';
-EXEC #esperar N'CA-07: no se desactiva (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @requiere_receta = 1;';
-EXEC #esperar N'CA-07: no se le pone la marca de receta (51045)', @sql, 51045;
-SET @sql = N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @ambito = ''specialty'', @ids_especialidad = N''[{e1}]'';';
-EXEC #esperar N'CA-07: no cambia de ambito ni se liga (51045)', @sql, 51045;
-EXEC #igual N'CA-07: esos rechazos no escribieron nada', 'f9';
-SET @ok = CASE WHEN (SELECT CONCAT(nombre, N'|', precio, N'|', ambito, N'|', reservable_en_linea, N'|', activo, N'|', (SELECT COUNT(*) FROM dbo.especialidad_servicio WHERE id_servicio = @sp)) FROM dbo.servicio WHERE id_servicio = @sp) = @snap_sp THEN 1 ELSE 0 END;
-EXEC #verificar N'CA-07: el servicio personalizado quedo igual', @ok, N'el personalizado cambio';
-SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @descripcion = N''Servicio fuera del catalogo (prueba)'';';
-EXEC #esperar N'El personalizado solo admite cambiar su descripcion', @sql, 0;
-SET @sql = N'INSERT INTO #s_svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = ''{adm}'', @id_servicio = {sp}, @descripcion = N''Servicio fuera del catálogo que describe el paciente o recepción.'';';
-EXEC #esperar N'Se restaura la descripcion del personalizado', @sql, 0;
+-- ===== CA-07: ya no existe un servicio personalizado (D-110 retirado) xd
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.servicio WHERE nombre = N'Servicio personalizado') AND COL_LENGTH('dbo.servicio', 'es_personalizado') IS NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-07: no hay servicio llamado Servicio personalizado ni columna es_personalizado', @ok, N'sigue el personalizado';
 
 -- ===== Medicamentos: CA-09 xd
 EXEC #foto 'f10';

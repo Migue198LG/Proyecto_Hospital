@@ -2,7 +2,7 @@
   prueba_ventas_caja.sql xd
   Prueba autocontenida de la venta de medicamentos en caja (012_ventas_caja.sql, SPEC-015): busqueda de receta, cobro atomico e idempotente,
   verificacion de receta, folio, movimientos de inventario, vistas del cajero, permisos de la aplicacion, disparadores de solo insercion y
-  la migracion de las ventas de la semilla xd
+  la migracion de las ventas de la semilla y, tras 035, la venta con receta del hospital a nombre del paciente de la receta (D-119 punto 3) xd
   Crea sus propias filas con el prefijo 'PruebaCaja' y un numero de corrida nuevo, asi que se puede correr varias veces xd
   Uso: sqlcmd -b -I -d <base_de_prueba> -i prueba_ventas_caja.sql (termina con error si algun caso falla) xd
   Corre solo en una COPIA de prueba: no lleva USE y rechaza Hospital, Hospital_tarea4, HospRevLleg y las bases del sistema
@@ -35,7 +35,7 @@ CREATE TABLE #s_med9 (id int, nombre nvarchar(120), precio decimal(12,2), unidad
 CREATE TABLE #s_stock (id int, existencia int);
 CREATE TABLE #s_rec (folio varchar(20), numero smallint, medicamento nvarchar(200));
 CREATE TABLE #rec (saleId int, folio varchar(20), soldAt datetime2(3), cashierId varchar(20), buyer nvarchar(400), buyerKind varchar(10), prescriptionSource varchar(10),
-                   prescriptionFolio varchar(20), documentAction varchar(16), lineCount int, total decimal(12,2), status nvarchar(30), alreadyCollected bit);
+                   prescriptionFolio varchar(20), lineCount int, total decimal(12,2), status nvarchar(30), alreadyCollected bit);
 GO
 
 -- Registra el resultado de una comprobacion xd
@@ -161,10 +161,10 @@ SET @ok = CASE WHEN @usuario IS NOT NULL
               AND EXISTS (SELECT 1 FROM dbo.cuenta_usuario WHERE identificador_institucional = @rec AND activo = 1) THEN 1 ELSE 0 END;
 EXEC #verificar N'Preparacion: existen un usuario de la aplicacion y las cuentas CAJ-00001, CAJ-00002, CAJ-00003 (inactiva), ADM-00001 y REC-00001', @ok, N'faltan cuentas de la semilla o el usuario de la aplicacion';
 
--- Medicamentos de la corrida: fracciones III, IV antibiotico, V y VI, uno de existencia corta y uno que se desactiva; todos con una entrada de 100 (3 el corto) xd
+-- Medicamentos de la corrida: fracciones IV sin antibiotico, IV antibiotico, V y VI, uno de existencia corta y uno que se desactiva; todos con una entrada de 100 (3 el corto) xd
 DECLARE @mid int;
-SET @sql = N'INSERT INTO #s_med EXEC dbo.usp_crear_medicamento @identificador_administrador = ''{adm}'', @nombre = N''{pref}M3'', @presentacion = N''caja'', @unidad_venta = N''caja'', @precio_unitario = 25.50, @clase_dispensacion = ''III'';';
-EXEC #esperar N'Preparacion: medicamento de fraccion III', @sql, 0;
+SET @sql = N'INSERT INTO #s_med EXEC dbo.usp_crear_medicamento @identificador_administrador = ''{adm}'', @nombre = N''{pref}M3'', @presentacion = N''caja'', @unidad_venta = N''caja'', @precio_unitario = 25.50, @clase_dispensacion = ''IV'';';
+EXEC #esperar N'Preparacion: medicamento de fraccion IV sin antibiotico', @sql, 0;
 SET @sql = N'INSERT INTO #s_med EXEC dbo.usp_crear_medicamento @identificador_administrador = ''{adm}'', @nombre = N''{pref}A4'', @presentacion = N''caja'', @unidad_venta = N''caja'', @precio_unitario = 40.25, @clase_dispensacion = ''IV'', @es_antibiotico = 1;';
 EXEC #esperar N'Preparacion: antibiotico de fraccion IV', @sql, 0;
 SET @sql = N'INSERT INTO #s_med EXEC dbo.usp_crear_medicamento @identificador_administrador = ''{adm}'', @nombre = N''{pref}M5'', @presentacion = N''caja'', @unidad_venta = N''pieza'', @precio_unitario = 10.00, @clase_dispensacion = ''V'';';
@@ -217,10 +217,28 @@ EXEC #verificar N'Preparacion: paciente con cuenta, paciente inactivo y cliente 
 DECLARE @folio_h varchar(20) = (SELECT TOP (1) r.folio FROM dbo.receta AS r WHERE r.estado = 'issued'
                                 AND EXISTS (SELECT 1 FROM dbo.partida_receta AS p WHERE p.id_receta = r.id_receta) ORDER BY r.id_receta DESC);
 DECLARE @id_rec_h int = (SELECT id_receta FROM dbo.receta WHERE folio = @folio_h);
+-- D-119 punto 3: la venta con receta del hospital es del paciente de la receta. pac_h es el de folio_h; folio_a es una receta emitida con partidas de
+-- un paciente activo de 18 anios o mas distinto de pac_h (pac_a); folio_m es una de un menor activo con tutor activo y pac_tutor el paciente con la
+-- cuenta de ese tutor, si la tiene xd
+DECLARE @pac_h int = (SELECT c.id_paciente FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE r.id_receta = @id_rec_h);
+DECLARE @folio_a varchar(20) = (SELECT TOP (1) r.folio FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente
+                                WHERE r.estado = 'issued' AND p.activo = 1 AND c.id_paciente <> @pac_h AND dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(SYSUTCDATETIME() AS date)) >= 18
+                                  AND EXISTS (SELECT 1 FROM dbo.partida_receta AS x WHERE x.id_receta = r.id_receta) ORDER BY r.id_receta DESC);
+DECLARE @pac_a int = (SELECT c.id_paciente FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE r.folio = @folio_a);
+DECLARE @folio_m varchar(20), @pac_tutor int;
+SELECT TOP (1) @folio_m = r.folio, @pac_tutor = pt2.id_paciente
+FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita JOIN dbo.paciente AS p ON p.id_paciente = c.id_paciente AND p.activo = 1
+JOIN dbo.paciente_tutor AS vt ON vt.id_paciente = p.id_paciente AND vt.activo = 1 JOIN dbo.tutor AS t ON t.id_tutor = vt.id_tutor
+JOIN dbo.paciente AS pt2 ON pt2.id_cuenta_usuario = t.id_cuenta_usuario AND pt2.activo = 1
+WHERE r.estado = 'issued' AND dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(SYSUTCDATETIME() AS date)) < 18
+  AND EXISTS (SELECT 1 FROM dbo.partida_receta AS x WHERE x.id_receta = r.id_receta) ORDER BY r.id_receta DESC;
 DECLARE @n_part int = (SELECT COUNT(*) FROM dbo.partida_receta WHERE id_receta = @id_rec_h);
-INSERT INTO #ctx (k, v) VALUES ('folio_h', @folio_h);
+INSERT INTO #ctx (k, v) VALUES ('folio_h', @folio_h), ('pac_h', CAST(@pac_h AS nvarchar(20))), ('folio_a', @folio_a), ('pac_a', CAST(@pac_a AS nvarchar(20))),
+                               ('folio_m', @folio_m), ('pac_tutor', CAST(@pac_tutor AS nvarchar(20)));
 SET @ok = CASE WHEN @folio_h IS NOT NULL AND @n_part > 0 THEN 1 ELSE 0 END;
 EXEC #verificar N'Preparacion: existe una receta emitida con partidas', @ok, N'no hay receta emitida';
+SET @ok = CASE WHEN @pac_h IS NOT NULL AND @pac_h <> @pac_a AND @folio_a IS NOT NULL AND @folio_m IS NOT NULL AND @pac_tutor IS NOT NULL AND @pac_tutor <> @pac_h THEN 1 ELSE 0 END;
+EXEC #verificar N'Preparacion: hay recetas emitidas de un adulto, de un menor con tutor y el paciente del tutor', @ok, N'faltan recetas o pacientes de la semilla';
 EXEC #foto 'f0';
 -- Autoprueba de la fotografia: un cambio dentro de una transaccion que se deshace debe hacer fallar la comparacion, y deshacerlo debe devolverla a igual xd
 BEGIN TRANSACTION;
@@ -261,41 +279,33 @@ EXEC #esperar N'CA-01: un folio en blanco es dato faltante (51009)', @sql, 51009
 EXEC #igual N'CA-01 y CA-02: las busquedas no escribieron nada', 'f0';
 
 -- ===== CA-03: un medicamento con receta no se cobra sin verificacion xd
+DECLARE @c_h nvarchar(200) = N'@id_paciente = {pac_h}';
 DECLARE @l_m3 nvarchar(200) = N'[{"idMedicamento":{m3},"cantidad":1}]', @l_a4 nvarchar(200) = N'[{"idMedicamento":{a4},"cantidad":1}]',
         @l_m5 nvarchar(200) = N'[{"idMedicamento":{m5},"cantidad":1}]';
-EXEC #venta N'CA-03: fraccion III sin verificacion (51031)', 51031, N'{tk}-v1', @l_m3, N'25.50';
-EXEC #venta N'CA-03: fraccion III con origen pero sin confirmacion (51031)', 51031, N'{tk}-v2', @l_m3, N'25.50', @verif = N'@origen_receta = ''external''';
-EXEC #venta N'CA-03: fraccion III con confirmacion en cero (51031)', 51031, N'{tk}-v3', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 0';
-EXEC #venta N'CA-03: fraccion III con confirmacion pero sin origen (51031)', 51031, N'{tk}-v4', @l_m3, N'25.50', @verif = N'@receta_confirmada = 1';
+EXEC #venta N'CA-03: fraccion IV sin antibiotico sin verificacion (51031)', 51031, N'{tk}-v1', @l_m3, N'25.50';
+EXEC #venta N'CA-03: fraccion IV sin antibiotico con origen pero sin confirmacion (51031)', 51031, N'{tk}-v2', @l_m3, N'25.50', @verif = N'@origen_receta = ''external''';
+EXEC #venta N'CA-03: fraccion IV sin antibiotico con confirmacion en cero (51031)', 51031, N'{tk}-v3', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 0';
+EXEC #venta N'CA-03: fraccion IV sin antibiotico con confirmacion pero sin origen (51031)', 51031, N'{tk}-v4', @l_m3, N'25.50', @verif = N'@receta_confirmada = 1';
 EXEC #venta N'CA-03: origen que no es hospital ni external (51031)', 51031, N'{tk}-v5', @l_m3, N'25.50', @verif = N'@origen_receta = ''paper'', @receta_confirmada = 1';
 EXEC #venta N'CA-03: origen hospital sin folio (51031)', 51031, N'{tk}-v6', @l_m3, N'25.50', @verif = N'@origen_receta = ''hospital'', @receta_confirmada = 1';
 EXEC #venta N'CA-03: origen external con folio del hospital (51031)', 51031, N'{tk}-v7', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1';
 EXEC #venta N'CA-03: folio del hospital sin origen (51031)', 51031, N'{tk}-v8', @l_m5, N'10.00', @verif = N'@folio_receta = ''{folio_h}''';
-EXEC #venta N'CA-03: destino del documento que no es valido (51031)', 51031, N'{tk}-v9', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @accion_documento = ''kept''';
 EXEC #venta N'CA-03: origen sin confirmar aunque la venta no lo exija (51031)', 51031, N'{tk}-v10', @l_m5, N'10.00', @verif = N'@origen_receta = ''external'', @receta_confirmada = 0';
 EXEC #igual N'CA-03: ninguna de esas ventas escribio ni movio existencias', 'f0';
 
--- ===== CA-04: antibiotico de fraccion IV xd
-EXEC #venta N'CA-04: antibiotico sin registro, vigencia ni destino (51031)', 51031, N'{tk}-a1', @l_a4, N'40.25', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
-EXEC #venta N'CA-04: antibiotico solo con el registro anotado (51031)', 51031, N'{tk}-a2', @l_a4, N'40.25', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1';
-EXEC #venta N'CA-04: antibiotico sin destino del documento (51031)', 51031, N'{tk}-a3', @l_a4, N'40.25', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1';
-EXEC #venta N'CA-04: antibiotico sin la vigencia y el saldo (51031)', 51031, N'{tk}-a4', @l_a4, N'40.25', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @accion_documento = ''retained''';
-EXEC #venta N'CA-04: antibiotico con una comprobacion en cero (51031)', 51031, N'{tk}-a5', @l_a4, N'40.25', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 0, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''retained''';
-EXEC #venta N'CA-04: sin antibiotico, los datos de antibiotico se rechazan (51031)', 51031, N'{tk}-a6', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''retained''';
-EXEC #venta N'CA-04: sin antibiotico, solo el destino del documento tambien se rechaza (51031)', 51031, N'{tk}-a7', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @accion_documento = ''stamped_returned''';
-EXEC #venta N'CA-04: datos de antibiotico sin origen de receta (51031)', 51031, N'{tk}-a8', @l_a4, N'40.25', @verif = N'@registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''retained''';
+-- ===== CA-04: antibiotico de fraccion IV; solo se exige la anotacion en el registro de antibioticos (D-119 punto 3) xd
+EXEC #venta N'CA-04: antibiotico sin la anotacion del registro (51031)', 51031, N'{tk}-a1', @l_a4, N'40.25', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
+EXEC #venta N'CA-04: antibiotico con la anotacion del registro en cero (51031)', 51031, N'{tk}-a5', @l_a4, N'40.25', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 0';
+EXEC #venta N'CA-04: sin antibiotico, la anotacion del registro se rechaza (51031)', 51031, N'{tk}-a6', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1';
+EXEC #venta N'CA-04: la anotacion del registro sin origen de receta (51031)', 51031, N'{tk}-a8', @l_a4, N'40.25', @verif = N'@registro_antibiotico_anotado = 1';
 EXEC #igual N'CA-04: ninguno de esos rechazos escribio', 'f0';
-EXEC #venta N'CA-04: antibiotico con las dos comprobaciones y el destino (se cobra)', 0, N'{tk}-a9', @l_a4, N'40.25',
-    @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''retained''';
+EXEC #venta N'CA-04: antibiotico con la anotacion del registro (se cobra)', 0, N'{tk}-a9', @l_a4, N'40.25',
+    @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1';
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.venta AS v JOIN dbo.verificacion_receta_venta AS x ON x.id_venta = v.id_venta
                             WHERE v.token_cobro = 'pc' + CAST(@run AS varchar(4)) + '-a9' AND x.origen_receta = 'external' AND x.id_receta IS NULL AND x.registro_antibiotico_anotado = 1
-                              AND x.vigencia_y_saldo_confirmados = 1 AND x.accion_documento = 'retained' AND x.id_cuenta_verifica = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'CAJ-00001')
+                              AND x.id_cuenta_verifica = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'CAJ-00001')
                               AND x.fecha_verificacion = v.fecha_finalizacion) THEN 1 ELSE 0 END;
-EXEC #verificar N'CA-04: la fila de verificacion guarda origen, las dos marcas, el destino, al cajero y el instante', @ok, N'la verificacion no coincide';
-EXEC #venta N'CA-04: antibiotico con la copia sellada y devuelta (se cobra)', 0, N'{tk}-a10', @l_a4, N'40.25',
-    @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''stamped_returned''';
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #rec WHERE documentAction = 'stamped_returned' AND prescriptionSource = 'external' AND prescriptionFolio IS NULL) THEN 1 ELSE 0 END;
-EXEC #verificar N'CA-04: el recibo muestra el destino del documento y el origen externo', @ok, N'el recibo no coincide';
+EXEC #verificar N'CA-04: la fila de verificacion guarda origen, la anotacion del registro, al cajero y el instante', @ok, N'la verificacion no coincide';
 
 -- ===== CA-05: fracciones V y VI no exigen verificacion xd
 EXEC #venta N'CA-05: fraccion V sin verificacion (se cobra)', 0, N'{tk}-s1', @l_m5, N'10.00';
@@ -304,20 +314,69 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM #rec WHERE prescriptionSource IS NULL 
 EXEC #verificar N'CA-05: no existe fila de verificacion para esa venta', @ok, N'hay una fila de verificacion';
 EXEC #venta N'CA-05: fraccion V con una verificacion externa confirmada (se cobra y la guarda)', 0, N'{tk}-s2', @l_m5, N'10.00', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.venta AS v JOIN dbo.verificacion_receta_venta AS x ON x.id_venta = v.id_venta
-                            WHERE v.token_cobro = 'pc' + CAST(@run AS varchar(4)) + '-s2' AND x.origen_receta = 'external' AND x.registro_antibiotico_anotado IS NULL
-                              AND x.vigencia_y_saldo_confirmados IS NULL AND x.accion_documento IS NULL) THEN 1 ELSE 0 END;
-EXEC #verificar N'CA-05: la verificacion opcional tiene vacios los tres campos de antibiotico', @ok, N'los campos de antibiotico no estan vacios';
+                            WHERE v.token_cobro = 'pc' + CAST(@run AS varchar(4)) + '-s2' AND x.origen_receta = 'external' AND x.registro_antibiotico_anotado IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-05: la verificacion opcional tiene vacia la marca de antibiotico', @ok, N'la marca de antibiotico no esta vacia';
 EXEC #foto 'f1';
 EXEC #venta N'CA-02: una venta con receta del hospital inexistente (51032)', 51032, N'{tk}-h1', @l_m5, N'10.00', @verif = N'@origen_receta = ''hospital'', @folio_receta = ''REC-9999-999999'', @receta_confirmada = 1';
 EXEC #venta N'CA-02: la receta del hospital sin confirmar no se acepta (51031)', 51031, N'{tk}-h2', @l_m5, N'10.00', @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}''';
 EXEC #igual N'CA-02: los rechazos 51032 y 51031 no escribieron ni movieron existencias', 'f1';
-EXEC #venta N'CA-02: una venta con la receta emitida del hospital (se cobra)', 0, N'{tk}-h3', @l_m3, N'25.50', @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1';
+EXEC #venta N'CA-02: una venta con la receta emitida del hospital, a nombre del paciente de la receta (se cobra)', 0, N'{tk}-h3', @l_m3, N'25.50', @comprador = @c_h, @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1';
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #rec WHERE prescriptionSource = 'hospital' AND prescriptionFolio = @folio_h)
                 AND EXISTS (SELECT 1 FROM dbo.venta AS v JOIN dbo.verificacion_receta_venta AS x ON x.id_venta = v.id_venta
-                            WHERE v.token_cobro = 'pc' + CAST(@run AS varchar(4)) + '-h3' AND x.id_receta = @id_rec_h AND x.origen_receta = 'hospital') THEN 1 ELSE 0 END;
-EXEC #verificar N'CA-02: el recibo y la verificacion llevan el folio de la receta del hospital', @ok, N'la receta no coincide';
+                            WHERE v.token_cobro = 'pc' + CAST(@run AS varchar(4)) + '-h3' AND x.id_receta = @id_rec_h AND x.origen_receta = 'hospital' AND v.id_paciente = @pac_h) THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-02: el recibo y la verificacion llevan el folio de la receta del hospital y la venta es del paciente de la receta', @ok, N'la receta no coincide';
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.partida_receta WHERE id_receta = @id_rec_h) = @n_part AND (SELECT estado FROM dbo.receta WHERE id_receta = @id_rec_h) = 'issued' THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-02: la venta no cambia la receta (RN-34)', @ok, N'la receta cambio';
+
+-- ===== D-119 punto 3 (RN-31): la venta con receta del hospital es del paciente de la receta; sin comprador se deriva de la receta xd
+DECLARE @v_h nvarchar(300) = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1';
+EXEC #foto 'fp0';
+EXEC #venta N'D-119: receta del hospital con otro paciente como comprador (51260)', 51260, N'{tk}-p1', @l_m3, N'25.50', @verif = @v_h;
+EXEC #venta N'D-119: receta del hospital con un nombre suelto como comprador (51260)', 51260, N'{tk}-p2', @l_m3, N'25.50', @comprador = N'@nombre_cliente = N''Cliente de prueba''', @verif = @v_h;
+EXEC #venta N'D-119: receta del hospital con un cliente sin cuenta como comprador (51260)', 51260, N'{tk}-p3', @l_m3, N'25.50', @comprador = N'@id_cliente_sin_cuenta = {cli}', @verif = @v_h;
+EXEC #venta N'D-119: la receta de otro paciente adulto con el paciente de la receta anterior (51260)', 51260, N'{tk}-p4', @l_m3, N'25.50', @comprador = @c_h,
+    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_a}'', @receta_confirmada = 1';
+EXEC #venta N'D-119: la receta de un menor con el paciente de su tutor como comprador (51260)', 51260, N'{tk}-p5', @l_m3, N'25.50', @comprador = N'@id_paciente = {pac_tutor}',
+    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_m}'', @receta_confirmada = 1';
+EXEC #venta N'D-119: dos compradores a la vez siguen siendo 51009', 51009, N'{tk}-p6', @l_m3, N'25.50', @comprador = N'@id_paciente = {pac_h}, @nombre_cliente = N''Otro''', @verif = @v_h;
+EXEC #venta N'D-119: sin comprador y sin receta del hospital sigue siendo 51009', 51009, N'{tk}-p7', @l_m5, N'10.00', @comprador = N'@id_paciente = NULL';
+EXEC #venta N'D-119: sin comprador y con una receta externa sigue siendo 51009', 51009, N'{tk}-p8', @l_m3, N'25.50', @comprador = N'@id_paciente = NULL', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
+EXEC #venta N'D-119: sin comprador y con un folio del hospital inexistente (51032)', 51032, N'{tk}-p9', @l_m3, N'25.50', @comprador = N'@id_paciente = NULL',
+    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''REC-9999-999999'', @receta_confirmada = 1';
+EXEC #igual N'D-119: ninguno de esos rechazos escribio ni movio existencias', 'fp0';
+EXEC #venta N'D-119: la receta de otro paciente adulto, a nombre de su paciente (se cobra)', 0, N'{tk}-pa', @l_m3, N'25.50', @comprador = N'@id_paciente = {pac_a}',
+    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_a}'', @receta_confirmada = 1';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.venta AS v WHERE v.token_cobro = 'pc' + CAST(@run AS varchar(4)) + '-pa' AND v.id_paciente = @pac_a AND v.id_cliente_sin_cuenta IS NULL AND v.nombre_cliente IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-119: la venta con la receta del adulto quedo a nombre de su paciente', @ok, N'comprador distinto';
+EXEC #venta N'D-119: sin comprador, la receta del hospital deriva el comprador (se cobra)', 0, N'{tk}-pd', @l_m3, N'25.50', @comprador = N'@id_paciente = NULL', @verif = @v_h;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #rec WHERE buyerKind = 'patient' AND prescriptionSource = 'hospital' AND prescriptionFolio = @folio_h AND alreadyCollected = 0)
+                AND EXISTS (SELECT 1 FROM dbo.venta AS v WHERE v.token_cobro = 'pc' + CAST(@run AS varchar(4)) + '-pd' AND v.id_paciente = @pac_h AND v.id_cliente_sin_cuenta IS NULL AND v.nombre_cliente IS NULL) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-119: la venta sin comprador quedo a nombre del paciente de la receta', @ok, N'no se derivo el comprador';
+EXEC #foto 'fp1';
+EXEC #venta N'D-119: el reenvio sin comprador devuelve el recibo original', 0, N'{tk}-pd', @l_m3, N'25.50', @comprador = N'@id_paciente = NULL', @verif = @v_h;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #rec WHERE alreadyCollected = 1 AND prescriptionFolio = @folio_h) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-119: el reenvio sin comprador marca alreadyCollected = 1', @ok, N'no devolvio el recibo original';
+EXEC #venta N'D-119: el reenvio con el paciente de la receta devuelve el mismo recibo', 0, N'{tk}-pd', @l_m3, N'25.50', @comprador = @c_h, @verif = @v_h;
+EXEC #venta N'D-119: el reenvio con otro comprador (51034)', 51034, N'{tk}-pd', @l_m3, N'25.50', @verif = @v_h;
+EXEC #igual N'D-119: los reenvios no escribieron', 'fp1';
+SET @sql = N'EXEC dbo.usp_cobrar_venta @identificador_cajero = ''CAJ-00001'', @token_cobro = ''x'', @id_paciente = 1, @lineas = N''[]'', @total_esperado = 1, @accion_documento = ''retained'';';
+EXEC #esperar N'D-119: usp_cobrar_venta ya no tiene el parametro accion_documento (8145)', @sql, 8145;
+SET @sql = N'EXEC dbo.usp_cobrar_venta @identificador_cajero = ''CAJ-00001'', @token_cobro = ''x'', @id_paciente = 1, @lineas = N''[]'', @total_esperado = 1, @vigencia_y_saldo_confirmados = 1;';
+EXEC #esperar N'D-119: usp_cobrar_venta ya no tiene el parametro vigencia_y_saldo_confirmados (8145)', @sql, 8145;
+SET @ok = CASE WHEN COL_LENGTH('dbo.verificacion_receta_venta', 'accion_documento') IS NULL AND COL_LENGTH('dbo.verificacion_receta_venta', 'vigencia_y_saldo_confirmados') IS NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'D-119: la verificacion de receta ya no tiene accion_documento ni vigencia_y_saldo_confirmados', @ok, N'quedan columnas';
+SET @sql = N'EXEC dbo.usp_crear_medicamento @identificador_administrador = ''{adm}'', @nombre = N''{pref}F3'', @presentacion = N''caja'', @unidad_venta = N''caja'', @precio_unitario = 1.00, @clase_dispensacion = ''III'';';
+EXEC #esperar N'D-119: crear un medicamento de fraccion III se rechaza (51046)', @sql, 51046;
+SET @sql = N'EXEC dbo.usp_crear_medicamento @identificador_administrador = ''{adm}'', @nombre = N''{pref}F2'', @presentacion = N''caja'', @unidad_venta = N''caja'', @precio_unitario = 1.00, @clase_dispensacion = ''II'';';
+EXEC #esperar N'D-119: crear un medicamento de fraccion II se rechaza (51046)', @sql, 51046;
+SET @sql = N'EXEC dbo.usp_crear_medicamento @identificador_administrador = ''{adm}'', @nombre = N''{pref}F1'', @presentacion = N''caja'', @unidad_venta = N''caja'', @precio_unitario = 1.00, @clase_dispensacion = ''I'';';
+EXEC #esperar N'D-119: crear un medicamento de fraccion I se rechaza (51046)', @sql, 51046;
+SET @sql = N'EXEC dbo.usp_editar_medicamento @identificador_administrador = ''{adm}'', @id_medicamento = {m5}, @clase_dispensacion = ''III'';';
+EXEC #esperar N'D-119: editar un medicamento a la fraccion III se rechaza (51046)', @sql, 51046;
+SET @sql = N'INSERT INTO dbo.medicamento (nombre, presentacion, unidad_venta, precio_unitario, existencia, clase_dispensacion, requiere_receta, es_antibiotico, activo) VALUES (N''{pref}F3'', N''caja'', N''caja'', 1.00, 0, ''III'', 1, 0, 1);';
+EXEC #esperar N'D-119: un INSERT directo de fraccion III se rechaza con el CHECK (547)', @sql, 547, N'ck_medicamento_clase_valida';
+SET @sql = N'INSERT INTO dbo.medicamento (nombre, presentacion, unidad_venta, precio_unitario, existencia, clase_dispensacion, requiere_receta, es_antibiotico, activo) VALUES (N''{pref}F4'', N''caja'', N''caja'', 1.00, 0, ''IV'', 0, 0, 1);';
+EXEC #esperar N'D-119: la fraccion IV sin receta se rechaza con el CHECK (547)', @sql, 547, N'ck_medicamento_receta_segun_clase';
 
 -- ===== CA-06: venta valida con dos lineas xd
 DECLARE @s5 int = (SELECT existencia FROM dbo.medicamento WHERE id_medicamento = @m5), @s6 int = (SELECT existencia FROM dbo.medicamento WHERE id_medicamento = @m6);
@@ -395,25 +454,25 @@ EXEC #venta N'CA-18: el mismo token con otro conjunto de lineas (51034)', 51034,
 EXEC #venta N'CA-18: el mismo token con una linea de mas (51034)', 51034, N'{tk}-i1', N'[{"idMedicamento":{m5},"cantidad":1},{"idMedicamento":{m6},"cantidad":2},{"idMedicamento":{mz},"cantidad":1}]', N'37.50';
 EXEC #venta N'CA-18: el mismo token con una verificacion que la venta no tiene (51034)', 51034, N'{tk}-i1', N'[{"idMedicamento":{m5},"cantidad":1},{"idMedicamento":{m6},"cantidad":2}]', N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
 EXEC #igual N'CA-18: ningun rechazo 51034 escribio', 'f3';
--- Venta con verificacion: un reenvio con otro origen, otro folio o otro destino es otra venta xd
-EXEC #venta N'CA-18: se cobra una venta de antibiotico con destino retenido', 0, N'{tk}-i2', @l_a4, N'40.25',
-    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''retained''';
+-- Venta con verificacion: un reenvio con otro origen, otro folio o sin la anotacion del registro es otra venta xd
+EXEC #venta N'CA-18: se cobra una venta de antibiotico con la receta del hospital', 0, N'{tk}-i2', @l_a4, N'40.25', @comprador = @c_h,
+    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1';
 EXEC #foto 'f4';
-EXEC #venta N'CA-09: el reenvio con la misma verificacion devuelve el recibo original', 0, N'{tk}-i2', @l_a4, N'40.25',
-    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''retained''';
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #rec WHERE alreadyCollected = 1 AND prescriptionFolio = @folio_h AND documentAction = 'retained') THEN 1 ELSE 0 END;
-EXEC #verificar N'CA-09: el recibo original conserva la receta y el destino', @ok, N'no devolvio el recibo original';
-EXEC #venta N'CA-18: el reenvio con otro destino del documento (51034)', 51034, N'{tk}-i2', @l_a4, N'40.25',
-    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''stamped_returned''';
-EXEC #venta N'CA-18: el reenvio con origen externo (51034)', 51034, N'{tk}-i2', @l_a4, N'40.25',
-    @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''retained''';
-EXEC #venta N'CA-18: el reenvio sin verificacion (51034)', 51034, N'{tk}-i2', @l_a4, N'40.25';
+EXEC #venta N'CA-09: el reenvio con la misma verificacion devuelve el recibo original', 0, N'{tk}-i2', @l_a4, N'40.25', @comprador = @c_h,
+    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #rec WHERE alreadyCollected = 1 AND prescriptionFolio = @folio_h) THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-09: el recibo original conserva la receta', @ok, N'no devolvio el recibo original';
+EXEC #venta N'CA-18: el reenvio sin la anotacion del registro de antibiotico (51034)', 51034, N'{tk}-i2', @l_a4, N'40.25', @comprador = @c_h,
+    @verif = N'@origen_receta = ''hospital'', @folio_receta = ''{folio_h}'', @receta_confirmada = 1';
+EXEC #venta N'CA-18: el reenvio con origen externo (51034)', 51034, N'{tk}-i2', @l_a4, N'40.25', @comprador = @c_h,
+    @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1';
+EXEC #venta N'CA-18: el reenvio sin verificacion (51034)', 51034, N'{tk}-i2', @l_a4, N'40.25', @comprador = @c_h;
 EXEC #igual N'CA-18: los rechazos de la venta con verificacion no escribieron', 'f4';
--- Venta con verificacion externa y sin antibiotico (fracciones III y V): reenviarla sin verificacion tambien es otra venta (la comparacion es segura ante nulos) xd
-EXEC #venta N'CA-18: se cobra una venta de fraccion III con verificacion externa', 0, N'{tk}-i3', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
+-- Venta con verificacion externa y sin antibiotico (fracciones IV y V): reenviarla sin verificacion tambien es otra venta (la comparacion es segura ante nulos) xd
+EXEC #venta N'CA-18: se cobra una venta de fraccion IV sin antibiotico con verificacion externa', 0, N'{tk}-i3', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
 EXEC #foto 'f4b';
-EXEC #venta N'CA-18: el reenvio de la fraccion III con la misma verificacion devuelve el recibo original', 0, N'{tk}-i3', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
-EXEC #venta N'CA-18: el reenvio de la fraccion III sin verificacion (51034)', 51034, N'{tk}-i3', @l_m3, N'25.50';
+EXEC #venta N'CA-18: el reenvio de la fraccion IV sin antibiotico con la misma verificacion devuelve el recibo original', 0, N'{tk}-i3', @l_m3, N'25.50', @verif = N'@origen_receta = ''external'', @receta_confirmada = 1';
+EXEC #venta N'CA-18: el reenvio de la fraccion IV sin antibiotico sin verificacion (51034)', 51034, N'{tk}-i3', @l_m3, N'25.50';
 EXEC #venta N'CA-18: el reenvio de la fraccion V con verificacion externa, sin verificacion (51034)', 51034, N'{tk}-s2', @l_m5, N'10.00';
 EXEC #igual N'CA-18: los reenvios sin verificacion de ventas con verificacion externa no escribieron', 'f4b';
 
@@ -524,10 +583,10 @@ EXEC #esperar N'CA-11: el precio de M5 vuelve a 10.00', @sql, 0;
 EXEC #columnas N'Vista: vw_existencias_caja', N'SELECT * FROM dbo.vw_existencias_caja', N'medicationId,name,presentation,saleUnit,fraction,prescriptionRequired,antibiotic,unitPrice,stock';
 EXEC #columnas N'Vista: vw_busqueda_paciente_caja solo da identificador, nombre y correo (CAJ-09)', N'SELECT * FROM dbo.vw_busqueda_paciente_caja', N'patientId,fullName,email';
 EXEC #columnas N'Vista: vw_recibos_caja', N'SELECT * FROM dbo.vw_recibos_caja',
-    N'saleId,folio,soldAt,cashierId,buyer,buyerKind,prescriptionSource,prescriptionFolio,documentAction,lineCount,total,status';
+    N'saleId,folio,soldAt,cashierId,buyer,buyerKind,prescriptionSource,prescriptionFolio,lineCount,total,status';
 EXEC #columnas N'Vista: vw_lineas_recibo_caja', N'SELECT * FROM dbo.vw_lineas_recibo_caja', N'saleId,folio,lineNumber,itemKind,itemId,itemName,presentation,saleUnit,quantity,unitPrice,lineTotal';
 EXEC #columnas N'Vista: vw_conciliacion_inventario', N'SELECT * FROM dbo.vw_conciliacion_inventario', N'medicationId,name,stock,movementSum,difference';
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_existencias_caja WHERE medicationId = @m3 AND stock = @s3 AND unitPrice = 25.50 AND fraction = 'III' AND prescriptionRequired = 1 AND antibiotic = 0)
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_existencias_caja WHERE medicationId = @m3 AND stock = @s3 AND unitPrice = 25.50 AND fraction = 'IV' AND prescriptionRequired = 1 AND antibiotic = 0)
                 AND EXISTS (SELECT 1 FROM dbo.vw_existencias_caja WHERE medicationId = @a4 AND antibiotic = 1 AND fraction = 'IV')
                 AND NOT EXISTS (SELECT 1 FROM dbo.vw_existencias_caja WHERE medicationId = @mi) THEN 1 ELSE 0 END;
 EXEC #verificar N'UI-K06: la lista de existencias trae los activos con fraccion, receta, antibiotico, precio y existencia, y no trae los inactivos', @ok, N'la lista no coincide';
@@ -535,11 +594,8 @@ SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_busqueda_paciente_caja WHERE pa
                 AND NOT EXISTS (SELECT 1 FROM dbo.vw_busqueda_paciente_caja WHERE patientId = @pac_off) THEN 1 ELSE 0 END;
 EXEC #verificar N'CAJ-09: la busqueda trae nombre completo y correo de acceso del paciente activo y no trae al inactivo', @ok, N'la busqueda no coincide';
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.vw_recibos_caja AS r JOIN dbo.venta AS v ON v.id_venta = r.saleId) = (SELECT COUNT(*) FROM dbo.venta WHERE estado = 'finalized')
-                AND NOT EXISTS (SELECT 1 FROM dbo.vw_recibos_caja WHERE status NOT IN (N'Cobrada', N'Anulación solicitada', N'Anulación aprobada', N'Anulación rechazada')) THEN 1 ELSE 0 END;
-EXEC #verificar N'UI-K03: la lista de recibos trae las ventas finalizadas y solo los cuatro estados de CAJ-15', @ok, N'la lista de recibos no coincide';
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_recibos_caja WHERE status = N'Cobrada') AND EXISTS (SELECT 1 FROM dbo.vw_recibos_caja WHERE status = N'Anulación solicitada')
-                AND EXISTS (SELECT 1 FROM dbo.vw_recibos_caja WHERE status = N'Anulación aprobada') AND EXISTS (SELECT 1 FROM dbo.vw_recibos_caja WHERE status = N'Anulación rechazada') THEN 1 ELSE 0 END;
-EXEC #verificar N'CAJ-15: la semilla muestra los cuatro estados del recibo', @ok, N'falta algun estado';
+                AND NOT EXISTS (SELECT 1 FROM dbo.vw_recibos_caja WHERE status <> N'Cobrada') THEN 1 ELSE 0 END;
+EXEC #verificar N'UI-K03: la lista de recibos trae las ventas finalizadas y todas en estado Cobrada (D-119 punto 2: una venta cobrada es final)', @ok, N'la lista de recibos no coincide';
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_lineas_recibo_caja WHERE itemKind = 'service' AND presentation IS NULL) AND EXISTS (SELECT 1 FROM dbo.vw_lineas_recibo_caja WHERE itemKind = 'medication' AND presentation IS NOT NULL)
                 AND (SELECT COUNT(*) FROM dbo.vw_lineas_recibo_caja) = (SELECT COUNT(*) FROM dbo.linea_venta AS lv JOIN dbo.venta AS v ON v.id_venta = lv.id_venta WHERE v.estado = 'finalized') THEN 1 ELSE 0 END;
 EXEC #verificar N'UI-K04: las lineas de los recibos incluyen las ventas de servicios de la semilla, de solo lectura', @ok, N'las lineas no coinciden';
@@ -552,17 +608,13 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.vw_conciliacion_inventario) = (SEL
                 AND NOT EXISTS (SELECT 1 FROM dbo.vw_conciliacion_inventario WHERE difference <> 0) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-14: despues de la semilla y de las ventas de la prueba, la existencia es la suma de los movimientos en cada medicamento', @ok, N'hay diferencias';
 
--- ===== Revision de Codex de la PR 8: tokens que solo difieren en mayusculas son dos cobros; el destino y el origen no se truncan ni cambian de mayusculas xd
+-- ===== Revision de Codex de la PR 8: tokens que solo difieren en mayusculas son dos cobros; el origen no cambia de mayusculas xd
 EXEC #venta N'Token en minusculas (se cobra)', 0, N'{tk}-case', @l_m5, N'10.00';
 EXEC #venta N'El mismo token en mayusculas es otro cobro (se cobra)', 0, N'{tk}-CASE', @l_m5, N'10.00';
 SET @ok = CASE WHEN (SELECT COUNT(DISTINCT v.id_venta) FROM dbo.venta AS v
                      WHERE v.token_cobro IN ('pc' + CAST(@run AS varchar(4)) + '-case', 'pc' + CAST(@run AS varchar(4)) + '-CASE')) = 2 THEN 1 ELSE 0 END;
 EXEC #verificar N'Dos tokens que solo difieren en mayusculas guardan dos ventas distintas', @ok, N'se trataron como el mismo cobro';
 EXEC #foto 'fcx';
-EXEC #venta N'Un destino del documento mas largo que un valor valido se rechaza (51031)', 51031, N'{tk}-a11', @l_a4, N'40.25',
-    @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''stamped_returnedX''';
-EXEC #venta N'Un destino del documento con otras mayusculas se rechaza (51031)', 51031, N'{tk}-a12', @l_a4, N'40.25',
-    @verif = N'@origen_receta = ''external'', @receta_confirmada = 1, @registro_antibiotico_anotado = 1, @vigencia_y_saldo_confirmados = 1, @accion_documento = ''RETAINED''';
 EXEC #venta N'Un origen de receta con otras mayusculas se rechaza (51031)', 51031, N'{tk}-a13', @l_m5, N'10.00', @verif = N'@origen_receta = ''EXTERNAL'', @receta_confirmada = 1';
 EXEC #igual N'Esos rechazos no escribieron nada', 'fcx';
 
@@ -586,7 +638,7 @@ SET @sql = N'UPDATE dbo.linea_venta SET cantidad = cantidad WHERE id_venta = ' +
 EXEC #esperar N'CA-13: la aplicacion no actualiza una linea de venta (229)', @sql, 229, NULL, 1;
 SET @sql = N'DELETE FROM dbo.linea_venta WHERE id_venta = ' + CAST(@sale AS nvarchar(20)) + N';';
 EXEC #esperar N'CA-13: la aplicacion no borra una linea de venta (229)', @sql, 229, NULL, 1;
-SET @sql = N'UPDATE dbo.verificacion_receta_venta SET accion_documento = accion_documento;';
+SET @sql = N'UPDATE dbo.verificacion_receta_venta SET registro_antibiotico_anotado = registro_antibiotico_anotado;';
 EXEC #esperar N'CA-13: la aplicacion no actualiza una verificacion (229)', @sql, 229, NULL, 1;
 SET @sql = N'DELETE FROM dbo.verificacion_receta_venta;';
 EXEC #esperar N'CA-13: la aplicacion no borra una verificacion (229)', @sql, 229, NULL, 1;
@@ -638,7 +690,7 @@ SET @sql = N'DELETE FROM dbo.linea_venta WHERE id_venta = ' + CAST(@sale AS nvar
 EXEC #esperar N'CA-19: nadie borra una linea de venta (51039)', @sql, 51039;
 SET @sql = N'UPDATE dbo.linea_venta SET precio_unitario = precio_unitario + 1;';
 EXEC #esperar N'CA-19: nadie reescribe los precios congelados (51039)', @sql, 51039;
-SET @sql = N'UPDATE dbo.verificacion_receta_venta SET accion_documento = accion_documento;';
+SET @sql = N'UPDATE dbo.verificacion_receta_venta SET registro_antibiotico_anotado = registro_antibiotico_anotado;';
 EXEC #esperar N'CA-19: nadie actualiza una verificacion (51039)', @sql, 51039;
 SET @sql = N'DELETE FROM dbo.verificacion_receta_venta;';
 EXEC #esperar N'CA-19: nadie borra una verificacion (51039)', @sql, 51039;
@@ -679,16 +731,11 @@ SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta,
 EXEC #esperar N'CK: origen hospital sin receta se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_receta_si_hospital';
 SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_receta, id_cuenta_verifica) VALUES ({s1id}, ''external'', {rid}, {cajid});';
 EXEC #esperar N'CK: origen external con receta se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_receta_si_hospital';
-SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, registro_antibiotico_anotado, vigencia_y_saldo_confirmados, accion_documento) VALUES ({s1id}, ''external'', {cajid}, 0, 1, ''retained'');';
-EXEC #esperar N'CK: el registro de antibiotico en cero se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_registro_marcado';
-SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, registro_antibiotico_anotado, vigencia_y_saldo_confirmados, accion_documento) VALUES ({s1id}, ''external'', {cajid}, 1, 0, ''retained'');';
-EXEC #esperar N'CK: la vigencia y el saldo en cero se rechazan (547)', @sql, 547, N'ck_verificacion_receta_venta_vigencia_marcada';
-SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, registro_antibiotico_anotado, vigencia_y_saldo_confirmados, accion_documento) VALUES ({s1id}, ''external'', {cajid}, 1, 1, ''kept'');';
-EXEC #esperar N'CK: un destino del documento que no es valido se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_accion_valida';
-SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, registro_antibiotico_anotado) VALUES ({s1id}, ''external'', {cajid}, 1);';
-EXEC #esperar N'CK: los tres campos de antibiotico incompletos se rechazan (547)', @sql, 547, N'ck_verificacion_receta_venta_antibiotico_completo';
-SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, accion_documento) VALUES ({s1id}, ''external'', {cajid}, ''retained'');';
-EXEC #esperar N'CK: solo el destino del documento sin las dos marcas se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_antibiotico_completo';
+SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica, registro_antibiotico_anotado) VALUES ({s1id}, ''external'', {cajid}, 0);';
+EXEC #esperar N'CK: la anotacion del registro de antibiotico en cero se rechaza (547)', @sql, 547, N'ck_verificacion_receta_venta_registro_marcado';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.verificacion_receta_venta')
+                                AND name IN (N'ck_verificacion_receta_venta_vigencia_marcada', N'ck_verificacion_receta_venta_accion_valida', N'ck_verificacion_receta_venta_antibiotico_completo')) THEN 1 ELSE 0 END;
+EXEC #verificar N'CK: los tres CHECK de la vigencia, el destino y el conjunto de antibiotico ya no existen (D-119 punto 3)', @ok, N'quedan CHECK retirados';
 SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica) VALUES ({h3id}, ''external'', {cajid});';
 EXEC #esperar N'PK: una segunda verificacion para la misma venta se rechaza (2627)', @sql, 2627, N'pk_verificacion_receta_venta';
 SET @sql = N'INSERT INTO dbo.verificacion_receta_venta (id_venta, origen_receta, id_cuenta_verifica) VALUES (2000000000, ''external'', {cajid});';
@@ -707,13 +754,12 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.verificacion_receta_venta AS x JOI
 EXEC #verificar N'CA-17: las ventas de la semilla con lineas verificadas tienen exactamente una fila de verificacion cada una (cinco)', @ok, N'no son cinco';
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.verificacion_receta_venta AS x JOIN dbo.venta AS v ON v.id_venta = x.id_venta
                                 WHERE v.token_cobro IS NULL AND (x.origen_receta <> 'external' OR x.id_receta IS NOT NULL OR x.id_cuenta_verifica <> v.id_cuenta_cajero))
-                AND (SELECT COUNT(*) FROM dbo.verificacion_receta_venta AS x JOIN dbo.venta AS v ON v.id_venta = x.id_venta WHERE v.token_cobro IS NULL AND x.accion_documento IS NOT NULL) = 1
+                AND (SELECT COUNT(*) FROM dbo.verificacion_receta_venta AS x JOIN dbo.venta AS v ON v.id_venta = x.id_venta WHERE v.token_cobro IS NULL AND x.registro_antibiotico_anotado IS NOT NULL) = 1
                 AND EXISTS (SELECT 1 FROM dbo.verificacion_receta_venta AS x JOIN dbo.venta AS v ON v.id_venta = x.id_venta
                             JOIN dbo.linea_venta AS lv ON lv.id_venta = v.id_venta JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
-                            WHERE v.token_cobro IS NULL AND m.nombre = N'Amoxicilina' AND x.accion_documento = 'retained' AND x.registro_antibiotico_anotado = 1 AND x.vigencia_y_saldo_confirmados = 1)
-                AND NOT EXISTS (SELECT 1 FROM dbo.verificacion_receta_venta AS x JOIN dbo.venta AS v ON v.id_venta = x.id_venta
-                                WHERE v.token_cobro IS NULL AND x.accion_documento IS NULL AND (x.registro_antibiotico_anotado IS NOT NULL OR x.vigencia_y_saldo_confirmados IS NOT NULL)) THEN 1 ELSE 0 END;
-EXEC #verificar N'CA-17: todas son externas sin receta, solo la de Amoxicilina lleva retained y las dos marcas, y las otras cuatro tienen vacios los tres campos', @ok, N'las filas migradas no coinciden';
+                            WHERE v.token_cobro IS NULL AND m.nombre = N'Amoxicilina' AND x.registro_antibiotico_anotado = 1)
+                THEN 1 ELSE 0 END;
+EXEC #verificar N'CA-17: todas son externas sin receta y solo la de Amoxicilina lleva la anotacion del registro (D-119 punto 3 retiro el destino y la vigencia)', @ok, N'las filas migradas no coinciden';
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.verificacion_receta_venta AS x JOIN dbo.venta AS v ON v.id_venta = x.id_venta
                             JOIN dbo.linea_venta AS lv ON lv.id_venta = v.id_venta JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
                             WHERE v.token_cobro IS NULL AND m.nombre = N'Metformina' AND x.fecha_verificacion = DATEADD(minute, -2, v.fecha_finalizacion)) THEN 1 ELSE 0 END;
@@ -731,7 +777,10 @@ EXEC #verificar N'CA-19: los cuatro disparadores de solo insercion existen y est
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_venta_token_cobro' AND object_id = OBJECT_ID(N'dbo.venta') AND is_unique = 1 AND has_filter = 1)
                 AND COL_LENGTH('dbo.venta', 'token_cobro') = 40 THEN 1 ELSE 0 END;
 EXEC #verificar N'El token de cobro es varchar(40) con un indice unico filtrado', @ok, N'falta el token o su indice';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.venta WHERE token_cobro IS NULL AND folio_recibo NOT LIKE 'VTA-9999-%' AND estado = 'finalized' AND monto_total <> dbo.fn_total_venta(id_venta)) THEN 1 ELSE 0 END;
+-- Se excluyen las ventas que crean las pruebas sin token: VTA-9999 (esta prueba) y VTA-2096 (prueba_administracion_revision.sql, una venta xd
+-- finalizada sin lineas para el expediente), para que el orden en que corren las suites sobre la misma base no cambie el resultado xd
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.venta WHERE token_cobro IS NULL AND folio_recibo NOT LIKE 'VTA-9999-%' AND folio_recibo NOT LIKE 'VTA-2096-%'
+                                AND estado = 'finalized' AND monto_total <> dbo.fn_total_venta(id_venta)) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-17: la migracion no cambio los totales de la semilla', @ok, N'hay totales que no cuadran';
 
 -- ===== El rol de la sesion de la aplicacion no cambia: el tiempo de espera de bloqueos sigue como estaba (la aplicacion reusa conexiones) xd

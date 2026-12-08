@@ -10,7 +10,7 @@ import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, getPool, sql } from '../db.js';
 import {
-  PROC_CASHIER_COLLECT_SALE, PROC_CASHIER_FIND_PRESCRIPTION, VIEW_CASHIER_CUSTOMER_SEARCH, VIEW_CASHIER_PATIENT_SEARCH, VIEW_CASHIER_RECEIPT_LINES, VIEW_CASHIER_RECEIPTS, VIEW_CASHIER_STOCK,
+  PROC_CASHIER_COLLECT_SALE, PROC_CASHIER_FIND_PRESCRIPTION, FN_CASHIER_CUSTOMER_SEARCH, VIEW_CASHIER_PATIENT_SEARCH, VIEW_CASHIER_RECEIPT_LINES, VIEW_CASHIER_RECEIPTS, VIEW_CASHIER_STOCK,
 } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mock from '../adminMock.js';
@@ -46,15 +46,16 @@ function optionalFlag(value: unknown): boolean | undefined {
   return value;
 }
 
-const SALE_KEYS = new Set(['collectionToken', 'expectedTotal', 'patientId', 'walkInCustomerId', 'buyerName', 'lines', 'prescriptionSource', 'prescriptionFolio', 'prescriptionConfirmed', 'antibioticRecorded', 'validityAndBalanceConfirmed', 'documentAction']);
+const SALE_KEYS = new Set(['collectionToken', 'expectedTotal', 'patientId', 'walkInCustomerId', 'buyerName', 'lines', 'prescriptionSource', 'prescriptionFolio', 'prescriptionConfirmed', 'antibioticRecorded']);
 
-// Strict body: unknown fields are rejected; exactly one buyer; 1 to 50 lines of { medicationId, quantity }, no repeated medication xd
+// Strict body: unknown fields are rejected; exactly one buyer, except a hospital prescription, which gives the buyer itself (D-119 point 3) and so takes none or the prescription's patient; 1 to 50 lines of { medicationId, quantity }, no repeated medication xd
 export function parseSaleBody(raw: unknown): CashierSaleRequest {
   const b = bodyOf(raw);
   if (Object.keys(b).some((k) => !SALE_KEYS.has(k))) throw new AppError('VALIDATION_ERROR');
   if (typeof b.collectionToken !== 'string' || !TOKEN.test(b.collectionToken) || !isMoney(b.expectedTotal)) throw new AppError('VALIDATION_ERROR');
   const buyers = [b.patientId, b.walkInCustomerId, b.buyerName].filter((x) => x !== undefined);
-  if (buyers.length !== 1) throw new AppError('VALIDATION_ERROR');
+  const hospitalPrescription = b.prescriptionSource === 'hospital' && b.prescriptionFolio !== undefined;
+  if (buyers.length > 1 || (buyers.length === 0 && !hospitalPrescription)) throw new AppError('VALIDATION_ERROR');
   if (b.patientId !== undefined && !isId(b.patientId)) throw new AppError('VALIDATION_ERROR');
   if (b.walkInCustomerId !== undefined && !isId(b.walkInCustomerId)) throw new AppError('VALIDATION_ERROR');
   if (b.buyerName !== undefined && (typeof b.buyerName !== 'string' || b.buyerName.trim().length < 1 || b.buyerName.trim().length > 150)) throw new AppError('VALIDATION_ERROR');
@@ -68,16 +69,14 @@ export function parseSaleBody(raw: unknown): CashierSaleRequest {
   if (new Set(lines.map((l) => l.medicationId)).size !== lines.length) throw new AppError('VALIDATION_ERROR');
   if (b.prescriptionSource !== undefined && b.prescriptionSource !== 'hospital' && b.prescriptionSource !== 'external') throw new AppError('VALIDATION_ERROR');
   if (b.prescriptionFolio !== undefined && (typeof b.prescriptionFolio !== 'string' || b.prescriptionFolio.length < 1 || b.prescriptionFolio.length > 20)) throw new AppError('VALIDATION_ERROR');
-  if (b.documentAction !== undefined && b.documentAction !== 'stamped_returned' && b.documentAction !== 'retained') throw new AppError('VALIDATION_ERROR');
   const out: CashierSaleRequest = { collectionToken: b.collectionToken, expectedTotal: b.expectedTotal, lines };
   if (b.patientId !== undefined) out.patientId = b.patientId as number;
   if (b.walkInCustomerId !== undefined) out.walkInCustomerId = b.walkInCustomerId as number;
   if (b.buyerName !== undefined) out.buyerName = (b.buyerName as string).trim();
   if (b.prescriptionSource !== undefined) out.prescriptionSource = b.prescriptionSource;
   if (b.prescriptionFolio !== undefined) out.prescriptionFolio = b.prescriptionFolio as string;
-  const flags = { prescriptionConfirmed: optionalFlag(b.prescriptionConfirmed), antibioticRecorded: optionalFlag(b.antibioticRecorded), validityAndBalanceConfirmed: optionalFlag(b.validityAndBalanceConfirmed) };
+  const flags = { prescriptionConfirmed: optionalFlag(b.prescriptionConfirmed), antibioticRecorded: optionalFlag(b.antibioticRecorded) };
   for (const [k, v] of Object.entries(flags)) if (v !== undefined) (out as unknown as Record<string, unknown>)[k] = v;
-  if (b.documentAction !== undefined) out.documentAction = b.documentAction;
   return out;
 }
 
@@ -94,7 +93,6 @@ function toReceipt(r: Record<string, unknown>): CashierReceipt {
     buyerKind: r.buyerKind as CashierReceipt['buyerKind'],
     prescriptionSource: (textOrNull(r.prescriptionSource) as CashierReceipt['prescriptionSource']),
     prescriptionFolio: textOrNull(r.prescriptionFolio),
-    documentAction: textOrNull(r.documentAction),
     lineCount: Number(r.lineCount),
     total: Number(r.total),
     status: String(r.status),
@@ -124,20 +122,28 @@ cashierRouter.get('/cashier/prescriptions/:folio', requireStaffRole('cashier'), 
   res.json(body);
 });
 
-// GET /api/staff/cashier/buyers?q= (2 to 100 characters): patients by name or e-mail and walk-in customers by name; at most 20 each xd
+// A query that is only a telephone (digits with spaces, dashes, dots, parentheses or a leading +) also searches walk-in customers by telephone xd
+export function phoneDigits(text: string): string | null {
+  if (!/^\+?[\d\s().-]+$/.test(text)) return null;
+  const digits = text.replace(/\D/g, '');
+  return digits.length >= 4 && digits.length <= 15 ? digits : null;
+}
+
+// GET /api/staff/cashier/buyers?q= (2 to 100 characters): patients by name or e-mail and walk-in customers by name or telephone (D-119 point 1); xd
+// at most 20 each. The telephone only filters and is never returned xd
 cashierRouter.get('/cashier/buyers', requireStaffRole('cashier'), async (req, res) => {
   const q = req.query.q;
   if (typeof q !== 'string' || q.trim().length < 2 || q.trim().length > 100) throw new AppError('VALIDATION_ERROR');
   cashierIdentifier(req);
   const text = q.trim();
-  if (config.useMocks) return res.json(mock.searchBuyers(text));
+  if (config.useMocks) return res.json(mock.searchBuyers(text, phoneDigits(text)));
   const pattern = `%${text.replace(/[\\%_[]/g, (c) => `\\${c}`)}%`;
   const pool = await getPool();
   const patients = await pool.request().input('q', sql.NVarChar(300), pattern).query(
     `SELECT TOP (20) patientId, fullName, email FROM ${VIEW_CASHIER_PATIENT_SEARCH} WHERE fullName LIKE @q ESCAPE '\\' OR email LIKE @q ESCAPE '\\' ORDER BY fullName, patientId`,
   );
-  const customers = await pool.request().input('q', sql.NVarChar(300), pattern).query(
-    `SELECT TOP (20) customerId, fullName FROM ${VIEW_CASHIER_CUSTOMER_SEARCH} WHERE fullName LIKE @q ESCAPE '\\' ORDER BY fullName, customerId`,
+  const customers = await pool.request().input('q', sql.NVarChar(300), pattern).input('digits', sql.VarChar(15), phoneDigits(text)).query(
+    `SELECT customerId, fullName FROM dbo.${FN_CASHIER_CUSTOMER_SEARCH}(@q, @digits) ORDER BY fullName, customerId`,
   );
   const body: CashierBuyer[] = [
     ...patients.recordset.map((r): CashierBuyer => ({ kind: 'patient', id: Number(r.patientId), fullName: String(r.fullName), email: textOrNull(r.email) })),
@@ -188,8 +194,6 @@ cashierRouter.post('/cashier/sales', requireStaffRole('cashier'), async (req, re
     folio_receta: { type: sql.VarChar(8000), value: input.prescriptionFolio ?? null },
     receta_confirmada: { type: sql.Bit, value: input.prescriptionConfirmed ?? false },
     registro_antibiotico_anotado: { type: sql.Bit, value: input.antibioticRecorded ?? null },
-    vigencia_y_saldo_confirmados: { type: sql.Bit, value: input.validityAndBalanceConfirmed ?? null },
-    accion_documento: { type: sql.VarChar(8000), value: input.documentAction ?? null },
   });
   const row = rows?.[0];
   if (!row) throw new AppError('INTERNAL_ERROR');
@@ -204,7 +208,7 @@ cashierRouter.get('/cashier/receipts', requireStaffRole('cashier'), async (req, 
   const result = await (await getPool())
     .request()
     .query(
-      `SELECT TOP (100) saleId, folio, soldAt, cashierId, buyer, buyerKind, prescriptionSource, prescriptionFolio, documentAction, lineCount, total, status FROM ${VIEW_CASHIER_RECEIPTS} ORDER BY soldAt DESC, saleId DESC`,
+      `SELECT TOP (100) saleId, folio, soldAt, cashierId, buyer, buyerKind, prescriptionSource, prescriptionFolio, lineCount, total, status FROM ${VIEW_CASHIER_RECEIPTS} ORDER BY soldAt DESC, saleId DESC`,
     );
   res.json(result.recordset.map((r) => toReceipt(r)));
 });
@@ -223,7 +227,7 @@ cashierRouter.get('/cashier/receipts/:folio', requireStaffRole('cashier'), async
   const head = await pool
     .request()
     .input('folio', sql.VarChar(20), folio)
-    .query(`SELECT saleId, folio, soldAt, cashierId, buyer, buyerKind, prescriptionSource, prescriptionFolio, documentAction, lineCount, total, status FROM ${VIEW_CASHIER_RECEIPTS} WHERE folio = @folio`);
+    .query(`SELECT saleId, folio, soldAt, cashierId, buyer, buyerKind, prescriptionSource, prescriptionFolio, lineCount, total, status FROM ${VIEW_CASHIER_RECEIPTS} WHERE folio = @folio`);
   const first = head.recordset[0];
   if (!first) throw new AppError('SALE_NOT_FOUND');
   const lines = await pool

@@ -88,18 +88,9 @@ export type ErrorCode =
   | 'STOCK_RULE'
   | 'PERIOD_INVALID'
   | 'READ_FILTER_INVALID'
-  // SPEC-016, SPEC-018 and ADM-28 (030_administracion_revision.sql, block 51230-51249) xd
-  | 'VOID_REQUEST_INVALID'
-  | 'VOID_SALE_NOT_FOUND'
-  | 'VOID_REQUEST_PENDING'
-  | 'SALE_ALREADY_VOIDED'
-  | 'VOID_REQUEST_NOT_FOUND'
-  | 'VOID_REQUEST_DECIDED'
-  | 'VOID_DECIDER_IS_REQUESTER'
-  | 'REVIEW_DECISION_INVALID'
-  | 'VOID_REQUEST_IMMUTABLE'
-  | 'SALE_INCIDENT_NOT_FOUND'
-  | 'SALE_INCIDENT_REVIEWED'
+  // Sale with a hospital prescription in the name of someone else (035_retirar_anulaciones_incidencias_venta.sql, block 51260-51269) xd
+  | 'PRESCRIPTION_PATIENT_MISMATCH'
+  // SPEC-018 and ADM-28 (030_administracion_revision.sql, block 51230-51249; the void and incident numbers were withdrawn by 035) xd
   | 'PATIENT_RECORD_NOT_FOUND'
   | 'CATALOG_LOG_IMMUTABLE'
   | 'MINOR_INVALID'
@@ -124,8 +115,6 @@ export type ErrorCode =
   | 'SCHEDULE_ROOM_CONFLICT'
   | 'SCHEDULE_STRANDS_APPOINTMENTS'
   | 'SCHEDULE_UNCHANGED'
-  | 'ABSENCE_RULE'
-  | 'ABSENCE_OVERLAPS_APPOINTMENTS'
   | 'METHOD_NOT_ALLOWED'
   // Services, online part and check-in (019_servicios.sql, carril servicios-a; block 51160-51179) xd
   | 'ONLINE_SERVICE_NOT_BOOKABLE'
@@ -137,21 +126,16 @@ export type ErrorCode =
   | 'SERVICE_CHECKIN_ALREADY_DONE'
   | 'SERVICE_CHECKIN_WRONG_STATE'
   | 'SERVICE_CHECKIN_OUTSIDE_WINDOW'
-  | 'SERVICE_CHECKIN_NO_SLOT_TODAY'
   | 'SERVICE_TECHNICIAN_INVALID'
   // In-hospital service purchases (D-94 phase 9, 021_d94_servicios_hospital.sql, block 51120-51139), lane servicios-c xd
-  | 'SERVICE_NIGHT_IN_PERSON'
   | 'SERVICE_COLLECTION_EXPIRED'
   | 'SERVICE_NOT_COLLECTIBLE'
   | 'SERVICE_BUYER_MISMATCH'
   | 'SERVICE_PURCHASE_NOT_FOUND'
   | 'SERVICE_REGISTRATION_KEY_CONFLICT'
-  | 'SERVICE_INCIDENT_NOT_FOUND'
-  | 'SERVICE_INCIDENT_NOT_PENDING'
   | 'SERVICE_RESCHEDULE_NOT_ALLOWED'
   | 'SERVICE_NOT_SELLABLE'
   | 'SERVICE_START_RULE'
-  | 'SERVICE_MANDATORY_CHARGE_MISSING'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -159,7 +143,7 @@ export interface ApiError {
   message: string;
   /** Only with RATE_LIMITED from the sign-in: whole minutes (rounded up, at least 1) left of the lock on the access value; the same Retry-After header carries seconds. */
   retryAfterMinutes?: number;
-  /** Only with SCHEDULE_STRANDS_APPOINTMENTS and ABSENCE_OVERLAPS_APPOINTMENTS (027): the folios of the appointments in the way, at most 20 xd */
+  /** Only with SCHEDULE_STRANDS_APPOINTMENTS (027): the folios of the appointments in the way, at most 20 xd */
   folios?: string[];
 }
 
@@ -248,16 +232,6 @@ export interface ReceptionFollowUpItem {
   room: string | null;
   startAt: string;
   minutesElapsed: number;
-}
-
-/** GET /api/staff/admin-review (hospital network only; backed by the view vw_revision_administrador) */
-export interface AdminReviewItem {
-  kind: string;
-  referenceId: number;
-  date: string;
-  description: string;
-  occurrences: number;
-  status: string;
 }
 
 /** GET /api/staff/arrivals (receptionist, hospital network; backed by the view vw_llegadas_recepcion). Instants are ISO 8601 with offset -06:00 */
@@ -884,6 +858,8 @@ export interface ReceptionInProgressItem {
   windowEndsAt: string;
   canDeclare: boolean;
 }
+/** @deprecated D-142 withdrew the patient portal's prescription list: GET /api/patients/:id/prescriptions answers 404. Kept only so the front of
+ * PR 41 still compiles (it already falls back to an empty list); remove it once app/web stops importing it xd */
 export interface PatientPrescriptionItem {
   appointmentFolio: string;
   prescriptionFolio: string;
@@ -954,8 +930,6 @@ export interface CashierSaleRequest {
   prescriptionFolio?: string;
   prescriptionConfirmed?: boolean;
   antibioticRecorded?: boolean;
-  validityAndBalanceConfirmed?: boolean;
-  documentAction?: 'stamped_returned' | 'retained';
 }
 
 /** A receipt row (vw_recibos_caja) */
@@ -968,7 +942,6 @@ export interface CashierReceipt {
   buyerKind: 'patient' | 'walk_in' | 'name';
   prescriptionSource: 'hospital' | 'external' | null;
   prescriptionFolio: string | null;
-  documentAction: string | null;
   lineCount: number;
   total: number;
   status: string;
@@ -1021,7 +994,6 @@ export interface AdminService {
   specialties: string | null;
   onlineBookable: boolean;
   prescriptionRequired: boolean;
-  isCustom: boolean;
   active: boolean;
 }
 export interface AdminServiceCreate {
@@ -1041,7 +1013,7 @@ export interface AdminServicePatch {
   onlineBookable?: boolean;
   active?: boolean;
 }
-export type Fraction = 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI';
+export type Fraction = 'IV' | 'V' | 'VI';
 export interface AdminMedication {
   medicationId: number;
   name: string;
@@ -1260,15 +1232,15 @@ export interface PatientServiceResult {
   chartData: string | null;
 }
 
-// ---- Services, reception check-in (D-83, D-84, D-110; 019_servicios.sql, carril servicios-a). Hospital network and role receptionist; no result or clinical data (RN-14) xd
-/** GET /api/staff/services/today?date=YYYY-MM-DD: the day's services (a service the cashier added without a slot is listed while it waits, D-110) */
+// ---- Services, reception check-in (D-83, D-84; 019_servicios.sql, carril servicios-a). Hospital network and role receptionist; no result or clinical data (RN-14) xd
+/** GET /api/staff/services/today?date=YYYY-MM-DD: the day's services */
 export interface StaffServiceTodayItem {
   requestId: number;
   folio: string;
   customer: string;
   service: string;
   laboratory: string;
-  startAt: string | null;
+  startAt: string;
   endAt: string | null;
   state: ServiceRequestState;
   stateLabel: string;
@@ -1300,15 +1272,13 @@ export interface ServiceCheckInResponse {
   startAt: string;
   endAt: string;
   arrivedAt: string;
-  /** true when the check-in assigned the slot of a service the cashier added (D-110) */
-  slotAssigned: boolean;
 }
 
-// ---- In-hospital service purchases (D-94 phase 9; D-105 to D-111; 021_d94_servicios_hospital.sql and 031), lane servicios-c. Mounted under /api/staff behind
-// the hospital network check: /reception/service-purchases, /reception/service-requests/:id/reschedule, /cashier/service-*, /admin/service-incidents.
+// ---- In-hospital service purchases (D-94 phase 9; D-109; 021_d94_servicios_hospital.sql and 031), lane servicios-c. Mounted under /api/staff behind
+// the hospital network check: /reception/service-purchases, /reception/service-requests/:id/reschedule, /cashier/service-*.
 // Times are ISO 8601 with the -06:00 offset. Reception and the cashier never see results or clinical data xd
 
-/** One line of POST /api/staff/reception/service-purchases: a catalog service (never the custom one, D-108) at a 30-minute grid start; specialtyId only for a specialty service (D-96) */
+/** One line of POST /api/staff/reception/service-purchases: a catalog service at a 30-minute grid start; specialtyId only for a specialty service (D-96) */
 export interface ServicePurchaseLineRequest {
   serviceId: number;
   startAt: string;
@@ -1330,11 +1300,11 @@ export interface ServicePurchaseRequestLine {
   serviceId: number;
   service: string;
   laboratory: string;
-  startAt: string | null;
-  endAt: string | null;
+  startAt: string;
+  endAt: string;
   state: string;
   price: number;
-  payBefore: boolean;
+  /** null when the request is no longer pending collection (a same-key repeat of a collected purchase) xd */
   collectibleUntil: string | null;
 }
 
@@ -1360,7 +1330,7 @@ export interface ServicePurchaseStatus {
   bookedByRole: string;
   requestCount: number;
   total: number;
-  /** Pendiente de cobro | Cobro vencido | Realizado, por cobrar | Cobrada | No acudió */
+  /** Pendiente de cobro | Cobro vencido | Cobrada | No acudió */
   status: string;
   paidAt: string | null;
 }
@@ -1388,31 +1358,29 @@ export interface CashierServicePurchase {
   customerKind: 'patient' | 'walk_in';
   amount: number;
   pendingCount: number;
-  mandatoryCount: number;
 }
 
-/** GET /api/staff/cashier/service-lines?patientId=|walkInCustomerId=: what the cashier may collect; mandatory = the day sale must include it (PROVISIONAL, no ID 16) */
+/** GET /api/staff/cashier/service-lines?patientId=|walkInCustomerId=: what the cashier may collect */
 export interface CashierServiceLine {
   folio: string;
   requestId: number;
   service: string;
   laboratory: string;
-  startAt: string | null;
-  endAt: string | null;
+  startAt: string;
+  endAt: string;
   price: number;
-  payBefore: boolean;
   state: string;
   stateLabel: string;
   collectibleUntil: string | null;
-  incidentState: 'pending' | 'paid_later' | 'reviewed' | null;
-  mandatory: boolean;
+  /** @deprecated Withdrawn by D-119 and D-123 (every service is paid before it is performed): the server never sends it. Kept only so the front of
+   * PR 41 still compiles; remove it once app/web stops reading it xd */
+  mandatory?: boolean;
 }
 
-/** One line of POST /api/staff/cashier/service-sales: a medication, the collection of an existing request, or a service the cashier adds (D-94 point 4; description and reason only for the custom service, D-108) */
+/** One line of POST /api/staff/cashier/service-sales: a medication or the collection of an existing request (D-110: the cashier adds no service) */
 export type CashierServiceSaleLine =
   | { medicationId: number; quantity: number }
-  | { requestId: number }
-  | { serviceId: number; specialtyId?: number; description?: string; reason?: string };
+  | { requestId: number };
 
 /** POST /api/staff/cashier/service-sales: the sale of 012 extended with service lines; a buyer who only gives a name cannot buy services */
 export interface CashierServiceSaleRequest {
@@ -1426,19 +1394,17 @@ export interface CashierServiceSaleRequest {
   prescriptionFolio?: string;
   prescriptionConfirmed?: boolean;
   antibioticRecorded?: boolean;
-  validityAndBalanceConfirmed?: boolean;
-  documentAction?: 'stamped_returned' | 'retained';
 }
 
-/** A service line of a receipt (vw_lineas_servicio_recibo_caja): startAt is null for a service the cashier added until check-in assigns its slot (D-110) */
+/** A service line of a receipt (vw_lineas_servicio_recibo_caja) */
 export interface CashierReceiptServiceLine {
   lineNumber: number;
   requestId: number;
   serviceFolio: string;
   service: string;
   laboratory: string;
-  startAt: string | null;
-  endAt: string | null;
+  startAt: string;
+  endAt: string;
   state: string;
   unitPrice: number;
 }
@@ -1448,95 +1414,7 @@ export interface CashierServiceSaleResponse extends CashierSaleResponse {
   serviceLines: CashierReceiptServiceLine[];
 }
 
-/** GET /api/staff/admin/service-incidents and POST /api/staff/admin/service-incidents/:id/review (D-107): «Revisada» never forgives the debt */
-export interface ServicePaymentIncident {
-  incidentId: number;
-  folio: string;
-  requestId: number;
-  customer: string;
-  customerKind: 'patient' | 'walk_in';
-  service: string;
-  laboratory: string;
-  technician: string | null;
-  performedAt: string | null;
-  amount: number;
-  state: 'pending' | 'paid_later' | 'reviewed';
-  stateLabel: string;
-  recordedBy: string;
-  recordedAt: string;
-  reason: string;
-  paidSaleFolio: string | null;
-  paidAt: string | null;
-  reviewer: string | null;
-  reviewedAt: string | null;
-  reviewReason: string | null;
-}
-
-// ---- SPEC-016 sale void requests and review queue, SPEC-018 patient record, ADM-28 catalog change log (030_administracion_revision.sql) ----
-/** POST /api/staff/cashier/void-requests (cashier): a void request for one of the cashier's own finalized sales; an approved void only MARKS the sale (D-118; P-07 open) */
-export interface VoidRequestInput {
-  saleFolio: string;
-  reason: string;
-  evidence?: string | null;
-}
-export interface VoidRequestCreated {
-  requestId: number;
-  folio: string;
-  saleFolio: string;
-  status: 'pending';
-  requestedAt: string;
-}
-/** GET /api/staff/cashier/void-requests: only the cashier's own requests, newest first */
-export interface CashierVoidRequestItem {
-  requestId: number;
-  folio: string;
-  saleFolio: string;
-  saleTotal: number;
-  requestedAt: string;
-  reason: string;
-  evidence: string | null;
-  status: 'pending' | 'approved' | 'rejected';
-  decidedAt: string | null;
-  decisionReason: string | null;
-}
-/** POST /api/staff/admin/review/voids/:folio/decision (administrator): the reason is mandatory for approval and for rejection */
-export interface VoidDecisionInput {
-  decision: 'approved' | 'rejected';
-  reason: string;
-}
-export interface VoidDecisionResult {
-  requestId: number;
-  folio: string;
-  saleFolio: string;
-  status: 'approved' | 'rejected';
-  decidedAt: string;
-  decisionReason: string;
-  /** True when the latest request of the sale is approved; no money or stock moves (P-07) */
-  saleVoided: boolean;
-}
-export type ReviewQueueKind = 'void_request' | 'sale_incident' | 'custom_service_repeat';
-/** GET /api/staff/admin/review?type=&page=&pageSize= (administrator): only pending items; the total is the count of the home screen. It INCLUDES repeated custom-service descriptions (`custom_service_repeat`), which have no review or closing yet (ADM-18 not built), so they stay counted until the repetition stops existing */
-export interface ReviewQueueItem {
-  kind: ReviewQueueKind;
-  kindLabel: string;
-  referenceId: number;
-  folio: string | null;
-  createdAt: string;
-  description: string;
-  occurrences: number;
-  status: 'pending' | 'open' | 'repeated';
-  saleFolio: string | null;
-  saleTotal: number | null;
-  requester: string | null;
-  evidence: string | null;
-}
-/** POST /api/staff/admin/review/sale-incidents/:id/review */
-export interface SaleIncidentReviewResult {
-  incidentId: number;
-  status: 'reviewed';
-  reviewedAt: string;
-  reviewReason: string;
-}
+// ---- SPEC-018 patient record, ADM-28 catalog change log (030_administracion_revision.sql; the sale void requests and the review queue were withdrawn by 035) ----
 /** GET /api/staff/admin/records/patients/:id (administrator; D-35, D-42: never a consultation in progress or the content of an incomplete one; no log row, P-12) */
 export interface PatientRecord {
   header: { patientId: number; fullName: string; birthDate: string; age: number; gender: string | null; email: string | null; phone: string | null; bloodType: string | null; hasAccount: boolean; active: boolean };
@@ -1556,7 +1434,7 @@ export interface PatientRecord {
     fulfillment: string; resultSummary: string | null;
   }>;
   payments: Array<{ kind: 'consultation_payment' | 'service_payment' | 'refund'; reference: string; amount: number; occurredAt: string; status: string }>;
-  sales: Array<{ folio: string; soldAt: string; cashierId: string; total: number; voided: boolean }>;
+  sales: Array<{ folio: string; soldAt: string; cashierId: string; total: number }>;
 }
 /** GET /api/staff/tickets/patients/:id (reception and administrator, D-113; D-147): what the patient already paid for services and medications, summed (fn_ticket_paciente). No payments, sale details or clinical content */
 export interface PatientTicket {
@@ -1625,7 +1503,7 @@ export interface FreeAppointmentResponse {
   startAt: string;
 }
 
-// Doctor schedules by blocks and absences (SPEC-011, 027_personal_horarios.sql). Times are local "HH:MM", dates local "YYYY-MM-DD" xd
+// Doctor schedules by blocks (SPEC-011, 027, no absences, D-132). Times are local "HH:MM", dates local "YYYY-MM-DD" xd
 export interface ScheduleBlockItem {
   blockId: number;
   doctorId: number;
@@ -1666,21 +1544,4 @@ export interface RoomOption {
   code: string;
   name: string;
   floor: number | null;
-}
-export interface DoctorAbsenceItem {
-  absenceId: number;
-  doctorId: number;
-  startDate: string;
-  startTime: string | null;
-  endDate: string;
-  endTime: string | null;
-  reason: string | null;
-}
-/** POST /api/staff/reception/doctors/:doctorId/absences: without times the absence covers whole days */
-export interface AddAbsenceRequest {
-  startDate: string;
-  startTime?: string;
-  endDate: string;
-  endTime?: string;
-  reason?: string;
 }

@@ -1,11 +1,11 @@
 /*
   prueba_compras_servicios_hospital.sql xd
   Prueba autocontenida de la compra de servicios en el hospital (021_d94_servicios_hospital.sql y 031, D-94 fase 9, D-105 a D-111, SPEC-007 seccion
-  «Compra en el hospital (D-94)»): registro por recepcion (P1), reprogramacion (P2), venta de caja con servicios (P3), revision de la incidencia (P5),
+  «Compra en el hospital (D-94)»): registro por recepcion (P1), reprogramacion (P2), venta de caja con servicios (P3), revision retirada (D-110, 036),
   lecturas de caja, recepcion y administracion, y permisos de la aplicacion (D-51) xd
   Crea sus propios servicios, especialidad, medicamento, pacientes y cliente con el prefijo 'PruebaCatD94' (prueba_catalogos_admin tolera los servicios inactivos 'PruebaCat%') y un numero de corrida nuevo, asi que se puede correr varias
   veces. Toda regla de tiempo se prueba por los procedimientos _con_referencia con instantes fijos en UTC (dia local 2030-03-04 y siguientes, hora
-  local = UTC - 6), nunca con el reloj de pared. La llegada, el Realizado y la incidencia del sistema se siembran como dbo: son del carril servicios-a xd
+  local = UTC - 6), nunca con el reloj de pared. La llegada y el Realizado se siembran como dbo: son del carril servicios-a xd
   Uso: sqlcmd -b -I -d <base_de_prueba> -i prueba_compras_servicios_hospital.sql (termina con error si algun caso falla) xd
   Corre solo en una COPIA de prueba: no lleva USE y rechaza Hospital, Hospital_tarea4, HospRevLleg y las bases del sistema. No desactiva disparadores ni
   restricciones ni borra filas xd
@@ -25,7 +25,7 @@ GO
 CREATE TABLE #res (caso nvarchar(200) NOT NULL, ok bit NOT NULL);
 CREATE TABLE #ctx (k varchar(30) NOT NULL PRIMARY KEY, v nvarchar(600) NULL);
 CREATE TABLE #rec (saleId int, folio varchar(20), soldAt datetime2(3), cashierId varchar(20), buyer nvarchar(400), buyerKind varchar(10), prescriptionSource varchar(10),
-                   prescriptionFolio varchar(20), documentAction varchar(16), lineCount int, total decimal(12,2), status nvarchar(30), alreadyCollected bit);
+                   prescriptionFolio varchar(20), lineCount int, total decimal(12,2), status nvarchar(30), alreadyCollected bit);
 CREATE TABLE #s_med (id int, nombre nvarchar(120), fraccion varchar(3), receta bit, antibiotico bit, existencia int);
 CREATE TABLE #s_stock (id int, existencia int);
 GO
@@ -94,12 +94,11 @@ BEGIN
     SET NOCOUNT ON;
     DECLARE @v nvarchar(800) = CONCAT(
         (SELECT COUNT(*) FROM dbo.venta), N'/', (SELECT COUNT(*) FROM dbo.linea_venta), N'/', (SELECT COUNT(*) FROM dbo.reserva_servicio), N'/',
-        (SELECT COUNT(*) FROM dbo.solicitud_servicio), N'/', (SELECT COUNT(*) FROM dbo.incidencia_servicio_sin_pagar), N'/', (SELECT COUNT(*) FROM dbo.bitacora_solicitud_servicio), N'/',
+        (SELECT COUNT(*) FROM dbo.solicitud_servicio), N'/', (SELECT COUNT(*) FROM dbo.bitacora_solicitud_servicio), N'/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.venta ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.linea_venta ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.reserva_servicio ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.solicitud_servicio ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
-        CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.incidencia_servicio_sin_pagar ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.bitacora_solicitud_servicio ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), N'/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT id_medicamento, existencia FROM dbo.medicamento ORDER BY id_medicamento FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2));
     DELETE FROM #ctx WHERE k = @nombre;
@@ -119,7 +118,7 @@ BEGIN
         INSERT INTO #ctx (k, v) VALUES ('#igual', CAST(@ok AS nvarchar(1)));
         RETURN;
     END;
-    EXEC #verificar @caso, @ok, N'el rechazo escribio ventas, compras, solicitudes, incidencias, bitacora o cambio una existencia';
+    EXEC #verificar @caso, @ok, N'el rechazo escribio ventas, compras, solicitudes, bitacora o cambio una existencia';
 END;
 GO
 
@@ -167,24 +166,22 @@ WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @codig
 INSERT INTO dbo.especialidad (nombre, codigo_institucional, precio_consulta, activo) VALUES (@pref + N'E', @codigo, 500.00, 1);
 DECLARE @esp int = SCOPE_IDENTITY();
 DECLARE @esp2 int = (SELECT TOP (1) id_especialidad FROM dbo.especialidad WHERE activo = 1 AND id_especialidad <> @esp ORDER BY id_especialidad);
-DECLARE @sp int = (SELECT id_servicio FROM dbo.servicio WHERE es_personalizado = 1 AND activo = 1);
 INSERT INTO #ctx (k, v) VALUES ('run', CAST(@run AS nvarchar(10))), ('pref', @pref), ('usuario_app', @usuario), ('rc', CAST(@rc AS nvarchar(20))),
-    ('cj', CAST(@cj AS nvarchar(20))), ('ad', CAST(@ad AS nvarchar(20))), ('esp', CAST(@esp AS nvarchar(20))), ('esp2', CAST(@esp2 AS nvarchar(20))),
-    ('sp', CAST(@sp AS nvarchar(20)));
-SET @ok = CASE WHEN @usuario IS NOT NULL AND @rc IS NOT NULL AND @cj IS NOT NULL AND @ad IS NOT NULL AND @tec IS NOT NULL AND @esp2 IS NOT NULL AND @sp IS NOT NULL THEN 1 ELSE 0 END;
-EXEC #verificar N'Preparacion: usuario de la aplicacion, REC-00001, CAJ-00001, ADM-00001, un tecnico, dos especialidades y el servicio personalizado', @ok,
-    N'faltan cuentas, tecnico, especialidades o el personalizado de la semilla';
+    ('cj', CAST(@cj AS nvarchar(20))), ('ad', CAST(@ad AS nvarchar(20))), ('esp', CAST(@esp AS nvarchar(20))), ('esp2', CAST(@esp2 AS nvarchar(20)));
+SET @ok = CASE WHEN @usuario IS NOT NULL AND @rc IS NOT NULL AND @cj IS NOT NULL AND @ad IS NOT NULL AND @tec IS NOT NULL AND @esp2 IS NOT NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'Preparacion: usuario de la aplicacion, REC-00001, CAJ-00001, ADM-00001, un tecnico, dos especialidades', @ok,
+    N'faltan cuentas, tecnico, especialidades de la semilla';
 
--- Servicios de la corrida: S1 general que se paga antes (150), S0 general de pago despues (80, bandera apagada), SE de especialidad ligado a @esp (200),
+-- Servicios de la corrida: S1 general (150), S0 general (80), SE de especialidad ligado a @esp (200),
 -- SI inactivo. Se insertan como dbo para no depender del catalogo de 007 xd
-INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, se_paga_antes, activo) VALUES (@pref + N'S1', 150.00, 'general', 0, 1, 1);
+INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, activo) VALUES (@pref + N'S1', 150.00, 'general', 0, 1);
 INSERT INTO #ctx (k, v) VALUES ('s1', CAST(SCOPE_IDENTITY() AS nvarchar(20)));
-INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, se_paga_antes, activo) VALUES (@pref + N'S0', 80.00, 'general', 0, 0, 1);
+INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, activo) VALUES (@pref + N'S0', 80.00, 'general', 0, 1);
 INSERT INTO #ctx (k, v) VALUES ('s0', CAST(SCOPE_IDENTITY() AS nvarchar(20)));
-INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, se_paga_antes, activo) VALUES (@pref + N'SE', 200.00, 'specialty', 0, 1, 1);
+INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, activo) VALUES (@pref + N'SE', 200.00, 'specialty', 0, 1);
 INSERT INTO #ctx (k, v) VALUES ('se', CAST(SCOPE_IDENTITY() AS nvarchar(20)));
 INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo) VALUES (@esp, CAST((SELECT v FROM #ctx WHERE k = 'se') AS int), 1);
-INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, se_paga_antes, activo) VALUES (@pref + N'SI', 60.00, 'general', 0, 1, 0);
+INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, activo) VALUES (@pref + N'SI', 60.00, 'general', 0, 0);
 INSERT INTO #ctx (k, v) VALUES ('si', CAST(SCOPE_IDENTITY() AS nvarchar(20)));
 
 -- Medicamento de fraccion VI (10.00) con 100 piezas, por los procedimientos del administrador xd
@@ -232,28 +229,27 @@ EXEC #registro N'P1 forma: llave desconocida (51009)', 51009, N'{run}-x4', N'@id
 EXEC #registro N'P1 forma: inicio sin desfase (51009)', 51009, N'{run}-x5', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00"}]', N'150.00', N'2030-03-04T16:00:00';
 EXEC #registro N'P1 forma: el mismo servicio dos veces en el mismo horario (51009)', 51009, N'{run}-x6', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00-06:00"},{"idServicio":{s1},"inicio":"2030-03-04T18:00:00Z"}]', N'300.00', N'2030-03-04T16:00:00';
 EXEC #registro N'P1 rejilla: inicio a las 12:10 (51131)', 51131, N'{run}-x7', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-04T12:10:00-06:00"}]', N'150.00', N'2030-03-04T16:00:00';
-EXEC #registro N'D-94-1 N1: recepcion a las 21:00:00.000 local no registra (51120, PROVISIONAL sin ID 9)', 51120, N'{run}-x8', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-05T12:00:00-06:00"}]', N'150.00', N'2030-03-05T03:00:00';
-EXEC #registro N'D-94-1 N1: recepcion a las 06:59:59.999 local no registra (51120)', 51120, N'{run}-x9', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-05T12:00:00-06:00"}]', N'150.00', N'2030-03-05T12:59:59.999';
 EXEC #registro N'P1 persona: paciente inactivo (51007)', 51007, N'{run}-xa', N'@id_paciente = {poff}', N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00-06:00"}]', N'150.00', N'2030-03-04T16:00:00';
 EXEC #registro N'P1 persona: paciente inexistente (51038)', 51038, N'{run}-xb', N'@id_paciente = 2147483647', N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00-06:00"}]', N'150.00', N'2030-03-04T16:00:00';
 EXEC #registro N'P1 persona: cliente sin cuenta inexistente (51038)', 51038, N'{run}-xc', N'@id_cliente_sin_cuenta = 2147483647', N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00-06:00"}]', N'150.00', N'2030-03-04T16:00:00';
-EXEC #registro N'D-108: recepcion no ofrece el Servicio personalizado (51130)', 51130, N'{run}-xd', N'@id_paciente = {p}', N'[{"idServicio":{sp},"inicio":"2030-03-04T12:00:00-06:00"}]', N'100.00', N'2030-03-04T16:00:00';
 EXEC #registro N'P1 servicio inactivo (51130)', 51130, N'{run}-xe', N'@id_paciente = {p}', N'[{"idServicio":{si},"inicio":"2030-03-04T12:00:00-06:00"}]', N'60.00', N'2030-03-04T16:00:00';
 EXEC #registro N'D-96: servicio de especialidad sin especialidad (51130)', 51130, N'{run}-xf', N'@id_paciente = {p}', N'[{"idServicio":{se},"inicio":"2030-03-04T12:00:00-06:00"}]', N'200.00', N'2030-03-04T16:00:00';
 EXEC #registro N'D-96: servicio de especialidad con una especialidad no ligada (51130)', 51130, N'{run}-xg', N'@id_paciente = {p}', N'[{"idServicio":{se},"inicio":"2030-03-04T12:00:00-06:00","idEspecialidad":{esp2}}]', N'200.00', N'2030-03-04T16:00:00';
 EXEC #registro N'D-96: servicio general con especialidad (51130)', 51130, N'{run}-xh', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00-06:00","idEspecialidad":{esp}}]', N'150.00', N'2030-03-04T16:00:00';
 EXEC #registro N'P1 ventana: inicio antes del siguiente espacio (10:30 con referencia 10:15, 51131)', 51131, N'{run}-xi', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-04T10:00:00-06:00"}]', N'150.00', N'2030-03-04T16:15:00';
 EXEC #registro N'P1 ventana: inicio a mas de tres meses (51131)', 51131, N'{run}-xj', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-06-05T12:00:00-06:00"}]', N'150.00', N'2030-03-04T16:00:00';
-EXEC #registro N'D-94-1 N2: inicio a las 21:00 local solo en linea (51120)', 51120, N'{run}-xk', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-04T21:00:00-06:00"}]', N'150.00', N'2030-03-04T16:00:00';
 EXEC #registro N'P-24 provisional: inicio a las 13:30 abarca dos turnos (51131)', 51131, N'{run}-xl', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-04T13:30:00-06:00"}]', N'150.00', N'2030-03-04T16:00:00';
 EXEC #registro N'P1 total distinto del de la pantalla (51028)', 51028, N'{run}-xm', N'@id_paciente = {p}', N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00-06:00"}]', N'149.00', N'2030-03-04T16:00:00';
 EXEC #igual N'P1: ningun rechazo escribio nada (fotografia)', 'f1';
+-- D-94-1 retirado: recepcion registra a cualquier hora (no hay regla de noche) xd
+EXEC #registro N'Sin regla de noche: recepcion registra a las 21:00:00.000 local (antes 51120)', 0, N'{run}-x8', N'@id_paciente = {p2}', N'[{"idServicio":{s1},"inicio":"2030-03-05T12:00:00-06:00"}]', N'150.00', N'2030-03-05T03:00:00';
+EXEC #registro N'Sin regla de noche: recepcion registra a las 06:59:59.999 local (antes 51120)', 0, N'{run}-x9', N'@id_paciente = {p2}', N'[{"idServicio":{s1},"inicio":"2030-03-06T12:00:00-06:00"}]', N'150.00', N'2030-03-05T12:59:59.999';
 GO
 
 -- ===== P1: compras validas xd
 DECLARE @ok bit, @sql nvarchar(max), @clave varchar(40) = (SELECT v FROM #ctx WHERE k = 'run') + '-A';
 -- Compra A del paciente P a las 20:59:59.999 local del dia anterior? No: a las 10:00 del dia D, tres servicios: S1 12:00, S0 12:00 y SE 13:00 (430.00) xd
-EXEC #registro N'P1: recepcion registra la compra A (S1 y SE se pagan antes, S0 despues)', 0, N'{run}-A', N'@id_paciente = {p}',
+EXEC #registro N'P1: recepcion registra la compra A (S1, S0 y SE, todas Pendiente de cobro)', 0, N'{run}-A', N'@id_paciente = {p}',
     N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00-06:00"},{"idServicio":{s0},"inicio":"2030-03-04T12:00:00-06:00"},{"idServicio":{se},"inicio":"2030-03-04T13:00:00-06:00","idEspecialidad":{esp}}]',
     N'430.00', N'2030-03-04T16:00:00';
 EXEC #solicitud 'a1', @clave, 's1'; EXEC #solicitud 'a0', @clave, 's0'; EXEC #solicitud 'ae', @clave, 'se';
@@ -264,8 +260,8 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.reserva_servicio WHERE clave_regis
                             AND folio LIKE 'SRV-2030-[0-9][0-9][0-9][0-9][0-9][0-9]' AND fecha_creacion = '2030-03-04T16:00:00')
                 AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @a1) = 'pending_collection'
                 AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @ae) = 'pending_collection'
-                AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @a0) = 'to_perform' THEN 1 ELSE 0 END;
-EXEC #verificar N'D-94-3: la compra nace con folio SRV del ano local; Pendiente de cobro con la bandera encendida y Por realizar sin pago con la bandera apagada', @ok, N'estado o folio inesperado';
+                AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @a0) = 'pending_collection' THEN 1 ELSE 0 END;
+EXEC #verificar N'D-94-3: la compra nace con folio SRV del ano local y las tres solicitudes Pendiente de cobro', @ok, N'estado o folio inesperado';
 SET @ok = CASE WHEN (SELECT precio_unitario FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @a1) = 150.00
                 AND (SELECT precio_unitario FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @ae) = 200.00
                 AND (SELECT nombre_laboratorio_congelado FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @a1) = N'Laboratorio de Servicios generales'
@@ -288,26 +284,26 @@ EXEC #registro N'Idempotencia: la misma clave con otra persona (51126)', 51126, 
     N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00-06:00"},{"idServicio":{s0},"inicio":"2030-03-04T12:00:00-06:00"},{"idServicio":{se},"inicio":"2030-03-04T13:00:00-06:00","idEspecialidad":{esp}}]',
     N'430.00', N'2030-03-04T16:05:00';
 EXEC #igual N'Idempotencia: los rechazos 51126 no escribieron nada', 'f2';
--- Compra B (P, S1 a las 12:00) a las 20:59:59.999 local del dia anterior: el limite de la noche es exclusivo a las 21:00 xd
-EXEC #registro N'D-94-1: a las 20:59:59.999 local recepcion si registra (compra B, S1 del dia D a las 12:00)', 0, N'{run}-B', N'@id_paciente = {p}',
+-- Compra B (P, S1 a las 12:00) registrada a las 20:59:59.999 local del dia anterior; despues vence sin cobrarse (D-94-5) xd
+EXEC #registro N'Compra B: recepcion registra S1 del dia D a las 12:00', 0, N'{run}-B', N'@id_paciente = {p}',
     N'[{"idServicio":{s1},"inicio":"2030-03-04T12:00:00-06:00"}]', N'150.00', N'2030-03-04T02:59:59.999';
 DECLARE @clave_b nvarchar(60) = (SELECT v FROM #ctx WHERE k = 'run') + N'-B', @clave_c nvarchar(60) = (SELECT v FROM #ctx WHERE k = 'run') + N'-C';
 EXEC #solicitud 'b1', @clave_b, 's1';
--- Compra C del cliente sin cuenta: S0 de pago despues (PROVISIONAL sin ID 4 (a)) y S1 a las 07:00:00.000 local del dia D xd
-EXEC #registro N'Sin ID 4 (a) PROVISIONAL: un cliente sin cuenta compra un servicio de pago despues; a las 07:00:00.000 local ya es de dia', 0, N'{run}-C', N'@id_cliente_sin_cuenta = {c}',
+-- Compra C del cliente sin cuenta: S0 y S1 a las 07:00:00.000 local del dia D xd
+EXEC #registro N'Sin ID 4 (a) PROVISIONAL: un cliente sin cuenta compra dos servicios', 0, N'{run}-C', N'@id_cliente_sin_cuenta = {c}',
     N'[{"idServicio":{s0},"inicio":"2030-03-04T12:00:00-06:00"},{"idServicio":{s1},"inicio":"2030-03-04T15:00:00-06:00"}]', N'230.00', N'2030-03-04T13:00:00';
 EXEC #solicitud 'c0', @clave_c, 's0';
 EXEC #solicitud 'c1', @clave_c, 's1';
-SET @ok = CASE WHEN (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = CAST((SELECT v FROM #ctx WHERE k = 'c0') AS int)) = 'to_perform'
+SET @ok = CASE WHEN (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = CAST((SELECT v FROM #ctx WHERE k = 'c0') AS int)) = 'pending_collection'
                 AND EXISTS (SELECT 1 FROM dbo.reserva_servicio WHERE clave_registro = ((SELECT v FROM #ctx WHERE k = 'run') + '-C') COLLATE Latin1_General_BIN2 AND id_cliente_sin_cuenta = CAST((SELECT v FROM #ctx WHERE k = 'c') AS int)) THEN 1 ELSE 0 END;
-EXEC #verificar N'Sin ID 4 (a): la compra del cliente sin cuenta queda a su nombre y S0 nace Por realizar sin pago', @ok, N'compra C inesperada';
+EXEC #verificar N'Sin ID 4 (a): la compra del cliente sin cuenta queda a su nombre y S0 nace Pendiente de cobro', @ok, N'compra C inesperada';
 GO
 
 -- ===== Lecturas de caja y recepcion (funciones con @ref) xd
 DECLARE @ok bit, @a1 int = (SELECT v FROM #ctx WHERE k = 'a1'), @ae int = (SELECT v FROM #ctx WHERE k = 'ae'), @a0 int = (SELECT v FROM #ctx WHERE k = 'a0');
 DECLARE @folioA varchar(20) = (SELECT folio FROM dbo.reserva_servicio WHERE clave_registro = ((SELECT v FROM #ctx WHERE k = 'run') + '-A') COLLATE Latin1_General_BIN2);
 INSERT INTO #ctx (k, v) VALUES ('folioA', @folioA);
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.fn_caja_lineas_por_cobrar('2030-03-04T18:15:00') WHERE requestId = @a1 AND payBefore = 1 AND stateLabel = N'Pendiente de cobro'
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.fn_caja_lineas_por_cobrar('2030-03-04T18:15:00') WHERE requestId = @a1 AND stateLabel = N'Pendiente de cobro'
                             AND collectibleUntil = '2030-03-04T18:15:00' AND price = 150.00)
                 AND NOT EXISTS (SELECT 1 FROM dbo.fn_caja_lineas_por_cobrar('2030-03-04T18:15:00.001') WHERE requestId = @a1)
                 AND EXISTS (SELECT 1 FROM dbo.fn_caja_lineas_por_cobrar('2030-03-04T18:15:00.001') WHERE requestId = @ae) THEN 1 ELSE 0 END;
@@ -318,13 +314,11 @@ SET @ok = CASE WHEN (SELECT status FROM dbo.fn_estado_compra_servicio('2030-03-0
                 AND (SELECT pendingCount FROM dbo.fn_caja_compras_por_cobrar('2030-03-04T17:00:00') WHERE folio = @folioA) = 3 THEN 1 ELSE 0 END;
 EXEC #verificar N'REC-23 y D-109: la etiqueta derivada pasa de Pendiente de cobro a Cobro vencido; la caja suma 430.00 en 3 lineas', @ok, N'etiqueta o suma inesperada';
 EXEC #columnas N'Vista: vw_caja_lineas_por_cobrar', N'SELECT * FROM dbo.vw_caja_lineas_por_cobrar',
-    N'folio,requestId,patientId,customerId,customer,serviceId,service,laboratory,startAt,endAt,price,payBefore,state,stateLabel,collectibleUntil,incidentId,incidentState,mandatory';
+    N'folio,requestId,patientId,customerId,customer,serviceId,service,laboratory,startAt,endAt,price,state,stateLabel,collectibleUntil';
 EXEC #columnas N'Vista: vw_caja_compras_por_cobrar', N'SELECT * FROM dbo.vw_caja_compras_por_cobrar',
-    N'folio,registeredAt,patientId,customerId,customer,customerKind,amount,pendingCount,mandatoryCount';
+    N'folio,registeredAt,patientId,customerId,customer,customerKind,amount,pendingCount';
 EXEC #columnas N'Vista: vw_estado_compra_servicio', N'SELECT * FROM dbo.vw_estado_compra_servicio',
     N'folio,registeredAt,patientId,customerId,customer,customerKind,bookedByRole,requestCount,total,status,paidAt';
-EXEC #columnas N'Vista: vw_admin_incidencias_servicio', N'SELECT * FROM dbo.vw_admin_incidencias_servicio',
-    N'incidentId,folio,requestId,customer,customerKind,service,laboratory,technician,performedAt,amount,state,stateLabel,recordedBy,recordedAt,reason,paidSaleFolio,paidAt,reviewer,reviewedAt,reviewReason';
 EXEC #columnas N'Vista: vw_lineas_servicio_recibo_caja', N'SELECT * FROM dbo.vw_lineas_servicio_recibo_caja',
     N'saleId,folio,lineNumber,requestId,serviceFolio,service,laboratory,startAt,endAt,state,unitPrice';
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.columns AS c WHERE c.object_id IN (OBJECT_ID(N'dbo.vw_caja_lineas_por_cobrar'), OBJECT_ID(N'dbo.vw_caja_compras_por_cobrar'),
@@ -343,7 +337,6 @@ EXEC #cobro N'P3 forma: la misma solicitud dos veces (51009)', 51009, N'{run}-v0
 EXEC #cobro N'H9 y RN-16: un comprador que solo da su nombre no compra servicios (51124)', 51124, N'{run}-v0', N'@nombre_cliente = N''Comprador''', N'[{"idSolicitudServicio":{a1}}]', N'150.00', N'2030-03-04T17:00:00';
 EXEC #cobro N'P3: otra persona no cobra la compra de P (51124)', 51124, N'{run}-v0', N'@id_paciente = {p2}', N'[{"idSolicitudServicio":{a1}}]', N'150.00', N'2030-03-04T17:00:00';
 EXEC #cobro N'P3: solicitud inexistente (51125)', 51125, N'{run}-v0', N'@id_paciente = {p}', N'[{"idSolicitudServicio":2147483647}]', N'150.00', N'2030-03-04T17:00:00';
-EXEC #cobro N'D-94-1 y D-106: de noche (22:00 local) la caja no cobra servicios (51120)', 51120, N'{run}-v0', N'@id_paciente = {p}', N'[{"idSolicitudServicio":{a1}}]', N'150.00', N'2030-03-05T04:00:00';
 EXEC #cobro N'D-94-5: cobro de un Pendiente de cobro en s+15:00.001 (51121)', 51121, N'{run}-v0', N'@id_paciente = {p}', N'[{"idSolicitudServicio":{a1}}]', N'150.00', N'2030-03-04T18:15:00.001';
 EXEC #cobro N'P3: total distinto del de la pantalla (51028)', 51028, N'{run}-v0', N'@id_paciente = {p}', N'[{"idSolicitudServicio":{a1}}]', N'149.00', N'2030-03-04T17:00:00';
 EXEC #igual N'P3: ningun rechazo escribio nada (fotografia)', 'f3';
@@ -376,8 +369,15 @@ SET @ok = CASE WHEN (SELECT itemName FROM dbo.vw_lineas_recibo_caja WHERE saleId
                 AND (SELECT serviceFolio FROM dbo.vw_lineas_servicio_recibo_caja WHERE saleId = @v1 AND requestId = @a1) = (SELECT v FROM #ctx WHERE k = 'folioA') THEN 1 ELSE 0 END;
 EXEC #verificar N'H1 (031): el recibo muestra el nombre congelado aunque se renombre el servicio, y la linea de servicio lleva su folio SRV', @ok, N'nombre vivo o folio faltante';
 UPDATE dbo.servicio SET nombre = LEFT(nombre, LEN(nombre) - 1) WHERE id_servicio = CAST((SELECT v FROM #ctx WHERE k = 's1') AS int);
--- La venta solo de medicamentos de noche sigue (D-94 punto 1: de noche la caja vende medicamentos) xd
-EXEC #cobro N'D-94-1: a las 22:00 local la venta solo de medicamentos se completa', 0, N'{run}-v3', N'@id_paciente = {p2}', N'[{"idMedicamento":{m},"cantidad":1}]', N'10.00', N'2030-03-05T04:00:00';
+-- La venta solo de medicamentos de noche sigue xd
+EXEC #cobro N'A las 22:00 local la venta solo de medicamentos se completa', 0, N'{run}-v3', N'@id_paciente = {p2}', N'[{"idMedicamento":{m},"cantidad":1}]', N'10.00', N'2030-03-05T04:00:00';
+-- D-83 (camino A, sin regla de noche): la caja tambien cobra de noche un servicio Pendiente de cobro (compra x8 de P2, S1 del dia D+1 a las 12:00) xd
+DECLARE @clave_x8 nvarchar(60) = (SELECT v FROM #ctx WHERE k = 'run') + N'-x8';
+EXEC #solicitud 'x8', @clave_x8, 's1';
+EXEC #cobro N'D-83: a las 23:00 local la caja cobra un servicio Pendiente de cobro', 0, N'{run}-v3n', N'@id_paciente = {p2}', N'[{"idSolicitudServicio":{x8}}]', N'150.00', N'2030-03-05T05:00:00';
+SET @ok = CASE WHEN (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = CAST((SELECT v FROM #ctx WHERE k = 'x8') AS int)) = 'to_perform'
+                AND (SELECT total FROM #rec) = 150.00 THEN 1 ELSE 0 END;
+EXEC #verificar N'D-83: el cobro de noche pasa la solicitud a Por realizar', @ok, N'la solicitud no quedo Por realizar o el total cambio';
 GO
 
 -- ===== C-27 / D-109: compra vencida, reprogramacion (P2) y cobro en el horario nuevo xd
@@ -387,12 +387,10 @@ SET NOCOUNT ON;
 DECLARE @sql nvarchar(max);
 SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {ae}, @nuevo_inicio = ''2030-03-04T15:00:00-06:00'', @fecha_referencia = ''2030-03-04T19:15:00'';';
 EXEC #esperar N'PROVISIONAL (lectura de D-109): no se reprograma antes de que venza el cobro, en s+15 exacto (51129)', @sql, 51129;
-SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {a0}, @nuevo_inicio = ''2030-03-04T15:00:00-06:00'', @fecha_referencia = ''2030-03-04T19:20:00'';';
+SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {a1}, @nuevo_inicio = ''2030-03-04T15:00:00-06:00'', @fecha_referencia = ''2030-03-04T19:20:00'';';
 EXEC #esperar N'P2: una solicitud Por realizar no se reprograma (51129)', @sql, 51129;
 SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = 2147483647, @nuevo_inicio = ''2030-03-04T15:00:00-06:00'', @fecha_referencia = ''2030-03-04T19:20:00'';';
 EXEC #esperar N'P2: solicitud inexistente (51125)', @sql, 51125;
-SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {ae}, @nuevo_inicio = ''2030-03-04T21:00:00-06:00'', @fecha_referencia = ''2030-03-04T19:20:00'';';
-EXEC #esperar N'P2 N2: un horario nuevo de noche (51120)', @sql, 51120;
 SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {ae}, @nuevo_inicio = ''2030-03-04T20:30:00-06:00'', @fecha_referencia = ''2030-03-04T19:20:00'';';
 EXEC #esperar N'P2: un horario nuevo que abarca dos turnos (51131)', @sql, 51131;
 SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = {ae}, @nuevo_inicio = ''2030-03-04T13:00:00-06:00'', @fecha_referencia = ''2030-03-04T19:20:00'';';
@@ -441,131 +439,34 @@ SET @ok = CASE WHEN (SELECT fecha_inicio_programado FROM dbo.solicitud_servicio 
 EXEC #verificar N'Revision 5: la compra E quedo en su horario nuevo', @ok, N'horario';
 GO
 
--- ===== D-94 punto 2, D-105, D-107: servicio de pago despues, Realizado, por cobrar, incidencia, cargo obligatorio y revision xd
-DECLARE @ok bit, @sql nvarchar(max), @a0 int = (SELECT v FROM #ctx WHERE k = 'a0'), @rc int = (SELECT v FROM #ctx WHERE k = 'rc'), @ad int = (SELECT v FROM #ctx WHERE k = 'ad');
+-- ===== Cobro solo de Pendiente de cobro (D-110 retirado, 036): una solicitud Por realizar o Realizada sin pago no se cobra xd
+DECLARE @ok bit, @a0 int = (SELECT v FROM #ctx WHERE k = 'a0'), @rc int = (SELECT v FROM #ctx WHERE k = 'rc');
 DECLARE @tec int = (SELECT TOP (1) t.id_tecnico FROM dbo.tecnico AS t JOIN dbo.empleado AS e ON e.id_empleado = t.id_tecnico WHERE e.activo = 1 ORDER BY t.id_tecnico);
--- Llegada y Realizado sembrados como dbo (la llegada y el barrido son de servicios-a): llega 11:55 local, termina 13:00 local xd
-UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'arrival_registered', id_tecnico_realiza = @tec, fecha_asignacion_tecnico = '2030-03-04T17:55:00', id_cuenta_asigna_tecnico = @rc
-WHERE id_solicitud_servicio = @a0;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.fn_caja_lineas_por_cobrar('2030-03-04T18:30:00') WHERE requestId = @a0 AND stateLabel = N'En atención, por cobrar' AND payBefore = 0) THEN 1 ELSE 0 END;
-EXEC #verificar N'D-94-2: un servicio de pago despues en atencion aparece por cobrar en caja', @ok, N'no aparece';
+-- Estados sembrados como dbo (la llegada y el Realizado son de servicios-a) xd
+UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'to_perform' WHERE id_solicitud_servicio = @a0;
+EXEC #foto 'f6a';
+EXEC #cobro N'10c: una solicitud Por realizar sin pagar no se cobra (51123)', 51123, N'{run}-v7', N'@id_paciente = {p}', N'[{"idSolicitudServicio":{a0}}]', N'80.00', N'2030-03-04T17:00:00';
+EXEC #igual N'10c: ese rechazo no escribio nada', 'f6a';
+UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'arrival_registered', id_tecnico_realiza = @tec, fecha_asignacion_tecnico = '2030-03-04T17:55:00', id_cuenta_asigna_tecnico = @rc WHERE id_solicitud_servicio = @a0;
+EXEC #foto 'f6b';
+EXEC #cobro N'10c: una solicitud con llegada registrada sin pagar no se cobra (51123)', 51123, N'{run}-v7', N'@id_paciente = {p}', N'[{"idSolicitudServicio":{a0}}]', N'80.00', N'2030-03-04T17:00:00';
+EXEC #igual N'10c: ese rechazo no escribio nada', 'f6b';
 UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'performed', fecha_desenlace = '2030-03-04T19:00:00' WHERE id_solicitud_servicio = @a0;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.fn_caja_lineas_por_cobrar('2030-03-04T20:00:00') WHERE requestId = @a0 AND stateLabel = N'Realizado, por cobrar' AND mandatory = 0 AND incidentId IS NULL)
-                AND (SELECT status FROM dbo.fn_estado_compra_servicio('2030-03-04T20:00:00') WHERE folio = (SELECT v FROM #ctx WHERE k = 'folioA')) = N'Realizado, por cobrar' THEN 1 ELSE 0 END;
-EXEC #verificar N'D-105: antes de las 21:00 el servicio realizado sin pagar es Realizado, por cobrar, sin incidencia ni cargo obligatorio', @ok, N'etiqueta o cargo';
-EXEC #cobro N'D-105: antes de la incidencia la venta solo de medicamentos del comprador se completa', 0, N'{run}-v6', N'@id_paciente = {p}', N'[{"idMedicamento":{m},"cantidad":1}]', N'10.00', N'2030-03-04T20:30:00';
--- Incidencia del sistema registrada a las 21:00 local (D-105), sembrada como dbo xd
-INSERT INTO dbo.incidencia_servicio_sin_pagar (id_solicitud_servicio, monto_adeudado, tipo_registra, fecha_registro, motivo)
-VALUES (@a0, 80.00, 'system', '2030-03-05T03:00:00', N'Servicio realizado sin pagar');
-DECLARE @inc int = SCOPE_IDENTITY();
-INSERT INTO #ctx (k, v) VALUES ('inc', CAST(@inc AS nvarchar(20)));
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.fn_caja_lineas_por_cobrar('2030-03-05T16:00:00') WHERE requestId = @a0 AND mandatory = 1 AND incidentState = 'pending')
-                AND (SELECT mandatoryCount FROM dbo.fn_caja_compras_por_cobrar('2030-03-05T16:00:00') WHERE folio = (SELECT v FROM #ctx WHERE k = 'folioA')) = 1 THEN 1 ELSE 0 END;
-EXEC #verificar N'Sin ID 16 (a): con la incidencia pending la linea es obligatoria en la lista de caja', @ok, N'mandatory';
-EXEC #foto 'f6';
-EXEC #cobro N'Sin ID 16 (a) PROVISIONAL: de dia la venta solo de medicamentos del comprador con incidencia pending (51132)', 51132, N'{run}-v7', N'@id_paciente = {p}', N'[{"idMedicamento":{m},"cantidad":1}]', N'10.00', N'2030-03-05T16:00:00';
-EXEC #cobro N'D-106: de noche no se cobra el servicio realizado sin pagar (51120)', 51120, N'{run}-v7', N'@id_paciente = {p}', N'[{"idSolicitudServicio":{a0}}]', N'80.00', N'2030-03-05T04:30:00';
-EXEC #igual N'Sin ID 16 y D-106: los rechazos no escribieron nada', 'f6';
-EXEC #cobro N'D-106: de noche la venta solo de medicamentos del comprador no exige el cargo y se completa', 0, N'{run}-v8', N'@id_paciente = {p}', N'[{"idMedicamento":{m},"cantidad":1}]', N'10.00', N'2030-03-05T04:30:00';
--- P5: revision del administrador xd
-EXEC #foto 'f7';
-SET @sql = N'EXEC dbo.usp_revisar_incidencia_servicio_con_referencia @id_cuenta_administrador = {ad}, @id_incidencia = {inc}, @motivo_revision = N''   '', @fecha_referencia = ''2030-03-05T16:30:00'';';
-EXEC #esperar N'D-107: la revision sin motivo (51009)', @sql, 51009;
-SET @sql = N'EXEC dbo.usp_revisar_incidencia_servicio_con_referencia @id_cuenta_administrador = {ad}, @id_incidencia = 2147483647, @motivo_revision = N''Revisada'', @fecha_referencia = ''2030-03-05T16:30:00'';';
-EXEC #esperar N'P5: incidencia inexistente (51127)', @sql, 51127;
-SET @sql = N'EXEC dbo.usp_revisar_incidencia_servicio_con_referencia @id_cuenta_administrador = {rc}, @id_incidencia = {inc}, @motivo_revision = N''Revisada'', @fecha_referencia = ''2030-03-05T16:30:00'';';
-EXEC #esperar N'D-107: solo el administrador revisa; una cuenta de recepcion (51040)', @sql, 51040;
-SET @sql = N'EXEC dbo.usp_revisar_incidencia_servicio @identificador_administrador = ''REC-00001'', @id_incidencia = {inc}, @motivo_revision = N''Revisada'';';
-EXEC #esperar N'D-107: la envoltura con un identificador de recepcion (51040)', @sql, 51040;
-EXEC #igual N'P5: ningun rechazo escribio nada', 'f7';
-SET @sql = N'EXEC dbo.usp_revisar_incidencia_servicio_con_referencia @id_cuenta_administrador = {ad}, @id_incidencia = {inc}, @motivo_revision = N''  El paciente se comprometio a pagar mañana  '', @fecha_referencia = ''2030-03-05T16:30:00'';';
-EXEC #esperar N'D-107: el administrador revisa la incidencia con motivo', @sql, 0;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_incidencia_servicio_sin_pagar = @inc AND estado = 'reviewed' AND id_cuenta_revisa = @ad
-                            AND fecha_revision = '2030-03-05T16:30:00' AND motivo_revision = N'El paciente se comprometio a pagar mañana')
-                AND EXISTS (SELECT 1 FROM dbo.bitacora_solicitud_servicio WHERE id_solicitud_servicio = @a0 AND aspecto = 'payment' AND tipo_actor = 'administrator' AND valor_nuevo = N'reviewed')
-                AND (SELECT stateLabel FROM dbo.vw_admin_incidencias_servicio WHERE incidentId = @inc) = N'Revisada'
-                AND (SELECT pagada FROM dbo.fn_pago_solicitud(@a0)) = 0 THEN 1 ELSE 0 END;
-EXEC #verificar N'D-107: Revisada guarda quien, cuando y el motivo limpio; la deuda sigue sin pagar', @ok, N'revision inesperada';
-EXEC #esperar N'D-107: una segunda revision (51128)', @sql, 51128;
-EXEC #cobro N'Sin ID 16 (a): con la incidencia reviewed la venta de dia sigue exigiendo el servicio (51132)', 51132, N'{run}-v9', N'@id_paciente = {p}', N'[{"idMedicamento":{m},"cantidad":1}]', N'10.00', N'2030-03-05T17:00:00';
-EXEC #cobro N'D-107: de dia la venta cobra el servicio realizado y sin pagar con un medicamento', 0, N'{run}-v9', N'@id_paciente = {p}',
-    N'[{"idMedicamento":{m},"cantidad":1},{"idSolicitudServicio":{a0}}]', N'90.00', N'2030-03-05T17:00:00';
-DECLARE @v9 int = (SELECT saleId FROM #rec);
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_incidencia_servicio_sin_pagar = @inc AND estado = 'paid_later' AND id_venta_pago = @v9
-                            AND fecha_pago = '2030-03-05T17:00:00' AND id_cuenta_revisa = @ad)
-                AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @a0) = 'performed'
-                AND (SELECT stateLabel FROM dbo.vw_admin_incidencias_servicio WHERE incidentId = @inc) = N'Pagada después'
-                AND (SELECT paidSaleFolio FROM dbo.vw_admin_incidencias_servicio WHERE incidentId = @inc) = (SELECT folio_recibo FROM dbo.venta WHERE id_venta = @v9)
-                AND NOT EXISTS (SELECT 1 FROM dbo.fn_caja_lineas_por_cobrar('2030-03-05T17:00:00') WHERE requestId = @a0) THEN 1 ELSE 0 END;
-EXEC #verificar N'D-107: reviewed -> paid_later con la venta y la hora; la revision se conserva; el servicio sigue Realizado', @ok, N'incidencia no paso a paid_later';
-EXEC #esperar N'D-107: una incidencia pagada no se revisa (51128)', @sql, 51128;
-EXEC #cobro N'D-107: tras pagarse la incidencia la venta solo de medicamentos se completa', 0, N'{run}-va', N'@id_paciente = {p}', N'[{"idMedicamento":{m},"cantidad":1}]', N'10.00', N'2030-03-05T17:10:00';
--- No acudio de un servicio de pago despues: no debe nada (D-105; PROVISIONAL sin ID 14) xd
-EXEC #cobro N'Sin ID 14 (a) PROVISIONAL: pago despues sin llegada pasado s+15 es No acudio efectivo y no se cobra (51123)', 51123, N'{run}-vb', N'@id_cliente_sin_cuenta = {c}', N'[{"idSolicitudServicio":{c0}}]', N'80.00', N'2030-03-04T18:15:00.001';
+EXEC #foto 'f6c';
+EXEC #cobro N'10c: una solicitud Realizada sin pagar no se cobra (51123, ya no hay deuda posterior)', 51123, N'{run}-v7', N'@id_paciente = {p}', N'[{"idSolicitudServicio":{a0}}]', N'80.00', N'2030-03-04T20:00:00';
+EXEC #igual N'10c: ese rechazo no escribio nada', 'f6c';
 UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'no_show', fecha_desenlace = '2030-03-04T18:16:00' WHERE id_solicitud_servicio = CAST((SELECT v FROM #ctx WHERE k = 'c0') AS int);
-EXEC #cobro N'D-105: un servicio de pago despues en No acudio no se cobra (51123)', 51123, N'{run}-vb', N'@id_cliente_sin_cuenta = {c}', N'[{"idSolicitudServicio":{c0}}]', N'80.00', N'2030-03-04T19:00:00';
+EXEC #cobro N'Una solicitud No acudio no se cobra (51123)', 51123, N'{run}-vb', N'@id_cliente_sin_cuenta = {c}', N'[{"idSolicitudServicio":{c0}}]', N'80.00', N'2030-03-04T19:00:00';
 EXEC #cobro N'P3: el cliente sin cuenta paga su compra Pendiente de cobro', 0, N'{run}-vc', N'@id_cliente_sin_cuenta = {c}', N'[{"idSolicitudServicio":{c1}}]', N'150.00', N'2030-03-04T19:00:00';
 GO
 
--- ===== D-105: el mismo dia, el servicio de pago despues en atencion y luego Realizado, por cobrar, se cobra sin incidencia xd
-DECLARE @ok bit, @rc int = (SELECT v FROM #ctx WHERE k = 'rc');
-DECLARE @tec int = (SELECT TOP (1) t.id_tecnico FROM dbo.tecnico AS t JOIN dbo.empleado AS e ON e.id_empleado = t.id_tecnico WHERE e.activo = 1 ORDER BY t.id_tecnico);
-DECLARE @clave_d nvarchar(60) = (SELECT v FROM #ctx WHERE k = 'run') + N'-D';
-EXEC #registro N'D-94-2: recepcion registra la compra D de P2 (S0 de pago despues a las 15:00)', 0, N'{run}-D', N'@id_paciente = {p2}', N'[{"idServicio":{s0},"inicio":"2030-03-04T15:00:00-06:00"}]', N'80.00', N'2030-03-04T16:00:00';
-EXEC #solicitud 'd0', @clave_d, 's0';
-DECLARE @d0 int = (SELECT v FROM #ctx WHERE k = 'd0');
-DECLARE @folioD varchar(20) = (SELECT folio FROM dbo.reserva_servicio WHERE clave_registro = @clave_d COLLATE Latin1_General_BIN2);
-UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'arrival_registered', id_tecnico_realiza = @tec, fecha_asignacion_tecnico = '2030-03-04T20:55:00', id_cuenta_asigna_tecnico = @rc
-WHERE id_solicitud_servicio = @d0;
-SET @ok = CASE WHEN (SELECT status FROM dbo.fn_estado_compra_servicio('2030-03-04T21:05:00') WHERE folio = @folioD) = N'Pendiente de cobro' THEN 1 ELSE 0 END;
-EXEC #verificar N'D-105: en atencion y sin pagar la etiqueta de recepcion es Pendiente de cobro, no Realizado, por cobrar', @ok, N'etiqueta en atencion';
-UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'performed', fecha_desenlace = '2030-03-04T22:00:00' WHERE id_solicitud_servicio = @d0;
-SET @ok = CASE WHEN (SELECT status FROM dbo.fn_estado_compra_servicio('2030-03-04T22:10:00') WHERE folio = @folioD) = N'Realizado, por cobrar' THEN 1 ELSE 0 END;
-EXEC #verificar N'D-105: ya Realizado y sin pagar la etiqueta es Realizado, por cobrar', @ok, N'etiqueta realizado';
-EXEC #cobro N'D-105: el mismo dia (16:30 local) la caja cobra el servicio Realizado, por cobrar sin incidencia', 0, N'{run}-vd', N'@id_paciente = {p2}', N'[{"idSolicitudServicio":{d0}}]', N'80.00', N'2030-03-04T22:30:00';
-SET @ok = CASE WHEN (SELECT pagada FROM dbo.fn_pago_solicitud(@d0)) = 1
-                AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @d0) = 'performed'
-                AND NOT EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio = @d0)
-                AND (SELECT status FROM dbo.fn_estado_compra_servicio('2030-03-04T22:40:00') WHERE folio = @folioD) = N'Cobrada' THEN 1 ELSE 0 END;
-EXEC #verificar N'D-105: cobrado el mismo dia queda pagado, Realizado, sin incidencia y la compra Cobrada', @ok, N'efectos del cobro del mismo dia';
-GO
-
--- ===== D-94 punto 4, D-108, D-110: servicios que agrega la caja xd
-DECLARE @ok bit, @cj int = (SELECT v FROM #ctx WHERE k = 'cj');
+-- ===== La caja ya no agrega servicios (D-94 punto 4 retirado): toda linea de servicio de la venta es una solicitud ya registrada xd
+DECLARE @ok bit;
 EXEC #foto 'f8';
-EXEC #cobro N'D-108: el personalizado sin motivo (51009)', 51009, N'{run}-w1', N'@id_paciente = {p2}', N'[{"idServicio":{sp},"descripcion":"Toma de glucosa"}]', N'100.00', N'2030-03-04T17:00:00';
-EXEC #cobro N'D-108: el personalizado con descripcion en blanco (51009)', 51009, N'{run}-w1', N'@id_paciente = {p2}', N'[{"idServicio":{sp},"descripcion":"   ","motivo":"Indicacion verbal"}]', N'100.00', N'2030-03-04T17:00:00';
-EXEC #cobro N'P3: un servicio del catalogo con descripcion (51009)', 51009, N'{run}-w1', N'@id_paciente = {p2}', N'[{"idServicio":{s1},"descripcion":"x","motivo":"y"}]', N'150.00', N'2030-03-04T17:00:00';
-EXEC #cobro N'D-96: servicio de especialidad con especialidad no ligada (51130)', 51130, N'{run}-w1', N'@id_paciente = {p2}', N'[{"idServicio":{se},"idEspecialidad":{esp2}}]', N'200.00', N'2030-03-04T17:00:00';
-EXEC #cobro N'P3: servicio inactivo (51130)', 51130, N'{run}-w1', N'@id_paciente = {p2}', N'[{"idServicio":{si}}]', N'60.00', N'2030-03-04T17:00:00';
-EXEC #cobro N'H9: comprador con solo nombre y un servicio agregado (51124)', 51124, N'{run}-w1', N'@nombre_cliente = N''Comprador''', N'[{"idServicio":{s1}}]', N'150.00', N'2030-03-04T17:00:00';
-EXEC #cobro N'D-94-1: de noche la caja no agrega servicios (51120)', 51120, N'{run}-w1', N'@id_paciente = {p2}', N'[{"idServicio":{s1}}]', N'150.00', N'2030-03-05T04:00:00';
-EXEC #igual N'Altas: ningun rechazo escribio nada', 'f8';
-EXEC #cobro N'D-94-4: la caja agrega un servicio del catalogo, uno de especialidad y el personalizado a 100.00 (D-108)', 0, N'{run}-w2', N'@id_paciente = {p2}',
-    N'[{"idServicio":{s1}},{"idServicio":{se},"idEspecialidad":{esp}},{"idServicio":{sp},"descripcion":"Toma de glucosa capilar","motivo":"Indicacion verbal del medico"}]', N'450.00', N'2030-03-04T17:00:00';
-DECLARE @w2 int = (SELECT saleId FROM #rec);
-DECLARE @res int = (SELECT TOP (1) ss.id_reserva_servicio FROM dbo.linea_venta AS lv JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = lv.id_solicitud_servicio WHERE lv.id_venta = @w2);
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.reserva_servicio WHERE id_reserva_servicio = @res AND canal_reserva = 'cashier' AND id_cuenta_reserva = @cj AND clave_registro IS NULL
-                            AND id_paciente = CAST((SELECT v FROM #ctx WHERE k = 'p2') AS int) AND folio LIKE 'SRV-2030-%')
-                AND (SELECT COUNT(*) FROM dbo.solicitud_servicio WHERE id_reserva_servicio = @res AND estado_cumplimiento = 'to_perform'
-                     AND fecha_inicio_programado IS NULL AND fecha_fin_programado IS NULL AND id_turno_programado IS NULL) = 3
-                AND (SELECT COUNT(*) FROM dbo.linea_venta WHERE id_venta = @w2 AND id_servicio IS NOT NULL AND cantidad = 1) = 3
-                AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio WHERE id_reserva_servicio = @res AND id_servicio = CAST((SELECT v FROM #ctx WHERE k = 'sp') AS int)
-                            AND precio_unitario = 100.00 AND descripcion_personalizada = N'Toma de glucosa capilar' AND motivo_personalizado = N'Indicacion verbal del medico')
-                AND (SELECT COUNT(*) FROM dbo.bitacora_solicitud_servicio AS b JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = b.id_solicitud_servicio
-                     WHERE ss.id_reserva_servicio = @res AND b.tipo_actor = 'cashier' AND b.id_cuenta_actor = @cj) = 6
-                AND NOT EXISTS (SELECT 1 FROM dbo.fn_caja_lineas_por_cobrar('2030-03-04T17:00:00') AS l JOIN dbo.solicitud_servicio AS ss ON ss.id_solicitud_servicio = l.requestId WHERE ss.id_reserva_servicio = @res)
-                AND (SELECT COUNT(*) FROM dbo.vw_lineas_servicio_recibo_caja WHERE saleId = @w2 AND startAt IS NULL) = 3 THEN 1 ELSE 0 END;
-EXEC #verificar N'D-94-4 y D-110: una reserva cashier del cajero, tres solicitudes Por realizar sin horario, pagadas en la venta, con bitacora request y payment', @ok, N'altas inesperadas';
-EXEC #foto 'f9';
-EXEC #cobro N'Idempotencia de altas: el mismo token con los mismos servicios devuelve el recibo', 0, N'{run}-w2', N'@id_paciente = {p2}',
-    N'[{"idServicio":{sp},"descripcion":"Toma de glucosa capilar","motivo":"Indicacion verbal del medico"},{"idServicio":{s1}},{"idServicio":{se},"idEspecialidad":{esp}}]', N'450.00', N'2030-03-04T17:05:00';
-SET @ok = CASE WHEN (SELECT alreadyCollected FROM #rec) = 1 AND (SELECT saleId FROM #rec) = @w2 THEN 1 ELSE 0 END;
-EXEC #verificar N'Idempotencia de altas: alreadyCollected = 1', @ok, N'otro recibo';
-EXEC #cobro N'Revision 7: el mismo token con el mismo servicio de especialidad en otra especialidad (51034)', 51034, N'{run}-w2', N'@id_paciente = {p2}',
-    N'[{"idServicio":{sp},"descripcion":"Toma de glucosa capilar","motivo":"Indicacion verbal del medico"},{"idServicio":{s1}},{"idServicio":{se},"idEspecialidad":{esp2}}]', N'450.00', N'2030-03-04T17:05:00';
-EXEC #cobro N'H2: el mismo token con otro servicio agregado (51034)', 51034, N'{run}-w2', N'@id_paciente = {p2}', N'[{"idServicio":{s1}},{"idServicio":{se},"idEspecialidad":{esp}}]', N'350.00', N'2030-03-04T17:05:00';
-EXEC #igual N'Idempotencia de altas: la repeticion y el rechazo no escribieron nada', 'f9';
+EXEC #cobro N'La caja no agrega un servicio del catalogo por idServicio (51009)', 51009, N'{run}-w1', N'@id_paciente = {p2}', N'[{"idServicio":{s1}}]', N'150.00', N'2030-03-04T17:00:00';
+EXEC #cobro N'La caja no agrega un servicio de especialidad con idEspecialidad (51009)', 51009, N'{run}-w1', N'@id_paciente = {p2}', N'[{"idServicio":{se},"idEspecialidad":{esp}}]', N'200.00', N'2030-03-04T17:00:00';
+EXEC #cobro N'La caja no agrega un servicio con descripcion y motivo (51009)', 51009, N'{run}-w1', N'@id_paciente = {p2}', N'[{"idServicio":{s1},"descripcion":"x","motivo":"y"}]', N'150.00', N'2030-03-04T17:00:00';
+EXEC #igual N'Altas retiradas: ningun rechazo escribio nada', 'f8';
 GO
 
 -- ===== D-51: la aplicacion solo ejecuta las envolturas y lee las vistas xd
@@ -576,31 +477,29 @@ SET @sql = N'EXEC dbo.usp_registrar_compra_servicios @identificador_recepcion = 
 EXEC #esperar N'D-87: la envoltura del registro con un identificador de caja (51016)', @sql, 51016, 1;
 SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente @identificador_recepcion = ''CAJ-00001'', @id_solicitud_servicio = 1, @nuevo_inicio = ''2030-03-04T15:00:00-06:00'';';
 EXEC #esperar N'D-87: la envoltura de la reprogramacion con un identificador de caja (51016)', @sql, 51016, 1;
-SET @sql = N'EXEC dbo.usp_revisar_incidencia_servicio @identificador_administrador = ''ADM-00001'', @id_incidencia = {inc}, @motivo_revision = N''x'';';
-EXEC #esperar N'D-51: la aplicacion ejecuta la envoltura de la revision (incidencia ya pagada: 51128)', @sql, 51128, 1;
+SET @sql = N'EXEC dbo.usp_revisar_incidencia_servicio @identificador_administrador = ''ADM-00001'', @id_incidencia = 1, @motivo_revision = N''x'';';
+EXEC #esperar N'La envoltura de la revision ya no existe (2812)', @sql, 2812, 1;
 SET @sql = N'EXEC dbo.usp_registrar_compra_servicios_con_referencia @id_cuenta_recepcion = {rc}, @clave_registro = ''x'', @id_paciente = {p}, @lineas = N''[]'', @total_esperado = 1;';
 EXEC #esperar N'D-51: la aplicacion no ejecuta el registro interno (229)', @sql, 229, 1;
 SET @sql = N'EXEC dbo.usp_reprogramar_solicitud_pendiente_con_referencia @id_cuenta_recepcion = {rc}, @id_solicitud_servicio = 1, @nuevo_inicio = ''2030-03-04T15:00:00-06:00'';';
 EXEC #esperar N'D-51: la aplicacion no ejecuta la reprogramacion interna (229)', @sql, 229, 1;
 SET @sql = N'EXEC dbo.usp_revisar_incidencia_servicio_con_referencia @id_cuenta_administrador = {ad}, @id_incidencia = 1, @motivo_revision = N''x'';';
-EXEC #esperar N'D-51: la aplicacion no ejecuta la revision interna (229)', @sql, 229, 1;
+EXEC #esperar N'La revision interna ya no existe (2812)', @sql, 2812, 1;
 SET @sql = N'EXEC dbo.usp_cobrar_venta_con_referencia @id_cuenta_cajero = {cj}, @token_cobro = ''x'', @id_paciente = {p}, @lineas = N''[]'', @total_esperado = 1;';
 EXEC #esperar N'D-51: la aplicacion no ejecuta la venta interna (229)', @sql, 229, 1;
 SET @sql = N'DECLARE @x int; SELECT TOP (1) @x = id_incidencia_servicio_sin_pagar FROM dbo.incidencia_servicio_sin_pagar;';
-EXEC #esperar N'D-51: la aplicacion no lee la tabla de incidencias (229)', @sql, 229, 1;
-SET @sql = N'UPDATE dbo.incidencia_servicio_sin_pagar SET motivo = motivo WHERE id_incidencia_servicio_sin_pagar = {inc};';
-EXEC #esperar N'D-51: la aplicacion no actualiza incidencias (229)', @sql, 229, 1;
+EXEC #esperar N'La tabla de incidencias ya no existe (208)', @sql, 208, 1;
+SET @sql = N'UPDATE dbo.incidencia_servicio_sin_pagar SET motivo = motivo;';
+EXEC #esperar N'La actualizacion de incidencias ya no existe (208)', @sql, 208, 1;
 SET @sql = N'DECLARE @x int; SELECT TOP (1) @x = requestId FROM dbo.vw_caja_lineas_por_cobrar; SELECT TOP (1) @x = pendingCount FROM dbo.vw_caja_compras_por_cobrar;
-             SELECT TOP (1) @x = requestCount FROM dbo.vw_estado_compra_servicio; SELECT TOP (1) @x = incidentId FROM dbo.vw_admin_incidencias_servicio;
+             SELECT TOP (1) @x = requestCount FROM dbo.vw_estado_compra_servicio;
              SELECT TOP (1) @x = saleId FROM dbo.vw_lineas_servicio_recibo_caja; SELECT TOP (1) @x = saleId FROM dbo.vw_lineas_recibo_caja;';
-EXEC #esperar N'D-51: la aplicacion lee las seis vistas', @sql, 0, 1;
+EXEC #esperar N'D-51: la aplicacion lee las cinco vistas', @sql, 0, 1;
 SET @sql = N'DECLARE @x int; SELECT TOP (1) @x = requestId FROM dbo.fn_caja_lineas_por_cobrar(SYSUTCDATETIME());';
 EXEC #esperar N'D-51: la aplicacion no llama las funciones con referencia (229)', @sql, 229, 1;
 GO
 
--- ===== Limpieza de la bandera: S0 vuelve a la bandera encendida para que la regla de D-111 (solo tres servicios de la semilla con la bandera apagada) siga
--- valiendo en la copia de prueba si otra prueba la comprueba despues; sus solicitudes conservan el estado con que nacieron (sin ID 12) xd
-UPDATE dbo.servicio SET se_paga_antes = 1 WHERE nombre = (SELECT v FROM #ctx WHERE k = 'pref') + N'S0';
+-- ===== Limpieza xd
 -- prueba_catalogos_admin cuenta diez especialidades activas, los servicios activos de la semilla (RN-18) y tolera solo los servicios inactivos 'PruebaCat%':
 -- la especialidad y los servicios de la corrida quedan inactivos xd
 UPDATE dbo.especialidad SET activo = 0 WHERE id_especialidad = CAST((SELECT v FROM #ctx WHERE k = 'esp') AS int);

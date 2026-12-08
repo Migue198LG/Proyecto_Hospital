@@ -29,7 +29,7 @@ CREATE TABLE #r_est (logId bigint, loggedAt datetime2(3), folio varchar(20), pre
                      policy nvarchar(100), band nvarchar(100), refundedAmount decimal(12,2), actor nvarchar(100), reason nvarchar(400));
 CREATE TABLE #r_his (logId bigint, loggedAt datetime2(3), username nvarchar(254), role nvarchar(100), ip varchar(45), folio varchar(20), doctor nvarchar(200),
                      patient nvarchar(300), prescriptionFolio varchar(20), outcome varchar(20), specialty nvarchar(100), room varchar(50));
-CREATE TABLE #r_tic (kind varchar(10), reference nvarchar(40), itemName nvarchar(200), quantity int, unitPrice decimal(12,2), lineTotal decimal(12,2), createdAt datetime2(3), ticketTotal decimal(12,2), voided bit);
+CREATE TABLE #r_tic (kind varchar(10), reference nvarchar(40), itemName nvarchar(200), quantity int, unitPrice decimal(12,2), lineTotal decimal(12,2), createdAt datetime2(3), ticketTotal decimal(12,2));
 CREATE TABLE #r_doc (logId bigint, loggedAt datetime2(3), folio varchar(20), appointmentAt datetime2(3), status nvarchar(100), doctor nvarchar(200),
                      specialty nvarchar(100), cost decimal(12,2), patient nvarchar(300), diagnosis nvarchar(max));
 GO
@@ -220,6 +220,18 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_I
               AND (SELECT COUNT(*) FROM dbo.vw_busqueda_cliente_caja) = (SELECT COUNT(*) FROM dbo.cliente_sin_cuenta)
               AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.vw_busqueda_cliente_caja') AND name NOT IN (N'customerId', N'fullName')) THEN 1 ELSE 0 END;
 EXEC #verificar N'Cajero: vw_busqueda_cliente_caja trae solo identificador y nombre de cada cliente sin cuenta', @ok, N'vista de clientes';
+-- D-119 punto 1: fn_buscar_cliente_caja busca por nombre o por telefono (solo digitos, 4 a 15) y nunca devuelve el telefono xd
+DECLARE @tel varchar(20), @cli int;
+SELECT TOP (1) @cli = id_cliente_sin_cuenta, @tel = telefono FROM dbo.cliente_sin_cuenta WHERE telefono IS NOT NULL ORDER BY id_cliente_sin_cuenta;
+SET @ok = CASE WHEN @cli IS NOT NULL
+              AND EXISTS (SELECT 1 FROM dbo.fn_buscar_cliente_caja(N'%zzzz-sin-nombre%', RIGHT(@tel, 6)) WHERE customerId = @cli)
+              AND NOT EXISTS (SELECT 1 FROM dbo.fn_buscar_cliente_caja(N'%zzzz-sin-nombre%', NULL))
+              AND NOT EXISTS (SELECT 1 FROM dbo.fn_buscar_cliente_caja(N'%zzzz-sin-nombre%', RIGHT(@tel, 3)))
+              AND NOT EXISTS (SELECT 1 FROM dbo.fn_buscar_cliente_caja(N'%zzzz-sin-nombre%', '55a2'))
+              AND EXISTS (SELECT 1 FROM dbo.fn_buscar_cliente_caja(N'%' + (SELECT TOP (1) nombre FROM dbo.cliente_sin_cuenta WHERE id_cliente_sin_cuenta = @cli) + N'%', NULL) WHERE customerId = @cli)
+              AND (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.fn_buscar_cliente_caja')) = 2
+              AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.fn_buscar_cliente_caja') AND name NOT IN (N'customerId', N'fullName')) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-119 punto 1: fn_buscar_cliente_caja encuentra por nombre o por 4 a 15 digitos del telefono y devuelve solo identificador y nombre', @ok, N'busqueda de clientes';
 
 -- ===== Doctor: historial de las citas de sus pacientes (D-114) xd
 -- Un doctor A y un paciente P con una receta emitida por A y otra emitida por otro doctor: A ve todos los movimientos de P, pero el diagnostico solo de lo que emitio xd
@@ -445,24 +457,13 @@ INSERT INTO dbo.linea_venta (id_venta, numero_linea, id_medicamento, id_servicio
 SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(@tp) = @tot_base + 154.00 AND (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp) WHERE reference = 'SRV-2095-000001') = 1
               AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp) WHERE reference = 'VTA-2095-000001') THEN 1 ELSE 0 END;
 EXEC #verificar N'D-113: el servicio cobrado en caja entra una vez por su solicitud (2 x 77.00) y su linea de servicio de la venta no se cuenta otra vez', @ok, N'servicio cobrado en caja';
--- D-118: una venta con la anulacion aprobada sigue en el desglose marcada voided = 1 y no se resta del total mientras P-07 siga abierta xd
-DECLARE @anul_total decimal(12,2) = dbo.fn_total_ticket_paciente(@tp), @anul_filas int = (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp));
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(@tp) WHERE voided = 1 AND reference = 'SRV-2095-000001') THEN 1 ELSE 0 END;
-EXEC #verificar N'D-118: antes de anular, la fila del servicio cobrado en caja no esta marcada', @ok, N'fila marcada sin anulacion';
-INSERT INTO dbo.solicitud_anulacion_venta (id_venta, id_cuenta_solicita, fecha_solicitud, motivo, estado, id_cuenta_decide, fecha_decision, nota_decision)
-VALUES (@t_venta, @caj_cta, DATEADD(minute, -5, SYSUTCDATETIME()), N'Duplicidad de cobro de la prueba', 'approved', (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = @adm), SYSUTCDATETIME(), N'Aprobada en la prueba');
-SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(@tp) = @anul_total AND (SELECT COUNT(*) FROM dbo.fn_ticket_paciente(@tp)) = @anul_filas
-              AND (SELECT voided FROM dbo.fn_ticket_paciente(@tp) WHERE reference = 'SRV-2095-000001') = 1 THEN 1 ELSE 0 END;
-EXEC #verificar N'D-118: la venta con la anulacion aprobada (servicio cobrado en caja) queda en el desglose marcada voided = 1 y el total no cambia', @ok, N'marca o total';
--- Con la semilla: las lineas de medicamento de las ventas de 007 con la anulacion aprobada salen marcadas, y solo esas; el total sigue incluyendolas xd
-SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.paciente AS p CROSS APPLY dbo.fn_ticket_paciente(p.id_paciente) AS t WHERE t.voided = 1 AND t.kind = 'medication') > 0
-              AND (SELECT COUNT(*) FROM dbo.paciente AS p CROSS APPLY dbo.fn_ticket_paciente(p.id_paciente) AS t WHERE t.voided = 1 AND t.kind = 'medication')
-                  = (SELECT COUNT(*) FROM dbo.linea_venta AS lv JOIN dbo.venta AS v ON v.id_venta = lv.id_venta
-                     WHERE v.estado = 'finalized' AND v.id_paciente IS NOT NULL AND lv.id_medicamento IS NOT NULL
-                       AND (SELECT TOP (1) s.estado FROM dbo.solicitud_anulacion_venta AS s WHERE s.id_venta = v.id_venta ORDER BY s.fecha_solicitud DESC, s.id_solicitud_anulacion_venta DESC) = 'approved') THEN 1 ELSE 0 END;
-EXEC #verificar N'D-118: en la semilla hay lineas de medicamento de ventas con la anulacion aprobada y exactamente esas salen marcadas', @ok, N'marcas de la semilla';
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.paciente AS p CROSS APPLY dbo.fn_ticket_paciente(p.id_paciente) AS t WHERE t.voided = 1 AND t.ticketTotal <> dbo.fn_total_ticket_paciente(p.id_paciente)) THEN 1 ELSE 0 END;
-EXEC #verificar N'D-118: el total de un ticket con ventas anuladas incluye esas lineas (no se resta mientras P-07 siga abierta)', @ok, N'total distinto';
+-- D-119 punto 2 (D-118 superada): una venta cobrada es final; el desglose ya no marca ventas anuladas y su total no cambia por ello xd
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.fn_ticket_paciente') AND name = N'voided')
+              AND OBJECT_ID(N'dbo.fn_venta_anulada') IS NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'D-119 punto 2: fn_ticket_paciente ya no tiene la columna voided ni existe fn_venta_anulada', @ok, N'columna voided o funcion de anulacion';
+SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(@tp) = (SELECT TOP (1) t.ticketTotal FROM dbo.fn_ticket_paciente(@tp) AS t)
+              AND NOT EXISTS (SELECT 1 FROM dbo.paciente AS p CROSS APPLY dbo.fn_ticket_paciente(p.id_paciente) AS t WHERE t.ticketTotal <> dbo.fn_total_ticket_paciente(p.id_paciente)) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-119 punto 2: el total de todo ticket, con la semilla incluida, coincide con fn_total_ticket_paciente', @ok, N'total distinto';
 SET @ok = CASE WHEN dbo.fn_total_ticket_paciente(2147483647) = 0 AND NOT EXISTS (SELECT 1 FROM dbo.fn_ticket_paciente(2147483647)) THEN 1 ELSE 0 END;
 EXEC #verificar N'D-113: un paciente sin compras pagadas da cero y ninguna fila', @ok, N'paciente sin compras';
 SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.fn_ticket_paciente') AND (name LIKE N'%diagn%' OR name LIKE N'%receta%' OR name LIKE N'%hallazg%' OR name LIKE N'%instruc%'))
@@ -500,6 +501,7 @@ EXEC #esperar N'Aplicacion: no lee fn_ticket_paciente', N'SELECT * FROM dbo.fn_t
 EXEC #esperar N'Aplicacion: no ejecuta usp_ticket_paciente', N'EXEC dbo.usp_ticket_paciente @identificador_administrador = ''{adm}'', @id_paciente = 1', 229, NULL, 1;
 EXEC #esperar N'Aplicacion: no ejecuta fn_total_ticket_paciente', N'SELECT dbo.fn_total_ticket_paciente(1)', 229, NULL, 1;
 EXEC #esperar N'Aplicacion: lee vw_busqueda_cliente_caja', N'SELECT customerId, fullName FROM dbo.vw_busqueda_cliente_caja', 0, NULL, 1;
+EXEC #esperar N'Aplicacion: lee fn_buscar_cliente_caja', N'SELECT customerId, fullName FROM dbo.fn_buscar_cliente_caja(N''%a%'', ''5552'')', 0, NULL, 1;
 -- Cinturon y tirantes del esquema: ni siquiera quien es dueno cambia una fila de bitacora (disparador de solo insercion) xd
 EXEC #esperar N'Dueno: UPDATE de una fila de bitacora_estado_cita lo rechaza el disparador (51100)', N'UPDATE dbo.bitacora_estado_cita SET motivo = N''x'' WHERE id_bitacora_estado_cita = (SELECT MIN(id_bitacora_estado_cita) FROM dbo.bitacora_estado_cita)', 51100;
 EXEC #esperar N'Dueno: DELETE de una fila de bitacora_historial_consulta lo rechaza el disparador (51100)', N'DELETE FROM dbo.bitacora_historial_consulta WHERE id_bitacora_historial_consulta = (SELECT MIN(id_bitacora_historial_consulta) FROM dbo.bitacora_historial_consulta)', 51100;

@@ -245,7 +245,7 @@ describe('reception check-in (hospital network and role receptionist)', () => {
     assert.deepEqual(gen.body.map((x: { technicianId: number }) => x.technicianId), [56]);
     const day = await call('GET', '/api/staff/services/today?date=1999-01-01', { cookie, from: INSIDE });
     assert.equal(day.status, 200);
-    assert.ok(day.body.every((x: { startAt: string | null }) => x.startAt === null), 'a service of another day is listed');
+    assert.deepEqual(day.body, [], 'a service of another day is listed');
   });
 
   it('the mock three-month limit follows D-74 (fn_limite_tres_meses): Nov 30 gives the local midnight after Feb 28', () => {
@@ -268,13 +268,15 @@ describe('error mapping of the block 51160-51179', () => {
       [51160, 'ONLINE_SERVICE_NOT_BOOKABLE', 422], [51161, 'ONLINE_SERVICE_START_INVALID', 422], [51162, 'ONLINE_SERVICE_KEY_REUSED', 409],
       [51165, 'PATIENT_SERVICE_NOT_FOUND', 404], [51166, 'SERVICE_RESULT_NOT_READY', 409], [51167, 'SERVICE_CHECKIN_PENDING_COLLECTION', 422],
       [51168, 'SERVICE_CHECKIN_ALREADY_DONE', 409], [51169, 'SERVICE_CHECKIN_WRONG_STATE', 422], [51170, 'SERVICE_CHECKIN_OUTSIDE_WINDOW', 422],
-      [51171, 'SERVICE_CHECKIN_NO_SLOT_TODAY', 422], [51172, 'SERVICE_TECHNICIAN_INVALID', 422],
+      [51172, 'SERVICE_TECHNICIAN_INVALID', 422],
     ];
     for (const [n, code, status] of cases) {
       const r = toApiError({ number: n, message: 'x' });
       assert.equal(r.body.code, code, String(n));
       assert.equal(r.status, status, String(n));
     }
+    // 51171 was retired by 036 (D-110 package) and is not reused
+    assert.equal(toApiError({ number: 51171, message: 'x' }).body.code, 'INTERNAL_ERROR');
   });
 });
 

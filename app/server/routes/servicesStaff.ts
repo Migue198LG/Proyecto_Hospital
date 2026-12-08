@@ -10,7 +10,7 @@ import * as mocks from '../servicesMock.js';
 import { toOffsetIso } from '../time.js';
 import { isId, onBadPathEncoding, parseDateText, parseIdText } from './catalog.js';
 
-// Reception routes of the services (D-83, D-84, D-110; 019_servicios.sql). Mounted under /api/staff: the prefix check requires the hospital network
+// Reception routes of the services (D-83, D-84; 019_servicios.sql). Mounted under /api/staff: the prefix check requires the hospital network
 // (D-03/D-09/D-41), and each route runs session and role receptionist. The receptionist is the session's institutional identifier, never a value from
 // the client (D-87). No route returns a result, an indication or any clinical data (RN-14) xd
 export const servicesStaffRouter = Router();
@@ -39,7 +39,7 @@ function parseCheckIn(body: unknown): ServiceCheckInRequest {
   };
 }
 
-// GET /api/staff/services/today?date=YYYY-MM-DD: the day's services by start, plus the ones the cashier added that wait for their slot (D-110) xd
+// GET /api/staff/services/today?date=YYYY-MM-DD: the day's services by start xd
 servicesStaffRouter.get('/services/today', requireStaffRole('receptionist'), async (req, res) => {
   const date = parseDateText(req.query.date);
   if (config.useMocks) return res.json(mocks.listTodayServices(date));
@@ -47,7 +47,7 @@ servicesStaffRouter.get('/services/today', requireStaffRole('receptionist'), asy
     .request()
     .input('fecha', sql.Date, new Date(`${date}T00:00:00Z`))
     .query(
-      `SELECT requestId, folio, customer, [service], laboratory, startAt, endAt, [state], stateLabel, paid, arrivedAt, technician FROM ${VIEW_RECEPTION_SERVICES} WHERE localDate = @fecha OR (localDate IS NULL AND [state] = 'to_perform') ORDER BY CASE WHEN startAt IS NULL THEN 1 ELSE 0 END, startAt, requestId`,
+      `SELECT requestId, folio, customer, [service], laboratory, startAt, endAt, [state], stateLabel, paid, arrivedAt, technician FROM ${VIEW_RECEPTION_SERVICES} WHERE localDate = @fecha ORDER BY startAt, requestId`,
     );
   const items: StaffServiceTodayItem[] = result.recordset.map((r) => ({
     requestId: Number(r.requestId),
@@ -55,8 +55,8 @@ servicesStaffRouter.get('/services/today', requireStaffRole('receptionist'), asy
     customer: String(r.customer),
     service: String(r.service),
     laboratory: String(r.laboratory),
-    startAt: isoOrNull(r.startAt),
-    endAt: isoOrNull(r.endAt),
+    startAt: iso(r.startAt),
+    endAt: iso(r.endAt),
     state: r.state,
     stateLabel: String(r.stateLabel),
     paid: Boolean(r.paid),
@@ -83,7 +83,7 @@ servicesStaffRouter.get('/services/technicians', requireStaffRole('receptionist'
 });
 
 // POST /api/staff/services/123/check-in, body { technicianId, documentType, documentOtherName?, guardianId?, notes? }: records the arrival, assigns the
-// technician and, for a service the cashier added, its slot (D-110). A purchase still "Pendiente de cobro" is rejected (D-94 point 3) xd
+// technician. A purchase still "Pendiente de cobro" is rejected (D-94 point 3) xd
 servicesStaffRouter.post('/services/:requestId/check-in', requireStaffRole('receptionist'), async (req, res) => {
   const requestId = parseIdText(req.params.requestId);
   const body = parseCheckIn(req.body);
@@ -109,7 +109,6 @@ servicesStaffRouter.post('/services/:requestId/check-in', requireStaffRole('rece
     startAt: iso(r.startAt),
     endAt: iso(r.endAt),
     arrivedAt: iso(r.arrivedAt),
-    slotAssigned: Boolean(r.slotAssigned),
   };
   res.json(out);
 });

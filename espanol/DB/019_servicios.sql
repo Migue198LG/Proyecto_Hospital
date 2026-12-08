@@ -1650,75 +1650,36 @@ GO
 -- ============================================================ xd
 -- 6. Datos de prueba que dependen de este esquema (007 corre antes de 019 y no puede nombrar las columnas nuevas) xd
 -- ============================================================ xd
--- D-111: la bandera queda en 0 solo para Vacunacion infantil, Examen de agudeza visual y Antropometria completa; todo lo demas, el personalizado
--- incluido (D-108), queda en 1. Se aplica una sola vez, en la corrida que crea la columna, para no deshacer despues un cambio del administrador xd
+-- Una sola vez, en la corrida que crea la bandera de la etapa 1 (la sesion lo recuerda): los casos de la etapa 3 que dependen de las columnas nuevas. xd
+-- Revision 2026-12-07 (D-119, D-123, D-128): ya no se siembran el pago posterior, el servicio personalizado de la caja ni el servicio realizado sin xd
+-- pagar; queda la compra de recepcion Pendiente de cobro xd
 IF CAST(SESSION_CONTEXT(N'servicios_a_bandera_nueva') AS int) = 1
 BEGIN
-    EXEC (N'UPDATE dbo.servicio SET se_paga_antes = 0
-            WHERE es_personalizado = 0 AND nombre IN (N''Vacunación infantil'', N''Examen de agudeza visual'', N''Antropometría completa'');');
     -- Casos de la etapa 3 (solo si estan los datos de 007: tecnicos EMP-00051 y EMP-00059, y las cuentas de recepcion). Anclados al momento de la corrida xd
     IF EXISTS (SELECT 1 FROM dbo.empleado WHERE numero_empleado = 'EMP-00059') AND EXISTS (SELECT 1 FROM dbo.empleado WHERE numero_empleado = 'EMP-00051')
        AND EXISTS (SELECT 1 FROM dbo.cuenta_usuario WHERE identificador_institucional = 'REC-00002')
     BEGIN
         DECLARE @ahora datetime2(3) = SYSUTCDATETIME();
         DECLARE @hoy date = CAST(dbo.fn_hora_local(@ahora) AS date);
-        DECLARE @rec1 int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'REC-00001');
         DECLARE @rec2 int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'REC-00002');
-        DECLARE @sofia int = (SELECT TOP (1) id_paciente FROM dbo.paciente WHERE LEFT(curp, 4) = 'MECS' AND nombre = N'Sofía');
         DECLARE @javier int = (SELECT TOP (1) id_paciente FROM dbo.paciente WHERE LEFT(curp, 4) = 'RASJ' AND nombre = N'Javier');
-        DECLARE @mateo int = (SELECT TOP (1) id_paciente FROM dbo.paciente WHERE LEFT(curp, 4) = 'HEOM' AND nombre = N'Mateo');
-        DECLARE @tutor_mateo int = (SELECT TOP (1) pt.id_tutor FROM dbo.paciente_tutor AS pt WHERE pt.id_paciente = @mateo AND pt.activo = 1);
-        DECLARE @nut smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'NUT');
-        DECLARE @ped smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'PED');
-        DECLARE @antro smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Antropometría completa');
-        DECLARE @vac smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Vacunación infantil');
         DECLARE @qs smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Química sanguínea');
-        DECLARE @tec_ped int = (SELECT id_empleado FROM dbo.empleado WHERE numero_empleado = 'EMP-00051');
-        DECLARE @ini datetime2(3), @r int, @s int, @n int, @folio varchar(20), @creacion datetime2(3);
-        -- Revision 2026-12-06: recepcion no registra compras de noche (PROVISIONAL sin ID 9 de 021), asi que las compras sembradas como registradas
-        -- por recepcion se fechan en un instante de dia que no pasa de la corrida: de dia, la corrida menos 20 o 10 minutos (nunca antes de las 07:00);
-        -- de noche, las 20:30 y 20:40 del ultimo dia (hoy si ya son las 21:00, ayer si aun no son las 07:00) xd
-        DECLARE @hora_local time(3) = CAST(dbo.fn_hora_local(@ahora) AS time(3)), @creacion_b datetime2(3), @creacion_c datetime2(3);
+        DECLARE @ini datetime2(3), @r int, @n int, @folio varchar(20), @creacion datetime2(3);
+        -- La compra sembrada se fecha en un instante de dia que no pasa de la corrida: de dia, la corrida menos 10 minutos (nunca antes de las 07:00); xd
+        -- de noche, las 20:40 del ultimo dia (hoy si ya son las 21:00, ayer si aun no son las 07:00) xd
+        DECLARE @hora_local time(3) = CAST(dbo.fn_hora_local(@ahora) AS time(3)), @creacion_c datetime2(3);
         IF @hora_local >= '07:00' AND @hora_local < '21:00'
         BEGIN
             DECLARE @siete datetime2(3) = dbo.fn_utc_desde_local(DATEADD(hour, 7, CAST(@hoy AS datetime2(3))));
-            SET @creacion_b = CASE WHEN DATEADD(minute, -20, @ahora) < @siete THEN @siete ELSE DATEADD(minute, -20, @ahora) END;
             SET @creacion_c = CASE WHEN DATEADD(minute, -10, @ahora) < @siete THEN @siete ELSE DATEADD(minute, -10, @ahora) END;
         END
         ELSE
         BEGIN
             DECLARE @dia_tarde date = CASE WHEN @hora_local >= '21:00' THEN @hoy ELSE DATEADD(day, -1, @hoy) END;
-            SET @creacion_b = dbo.fn_utc_desde_local(DATEADD(minute, 20 * 60 + 30, CAST(@dia_tarde AS datetime2(3))));
             SET @creacion_c = dbo.fn_utc_desde_local(DATEADD(minute, 20 * 60 + 40, CAST(@dia_tarde AS datetime2(3))));
         END;
 
-        -- (a) D-110: el servicio personalizado que la caja agrego a una venta (R15, por realizar y sin llegada) espera su horario: se asigna al llegar xd
-        UPDATE ss SET fecha_inicio_programado = NULL, fecha_fin_programado = NULL, id_turno_programado = NULL
-        FROM dbo.solicitud_servicio AS ss
-        JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio
-        JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = r.id_cuenta_reserva
-        JOIN dbo.rol AS ro ON ro.id_rol = cu.id_rol
-        WHERE r.canal_reserva = 'cashier' AND ro.codigo = 'cashier' AND ss.estado_cumplimiento = 'to_perform'
-          AND NOT EXISTS (SELECT 1 FROM dbo.llegada AS l WHERE l.id_solicitud_servicio = ss.id_solicitud_servicio);
-
-        -- (b) Compra que recepcion registro hoy de un servicio que se paga despues (bandera apagada): por realizar y sin pagar; llega sin pagar
-        -- (PROVISIONAL (RN-39): nace to_perform). Inicio: el primer espacio de dia que empieza al menos una hora despues de la corrida, o manana a las 10:00 xd
-        SELECT @ini = h.inicio FROM dbo.fn_horario_al_llegar(DATEADD(minute, 60, @ahora)) AS h;
-        IF @ini IS NULL SET @ini = dbo.fn_utc_desde_local(DATEADD(hour, 10, CAST(DATEADD(day, 1, @hoy) AS datetime2(3))));
-        SET @creacion = @creacion_b;
-        SET @n = NEXT VALUE FOR dbo.seq_folio_reserva_servicio;
-        SET @folio = 'SRV-' + CAST(YEAR(dbo.fn_hora_local(@creacion)) AS char(4)) + '-' + RIGHT('000000' + CAST(@n AS varchar(6)), 6);
-        INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva, fecha_creacion, clave_registro)
-        VALUES (@folio, 'cashier', @sofia, @rec1, @creacion, 'DEMO-PAGO-DESPUES-HOY');
-        SET @r = SCOPE_IDENTITY();
-        INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, cantidad, precio_unitario, fecha_inicio_programado, fecha_fin_programado,
-                                            id_turno_programado, nombre_laboratorio_congelado, estado_cumplimiento, fecha_creacion)
-        SELECT s.id_servicio, s.nombre, @r, 1, s.precio, @ini, DATEADD(minute, 60, @ini), dbo.fn_turno_servicio(@ini), dbo.fn_laboratorio_servicio(s.id_servicio, @nut), 'to_perform', @creacion
-        FROM dbo.servicio AS s WHERE s.id_servicio = @antro;
-        INSERT INTO dbo.bitacora_solicitud_servicio (id_solicitud_servicio, aspecto, valor_anterior, valor_nuevo, detalle, tipo_actor, id_cuenta_actor, fecha_registro)
-        VALUES (SCOPE_IDENTITY(), 'request', NULL, 'to_perform', N'Compra ' + @folio + N' registrada por recepción; se paga después de realizarse', 'receptionist', @rec1, @creacion);
-
-        -- (c) Compra que recepcion registro de un servicio que se paga antes: "Pendiente de cobro" hasta que la caja la cobre (D-94 punto 3), manana 09:00 xd
+        -- Compra que recepcion registro de un servicio: "Pendiente de cobro" hasta que la caja la cobre (D-94 punto 3, D-119), manana 09:00 xd
         SET @ini = dbo.fn_utc_desde_local(DATEADD(hour, 9, CAST(DATEADD(day, 1, @hoy) AS datetime2(3))));
         SET @creacion = @creacion_c;
         SET @n = NEXT VALUE FOR dbo.seq_folio_reserva_servicio;
@@ -1732,32 +1693,6 @@ BEGIN
         FROM dbo.servicio AS s WHERE s.id_servicio = @qs;
         INSERT INTO dbo.bitacora_solicitud_servicio (id_solicitud_servicio, aspecto, valor_anterior, valor_nuevo, detalle, tipo_actor, id_cuenta_actor, fecha_registro)
         VALUES (SCOPE_IDENTITY(), 'request', NULL, 'pending_collection', N'Compra ' + @folio + N' registrada por recepción; pendiente de cobro en caja', 'receptionist', @rec2, @creacion);
-
-        -- (d) Servicio que se paga despues, realizado ayer de 16:00 a 17:00 y sin pagar: "Realizado, por cobrar"; el primer barrido lo vuelve la incidencia
-        -- "Servicio realizado sin pagar" (D-105), porque ya pasaron las 21:00 de ese dia. Lleva su resultado simulado, como lo deja el barrido (D-48) xd
-        SET @ini = dbo.fn_utc_desde_local(DATEADD(hour, 16, CAST(DATEADD(day, -1, @hoy) AS datetime2(3))));
-        SET @creacion = DATEADD(hour, -2, @ini);
-        SET @n = NEXT VALUE FOR dbo.seq_folio_reserva_servicio;
-        SET @folio = 'SRV-' + CAST(YEAR(dbo.fn_hora_local(@creacion)) AS char(4)) + '-' + RIGHT('000000' + CAST(@n AS varchar(6)), 6);
-        INSERT INTO dbo.reserva_servicio (folio, canal_reserva, id_paciente, id_cuenta_reserva, fecha_creacion, clave_registro)
-        VALUES (@folio, 'cashier', @mateo, @rec1, @creacion, 'DEMO-REALIZADO-SIN-PAGAR');
-        SET @r = SCOPE_IDENTITY();
-        INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, cantidad, precio_unitario, fecha_inicio_programado, fecha_fin_programado,
-                                            id_turno_programado, nombre_laboratorio_congelado, estado_cumplimiento, id_tecnico_realiza, fecha_asignacion_tecnico,
-                                            id_cuenta_asigna_tecnico, fecha_desenlace, fecha_creacion)
-        SELECT s.id_servicio, s.nombre, @r, 1, s.precio, @ini, DATEADD(minute, 60, @ini), dbo.fn_turno_servicio(@ini), dbo.fn_laboratorio_servicio(s.id_servicio, @ped), 'performed',
-               @tec_ped, DATEADD(minute, -2, @ini), @rec1, DATEADD(minute, 60, @ini), @creacion
-        FROM dbo.servicio AS s WHERE s.id_servicio = @vac;
-        SET @s = SCOPE_IDENTITY();
-        INSERT INTO dbo.llegada (id_cita, id_solicitud_servicio, id_cuenta_registra, fecha_llegada, tipo_documento_identidad, id_tutor, notas)
-        VALUES (NULL, @s, @rec1, DATEADD(minute, -2, @ini), 'ine', @tutor_mateo, N'Acude con su madre');
-        INSERT INTO dbo.resultado_servicio (id_solicitud_servicio, numero_version, codigo_plantilla, resumen_resultado, referencia_documento_informe, datos_grafica, es_simulado, tipo_genera, fecha_generacion)
-        VALUES (@s, 1, 'SIMULADO-GENERAL', N'Resultado simulado de Vacunación infantil: dentro de los valores de referencia.', N'informes/' + @folio + N'-v1.pdf',
-                N'{"simulado":true,"tipo":"barras","etiquetas":["Medición 1","Medición 2","Medición 3"],"valores":[48,61,55],"referencia":[40,70]}', 1, 'system', DATEADD(minute, 60, @ini));
-        INSERT INTO dbo.bitacora_solicitud_servicio (id_solicitud_servicio, aspecto, valor_anterior, valor_nuevo, detalle, tipo_actor, id_cuenta_actor, fecha_registro)
-        VALUES (@s, 'request', NULL, 'to_perform', N'Compra ' + @folio + N' registrada por recepción; se paga después de realizarse', 'receptionist', @rec1, @creacion),
-               (@s, 'fulfillment', 'to_perform', 'arrival_registered', N'Llegada registrada con el técnico EMP-00051', 'receptionist', @rec1, DATEADD(minute, -2, @ini)),
-               (@s, 'fulfillment', 'arrival_registered', 'performed', N'Servicio realizado al terminar su hora; resultado simulado versión 1', 'system', NULL, DATEADD(minute, 60, @ini));
     END;
     EXEC sys.sp_set_session_context @key = N'servicios_a_bandera_nueva', @value = 0;
 END;

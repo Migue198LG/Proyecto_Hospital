@@ -45,7 +45,7 @@ The «Reloj del sistema» is no longer an actor: the system itself controls time
 | CU-09 | Book an appointment (Agendar cita) | Patient portal (Portal del paciente) | Paciente | The patient obtains an appointment with a folio for themselves or a linked minor, with the slot reserved and the payment reference (línea de captura) to pay for it. |
 | CU-10 | Pay the appointment online (Pagar la cita en línea) | Patient portal (Portal del paciente) | Paciente | The appointment is paid and confirmed. |
 | CU-11 | View my appointments (Consultar mis citas) | Patient portal (Portal del paciente) | Paciente | The patient knows the status, date, doctor, and place of their appointments and those of their minors. |
-| CU-12 | Download the prescription (Descargar la receta) | Patient portal (Portal del paciente) | Paciente | The patient obtains the PDF of their issued prescription. |
+| CU-12 | Download the prescription (Descargar la receta) | Patient portal (Portal del paciente) | Paciente | Withdrawn by D-142: the patient receives the prescription printed when the consultation closes and no longer downloads it. |
 | CU-13 | Cancel an appointment (Cancelar una cita) | Patient portal (Portal del paciente) | Paciente | The appointment is cancelled and, if applicable, the refund is generated according to the notice given. |
 | CU-14 | View my refunds (Consultar mis reembolsos) | Patient portal (Portal del paciente) | Paciente | The patient knows the amount and status of each refund. |
 | CU-15 | Choose a follow-up or a refund for an incomplete consultation (Elegir seguimiento o reembolso de una consulta incompleta) | Patient portal (Portal del paciente) | Paciente | The patient records their choice: a free follow-up appointment or the 100% refund. |
@@ -378,34 +378,11 @@ Alternatives and exceptions
 
 Postconditions: Nothing changes; the patient obtained the information.
 
-Rules and evidence: UI-P05; view vw_citas_paciente. The detail's actions (pay, cancel, view prescription) are use cases of their own: their button here is navigation, not «extend».
+Rules and evidence: UI-P05; view vw_citas_paciente. The detail's actions (pay, cancel) are use cases of their own: their button here is navigation, not «extend»; viewing the prescription was withdrawn with CU-12 (D-142).
 
 #### CU-12 Download the prescription (Descargar la receta)
 
-| Field | Content |
-| --- | --- |
-| Goal | The patient obtains the PDF of their issued prescription. |
-| Actors | Paciente |
-| Trigger | The patient chooses «Ver receta» on an attended appointment. |
-| Preconditions | Patient session started. The appointment is in status 6 «Atendida» (Attended) and its prescription was issued. |
-| Screens | UI-P05 Receta emitida |
-
-Basic flow
-
-| Step | Actor | System |
-| --- | --- | --- |
-| 1 | Chooses «Ver receta». | Checks that the prescription belongs to the patient or to a linked minor and shows the prescription frozen at closure. |
-| 2 | Chooses «Descargar PDF». | Generates the PDF from the issued prescription. |
-
-Alternatives and exceptions
-
-| Ref. | Condition | System response | Continues |
-| --- | --- | --- | --- |
-| 1a | The guardian no longer has access to the minor | Rejects the request | Ends |
-
-Postconditions: The patient has the prescription as a PDF; the prescription does not change.
-
-Rules and evidence: D-52; D-76 (no e-mail); D-120 (final prescription).
+**Withdrawn by D-142 (2026-12-06):** the patient, and a guardian for a minor, no longer view or download prescriptions in the portal; the patient receives the prescription printed when the consultation closes, and the portal shows no prescription (D-76; D-120). The identifier stays defined and is not reused. The doctor's own prescriptions are viewed and downloaded in CU-25.
 
 #### CU-13 Cancel an appointment (Cancelar una cita)
 
@@ -1200,7 +1177,7 @@ Alternatives and exceptions
 | --- | --- | --- | --- |
 | *a | The request comes from outside the hospital network | The server rejects it with «Disponible solo desde la red del hospital» without reading or showing data | Ends without changes |
 | 1a | Brings a hospital prescription | The cashier searches by folio; the system shows only the folio and medication names | Continues at step 2 |
-| 2a | Fraction I–IV medication | Requires verifying the prescription (the hospital's, or an external one with prescriber and professional license) before adding it | Continues at step 2 |
+| 2a | Fraction IV medication (the academic catalog sells only fractions IV to VI; V and VI need no prescription) | Requires verifying the prescription (the hospital's, or an external one with prescriber and professional license) before adding it; for an antibiotic, the only additional simulated flag is the entry in the antibiotics register (D-119 point 3; D-49) | Continues at step 2 |
 | 2b | Insufficient stock | Rejects the quantity | Returns to step 2 |
 
 Postconditions: A final sale with a receipt; there are no voids. Buying is optional and may be partial.
@@ -1455,7 +1432,7 @@ Rules and evidence: D-35; D-42.
 | --- | --- |
 | Overview (Vista general) | CU-01, CU-02, CU-09, CU-11, CU-13, CU-17, CU-20, CU-26, CU-29, CU-38, CU-42, CU-48, CU-50, CU-57, CU-60 |
 | System access (Acceso al sistema) | CU-01, CU-02, CU-03 |
-| Patient portal (Portal del paciente) | CU-06, CU-07, CU-08, CU-09, CU-10, CU-11, CU-12, CU-13, CU-14, CU-15, CU-16, CU-17, CU-18 |
+| Patient portal (Portal del paciente) | CU-06, CU-07, CU-08, CU-09, CU-10, CU-11, CU-12 (withdrawn by D-142), CU-13, CU-14, CU-15, CU-16, CU-17, CU-18 |
 | Medical care (Atención médica) | CU-19, CU-20, CU-22, CU-23, CU-25, CU-26, CU-27 |
 | Reception (Recepción) | CU-29, CU-30, CU-31, CU-32, CU-33, CU-34, CU-35, CU-36, CU-37, CU-38, CU-41, CU-42, CU-44, CU-45 |
 | Cash desk (Caja) | CU-48, CU-50, CU-53, CU-54 |
@@ -1544,5 +1521,5 @@ Rules and evidence: D-35; D-42.
 | --- | --- |
 | Mechanism of the time rules | SQL Server Express does not include SQL Server Agent. It remains to decide whether RT-01 to RT-04 run with a Node.js server timer, with lazy evaluation on every query, or with both. Until then the document governs (RN-06; D-83; D-131; D-57). |
 | Staff login outside the network | D-41 restricts staff access to the hospital network; sheet CU-02 applies the restriction from login. Confirm that login too is rejected outside the network. |
-| Second-submission code versus later decisions | The database still has indisponibilidad_doctor, adenda_receta, solicitud_anulacion_venta, incidencia_venta, and the custom service, withdrawn by D-119, D-120, D-123, and D-132. The sheets follow the decisions; the database is adjusted in the third submission. |
+| Second-submission code versus later decisions | Resolved on 2026-12-07: the database built by `espanol/DB/` (migrations 035 to 037) no longer has indisponibilidad_doctor, adenda_receta, solicitud_anulacion_venta, incidencia_venta, or the custom service, withdrawn by D-119, D-120, D-123, and D-132. On 2026-12-08 CU-12 was withdrawn under D-142 and the sale sheet brought into line with D-119 point 3 (fractions IV to VI only). Still pending: a full re-read of every sheet against the decisions made after 2026-12-07. |
 | Eight appointment statuses | S1 lists seven; status 8 «Atención incompleta» (D-81) is pending validation with the instructor (IQ-15). |

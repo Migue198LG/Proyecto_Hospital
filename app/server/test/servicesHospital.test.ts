@@ -1,7 +1,8 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // In-hospital service purchase routes in mock mode (D-94 phase 9, lane servicios-c): who may use them (network, session, role), the strict bodies, the
-// idempotent registration and sale, the review of an incident, and the mapping of the SQL numbers 51120-51132. Mock answers do NOT prove the real behavior
-// (night, s+15, mandatory charge, derived labels): the SQL side is espanol/DB/pruebas/prueba_compras_servicios_hospital.sql. They run without a database xd
+// idempotent registration and sale, the retired incident, custom-service and cashier-added-service parts (404 or VALIDATION_ERROR), and the mapping of the SQL
+// numbers 51121-51131. Mock answers do NOT prove the real behavior (s+15, derived labels): the SQL side is espanol/DB/pruebas/prueba_compras_servicios_hospital.sql.
+// They run without a database xd
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it } from 'node:test';
@@ -15,7 +16,7 @@ process.env.SESSION_MAX_MINUTES = '';
 
 const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
-const { resetServicesHospitalMock, parseServicePurchaseBody, parseServiceSaleBody, purchaseLinesJson, saleLinesJson } = await import('../routes/servicesHospital.js');
+const { resetServicesHospitalMock, parseServicePurchaseBody, parseServiceSaleBody, purchaseLinesJson, saleLinesJson, toRequestLine } = await import('../routes/servicesHospital.js');
 const { toApiError } = await import('../errors.js');
 
 const INSIDE = '10.1.1.5';
@@ -61,7 +62,8 @@ async function login(access: string): Promise<string> {
   return r.cookie;
 }
 
-const PURCHASE = { registrationKey: 'reg-0001', patientId: 1, expectedTotal: 550, lines: [{ serviceId: 1, startAt: '2026-12-10T10:30:00-06:00' }, { serviceId: 2, startAt: '2026-12-10T11:00:00-06:00' }] };
+// The ids and prices are the ones of GET /api/services/catalog (servicesMock.ts): 1 costs 320, 2 costs 450, 3 costs 400 xd
+const PURCHASE = { registrationKey: 'reg-0001', patientId: 1, expectedTotal: 770, lines: [{ serviceId: 1, startAt: '2026-12-10T10:30:00-06:00' }, { serviceId: 2, startAt: '2026-12-10T11:00:00-06:00' }] };
 
 const ROUTES: Array<{ method: string; path: string; role: string; body?: unknown }> = [
   { method: 'POST', path: '/api/staff/reception/service-purchases', role: 'REC-00001', body: PURCHASE },
@@ -69,10 +71,8 @@ const ROUTES: Array<{ method: string; path: string; role: string; body?: unknown
   { method: 'POST', path: '/api/staff/reception/service-requests/1/reschedule', role: 'REC-00001', body: { startAt: '2026-12-10T12:00:00-06:00' } },
   { method: 'GET', path: '/api/staff/cashier/service-purchases', role: 'CAJ-00001' },
   { method: 'GET', path: '/api/staff/cashier/service-lines?patientId=1', role: 'CAJ-00001' },
-  { method: 'POST', path: '/api/staff/cashier/service-sales', role: 'CAJ-00001', body: { collectionToken: 't-1', expectedTotal: 400, patientId: 1, lines: [{ requestId: 900 }] } },
+  { method: 'POST', path: '/api/staff/cashier/service-sales', role: 'CAJ-00001', body: { collectionToken: 't-1', expectedTotal: 320, patientId: 1, lines: [{ requestId: 1 }] } },
   { method: 'GET', path: '/api/staff/cashier/receipts/VTA-2026-000001/service-lines', role: 'CAJ-00001' },
-  { method: 'GET', path: '/api/staff/admin/service-incidents', role: 'ADM-00001' },
-  { method: 'POST', path: '/api/staff/admin/service-incidents/1/review', role: 'ADM-00001', body: { reason: 'Revisada' } },
 ];
 
 describe('who may use the in-hospital service routes (RNF-03, RNF-04, D-41)', () => {
@@ -99,12 +99,14 @@ describe('reception registers and reschedules (D-94 point 3, D-109)', () => {
     assert.equal(first.status, 201, JSON.stringify(first.body));
     assert.equal(first.body.alreadyRegistered, false);
     assert.match(first.body.folio, /^SRV-\d{4}-\d{6}$/);
-    assert.deepEqual(first.body.requests.map((r: any) => r.state), ['pending_collection', 'to_perform']);
+    assert.deepEqual(first.body.requests.map((r: any) => r.state), ['pending_collection', 'pending_collection']);
+    assert.deepEqual(first.body.requests.map((r: any) => r.price), [320, 450]);
+    assert.ok(first.body.requests.every((r: any) => r.collectibleUntil !== null && !('payBefore' in r)));
     const again = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: { ...PURCHASE, lines: [...PURCHASE.lines].reverse() } });
     assert.equal(again.status, 200);
     assert.equal(again.body.alreadyRegistered, true);
     assert.equal(again.body.folio, first.body.folio);
-    const other = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: { ...PURCHASE, lines: [PURCHASE.lines[0]], expectedTotal: 150 } });
+    const other = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: { ...PURCHASE, lines: [PURCHASE.lines[0]], expectedTotal: 320 } });
     assert.equal(other.status, 409);
     assert.equal(other.body.code, 'SERVICE_REGISTRATION_KEY_CONFLICT');
     const list = await call('GET', '/api/staff/reception/service-purchases', { cookie: rec });
@@ -112,23 +114,31 @@ describe('reception registers and reschedules (D-94 point 3, D-109)', () => {
     assert.equal(list.body.length, 1);
   });
 
-  it('rejects the custom service at reception (D-108) and a changed total', async () => {
+  it('R1: reception sells only the services of the catalog (an unknown id, the old custom service id 4, is SERVICE_NOT_SELLABLE) and a changed total is SALE_TOTAL_CHANGED', async () => {
     const rec = await login('REC-00001');
-    const custom = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: { ...PURCHASE, registrationKey: 'reg-2', lines: [{ serviceId: 3, startAt: '2026-12-10T10:30:00-06:00' }], expectedTotal: 100 } });
-    assert.equal(custom.body.code, 'SERVICE_NOT_SELLABLE');
-    const total = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: { ...PURCHASE, registrationKey: 'reg-3', expectedTotal: 549 } });
+    const unknown = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: { ...PURCHASE, registrationKey: 'reg-2', lines: [{ serviceId: 4, startAt: '2026-12-10T10:30:00-06:00' }], expectedTotal: 100 } });
+    assert.equal(unknown.body.code, 'SERVICE_NOT_SELLABLE');
+    const total = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: { ...PURCHASE, registrationKey: 'reg-3', expectedTotal: 769 } });
     assert.equal(total.body.code, 'SALE_TOTAL_CHANGED');
+    const vaccine = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: { ...PURCHASE, registrationKey: 'reg-4', lines: [{ serviceId: 3, startAt: '2026-12-10T10:30:00-06:00' }], expectedTotal: 400 } });
+    assert.equal(vaccine.status, 201, JSON.stringify(vaccine.body));
+    assert.equal(vaccine.body.requests[0].state, 'pending_collection'); // no pay-after service any more (D-83)
+    assert.equal(vaccine.body.requests[0].laboratory, 'Laboratorio de Pediatría');
   });
 
   it('reschedules a pending purchase and refuses a request that is not pending', async () => {
     const rec = await login('REC-00001');
     const first = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: PURCHASE });
-    const [pending, payAfter] = first.body.requests;
+    const [pending, other] = first.body.requests;
+    // collecting a request takes it out of «Pendiente de cobro»
+    const caj = await login('CAJ-00001');
+    const paid = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { collectionToken: 'tok-resch', expectedTotal: 450, patientId: 1, lines: [{ requestId: other.requestId }] } });
+    assert.equal(paid.status, 201, JSON.stringify(paid.body));
     const ok = await call('POST', `/api/staff/reception/service-requests/${pending.requestId}/reschedule`, { cookie: rec, body: { startAt: '2026-12-11T09:00:00-06:00' } });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.startAt, '2026-12-11T09:00:00-06:00');
     assert.equal(ok.body.folio, first.body.folio);
-    const no = await call('POST', `/api/staff/reception/service-requests/${payAfter.requestId}/reschedule`, { cookie: rec, body: { startAt: '2026-12-11T09:00:00-06:00' } });
+    const no = await call('POST', `/api/staff/reception/service-requests/${other.requestId}/reschedule`, { cookie: rec, body: { startAt: '2026-12-11T09:00:00-06:00' } });
     assert.equal(no.body.code, 'SERVICE_RESCHEDULE_NOT_ALLOWED');
     const missing = await call('POST', '/api/staff/reception/service-requests/99999/reschedule', { cookie: rec, body: { startAt: '2026-12-11T09:00:00-06:00' } });
     assert.equal(missing.body.code, 'SERVICE_PURCHASE_NOT_FOUND');
@@ -156,105 +166,131 @@ describe('strict bodies', () => {
     assert.equal(purchaseLinesJson(ok.lines), '[{"idServicio":4,"inicio":"2026-12-10T10:30:00-06:00","idEspecialidad":3}]');
   });
 
-  it('parseServiceSaleBody keeps the three kinds of line, needs a service line and rejects a name-only buyer with SERVICE_BUYER_MISMATCH', () => {
+  it('parseServiceSaleBody keeps the two kinds of line, needs a service line and rejects a name-only buyer with SERVICE_BUYER_MISMATCH', () => {
     const base = { collectionToken: 'tok-1', expectedTotal: 520, patientId: 1 };
-    const ok = parseServiceSaleBody({ ...base, lines: [{ medicationId: 1, quantity: 2 }, { requestId: 9 }, { serviceId: 3, description: ' Toma de glucosa ', reason: 'Indicación' }, { serviceId: 4, specialtyId: 2 }] });
-    assert.equal(saleLinesJson(ok.lines), '[{"idMedicamento":1,"cantidad":2},{"idSolicitudServicio":9},{"idServicio":3,"descripcion":"Toma de glucosa","motivo":"Indicación"},{"idServicio":4,"idEspecialidad":2}]');
+    const ok = parseServiceSaleBody({ ...base, lines: [{ medicationId: 1, quantity: 2 }, { requestId: 9 }] });
+    assert.equal(saleLinesJson(ok.lines), '[{"idMedicamento":1,"cantidad":2},{"idSolicitudServicio":9}]');
     const bad: unknown[] = [
       { ...base, lines: [{ medicationId: 1, quantity: 1 }] },
       { ...base, lines: [{ serviceId: 1, quantity: 1 }] },
+      { ...base, lines: [{ serviceId: 4, specialtyId: 2 }, { requestId: 9 }] }, // the cashier adds no service (D-119 point 1)
+      { ...base, lines: [{ serviceId: 3, description: 'Toma de glucosa', reason: 'Indicación' }, { requestId: 9 }] }, // nor the custom one
       { ...base, lines: [{ requestId: 9 }, { requestId: 9 }] },
       { ...base, lines: [{ requestId: 9, medicationId: 1 }] },
-      { ...base, lines: [{ serviceId: 3, description: '   ', reason: 'x' }] },
-      { ...base, lines: [{ serviceId: 3, description: 'x'.repeat(301), reason: 'x' }] },
       { ...base, walkInCustomerId: 2, lines: [{ requestId: 9 }] },
       { ...base, extra: 1, lines: [{ requestId: 9 }] },
+      { ...base, documentAction: 'retained', lines: [{ requestId: 9 }] }, // withdrawn by 035
+      { ...base, validityAndBalanceConfirmed: true, lines: [{ requestId: 9 }] }, // withdrawn by 035
     ];
     for (const b of bad) assert.throws(() => parseServiceSaleBody(b), (e: any) => e.code === 'VALIDATION_ERROR', JSON.stringify(b));
     assert.throws(() => parseServiceSaleBody({ collectionToken: 'tok-1', expectedTotal: 10, buyerName: 'Juan', lines: [{ requestId: 9 }] }), (e: any) => e.code === 'SERVICE_BUYER_MISMATCH');
   });
 });
 
-describe('the cashier collects services (D-94 points 2 to 4, D-107)', () => {
-  it('lists the mandatory line, collects it with a medication idempotently and moves the incident to paid_later', async () => {
+describe('the cashier collects services (D-94 points 2 to 4, D-119 point 1)', () => {
+  async function register(patientId = 1) {
+    const rec = await login('REC-00001');
+    const r = await call('POST', '/api/staff/reception/service-purchases', { cookie: rec, body: { ...PURCHASE, patientId } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body;
+  }
+
+  it('lists the collectible lines, collects one with a medication at its real price idempotently, and lists the receipt lines', async () => {
+    const purchase = await register();
+    const [first] = purchase.requests;
     const caj = await login('CAJ-00001');
     const lines = await call('GET', '/api/staff/cashier/service-lines?patientId=1', { cookie: caj });
     assert.equal(lines.status, 200);
-    assert.equal(lines.body.length, 1);
-    assert.equal(lines.body[0].mandatory, true);
-    assert.equal(lines.body[0].stateLabel, 'Realizado, por cobrar');
+    assert.equal(lines.body.length, 2);
+    assert.deepEqual(lines.body.map((l: any) => l.stateLabel), ['Pendiente de cobro', 'Pendiente de cobro']);
+    assert.ok(lines.body.every((l: any) => !('payBefore' in l) && !('incidentState' in l) && !('mandatory' in l)));
     assert.ok(!('result' in lines.body[0]) && !('diagnosis' in lines.body[0]));
-    const missing = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { collectionToken: 't-x', expectedTotal: 150, patientId: 1, lines: [{ serviceId: 1 }] } });
-    assert.equal(missing.body.code, 'SERVICE_MANDATORY_CHARGE_MISSING');
-    const body = { collectionToken: 't-1', expectedTotal: 420, patientId: 1, lines: [{ medicationId: 1, quantity: 2 }, { requestId: 900 }] };
+    const purchases = await call('GET', '/api/staff/cashier/service-purchases', { cookie: caj });
+    assert.equal(purchases.body[0].pendingCount, 2);
+    assert.ok(!('mandatoryCount' in purchases.body[0]));
+    // C6: the medication is charged at its real unit price (Paracetamol, 45.50): 2 x 45.50 + 320 = 411
+    const body = { collectionToken: 't-1', expectedTotal: 411, patientId: 1, lines: [{ medicationId: 1, quantity: 2 }, { requestId: first.requestId }] };
+    const wrong = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { ...body, collectionToken: 't-0', expectedTotal: 340 } }); // the old simulated 10 per unit
+    assert.equal(wrong.body.code, 'SALE_TOTAL_CHANGED');
     const sale = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body });
     assert.equal(sale.status, 201, JSON.stringify(sale.body));
     assert.equal(sale.body.alreadyCollected, false);
-    assert.equal(sale.body.serviceLines[0].serviceFolio, 'SRV-2026-000900');
+    assert.equal(sale.body.total, 411);
+    assert.equal(sale.body.serviceLines[0].serviceFolio, purchase.folio);
+    assert.ok(!('documentAction' in sale.body));
     const again = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { ...body, lines: [...body.lines].reverse() } });
     assert.equal(again.status, 200);
     assert.equal(again.body.alreadyCollected, true);
-    const conflict = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { ...body, lines: [{ requestId: 900 }], expectedTotal: 400 } });
+    const conflict = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { ...body, lines: [{ requestId: first.requestId }], expectedTotal: 320 } });
     assert.equal(conflict.body.code, 'COLLECTION_TOKEN_CONFLICT');
-    const twice = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { ...body, collectionToken: 't-2', lines: [{ requestId: 900 }], expectedTotal: 400 } });
+    const twice = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { ...body, collectionToken: 't-2', lines: [{ requestId: first.requestId }], expectedTotal: 320 } });
     assert.equal(twice.body.code, 'SERVICE_NOT_COLLECTIBLE');
     const receiptLines = await call('GET', `/api/staff/cashier/receipts/${sale.body.folio}/service-lines`, { cookie: caj });
     assert.equal(receiptLines.status, 200);
     assert.equal(receiptLines.body.length, 1);
-    const adm = await login('ADM-00001');
-    const incidents = await call('GET', '/api/staff/admin/service-incidents?state=paid_later', { cookie: adm });
-    assert.equal(incidents.body.length, 1);
-    assert.equal(incidents.body[0].paidSaleFolio, sale.body.folio);
+    assert.equal((await call('GET', '/api/staff/cashier/service-lines?patientId=1', { cookie: caj })).body.length, 1);
   });
 
-  it('a buyer that is not the person of the purchase is SERVICE_BUYER_MISMATCH; a cashier-added custom service needs description and reason', async () => {
+  it('a buyer that is not the person of the purchase is SERVICE_BUYER_MISMATCH; an unknown request is SERVICE_PURCHASE_NOT_FOUND; the cashier adds no service line', async () => {
+    const purchase = await register();
     const caj = await login('CAJ-00001');
-    const other = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { collectionToken: 't-3', expectedTotal: 400, patientId: 2, lines: [{ requestId: 900 }] } });
+    const other = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { collectionToken: 't-3', expectedTotal: 320, patientId: 2, lines: [{ requestId: purchase.requests[0].requestId }] } });
     assert.equal(other.body.code, 'SERVICE_BUYER_MISMATCH');
-    const custom = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { collectionToken: 't-4', expectedTotal: 100, patientId: 2, lines: [{ serviceId: 3, description: 'Toma de glucosa' }] } });
-    assert.equal(custom.body.code, 'VALIDATION_ERROR');
-    const added = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { collectionToken: 't-5', expectedTotal: 100, patientId: 2, lines: [{ serviceId: 3, description: 'Toma de glucosa', reason: 'Indicación' }] } });
-    assert.equal(added.status, 201, JSON.stringify(added.body));
-    assert.equal(added.body.serviceLines[0].startAt, null);
+    assert.equal((await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { collectionToken: 't-3b', expectedTotal: 320, patientId: 1, lines: [{ requestId: 99999 }] } })).body.code, 'SERVICE_PURCHASE_NOT_FOUND');
+    for (const line of [{ serviceId: 1 }, { serviceId: 3, description: 'Toma de glucosa', reason: 'Indicación' }]) {
+      const added = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body: { collectionToken: 't-4', expectedTotal: 100, patientId: 2, lines: [line] } });
+      assert.equal(added.status, 400, JSON.stringify(line));
+      assert.equal(added.body.code, 'VALIDATION_ERROR');
+    }
     assert.equal((await call('GET', '/api/staff/cashier/service-lines?patientId=1&walkInCustomerId=2', { cookie: caj })).body.code, 'VALIDATION_ERROR');
     assert.equal((await call('GET', '/api/staff/cashier/service-lines', { cookie: caj })).body.code, 'VALIDATION_ERROR');
     assert.equal((await call('GET', '/api/staff/cashier/receipts/VTA-1/service-lines', { cookie: caj })).body.code, 'VALIDATION_ERROR');
   });
+
+  it('a sale with a hospital prescription is in the name of its patient: another buyer is PRESCRIPTION_PATIENT_MISMATCH', async () => {
+    const purchase = await register(2);
+    const caj = await login('CAJ-00001');
+    const body = { collectionToken: 't-5', expectedTotal: 320, patientId: 2, lines: [{ requestId: purchase.requests[0].requestId }], prescriptionSource: 'hospital', prescriptionFolio: 'REC-2026-000001' };
+    const r = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body });
+    assert.equal(r.status, 422, JSON.stringify(r.body));
+    assert.equal(r.body.code, 'PRESCRIPTION_PATIENT_MISMATCH');
+  });
 });
 
-describe('the administrator reviews an incident (D-107)', () => {
-  it('needs a reason, reviews once and keeps the debt collectible', async () => {
+describe('the retired parts answer 404 (D-119 points 4 and 5; 036)', () => {
+  it('the administrator routes of the service incidents no longer exist, for the administrator or any other role', async () => {
     const adm = await login('ADM-00001');
-    for (const body of [{}, { reason: '   ' }, { reason: 'x'.repeat(501) }, { reason: 'ok', extra: 1 }]) {
-      assert.equal((await call('POST', '/api/staff/admin/service-incidents/1/review', { cookie: adm, body })).body.code, 'VALIDATION_ERROR', JSON.stringify(body));
-    }
-    const ok = await call('POST', '/api/staff/admin/service-incidents/1/review', { cookie: adm, body: { reason: ' Se comprometió a pagar ' } });
-    assert.equal(ok.status, 200);
-    assert.equal(ok.body.state, 'reviewed');
-    assert.equal(ok.body.reviewReason, 'Se comprometió a pagar');
-    assert.equal(ok.body.reviewer, 'ADM-00001');
-    assert.equal((await call('POST', '/api/staff/admin/service-incidents/1/review', { cookie: adm, body: { reason: 'otra' } })).body.code, 'SERVICE_INCIDENT_NOT_PENDING');
-    assert.equal((await call('POST', '/api/staff/admin/service-incidents/99/review', { cookie: adm, body: { reason: 'otra' } })).body.code, 'SERVICE_INCIDENT_NOT_FOUND');
-    assert.equal((await call('GET', '/api/staff/admin/service-incidents?state=other', { cookie: adm })).body.code, 'VALIDATION_ERROR');
     const caj = await login('CAJ-00001');
-    const lines = await call('GET', '/api/staff/cashier/service-lines?patientId=1', { cookie: caj });
-    assert.equal(lines.body[0].incidentState, 'reviewed');
-    assert.equal(lines.body[0].mandatory, true);
+    for (const cookie of [adm, caj]) {
+      for (const [method, path, body] of [['GET', '/api/staff/admin/service-incidents', undefined], ['GET', '/api/staff/admin/service-incidents?state=pending', undefined], ['POST', '/api/staff/admin/service-incidents/1/review', { reason: 'x' }]] as const) {
+        const r = await call(method, path, { cookie, body });
+        assert.equal(r.status, 404, `${method} ${path}`);
+        assert.equal(r.body.code, 'NOT_FOUND');
+      }
+    }
   });
 });
 
 describe('SQL numbers of 021 map to their codes', () => {
-  it('maps 51120 to 51132 (without 51122) to the ErrorCode and status of errors.ts', () => {
+  it('maps 51121 to 51131 (without 51122) to the ErrorCode and status of errors.ts; 51120, 51127, 51128 and 51132 are retired', () => {
     const expected: Array<[number, string, number]> = [
-      [51120, 'SERVICE_NIGHT_IN_PERSON', 422], [51121, 'SERVICE_COLLECTION_EXPIRED', 409], [51123, 'SERVICE_NOT_COLLECTIBLE', 409], [51124, 'SERVICE_BUYER_MISMATCH', 422],
-      [51125, 'SERVICE_PURCHASE_NOT_FOUND', 404], [51126, 'SERVICE_REGISTRATION_KEY_CONFLICT', 409], [51127, 'SERVICE_INCIDENT_NOT_FOUND', 404], [51128, 'SERVICE_INCIDENT_NOT_PENDING', 409],
-      [51129, 'SERVICE_RESCHEDULE_NOT_ALLOWED', 422], [51130, 'SERVICE_NOT_SELLABLE', 422], [51131, 'SERVICE_START_RULE', 422], [51132, 'SERVICE_MANDATORY_CHARGE_MISSING', 422],
+      [51121, 'SERVICE_COLLECTION_EXPIRED', 409], [51123, 'SERVICE_NOT_COLLECTIBLE', 409], [51124, 'SERVICE_BUYER_MISMATCH', 422],
+      [51125, 'SERVICE_PURCHASE_NOT_FOUND', 404], [51126, 'SERVICE_REGISTRATION_KEY_CONFLICT', 409],
+      [51129, 'SERVICE_RESCHEDULE_NOT_ALLOWED', 422], [51130, 'SERVICE_NOT_SELLABLE', 422], [51131, 'SERVICE_START_RULE', 422], [51260, 'PRESCRIPTION_PATIENT_MISMATCH', 422],
     ];
     for (const [number, code, status] of expected) {
       const out = toApiError(Object.assign(new Error('x'), { number }));
       assert.equal(out.body.code, code, String(number));
       assert.equal(out.status, status, String(number));
     }
-    assert.equal(toApiError(Object.assign(new Error('x'), { number: 50021 })).body.code, 'INTERNAL_ERROR');
+    for (const number of [51120, 51127, 51128, 51132, 51171, 50021]) assert.equal(toApiError(Object.assign(new Error('x'), { number })).body.code, 'INTERNAL_ERROR', String(number));
+  });
+});
+
+describe('request lines of the database path', () => {
+  it('a same-key repeat of a collected purchase keeps collectibleUntil null, never the string "null" xd', () => {
+    const base = { requestId: 1, serviceId: 2, service: 'Biometría hemática', laboratory: 'Laboratorio de Servicios generales', startAt: new Date('2026-12-10T16:30:00Z'), endAt: new Date('2026-12-10T17:30:00Z'), state: 'to_perform', price: 320 };
+    assert.equal(toRequestLine({ ...base, collectibleUntil: null }).collectibleUntil, null);
+    assert.equal(typeof toRequestLine({ ...base, collectibleUntil: new Date('2026-12-10T16:45:00Z') }).collectibleUntil, 'string');
   });
 });

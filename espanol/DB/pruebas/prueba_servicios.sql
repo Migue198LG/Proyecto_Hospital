@@ -1,8 +1,9 @@
 /*
   prueba_servicios.sql xd
-  Prueba autocontenida de 019_servicios.sql (carril servicios-a; D-94 esquema E1 a E8, funciones compartidas y P4 de D-105; catalogo con la bandera,
-  D-108 y D-111; compra en linea y lecturas del paciente, M6; llegada con tecnico, barrido de realizacion y resultado simulado, D-84, D-110, D-48) y de
-  su conexion en 026_integracion_servicios.sql, con fechas fijas en UTC (nunca el reloj de pared para una regla de tiempo) xd
+  Prueba autocontenida de 019_servicios.sql (carril servicios-a; esquema, funciones compartidas, catalogo, compra en linea y lecturas del paciente, M6;
+  llegada con tecnico, barrido de realizacion y resultado simulado, D-84, D-48), de su conexion en 026_integracion_servicios.sql y de los retiros de
+  036_retirar_pago_posterior_servicio_personalizado.sql (D-119, D-123, D-128: sin pago posterior, incidencias de servicio, servicio personalizado, regla
+  de noche ni horario al llegar), con fechas fijas en UTC (nunca el reloj de pared para una regla de tiempo) xd
   Crea sus propias filas con un numero de corrida nuevo, asi que se puede correr varias veces; no borra filas ni desactiva disparadores xd
   Uso: sqlcmd -b -I -d <base_de_prueba> -i prueba_servicios.sql (termina con error si algun caso falla) xd
   Corre solo en una COPIA de prueba: no lleva USE y rechaza Hospital, Hospital_tarea4, HospRevLleg y las bases del sistema xd
@@ -99,7 +100,6 @@ BEGIN
     SET @h = CONCAT(
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.reserva_servicio ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), '/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.solicitud_servicio ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), '/',
-        CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.incidencia_servicio_sin_pagar ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), '/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.bitacora_solicitud_servicio ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), '/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.evento_proveedor_pago ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), '/',
         CONVERT(varchar(64), HASHBYTES('SHA2_256', CAST((SELECT * FROM dbo.pago_en_linea ORDER BY 1 FOR XML RAW, BINARY BASE64) AS nvarchar(max))), 2), '/',
@@ -142,6 +142,22 @@ BEGIN
 END;
 GO
 
+-- Cobra una solicitud en caja como dbo (fixture): una venta finalizada con su linea; todo servicio se paga antes de realizarse (D-83, D-119) xd
+CREATE PROCEDURE #pagar @sol int, @cajero int, @fecha datetime2(3)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @v int, @nf int = NEXT VALUE FOR dbo.seq_folio_recibo_venta, @pac int, @precio decimal(12,2);
+    SELECT @pac = r.id_paciente, @precio = ss.precio_unitario FROM dbo.solicitud_servicio AS ss JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio
+    WHERE ss.id_solicitud_servicio = @sol;
+    INSERT INTO dbo.venta (folio_recibo, id_cuenta_cajero, id_paciente, estado, monto_total, fecha_finalizacion, fecha_creacion)
+    VALUES ('VTA-2027-' + RIGHT('000000' + CAST(@nf AS varchar(6)), 6), @cajero, @pac, 'finalized', @precio, @fecha, DATEADD(minute, -1, @fecha));
+    SET @v = SCOPE_IDENTITY();
+    INSERT INTO dbo.linea_venta (id_venta, numero_linea, id_servicio, id_solicitud_servicio, cantidad, precio_unitario)
+    SELECT @v, 1, id_servicio, id_solicitud_servicio, 1, precio_unitario FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @sol;
+END;
+GO
+
 -- Usuario de la aplicacion y actores de la semilla xd
 INSERT INTO #cfg (usuario)
 SELECT TOP (1) dp.name FROM sys.database_role_members AS rm
@@ -156,32 +172,44 @@ UNION ALL SELECT 'pac', MIN(p.id_paciente) FROM dbo.paciente AS p WHERE p.activo
 GO
 
 -- ============================================================ xd
--- Etapa 1. Esquema E1 a E8 (D-94) xd
+-- Etapa 1. Esquema y retiros de 036 (D-119, D-123, D-128) xd
 -- ============================================================ xd
 DECLARE @ok bit;
-SET @ok = CASE WHEN COL_LENGTH('dbo.servicio', 'se_paga_antes') IS NOT NULL AND COL_LENGTH('dbo.turno', 'caja_vende_servicios') IS NOT NULL
-                AND COL_LENGTH('dbo.reserva_servicio', 'clave_registro') IS NOT NULL AND OBJECT_ID('dbo.incidencia_servicio_sin_pagar', 'U') IS NOT NULL
+SET @ok = CASE WHEN COL_LENGTH('dbo.reserva_servicio', 'clave_registro') IS NOT NULL AND (SELECT COUNT(*) FROM dbo.turno) = 3
                 AND COLUMNPROPERTY(OBJECT_ID('dbo.solicitud_servicio'), 'fecha_inicio_programado', 'AllowsNull') = 1 THEN 1 ELSE 0 END;
-EXEC #verificar N'E1-E8: existen la bandera, la marca de caja del turno, la clave de registro, la tabla de incidencias y el horario nulo', @ok, N'falta un objeto';
-SET @ok = CASE WHEN (SELECT STRING_AGG(CONCAT(codigo, ':', caja_vende_servicios), ',') WITHIN GROUP (ORDER BY id_turno) FROM dbo.turno) = 'morning:1,afternoon:1,night:0' THEN 1 ELSE 0 END;
-EXEC #verificar N'E2: la caja vende servicios en la manana y la tarde y no de noche (1, 1, 0)', @ok, N'valores distintos';
-SET @ok = CASE WHEN (SELECT STRING_AGG(nombre, N'|') WITHIN GROUP (ORDER BY nombre) FROM dbo.servicio WHERE se_paga_antes = 0)
-                   = N'Antropometría completa|Examen de agudeza visual|Vacunación infantil'
-                AND EXISTS (SELECT 1 FROM dbo.servicio WHERE es_personalizado = 1 AND se_paga_antes = 1) THEN 1 ELSE 0 END;
-EXEC #verificar N'D-111: la bandera esta en 0 solo para los tres servicios de la semilla y el personalizado la tiene en 1 (D-108)', @ok, N'banderas distintas';
+EXEC #verificar N'Esquema: existen la clave de registro de la compra y los tres turnos', @ok, N'falta un objeto';
+SET @ok = CASE WHEN COL_LENGTH('dbo.servicio', 'se_paga_antes') IS NULL AND COL_LENGTH('dbo.servicio', 'es_personalizado') IS NULL
+                AND COL_LENGTH('dbo.solicitud_servicio', 'descripcion_personalizada') IS NULL AND COL_LENGTH('dbo.solicitud_servicio', 'motivo_personalizado') IS NULL
+                AND COL_LENGTH('dbo.turno', 'caja_vende_servicios') IS NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'036 (D-119, D-123, D-128): ya no existen la bandera de pago posterior, la marca de personalizado, sus dos columnas de la solicitud ni la marca de caja del turno', @ok, N'queda una columna retirada';
+SET @ok = CASE WHEN OBJECT_ID('dbo.incidencia_servicio_sin_pagar', 'U') IS NULL AND OBJECT_ID('dbo.trg_incidencia_servicio_sin_pagar_transiciones') IS NULL
+                AND OBJECT_ID('dbo.usp_registrar_incidencias_sin_pago_con_referencia') IS NULL AND OBJECT_ID('dbo.usp_revisar_incidencia_servicio') IS NULL
+                AND OBJECT_ID('dbo.usp_revisar_incidencia_servicio_con_referencia') IS NULL AND OBJECT_ID('dbo.vw_admin_incidencias_servicio') IS NULL
+                AND OBJECT_ID('dbo.fn_momento_incidencia_sin_pago') IS NULL AND OBJECT_ID('dbo.fn_horario_al_llegar') IS NULL AND OBJECT_ID('dbo.fn_turno_de_instante') IS NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'036: ya no existen la tabla de incidencias de servicio, su disparador, su registro, su revision, su vista ni las funciones de momento, horario al llegar y turno de instante', @ok, N'queda un objeto retirado';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_servicio_personalizado')
+                AND NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name IN (N'ck_servicio_personalizado_paga_antes', N'ck_servicio_personalizado_no_en_linea', N'ck_turno_caja_noche', N'ck_solicitud_servicio_sin_horario_por_realizar'))
+                AND NOT EXISTS (SELECT 1 FROM sys.default_constraints WHERE name IN (N'df_servicio_es_personalizado', N'df_servicio_se_paga_antes', N'df_turno_caja_vende_servicios'))
+                AND NOT EXISTS (SELECT 1 FROM sys.sql_modules WHERE definition LIKE N'%incidencia[_]servicio[_]sin[_]pagar%' OR definition LIKE N'%es[_]personalizado%' OR definition LIKE N'%se[_]paga[_]antes%'
+                                   OR definition LIKE N'%descripcion[_]personalizada%' OR definition LIKE N'%motivo[_]personalizado%' OR definition LIKE N'%caja[_]vende[_]servicios%'
+                                   OR definition LIKE N'%fn[_]turno[_]de[_]instante%') THEN 1 ELSE 0 END;
+EXEC #verificar N'036: ninguna restriccion, indice ni valor por omision retirado sigue vivo y ningun modulo nombra lo retirado', @ok, N'queda algo retirado';
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.servicio WHERE nombre = N'Servicio personalizado') AND NOT EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE name = N'Servicio personalizado')
+                AND COL_LENGTH('dbo.vw_admin_servicios', 'isCustom') IS NULL AND COL_LENGTH('dbo.vw_admin_servicios', 'payBeforeService') IS NULL
+                AND COL_LENGTH('dbo.vw_caja_lineas_por_cobrar', 'payBefore') IS NULL AND COL_LENGTH('dbo.vw_caja_lineas_por_cobrar', 'incidentState') IS NULL
+                AND COL_LENGTH('dbo.vw_caja_lineas_por_cobrar', 'mandatory') IS NULL AND COL_LENGTH('dbo.vw_caja_compras_por_cobrar', 'mandatoryCount') IS NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'036: ningun servicio se llama Servicio personalizado y las vistas de catalogo y de caja ya no traen isCustom, payBeforeService, payBefore, incidentState ni mandatory', @ok, N'columnas de vista retiradas';
 GO
-EXEC #ejecutar N'D-108: el personalizado no admite la bandera apagada (547)', N'UPDATE dbo.servicio SET se_paga_antes = 0 WHERE es_personalizado = 1;', 547;
-EXEC #ejecutar N'E2: la noche no puede vender servicios en caja (547)', N'UPDATE dbo.turno SET caja_vende_servicios = 1 WHERE codigo = ''night'';', 547;
 EXEC #ejecutar N'E3: un estado desconocido de la solicitud se rechaza (547)', N'UPDATE TOP (1) dbo.solicitud_servicio SET estado_cumplimiento = ''canceled'' WHERE estado_cumplimiento = ''to_perform'';', 547;
 EXEC #ejecutar N'E4: un horario parcial se rechaza (547)', N'UPDATE TOP (1) dbo.solicitud_servicio SET id_turno_programado = NULL WHERE estado_cumplimiento = ''to_perform'' AND fecha_inicio_programado IS NOT NULL;', 547;
+EXEC #ejecutar N'036 (D-83): una solicitud por realizar sin horario se rechaza (547): toda solicitud tiene su horario completo', N'UPDATE TOP (1) dbo.solicitud_servicio SET fecha_inicio_programado = NULL, fecha_fin_programado = NULL, id_turno_programado = NULL WHERE estado_cumplimiento = ''to_perform'' AND fecha_inicio_programado IS NOT NULL;', 547;
 EXEC #ejecutar N'E4: un Realizado sin horario se rechaza (547)', N'UPDATE TOP (1) dbo.solicitud_servicio SET fecha_inicio_programado = NULL, fecha_fin_programado = NULL, id_turno_programado = NULL WHERE estado_cumplimiento = ''performed'';', 547;
 GO
--- E3, E4 y E7 aceptan sus casos nuevos; todo dentro de una transaccion que se deshace xd
+-- E3 y E7 aceptan sus casos nuevos; todo dentro de una transaccion que se deshace xd
 DECLARE @n int = 0, @msg nvarchar(2048) = N'';
 BEGIN TRY
     BEGIN TRANSACTION;
     UPDATE TOP (1) dbo.solicitud_servicio SET estado_cumplimiento = 'pending_collection' WHERE estado_cumplimiento = 'to_perform' AND fecha_inicio_programado IS NOT NULL;
-    UPDATE TOP (1) dbo.solicitud_servicio SET fecha_inicio_programado = NULL, fecha_fin_programado = NULL, id_turno_programado = NULL WHERE estado_cumplimiento = 'to_perform' AND fecha_inicio_programado IS NOT NULL;
     INSERT INTO dbo.bitacora_solicitud_servicio (id_solicitud_servicio, aspecto, valor_anterior, valor_nuevo, tipo_actor) SELECT TOP (1) id_solicitud_servicio, 'payment', NULL, 'paid', 'system' FROM dbo.solicitud_servicio;
     ROLLBACK TRANSACTION;
 END TRY
@@ -189,55 +217,22 @@ BEGIN CATCH
     SET @n = ERROR_NUMBER(); SET @msg = ERROR_MESSAGE();
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
 END CATCH;
-EXEC #comparar N'E3, E4 y E7: se aceptan pending_collection, un por realizar sin horario y el aspecto payment', @n, @msg, 0;
+EXEC #comparar N'E3 y E7: se aceptan pending_collection y el aspecto payment', @n, @msg, 0;
 GO
 
--- E8: la incidencia, sus restricciones y su disparador de transiciones xd
-DECLARE @run int = (SELECT v FROM #ctx WHERE k = 'run'), @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @recep int = (SELECT v FROM #ctx WHERE k = 'recep');
-DECLARE @tec int = (SELECT v FROM #ctx WHERE k = 'tec_gen'), @r int, @f varchar(20), @s int, @adm int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'ADM-00001');
+-- Fixture: un servicio Realizado sin resultado todavia, de una reserva del hospital; lo usan las lecturas y el resultado xd
+DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @recep int = (SELECT v FROM #ctx WHERE k = 'recep');
+DECLARE @tec int = (SELECT v FROM #ctx WHERE k = 'tec_gen'), @r int, @f varchar(20), @s int;
 DECLARE @ini datetime2(3) = dbo.fn_utc_desde_local('2027-03-01T10:00:00');
 EXEC #mk_reserva 'cashier', @pac, @recep, '2027-02-28T10:00:00', @r OUTPUT, @f OUTPUT;
 EXEC #mk_sol @r, N'Química sanguínea', 'performed', @ini, @tec, @recep, '2027-03-01T17:30:00', '2027-02-28T10:00:00', @s OUTPUT;
-INSERT INTO #ctx (k, v) VALUES ('e8_sol', @s), ('adm', @adm);
-INSERT INTO dbo.incidencia_servicio_sin_pagar (id_solicitud_servicio, monto_adeudado, fecha_registro, motivo) VALUES (@s, 320.00, '2027-03-02T03:00:00', N'Prueba E8');
-INSERT INTO #ctx (k, v) VALUES ('e8_inc', SCOPE_IDENTITY());
-GO
-DECLARE @s int = (SELECT v FROM #ctx WHERE k = 'e8_sol'), @i int = (SELECT v FROM #ctx WHERE k = 'e8_inc'), @sql nvarchar(max);
-SET @sql = CONCAT(N'INSERT INTO dbo.incidencia_servicio_sin_pagar (id_solicitud_servicio, monto_adeudado, fecha_registro, motivo) VALUES (', @s, N', 1, ''2027-03-02'', N''x'');');
-EXEC #ejecutar N'E8: una segunda incidencia de la misma solicitud se rechaza (2627)', @sql, 2627;
-SET @sql = CONCAT(N'INSERT INTO dbo.incidencia_servicio_sin_pagar (id_solicitud_servicio, monto_adeudado, tipo_registra, id_cuenta_registra, fecha_registro, motivo) VALUES (', @s, N', 1, ''cashier'', 1, ''2027-03-02'', N''x'');');
-SET @sql = REPLACE(@sql, CONCAT(N'VALUES (', @s), N'VALUES ((SELECT MIN(id_solicitud_servicio) FROM dbo.solicitud_servicio WHERE estado_cumplimiento = ''no_show'')');
-EXEC #ejecutar N'E8: el cajero no registra incidencias (D-105, 547)', @sql, 547;
-SET @sql = CONCAT(N'UPDATE dbo.incidencia_servicio_sin_pagar SET estado = ''paid_later'' WHERE id_incidencia_servicio_sin_pagar = ', @i, N';');
-EXEC #ejecutar N'E8: pagada despues sin la venta que la paga se rechaza (547)', @sql, 547;
-SET @sql = CONCAT(N'UPDATE dbo.incidencia_servicio_sin_pagar SET monto_adeudado = 1 WHERE id_incidencia_servicio_sin_pagar = ', @i, N';');
-EXEC #ejecutar N'E8: el monto de una incidencia no cambia (51039)', @sql, 51039;
-SET @sql = CONCAT(N'DELETE FROM dbo.incidencia_servicio_sin_pagar WHERE id_incidencia_servicio_sin_pagar = ', @i, N';');
-EXEC #ejecutar N'E8: una incidencia no se borra (51039)', @sql, 51039;
-SET @sql = CONCAT(N'UPDATE dbo.incidencia_servicio_sin_pagar SET estado = ''reviewed'', id_cuenta_revisa = (SELECT v FROM #ctx WHERE k = ''adm''), fecha_revision = ''2027-03-02T04:00:00'', motivo_revision = N''Revisada en prueba'' WHERE id_incidencia_servicio_sin_pagar = ', @i, N';');
-EXEC #ejecutar N'E8: pendiente a revisada se acepta (D-107)', @sql, 0;
-SET @sql = CONCAT(N'UPDATE dbo.incidencia_servicio_sin_pagar SET estado = ''pending'', id_cuenta_revisa = NULL, fecha_revision = NULL, motivo_revision = NULL WHERE id_incidencia_servicio_sin_pagar = ', @i, N';');
-EXEC #ejecutar N'E8: revisada a pendiente se rechaza (51039)', @sql, 51039;
-SET @sql = CONCAT(N'UPDATE dbo.incidencia_servicio_sin_pagar SET motivo_revision = N''Otra revision'' WHERE id_incidencia_servicio_sin_pagar = ', @i, N';');
-EXEC #ejecutar N'E8: una revisada no se revisa otra vez (51039)', @sql, 51039;
-SET @sql = CONCAT(N'UPDATE dbo.incidencia_servicio_sin_pagar SET estado = ''paid_later'', id_venta_pago = (SELECT MIN(id_venta) FROM dbo.venta WHERE estado = ''finalized''), fecha_pago = ''2027-03-02T09:00:00'' WHERE id_incidencia_servicio_sin_pagar = ', @i, N';');
-EXEC #ejecutar N'E8: revisada a pagada despues se acepta y conserva la revision (D-107)', @sql, 0;
-DECLARE @ok bit = CASE WHEN EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_incidencia_servicio_sin_pagar = @i AND estado = 'paid_later' AND motivo_revision = N'Revisada en prueba') THEN 1 ELSE 0 END;
-EXEC #verificar N'E8: la incidencia pagada despues conserva su revision', @ok, N'revision perdida';
-SET @sql = CONCAT(N'UPDATE dbo.incidencia_servicio_sin_pagar SET fecha_pago = ''2027-03-03'' WHERE id_incidencia_servicio_sin_pagar = ', @i, N';');
-EXEC #ejecutar N'E8: una pagada despues ya no cambia (51039)', @sql, 51039;
+INSERT INTO #ctx (k, v) VALUES ('e8_sol', @s);
 GO
 
 -- ============================================================ xd
 -- Etapa 1. Funciones compartidas xd
 -- ============================================================ xd
 DECLARE @ok bit;
-SET @ok = CASE WHEN (SELECT codigo FROM dbo.fn_turno_de_instante(dbo.fn_utc_desde_local('2027-03-10T20:59:59.999'))) = 'afternoon'
-                AND (SELECT codigo FROM dbo.fn_turno_de_instante(dbo.fn_utc_desde_local('2027-03-10T21:00:00.000'))) = 'night'
-                AND (SELECT codigo FROM dbo.fn_turno_de_instante(dbo.fn_utc_desde_local('2027-03-11T06:59:59.999'))) = 'night'
-                AND (SELECT codigo FROM dbo.fn_turno_de_instante(dbo.fn_utc_desde_local('2027-03-11T07:00:00.000'))) = 'morning'
-                AND (SELECT COUNT(*) FROM dbo.fn_turno_de_instante(dbo.fn_utc_desde_local('2027-03-11T14:00:00.000'))) = 1 THEN 1 ELSE 0 END;
-EXEC #verificar N'fn_turno_de_instante: 20:59:59.999 tarde, 21:00 noche, 06:59:59.999 noche, 07:00 manana, un solo turno a las 14:00', @ok, N'turno incorrecto';
 SET @ok = CASE WHEN dbo.fn_turno_servicio(dbo.fn_utc_desde_local('2027-03-10T10:00:00')) = 1 AND dbo.fn_turno_servicio(dbo.fn_utc_desde_local('2027-03-10T13:00:00')) = 1
                 AND dbo.fn_turno_servicio(dbo.fn_utc_desde_local('2027-03-10T13:30:00')) IS NULL AND dbo.fn_turno_servicio(dbo.fn_utc_desde_local('2027-03-10T20:00:00')) = 2
                 AND dbo.fn_turno_servicio(dbo.fn_utc_desde_local('2027-03-10T20:30:00')) IS NULL AND dbo.fn_turno_servicio(dbo.fn_utc_desde_local('2027-03-10T21:00:00')) = 3
@@ -248,14 +243,6 @@ SET @ok = CASE WHEN dbo.fn_primer_inicio_servicio('2027-03-10T16:00:00.000') = '
                 AND dbo.fn_primer_inicio_servicio('2027-03-10T15:59:59.999') = '2027-03-10T16:00:00.000'
                 AND dbo.fn_primer_inicio_servicio('2027-03-10T16:00:00.001') = '2027-03-10T16:30:00.000' THEN 1 ELSE 0 END;
 EXEC #verificar N'fn_primer_inicio_servicio: estrictamente posterior (PROVISIONAL A-1)', @ok, N'inicio incorrecto';
-SET @ok = CASE WHEN (SELECT inicio FROM dbo.fn_horario_al_llegar(dbo.fn_utc_desde_local('2027-03-10T10:05:00'))) = dbo.fn_utc_desde_local('2027-03-10T10:30:00')
-                AND (SELECT id_turno FROM dbo.fn_horario_al_llegar(dbo.fn_utc_desde_local('2027-03-10T10:05:00'))) = 1
-                AND (SELECT inicio FROM dbo.fn_horario_al_llegar(dbo.fn_utc_desde_local('2027-03-10T12:40:00'))) = dbo.fn_utc_desde_local('2027-03-10T13:00:00')
-                AND (SELECT inicio FROM dbo.fn_horario_al_llegar(dbo.fn_utc_desde_local('2027-03-10T13:10:00'))) = dbo.fn_utc_desde_local('2027-03-10T14:00:00')
-                AND (SELECT inicio FROM dbo.fn_horario_al_llegar(dbo.fn_utc_desde_local('2027-03-10T19:59:59.999'))) = dbo.fn_utc_desde_local('2027-03-10T20:00:00')
-                AND NOT EXISTS (SELECT 1 FROM dbo.fn_horario_al_llegar(dbo.fn_utc_desde_local('2027-03-10T20:00:00.000')))
-                AND (SELECT inicio FROM dbo.fn_horario_al_llegar(dbo.fn_utc_desde_local('2027-03-10T05:40:00'))) = dbo.fn_utc_desde_local('2027-03-10T07:00:00') THEN 1 ELSE 0 END;
-EXEC #verificar N'fn_horario_al_llegar (D-110): 10:05 da 10:30; 12:40 da 13:00; 13:10 da 14:00; 19:59:59.999 da 20:00; desde las 20:00 ninguno; 05:40 da 07:00', @ok, N'horario incorrecto';
 DECLARE @gen smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Química sanguínea');
 DECLARE @esp smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Electrocardiograma');
 DECLARE @car smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'CAR');
@@ -264,12 +251,7 @@ SET @ok = CASE WHEN dbo.fn_laboratorio_servicio(@gen, NULL) = N'Laboratorio de S
                 AND dbo.fn_laboratorio_servicio(@esp, @car) = N'Laboratorio de ' + (SELECT nombre FROM dbo.especialidad WHERE id_especialidad = @car)
                 AND dbo.fn_laboratorio_servicio(@esp, @der) IS NULL AND dbo.fn_laboratorio_servicio(@esp, NULL) IS NULL THEN 1 ELSE 0 END;
 EXEC #verificar N'fn_laboratorio_servicio (D-96): general sin especialidad; de especialidad solo con una especialidad ligada', @ok, N'laboratorio incorrecto';
-SET @ok = CASE WHEN dbo.fn_momento_incidencia_sin_pago(dbo.fn_utc_desde_local('2027-03-10T15:00:00')) = dbo.fn_utc_desde_local('2027-03-10T21:00:00')
-                AND dbo.fn_momento_incidencia_sin_pago(dbo.fn_utc_desde_local('2027-03-10T22:10:00')) = dbo.fn_utc_desde_local('2027-03-10T22:10:00')
-                AND dbo.fn_momento_incidencia_sin_pago(dbo.fn_utc_desde_local('2027-03-11T03:00:00')) = dbo.fn_utc_desde_local('2027-03-11T03:00:00')
-                AND dbo.fn_momento_incidencia_sin_pago(dbo.fn_utc_desde_local('2027-03-11T07:00:00')) = dbo.fn_utc_desde_local('2027-03-11T21:00:00') THEN 1 ELSE 0 END;
-EXEC #verificar N'fn_momento_incidencia_sin_pago (D-105): de dia, las 21:00 del mismo dia; de noche, el mismo instante', @ok, N'momento incorrecto';
--- Pago derivado: una reserva en linea pagada de la semilla, una cobrada en caja y una solicitud sin pagar xd
+-- Pago derivado: una reserva en linea pagada de la semilla, una cobrada en caja y una solicitud sin pagar (el fixture) xd
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.solicitud_servicio AS ss JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio
                             CROSS APPLY dbo.fn_pago_solicitud(ss.id_solicitud_servicio) AS p WHERE r.canal_reserva = 'online' AND p.pagada = 1 AND p.canal_pago = 'online' AND p.id_venta IS NULL)
                 AND EXISTS (SELECT 1 FROM dbo.linea_venta AS lv CROSS APPLY dbo.fn_pago_solicitud(lv.id_solicitud_servicio) AS p WHERE p.pagada = 1 AND p.canal_pago = 'cashier' AND p.id_venta = lv.id_venta)
@@ -279,54 +261,10 @@ EXEC #verificar N'fn_pago_solicitud: pagada en linea, cobrada en caja con su ven
 GO
 
 -- ============================================================ xd
--- Etapa 1. P4: incidencias del sistema (D-105) xd
+-- Huella: la fotografia de lo que un rechazo no debe tocar xd
 -- ============================================================ xd
-DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @recep int = (SELECT v FROM #ctx WHERE k = 'recep'), @tec int = (SELECT v FROM #ctx WHERE k = 'tec_gen');
-DECLARE @r int, @f varchar(20), @s int, @cre datetime2(3) = dbo.fn_utc_desde_local('2027-04-01T08:00:00');
--- Dia: Realizado a las 17:00 local del 2027-04-05 (inicio 15:30); noche: Realizado a las 22:10 local; pagado; No acudio xd
-EXEC #mk_reserva 'cashier', @pac, @recep, @cre, @r OUTPUT, @f OUTPUT;
-INSERT INTO #ctx (k, v) VALUES ('p4_res', @r);
-EXEC #mk_sol @r, N'Vacunación infantil', 'performed', '2027-04-05T21:30:00', @tec, @recep, '2027-04-05T23:00:00', @cre, @s OUTPUT;
-INSERT INTO #ctx (k, v) VALUES ('p4_dia', @s);
-EXEC #mk_sol @r, N'Antropometría completa', 'performed', '2027-04-06T03:00:00', @tec, @recep, '2027-04-06T04:10:00', @cre, @s OUTPUT;
-INSERT INTO #ctx (k, v) VALUES ('p4_noche', @s);
-EXEC #mk_sol @r, N'Examen de agudeza visual', 'no_show', '2027-04-05T16:00:00', NULL, NULL, '2027-04-05T16:16:00', @cre, @s OUTPUT;
-INSERT INTO #ctx (k, v) VALUES ('p4_noshow', @s);
-EXEC #mk_reserva 'cashier', @pac, @recep, @cre, @r OUTPUT, @f OUTPUT;
-EXEC #mk_sol @r, N'Vacunación infantil', 'performed', '2027-04-05T20:00:00', @tec, @recep, '2027-04-05T21:00:00', @cre, @s OUTPUT;
-INSERT INTO #ctx (k, v) VALUES ('p4_pagada', @s);
--- La venta que cobra la solicitud pagada, creada como dbo xd
-DECLARE @caj int = (SELECT v FROM #ctx WHERE k = 'cajero'), @v int, @nf int = NEXT VALUE FOR dbo.seq_folio_recibo_venta;
-INSERT INTO dbo.venta (folio_recibo, id_cuenta_cajero, id_paciente, estado, monto_total, fecha_finalizacion, fecha_creacion)
-VALUES ('VTA-2027-' + RIGHT('000000' + CAST(@nf AS varchar(6)), 6), @caj, @pac, 'finalized', 400.00, '2027-04-05T21:30:00', '2027-04-05T21:29:00');
-SET @v = SCOPE_IDENTITY();
-INSERT INTO dbo.linea_venta (id_venta, numero_linea, id_servicio, id_solicitud_servicio, cantidad, precio_unitario)
-SELECT @v, 1, id_servicio, id_solicitud_servicio, 1, precio_unitario FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @s;
-GO
--- Sin transaccion o sin el candado: 50022 y nada escrito xd
-DECLARE @h1 varchar(400), @h2 varchar(400), @n int = 0, @msg nvarchar(2048) = N'', @reg int;
+DECLARE @h1 varchar(400), @h2 varchar(400);
 EXEC #huella @h1 OUTPUT;
-BEGIN TRY
-    EXEC dbo.usp_registrar_incidencias_sin_pago_con_referencia @fecha_referencia = '2027-04-07T00:00:00', @registradas = @reg OUTPUT;
-END TRY
-BEGIN CATCH
-    SET @n = ERROR_NUMBER(); SET @msg = ERROR_MESSAGE();
-END CATCH;
-EXEC #comparar N'P4: sin transaccion se rechaza (50022)', @n, @msg, 50022;
-SET @n = 0;
-BEGIN TRY
-    BEGIN TRANSACTION;
-    EXEC dbo.usp_registrar_incidencias_sin_pago_con_referencia @fecha_referencia = '2027-04-07T00:00:00', @registradas = @reg OUTPUT;
-    COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
-    SET @n = ERROR_NUMBER(); SET @msg = ERROR_MESSAGE();
-    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
-END CATCH;
-EXEC #comparar N'P4: con transaccion pero sin el candado agenda_citas se rechaza (50022)', @n, @msg, 50022;
-EXEC #huella @h2 OUTPUT;
-DECLARE @okc1 bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
-EXEC #verificar N'P4: los dos rechazos no escriben nada (huella igual)', @okc1, N'la huella cambio';
 -- Autoprueba de la huella: una mutacion dentro de una transaccion que se deshace la cambia, y al deshacerla vuelve a ser igual xd
 BEGIN TRANSACTION;
 UPDATE TOP (1) dbo.reserva_servicio SET fecha_creacion = DATEADD(millisecond, 3, fecha_creacion);
@@ -338,45 +276,9 @@ EXEC #huella @h2 OUTPUT;
 DECLARE @okc3 bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
 EXEC #verificar N'Huella: tras deshacer vuelve a ser igual', @okc3, N'la huella no volvio';
 GO
--- Corre P4 con el candado y una referencia fija; devuelve cuantas registro xd
-CREATE PROCEDURE #p4 @ref datetime2(3), @pac int, @reg int OUTPUT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    DECLARE @rc int;
-    BEGIN TRANSACTION;
-    EXEC @rc = sys.sp_getapplock @Resource = 'agenda_citas', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
-    EXEC dbo.usp_registrar_incidencias_sin_pago_con_referencia @fecha_referencia = @ref, @id_paciente = @pac, @registradas = @reg OUTPUT;
-    COMMIT TRANSACTION;
-END;
-GO
-DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @reg int, @ok bit;
-DECLARE @dia int = (SELECT v FROM #ctx WHERE k = 'p4_dia'), @noche int = (SELECT v FROM #ctx WHERE k = 'p4_noche');
-DECLARE @noshow int = (SELECT v FROM #ctx WHERE k = 'p4_noshow'), @pagada int = (SELECT v FROM #ctx WHERE k = 'p4_pagada');
--- 20:59:59.999 local del dia de Realizado: aun "Realizado, por cobrar", sin incidencia xd
-EXEC #p4 '2027-04-06T02:59:59.999', @pac, @reg OUTPUT;
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio IN (@dia, @noche, @noshow, @pagada)) THEN 1 ELSE 0 END;
-EXEC #verificar N'P4 (D-105): antes de las 21:00 del dia en que quedo Realizado no hay incidencia', @ok, N'hay una incidencia antes de tiempo';
--- 21:00 local: la de dia se registra; la de noche aun no ha quedado Realizado a esa hora (04:10 UTC) xd
-EXEC #p4 '2027-04-06T03:00:00.000', @pac, @reg OUTPUT;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio = @dia AND estado = 'pending' AND tipo_registra = 'system'
-                            AND id_cuenta_registra IS NULL AND monto_adeudado = 400.00 AND fecha_registro = '2027-04-06T03:00:00')
-                AND EXISTS (SELECT 1 FROM dbo.bitacora_solicitud_servicio WHERE id_solicitud_servicio = @dia AND aspecto = 'payment' AND tipo_actor = 'system' AND valor_nuevo = 'pending')
-                AND NOT EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio IN (@noche, @noshow, @pagada)) THEN 1 ELSE 0 END;
-EXEC #verificar N'P4 (D-105): a las 21:00 se registra la incidencia pendiente del sistema con su monto y su bitacora payment; ni la pagada ni el No acudio', @ok, N'incidencias incorrectas';
--- Realizado ya de noche (22:10 local): se registra en ese mismo instante xd
-EXEC #p4 '2027-04-06T04:09:59.999', @pac, @reg OUTPUT;
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio = @noche) THEN 1 ELSE 0 END;
-EXEC #p4 '2027-04-06T04:10:00.000', @pac, @reg OUTPUT;
-SET @ok = CASE WHEN @ok = 1 AND @reg = 1 AND EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio = @noche AND fecha_registro = '2027-04-06T04:10:00') THEN 1 ELSE 0 END;
-EXEC #verificar N'P4 (D-105): un servicio que queda Realizado de noche se vuelve incidencia en ese momento', @ok, N'momento incorrecto';
-EXEC #p4 '2027-04-08T00:00:00', @pac, @reg OUTPUT;
-SET @ok = CASE WHEN @reg = 0 AND (SELECT COUNT(*) FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio IN (@dia, @noche)) = 2 THEN 1 ELSE 0 END;
-EXEC #verificar N'P4: es idempotente (una segunda corrida registra 0)', @ok, N'registro de mas';
-GO
 
 -- ============================================================ xd
--- Etapa 1. Catalogo: la bandera (D-94 punto 2, D-108) y las guardas con pending_collection y el horario nulo (H3) xd
+-- Etapa 1. Catalogo (sin bandera de pago posterior ni servicio personalizado, D-119, D-123) y las guardas con pending_collection (H3) xd
 -- ============================================================ xd
 CREATE TABLE #svc5 (id smallint, nombre nvarchar(80), precio decimal(12,2), ambito varchar(10), ids_especialidad nvarchar(200));
 CREATE TABLE #svc7 (id smallint, nombre nvarchar(80), precio decimal(12,2), ambito varchar(10), ids_especialidad nvarchar(200), en_linea bit, activo bit);
@@ -384,24 +286,22 @@ CREATE TABLE #esp (id smallint, nombre nvarchar(80), codigo char(3), precio deci
 GO
 DECLARE @run int = (SELECT v FROM #ctx WHERE k = 'run'), @ok bit, @nom nvarchar(80), @id smallint;
 SET @nom = CONCAT(N'PruebaServ', @run, N' Gen');
-INSERT INTO #svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = 'ADM-00001', @nombre = @nom, @precio = 120.00, @ambito = 'general', @reservable_en_linea = 1, @se_paga_antes = 0;
+INSERT INTO #svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = 'ADM-00001', @nombre = @nom, @precio = 120.00, @ambito = 'general', @reservable_en_linea = 1;
 SET @id = (SELECT id FROM #svc5 WHERE nombre = @nom);
 INSERT INTO #ctx (k, v) VALUES ('svc_gen', @id);
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @id AND payBeforeService = 0) THEN 1 ELSE 0 END;
-EXEC #verificar N'Catalogo: usp_crear_servicio acepta la bandera apagada y vw_admin_servicios la muestra (payBeforeService)', @ok, N'bandera no guardada';
-SET @nom = CONCAT(N'PruebaServ', @run, N' Def');
-INSERT INTO #svc5 EXEC dbo.usp_crear_servicio @identificador_administrador = 'ADM-00001', @nombre = @nom, @precio = 130.00, @ambito = 'general';
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios AS v JOIN #svc5 AS s ON s.id = v.serviceId WHERE s.nombre = @nom AND v.payBeforeService = 1) THEN 1 ELSE 0 END;
-EXEC #verificar N'Catalogo: sin indicarla, la bandera queda encendida', @ok, N'bandera por omision incorrecta';
-INSERT INTO #svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @id, @se_paga_antes = 1;
-SET @ok = CASE WHEN (SELECT se_paga_antes FROM dbo.servicio WHERE id_servicio = @id) = 1 THEN 1 ELSE 0 END;
-EXEC #verificar N'Catalogo: usp_editar_servicio cambia la bandera', @ok, N'bandera sin cambio';
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_admin_servicios WHERE serviceId = @id AND price = 120.00 AND scope = 'general' AND onlineBookable = 1 AND active = 1) THEN 1 ELSE 0 END;
+EXEC #verificar N'Catalogo: usp_crear_servicio crea el servicio y vw_admin_servicios lo muestra sin la bandera ni isCustom', @ok, N'servicio no guardado';
+INSERT INTO #svc7 EXEC dbo.usp_editar_servicio @identificador_administrador = 'ADM-00001', @id_servicio = @id, @precio = 125.00;
+SET @ok = CASE WHEN (SELECT precio FROM dbo.servicio WHERE id_servicio = @id) = 125.00 THEN 1 ELSE 0 END;
+EXEC #verificar N'Catalogo: usp_editar_servicio cambia el precio', @ok, N'precio sin cambio';
 GO
-DECLARE @pers smallint = (SELECT id_servicio FROM dbo.servicio WHERE es_personalizado = 1), @sql nvarchar(max), @h1 varchar(400), @h2 varchar(400);
-SET @sql = CONCAT(N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''ADM-00001'', @id_servicio = ', @pers, N', @se_paga_antes = 1;');
-EXEC #ejecutar N'D-108: la bandera del personalizado no se cambia (51045)', @sql, 51045;
+DECLARE @id smallint = (SELECT v FROM #ctx WHERE k = 'svc_gen'), @sql nvarchar(max);
+SET @sql = CONCAT(N'EXEC dbo.usp_editar_servicio @identificador_administrador = ''ADM-00001'', @id_servicio = ', @id, N', @se_paga_antes = 1;');
+EXEC #ejecutar N'036: usp_editar_servicio ya no tiene el parametro de la bandera de pago posterior (8145)', @sql, 8145;
+SET @sql = N'EXEC dbo.usp_crear_servicio @identificador_administrador = ''ADM-00001'', @nombre = N''x'', @precio = 1.00, @ambito = ''general'', @es_personalizado = 0;';
+EXEC #ejecutar N'036: usp_crear_servicio ya no tiene el parametro del servicio personalizado (8145)', @sql, 8145;
 GO
--- Guardas: una especialidad nueva con un servicio inactivo ligado y una compra pendiente de cobro o sin horario en su laboratorio xd
+-- Guardas: una especialidad nueva con un servicio inactivo ligado y una compra pendiente de cobro o un servicio pagado por realizar en su laboratorio xd
 DECLARE @run int = (SELECT v FROM #ctx WHERE k = 'run'), @nom nvarchar(80), @cod varchar(3), @e smallint, @sv smallint, @lista nvarchar(20);
 DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @recep int = (SELECT v FROM #ctx WHERE k = 'recep'), @r int, @f varchar(20), @s int;
 DECLARE @k int = 1;
@@ -421,7 +321,7 @@ BEGIN
     IF @k = 1
         EXEC #mk_sol @r, @nom, 'pending_collection', '2027-05-10T16:00:00', NULL, NULL, NULL, '2027-05-01T12:00:00', @s OUTPUT;
     ELSE
-        EXEC #mk_sol @r, @nom, 'to_perform', NULL, NULL, NULL, NULL, '2027-05-01T12:00:00', @s OUTPUT;
+        EXEC #mk_sol @r, @nom, 'to_perform', '2027-05-10T17:00:00', NULL, NULL, NULL, '2027-05-01T12:00:00', @s OUTPUT;
     INSERT INTO #ctx (k, v) VALUES (CONCAT('g_sol', @k), @s);
     SET @k += 1;
 END;
@@ -438,8 +338,8 @@ DECLARE @h1 varchar(400), @h2 varchar(400);
 EXEC #huella @h1 OUTPUT;
 SET @sql = CONCAT(N'EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''ADM-00001'', @id_especialidad = ', @e1, N', @activo = 0, @fecha_referencia = ''2027-05-10T16:15:00'';');
 EXEC #ejecutar N'H3: una compra pendiente de cobro hasta inicio + 15 inclusive protege su laboratorio (51044)', @sql, 51044;
-SET @sql = CONCAT(N'EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''ADM-00001'', @id_especialidad = ', @e2, N', @activo = 0, @fecha_referencia = ''2030-01-01T00:00:00'';');
-EXEC #ejecutar N'H3: un servicio por realizar sin horario (agregado por caja, D-110) protege su laboratorio sin vencer (51044)', @sql, 51044;
+SET @sql = CONCAT(N'EXEC dbo.usp_cambiar_estado_especialidad_con_referencia @identificador_administrador = ''ADM-00001'', @id_especialidad = ', @e2, N', @activo = 0, @fecha_referencia = ''2027-05-10T17:15:00'';');
+EXEC #ejecutar N'H3: un servicio pagado por realizar protege su laboratorio hasta inicio + 15 inclusive (51044)', @sql, 51044;
 EXEC #huella @h2 OUTPUT;
 DECLARE @okc4 bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
 EXEC #verificar N'H3: los dos rechazos no escriben nada (huella igual)', @okc4, N'la huella cambio';
@@ -460,8 +360,9 @@ DECLARE @ok bit;
 DECLARE @car smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'CAR');
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.vw_servicios_en_linea WHERE name = N'Electrocardiograma' AND specialtyId = @car AND laboratory = N'Laboratorio de ' + (SELECT nombre FROM dbo.especialidad WHERE id_especialidad = @car))
                 AND (SELECT COUNT(*) FROM dbo.vw_servicios_en_linea WHERE name = N'Química sanguínea' AND specialtyId IS NULL AND laboratory = N'Laboratorio de Servicios generales') = 1
-                AND NOT EXISTS (SELECT 1 FROM dbo.vw_servicios_en_linea WHERE name IN (N'Crioterapia', N'Servicio personalizado')) THEN 1 ELSE 0 END;
-EXEC #verificar N'M6: el catalogo en linea da un laboratorio por especialidad ligada, uno general y omite el inactivo y el personalizado', @ok, N'catalogo incorrecto';
+                AND NOT EXISTS (SELECT 1 FROM dbo.vw_servicios_en_linea WHERE name IN (N'Crioterapia', N'Servicio personalizado'))
+                AND NOT EXISTS (SELECT 1 FROM dbo.servicio WHERE nombre = N'Servicio personalizado') THEN 1 ELSE 0 END;
+EXEC #verificar N'M6: el catalogo en linea da un laboratorio por especialidad ligada, uno general y omite el inactivo; ningun servicio se llama Servicio personalizado (D-123)', @ok, N'catalogo incorrecto';
 SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.fn_horarios_servicio('2027-03-10', '2027-03-01T12:00:00')) = 45
                 AND NOT EXISTS (SELECT 1 FROM dbo.fn_horarios_servicio('2027-03-10', '2027-03-01T12:00:00') WHERE startAt IN (dbo.fn_utc_desde_local('2027-03-10T13:30:00'), dbo.fn_utc_desde_local('2027-03-10T20:30:00'), dbo.fn_utc_desde_local('2027-03-10T06:30:00')))
                 AND (SELECT MIN(startAt) FROM dbo.fn_horarios_servicio('2027-03-10', dbo.fn_utc_desde_local('2027-03-10T10:00:00'))) = dbo.fn_utc_desde_local('2027-03-10T10:30:00')
@@ -509,7 +410,7 @@ GO
 DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @cta int = (SELECT v FROM #ctx WHERE k = 'pac_cta'), @otra int = (SELECT v FROM #ctx WHERE k = 'otra_cta');
 DECLARE @car smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'CAR'), @der smallint = (SELECT id_especialidad FROM dbo.especialidad WHERE codigo_institucional = 'DER');
 DECLARE @qs smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Química sanguínea'), @ecg smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Electrocardiograma');
-DECLARE @crio smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Crioterapia'), @pers smallint = (SELECT id_servicio FROM dbo.servicio WHERE es_personalizado = 1);
+DECLARE @crio smallint = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'Crioterapia');
 DECLARE @ref datetime2(3) = '2027-03-01T18:00:00', @h1 varchar(400), @h2 varchar(400), @l nvarchar(max);
 -- Claves de la corrida: la prueba se puede volver a correr sobre la misma base sin repetir una compra guardada xd
 DECLARE @pfx varchar(24) = '6f1c1d2e-' + RIGHT('0000' + CAST((SELECT v FROM #ctx WHERE k = 'run') AS varchar(5)), 4) + '-4000-8000-';
@@ -531,8 +432,6 @@ SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T16:30:00Z"}]');
 EXEC #comprar N'Compra: una cuenta que no ve al paciente (51082)', @pac, @otra, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51082;
 SET @l = CONCAT(N'[{"idServicio":', @crio, N',"idEspecialidad":', @der, N',"inicio":"2027-03-10T16:30:00Z"}]');
 EXEC #comprar N'Compra: un servicio inactivo (51160)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51160;
-SET @l = CONCAT(N'[{"idServicio":', @pers, N',"inicio":"2027-03-10T16:30:00Z"}]');
-EXEC #comprar N'Compra: el servicio personalizado no se compra en linea (51160)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51160;
 SET @l = CONCAT(N'[{"idServicio":', @ecg, N',"idEspecialidad":', @der, N',"inicio":"2027-03-10T16:30:00Z"}]');
 EXEC #comprar N'Compra: una especialidad que no ofrece el servicio (D-96, 51160)', @pac, @cta, @l, '6f1c1d2e-0000-4000-8000-000000000001', 'approved', @ref, 51160;
 SET @l = CONCAT(N'[{"idServicio":', @ecg, N',"inicio":"2027-03-10T16:30:00Z"}]');
@@ -567,7 +466,7 @@ EXEC #comparar N'Compra: la envoltura sin el total de la pantalla (51009)', @nt,
 EXEC #huella @h2 OUTPUT;
 DECLARE @okh bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
 EXEC #verificar N'Compra: ninguno de los rechazos escribe nada, ni el evento (huella igual)', @okh, N'la huella cambio';
--- Aprobada: un servicio general de dia y uno de especialidad de noche (en linea si se reserva de noche, D-94 punto 1) xd
+-- Aprobada: un servicio general de dia y uno de especialidad de noche (todo servicio se reserva y se paga a cualquier hora, D-83, D-128) xd
 SET @l = CONCAT(N'[{"idServicio":', @qs, N',"inicio":"2027-03-10T10:30:00-06:00"},{"idServicio":', @ecg, N',"idEspecialidad":', @car, N',"inicio":"2027-03-11T03:00:00Z"}]');
 EXEC #comprar N'Compra: aprobada con dos lineas (una de noche)', @pac, @cta, @l, @k2, 'approved', @ref, 0;
 DECLARE @folio varchar(20) = (SELECT TOP (1) folio FROM #compra), @r int;
@@ -670,10 +569,10 @@ GO
 
 
 -- ============================================================ xd
--- Etapa 3. Llegada con tecnico (D-84, D-94 punto 3, D-110) xd
+-- Etapa 3. Llegada con tecnico (D-84, D-83) xd
 -- ============================================================ xd
 CREATE TABLE #llegada (requestId int, folio varchar(20), customer nvarchar(200), service nvarchar(80), laboratory nvarchar(100), technician nvarchar(200),
-                       startAt datetime2(3), endAt datetime2(3), arrivedAt datetime2(3), slotAssigned bit);
+                       startAt datetime2(3), endAt datetime2(3), arrivedAt datetime2(3));
 GO
 CREATE PROCEDURE #llegar @caso nvarchar(250), @sol int, @tec int, @doc varchar(10), @otro nvarchar(60), @tutor int, @ref datetime2(3), @esperado int
 AS
@@ -707,14 +606,17 @@ DECLARE @menor int = (SELECT v FROM #ctx WHERE k = 'menor'), @tec int = (SELECT 
 DECLARE @S0 datetime2(3) = dbo.fn_utc_desde_local('2027-07-05T10:00:00'), @cre datetime2(3) = '2027-07-01T15:00:00', @r int, @f varchar(20), @s int;
 EXEC #mk_reserva 'cashier', @pac, @recep, @cre, @r OUTPUT, @f OUTPUT;
 EXEC #mk_sol @r, N'Antropometría completa', 'to_perform', @S0, NULL, NULL, NULL, @cre, @s OUTPUT;
+EXEC #pagar @s, @caj, @cre;
 INSERT INTO #ctx (k, v) VALUES ('l_antro', @s);
 EXEC #mk_sol @r, N'Antropometría completa', 'pending_collection', '2027-07-05T19:00:00', NULL, NULL, NULL, @cre, @s OUTPUT;
 INSERT INTO #ctx (k, v) VALUES ('l_pend', @s);
 -- Mismo tecnico, horario que se traslapa (10:30 local) xd
 EXEC #mk_sol @r, N'Bioimpedancia', 'to_perform', '2027-07-05T16:30:00', NULL, NULL, NULL, @cre, @s OUTPUT;
+EXEC #pagar @s, @caj, @cre;
 INSERT INTO #ctx (k, v) VALUES ('l_traslape', @s);
 -- Sin llegada para el No acudio (12:00 local) xd
 EXEC #mk_sol @r, N'Química sanguínea', 'to_perform', '2027-07-05T18:00:00', NULL, NULL, NULL, @cre, @s OUTPUT;
+EXEC #pagar @s, @caj, @cre;
 INSERT INTO #ctx (k, v) VALUES ('l_noshow', @s);
 -- Un Realizado sin llegada (dato fuera de regla, solo para 51169) xd
 INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, cantidad, precio_unitario, fecha_inicio_programado, fecha_fin_programado, id_turno_programado,
@@ -722,22 +624,14 @@ INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_r
 SELECT id_servicio, nombre, @r, 1, precio, '2027-07-05T20:00:00', '2027-07-05T21:00:00', 2, N'Laboratorio de Servicios generales', 'performed', @tec, '2027-07-05T20:00:00', @recep, '2027-07-05T21:00:00', @cre
 FROM dbo.servicio WHERE nombre = N'Química sanguínea';
 INSERT INTO #ctx (k, v) VALUES ('l_hecho', SCOPE_IDENTITY());
--- Servicios que la caja agrego sin horario (D-110): uno general y otro para la prueba de "ya no queda horario hoy" xd
-EXEC #mk_reserva 'cashier', @pac, @caj, @cre, @r OUTPUT, @f OUTPUT;
-EXEC #mk_sol @r, N'Química sanguínea', 'to_perform', NULL, NULL, NULL, NULL, @cre, @s OUTPUT;
-INSERT INTO #ctx (k, v) VALUES ('l_caja1', @s);
-EXEC #mk_sol @r, N'Examen general de orina', 'to_perform', NULL, NULL, NULL, NULL, @cre, @s OUTPUT;
-INSERT INTO #ctx (k, v) VALUES ('l_caja2', @s);
--- La caja los cobra en la misma venta que los agrega (D-94 punto 4) xd
-DECLARE @v int, @nf int = NEXT VALUE FOR dbo.seq_folio_recibo_venta;
-INSERT INTO dbo.venta (folio_recibo, id_cuenta_cajero, id_paciente, estado, monto_total, fecha_finalizacion, fecha_creacion)
-VALUES ('VTA-2027-' + RIGHT('000000' + CAST(@nf AS varchar(6)), 6), @caj, @pac, 'finalized', 470.00, @cre, DATEADD(minute, -1, @cre));
-SET @v = SCOPE_IDENTITY();
-INSERT INTO dbo.linea_venta (id_venta, numero_linea, id_servicio, id_solicitud_servicio, cantidad, precio_unitario)
-SELECT @v, ROW_NUMBER() OVER (ORDER BY id_solicitud_servicio), id_servicio, id_solicitud_servicio, 1, precio_unitario FROM dbo.solicitud_servicio WHERE id_reserva_servicio = @r;
+-- Un servicio con la llegada ya registrada, pagado en caja; las lecturas lo ven Realizado al terminar su hora (D-89) xd
+EXEC #mk_sol @r, N'Química sanguínea', 'arrival_registered', '2027-07-05T16:30:00', @tec, @recep, NULL, @cre, @s OUTPUT;
+EXEC #pagar @s, @caj, @cre;
+INSERT INTO #ctx (k, v) VALUES ('l_lee', @s);
 -- Un menor (Pediatria) xd
 EXEC #mk_reserva 'cashier', @menor, @recep, @cre, @r OUTPUT, @f OUTPUT;
 EXEC #mk_sol @r, N'Vacunación infantil', 'to_perform', '2027-07-05T17:00:00', NULL, NULL, NULL, @cre, @s OUTPUT;
+EXEC #pagar @s, @caj, @cre;
 INSERT INTO #ctx (k, v) VALUES ('l_menor', @s);
 GO
 DECLARE @S0 datetime2(3) = dbo.fn_utc_desde_local('2027-07-05T10:00:00'), @h1 varchar(400), @h2 varchar(400);
@@ -757,82 +651,61 @@ EXEC #llegar N'Llegada: un menor sin su tutor (D-70, 51015)', @menor_s, @ped, 'i
 EXEC #huella @h2 OUTPUT;
 DECLARE @okh bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
 EXEC #verificar N'Llegada: ninguno de los rechazos escribe nada (huella igual)', @okh, N'la huella cambio';
--- Se acepta a los 15 minutos antes exactos, sin pagar (bandera apagada, D-94 punto 2) xd
-EXEC #llegar N'Llegada: un servicio que se paga despues llega sin pagar, en el limite inclusivo de 15 minutos antes', @antro, @nut, 'other', N'Licencia de conducir', NULL, '2027-07-05T15:45:00', 0;
-DECLARE @ok bit = CASE WHEN EXISTS (SELECT 1 FROM #llegada WHERE requestId = @antro AND slotAssigned = 0 AND startAt = @S0 AND technician IS NOT NULL)
+-- Se acepta a los 15 minutos antes exactos, ya pagado (todo servicio se paga antes de realizarse, D-83, D-119) xd
+EXEC #llegar N'Llegada: un servicio pagado llega con su tecnico, en el limite inclusivo de 15 minutos antes', @antro, @nut, 'other', N'Licencia de conducir', NULL, '2027-07-05T15:45:00', 0;
+DECLARE @ok bit = CASE WHEN EXISTS (SELECT 1 FROM #llegada WHERE requestId = @antro AND startAt = @S0 AND technician IS NOT NULL)
                 AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @antro AND estado_cumplimiento = 'arrival_registered' AND id_tecnico_realiza = @nut
                             AND fecha_asignacion_tecnico = '2027-07-05T15:45:00' AND id_cuenta_asigna_tecnico = (SELECT v FROM #ctx WHERE k = 'recep'))
                 AND EXISTS (SELECT 1 FROM dbo.llegada WHERE id_solicitud_servicio = @antro AND tipo_documento_identidad = 'other' AND documento_identidad_otro = N'Licencia de conducir')
                 AND EXISTS (SELECT 1 FROM dbo.bitacora_solicitud_servicio WHERE id_solicitud_servicio = @antro AND aspecto = 'fulfillment' AND valor_nuevo = 'arrival_registered' AND tipo_actor = 'receptionist')
-                AND (SELECT pagada FROM dbo.fn_pago_solicitud(@antro)) = 0 THEN 1 ELSE 0 END;
-EXEC #verificar N'Llegada: queda Llegada registrada con el tecnico, la llegada, la bitacora y sin pagar', @ok, N'llegada incorrecta';
+                AND (SELECT pagada FROM dbo.fn_pago_solicitud(@antro)) = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'Llegada: queda Llegada registrada con el tecnico, la llegada, la bitacora y pagada', @ok, N'llegada incorrecta';
 EXEC #llegar N'Llegada: una segunda llegada (51168)', @antro, @nut, 'ine', NULL, NULL, @S0, 51168;
 DECLARE @tr int = (SELECT v FROM #ctx WHERE k = 'l_traslape');
 EXEC #llegar N'Llegada: el mismo tecnico en un servicio que se traslapa (51172)', @tr, @nut, 'ine', NULL, NULL, '2027-07-05T16:30:00', 51172;
 EXEC #llegar N'Llegada: el menor con el tutor de su vinculo activo', @menor_s, @ped, 'ine', NULL, @tutor, '2027-07-05T17:00:00', 0;
 -- Se realiza al terminar su hora, para que otra corrida pueda usar el mismo tecnico a la misma hora xd
-DECLARE @rm1 int, @rm2 int, @rm3 int;
-EXEC dbo.usp_realizar_servicios_con_referencia @fecha_referencia = '2027-07-05T18:00:00', @id_solicitud_servicio = @menor_s, @realizados = @rm1 OUTPUT, @no_acudio = @rm2 OUTPUT, @incidencias = @rm3 OUTPUT;
+DECLARE @rm1 int, @rm2 int;
+EXEC dbo.usp_realizar_servicios_con_referencia @fecha_referencia = '2027-07-05T18:00:00', @id_solicitud_servicio = @menor_s, @realizados = @rm1 OUTPUT, @no_acudio = @rm2 OUTPUT;
 GO
--- D-110: el servicio que agrego la caja toma el primer inicio estrictamente posterior que cabe en un turno de dia; sin ventana; sin horario hoy, 51171 xd
-DECLARE @c1 int = (SELECT v FROM #ctx WHERE k = 'l_caja1'), @c2 int = (SELECT v FROM #ctx WHERE k = 'l_caja2'), @gen int = (SELECT v FROM #ctx WHERE k = 'tec_gen');
-DECLARE @h1 varchar(400), @h2 varchar(400);
-EXEC #huella @h1 OUTPUT;
-EXEC #llegar N'D-110: desde las 20:00 locales ya no queda horario de dia (51171)', @c2, @gen, 'ine', NULL, NULL, '2027-07-06T02:00:00', 51171;
-EXEC #llegar N'D-110: de noche tampoco (51171)', @c2, @gen, 'ine', NULL, NULL, '2027-07-06T05:30:00', 51171;
-EXEC #huella @h2 OUTPUT;
-DECLARE @okh bit = CASE WHEN @h1 = @h2 THEN 1 ELSE 0 END;
-EXEC #verificar N'D-110: los rechazos sin horario no escriben nada (huella igual)', @okh, N'la huella cambio';
-EXEC #llegar N'D-110: el servicio sin horario llega a las 10:05 y toma las 10:30', @c1, @gen, 'ine', NULL, NULL, '2027-07-05T16:05:00', 0;
-DECLARE @ok bit = CASE WHEN EXISTS (SELECT 1 FROM #llegada WHERE requestId = @c1 AND slotAssigned = 1 AND startAt = '2027-07-05T16:30:00' AND endAt = '2027-07-05T17:30:00')
-                AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @c1 AND estado_cumplimiento = 'arrival_registered' AND fecha_inicio_programado = '2027-07-05T16:30:00'
-                            AND id_turno_programado = 1) THEN 1 ELSE 0 END;
-EXEC #verificar N'D-110: horario asignado al llegar, turno de la manana, Llegada registrada', @ok, N'horario incorrecto';
-GO
-
 -- ============================================================ xd
--- Etapa 3. Barrido de realizacion, resultado simulado e incidencia (D-83, D-48, D-105) xd
+-- Etapa 3. Barrido de realizacion y resultado simulado (D-83, D-48) xd
 -- ============================================================ xd
-CREATE PROCEDURE #barrer @ref datetime2(3), @pac int, @hechos int OUTPUT, @na int OUTPUT, @inc int OUTPUT
+CREATE PROCEDURE #barrer @ref datetime2(3), @pac int, @hechos int OUTPUT, @na int OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
-    EXEC dbo.usp_realizar_servicios_con_referencia @fecha_referencia = @ref, @id_paciente = @pac, @realizados = @hechos OUTPUT, @no_acudio = @na OUTPUT, @incidencias = @inc OUTPUT;
+    EXEC dbo.usp_realizar_servicios_con_referencia @fecha_referencia = @ref, @id_paciente = @pac, @realizados = @hechos OUTPUT, @no_acudio = @na OUTPUT;
 END;
 GO
 DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @antro int = (SELECT v FROM #ctx WHERE k = 'l_antro'), @noshow int = (SELECT v FROM #ctx WHERE k = 'l_noshow');
-DECLARE @pend int = (SELECT v FROM #ctx WHERE k = 'l_pend'), @c2 int = (SELECT v FROM #ctx WHERE k = 'l_caja2'), @g1 int = (SELECT v FROM #ctx WHERE k = 'g_sol1');
-DECLARE @hechos int, @na int, @inc int, @ok bit;
+DECLARE @pend int = (SELECT v FROM #ctx WHERE k = 'l_pend'), @g1 int = (SELECT v FROM #ctx WHERE k = 'g_sol1');
+DECLARE @hechos int, @na int, @ok bit;
 -- Un instante antes del fin de la hora (10:59:59.999 local): nada se realiza xd
-EXEC #barrer '2027-07-05T16:59:59.999', @pac, @hechos OUTPUT, @na OUTPUT, @inc OUTPUT;
+EXEC #barrer '2027-07-05T16:59:59.999', @pac, @hechos OUTPUT, @na OUTPUT;
 SET @ok = CASE WHEN (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @antro) = 'arrival_registered'
                 AND NOT EXISTS (SELECT 1 FROM dbo.resultado_servicio WHERE id_solicitud_servicio = @antro) THEN 1 ELSE 0 END;
 EXEC #verificar N'Barrido: antes del fin de la hora la llegada sigue registrada y sin resultado', @ok, N'realizado antes de tiempo';
 -- Al fin de la hora: Realizado con su resultado simulado version 1, el desenlace en el fin de la hora y la bitacora del sistema xd
-EXEC #barrer '2027-07-05T17:00:00', @pac, @hechos OUTPUT, @na OUTPUT, @inc OUTPUT;
+EXEC #barrer '2027-07-05T17:00:00', @pac, @hechos OUTPUT, @na OUTPUT;
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @antro AND estado_cumplimiento = 'performed' AND fecha_desenlace = '2027-07-05T17:00:00')
                 AND EXISTS (SELECT 1 FROM dbo.resultado_servicio WHERE id_solicitud_servicio = @antro AND numero_version = 1 AND es_simulado = 1 AND tipo_genera = 'system'
                             AND referencia_documento_informe LIKE N'informes/SRV-%-v1.pdf' AND ISJSON(datos_grafica) = 1 AND JSON_VALUE(datos_grafica, '$.simulado') = 'true')
-                AND EXISTS (SELECT 1 FROM dbo.bitacora_solicitud_servicio WHERE id_solicitud_servicio = @antro AND valor_nuevo = 'performed' AND tipo_actor = 'system')
-                AND NOT EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio = @antro) THEN 1 ELSE 0 END;
-EXEC #verificar N'Barrido (D-48): Realizado al terminar la hora con su resultado (PDF y grafica simulados) y aun sin incidencia (D-105, de dia)', @ok, N'realizacion incorrecta';
--- No acudio: inicio + 15 exactos no; 1 ms despues si; nunca el pendiente de cobro ni el sin horario xd
-EXEC #barrer '2027-07-05T18:15:00', @pac, @hechos OUTPUT, @na OUTPUT, @inc OUTPUT;
+                AND EXISTS (SELECT 1 FROM dbo.bitacora_solicitud_servicio WHERE id_solicitud_servicio = @antro AND valor_nuevo = 'performed' AND tipo_actor = 'system') THEN 1 ELSE 0 END;
+EXEC #verificar N'Barrido (D-48): Realizado al terminar la hora con su resultado (PDF y grafica simulados) y la bitacora del sistema', @ok, N'realizacion incorrecta';
+-- No acudio: inicio + 15 exactos no; 1 ms despues si; nunca el pendiente de cobro xd
+EXEC #barrer '2027-07-05T18:15:00', @pac, @hechos OUTPUT, @na OUTPUT;
 SET @ok = CASE WHEN (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @noshow) = 'to_perform' THEN 1 ELSE 0 END;
-EXEC #barrer '2027-07-05T18:15:00.001', @pac, @hechos OUTPUT, @na OUTPUT, @inc OUTPUT;
+EXEC #barrer '2027-07-05T18:15:00.001', @pac, @hechos OUTPUT, @na OUTPUT;
 SET @ok = CASE WHEN @ok = 1 AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @noshow AND estado_cumplimiento = 'no_show' AND fecha_desenlace = '2027-07-05T18:15:00.001')
                 AND EXISTS (SELECT 1 FROM dbo.bitacora_solicitud_servicio WHERE id_solicitud_servicio = @noshow AND valor_nuevo = 'no_show' AND tipo_actor = 'system') THEN 1 ELSE 0 END;
 EXEC #verificar N'Barrido: No acudio solo pasado inicio + 15 (estricto), con su bitacora', @ok, N'No acudio incorrecto';
-EXEC #barrer '2027-08-01T00:00:00', @pac, @hechos OUTPUT, @na OUTPUT, @inc OUTPUT;
+EXEC #barrer '2027-08-01T00:00:00', @pac, @hechos OUTPUT, @na OUTPUT;
 SET @ok = CASE WHEN (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @pend) = 'pending_collection'
-                AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @g1) = 'pending_collection'
-                AND EXISTS (SELECT 1 FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @c2 AND estado_cumplimiento = 'to_perform' AND fecha_inicio_programado IS NULL) THEN 1 ELSE 0 END;
-EXEC #verificar N'Barrido PROVISIONAL (D-109): el pendiente de cobro vencido no llega a No acudio, y el servicio sin horario no vence (D-110)', @ok, N'el barrido toco lo que no debia';
--- D-105 por el barrido: a las 21:00 del dia en que quedo Realizado el servicio que se paga despues y sigue sin pagar es incidencia (lo hizo la corrida anterior) xd
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio = @antro AND estado = 'pending' AND monto_adeudado = 300.00) THEN 1 ELSE 0 END;
-EXEC #verificar N'Barrido (D-105): el servicio realizado sin pagar se vuelve incidencia en el barrido desde las 21:00', @ok, N'sin incidencia';
-EXEC #barrer '2027-08-01T00:00:00', @pac, @hechos OUTPUT, @na OUTPUT, @inc OUTPUT;
-SET @ok = CASE WHEN @hechos = 0 AND @na = 0 AND @inc = 0 AND (SELECT COUNT(*) FROM dbo.resultado_servicio WHERE id_solicitud_servicio = @antro) = 1 THEN 1 ELSE 0 END;
+                AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @g1) = 'pending_collection' THEN 1 ELSE 0 END;
+EXEC #verificar N'Barrido: el pendiente de cobro vencido no llega a No acudio, queda con la etiqueta Cobro vencido', @ok, N'el barrido toco lo que no debia';
+EXEC #barrer '2027-08-01T00:00:00', @pac, @hechos OUTPUT, @na OUTPUT;
+SET @ok = CASE WHEN @hechos = 0 AND @na = 0 AND (SELECT COUNT(*) FROM dbo.resultado_servicio WHERE id_solicitud_servicio = @antro) = 1 THEN 1 ELSE 0 END;
 EXEC #verificar N'Barrido: es idempotente (otra corrida no cambia nada)', @ok, N'cambio de mas';
 GO
 -- Lecturas despues de realizar: el paciente lee su resultado; recepcion ve la etiqueta sin el resultado (RN-14) xd
@@ -841,20 +714,19 @@ DELETE FROM #resultado;
 INSERT INTO #resultado EXEC dbo.usp_resultado_servicio_paciente_con_referencia @id_paciente = @pac, @id_cuenta_actor = @cta, @id_solicitud_servicio = @antro;
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #resultado WHERE requestId = @antro AND version = 1 AND isSimulated = 1 AND chartData IS NOT NULL AND reportReference IS NOT NULL) THEN 1 ELSE 0 END;
 EXEC #verificar N'Resultado: la persona lee el resultado simulado que dejo el barrido', @ok, N'sin resultado';
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.fn_servicios_recepcion('2027-07-05T20:00:00') WHERE requestId = @antro AND stateLabel = N'Realizado, por cobrar' AND paid = 0)
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.fn_servicios_recepcion('2027-07-05T20:00:00') WHERE requestId = @antro AND stateLabel = N'Realizado' AND paid = 1)
                 AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.vw_servicios_recepcion')
                                 AND (name LIKE '%result%' OR name LIKE '%summary%' OR name LIKE '%chart%' OR name LIKE '%report%' OR name LIKE '%diagn%'))
                 AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.vw_tecnicos_laboratorio') AND name NOT IN ('technicianId', 'name', 'laboratory')) THEN 1 ELSE 0 END;
-EXEC #verificar N'Recepcion (D-105, RN-14): "Realizado, por cobrar" derivado del pago y ninguna columna de resultado', @ok, N'lectura de recepcion incorrecta';
+EXEC #verificar N'Recepcion (RN-14): un servicio pagado y realizado se ve Realizado y ninguna columna de resultado', @ok, N'lectura de recepcion incorrecta';
 GO
 -- El resultado se genera al leerlo si el barrido aun no corrio (D-89) xd
-DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @cta int = (SELECT v FROM #ctx WHERE k = 'pac_cta'), @c1 int = (SELECT v FROM #ctx WHERE k = 'l_caja1'), @ok bit;
+DECLARE @pac int = (SELECT v FROM #ctx WHERE k = 'pac'), @cta int = (SELECT v FROM #ctx WHERE k = 'pac_cta'), @c1 int = (SELECT v FROM #ctx WHERE k = 'l_lee'), @ok bit;
 DELETE FROM #resultado;
 INSERT INTO #resultado EXEC dbo.usp_resultado_servicio_paciente_con_referencia @id_paciente = @pac, @id_cuenta_actor = @cta, @id_solicitud_servicio = @c1, @fecha_referencia = '2027-07-05T17:30:00';
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #resultado WHERE requestId = @c1 AND version = 1)
-                AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @c1) = 'performed'
-                AND NOT EXISTS (SELECT 1 FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio = @c1) THEN 1 ELSE 0 END;
-EXEC #verificar N'Resultado (D-89): leerlo al terminar la hora lo genera; el servicio de la caja ya estaba pagado y no es incidencia', @ok, N'lectura sin barrido';
+                AND (SELECT estado_cumplimiento FROM dbo.solicitud_servicio WHERE id_solicitud_servicio = @c1) = 'performed' THEN 1 ELSE 0 END;
+EXEC #verificar N'Resultado (D-89): leerlo al terminar la hora lo genera', @ok, N'lectura sin barrido';
 GO
 -- usp_ejecutar_barridos (026) conserva su unico conjunto de tres columnas xd
 CREATE TABLE #bar (expiredCount int, noShowCount int, completedRefunds int);
@@ -875,10 +747,10 @@ GO
 -- ============================================================ xd
 IF EXISTS (SELECT 1 FROM #cfg WHERE usuario IS NOT NULL)
 BEGIN
-    EXEC #como_app N'D-51: la aplicacion no ejecuta P4 (229)', N'DECLARE @r int; EXEC dbo.usp_registrar_incidencias_sin_pago_con_referencia @fecha_referencia = ''2027-01-01'', @registradas = @r OUTPUT;', 229;
-    EXEC #como_app N'D-51: la aplicacion no lee la tabla de incidencias (229)', N'SELECT COUNT(*) FROM dbo.incidencia_servicio_sin_pagar;', 229;
-    EXEC #como_app N'D-51: la aplicacion no actualiza incidencias (229)', N'UPDATE dbo.incidencia_servicio_sin_pagar SET motivo = N''x'' WHERE 1 = 0;', 229;
-    EXEC #como_app N'D-51: la aplicacion no borra incidencias (229)', N'DELETE FROM dbo.incidencia_servicio_sin_pagar WHERE 1 = 0;', 229;
+    EXEC #como_app N'036: el registro de incidencias del sistema ya no existe (2812)', N'DECLARE @r int; EXEC dbo.usp_registrar_incidencias_sin_pago_con_referencia @fecha_referencia = ''2027-01-01'', @registradas = @r OUTPUT;', 2812;
+    EXEC #como_app N'036: la revision de incidencias del administrador ya no existe (2812)', N'EXEC dbo.usp_revisar_incidencia_servicio @identificador_administrador = ''ADM-00001'', @id_incidencia = 1, @motivo = N''x'';', 2812;
+    EXEC #como_app N'036: la vista de incidencias del administrador ya no existe (208)', N'SELECT COUNT(*) FROM dbo.vw_admin_incidencias_servicio;', 208;
+    EXEC #como_app N'036: la tabla de incidencias de servicio ya no existe (208)', N'SELECT COUNT(*) FROM dbo.incidencia_servicio_sin_pagar;', 208;
     EXEC #como_app N'D-51: la aplicacion no lee las funciones internas (229)', N'SELECT * FROM dbo.fn_pago_solicitud(1);', 229;
     EXEC #como_app N'D-51: la aplicacion lee el catalogo en linea', N'SELECT COUNT(*) FROM dbo.vw_servicios_en_linea;', 0;
     EXEC #como_app N'D-51: la aplicacion lee los horarios por la envoltura', N'EXEC dbo.usp_horarios_servicio @fecha = ''2027-03-10'';', 0;

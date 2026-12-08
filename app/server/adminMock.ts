@@ -30,11 +30,10 @@ const SPECIALTY_CODES = ['MGE', 'PED', 'GIN', 'CAR', 'DER', 'NEU', 'OFT', 'ORT',
 export function resetAdminMock(): void {
   specialties = SPECIALTY_NAMES.map((name, i) => ({ specialtyId: i + 1, name, code: SPECIALTY_CODES[i]!, price: 500 + i * 50, active: true, activeDoctors: i === 0 ? 2 : 0 }));
   services = [
-    { serviceId: 1, name: 'Servicio personalizado', description: null, price: 100, scope: 'general', specialtyIds: [], specialties: null, onlineBookable: false, prescriptionRequired: false, isCustom: true, active: true },
-    { serviceId: 2, name: 'Análisis de sangre', description: 'Biometría hemática', price: 180, scope: 'general', specialtyIds: [], specialties: null, onlineBookable: true, prescriptionRequired: false, isCustom: false, active: true },
-    { serviceId: 3, name: 'Electrocardiograma', description: null, price: 320, scope: 'specialty', specialtyIds: [4], specialties: 'Cardiología', onlineBookable: true, prescriptionRequired: false, isCustom: false, active: true },
-    { serviceId: 4, name: 'Radiografía', description: null, price: 400, scope: 'general', specialtyIds: [], specialties: null, onlineBookable: true, prescriptionRequired: false, isCustom: false, active: true },
-    { serviceId: 5, name: 'Ultrasonido', description: null, price: 650, scope: 'general', specialtyIds: [], specialties: null, onlineBookable: true, prescriptionRequired: false, isCustom: false, active: true },
+    { serviceId: 2, name: 'Análisis de sangre', description: 'Biometría hemática', price: 180, scope: 'general', specialtyIds: [], specialties: null, onlineBookable: true, prescriptionRequired: false, active: true },
+    { serviceId: 3, name: 'Electrocardiograma', description: null, price: 320, scope: 'specialty', specialtyIds: [4], specialties: 'Cardiología', onlineBookable: true, prescriptionRequired: false, active: true },
+    { serviceId: 4, name: 'Radiografía', description: null, price: 400, scope: 'general', specialtyIds: [], specialties: null, onlineBookable: true, prescriptionRequired: false, active: true },
+    { serviceId: 5, name: 'Ultrasonido', description: null, price: 650, scope: 'general', specialtyIds: [], specialties: null, onlineBookable: true, prescriptionRequired: false, active: true },
   ];
   medications = [
     { medicationId: 1, name: 'Paracetamol', presentation: 'Tabletas 500 mg', saleUnit: 'caja', unitPrice: 45.5, stock: 20, fraction: 'VI', prescriptionRequired: false, antibiotic: false, active: true },
@@ -119,7 +118,7 @@ export function createService(a: { name: string; description: string | null; pri
   checkLinks(a.scope, a.ids);
   if (services.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new AppError('CATALOG_DUPLICATE');
   const ids = a.scope === 'specialty' ? [...(a.ids ?? [])].sort((x, y) => x - y) : [];
-  const row: AdminService = { serviceId: nextId.service++, name, description: blank(a.description) ? null : clean(a.description!), price: a.price, scope: a.scope, specialtyIds: ids, specialties: namesOf(ids), onlineBookable: a.onlineBookable, prescriptionRequired: false, isCustom: false, active: true };
+  const row: AdminService = { serviceId: nextId.service++, name, description: blank(a.description) ? null : clean(a.description!), price: a.price, scope: a.scope, specialtyIds: ids, specialties: namesOf(ids), onlineBookable: a.onlineBookable, prescriptionRequired: false, active: true };
   services.push(row);
   return { ...row, specialtyIds: [...ids] };
 }
@@ -127,13 +126,12 @@ export function createService(a: { name: string; description: string | null; pri
 export function editService(id: number, a: { name: string | null; description: string | null; price: number | null; scope: 'general' | 'specialty' | null; ids: number[] | null; onlineBookable: boolean | null; active: boolean | null }): AdminService {
   const row = services.find((s) => s.serviceId === id);
   if (!row) throw new AppError('CATALOG_NOT_FOUND');
-  if (row.isCustom && (a.price !== null || a.onlineBookable === true || a.scope !== null || a.ids !== null)) throw new AppError('SERVICE_RULE'); // D-39 xd
   const name = a.name === null ? null : clean(a.name);
   if (name === '' || (name !== null && name.length > 80) || (a.price !== null && !(a.price > 0))) throw new AppError('CATALOG_VALIDATION');
   const scope = a.scope ?? row.scope;
   if (a.scope !== null || a.ids !== null) checkLinks(scope, a.ids ?? (a.scope !== null && a.scope !== row.scope ? null : row.specialtyIds));
   if (name !== null && services.some((s) => s.serviceId !== id && s.name.toLowerCase() === name.toLowerCase())) throw new AppError('CATALOG_DUPLICATE');
-  if (a.active === false && row.active && !row.isCustom && services.filter((s) => s.active && !s.isCustom).length <= 3) throw new AppError('SERVICE_RULE'); // RN-18 xd
+  if (a.active === false && row.active && services.filter((s) => s.active).length <= 3) throw new AppError('SERVICE_RULE'); // RN-18 xd
   if (name !== null) row.name = name;
   if (a.description !== null) row.description = blank(a.description) ? null : clean(a.description);
   if (a.price !== null) row.price = a.price;
@@ -151,14 +149,14 @@ export function editService(id: number, a: { name: string | null; description: s
 export const listMedications = (): AdminMedication[] => medications.map((m) => ({ ...m }));
 export const listStockMovements = (medicationId: number | null): AdminStockMovement[] => movements.filter((m) => medicationId === null || m.medicationId === medicationId).map((m) => ({ ...m })).reverse();
 
-const receta = (f: Fraction): boolean => f === 'I' || f === 'II' || f === 'III' || f === 'IV';
+const receta = (f: Fraction): boolean => f === 'IV';
 
 export function createMedication(a: { name: string; presentation: string; saleUnit: string; unitPrice: number; fraction: Fraction; antibiotic: boolean }): AdminMedication {
   const name = clean(a.name);
   const presentation = clean(a.presentation);
   const saleUnit = clean(a.saleUnit);
   if (name === '' || presentation === '' || saleUnit === '' || name.length > 120 || presentation.length > 80 || saleUnit.length > 30 || !(a.unitPrice > 0)) throw new AppError('CATALOG_VALIDATION');
-  if (!['I', 'II', 'III', 'IV', 'V', 'VI'].includes(a.fraction) || (a.antibiotic && a.fraction !== 'IV')) throw new AppError('MEDICATION_RULE');
+  if (!['IV', 'V', 'VI'].includes(a.fraction) || (a.antibiotic && a.fraction !== 'IV')) throw new AppError('MEDICATION_RULE');
   if (medications.some((m) => m.name === name && m.presentation === presentation)) throw new AppError('CATALOG_DUPLICATE');
   const row: AdminMedication = { medicationId: nextId.medication++, name, presentation, saleUnit, unitPrice: a.unitPrice, stock: 0, fraction: a.fraction, prescriptionRequired: receta(a.fraction), antibiotic: a.antibiotic, active: true };
   medications.push(row);
@@ -172,7 +170,7 @@ export function editMedication(id: number, a: { unitPrice: number | null; saleUn
   if (saleUnit === '' || (saleUnit !== null && saleUnit.length > 30) || (a.unitPrice !== null && !(a.unitPrice > 0))) throw new AppError('CATALOG_VALIDATION');
   const fraction = a.fraction ?? row.fraction;
   const antibiotic = a.antibiotic ?? row.antibiotic;
-  if (!['I', 'II', 'III', 'IV', 'V', 'VI'].includes(fraction) || (antibiotic && fraction !== 'IV')) throw new AppError('MEDICATION_RULE');
+  if (!['IV', 'V', 'VI'].includes(fraction) || (antibiotic && fraction !== 'IV')) throw new AppError('MEDICATION_RULE');
   if (a.unitPrice !== null) row.unitPrice = a.unitPrice;
   if (saleUnit !== null) row.saleUnit = saleUnit;
   row.fraction = fraction;
@@ -240,38 +238,50 @@ export function setRoomActive(id: number, active: boolean): AdminRoom {
 
 // ---- Cashier (012) xd
 
-const prescriptions = new Map<string, string[]>([['REC-2026-000001', ['Amoxicilina 500 mg cada 8 horas', 'Paracetamol 500 mg si hay dolor']]]);
+// The cashier sees only the folio and the medication names, never the instructions (RN-31). Each issued prescription keeps the patient it was written for: a hospital prescription is sold in that patient's name (D-119 point 3, RN-31) xd
+const prescriptions = new Map<string, { patientId: number; lines: string[] }>([['REC-2026-000001', { patientId: 1, lines: ['Amoxicilina 500 mg', 'Paracetamol 500 mg'] }]]);
 const patientsForSale = [
   { id: 1, fullName: 'Paciente Demo Adulto', email: 'paciente.demo@correo.demo' },
   { id: 2, fullName: 'Paciente Demo Menor', email: null },
 ];
-const walkIns = [{ id: 1, fullName: 'Cliente Demo Sin Cuenta' }];
+const walkIns = [{ id: 1, fullName: 'Cliente Demo Sin Cuenta', phone: '5552001001' }];
 
 // A folio that exists as an issued prescription gives its medication lines; any other folio gives no rows (the route answers PRESCRIPTION_NOT_FOUND) xd
 export function findPrescription(folio: string): CashierPrescription | null {
-  const lines = prescriptions.get(folio);
-  return lines ? { folio, medications: lines.map((name, i) => ({ lineNumber: i + 1, name })) } : null;
+  const found = prescriptions.get(folio);
+  return found ? { folio, medications: found.lines.map((name, i) => ({ lineNumber: i + 1, name })) } : null;
 }
 
-export function searchBuyers(q: string): CashierBuyer[] {
+// The patient a hospital prescription was written for, or undefined when the folio is unknown xd
+export const hospitalPrescriptionPatient = (folio: string): number | undefined => prescriptions.get(folio)?.patientId;
+
+// digits: the query as telephone digits, or null (cashier.ts phoneDigits); walk-in customers also match by telephone, which is never returned xd
+export function searchBuyers(q: string, digits: string | null = null): CashierBuyer[] {
   const needle = q.toLowerCase();
   const out: CashierBuyer[] = [];
   for (const p of patientsForSale) if (p.fullName.toLowerCase().includes(needle) || (p.email ?? '').toLowerCase().includes(needle)) out.push({ kind: 'patient', id: p.id, fullName: p.fullName, email: p.email });
-  for (const w of walkIns) if (w.fullName.toLowerCase().includes(needle)) out.push({ kind: 'walk_in', id: w.id, fullName: w.fullName, email: null });
+  for (const w of walkIns) if (w.fullName.toLowerCase().includes(needle) || (digits !== null && w.phone.includes(digits))) out.push({ kind: 'walk_in', id: w.id, fullName: w.fullName, email: null });
   return out;
 }
 
 export const listCashierMedications = (): CashierMedication[] =>
   medications.filter((m) => m.active).map((m) => ({ medicationId: m.medicationId, name: m.name, presentation: m.presentation, saleUnit: m.saleUnit, fraction: m.fraction, prescriptionRequired: m.prescriptionRequired, antibiotic: m.antibiotic, unitPrice: m.unitPrice, stock: m.stock }));
 
-const asReceipt = (s: MockSale): CashierReceipt => ({ saleId: s.saleId, folio: s.folio, soldAt: s.soldAt, cashierId: s.cashierId, buyer: s.buyer, buyerKind: s.buyerKind, prescriptionSource: s.prescriptionSource, prescriptionFolio: s.prescriptionFolio, documentAction: s.documentAction, lineCount: s.lineCount, total: s.total, status: s.status });
+const asReceipt = (s: MockSale): CashierReceipt => ({ saleId: s.saleId, folio: s.folio, soldAt: s.soldAt, cashierId: s.cashierId, buyer: s.buyer, buyerKind: s.buyerKind, prescriptionSource: s.prescriptionSource, prescriptionFolio: s.prescriptionFolio, lineCount: s.lineCount, total: s.total, status: s.status });
 
 export function collectSale(a: CashierSaleRequest, cashierId: string): { sale: CashierSaleResponse; created: boolean } {
   const buyers = [a.patientId, a.walkInCustomerId, a.buyerName].filter((x) => x !== undefined).length;
-  if (buyers !== 1) throw new AppError('VALIDATION_ERROR');
+  // A hospital prescription gives the buyer itself, so it takes no buyer field (decision 5); any other sale takes exactly one xd
+  const hospitalRx = a.prescriptionSource === 'hospital' && a.prescriptionFolio !== undefined ? prescriptions.get(a.prescriptionFolio) : undefined;
+  if (buyers > 1 || (buyers === 0 && a.prescriptionSource !== 'hospital')) throw new AppError('VALIDATION_ERROR');
+  if (buyers === 0 && hospitalRx === undefined) throw new AppError('PRESCRIPTION_NOT_FOUND');
   let buyer: string;
   let buyerKind: CashierReceipt['buyerKind'];
-  if (a.patientId !== undefined) {
+  if (buyers === 0) {
+    const p = patientsForSale.find((x) => x.id === hospitalRx!.patientId)!;
+    buyer = p.fullName;
+    buyerKind = 'patient';
+  } else if (a.patientId !== undefined) {
     const p = patientsForSale.find((x) => x.id === a.patientId);
     if (!p) throw new AppError('BUYER_NOT_FOUND');
     buyer = p.fullName;
@@ -291,6 +301,9 @@ export function collectSale(a: CashierSaleRequest, cashierId: string): { sale: C
     if (previous.signature !== signature || previous.cashierId !== cashierId) throw new AppError('COLLECTION_TOKEN_CONFLICT');
     return { sale: { ...asReceipt(previous), alreadyCollected: true }, created: false };
   }
+  // D-119 point 3: a hospital prescription is sold only in the name of its patient (a different patient, a customer without an account or a free name is 51260); xd
+  // as in the database, it comes after the token, so a reused token answers COLLECTION_TOKEN_CONFLICT first xd
+  if (hospitalRx !== undefined && (buyerKind !== 'patient' || (a.patientId !== undefined && a.patientId !== hospitalRx.patientId))) throw new AppError('PRESCRIPTION_PATIENT_MISMATCH');
   if (new Set(a.lines.map((l) => l.medicationId)).size !== a.lines.length) throw new AppError('VALIDATION_ERROR');
   let total = 0;
   let needsPrescription = false;
@@ -310,7 +323,7 @@ export function collectSale(a: CashierSaleRequest, cashierId: string): { sale: C
   const n = nextId.sale++;
   const sale: MockSale = {
     token: a.collectionToken, buyerKey: buyer, signature, saleId: n, folio: `VTA-2026-${String(n).padStart(6, '0')}`, soldAt: new Date().toISOString(), cashierId, buyer, buyerKind,
-    prescriptionSource: a.prescriptionSource ?? null, prescriptionFolio: a.prescriptionFolio ?? null, documentAction: a.documentAction ?? null, lineCount: lines.length, total, status: 'Cobrada', lines,
+    prescriptionSource: a.prescriptionSource ?? null, prescriptionFolio: a.prescriptionFolio ?? null, lineCount: lines.length, total, status: 'Cobrada', lines,
   };
   sales.push(sale);
   return { sale: { ...asReceipt(sale), alreadyCollected: false }, created: true };

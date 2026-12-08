@@ -76,7 +76,7 @@ SELECT * FROM dbo.vw_pacientes_demo;           -- Inicio xd
 SELECT * FROM dbo.vw_citas_paciente ORDER BY folio DESC;  -- Mis citas xd
 SELECT * FROM dbo.vw_agenda_doctor;            -- Médico xd
 SELECT * FROM dbo.vw_seguimiento_recepcion;    -- Recepción xd
-SELECT * FROM dbo.vw_revision_administrador;   -- Administración xd
+SELECT * FROM dbo.vw_admin_bitacora_estado_cita;  -- Administración xd
 SELECT * FROM dbo.vw_bitacora_estado_cita;     -- Bitácora legible xd
 
 /* ===================== 4. Procedimientos de consulta ===================== */

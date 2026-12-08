@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Prueba de concurrencia de la compra de servicios en el hospital (021, D-94; diseno de D-94 seccion 5.2): tres escenarios en tres rondas. Una tercera
+# Prueba de concurrencia de la compra de servicios en el hospital (021, D-94; diseno de D-94 seccion 5.2): escenarios en rondas. Una tercera
 # sesion retiene el candado y las dos sesiones bajo prueba arrancan mientras lo retiene y antes de que lo suelte; si no, la ronda falla porque no probo
-# concurrencia. Las sesiones llaman los procedimientos _con_referencia con un instante fijo (dia local 2030-03-04 y 2030-03-05): la regla de noche no
+# concurrencia. Las sesiones llaman los procedimientos _con_referencia con un instante fijo (dia local 2030-03-04 y 2030-03-05): el resultado no
 # depende de la hora de la corrida xd
 # Uso: bash espanol/DB/pruebas/prueba_concurrencia_compras_servicios.sh <base_de_prueba> (lee ~/.hospital-dev/mssql.env y nunca imprime la contrasena) xd
 # El nombre de la base es obligatorio y debe ser una COPIA de prueba: se rechazan Hospital, Hospital_tarea4 y HospRevLleg. No desactiva disparadores ni
 # borra filas; cada ronda usa un numero de corrida nuevo (prefijo PruebaCatC, que prueba_catalogos_admin tolera inactivo) y al final deja inactivos sus
-# servicios y con la bandera encendida el de pago despues xd
-# Escenarios: K1 dos cajeros cobran la misma compra Pendiente de cobro con fichas distintas (candado agenda_citas): un recibo y un 51123; K4 la revision
-# del administrador contra el cobro de la misma incidencia pendiente (fila de la incidencia): el cobro siempre gana y la revision llega primero o da 51128;
+# servicios xd
+# Escenarios: K1 dos cajeros cobran la misma compra Pendiente de cobro con fichas distintas (candado agenda_citas): un recibo y un 51123;
 # K5 la misma clave de registro dos veces (candado compra_servicio_clave_<clave>): una compra nueva y una repeticion idempotente; K8 (revision
 # 2026-12-06) la compra en linea contra la desactivacion de la especialidad de su laboratorio (candado agenda_citas): gana una sola, nunca las dos xd
 set -u
@@ -81,20 +80,6 @@ EXEC dbo.usp_registrar_compra_servicios_con_referencia @id_cuenta_recepcion = @c
 SQL
 }
 
-# La revision del administrador (ADM-00001) con un instante fijo xd
-sesion_revision() {
-    sql -W -s '|' -h -1 <<SQL
-SET NOCOUNT ON;
-SET QUOTED_IDENTIFIER ON;
-IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
-ELSE PRINT 'BARRERA PERDIDA';
-WAITFOR DELAY '00:00:00.300';
-PRINT 'T0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
-DECLARE @c int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'ADM-00001');
-EXEC dbo.usp_revisar_incidencia_servicio_con_referencia @id_cuenta_administrador = @c, @id_incidencia = $1, @motivo_revision = N'Revision de prueba de concurrencia', @fecha_referencia = '2030-03-05T16:00:00';
-SQL
-}
-
 # La compra en linea de un servicio de especialidad por el procedimiento interno, con un instante fijo y el total de la pantalla xd
 sesion_compra_linea() {
     sql -W -s '|' -h -1 <<SQL
@@ -133,22 +118,6 @@ BEGIN TRANSACTION;
 DECLARE @rc int;
 EXEC @rc = sys.sp_getapplock @Resource = N'$1', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
 IF @rc < 0 THROW 50002, N'No se obtuvo el candado', 1;
-PRINT 'H0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
-WAITFOR DELAY '00:00:01.500';
-PRINT 'H1 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
-COMMIT TRANSACTION;
-SQL
-}
-
-# Tercera sesion del escenario K4: toma la fila de la incidencia con UPDLOCK y HOLDLOCK xd
-retener_incidencia() {
-    sql <<SQL
-SET NOCOUNT ON;
-IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}';
-ELSE PRINT 'BARRERA PERDIDA';
-BEGIN TRANSACTION;
-DECLARE @x varchar(12);
-SELECT @x = i.estado FROM dbo.incidencia_servicio_sin_pagar AS i WITH (UPDLOCK, HOLDLOCK) WHERE i.id_incidencia_servicio_sin_pagar = $1;
 PRINT 'H0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
 WAITFOR DELAY '00:00:01.500';
 PRINT 'H1 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
@@ -216,36 +185,22 @@ for ronda in $(seq 1 "$RONDAS"); do
     HAY=$(q "SELECT COUNT(*) FROM dbo.servicio WHERE nombre LIKE N'${PREF}%'")
     if [ "$HAY" != "0" ]; then echo "FALLA ronda $ronda: la corrida $RUN ya existe"; FALLAS=$((FALLAS + 1)); continue; fi
 
-    # Preparacion como dbo: dos servicios generales (S1 se paga antes, S0 despues), dos pacientes (P para K1 y K5; Q para K4, porque su incidencia pendiente
-    # obliga a cobrarla en toda venta de dia de su comprador, PROVISIONAL sin ID 16), la compra de K1 (S1 Pendiente de cobro) y la de K4
-    # (S0 realizado sin pagar con su incidencia del sistema, sembrada como la dejaria el barrido de servicios-a) xd
+    # Preparacion como dbo: un servicio general S1, un paciente P (para K1 y K5) y la compra de K1 (S1 Pendiente de cobro) xd
     sql > "$TMP/prep.out" 2>&1 <<SQL
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;
 DECLARE @rc int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'REC-00001');
-DECLARE @tec int = (SELECT TOP (1) t.id_tecnico FROM dbo.tecnico AS t JOIN dbo.empleado AS e ON e.id_empleado = t.id_tecnico WHERE e.activo = 1 ORDER BY t.id_tecnico);
-INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, se_paga_antes, activo) VALUES (N'${PREF}S1', 150.00, 'general', 0, 1, 1), (N'${PREF}S0', 80.00, 'general', 0, 0, 1);
-INSERT INTO dbo.paciente (nombre, apellido_paterno, fecha_nacimiento, curp) VALUES (N'Prueba', N'${PREF}Q', '1990-01-01', 'PRCD${RUN}01HABCDEA0');
-DECLARE @p4 int = SCOPE_IDENTITY();
+INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, activo) VALUES (N'${PREF}S1', 150.00, 'general', 0, 1);
 INSERT INTO dbo.paciente (nombre, apellido_paterno, fecha_nacimiento, curp) VALUES (N'Prueba', N'${PREF}P', '1990-01-01', 'PRCC${RUN}01HABCDEA0');
-DECLARE @p int = SCOPE_IDENTITY(), @s1 int = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'${PREF}S1'), @s0 int = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'${PREF}S0');
+DECLARE @p int = SCOPE_IDENTITY(), @s1 int = (SELECT id_servicio FROM dbo.servicio WHERE nombre = N'${PREF}S1');
 DECLARE @l1 nvarchar(200) = N'[{"idServicio":' + CAST(@s1 AS nvarchar(10)) + N',"inicio":"2030-03-04T12:00:00-06:00"}]';
-DECLARE @l0 nvarchar(200) = N'[{"idServicio":' + CAST(@s0 AS nvarchar(10)) + N',"inicio":"2030-03-04T12:00:00-06:00"}]';
 EXEC dbo.usp_registrar_compra_servicios_con_referencia @id_cuenta_recepcion = @rc, @clave_registro = '${PREF}k1', @id_paciente = @p, @lineas = @l1, @total_esperado = 150.00, @fecha_referencia = '2030-03-04T16:00:00';
-EXEC dbo.usp_registrar_compra_servicios_con_referencia @id_cuenta_recepcion = @rc, @clave_registro = '${PREF}k4', @id_paciente = @p4, @lineas = @l0, @total_esperado = 80.00, @fecha_referencia = '2030-03-04T16:00:00';
-DECLARE @r4 int = (SELECT ss.id_solicitud_servicio FROM dbo.solicitud_servicio AS ss JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio WHERE r.clave_registro = '${PREF}k4');
-UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'arrival_registered', id_tecnico_realiza = @tec, fecha_asignacion_tecnico = '2030-03-04T17:55:00', id_cuenta_asigna_tecnico = @rc WHERE id_solicitud_servicio = @r4;
-UPDATE dbo.solicitud_servicio SET estado_cumplimiento = 'performed', fecha_desenlace = '2030-03-04T19:00:00' WHERE id_solicitud_servicio = @r4;
-INSERT INTO dbo.incidencia_servicio_sin_pagar (id_solicitud_servicio, monto_adeudado, tipo_registra, fecha_registro, motivo) VALUES (@r4, 80.00, 'system', '2030-03-05T03:00:00', N'Servicio realizado sin pagar');
 SQL
     if [ $? -ne 0 ]; then echo "FALLA ronda $ronda: la preparacion fallo"; sed 's/^/  /' "$TMP/prep.out" | grep -E "Msg|^  [A-Z]" | head -10; FALLAS=$((FALLAS + 1)); continue; fi
     P=$(q "SELECT id_paciente FROM dbo.paciente WHERE apellido_paterno = N'${PREF}P'")
-    P4=$(q "SELECT id_paciente FROM dbo.paciente WHERE apellido_paterno = N'${PREF}Q'")
     S1=$(q "SELECT id_servicio FROM dbo.servicio WHERE nombre = N'${PREF}S1'")
     R1=$(q "SELECT ss.id_solicitud_servicio FROM dbo.solicitud_servicio AS ss JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio WHERE r.clave_registro = '${PREF}k1'")
-    R4=$(q "SELECT ss.id_solicitud_servicio FROM dbo.solicitud_servicio AS ss JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio WHERE r.clave_registro = '${PREF}k4'")
-    I4=$(q "SELECT id_incidencia_servicio_sin_pagar FROM dbo.incidencia_servicio_sin_pagar WHERE id_solicitud_servicio = $R4")
     TK="cs${RUN}"
     RONDA_OK=1
 
@@ -264,25 +219,6 @@ SQL
         PAGOS=$(q "SELECT COUNT(*) FROM dbo.bitacora_solicitud_servicio WHERE id_solicitud_servicio = $R1 AND aspecto = 'payment' AND valor_anterior = N'pending_collection'")
         if [ "$OKS" -ne 1 ] || [ "$LINEAS" != "1" ] || [ "$ESTADO" != "to_perform" ] || [ "$PAGOS" != "1" ]; then
             echo "FALLA ronda $ronda escenario K1: recibos=$OKS lineas=$LINEAS estado=$ESTADO transiciones=$PAGOS (se esperaba 1, 1, to_perform y 1)"; volcar; RONDA_OK=0
-        fi
-    fi
-
-    # ---- K4: la revision del administrador contra el cobro de la misma incidencia pendiente ---- xd
-    HOLDER_CMD="retener_incidencia $I4"
-    A_CMD="sesion_venta CAJ-00001 ${TK}k4 $P4 '[{\"idSolicitudServicio\":$R4}]' 80.00 2030-03-05T16:00:00"
-    B_CMD="sesion_revision $I4"
-    A_OK=$RE_RECIBO; B_OK=$RE_INCIDENCIA; A_RECH=''; B_RECH=51128
-    lanzar
-    REV_OK=$(con "$TMP/b.out" "$RE_INCIDENCIA")
-    [ "$REV_OK" = "1" ] && B_RECH=''
-    if ! comunes "$ronda" K4; then RONDA_OK=0; volcar
-    else
-        EST=$(q "SELECT estado FROM dbo.incidencia_servicio_sin_pagar WHERE id_incidencia_servicio_sin_pagar = $I4")
-        PAGA=$(q "SELECT CASE WHEN i.id_venta_pago = v.id_venta THEN 1 ELSE 0 END FROM dbo.incidencia_servicio_sin_pagar AS i JOIN dbo.venta AS v ON v.token_cobro = '${TK}k4' WHERE i.id_incidencia_servicio_sin_pagar = $I4")
-        REVISOR=$(q "SELECT CASE WHEN id_cuenta_revisa IS NULL THEN 0 ELSE 1 END FROM dbo.incidencia_servicio_sin_pagar WHERE id_incidencia_servicio_sin_pagar = $I4")
-        LINEAS=$(q "SELECT COUNT(*) FROM dbo.linea_venta WHERE id_solicitud_servicio = $R4")
-        if [ "$EST" != "paid_later" ] || [ "$PAGA" != "1" ] || [ "$LINEAS" != "1" ] || [ "$REVISOR" != "$REV_OK" ]; then
-            echo "FALLA ronda $ronda escenario K4: estado=$EST pagadaPorLaVenta=$PAGA lineas=$LINEAS revisor=$REVISOR revisionOK=$REV_OK (se esperaba paid_later, 1, 1 y el revisor solo si la revision gano)"; volcar; RONDA_OK=0
         fi
     fi
 
@@ -312,7 +248,7 @@ WHILE EXISTS (SELECT 1 FROM dbo.especialidad WHERE codigo_institucional = @codig
     SET @codigo = CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + CHAR(65 + ABS(CHECKSUM(NEWID())) % 26) + 'W';
 INSERT INTO dbo.especialidad (nombre, codigo_institucional, precio_consulta, activo) VALUES (N'${PREF}E', @codigo, 500.00, 1);
 DECLARE @e int = SCOPE_IDENTITY(), @e2 int = (SELECT TOP (1) id_especialidad FROM dbo.especialidad WHERE activo = 1 AND nombre NOT LIKE N'Prueba%' ORDER BY id_especialidad);
-INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, se_paga_antes, activo) VALUES (N'${PREF}SL', 200.00, 'specialty', 1, 1, 1);
+INSERT INTO dbo.servicio (nombre, precio, ambito, reservable_en_linea, activo) VALUES (N'${PREF}SL', 200.00, 'specialty', 1, 1);
 DECLARE @s int = SCOPE_IDENTITY();
 -- Dos ligas: la desactivacion no se rechaza por ser la unica liga del servicio (D-104), solo por la compra viva en su laboratorio xd
 INSERT INTO dbo.especialidad_servicio (id_especialidad, id_servicio, activo) VALUES (@e, @s, 1), (@e2, @s, 1);
@@ -345,11 +281,11 @@ SQL
         q "UPDATE dbo.especialidad_servicio SET activo = 0 WHERE id_servicio = $S8; UPDATE dbo.especialidad SET activo = 0 WHERE id_especialidad = $E8; SELECT 1" > /dev/null
     fi
 
-    # Limpieza de la corrida: servicios inactivos y la bandera encendida (prueba_catalogos_admin y la regla de D-111 de prueba_servicios) xd
-    q "UPDATE dbo.servicio SET se_paga_antes = 1, activo = 0 WHERE nombre LIKE N'${PREF}S_'; SELECT 1" > /dev/null
+    # Limpieza de la corrida: servicios inactivos (prueba_catalogos_admin) xd
+    q "UPDATE dbo.servicio SET activo = 0 WHERE nombre LIKE N'${PREF}S_'; SELECT 1" > /dev/null
 
     if [ "$RONDA_OK" -eq 1 ]; then
-        echo "OK  ronda $ronda: K1 (dos cajeros, la misma compra), K4 (revision contra cobro), K5 (la misma clave de registro) y K8 (compra en linea contra desactivacion)"
+        echo "OK  ronda $ronda: K1 (dos cajeros, la misma compra), K5 (la misma clave de registro) y K8 (compra en linea contra desactivacion)"
     else
         FALLAS=$((FALLAS + 1))
     fi

@@ -287,13 +287,12 @@ SELECT dbo.fn_total_venta(1) AS total;
 
 The canvas also uses three more functions: `fn_horarios_especialidad` (slots by specialty), `fn_proxima_fecha_doctor` (a doctor's next available date) and `fn_horarios_por_dia` (slots by day).
 
-2. The 4 views:
+2. The 3 views:
 
 ```sql
 SELECT TOP 10 * FROM dbo.vw_agenda_doctor;
 SELECT TOP 10 * FROM dbo.vw_citas_paciente;
 SELECT TOP 10 * FROM dbo.vw_seguimiento_recepcion;
-SELECT TOP 10 * FROM dbo.vw_revision_administrador;
 ```
 
 There is also `vw_bitacora_estado_cita` (the appointment status log) and the demo view `vw_pacientes_demo`.

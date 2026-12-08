@@ -407,9 +407,9 @@ describe('request pipeline: network, then session, then role (CA-07, CA-08, CA-1
     assert.equal((await call('GET', '/api/staff/arrivals')).body.code, 'SESSION_INVALID');
   });
 
-  it('roles are separated: reception does not read the administrator review', async () => {
+  it('roles are separated: reception does not read the administrator patient record', async () => {
     const c = await login('REC-00001');
-    assert.equal((await call('GET', '/api/staff/admin-review', { cookie: c })).body.code, 'FORBIDDEN_ROLE');
+    assert.equal((await call('GET', '/api/staff/admin/records/patients/1', { cookie: c })).body.code, 'FORBIDDEN_ROLE');
     assert.equal((await call('GET', '/api/staff/arrivals', { cookie: c })).status, 200);
   });
 
@@ -450,7 +450,7 @@ describe('the doctor off site (D-99): non-clinical functions with a session, eve
     const other = await call('GET', '/api/staff/doctor-agenda?doctorId=2&date=2030-01-07', { cookie: c, from: OUTSIDE });
     assert.equal(other.status, 403);
     assert.equal(other.body.code, 'FORBIDDEN_ROLE');
-    for (const path of ['/api/staff/arrivals', '/api/staff/reception-follow-up', '/api/staff/admin-review']) {
+    for (const path of ['/api/staff/arrivals', '/api/staff/reception-follow-up', '/api/staff/admin/records/patients/1']) {
       const r = await call('GET', path, { cookie: c, from: OUTSIDE });
       assert.equal(r.status, 403, path);
       assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK', path);

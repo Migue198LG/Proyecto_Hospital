@@ -1,13 +1,13 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-// Doctor schedules by blocks, breaks and absences, for reception (027_personal_horarios.sql; SPEC-011 conductas 7 y 8; D-73, D-97). Mounted under /api/staff, behind the
+// Doctor schedules by blocks, for reception (027_personal_horarios.sql; SPEC-011 conducta 7; D-73, D-97, D-127; no absences, D-132). Mounted under /api/staff, behind the
 // hospital network; each route then runs session and role (D-41). The actor always comes from the session (the procedures resolve it from the token hash and re-check
-// the role). Breaks (P-03) and who registers absences (P-02) are PROVISIONAL readings documented in SPEC-011. xd
+// the role). Two blocks of one shift may not overlap or touch (D-127). xd
 import { Router } from 'express';
-import type { AddAbsenceRequest, ChangeScheduleRequest, ChangeScheduleResponse, DoctorAbsenceItem, RoomOption, ScheduleBlockItem } from '../../shared/contract.js';
+import type { ChangeScheduleRequest, ChangeScheduleResponse, RoomOption, ScheduleBlockItem } from '../../shared/contract.js';
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, query, sql } from '../db.js';
-import { PROC_ADD_DOCTOR_ABSENCE, PROC_CHANGE_DOCTOR_SCHEDULE, VIEW_DOCTOR_ABSENCES, VIEW_DOCTOR_SCHEDULE, VIEW_RECEPTION_ROOMS } from '../dbNames.js';
+import { PROC_CHANGE_DOCTOR_SCHEDULE, VIEW_DOCTOR_SCHEDULE, VIEW_RECEPTION_ROOMS } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import { clientAddress } from '../network.js';
 import * as mock from '../scheduleMock.js';
@@ -56,22 +56,6 @@ export function parseScheduleBody(raw: unknown): ChangeScheduleRequest {
   return { effectiveFrom: parseDateText(b.effectiveFrom), blocks, ...(reason === undefined ? {} : { reason }) };
 }
 
-// Validates an absence: whole days when no time is given; times come together, in the 30-minute grid xd
-export function parseAbsenceBody(raw: unknown): AddAbsenceRequest {
-  const b = bodyOf(raw);
-  const hasStart = b.startTime !== undefined && b.startTime !== null;
-  const hasEnd = b.endTime !== undefined && b.endTime !== null;
-  if (hasStart !== hasEnd) throw new AppError('VALIDATION_ERROR');
-  const reason = optionalText(b.reason, 200);
-  const out: AddAbsenceRequest = { startDate: parseDateText(b.startDate), endDate: parseDateText(b.endDate) };
-  if (hasStart) {
-    out.startTime = gridTime(b.startTime);
-    out.endTime = gridTime(b.endTime);
-  }
-  if (reason !== undefined) out.reason = reason;
-  return out;
-}
-
 const text = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 
 function blockItem(r: Record<string, unknown>): ScheduleBlockItem {
@@ -80,10 +64,6 @@ function blockItem(r: Record<string, unknown>): ScheduleBlockItem {
     startTime: String(r.startTime), endTime: String(r.endTime), roomId: Number(r.roomId), roomCode: String(r.roomCode), validFrom: String(r.validFrom), validTo: text(r.validTo),
     isCurrent: Boolean(r.isCurrent), isFuture: Boolean(r.isFuture),
   };
-}
-
-function absenceItem(r: Record<string, unknown>): DoctorAbsenceItem {
-  return { absenceId: Number(r.absenceId), doctorId: Number(r.doctorId), startDate: String(r.startDate), startTime: text(r.startTime), endDate: String(r.endDate), endTime: text(r.endTime), reason: text(r.reason) };
 }
 
 // GET /api/staff/reception/rooms: the active rooms to choose in a block xd
@@ -125,36 +105,6 @@ schedulesRouter.put('/reception/doctors/:doctorId/schedule', requireStaffRole('r
     blocks: (sets[1] ?? []).map(blockItem),
   };
   res.json(out);
-});
-
-// GET /api/staff/reception/doctors/:doctorId/absences: the absences that have not ended xd
-schedulesRouter.get('/reception/doctors/:doctorId/absences', requireStaffRole('receptionist'), async (req, res) => {
-  const doctorId = parseIdText(req.params.doctorId);
-  if (config.useMocks) return res.json(mock.listAbsences(doctorId));
-  const rows = await query<Record<string, unknown>>(
-    `SELECT absenceId, doctorId, startDate, startTime, endDate, endTime, reason FROM ${VIEW_DOCTOR_ABSENCES} WHERE doctorId = ${doctorId} ORDER BY startDate, startTime, absenceId`,
-  );
-  res.json(rows.map(absenceItem));
-});
-
-// POST /api/staff/reception/doctors/:doctorId/absences: registers an absence; rejected while the doctor has appointments in it (folios in the answer) xd
-schedulesRouter.post('/reception/doctors/:doctorId/absences', requireStaffRole('receptionist'), async (req, res) => {
-  const doctorId = parseIdText(req.params.doctorId);
-  const body = parseAbsenceBody(req.body);
-  if (config.useMocks) return res.status(201).json(mock.addAbsence(doctorId, body));
-  const [rows] = await execProc<Record<string, unknown>>(PROC_ADD_DOCTOR_ABSENCE, {
-    hash_token: { type: sql.VarBinary(32), value: req.sessionTokenHash },
-    id_doctor: { type: sql.Int, value: doctorId },
-    fecha_inicio: { type: sql.Date, value: new Date(`${body.startDate}T00:00:00Z`) },
-    hora_inicio: { type: sql.VarChar(5), value: body.startTime ?? null },
-    fecha_fin: { type: sql.Date, value: new Date(`${body.endDate}T00:00:00Z`) },
-    hora_fin: { type: sql.VarChar(5), value: body.endTime ?? null },
-    motivo: { type: sql.NVarChar(4000), value: body.reason ?? null },
-    ip_cliente: { type: sql.VarChar(45), value: clientAddress(req) ?? null },
-  });
-  const r = rows?.[0];
-  if (!r) throw new AppError('INTERNAL_ERROR');
-  res.status(201).json(absenceItem(r));
 });
 
 schedulesRouter.use(onBadPathEncoding);

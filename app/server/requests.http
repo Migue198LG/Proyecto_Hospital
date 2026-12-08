@@ -427,9 +427,6 @@ GET {{base}}/staff/doctor-agenda?doctorId={{doctor}}&date={{slotsDate}}
 ### Reception follow-up list. Expected: 200
 GET {{base}}/staff/reception-follow-up
 
-### Administrator review list. Expected: 200
-GET {{base}}/staff/admin-review
-
 ### doctor-agenda: doctorId missing. Expected: 400 VALIDATION_ERROR
 GET {{base}}/staff/doctor-agenda?date={{slotsDate}}
 
