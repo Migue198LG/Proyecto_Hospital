@@ -45,7 +45,7 @@ El «Reloj del sistema» ya no es actor: el tiempo lo controla el propio sistema
 | CU-09 | Agendar cita | Portal del paciente | Paciente | El paciente obtiene una cita con folio para sí o para un menor vinculado, con el horario reservado y la línea de captura para pagarla. |
 | CU-10 | Pagar la cita en línea | Portal del paciente | Paciente | La cita queda pagada y confirmada. |
 | CU-11 | Consultar mis citas | Portal del paciente | Paciente | El paciente sabe el estado, fecha, médico y lugar de sus citas y de las de sus menores. |
-| CU-12 | Descargar la receta | Portal del paciente | Paciente | El paciente obtiene el PDF de su receta emitida. |
+| CU-12 | Descargar la receta | Portal del paciente | Paciente | Retirado por D-142: el paciente recibe la receta impresa al cerrar la consulta y ya no la descarga. |
 | CU-13 | Cancelar una cita | Portal del paciente | Paciente | La cita queda cancelada y, si corresponde, se genera el reembolso según la anticipación. |
 | CU-14 | Consultar mis reembolsos | Portal del paciente | Paciente | El paciente sabe el monto y el estado de cada reembolso. |
 | CU-15 | Elegir seguimiento o reembolso de una consulta incompleta | Portal del paciente | Paciente | El paciente deja registrada su elección: una cita de seguimiento sin costo o el reembolso del 100%. |
@@ -378,34 +378,11 @@ Alternativas y excepciones
 
 Postcondiciones: No cambia nada; el paciente obtuvo la información.
 
-Reglas y evidencia: UI-P05; vista vw_citas_paciente. Las acciones del detalle (pagar, cancelar, ver receta) son casos propios: su botón aquí es navegación, no «extend».
+Reglas y evidencia: UI-P05; vista vw_citas_paciente. Las acciones del detalle (pagar, cancelar) son casos propios: su botón aquí es navegación, no «extend»; ver la receta se retiró con CU-12 (D-142).
 
 #### CU-12 Descargar la receta
 
-| Campo | Contenido |
-| --- | --- |
-| Objetivo | El paciente obtiene el PDF de su receta emitida. |
-| Actores | Paciente |
-| Disparador | El paciente elige «Ver receta» en una cita atendida. |
-| Precondiciones | Sesión de paciente iniciada. La cita está en estado 6 «Atendida» y su receta fue emitida. |
-| Pantallas | UI-P05 Receta emitida |
-
-Flujo básico
-
-| Paso | Actor | Sistema |
-| --- | --- | --- |
-| 1 | Elige «Ver receta». | Comprueba que la receta sea del paciente o de un menor vinculado y muestra la receta congelada al cierre. |
-| 2 | Elige «Descargar PDF». | Genera el PDF desde la receta emitida. |
-
-Alternativas y excepciones
-
-| Ref. | Condición | Respuesta del sistema | Continúa |
-| --- | --- | --- | --- |
-| 1a | El tutor ya no tiene acceso al menor | Rechaza la consulta | Termina |
-
-Postcondiciones: El paciente tiene la receta en PDF; la receta no cambia.
-
-Reglas y evidencia: D-52; D-76 (sin correo); D-120 (receta definitiva).
+**Retirado por D-142 (2026-12-06):** el paciente, y un tutor en el caso de un menor, ya no consultan ni descargan recetas en el portal; el paciente recibe la receta impresa al cerrar la consulta y el portal no muestra ninguna receta (D-76; D-120). El identificador sigue definido y no se reutiliza. Las recetas propias del doctor se consultan y descargan en CU-25.
 
 #### CU-13 Cancelar una cita
 
@@ -1200,7 +1177,7 @@ Alternativas y excepciones
 | --- | --- | --- | --- |
 | *a | La solicitud llega desde fuera de la red del hospital | El servidor la rechaza con «Disponible solo desde la red del hospital» sin leer ni mostrar datos | Termina sin cambios |
 | 1a | Trae receta del hospital | El cajero busca por folio; el sistema muestra solo folio y nombres de medicamentos | Continúa en el paso 2 |
-| 2a | Medicamento de fracción I–IV | Exige verificar la receta (del hospital o externa con prescriptor y cédula) antes de agregarlo | Continúa en el paso 2 |
+| 2a | Medicamento de fracción IV (el catálogo académico vende solo las fracciones IV a VI; V y VI no requieren receta) | Exige verificar la receta (del hospital o externa con prescriptor y cédula) antes de agregarlo; para un antibiótico, la única marca simulada adicional es el asiento en el registro de antibióticos (D-119 punto 3; D-49) | Continúa en el paso 2 |
 | 2b | Existencias insuficientes | Rechaza la cantidad | Vuelve al paso 2 |
 
 Postcondiciones: Venta final con ticket; no hay anulaciones. Comprar es opcional y puede ser parcial.
@@ -1455,7 +1432,7 @@ Reglas y evidencia: D-35; D-42.
 | --- | --- |
 | Vista general | CU-01, CU-02, CU-09, CU-11, CU-13, CU-17, CU-20, CU-26, CU-29, CU-38, CU-42, CU-48, CU-50, CU-57, CU-60 |
 | Acceso al sistema | CU-01, CU-02, CU-03 |
-| Portal del paciente | CU-06, CU-07, CU-08, CU-09, CU-10, CU-11, CU-12, CU-13, CU-14, CU-15, CU-16, CU-17, CU-18 |
+| Portal del paciente | CU-06, CU-07, CU-08, CU-09, CU-10, CU-11, CU-12 (retirado por D-142), CU-13, CU-14, CU-15, CU-16, CU-17, CU-18 |
 | Atención médica | CU-19, CU-20, CU-22, CU-23, CU-25, CU-26, CU-27 |
 | Recepción | CU-29, CU-30, CU-31, CU-32, CU-33, CU-34, CU-35, CU-36, CU-37, CU-38, CU-41, CU-42, CU-44, CU-45 |
 | Caja | CU-48, CU-50, CU-53, CU-54 |
@@ -1544,5 +1521,5 @@ Reglas y evidencia: D-35; D-42.
 | --- | --- |
 | Mecanismo de las reglas temporales | SQL Server Express no incluye el Agente SQL. Falta decidir si RT-01 a RT-04 se ejecutan con un temporizador del servidor Node.js, con evaluación perezosa en cada consulta o con ambos. Hasta entonces el documento manda (RN-06; D-83; D-131; D-57). |
 | Inicio de sesión del personal fuera de la red | D-41 restringe el acceso del personal a la red del hospital; la ficha CU-02 aplica la restricción desde el inicio de sesión. Confirmar que también el login se rechaza fuera de la red. |
-| Código de la 2da entrega frente a decisiones posteriores | Resuelto el 2026-12-07: la base que construye `espanol/DB/` (migraciones 035 a 037) ya no tiene indisponibilidad_doctor, adenda_receta, solicitud_anulacion_venta, incidencia_venta ni servicio personalizado, retirados por D-119, D-120, D-123 y D-132. Las fichas siguen las decisiones. |
+| Código de la 2da entrega frente a decisiones posteriores | Resuelto el 2026-12-07: la base que construye `espanol/DB/` (migraciones 035 a 037) ya no tiene indisponibilidad_doctor, adenda_receta, solicitud_anulacion_venta, incidencia_venta ni servicio personalizado, retirados por D-119, D-120, D-123 y D-132. El 2026-12-08 se retiró CU-12 por D-142 y la ficha de venta se alineó con D-119 punto 3 (solo fracciones IV a VI). Falta: releer todas las fichas contra las decisiones posteriores al 2026-12-07. |
 | Ocho estados de cita | S1 enumera siete; el estado 8 «Atención incompleta» (D-81) está por validar con la profesora (IQ-15). |
