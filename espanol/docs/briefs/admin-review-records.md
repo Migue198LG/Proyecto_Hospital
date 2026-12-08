@@ -6,8 +6,6 @@ Estado: borrador v0.1, 2026-11-18. Productor: Claude Design (tipo de artefacto D
 
 **Reemplazado en parte por D-119 (2026-12-01):** las anulaciones de venta, las incidencias de venta y los elementos de revisión de UI-A08 están retirados (la sección de revisión del administrador y su resumen en UI-A01 ya no existen). La sección de resultado es el registro histórico de lo producido.
 
-**Reemplazado en parte por D-119 (2026-12-01):** las anulaciones de venta, las incidencias de venta y los elementos de revisión de UI-A08 están retirados (la sección de revisión del administrador y su resumen en UI-A01 ya no existen). La sección de resultado es el registro histórico de lo producido.
-
 ## Propósito
 
 Parte de la serie del dueño del proyecto de un canvas de Claude Design por cada proceso de un rol, solicitada el 2026-11-01. Este canvas cubre el trabajo diario de revisión y de solo lectura del administrador: el inicio del administrador (UI-A01; RF-08/RF-13/RF-15; RF-30; D-47), la sección de revisión con sus tres tipos de elementos (UI-A08; RF-28/RF-29/RF-30; RN-59; RN-62; D-24; D-26; D-36; D-38; D-42; D-47; SPEC-006), los expedientes del hospital en solo lectura (UI-A09; RF-30; RN-53; RN-58; D-30; D-35; D-41; D-42; D-45; D-46; D-48) y las bitácoras (UI-A06; RF-15; RN-17; RN-58; D-35; D-42; D-47). Lectores: el equipo, para revisar estas vistas, sus permisos y sus estados antes de cualquier implementación. No es un entregable de la primera entrega académica. Reutiliza el sistema de diseño "Clínica blanca" v0.1 registrado en [el brief de la reserva de consulta del paciente](patient-consultation-booking.md) y sigue las decisiones tomadas después de los primeros canvas (D-52 a D-57).

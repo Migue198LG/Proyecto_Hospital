@@ -113,7 +113,7 @@ Let `t` be the time elapsed between the instant the cancellation is committed (d
 
 - No service has a payment deadline, so nothing expires for non-payment (D-83). A purchase that reception registers exists from registration as "Pendiente de cobro" until the cashier collects it, and no service is performed unpaid (D-83; D-119; RN-68 withdrawn).
 - Every service is paid when it is booked online or at the cashier (D-119); no service is ever refunded (D-83).
-- D-83 resolves the rest of P-22: the hospital always has technicians and working equipment, so there is no cancellation by the hospital. D-94 later brought back the night rule (the night cash desk sells medications only), and D-106 resolves P-26 (RN-50).
+- D-83 resolves the rest of P-22: the hospital always has technicians and working equipment, so there is no cancellation by the hospital. D-94 and D-106 (the night cash desk selling medications only, and the night settlement of pay-after services) are superseded by D-119; the night rule is RN-50 with D-83, which resolves P-26.
 
 ## Appointment statuses (source and D-81)
 

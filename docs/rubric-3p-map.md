@@ -76,7 +76,6 @@ Rehearsed on 2026-12-08 on a database built from `main` (f3136cc, plus PR 46): e
 ### Known rough spots
 
 - The consultation screen shows "Esta función todavía no está disponible." in the blocks of conditions and allergies, previous consultations, and service results. They are not rubric points.
-- In "Recetas", the two seed prescriptions carry an `REC-` folio and the issued ones `RCT-`, until the seed is corrected.
 - If step 10 already deactivated DOC-ONC-00031, `07_baja_medico.sql` reactivates it first and prints a notice; the run is still valid.
 - "Llegadas de hoy" lists the "Demo Llegada" appointments; any arrival not registered within 15 minutes of its start becomes "No acudió".
 
