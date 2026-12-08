@@ -1,0 +1,62 @@
+// Owner: team front-paciente (UI-P01–UI-P16). Other teams change this file only through a reviewed PR.
+// Appointments and incomplete-consultation cases of every person the account sees, read through api.ts.
+import type { FreeBenefitItem, PatientAppointment, RefundItem, SessionPatient } from '../../../shared/contract.js';
+import { api } from '../api.js';
+
+// Appointment statuses, as in dbo.estado_cita (D-86; D-81).
+export const STATUS: Record<number, string> = {
+  1: 'Agendada pendiente de pago', 2: 'Pagada pendiente por atender', 3: 'Cancelada por falta de pago', 4: 'Cancelada por el paciente',
+  5: 'Cancelada por el doctor', 6: 'Atendida', 7: 'No acudió', 8: 'Atención incompleta',
+};
+
+export interface Appointment extends PatientAppointment {
+  person: SessionPatient;
+  statusNo: number;
+  /** The case or No-show this free follow-up or replacement comes from (D-80), when it is one. */
+  freeOrigin: FreeBenefitItem | undefined;
+  prescriptionFolio: string | undefined;
+}
+
+const statusNumber = (text: string): number => Number(Object.entries(STATUS).find(([, t]) => t === text)?.[0] ?? 0);
+export const byStart = (a: { startAt: string }, b: { startAt: string }): number => a.startAt.localeCompare(b.startAt);
+
+async function personAppointments(person: SessionPatient, withRefunds = true): Promise<{ list: Appointment[]; benefits: FreeBenefitItem[]; refunds: RefundItem[] }> {
+  const id = person.patientId;
+  const [appts, benefits, rx, refunds] = await Promise.all([
+    api.patientAppointments(id),
+    api.patientFreeBenefits(id).catch((): FreeBenefitItem[] => []),
+    api.patientPrescriptions(id).catch(() => []),
+    withRefunds ? api.patientRefunds(id).catch((): RefundItem[] => []) : Promise.resolve([]),
+  ]);
+  const origin = new Map(benefits.filter((b) => b.freeFolio).map((b) => [b.freeFolio ?? '', b]));
+  const rxOf = new Map(rx.map((r) => [r.appointmentFolio, r.prescriptionFolio]));
+  const list = appts.map((a): Appointment => ({
+    ...a, person, statusNo: statusNumber(a.status), freeOrigin: origin.get(a.folio), prescriptionFolio: rxOf.get(a.folio),
+  }));
+  return { list, benefits, refunds };
+}
+
+export interface Records {
+  appointments: Appointment[];
+  /** Incomplete-consultation cases (D-57; D-79; D-80), with the person they belong to. */
+  cases: { item: FreeBenefitItem; person: SessionPatient }[];
+  refunds: RefundItem[];
+}
+
+/** Everything about appointments for the given people, newest first. */
+export async function loadRecords(people: SessionPatient[]): Promise<Records> {
+  const all = await Promise.all(people.map((p) => personAppointments(p)));
+  const appointments = all.flatMap((x) => x.list).sort((a, b) => byStart(b, a));
+  const cases = all.flatMap((x, i) => x.benefits.filter((b) => b.reason === 'incomplete_consultation').map((item) => ({ item, person: people[i] ?? people[0] })))
+    .filter((c): c is Records['cases'][number] => c.person !== undefined);
+  const refunds = all.flatMap((x) => x.refunds).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+  return { appointments, cases, refunds };
+}
+
+/** One appointment by folio, searched among the people of the account (without their refunds, which are slow to read). */
+export async function findAppointment(people: SessionPatient[], folio: string): Promise<Appointment | undefined> {
+  const all = await Promise.all(people.map((p) => personAppointments(p, false)));
+  return all.flatMap((x) => x.list).find((a) => a.folio === folio);
+}
+
+export const firstName = (p: SessionPatient): string => p.name.split(' ')[0] ?? p.name;

@@ -14,6 +14,25 @@ export default defineConfig(({ mode }) => {
         // One HTML entry per page; the root index only redirects to the final front xd
         input: {
           index: resolve(import.meta.dirname, 'web/index.html'),
+          // Reception, built under teammates/tasks/front-quality.md: bare shells and TypeScript modules in src/recepcion-*/.
+          'recepcion-llegadas': resolve(import.meta.dirname, 'web/recepcion-llegadas.html'),
+          'recepcion-registro': resolve(import.meta.dirname, 'web/recepcion-registro.html'),
+          'recepcion-seguimiento': resolve(import.meta.dirname, 'web/recepcion-seguimiento.html'),
+          'recepcion-cancelaciones': resolve(import.meta.dirname, 'web/recepcion-cancelaciones.html'),
+          'recepcion-personal': resolve(import.meta.dirname, 'web/recepcion-personal.html'),
+          'recepcion-alta': resolve(import.meta.dirname, 'web/recepcion-alta.html'),
+          'recepcion-paciente': resolve(import.meta.dirname, 'web/recepcion-paciente.html'),
+          'recepcion-servicios': resolve(import.meta.dirname, 'web/recepcion-servicios.html'),
+          'recepcion-sin-costo': resolve(import.meta.dirname, 'web/recepcion-sin-costo.html'),
+          'recepcion-horarios': resolve(import.meta.dirname, 'web/recepcion-horarios.html'),
+          'caja-venta': resolve(import.meta.dirname, 'web/caja-venta.html'),
+          'caja-recibos': resolve(import.meta.dirname, 'web/caja-recibos.html'),
+          'caja-inventario': resolve(import.meta.dirname, 'web/caja-inventario.html'),
+          'recepcion-ticket': resolve(import.meta.dirname, 'web/recepcion-ticket.html'),
+          'admin-recepcionistas': resolve(import.meta.dirname, 'web/admin-recepcionistas.html'),
+          'admin-bitacoras': resolve(import.meta.dirname, 'web/admin-bitacoras.html'),
+          'admin-expedientes': resolve(import.meta.dirname, 'web/admin-expedientes.html'),
+          'admin-ticket': resolve(import.meta.dirname, 'web/admin-ticket.html'),
           // Final front (3rd delivery), built role by role after each canvas is approved.
           'final/index': resolve(import.meta.dirname, 'web/final/index.html'),
           'final/iniciar-sesion': resolve(import.meta.dirname, 'web/final/iniciar-sesion.html'),

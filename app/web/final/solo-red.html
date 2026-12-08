@@ -1,38 +1,12 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Disponible solo desde la red del hospital · Hospital Callejas</title>
-  <link rel="stylesheet" href="/src/final/clinica.css">
-</head>
-<body>
-  <a class="skip" href="#contenido">Saltar al contenido</a>
-  <header class="bar">
-    <div class="wrap">
-      <a class="brand" href="index.html">Hospital Callejas</a>
-      <div class="pubacts"><a class="link48" href="index.html">Volver al inicio</a></div>
-    </div>
-  </header>
-  <main class="login-bg" id="contenido">
-    <svg class="grain" aria-hidden="true" focusable="false"><filter id="papel"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#papel)"/></svg>
-    <span class="appt a1" aria-hidden="true"></span><span class="appt a2" aria-hidden="true"></span><span class="appt a3" aria-hidden="true"></span><span class="appt a4" aria-hidden="true"></span>
-    <div class="card-wrap wrap max-w-[560px]">
-      <div class="access-card">
-        <svg class="text-ink-soft" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
-        <h1 id="titulo">Disponible solo desde la red del hospital</h1>
-        <p class="m-0 text-[length:var(--fs-4)]" id="texto">Esta función solo se puede usar desde un equipo conectado a la red del hospital, dentro del hospital.</p>
-        <p class="m-0 text-ink-soft" id="ayuda">Cuando esté en el hospital y conectado a su red, vuelva a intentarlo.</p>
-        <div class="flex flex-wrap items-center gap-x-6 gap-y-3 pt-2">
-          <a class="btn primary" id="otra-vez" href="iniciar-sesion.html" hidden>Iniciar sesión de nuevo</a>
-          <button type="button" class="btn primary" id="reintentar">Intentar de nuevo</button>
-          <a class="link48" id="volver-login" href="iniciar-sesion.html">Volver a iniciar sesión</a>
-          <a class="link48" href="index.html">Ir al inicio del hospital</a>
-        </div>
-        <p class="m-0 text-ink-soft" role="status" id="aviso"></p>
-      </div>
-    </div>
-  </main>
-  <script type="module" src="/src/final/acceso/solo-red.ts"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Solo desde la red del hospital · Hospital Callejas</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/acceso-red/main.ts"></script>
+  </body>
 </html>

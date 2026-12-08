@@ -54,6 +54,7 @@ export type ErrorCode =
   | 'SALE_NOT_FOUND'
   | 'CASHIER_ACTOR_UNAVAILABLE'
   | 'BUYER_NOT_FOUND'
+  | 'TICKET_PATIENT_NOT_FOUND'
   | 'IMMUTABLE_RECORD'
   | 'PAYMENT_KEY_REUSED'
   | 'PAYMENT_NOT_APPLICABLE'
@@ -857,6 +858,15 @@ export interface ReceptionInProgressItem {
   windowEndsAt: string;
   canDeclare: boolean;
 }
+/** @deprecated D-142 withdrew the patient portal's prescription list: GET /api/patients/:id/prescriptions answers 404. Kept only so the front of
+ * PR 41 still compiles (it already falls back to an empty list); remove it once app/web stops importing it xd */
+export interface PatientPrescriptionItem {
+  appointmentFolio: string;
+  prescriptionFolio: string;
+  issuedAt: string;
+  doctor: string;
+  specialty: string;
+}
 /** The final prescription with the data frozen at closure (RN-67; D-77 section order: findings, diagnosis, treatment, medications, services, observations) xd */
 export interface PrescriptionView {
   prescriptionFolio: string;
@@ -1361,6 +1371,9 @@ export interface CashierServiceLine {
   state: string;
   stateLabel: string;
   collectibleUntil: string | null;
+  /** @deprecated Withdrawn by D-119 and D-123 (every service is paid before it is performed): the server never sends it. Kept only so the front of
+   * PR 41 still compiles; remove it once app/web stops reading it xd */
+  mandatory?: boolean;
 }
 
 /** One line of POST /api/staff/cashier/service-sales: a medication or the collection of an existing request (D-110: the cashier adds no service) */
@@ -1421,6 +1434,14 @@ export interface PatientRecord {
   }>;
   payments: Array<{ kind: 'consultation_payment' | 'service_payment' | 'refund'; reference: string; amount: number; occurredAt: string; status: string }>;
   sales: Array<{ folio: string; soldAt: string; cashierId: string; total: number }>;
+}
+/** GET /api/staff/tickets/patients/:id (reception and administrator, D-113; D-147): what the patient already paid for services and medications, summed (fn_ticket_paciente). No payments, sale details or clinical content */
+export interface PatientTicket {
+  patientId: number;
+  patientName: string;
+  issuedAt: string;
+  lines: Array<{ kind: 'service' | 'medication'; reference: string; itemName: string; quantity: number; unitPrice: number; lineTotal: number; createdAt: string }>;
+  total: number;
 }
 /** GET /api/staff/admin/logs/catalog?from=&to=&serviceId=&page=&pageSize= (ADM-28: service catalog changes, insert-only) */
 export interface CatalogChangeLogItem {
