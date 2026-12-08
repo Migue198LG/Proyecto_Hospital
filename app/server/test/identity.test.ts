@@ -12,11 +12,13 @@ process.env.USE_MOCKS = 'true';
 process.env.HOSPITAL_NETWORK_CIDRS = '10.0.0.0/8';
 process.env.TRUSTED_PROXIES = '127.0.0.1/32, ::1/128';
 process.env.APP_ORIGIN = 'http://localhost:3000';
-process.env.SESSION_IDLE_MINUTES = '';
+process.env.SESSION_IDLE_MINUTES_STAFF = '';
+process.env.SESSION_IDLE_MINUTES_PATIENT = '';
 
 const { createApp } = await import('../app.js');
 const { config } = await import('../config.js');
 const { resetMockIdentity, setMockHash, setMockMustChange, MOCK_PASSWORD, getCredential, startSession, validateSession, recordFailure, accessLockRemainingMs } = await import('../identityMock.js');
+const { parseMinutesWithDefault, warnRemoved } = await import('../config.js');
 const { assertOwnChangeAllowed, recordOwnChangeAttempt } = await import('../ownChangeLimiter.js');
 const { hashPassword, needsRehash, verifyPassword, verifyStats, DUMMY_HASH } = await import('../password.js');
 const { clientAddress } = await import('../network.js');
@@ -191,11 +193,26 @@ describe('login (CA-02 to CA-06)', () => {
     }
   });
 
-  it('a valid staff credential from outside the network is refused and creates no session (CA-05)', async () => {
-    const r = await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD }, from: OUTSIDE });
-    assert.equal(r.status, 403);
-    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
-    assert.equal(r.setCookie, null);
+  it('D-134: every staff identifier from outside gets one answer before any lookup, whatever the account or the password (CA-05)', async () => {
+    const accesses = ['REC-00001', 'DOC-MGE-00001', 'CAJ-00001', 'ADM-00001', 'REC-00003', 'REC-99999']; // the last two: inactive and unknown xd
+    const first = await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD }, from: OUTSIDE });
+    assert.equal(first.status, 403);
+    assert.equal(first.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    const calls = verifyStats.calls;
+    for (const access of accesses) {
+      for (const password of [MOCK_PASSWORD, 'incorrecta']) {
+        const r = await call('POST', '/api/auth/login', { body: { access, password }, from: OUTSIDE });
+        assert.equal(r.status, 403, access);
+        assert.deepEqual(r.body, first.body, access);
+        assert.equal(r.setCookie, null, access);
+      }
+    }
+    assert.equal(verifyStats.calls, calls, 'no Argon2 verification ran');
+  });
+
+  it('D-134: attempts from outside are not counted (D-103 is unaffected)', async () => {
+    for (let i = 0; i < 6; i++) assert.equal((await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: 'incorrecta' }, from: OUTSIDE })).status, 403);
+    assert.equal((await call('POST', '/api/auth/login', { body: { access: 'REC-00001', password: MOCK_PASSWORD }, from: INSIDE })).status, 200);
   });
 
   it('an inactive account with the right password says so; with a wrong password it stays generic (CA-06)', async () => {
@@ -437,58 +454,113 @@ describe('request pipeline: network, then session, then role (CA-07, CA-08, CA-1
   });
 });
 
-describe('the doctor off site (D-99): non-clinical functions with a session, everything else on site', () => {
-  it('a doctor signs in from outside and uses the own agenda, cancellation requests and profile', async () => {
-    const c = await login('DOC-MGE-00001', OUTSIDE);
-    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: c, from: OUTSIDE })).status, 200);
-    assert.equal((await call('GET', '/api/staff/doctor/cancellation-requests', { cookie: c, from: OUTSIDE })).status, 200);
-    assert.equal((await call('PATCH', '/api/staff/me/contact', { cookie: c, from: OUTSIDE, body: { contactEmail: 'a@b.mx', phone: null } })).status, 204);
+describe('every staff function on site only (D-122, D-134)', () => {
+  it('a doctor identifier from outside is refused before the password and no cookie is set', async () => {
+    const r = await call('POST', '/api/auth/login', { body: { access: 'DOC-MGE-00001', password: MOCK_PASSWORD }, from: OUTSIDE });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    assert.equal(r.setCookie, null);
   });
 
-  it('outside the network the doctor still cannot reach another doctor\'s agenda, nor any reception or clinical route', async () => {
-    const c = await login('DOC-MGE-00001', OUTSIDE);
-    const other = await call('GET', '/api/staff/doctor-agenda?doctorId=2&date=2030-01-07', { cookie: c, from: OUTSIDE });
-    assert.equal(other.status, 403);
-    assert.equal(other.body.code, 'FORBIDDEN_ROLE');
-    for (const path of ['/api/staff/arrivals', '/api/staff/reception-follow-up', '/api/staff/admin/records/patients/1']) {
-      const r = await call('GET', path, { cookie: c, from: OUTSIDE });
+  it('with a doctor session opened on site, the five formerly off-site routes answer 403 from outside and work from inside', async () => {
+    const c = await login('DOC-MGE-00001', INSIDE);
+    const cancel = { folio: 'CIT-2099-000001', reason: 'Prueba' };
+    const pw = { currentPassword: MOCK_PASSWORD, newPassword: 'Nueva-Clave-Medico-2026', confirmPassword: 'Nueva-Clave-Medico-2026' };
+    const routes: Array<[string, string, unknown]> = [
+      ['GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', undefined],
+      ['GET', '/api/staff/doctor/cancellation-requests', undefined],
+      ['POST', '/api/staff/doctor/cancellation-requests', cancel],
+      ['PATCH', '/api/staff/me/contact', { contactEmail: 'a@b.mx', phone: null }],
+      ['PATCH', '/api/staff/me/password', pw],
+    ];
+    const listBefore = (await call('GET', '/api/staff/doctor/cancellation-requests', { cookie: c })).body;
+    for (const [method, path, body] of routes) {
+      const r = await call(method, path, { cookie: c, from: OUTSIDE, body });
+      assert.equal(r.status, 403, `${method} ${path}`);
+      assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK', `${method} ${path}`);
+    }
+    assert.deepEqual((await call('GET', '/api/staff/doctor/cancellation-requests', { cookie: c })).body, listBefore); // nothing was created xd
+    assert.equal((await call('POST', '/api/auth/login', { body: { access: 'DOC-MGE-00001', password: MOCK_PASSWORD }, from: INSIDE })).status, 200); // the password did not change xd
+    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: c })).status, 200);
+    assert.equal((await call('GET', '/api/staff/doctor/cancellation-requests', { cookie: c })).status, 200);
+    assert.equal((await call('POST', '/api/staff/doctor/cancellation-requests', { cookie: c, body: cancel })).body.code, 'APPOINTMENT_NOT_FOUND'); // reaches the mock: not the doctor's folio xd
+    assert.equal((await call('PATCH', '/api/staff/me/contact', { cookie: c, body: { contactEmail: 'a@b.mx', phone: null } })).status, 204);
+    assert.equal((await call('PATCH', '/api/staff/me/password', { cookie: c, body: pw })).status, 204);
+  });
+
+  it('a receptionist outside the network still cannot read the agenda, and another spelling of the path is on site only too', async () => {
+    const rec = await login('REC-00001');
+    const r = await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: rec, from: OUTSIDE });
+    assert.equal(r.status, 403);
+    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    const doc = await login('DOC-MGE-00001');
+    for (const path of ['/api/staff/doctor-agenda/', '/api/staff/Doctor-Agenda', '/api/staff/doctor/cancellation-requests/']) {
+      const x = await call('GET', `${path}?doctorId=1&date=2030-01-07`, { cookie: doc, from: OUTSIDE });
+      assert.equal(x.status, 403, path);
+      assert.equal(x.body.code, 'OUTSIDE_HOSPITAL_NETWORK', path);
+    }
+  });
+});
+
+describe('a staff session from outside (D-134, UI-C03, CA-11)', () => {
+  it('GET /api/auth/session answers 403, sets no cookie, and the session is kept for the network', async () => {
+    const c = await login('REC-00001');
+    const out = await call('GET', '/api/auth/session', { cookie: c, from: OUTSIDE });
+    assert.equal(out.status, 403);
+    assert.equal(out.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    assert.equal(out.setCookie, null);
+    assert.equal((await call('GET', '/api/auth/session', { cookie: c })).status, 200);
+  });
+
+  it('a route that needs a session answers 403 (not 401) in every guard: session, role, patient and optional patient', async () => {
+    const c = await login('REC-00001');
+    for (const [method, path] of [['GET', '/api/patients/1/appointments'], ['GET', '/api/specialties?patientId=1'], ['PATCH', '/api/me/password'], ['GET', '/api/auth/session']] as const) {
+      const r = await call(method, path, { cookie: c, from: OUTSIDE, body: method === 'PATCH' ? {} : undefined });
       assert.equal(r.status, 403, path);
       assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK', path);
     }
   });
 
-  it('a receptionist session used from outside cannot read a doctor\'s agenda (the off-site exception is the doctor\'s only)', async () => {
-    const rec = await login('REC-00001');
-    const r = await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { cookie: rec, from: OUTSIDE });
-    assert.equal(r.status, 403);
-    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  it('a public route ignores the staff session from outside: it answers as anonymous and keeps the cookie', async () => {
+    const c = await login('REC-00001');
+    const r = await call('GET', '/api/specialties', { cookie: c, from: OUTSIDE });
+    assert.equal(r.status, 200);
+    assert.equal(r.setCookie, null);
+    assert.equal((await call('GET', '/api/specialties', { from: OUTSIDE })).status, 200);
+    assert.equal((await call('GET', '/api/health', { cookie: c, from: OUTSIDE })).status, 200);
+    const reg = await call('POST', '/api/auth/register', { cookie: c, from: OUTSIDE, body: {} });
+    const regAnon = await call('POST', '/api/auth/register', { from: OUTSIDE, body: {} });
+    assert.notEqual(reg.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    assert.equal(reg.status, regAnon.status);
+    assert.equal((await call('GET', '/api/auth/session', { cookie: c })).status, 200); // still valid on site xd
   });
 
-  it('from outside a doctor also creates a cancellation request and changes the own password (the off-site write routes)', async () => {
-    const c = await login('DOC-MGE-00001', OUTSIDE);
-    const req = await call('POST', '/api/staff/doctor/cancellation-requests', { cookie: c, from: OUTSIDE, body: { folio: 'CIT-2099-000001', reason: 'Prueba fuera del sitio' } });
-    assert.equal(req.status, 404, JSON.stringify(req.body)); // reaches the route and the mock: the folio is not the doctor's (APPOINTMENT_NOT_FOUND) xd
-    assert.equal(req.body.code, 'APPOINTMENT_NOT_FOUND');
-    const pw = await call('PATCH', '/api/staff/me/password', { cookie: c, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newPassword: 'Nueva-Clave-Medico-2026', confirmPassword: 'Nueva-Clave-Medico-2026' } });
-    assert.notEqual(pw.body?.code, 'OUTSIDE_HOSPITAL_NETWORK', JSON.stringify(pw.body));
-    assert.ok(pw.status < 400, JSON.stringify(pw.body));
+  it('a patient signs in from outside over the staff cookie and gets a new cookie', async () => {
+    const c = await login('REC-00001');
+    const r = await call('POST', '/api/auth/login', { body: { access: 'paciente.demo@correo.demo', password: MOCK_PASSWORD }, cookie: c, from: OUTSIDE });
+    assert.equal(r.status, 200);
+    assert.ok(r.cookie && r.cookie !== c);
   });
 
-  it('a trailing slash on an off-site path is not exempt: it still needs the network', async () => {
-    const c = await login('DOC-MGE-00001', OUTSIDE);
-    const r = await call('GET', '/api/staff/doctor/cancellation-requests/', { cookie: c, from: OUTSIDE });
-    assert.equal(r.status, 403);
-    assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  it('signing out from outside revokes the token and clears the cookie', async () => {
+    const c = await login('REC-00001');
+    const out = await call('POST', '/api/auth/logout', { cookie: c, from: OUTSIDE });
+    assert.equal(out.status, 204);
+    assert.match(out.setCookie ?? '', /Max-Age=0/);
+    assert.equal((await call('GET', '/api/auth/session', { cookie: c })).status, 401);
   });
 
-  it('without a session the off-site routes answer 401, and another spelling of the path still needs the network', async () => {
-    assert.equal((await call('GET', '/api/staff/doctor-agenda?doctorId=1&date=2030-01-07', { from: OUTSIDE })).status, 401);
-    const c = await login('DOC-MGE-00001', OUTSIDE);
-    const r = await call('GET', '/api/staff/Doctor-Agenda?doctorId=1&date=2030-01-07', { cookie: c, from: OUTSIDE });
+  it('the network comes before the password-change flag: 403 OUTSIDE_HOSPITAL_NETWORK, not PASSWORD_CHANGE_REQUIRED', async () => {
+    const c = await login('REC-00001');
+    await setMockMustChange('REC-00001', true);
+    const r = await call('GET', '/api/auth/session', { cookie: c, from: OUTSIDE });
     assert.equal(r.status, 403);
     assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    assert.equal((await call('GET', '/api/auth/session', { cookie: c })).body.mustChangePassword, true);
   });
 });
+
+const NO_IDLE = { staffIdleMinutes: null, patientIdleMinutes: null, insideHospitalNetwork: true };
 
 describe('mock identity service (Codex review of PR 9)', () => {
   it('an oversized contact e-mail or phone is a 400 and nothing is stored', async () => {
@@ -511,14 +583,87 @@ describe('mock identity service (Codex review of PR 9)', () => {
     assert.ok(cred);
     const token = Buffer.alloc(32, 7);
     await startSession(cred.accountId, cred.passwordHash, token, null, 1, null);
-    await validateSession(token, null);
+    await validateSession(token, NO_IDLE);
     const realNow = Date.now;
     try {
       Date.now = () => realNow() + 2 * 60000;
-      await assert.rejects(validateSession(token, null), (e: unknown) => e instanceof AppError && e.code === 'SESSION_INVALID');
+      await assert.rejects(validateSession(token, NO_IDLE), (e: unknown) => e instanceof AppError && e.code === 'SESSION_INVALID');
     } finally {
       Date.now = realNow;
     }
+  });
+});
+
+describe('mock session validation by role and network (D-134, D-135)', () => {
+  const CHECK = { staffIdleMinutes: 15, patientIdleMinutes: 30, insideHospitalNetwork: true };
+  const withOffset = async (minutes: number, fn: () => Promise<void>) => {
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + minutes * 60000;
+      await fn();
+    } finally {
+      Date.now = realNow;
+    }
+  };
+  const open = async (access: string, seed: number) => {
+    const cred = await getCredential(access);
+    assert.ok(cred);
+    const token = Buffer.alloc(32, seed);
+    await startSession(cred.accountId, cred.passwordHash, token, null, null, null);
+    return token;
+  };
+  const invalid = (e: unknown) => e instanceof AppError && e.code === 'SESSION_INVALID';
+
+  it('staff expire at 15 minutes of inactivity: valid at 14, refused at 16', async () => {
+    const a = await open('REC-00001', 11);
+    const b = await open('REC-00001', 12);
+    await withOffset(14, async () => { await validateSession(a, CHECK); });
+    await withOffset(16, async () => assert.rejects(validateSession(b, CHECK), invalid));
+  });
+
+  it('patients expire at 30 minutes: valid at 29, refused at 31', async () => {
+    const a = await open('paciente.demo@correo.demo', 13);
+    const b = await open('paciente.demo@correo.demo', 14);
+    await withOffset(29, async () => { await validateSession(a, CHECK); });
+    await withOffset(31, async () => assert.rejects(validateSession(b, CHECK), invalid));
+  });
+
+  it('a staff session from outside gives OUTSIDE_HOSPITAL_NETWORK and stays valid from inside; a patient from outside validates', async () => {
+    const t = await open('REC-00001', 15);
+    const out = { ...CHECK, insideHospitalNetwork: false };
+    await assert.rejects(validateSession(t, out), (e: unknown) => e instanceof AppError && e.code === 'OUTSIDE_HOSPITAL_NETWORK');
+    await validateSession(t, CHECK);
+    await validateSession(await open('paciente.demo@correo.demo', 16), out);
+  });
+
+  it('a request from outside does not refresh the activity: 10 minutes outside, then 16 inside, is expired', async () => {
+    const t = await open('REC-00001', 17);
+    await withOffset(10, async () => assert.rejects(validateSession(t, { ...CHECK, insideHospitalNetwork: false }), (e: unknown) => e instanceof AppError && e.code === 'OUTSIDE_HOSPITAL_NETWORK'));
+    await withOffset(16, async () => assert.rejects(validateSession(t, CHECK), invalid));
+  });
+});
+
+describe('session settings (D-135) and removed settings', () => {
+  it('parseMinutesWithDefault: unset is the default, empty disables, zero stops startup', () => {
+    assert.equal(parseMinutesWithDefault('X', undefined, 15, 1440), 15);
+    assert.equal(parseMinutesWithDefault('X', '', 15, 1440), null);
+    assert.throws(() => parseMinutesWithDefault('X', '0', 15, 1440));
+  });
+
+  it('warnRemoved warns once for a set value, never throws, and is silent for empty or unset', () => {
+    const calls: string[] = [];
+    const real = console.warn;
+    console.warn = (m: string) => { calls.push(String(m)); };
+    try {
+      warnRemoved('STAFF_ROLES_NETWORK_ONLY', 'doctor', 'why');
+      warnRemoved('STAFF_ROLES_NETWORK_ONLY', '', 'why');
+      warnRemoved('STAFF_ROLES_NETWORK_ONLY', undefined, 'why');
+    } finally {
+      console.warn = real;
+    }
+    assert.equal(calls.length, 1);
+    assert.match(calls[0]!, /STAFF_ROLES_NETWORK_ONLY is no longer used/);
+    assert.ok(!calls[0]!.includes('doctor'));
   });
 });
 
@@ -589,8 +734,8 @@ describe('own credentials (CA-14, CA-15, CA-16)', () => {
     // The e-mail route checks the same counter, and the password did not change xd
     assert.equal((await call('PATCH', '/api/me/email', { cookie: a, from: OUTSIDE, body: { currentPassword: MOCK_PASSWORD, newEmail: 'libre@correo.demo' } })).body.code, 'RATE_LIMITED');
     assert.equal((await call('POST', '/api/auth/login', { body: { access: 'paciente.demo@correo.demo', password: MOCK_PASSWORD }, from: OUTSIDE })).status, 200);
-    const doc = await login('DOC-MGE-00001', OUTSIDE);
-    assert.equal((await call('PATCH', '/api/staff/me/password', { cookie: doc, from: OUTSIDE, body: body('mal') })).body.code, 'CURRENT_PASSWORD_WRONG');
+    const doc = await login('DOC-MGE-00001', INSIDE);
+    assert.equal((await call('PATCH', '/api/staff/me/password', { cookie: doc, from: INSIDE, body: body('mal') })).body.code, 'CURRENT_PASSWORD_WRONG');
   });
 
   it('password (scan F12): a verified current password ends the streak of wrong ones', async () => {

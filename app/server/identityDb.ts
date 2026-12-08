@@ -9,7 +9,7 @@ import {
   PROC_VALIDATE_SESSION, VIEW_ADMIN_RECEPTIONIST_ACCOUNTS,
 } from './dbNames.js';
 import { AppError } from './errors.js';
-import type { Actor, Credential } from './identity.js';
+import type { Actor, Credential, SessionCheck } from './identity.js';
 import { toOffsetIso } from './time.js';
 
 const TOKEN = (value: Buffer) => ({ type: sql.VarBinary(32), value });
@@ -91,10 +91,12 @@ export async function startSession(accountId: number, verifiedHash: string, toke
   return toActor(sets);
 }
 
-export async function validateSession(tokenHash: Buffer, idleMinutes: number | null): Promise<Actor> {
+export async function validateSession(tokenHash: Buffer, check: SessionCheck): Promise<Actor> {
   const sets = await execProc<Record<string, unknown>>(PROC_VALIDATE_SESSION, {
     hash_token: TOKEN(tokenHash),
-    minutos_inactividad: { type: sql.Int, value: idleMinutes },
+    minutos_inactividad_personal: { type: sql.Int, value: check.staffIdleMinutes },
+    minutos_inactividad_paciente: { type: sql.Int, value: check.patientIdleMinutes },
+    en_red_hospital: { type: sql.Bit, value: check.insideHospitalNetwork },
   });
   return toActor(sets);
 }

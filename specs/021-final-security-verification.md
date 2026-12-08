@@ -33,7 +33,7 @@ Out of scope: building the controls themselves (SPEC-009, SPEC-019, SPEC-020), a
 - **Collaborators and their agents:** fix findings in the files they own (one owner per file, `AGENTS.md`); they never close a finding without the owner's triage.
 - **Reviewers:** an independent review of the diff of each fix; a review approves nothing on the team's behalf.
 - **Data:** the scan runs on the repository; its report and run directory stay outside the repository unless the owner asks otherwise, and contain no secret values. Test accounts and passwords come from the seed files (`007_datos_prueba.sql`) or are generated for the test run and are never written into this specification. Negative tests that need a staff role from outside the hospital network run against a local or test host only.
-- **Hospital-network restriction:** the tests exercise it on every receptionist, cashier and administrator route and on the doctor's clinical functions (D-41); the doctor's non-clinical functions (agenda, profile, cancellation requests) are reachable from outside with a session (D-99), and the tests check that only the doctor gets that exception.
+- **Hospital-network restriction:** the tests exercise it on every `/api/staff` route of the four staff roles, the doctor's included, with no exception by role (D-41, D-122); they also check that a staff identifier from outside is rejected at sign-in before the lockout key, the attempt limit, the credential, and the password check, with one answer for every account (D-134), and that a staff session used from outside is neither refreshed nor revoked, answers 403 `OUTSIDE_HOSPITAL_NETWORK` on a route that needs a session, and is ignored by a route that needs none.
 
 ## Behavior
 

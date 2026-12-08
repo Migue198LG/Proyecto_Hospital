@@ -4,7 +4,7 @@
 import type { AccountStateResponse, ReceptionistAccountItem, Role, SessionPatient, StaffListItem } from '../shared/contract.js';
 import { config } from './config.js';
 import { AppError } from './errors.js';
-import type { Actor, Credential } from './identity.js';
+import type { Actor, Credential, SessionCheck } from './identity.js';
 import { resetOwnChangeLimiter } from './ownChangeLimiter.js';
 import { hashPassword } from './password.js';
 
@@ -77,11 +77,15 @@ function toActor(a: MockAccount): Actor {
 }
 
 // Valid, non revoked session of an active account; refreshes the activity when asked (same rules as usp_validar_sesion) xd
-async function resolve(tokenHash: Buffer, idleMinutes: number | null, touch: boolean): Promise<{ account: MockAccount; session: MockSession }> {
+// With a check it also applies the network rule and the idle limit of the account's role group, in the database's order (D-134, D-135): unknown or
+// revoked, then a staff session from outside (nothing is written), then deactivation, lifetime and idleness; the internal calls pass none xd
+async function resolve(tokenHash: Buffer, check: SessionCheck | null, touch: boolean): Promise<{ account: MockAccount; session: MockSession }> {
   const all = await load();
   const s = sessions.get(keyOf(tokenHash));
   const account = s ? all.find((a) => a.id === s.accountId) : undefined;
   if (!s || !account || s.revoked) throw new AppError('SESSION_INVALID');
+  if (check && account.role !== 'patient' && !check.insideHospitalNetwork) throw new AppError('OUTSIDE_HOSPITAL_NETWORK');
+  const idleMinutes = check === null ? null : account.role === 'patient' ? check.patientIdleMinutes : check.staffIdleMinutes;
   const now = Date.now();
   // Absolute lifetime (SESSION_MAX_MINUTES) as in usp_validar_sesion: the cookie's Max-Age alone does not stop a replayed token xd
   if (!account.active || (s.expiresAt !== null && s.expiresAt <= now) || (idleMinutes !== null && s.last < now - idleMinutes * 60000)) {
@@ -198,8 +202,8 @@ export async function startSession(accountId: number, verifiedHash: string, toke
   return toActor(a);
 }
 
-export async function validateSession(tokenHash: Buffer, idleMinutes: number | null): Promise<Actor> {
-  return toActor((await resolve(tokenHash, idleMinutes, true)).account);
+export async function validateSession(tokenHash: Buffer, check: SessionCheck): Promise<Actor> {
+  return toActor((await resolve(tokenHash, check, true)).account);
 }
 
 export async function endSession(tokenHash: Buffer): Promise<void> {

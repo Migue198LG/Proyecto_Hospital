@@ -406,6 +406,13 @@ Origin: http://localhost:3000
 
 { "access": "abc", "password": "x" }
 
+### A staff identifier from outside the hospital network (a request whose address is not in HOSPITAL_NETWORK_CIDRS). Expected: 403 OUTSIDE_HOSPITAL_NETWORK before the password is checked, whatever the account or the password (D-134)
+POST {{base}}/auth/login
+Content-Type: application/json
+Origin: http://localhost:3000
+
+{ "access": "DOC-CAR-00001", "password": "incorrecta" }
+
 ### Sign out. Expected: 204 and the cookie cleared
 POST {{base}}/auth/logout
 Origin: http://localhost:3000
@@ -414,7 +421,7 @@ Origin: http://localhost:3000
 GET {{base}}/patients/999/appointments
 
 ###############################################################################
-# 4. Staff routes (hospital network only, D-03/D-09/D-41; the doctor's agenda, profile and cancellation requests also work off site with a doctor session, D-99) xd
+# 4. Staff routes (hospital network only for every staff role, the doctor included: D-41/D-122/D-134) xd
 ###############################################################################
 
 # The server answers these only when the request comes from HOSPITAL_NETWORK_CIDRS in app/.env. xd

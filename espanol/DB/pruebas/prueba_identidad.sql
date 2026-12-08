@@ -7,8 +7,8 @@
   elige la base). Deja sus filas de prueba en esa copia; nunca en la base que se presenta. La bitacora de eventos es de solo insercion: la prueba no desactiva
   disparadores ni restricciones ni borra filas. Los procedimientos que devuelven conjuntos de resultados los imprimen en la salida; solo importan las lineas OK/FALLA/TOTAL xd
   Los numeros de error salen de la tabla #cod (bloque PROVISIONAL de M1, 51075 a 51083); ningun caso escribe un numero de M1 literal xd
-  Casos: SPEC-009 CA-01 a CA-09, CA-12 a CA-15, CA-16, CA-18 a CA-20 (la parte de base), SPEC-004 CA-12/CA-20/CA-22/CA-24/CA-29/CA-30/CA-31/CA-33 y D-71 (la parte de base).
-  Pendientes de las pruebas de Node o de otros modulos: CA-05, CA-10, CA-11 (red y rutas), CA-17 y la carrera de la baja (prueba_concurrencia_identidad.sh),
+  Casos: SPEC-009 CA-01 a CA-09, D-134 y D-135 (la parte de base: personal fuera de la red e inactividad por rol, 039_red_sesiones.sql), CA-12 a CA-15, CA-16, CA-18 a CA-20 (la parte de base), SPEC-004 CA-12/CA-20/CA-22/CA-24/CA-29/CA-30/CA-31/CA-33 y D-71 (la parte de base).
+  Pendientes de las pruebas de Node o de otros modulos: CA-05 y CA-11 (red y rutas en Node; la sesion de personal fuera de la red, en la base), CA-10, CA-17 y la carrera de la baja (prueba_concurrencia_identidad.sh),
   la baja de un doctor con citas (M2, fn_bloqueos_baja_doctor), el registro de pacientes (sin dueno de modulo) xd
 */
 -- Guardia: nunca en la base de presentacion ni en las del sistema; sin -d la conexion cae en master y se rechaza xd
@@ -35,7 +35,7 @@ CREATE TABLE #cnt (failedCount int NULL);
 INSERT INTO #cfg (run) VALUES (0);
 -- Bloque provisional de M1 (diseno de M1, seccion 4.10); si el integrador lo mueve, solo cambia esta tabla xd
 INSERT INTO #cod (nombre, numero) VALUES
-    ('SESSION_INVALID', 51075), ('ACCOUNT_INACTIVE', 51076), ('PASSWORD_STALE', 51077), ('EMAIL_TAKEN', 51078),
+    ('OUTSIDE_HOSPITAL_NETWORK', 51280), ('SESSION_INVALID', 51075), ('ACCOUNT_INACTIVE', 51076), ('PASSWORD_STALE', 51077), ('EMAIL_TAKEN', 51078),
     ('ACCOUNT_ACTION_NOT_ALLOWED', 51079), ('ACCOUNT_STATE_UNCHANGED', 51080), ('ACCOUNT_NOT_FOUND', 51081),
     ('PATIENT_ACCESS_DENIED', 51082), ('SESSION_IMMUTABLE', 51083), ('VALIDATION_ERROR', 51009);
 GO
@@ -520,19 +520,53 @@ GO
 -- Validacion de la sesion (CA-07) xd
 -- ============================================================ xd
 EXEC #c N'Siembra de sesiones de validacion', 0, N'EXEC #sembrar @ctaA, ''V1'', @t0, NULL; EXEC #sembrar @ctaA, ''V2'', @t0, 10; EXEC #sembrar @ctaA, ''V3'', @t0, NULL; EXEC #sembrar @ctaA, ''V4'', @t0, NULL;';
-EXEC #c N'CA-07: sesion vigente valida y devuelve el actor', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, 30, @tm5;', 'V1';
+EXEC #c N'CA-07: sesion vigente valida y devuelve el actor', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, 30, 30, 1, @tm5;', 'V1';
 EXEC #q N'CA-07: la ultima actividad se refresco', N'(SELECT fecha_ultima_actividad FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-V1'')) = @tm5';
-EXEC #cn N'CA-07: token desconocido', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 30, @t0;', 'desconocido';
-EXEC #cn N'CA-07: vencida por inactividad (31 minutos con limite de 30)', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 30, @tm31;', 'V3';
+EXEC #cn N'CA-07: token desconocido', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 30, 30, 1, @t0;', 'desconocido';
+EXEC #cn N'CA-07: vencida por inactividad (31 minutos con limite de 30)', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 30, 30, 1, @tm31;', 'V3';
 EXEC #q N'CA-07: la inactividad la revoco con idle_expired', N'(SELECT motivo_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-V3'')) = ''idle_expired''';
-EXEC #cn N'CA-07: la sesion revocada ya no valida', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, @t0;', 'V3';
-EXEC #cn N'CA-07: vencida por vida maxima (11 minutos con vida de 10)', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, @tm11;', 'V2';
+EXEC #cn N'CA-07: la sesion revocada ya no valida', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, NULL, 1, @t0;', 'V3';
+EXEC #cn N'CA-07: vencida por vida maxima (11 minutos con vida de 10)', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, NULL, 1, @tm11;', 'V2';
 EXEC #q N'CA-07: la vida maxima la revoco con absolute_expired', N'(SELECT motivo_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-V2'')) = ''absolute_expired''';
-EXEC #c N'Q-2: con la inactividad desactivada (NULL) una sesion de dias sigue valida', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, @td5;', 'V4';
-EXEC #cn N'Validacion: token nulo', 'VALIDATION_ERROR', N'EXEC dbo.usp_validar_sesion_con_referencia NULL, NULL, @t0;', 'V4';
+EXEC #c N'Q-2: con la inactividad desactivada (NULL) una sesion de dias sigue valida', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, NULL, 1, @td5;', 'V4';
+EXEC #cn N'Validacion: token nulo', 'VALIDATION_ERROR', N'EXEC dbo.usp_validar_sesion_con_referencia NULL, NULL, NULL, 1, @t0;', 'V4';
+-- ============================================================ xd
+-- D-135 (inactividad por rol) y D-134 (personal fuera de la red), parte de base xd
+-- ============================================================ xd
+EXEC #c N'Siembra de sesiones por rol y red', 0, N'EXEC #sembrar @ctaR1, ''N1'', @t0, NULL; EXEC #sembrar @ctaR1, ''N2'', @t0, NULL; EXEC #sembrar @ctaA, ''N3'', @t0, NULL; EXEC #sembrar @ctaA, ''N4'', @t0, NULL; EXEC #sembrar @ctaR1, ''N5'', @t0, NULL; EXEC #sembrar @ctaA, ''N6'', @t0, NULL; EXEC #sembrar @ctaA, ''N10'', @t0, NULL;';
+EXEC #c N'D-135: personal vigente a los 14 minutos (limite 15)', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 1, @tm14;', 'N1';
+EXEC #cn N'D-135: personal vencido a los 16 minutos (limite 15)', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 1, @tm16;', 'N2';
+EXEC #q N'D-135: el personal vencido se revoco con idle_expired', N'(SELECT motivo_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-N2'')) = ''idle_expired''';
+EXEC #c N'D-135: paciente vigente a los 29 minutos (limite 30)', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 1, @tm29;', 'N3';
+EXEC #cn N'D-135: paciente vencido a los 31 minutos (limite 30)', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 1, @tm31;', 'N4';
+EXEC #q N'D-135: el paciente vencido se revoco con idle_expired', N'(SELECT motivo_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-N4'')) = ''idle_expired''';
+EXEC #c N'D-135: personal con NULL (sin inactividad) y paciente con 30: el personal sigue valido', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, 30, 1, @td5;', 'N5';
+EXEC #cn N'D-135: un grupo en NULL no apaga al otro (paciente con 30 a los 5 dias)', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, 30, 1, @td5;', 'N6';
+GO
+EXEC #c N'Siembra de sesiones fuera de la red', 0, N'EXEC #sembrar @ctaR1, ''F1'', @t0, NULL; EXEC #sembrar @ctaR1, ''F2'', @t0, NULL; EXEC #sembrar @ctaR1, ''F3'', @t0, NULL;';
+GO
+EXEC #foto 'f134';
+EXEC #cn N'D-134: personal fuera de la red', 'OUTSIDE_HOSPITAL_NETWORK', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 0, @tm1;', 'F1';
+EXEC #cn N'D-134: personal vencido usado desde fuera tambien da 51280', 'OUTSIDE_HOSPITAL_NETWORK', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 0, @tm20;', 'F3';
+EXEC #cn N'D-134: personal fuera de la red con el limite en NULL', 'OUTSIDE_HOSPITAL_NETWORK', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, NULL, 0, @tm1;', 'F2';
+EXEC #igual N'D-134: fuera de la red no refresco la actividad ni revoco nada (ninguna fila cambio)', 'f134';
+EXEC #q N'D-134: la sesion vencida usada desde fuera sigue sin revocar', N'(SELECT fecha_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-F3'')) IS NULL';
+EXEC #c N'D-134: la misma sesion dentro de la red sigue valiendo (CA-11: se conserva)', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 1, @tm2;', 'F1';
+EXEC #cn N'D-134: la sesion usada desde fuera no cuenta como actividad (a los 16 minutos vence)', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 1, @tm16;', 'F2';
+EXEC #q N'D-134: vencio por idle_expired', N'(SELECT motivo_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-F2'')) = ''idle_expired''';
+EXEC #cn N'D-134: la sesion vencida usada desde fuera pero revocada ya no es 51280 sino 51075', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 0, @tm17;', 'F2';
+EXEC #c N'D-134: el paciente desde fuera de la red si valida', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, 0, @tm1;', 'N10';
+EXEC #cn N'Validacion: red NULL', 'VALIDATION_ERROR', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 30, NULL, @t0;', 'N1';
+EXEC #cn N'Validacion: minutos de personal menores que 1', 'VALIDATION_ERROR', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 0, 30, 1, @t0;', 'N1';
+EXEC #cn N'Validacion: minutos de paciente menores que 1', 'VALIDATION_ERROR', N'EXEC dbo.usp_validar_sesion_con_referencia @h, 15, 0, 1, @t0;', 'N1';
+EXEC #c N'Firma vieja: la envoltura con @minutos_inactividad falla (201: faltan los parametros nuevos, que se revisan antes que el inexistente)', 201, N'EXEC dbo.usp_validar_sesion @hash_token = @h, @minutos_inactividad = NULL;', 'N1';
+EXEC #c N'Firma nueva: usp_validar_sesion exige los cuatro parametros (201)', 201, N'EXEC dbo.usp_validar_sesion @hash_token = @h;', 'N1';
+EXEC #c N'Envoltura nueva: un token desconocido da SESSION_INVALID con los cuatro parametros', 51075, N'EXEC dbo.usp_validar_sesion @hash_token = @h, @minutos_inactividad_personal = 15, @minutos_inactividad_paciente = 30, @en_red_hospital = 1;', 'desconocido';
+GO
+
 -- Cuenta desactivada mientras la sesion sigue vigente xd
 EXEC #c N'Siembra para la cuenta desactivada', 0, N'EXEC #sembrar @ctaI, ''I2'', @t0, NULL;';
-EXEC #cn N'CA-07: cuenta inactiva con sesion sin revocar', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, @tm1;', 'I2';
+EXEC #cn N'CA-07: cuenta inactiva con sesion sin revocar', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, NULL, 1, @tm1;', 'I2';
 EXEC #q N'CA-07: se revoco con account_deactivated', N'(SELECT motivo_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-I2'')) = ''account_deactivated''';
 GO
 
@@ -545,8 +579,8 @@ EXEC #foto 'f12';
 GO
 EXEC #c N'CA-12: usp_cerrar_sesion revoca solo esa sesion', 0, N'EXEC dbo.usp_cerrar_sesion_con_referencia @h, @tm1;', 'L1';
 EXEC #q N'CA-12: motivo logout', N'(SELECT motivo_revocacion FROM dbo.sesion_usuario WHERE hash_token = HASHBYTES(''SHA2_256'', N''tok-'' + CAST(@run AS nvarchar(12)) + N''-L1'')) = ''logout''';
-EXEC #cn N'CA-12: validar despues del cierre da SESSION_INVALID', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, @tm2;', 'L1';
-EXEC #c N'CA-12: la otra sesion de la misma cuenta sigue valida', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, @tm2;', 'L2';
+EXEC #cn N'CA-12: validar despues del cierre da SESSION_INVALID', 'SESSION_INVALID', N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, NULL, 1, @tm2;', 'L1';
+EXEC #c N'CA-12: la otra sesion de la misma cuenta sigue valida', 0, N'EXEC dbo.usp_validar_sesion_con_referencia @h, NULL, NULL, 1, @tm2;', 'L2';
 EXEC #c N'CA-12: cerrar dos veces es idempotente', 0, N'EXEC dbo.usp_cerrar_sesion_con_referencia @h, @tm3;', 'L1';
 EXEC #c N'CA-12: cerrar un token desconocido no falla', 0, N'EXEC dbo.usp_cerrar_sesion_con_referencia @h, @tm3;', 'nadie';
 EXEC #igual N'CA-12: cerrar no toco cuentas, bitacora, personal, pacientes ni citas (solo cambian las sesiones)', 'f12', ',sesion_usuario,';
@@ -748,7 +782,8 @@ EXEC #como_app N'CA-19: no se ejecuta usp_cambiar_estado_cuenta_interno (229)', 
 EXEC #como_app N'CA-19: no se ejecuta usp_revocar_sesiones_cuenta (229)', 229, N'EXEC dbo.usp_revocar_sesiones_cuenta 1, ''logout'', NULL;';
 EXEC #como_app N'CA-19: no se ejecuta usp_leer_actor_sesion (229)', 229, N'EXEC dbo.usp_leer_actor_sesion 1, 1;';
 EXEC #como_app N'CA-19: no se ejecuta usp_ampliar_check_evento_cuenta (229)', 229, N'EXEC dbo.usp_ampliar_check_evento_cuenta N''ck_bitacora_evento_cuenta_evento_valido'', ''zz'';';
-EXEC #como_app N'CA-19: no se ejecuta usp_validar_sesion_con_referencia (229)', 229, N'EXEC dbo.usp_validar_sesion_con_referencia 0x, NULL, NULL;';
+EXEC #como_app N'CA-19: no se ejecuta usp_validar_sesion_con_referencia (229)', 229, N'EXEC dbo.usp_validar_sesion_con_referencia 0x, NULL, NULL, 1, NULL;';
+EXEC #como_app N'CA-19: la aplicacion ejecuta la envoltura usp_validar_sesion con los cuatro parametros (SESSION_INVALID y no 229)', 51075, N'EXEC dbo.usp_validar_sesion 0x0000000000000000000000000000000000000000000000000000000000000001, 15, 30, 1;';
 EXEC #como_app N'CA-19: los procedimientos publicos si se ejecutan (credencial)', 0, N'EXEC dbo.usp_obtener_credencial @acceso = N''REC-00001'';';
 EXEC #como_app N'CA-19: los procedimientos publicos si se ejecutan (cierre de sesion)', 0, N'EXEC dbo.usp_cerrar_sesion @hash_token = 0x0000000000000000000000000000000000000000000000000000000000000001;';
 EXEC #como_app N'CA-19: la aplicacion lee vw_cuentas_recepcion_admin', 0, N'SELECT TOP (1) accountId FROM dbo.vw_cuentas_recepcion_admin;';

@@ -10,7 +10,7 @@ import { toOffsetIso } from '../time.js';
 import { parseDateText } from './catalog.js';
 
 // Day lists of M4-C (SPEC-005, SPEC-011; 017_listas_llegadas.sql). Mounted under /api/staff: the prefix check requires the hospital network for both, and
-// neither is in the doctor's off-site list (D-99), so the doctor's consultation list is on site only (D-41). Each route then runs session and role xd
+// every doctor route is on site only (D-41; D-122). Each route then runs session and role xd
 export const listsRouter = Router();
 
 const iso = (v: unknown) => (v instanceof Date ? toOffsetIso(v) : String(v));

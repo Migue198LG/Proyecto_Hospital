@@ -87,7 +87,7 @@ Respondidas por el propietario el 2026-12-01 y registradas en `docs/00-context.m
 | ID | Pregunta | Base |
 | --- | --- | --- |
 | Q-1 | ¿Adelantar la identidad (M1) a la fase 2, o mantenerla en el pendiente de la entrega final y construir los demás módulos detrás de un actor de demostración configurado? | `docs/09-roadmap.md`; crítica del 2026-12-01 |
-| Q-2 | Detalles de sesión: expiración por inactividad, configuración de cookies, comportamiento cuando un dispositivo sale de la red hospitalaria, limitación de inicios de sesión fallidos. **La limitación y la duración máxima de la sesión quedan fijadas de forma provisional por D-103 (2026-12-03);** lo demás sigue abierto | P-10; D-65; RNF-11 |
+| Q-2 | Detalles de sesión: expiración por inactividad, configuración de cookies, comportamiento cuando un dispositivo sale de la red hospitalaria, limitación de inicios de sesión fallidos. **La limitación y la duración máxima de la sesión quedan fijadas de forma provisional por D-103 (2026-12-03);** lo demás sigue abierto. **Inactividad D-135; inicio de sesión desde fuera D-134 (2026-12-06).** | P-10; D-65; RNF-11 |
 | Q-3 | Algoritmo de hash de contraseñas y dónde se verifica (aplicación o base de datos) | P-10; RNF-06 |
 | Q-4 | La biblioteca de PDF para el comprobante, la receta y el resultado de servicio (una sola elección para los tres) | D-52; D-85 no nombra ninguna |
 | Q-5 | El planificador de los barridos (vencimiento, inasistencia automática, ventana clínica de 24 horas, realización de servicios): un temporizador de la aplicación, SQL Server Agent (no está en Express) o aplicación perezosa en las lecturas | D-24; D-57; D-83 |

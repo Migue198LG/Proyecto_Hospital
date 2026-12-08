@@ -361,7 +361,7 @@ Login identity for every person who signs in. Each account has exactly one role,
 
 ### user_session
 
-Server-side session of a signed-in account (SPEC-009; D-51). The browser holds only an opaque random token; this table keeps the SHA-256 hash of it, so a database read never yields a usable token. A session is created at sign-in, refreshed on each validated request, and revoked (never deleted) at sign-out (D-65), when the account is deactivated (SPEC-004), when its password is changed, or when it expires. Idle and absolute lifetimes and whether an account may hold several sessions at once are open (Q-2; P-10), so the expiry columns are nullable and a null disables that limit. Whether this table is preferred over a session-version column on the account is awaiting the owner's approval (SPEC-009).
+Server-side session of a signed-in account (SPEC-009; D-51). The browser holds only an opaque random token; this table keeps the SHA-256 hash of it, so a database read never yields a usable token. A session is created at sign-in, refreshed on each validated request, and revoked (never deleted) at sign-out (D-65), when the account is deactivated (SPEC-004), when its password is changed, or when it expires. The idle limit is 15 minutes for staff and 30 for patients (D-135) and the absolute lifetime is 8 hours (D-103), both passed in at validation (an empty setting disables one, for tests only); whether an account may hold several sessions at once stays open (P-10). Whether this table is preferred over a session-version column on the account is awaiting the owner's approval (SPEC-009).
 
 | Column | Type | Null | Default | Key | Constraints | Description |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -369,7 +369,7 @@ Server-side session of a signed-in account (SPEC-009; D-51). The browser holds o
 | user_account_id | int | no | | FK → user_account.user_account_id | | Account that owns the session; internal key only (RN-44) |
 | token_hash | binary(32) | no | | | UQ uq_user_session_token_hash | SHA-256 of the opaque 32-byte token; the token itself never reaches the database |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Sign-in instant in UTC |
-| last_activity_at | datetime2(3) | no | | | CK last_activity_at >= created_at | Last validated request in UTC; used for idle expiry when Q-2 sets a limit |
+| last_activity_at | datetime2(3) | no | | | CK last_activity_at >= created_at | Last validated request in UTC; used for idle expiry (D-135: 15 minutes for staff, 30 for patients); a staff request from outside the hospital network does not refresh it (D-134) |
 | expires_at | datetime2(3) | yes | | | CK expires_at is null or expires_at > created_at | Absolute lifetime limit in UTC; null means no absolute limit until Q-2 |
 | revoked_at | datetime2(3) | yes | | | CK revoked_at and revocation_reason are both null or both present, and revoked_at >= created_at | Instant the session stopped being valid; never cleared once set |
 | revocation_reason | varchar(24) | yes | | | CK revocation_reason in (logout, account_deactivated, password_changed, idle_expired, absolute_expired) | Why the session was revoked |

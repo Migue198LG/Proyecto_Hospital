@@ -7,11 +7,13 @@ import type { Role } from '../shared/contract.js';
 import { config } from './config.js';
 import { AppError, toApiError } from './errors.js';
 import { identity, type Actor } from './identity.js';
+import { isInsideHospitalNetwork } from './network.js';
 
 declare module 'express-serve-static-core' {
   interface Request {
     actor?: Actor;
     sessionTokenHash?: Buffer;
+    staffOffSite?: boolean;
   }
 }
 
@@ -74,17 +76,30 @@ export const requireSameOrigin: RequestHandler = (req, _res, next) => {
 };
 
 // Reads the session cookie and, when it is valid, leaves req.actor. It never answers 401 by itself: only an invalid session number is swallowed
-// (the cookie is cleared and the request goes on without actor); a database outage still ends as 503 xd
+// (the cookie is cleared and the request goes on without actor); a database outage still ends as 503.
+// D-134, applied on the owner's instruction of 2026-12-08: "before it reads any data" means that only the session row (by token hash) and its account's
+// role are read; a staff session used from outside the hospital network is not refreshed, not revoked and its actor is not read. The request goes on as
+// anonymous with req.staffOffSite set and the cookie is kept: public routes answer as they would without a cookie, and the guards that need a session
+// answer 403 OUTSIDE_HOSPITAL_NETWORK (not 401) through noSessionError xd
 export const attachSession: RequestHandler = async (req: Request, res: Response, next: NextFunction) => {
   const token = readCookie(req.headers.cookie, config.session.cookieName);
   if (!token) return next();
   const hash = hashToken(token);
   try {
-    req.actor = await identity.validateSession(hash, config.session.idleMinutes);
+    req.actor = await identity.validateSession(hash, {
+      staffIdleMinutes: config.session.staffIdleMinutes,
+      patientIdleMinutes: config.session.patientIdleMinutes,
+      insideHospitalNetwork: isInsideHospitalNetwork(req),
+    });
     req.sessionTokenHash = hash;
   } catch (e) {
     // Classified through the error registry, so renumbering the provisional block in errors.ts needs no change here xd
-    if (toApiError(e).body.code !== 'SESSION_INVALID') return next(e);
+    const code = toApiError(e).body.code;
+    if (code === 'OUTSIDE_HOSPITAL_NETWORK') {
+      req.staffOffSite = true; // anonymous for this request; the session and its cookie stay as they are (CA-11) xd
+      return next();
+    }
+    if (code !== 'SESSION_INVALID') return next(e);
     res.append('Set-Cookie', clearSessionCookie());
   }
   next();
@@ -101,14 +116,20 @@ export const requirePasswordChangeDone: RequestHandler = (req, _res, next) => {
   next(new AppError('PASSWORD_CHANGE_REQUIRED'));
 };
 
+// The error of a request that needs a session and has no actor: 403 OUTSIDE_HOSPITAL_NETWORK when attachSession ignored a staff session used from
+// outside the hospital network (D-134), 401 SESSION_INVALID otherwise xd
+export function noSessionError(req: Request): AppError {
+  return new AppError(req.staffOffSite ? 'OUTSIDE_HOSPITAL_NETWORK' : 'SESSION_INVALID');
+}
+
 export const requireSession: RequestHandler = (req, _res, next) => {
-  if (!req.actor) return next(new AppError('SESSION_INVALID'));
+  if (!req.actor) return next(noSessionError(req));
   next();
 };
 
 export function requireRole(...roles: Role[]): RequestHandler {
   return (req, _res, next) => {
-    if (!req.actor) return next(new AppError('SESSION_INVALID'));
+    if (!req.actor) return next(noSessionError(req));
     if (!roles.includes(req.actor.role)) return next(new AppError('FORBIDDEN_ROLE'));
     next();
   };
@@ -129,7 +150,7 @@ export function requireStaffRole(...roles: Array<'doctor' | 'receptionist' | 'ca
 // (the own record or a minor with an active guardian link), which the database checks again in the *_paciente procedures xd
 export function resolvePatientSubject(req: Request, raw?: number): number {
   const actor = req.actor;
-  if (!actor) throw new AppError('SESSION_INVALID');
+  if (!actor) throw noSessionError(req);
   if (raw === undefined) {
     if (actor.patientId === null) throw new AppError('PATIENT_ACCESS_DENIED');
     return actor.patientId;
@@ -150,7 +171,7 @@ export function assertCanActForPatient(actor: Actor, patientId: number, code: 'V
 // For routes where the patient is optional (public catalogs): without a patient the route stays public; with one it needs a patient session xd
 export function optionalPatientSubject(req: Request, raw: number | undefined): number | undefined {
   if (raw === undefined) return undefined;
-  if (!req.actor) throw new AppError('SESSION_INVALID');
+  if (!req.actor) throw noSessionError(req);
   if (req.actor.role !== 'patient') throw new AppError('FORBIDDEN_ROLE');
   return resolvePatientSubject(req, raw);
 }

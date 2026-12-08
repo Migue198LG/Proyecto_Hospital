@@ -43,7 +43,7 @@ export function parseMinutesWithDefault(name: string, raw: string | undefined, f
   return parseOptionalMinutes(name, raw, max);
 }
 
-// Optional positive integer (minutes); empty means "not configured" (null); invalid stops startup. The values for the session limits are open (Q-2) xd
+// Optional positive integer (minutes); empty means "not configured" (null); invalid stops startup. The session limits are set by D-103 and D-135; empty is for tests only xd
 export function parseOptionalMinutes(name: string, raw: string | undefined, max = 525600): number | null {
   if (raw === undefined || raw.trim() === '') return null;
   const v = raw.trim();
@@ -61,19 +61,12 @@ export function parseFlag(name: string, raw: string | undefined, fallback: boole
   throw new Error(`Invalid ${name}="${raw}": use "true" or "false".`);
 }
 
-export type StaffRole = 'doctor' | 'receptionist' | 'cashier' | 'administrator';
-// Staff roles that may sign in only from the hospital network. Default: reception, cash desk and administration; the doctor signs in from anywhere,
-// because the doctor's non-clinical functions are reachable from outside (D-99) and the clinical ones check the network per route (D-41) xd
-export function parseStaffRoles(raw: string | undefined): StaffRole[] {
-  const all: StaffRole[] = ['doctor', 'receptionist', 'cashier', 'administrator'];
-  if (raw === undefined || raw.trim() === '') return ['receptionist', 'cashier', 'administrator'];
-  const out: StaffRole[] = [];
-  for (const part of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
-    if (!(all as string[]).includes(part)) throw new Error(`Invalid role "${part}" in STAFF_ROLES_NETWORK_ONLY.`);
-    out.push(part as StaffRole);
-  }
-  return out;
+// Removed settings: ignored, with a warning, because ignoring them can only make access stricter (D-134, D-135) xd
+export function warnRemoved(name: string, raw: string | undefined, why: string): void {
+  if (raw !== undefined && raw.trim() !== '') console.warn(`${name} is no longer used and is ignored: ${why}. Delete it from app/.env.`);
 }
+warnRemoved('STAFF_ROLES_NETWORK_ONLY', process.env.STAFF_ROLES_NETWORK_ONLY, 'every staff role signs in only from the hospital network (D-134)');
+warnRemoved('SESSION_IDLE_MINUTES', process.env.SESSION_IDLE_MINUTES, 'use SESSION_IDLE_MINUTES_STAFF and SESSION_IDLE_MINUTES_PATIENT (D-135)');
 
 // Session cookie name: letters, digits, and dash or underscore (value open under Q-2) xd
 export function parseCookieName(raw: string | undefined): string {
@@ -101,13 +94,14 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   useMocks: parseUseMocks(process.env.USE_MOCKS),
   refundSimulatedDelayMinutes: parseRefundDelay(process.env.REFUND_SIMULATED_DELAY_MINUTES), // simulated refunds complete after this delay (D-38) xd
-  // Identity and sessions (SPEC-009). D-103 sets provisional defaults (5 failed attempts lock an access value for 15 minutes; sessions last 8 hours); the rest stays open under Q-2 or P-10, configurable and off by default xd
+  // Identity and sessions (SPEC-009). D-135 turns the idle expiry on by default (15 minutes for staff, 30 for patients); D-103 sets 5 failed attempts per 15 minutes and an 8-hour lifetime; only the cookie attributes stay open (Q-2) xd
   appOrigins: parseOrigins(process.env.APP_ORIGIN, Number(process.env.PORT ?? 3000)),
   session: {
     cookieName: parseCookieName(process.env.SESSION_COOKIE_NAME),
     cookieSameSite: parseSameSite(process.env.SESSION_COOKIE_SAMESITE),
     cookieSecure: parseFlag('SESSION_COOKIE_SECURE', process.env.SESSION_COOKIE_SECURE, false), // true when the site runs on HTTPS (SPEC-019) xd
-    idleMinutes: parseOptionalMinutes('SESSION_IDLE_MINUTES', process.env.SESSION_IDLE_MINUTES), // null: no idle expiry (Q-2) xd
+    staffIdleMinutes: parseMinutesWithDefault('SESSION_IDLE_MINUTES_STAFF', process.env.SESSION_IDLE_MINUTES_STAFF, 15, 1440), // D-135: 15 minutes of inactivity for staff; an explicit empty value disables it (tests that move the clock only) xd
+    patientIdleMinutes: parseMinutesWithDefault('SESSION_IDLE_MINUTES_PATIENT', process.env.SESSION_IDLE_MINUTES_PATIENT, 30, 1440), // D-135: 30 minutes of inactivity for the patient; an explicit empty value disables it (tests only) xd
     maxMinutes: parseMinutesWithDefault('SESSION_MAX_MINUTES', process.env.SESSION_MAX_MINUTES, 480), // 8 hours from sign-in (D-103); an explicit empty value means no absolute lifetime xd
     revokeOtherSessionsOnPasswordChange: parseFlag('PASSWORD_REVOKE_OTHER_SESSIONS', process.env.PASSWORD_REVOKE_OTHER_SESSIONS, true), // SPEC-009 behavior; the owner may decline xd
   },
@@ -115,7 +109,6 @@ export const config = {
     maxAttempts: parseMinutesWithDefault('LOGIN_THROTTLE_MAX_ATTEMPTS', process.env.LOGIN_THROTTLE_MAX_ATTEMPTS, 5, 1000), // 5 consecutive failures per access value (D-103); an explicit empty value disables the throttle xd
     windowMinutes: parseMinutesWithDefault('LOGIN_THROTTLE_WINDOW_MINUTES', process.env.LOGIN_THROTTLE_WINDOW_MINUTES, 15, 1440), // lock duration and counting window (D-103) xd
   },
-  staffRolesNetworkOnly: parseStaffRoles(process.env.STAFF_ROLES_NETWORK_ONLY),
   network: {
     hospitalCidrs: parseCidrs('HOSPITAL_NETWORK_CIDRS', process.env.HOSPITAL_NETWORK_CIDRS),
     trustedProxies: parseCidrs('TRUSTED_PROXIES', process.env.TRUSTED_PROXIES),

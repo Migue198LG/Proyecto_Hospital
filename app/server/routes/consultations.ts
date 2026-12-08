@@ -1,7 +1,7 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // Consultation in progress, autosave, atomic closure, incomplete care and the final prescription of the doctor (M5, SPEC-002; 018_consultas.sql).
-// The doctor and the receptionist are the identifier of the session, never a value of the request. The doctor's routes are clinical, so they are NOT in the
-// off-site list of network.ts: they need the hospital network (D-41), checked before the body is read. The patient portal has no prescription routes (D-142). xd
+// The doctor and the receptionist are the identifier of the session, never a value of the request. Mounted under /api/staff, so every route is on site only
+// behind the prefix-level hospital-network check of app.ts (D-41; D-122; D-134), checked before the body is read. The patient portal has no prescription routes (D-142). xd
 import { Router, type Request } from 'express';
 import type {
   CloseConsultationResponse, ConsultationDetail, DeclareIncompleteResponse, MedicationLine, PrescriptionView, ReceptionInProgressItem,
