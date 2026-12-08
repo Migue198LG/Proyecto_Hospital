@@ -251,7 +251,7 @@ describe('the cashier collects services (D-94 points 2 to 4, D-119 point 1)', ()
   it('a sale with a hospital prescription is in the name of its patient: another buyer is PRESCRIPTION_PATIENT_MISMATCH', async () => {
     const purchase = await register(2);
     const caj = await login('CAJ-00001');
-    const body = { collectionToken: 't-5', expectedTotal: 320, patientId: 2, lines: [{ requestId: purchase.requests[0].requestId }], prescriptionSource: 'hospital', prescriptionFolio: 'REC-2026-000001' };
+    const body = { collectionToken: 't-5', expectedTotal: 320, patientId: 2, lines: [{ requestId: purchase.requests[0].requestId }], prescriptionSource: 'hospital', prescriptionFolio: 'RCT-2026-000001' };
     const r = await call('POST', '/api/staff/cashier/service-sales', { cookie: caj, body });
     assert.equal(r.status, 422, JSON.stringify(r.body));
     assert.equal(r.body.code, 'PRESCRIPTION_PATIENT_MISMATCH');

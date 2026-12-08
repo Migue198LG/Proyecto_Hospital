@@ -76,7 +76,6 @@ Ensayado el 2026-12-08 sobre una base construida desde `main` (f3136cc, más el 
 ### Detalles conocidos
 
 - La pantalla de la consulta muestra «Esta función todavía no está disponible.» en los bloques de padecimientos y alergias, consultas anteriores y resultados de servicios. No son puntos de la rúbrica.
-- En «Recetas», las dos recetas de la semilla llevan folio `REC-` y las emitidas `RCT-`, hasta que se corrija la semilla.
 - Si el paso 10 ya dio de baja a DOC-ONC-00031, `07_baja_medico.sql` primero lo reactiva e imprime un aviso; la corrida sigue siendo válida.
 - «Llegadas de hoy» lista las citas «Demo Llegada»; la que no tenga la llegada registrada a los 15 minutos de su inicio pasa a «No acudió».
 

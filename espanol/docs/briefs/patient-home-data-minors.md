@@ -4,6 +4,8 @@ Estado: borrador v0.1, 2026-11-18. Productor: Claude Design (tipo de artefacto D
 
 ## Propósito
 
+**Reemplazado en parte por D-142 (2026-12-06):** el paciente, y el tutor de un menor, ya no consultan ni descargan recetas en el portal, por lo que todas las acciones "Ver receta" y "Descargar PDF" de receta y la pantalla de receta descritas abajo para el paciente quedan retiradas (RF-35 y RN-67 retiradas); el paciente recibe la receta impresa al cerrar la consulta y sigue descargando el comprobante de la cita. La sección de resultado es el registro histórico de lo producido.
+
 Parte de la serie del dueño de un canvas de Claude Design por cada proceso de un rol, solicitada el 2026-11-01. Este canvas cubre lo que ve un paciente con sesión iniciada fuera de los recorridos de reserva: el inicio del paciente (UI-P01; RF-06/RF-08; RF-31; D-42; D-43; D-55), los datos propios del paciente con sus valores de salud reportados (UI-P02; RF-02; RF-34; D-46; RN-57) y la sección de menores del tutor (UI-P12; RF-27; RF-35; D-34; D-45; D-52; RN-55/RN-56; RN-67; SPEC-008). Lectores: el equipo, para revisar estas vistas y sus estados antes de cualquier implementación. No es un entregable de la primera entrega académica. Reutiliza el sistema de diseño «Clínica blanca» v0.1 registrado en [el brief de reserva de consulta del paciente](patient-consultation-booking.md) y las decisiones tomadas después de los primeros canvas (D-52 a D-57).
 
 ## Contenido

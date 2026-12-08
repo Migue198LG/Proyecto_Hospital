@@ -163,7 +163,7 @@ BEGIN
     IF @estado = 'issued'
         INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, estado, folio, fecha_inicio, fecha_ultimo_guardado, fecha_emision, diagnostico, tratamiento, desenlace,
                                 nombre_doctor_congelado, cedula_doctor_congelada, nombre_paciente_congelado, edad_paciente_anios, duracion_tratamiento)
-        VALUES (@cita, @doc, @exp, 'issued', 'REC-' + RIGHT('000000000' + CAST(@cita AS varchar(9)), 9), DATEADD(minute, 5, @inicio), DATEADD(minute, 10, @inicio), DATEADD(minute, 30, @inicio),
+        VALUES (@cita, @doc, @exp, 'issued', 'RCT-' + RIGHT('000000000' + CAST(@cita AS varchar(9)), 9), DATEADD(minute, 5, @inicio), DATEADD(minute, 10, @inicio), DATEADD(minute, 30, @inicio),
                 N'Prueba', N'Prueba', N'Prueba', N'Dr. Prueba', 'CED0001', N'Paciente Prueba', 30, N'3 dias');
     ELSE
         INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, estado, fecha_inicio, fecha_ultimo_guardado)

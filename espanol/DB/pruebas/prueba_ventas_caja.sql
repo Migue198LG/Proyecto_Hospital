@@ -258,7 +258,7 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM #s_rec) = @n_part AND NOT EXISTS (SELE
                 AND (SELECT COUNT(*) FROM #s_rec AS s JOIN dbo.partida_receta AS p ON p.id_receta = @id_rec_h AND p.numero_linea = s.numero AND p.texto_medicamento = s.medicamento) = @n_part THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-01: devuelve el folio, el numero de linea y el nombre de cada partida', @ok, N'las filas no coinciden con las partidas';
 EXEC #columnas N'CA-01: el resultado solo tiene folio, lineNumber y medicationName (sin diagnostico, instrucciones, doctor, paciente, peso ni estatura)',
-    N'EXEC dbo.usp_buscar_receta_caja @identificador_cajero = ''CAJ-00001'', @folio = ''REC-2026-000001''', N'folio,lineNumber,medicationName';
+    N'EXEC dbo.usp_buscar_receta_caja @identificador_cajero = ''CAJ-00001'', @folio = ''RCT-2026-000001''', N'folio,lineNumber,medicationName';
 DELETE FROM #s_rec;
 SET @sql = N'INSERT INTO #s_rec EXEC dbo.usp_buscar_receta_caja @identificador_cajero = ''{caj}'', @folio = ''REC-9999-999999'';';
 EXEC #esperar N'CA-02: un folio inexistente no lanza error', @sql, 0;

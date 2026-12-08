@@ -239,7 +239,7 @@ export function setRoomActive(id: number, active: boolean): AdminRoom {
 // ---- Cashier (012) xd
 
 // The cashier sees only the folio and the medication names, never the instructions (RN-31). Each issued prescription keeps the patient it was written for: a hospital prescription is sold in that patient's name (D-119 point 3, RN-31) xd
-const prescriptions = new Map<string, { patientId: number; lines: string[] }>([['REC-2026-000001', { patientId: 1, lines: ['Amoxicilina 500 mg', 'Paracetamol 500 mg'] }]]);
+const prescriptions = new Map<string, { patientId: number; lines: string[] }>([['RCT-2026-000001', { patientId: 1, lines: ['Amoxicilina 500 mg', 'Paracetamol 500 mg'] }]]);
 const patientsForSale = [
   { id: 1, fullName: 'Paciente Demo Adulto', email: 'paciente.demo@correo.demo' },
   { id: 2, fullName: 'Paciente Demo Menor', email: null },
@@ -346,7 +346,7 @@ const statusLog: AppointmentStatusLogItem[] = [
   { logId: 5, loggedAt: '2026-11-05T08:00:00-06:00', folio: 'CIT-2026-000003', previousStatus: 'Sin estatus (cita nueva)', newStatus: 'Agendada pendiente de pago', cost: 750, policy: 'Política general', band: null, refundedAmount: 0, actor: 'Paciente', reason: null },
 ];
 const historyLog: ConsultationHistoryLogItem[] = [
-  { logId: 1, loggedAt: '2026-11-03T10:30:00-06:00', username: 'DOC-MGE-00001', role: 'Doctor', ip: '10.20.1.11', folio: 'CIT-2026-000001', doctor: 'Dr. Demo Uno', patient: 'Paciente Demo Adulto', prescriptionFolio: 'REC-2026-000001', outcome: 'completed', specialty: 'Medicina general', room: '101' },
+  { logId: 1, loggedAt: '2026-11-03T10:30:00-06:00', username: 'DOC-MGE-00001', role: 'Doctor', ip: '10.20.1.11', folio: 'CIT-2026-000001', doctor: 'Dr. Demo Uno', patient: 'Paciente Demo Adulto', prescriptionFolio: 'RCT-2026-000001', outcome: 'completed', specialty: 'Medicina general', room: '101' },
   { logId: 2, loggedAt: '2026-11-04T11:00:00-06:00', username: null, role: 'Sistema', ip: null, folio: 'CIT-2026-000002', doctor: 'Dr. Demo Uno', patient: 'Paciente Demo Menor', prescriptionFolio: null, outcome: 'no_show', specialty: 'Medicina general', room: '101' },
   { logId: 3, loggedAt: '2026-11-05T12:00:00-06:00', username: 'DOC-MGE-00001', role: 'Doctor', ip: '10.20.1.11', folio: 'CIT-2026-000003', doctor: 'Dr. Demo Uno', patient: 'Paciente Demo Adulto', prescriptionFolio: null, outcome: 'incomplete', specialty: 'Medicina general', room: '101' },
 ];

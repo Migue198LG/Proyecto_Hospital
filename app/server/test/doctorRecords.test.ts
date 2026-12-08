@@ -183,7 +183,7 @@ describe('GET /api/staff/doctor/prescriptions (D-122, D-142)', () => {
   });
 
   it('the exact route does not shadow the prescription by folio of the consultations router', async () => {
-    const r = await call('GET', '/api/staff/doctor/prescriptions/REC-2026-009999', { cookie: await login('DOC-MGE-00001') });
+    const r = await call('GET', '/api/staff/doctor/prescriptions/RCT-2026-009999', { cookie: await login('DOC-MGE-00001') });
     assert.equal(r.status, 404);
   });
 });
