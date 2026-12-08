@@ -1,0 +1,25 @@
+// Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
+// State of «Personal»: staff of one kind and the one activation change being written (D-35; D-126).
+import type { StaffKind, StaffListItem } from '../../../shared/contract.js';
+
+export interface Change {
+  employeeId: number;
+  active: boolean;
+  reason: string;
+  error: string;
+  sending: boolean;
+}
+
+export interface StaffState {
+  status: 'loading' | 'ready' | 'failed';
+  error: string;
+  kind: StaffKind;
+  items: StaffListItem[];
+  change: Change | undefined;
+  done: string;
+}
+
+export const state: StaffState = { status: 'loading', error: '', kind: 'doctor', items: [], change: undefined, done: '' };
+
+// Reception activates and deactivates doctors and cashiers only; receptionists belong to the administrator (D-47).
+export const canToggle = (item: StaffListItem): boolean => item.kind === 'doctor' || item.kind === 'cashier';

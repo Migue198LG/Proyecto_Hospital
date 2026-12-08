@@ -29,6 +29,7 @@ import { receiptsRouter } from './routes/receipts.js';
 import { registrationRouter } from './routes/registration.js';
 import { schedulesRouter } from './routes/schedules.js';
 import { staffRouter } from './routes/staff.js';
+import { ticketsRouter } from './routes/tickets.js';
 import { servicesHospitalRouter } from './routes/servicesHospital.js';
 import { servicesRouter } from './routes/services.js';
 import { servicesStaffRouter } from './routes/servicesStaff.js';
@@ -81,6 +82,7 @@ export function createApp(): express.Express {
   app.use('/api/staff', cashierRouter, adminRouter, staffFreeAppointmentsRouter);
   // Void requests, review queue, patient record and catalog change log (030_administracion_revision.sql; SPEC-016, SPEC-018, ADM-28) xd
   app.use('/api/staff', adminReviewRouter);
+  app.use('/api/staff', ticketsRouter); // D-113; D-147: patient ticket for reception and the administrator
   app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception, cashier, administrator), lane servicios-c xd
   app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84, D-110) xd
   app.use('/api/auth', authRouter);

@@ -58,6 +58,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   SALE_NOT_FOUND: { sqlNumber: 51035, status: 404, message: 'La venta no existe.' },
   CASHIER_ACTOR_UNAVAILABLE: { sqlNumber: 51037, status: 500, message: 'La cuenta del cajero de la demostración no está disponible.' },
   BUYER_NOT_FOUND: { sqlNumber: 51038, status: 404, message: 'El comprador no existe.' },
+  TICKET_PATIENT_NOT_FOUND: { status: 404, message: 'El paciente no existe.' },
   IMMUTABLE_RECORD: { sqlNumber: 51039, status: 409, message: 'Este registro ya no se puede cambiar ni borrar.' },
   // Online payment (SPEC-012, M3); the numbers are the PROVISIONAL block 51110-51119 of 014_pagos_en_linea.sql xd
   PAYMENT_KEY_REUSED: { sqlNumber: 51110, status: 422, message: 'Esta solicitud de pago ya se usó con otros datos.' },
