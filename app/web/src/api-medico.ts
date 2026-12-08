@@ -11,6 +11,9 @@ import type {
   DeclareIncompleteResponse,
   DoctorCancellationRequestItem,
   DoctorConsultationItem,
+  DoctorPatientLogItem,
+  DoctorPrescriptionListItem,
+  LogPage,
   PrescriptionView,
   SaveConsultationRequest,
   SaveConsultationResponse,
@@ -27,6 +30,13 @@ function write<T>(path: string, method: 'POST' | 'PUT' | 'PATCH', body: unknown)
 
 const consultationPath = (folio: string): string => `/api/staff/doctor/consultations/${enc(folio)}`;
 const prescriptionPath = (folio: string): string => `/api/staff/doctor/prescriptions/${enc(folio)}`;
+const query = (values: Record<string, string | number>): string => new URLSearchParams(Object.entries(values).map(([k, v]) => [k, String(v)])).toString();
+
+/** The rows of one page of the doctor's lists. xd */
+export const PAGE_SIZE = 25;
+
+/** The patient of the log: by patient number or by name (exactly one, D-117). xd */
+export type PatientLogFilter = { patientId: number } | { name: string };
 
 export const doctorApi = {
   /** The doctor's appointments of one hospital day (YYYY-MM-DD); today's list also carries yesterday's «Por cerrar» rows. xd */
@@ -49,6 +59,12 @@ export const doctorApi = {
     write<DeclareIncompleteResponse>(`${consultationPath(folio)}/incomplete`, 'POST', body),
   /** A prescription this doctor issued (D-142); the folio may be the prescription's or the appointment's. xd */
   prescription: (folio: string) => request<PrescriptionView>(prescriptionPath(folio)),
+  /** One page of every prescription this doctor issued, newest first; q searches folios or the patient, accents ignored (D-122; D-142). xd */
+  prescriptionList: (q: string, page: number) =>
+    request<LogPage<DoctorPrescriptionListItem>>(`/api/staff/doctor/prescriptions?${query({ ...(q ? { q } : {}), page, pageSize: PAGE_SIZE })}`),
+  /** One page of the status changes of a patient's appointments; the diagnosis comes only on this doctor's own appointments (D-114; D-117). xd */
+  patientLog: (filter: PatientLogFilter, page: number) =>
+    request<LogPage<DoctorPatientLogItem>>(`/api/staff/doctor/patient-log?${query({ ...filter, page, pageSize: PAGE_SIZE })}`),
   /** Address of the prescription PDF (D-52) for a plain link: the server answers it as an attachment. xd */
   prescriptionPdfHref: (folio: string): string => `${prescriptionPath(folio)}/pdf`,
   /** Only the contact e-mail and phone (D-121; MED-10); 204 without a body. xd */
