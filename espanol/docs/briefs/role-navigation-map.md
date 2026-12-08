@@ -2,6 +2,8 @@
 
 Estado: borrador v0.5, 2026-10-22; el texto del encargo proviene de `../04-view-design.md` v0.1 (2026-10-12) y se movió aquí sin cambiar su alcance; actualizado con D-25–D-28, D-30, D-31, el nombre del hospital `Por definir` y RNF-07 el 2026-10-19, con D-32–D-41 el 2026-10-21, y con D-42–D-49 el 2026-10-22. Productor: Claude Design. Resultado: pendiente; no se ha producido ningún diseño.
 
+**Borrador histórico (v0.5), superado en parte por D-56, D-76, D-119, D-123 y D-142:** el cuerpo de abajo no se reescribe y conserva el diseño anterior (órdenes de pago, correo de la receta, anulaciones de venta y sección de revisión, servicio personalizado y acceso del paciente a las recetas en el portal). La fuente vigente de las vistas es [el inventario de vistas](../04-view-design.md).
+
 ## Propósito
 
 Objetivo confirmado D-06: explorar el mapa general de los cinco roles antes de cualquier desarrollo del sistema. El resultado alimenta el inventario de vistas de `../04-view-design.md`, revela requisitos y preguntas, y no es un entregable de la primera entrega académica.

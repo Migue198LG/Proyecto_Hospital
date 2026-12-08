@@ -112,8 +112,8 @@ Let `t` be the time elapsed between the instant the cancellation is committed (d
 **Withdrawn by D-78 (2026-11-29):** services are not cancelable. Neither the patient, a guardian for a linked minor, nor reception on the patient's behalf cancels a service booking or request, so the bands that D-37 set and D-44 confirmed (100% at 24 hours or more, 50% from 8 hours inclusive to less than 24 hours, 0% below 8 hours, and no cancellation after the start) and the services version of the cancellation policy no longer exist, and no refund is due for canceling a service (RN-49 withdrawn). The consultation bands of 48 and 24 hours (RN-07) are unchanged.
 
 - No service has a payment deadline, so nothing expires for non-payment (D-83). A purchase that reception registers exists from registration as "Pendiente de cobro" until the cashier collects it, and no service is performed unpaid (D-83; D-119; RN-68 withdrawn).
-- Every service is paid when it is booked online or at the cashier, except that a purchase reception registers for a service whose "Se paga antes de realizarse" flag is off may be paid after it is performed (D-94; RN-68); no service is ever refunded (D-83).
-- D-83 resolves the rest of P-22: the hospital always has technicians and working equipment, so there is no cancellation by the hospital. D-94 later brought back the night rule (the night cash desk sells medications only), and D-106 resolves P-26 (RN-50).
+- Every service is paid when it is booked online or at the cashier (D-119); no service is ever refunded (D-83).
+- D-83 resolves the rest of P-22: the hospital always has technicians and working equipment, so there is no cancellation by the hospital. D-94 and D-106 (the night cash desk selling medications only, and the night settlement of pay-after services) are superseded by D-119; the night rule is RN-50 with D-83, which resolves P-26.
 
 ## Appointment statuses (source and D-81)
 
@@ -152,7 +152,7 @@ Not allowed: any transition out of statuses 3, 4, 5, 6, 7, or 8; 2 → 1; and 3 
 
 ## Service lifecycle (D-26)
 
-A service request has one realization state, shown in Spanish in the interface (D-83; RN-39): payment is not a state: a prepaid request is created already paid, a purchase that reception registers is "Pendiente de cobro" until collected (D-94; RN-68) (no service is performed unpaid, so the "Realizado, por cobrar" label of D-105 no longer exists, D-119); none of these states is an appointment status (RN-09); no role updates or deletes the history that records each change (RN-17). D-32 and D-33 add the grid, the check-in, the technician performer, and the results; D-78 removed cancellations, and D-83 replaced the earlier request, payment, and fulfillment labels (requested, awaiting payment, paid, ready, in progress, performed, canceled, failed, and unpaid after performance) with the four states below.
+A service request has one realization state, shown in Spanish in the interface (D-83; RN-39): payment is not a state: a prepaid request is created already paid, a purchase that reception registers is "Pendiente de cobro" until collected (D-94; RN-68 (withdrawn by D-119)) (no service is performed unpaid, so the "Realizado, por cobrar" label of D-105 no longer exists, D-119); none of these states is an appointment status (RN-09); no role updates or deletes the history that records each change (RN-17). D-32 and D-33 add the grid, the check-in, the technician performer, and the results; D-78 removed cancellations, and D-83 replaced the earlier request, payment, and fulfillment labels (requested, awaiting payment, paid, ready, in progress, performed, canceled, failed, and unpaid after performance) with the four states below.
 
 | State (interface) | Set by | When | Next step |
 | --- | --- | --- | --- |

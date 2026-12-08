@@ -157,7 +157,7 @@ INSERT INTO dbo.receta (id_cita, id_doctor, id_expediente_medico, estado, peso_k
 SELECT id_cita, @doc, @exp, 'in_progress', 70.5, 170.5, N'Hallazgo emitido', N'DIAGNOSTICO-EMITIDA', N'Tratamiento emitido', N'Notas emitidas' FROM #ci WHERE n = 3;
 DECLARE @r_emi int = (SELECT r.id_receta FROM dbo.receta r JOIN #ci ON #ci.id_cita = r.id_cita AND #ci.n = 3);
 INSERT INTO dbo.partida_receta (id_receta, numero_linea, texto_medicamento, instrucciones) VALUES (@r_emi, 1, N'MEDICAMENTO-EMITIDA', N'INSTRUCCION-EMITIDA');
-UPDATE dbo.receta SET estado = 'issued', folio = CONCAT('REC-2095-', RIGHT('000000' + CAST(NEXT VALUE FOR dbo.seq_folio_receta AS varchar(6)), 6)),
+UPDATE dbo.receta SET estado = 'issued', folio = CONCAT('RCT-2095-', RIGHT('000000' + CAST(NEXT VALUE FOR dbo.seq_folio_receta AS varchar(6)), 6)),
        fecha_emision = DATEADD(minute, 90, CAST('2095-03-04T16:00:00' AS datetime2(3))), desenlace = N'completed', nombre_doctor_congelado = N'Doctor de prueba',
        cedula_doctor_congelada = 'CED1234567', nombre_paciente_congelado = N'Paciente de prueba', edad_paciente_anios = 40, duracion_tratamiento = N'7 dias'
 WHERE id_receta = @r_emi;

@@ -941,7 +941,7 @@ INSERT INTO dbo.receta
     (id_cita, id_doctor, id_expediente_medico, estado, folio, fecha_inicio, fecha_ultimo_guardado, fecha_emision, peso_kg, estatura_cm,
      hallazgos, diagnostico, tratamiento, observaciones, desenlace, nombre_doctor_congelado, cedula_doctor_congelada, nombre_paciente_congelado, edad_paciente_anios)
 SELECT c.id_cita, c.id_doctor, c.id_expediente, 'issued',
-       'REC-' + CAST(YEAR(dbo.fn_hora_local(c.emision)) AS char(4)) + '-' + RIGHT('000000' + CAST(f.n AS varchar(6)), 6),
+       'RCT-' + CAST(YEAR(dbo.fn_hora_local(c.emision)) AS char(4)) + '-' + RIGHT('000000' + CAST(f.n AS varchar(6)), 6),
        c.consulta_ini, c.emision, c.emision,
        CAST(CASE WHEN dbo.fn_edad_paciente(pa.nacimiento, CAST(dbo.fn_hora_local(c.inicio) AS date)) < 18
                  THEN 10 + dbo.fn_edad_paciente(pa.nacimiento, CAST(dbo.fn_hora_local(c.inicio) AS date)) * 2.8 ELSE 55 + (c.k * 7) % 35 END AS decimal(5,2)),

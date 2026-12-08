@@ -68,7 +68,7 @@ const SALE = { collectionToken: 'tok-0001', expectedTotal: 91, patientId: 1, lin
 
 describe('who may use the cashier routes (RNF-03, RNF-04, D-41)', () => {
   it('answers 401 without a session and 403 for every other role, on every route', async () => {
-    const reads = [`${BASE_PATH}/medications`, `${BASE_PATH}/receipts`, `${BASE_PATH}/buyers?q=demo`, `${BASE_PATH}/prescriptions/REC-2026-000001`, `${BASE_PATH}/receipts/VTA-2026-000001`];
+    const reads = [`${BASE_PATH}/medications`, `${BASE_PATH}/receipts`, `${BASE_PATH}/buyers?q=demo`, `${BASE_PATH}/prescriptions/RCT-2026-000001`, `${BASE_PATH}/receipts/VTA-2026-000001`];
     for (const path of reads) {
       assert.equal((await call('GET', path)).body.code, 'SESSION_INVALID', path);
       for (const access of ['ADM-00001', 'REC-00001', 'DOC-MGE-00001', 'paciente.demo@correo.demo']) {
@@ -94,11 +94,11 @@ describe('who may use the cashier routes (RNF-03, RNF-04, D-41)', () => {
 describe('reads', () => {
   it('looks a prescription up by folio and returns only the folio and the medication names (RN-31)', async () => {
     const cookie = await cashier();
-    const r = await call('GET', `${BASE_PATH}/prescriptions/REC-2026-000001`, { cookie });
+    const r = await call('GET', `${BASE_PATH}/prescriptions/RCT-2026-000001`, { cookie });
     assert.equal(r.status, 200);
     assert.deepEqual(Object.keys(r.body).sort(), ['folio', 'medications']);
     assert.deepEqual(r.body.medications.map((m: any) => Object.keys(m).sort()), [['lineNumber', 'name'], ['lineNumber', 'name']]);
-    const none = await call('GET', `${BASE_PATH}/prescriptions/REC-2026-999999`, { cookie });
+    const none = await call('GET', `${BASE_PATH}/prescriptions/RCT-2026-999999`, { cookie });
     assert.equal(none.status, 404);
     assert.equal(none.body.code, 'PRESCRIPTION_NOT_FOUND');
     assert.equal((await call('GET', `${BASE_PATH}/prescriptions/a%20b`, { cookie })).body.code, 'VALIDATION_ERROR');
@@ -164,7 +164,7 @@ describe('the sale', () => {
     const noVerification = await sale(cookie, rx);
     assert.equal(noVerification.status, 422);
     assert.equal(noVerification.body.code, 'PRESCRIPTION_VERIFICATION_INVALID');
-    const verified = await sale(cookie, { ...rx, prescriptionSource: 'hospital', prescriptionFolio: 'REC-2026-000001', prescriptionConfirmed: true, antibioticRecorded: true });
+    const verified = await sale(cookie, { ...rx, prescriptionSource: 'hospital', prescriptionFolio: 'RCT-2026-000001', prescriptionConfirmed: true, antibioticRecorded: true });
     assert.equal(verified.status, 201, JSON.stringify(verified.body));
     const buyer = await sale(cookie, { ...SALE, collectionToken: 'tok-0006', patientId: 99 });
     assert.equal(buyer.status, 404);
@@ -173,7 +173,7 @@ describe('the sale', () => {
 
   it('D-119 point 3: a hospital prescription is sold in the name of its patient; another patient, a customer or a free name is 422 PRESCRIPTION_PATIENT_MISMATCH', async () => {
     const cookie = await cashier();
-    const rx = { collectionToken: 'tok-0100', expectedTotal: 120, lines: [{ medicationId: 2, quantity: 1 }], prescriptionSource: 'hospital', prescriptionFolio: 'REC-2026-000001', prescriptionConfirmed: true, antibioticRecorded: true };
+    const rx = { collectionToken: 'tok-0100', expectedTotal: 120, lines: [{ medicationId: 2, quantity: 1 }], prescriptionSource: 'hospital', prescriptionFolio: 'RCT-2026-000001', prescriptionConfirmed: true, antibioticRecorded: true };
     const mismatches: Array<Record<string, unknown>> = [{ patientId: 2 }, { walkInCustomerId: 1 }, { buyerName: 'Otra Persona' }];
     for (const [i, buyer] of mismatches.entries()) {
       const r = await sale(cookie, { ...rx, collectionToken: `tok-010${i + 1}`, ...buyer });
@@ -189,7 +189,7 @@ describe('the sale', () => {
     assert.equal(named.status, 201, JSON.stringify(named.body));
     // no buyer and no hospital prescription is still a 400, and so is no buyer with an unknown hospital folio (404 PRESCRIPTION_NOT_FOUND)
     assert.equal((await sale(cookie, { ...rx, collectionToken: 'tok-0111', prescriptionSource: 'external' })).status, 400);
-    assert.equal((await sale(cookie, { ...rx, collectionToken: 'tok-0112', prescriptionFolio: 'REC-2026-999999' })).body.code, 'PRESCRIPTION_NOT_FOUND');
+    assert.equal((await sale(cookie, { ...rx, collectionToken: 'tok-0112', prescriptionFolio: 'RCT-2026-999999' })).body.code, 'PRESCRIPTION_NOT_FOUND');
   });
 
   it('validates the body strictly: unknown fields (also a forged cashier), service lines, two buyers, bad token and bad lines', async () => {

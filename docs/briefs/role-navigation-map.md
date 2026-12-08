@@ -2,6 +2,8 @@
 
 Status: draft v0.5, 2026-10-22; the assignment text comes from `../04-view-design.md` v0.1 (2026-10-12) and was moved here without changing its scope; brought up to date with D-25–D-28, D-30, D-31, the hospital name `Por definir`, and RNF-07 on 2026-10-19, with D-32–D-41 on 2026-10-21, and with D-42–D-49 on 2026-10-22. Producer: Claude Design. Result: pending; no design has been produced.
 
+**Historical draft (v0.5), superseded in part by D-56, D-76, D-119, D-123 and D-142:** the body below is not rewritten and keeps the earlier design (payment orders, e-mail of the prescription, sale voids and the review section, the custom service, and the patient's portal access to prescriptions). The current source for the views is [the view inventory](../04-view-design.md).
+
 ## Purpose
 
 Confirmed objective D-06: explore the general map of the five roles before any system development. The result feeds the view inventory in `../04-view-design.md`, uncovers requirements and questions, and is not a deliverable of the first academic submission.
