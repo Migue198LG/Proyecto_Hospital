@@ -112,7 +112,7 @@ Let `t` be the time elapsed between the instant the cancellation is committed (d
 **Withdrawn by D-78 (2026-11-29):** services are not cancelable. Neither the patient, a guardian for a linked minor, nor reception on the patient's behalf cancels a service booking or request, so the bands that D-37 set and D-44 confirmed (100% at 24 hours or more, 50% from 8 hours inclusive to less than 24 hours, 0% below 8 hours, and no cancellation after the start) and the services version of the cancellation policy no longer exist, and no refund is due for canceling a service (RN-49 withdrawn). The consultation bands of 48 and 24 hours (RN-07) are unchanged.
 
 - No service has a payment deadline, so nothing expires for non-payment (D-83). A purchase that reception registers exists from registration as "Pendiente de cobro" until the cashier collects it, and no service is performed unpaid (D-83; D-119; RN-68 withdrawn).
-- Every service is paid when it is booked online or at the cashier, except that a purchase reception registers for a service whose "Se paga antes de realizarse" flag is off may be paid after it is performed (D-94; RN-68); no service is ever refunded (D-83).
+- Every service is paid when it is booked online or at the cashier (D-119); no service is ever refunded (D-83).
 - D-83 resolves the rest of P-22: the hospital always has technicians and working equipment, so there is no cancellation by the hospital. D-94 later brought back the night rule (the night cash desk sells medications only), and D-106 resolves P-26 (RN-50).
 
 ## Appointment statuses (source and D-81)

@@ -112,7 +112,7 @@ Sea `t` el tiempo transcurrido entre el instante en que se confirma la cancelaci
 **Retirada por D-78 (2026-11-29):** los servicios no son cancelables. Ni el paciente, ni el tutor de un menor vinculado, ni recepción en nombre del paciente cancelan una reserva o solicitud de servicio, así que los tramos que fijó D-37 y confirmó D-44 (100% con 24 horas o más, 50% desde 8 horas inclusive hasta menos de 24 horas, 0% con menos de 8 horas, y ninguna cancelación después del inicio) y la versión de servicios de la política de cancelación ya no existen, y no procede devolución por cancelar un servicio (RN-49 retirada). Los tramos de consultas de 48 y 24 horas (RN-07) no cambian.
 
 - Ningún servicio tiene plazo de pago, así que nada vence por falta de pago (D-83). Una compra que registra recepción existe desde el registro como "Pendiente de cobro" hasta que el cajero la cobra, y ningún servicio se realiza sin pagar (D-83; D-119; RN-68 retirada).
-- Todo servicio se paga al reservarse en línea o en caja, salvo que una compra que registra recepción para un servicio cuya bandera "Se paga antes de realizarse" está apagada puede pagarse después de realizarse (D-94; RN-68); ningún servicio se reembolsa nunca (D-83).
+- Todo servicio se paga al reservarse en línea o en caja, (D-119); ningún servicio se reembolsa nunca (D-83).
 - D-83 resuelve el resto de P-22: el hospital siempre tiene técnicos y equipo en funcionamiento, así que no hay cancelación por parte del hospital. D-94 recuperó después la regla nocturna (la caja nocturna vende solo medicamentos) y D-106 resuelve P-26 (RN-50).
 
 ## Estados de cita (fuente y D-81)

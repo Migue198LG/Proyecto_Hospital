@@ -20,7 +20,7 @@ Develop a web system that manages a hospital's appointments and associated opera
 
 - Facilitate patient registration and appointment requests with valid availability (RF-02, RF-05, RF-06).
 - Keep appointment statuses, payments, cancellations, refunds, and outcomes synchronized, including no-shows and free replacement and follow-up appointments (RF-07, RF-09, RF-10, RF-16, RF-28, RF-31).
-- Support doctors in reviewing medical history, recording consultations with autosave, and issuing final prescriptions that the patient receives printed when the consultation closes and that only the issuing doctor views and downloads as a PDF (RF-11, RF-12; RF-35 withdrawn; D-30; D-76; D-142).
+- Support doctors in reviewing medical history, recording consultations with autosave, and issuing final prescriptions that the patient receives printed when the consultation closes and that the doctor sees and downloads as a PDF only for the prescriptions the doctor issued (RF-11, RF-12; RF-35 withdrawn; D-30; D-76; D-142).
 - Facilitate medication and service sales with sales receipts and stock control (RF-13, RF-14).
 - Separate patient, doctor, reception, cashier, and administration responsibilities (RF-01, RF-03, RNF-03, RNF-04).
 - Record appointment and consultation activity in audit logs that cannot be edited or deleted (RF-15, RNF-08).
