@@ -496,7 +496,7 @@ EXEC #esperar N'Aplicacion: no hay SELECT directo sobre la receta ni su diagnost
 EXEC #esperar N'Aplicacion: no ejecuta los ayudantes internos', N'EXEC dbo.usp_validar_filtros_lectura @desde = NULL, @hasta = NULL, @pagina = 1, @tamano = 1, @desde_utc = NULL, @hasta_utc = NULL', 229, NULL, 1;
 EXEC #esperar N'Aplicacion: ejecuta usp_listar_bitacora_estado_cita', N'EXEC dbo.usp_listar_bitacora_estado_cita @identificador_administrador = ''{adm}'', @tamano = 1', 0, NULL, 1;
 EXEC #esperar N'Aplicacion: ejecuta usp_listar_historial_consulta', N'EXEC dbo.usp_listar_historial_consulta @identificador_administrador = ''{adm}'', @tamano = 1', 0, NULL, 1;
-EXEC #esperar N'Aplicacion: aun no ejecuta usp_listar_bitacora_citas_paciente (sin concesion ni ruta hasta que el dueno decida)', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = {pac}, @tamano = 1', 229, NULL, 1;
+EXEC #esperar N'Aplicacion: ejecuta usp_listar_bitacora_citas_paciente (rubrica 3P, 038)', N'EXEC dbo.usp_listar_bitacora_citas_paciente @identificador_doctor = ''{doc}'', @id_paciente = {pac}, @tamano = 1', 0, NULL, 1;
 EXEC #esperar N'Aplicacion: no lee fn_ticket_paciente', N'SELECT * FROM dbo.fn_ticket_paciente(1)', 229, NULL, 1;
 EXEC #esperar N'Aplicacion: no ejecuta usp_ticket_paciente', N'EXEC dbo.usp_ticket_paciente @identificador_administrador = ''{adm}'', @id_paciente = 1', 229, NULL, 1;
 EXEC #esperar N'Aplicacion: no ejecuta fn_total_ticket_paciente', N'SELECT dbo.fn_total_ticket_paciente(1)', 229, NULL, 1;

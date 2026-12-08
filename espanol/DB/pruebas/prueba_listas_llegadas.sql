@@ -371,9 +371,9 @@ DECLARE @nm1 nvarchar(200) = N'Prueba DoctorLista01' + CAST(@run AS nvarchar(4))
 DECLARE @err int = 0;
 CREATE TABLE #mc (folio varchar(20), fh datetime2(3), paciente nvarchar(200), especialidad nvarchar(80), consultorio varchar(10), estado nvarchar(60), ident varchar(20), medico nvarchar(200));
 INSERT INTO #mc EXEC dbo.usp_citas_por_nombre_medico @nm1;
-SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #mc WHERE folio = @f6) AND EXISTS (SELECT 1 FROM #mc WHERE folio = @f7 AND estado = N'Completada')
+SET @cc = CASE WHEN EXISTS (SELECT 1 FROM #mc WHERE folio = @f6) AND EXISTS (SELECT 1 FROM #mc WHERE folio = @f7 AND estado = N'Atendida')
                AND NOT EXISTS (SELECT 1 FROM #mc WHERE folio IN (@f3, @f4, @f5, @f8, @f10)) AND NOT EXISTS (SELECT 1 FROM #mc WHERE ident <> @ident) THEN 1 ELSE 0 END;
-EXEC #verificar N'Rubrica: citas del medico solo atendidas (Completada) y pagadas pendientes, sin las de otro medico ni canceladas', @cc;
+EXEC #verificar N'Rubrica: citas del medico solo atendidas (Atendida) y pagadas pendientes, sin las de otro medico ni canceladas', @cc;
 DELETE FROM #mc;
 SET @nm1 = UPPER(@nm1);
 INSERT INTO #mc EXEC dbo.usp_citas_por_nombre_medico @nm1;

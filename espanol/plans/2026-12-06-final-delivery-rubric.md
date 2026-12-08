@@ -2,6 +2,8 @@
 
 Estado: borrador, 2026-12-06. Relaciona cada rubro de la rúbrica del tercer parcial (`contexto/Rúbrica_Eval_Proyecto_3P.pdf`) con las decisiones que lo cubren y con lo que el sistema final debe mostrar. Nada de esto está implementado todavía; la base de datos, el back end y el front end finales se construyen después de aprobar los lienzos.
 
+Actualización 2026-12-07: el bloque de rúbrica (la migración `espanol/DB/038_rubrica_3p.sql` y sus rutas del servidor) está construido; dónde se muestra cada fila, la ruta, el objeto SQL y las diferencias que se mencionan al profesor están en [el mapa de la rúbrica](../docs/rubric-3p-map.md). El front corre sobre la API (PR 41); solo dos pantallas del médico (lista de recetas con todo el historial y bitácora de pacientes) todavía no usan las rutas nuevas, así que esos dos puntos se demuestran por la API y SSMS hasta que se conecten.
+
 | Rubro | Peso | Qué pide la rúbrica | Lo cubren | Notas |
 | --- | --- | --- | --- | --- |
 | Cancelar cita | 15% | Después de agendar, mostrar en pantalla: con menos de 24 h 0% de reembolso, con menos de 48 h 50%, con 48 h o más 100%, la falta de pago a las 8 h pone «Cancelada por falta de pago», la falta de disponibilidad del médico pone su estado con reembolso del 100% | RN-06; RN-07; D-75; RN-08; D-36 | El caso del médico es su solicitud de cancelación aprobada por recepción (D-132) |

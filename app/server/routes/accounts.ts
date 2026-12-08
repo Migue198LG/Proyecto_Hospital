@@ -59,8 +59,8 @@ for (const [action, active] of [['deactivate', false], ['reactivate', true]] as 
   });
 }
 
-// POST /api/staff/reception/staff/:employeeId/status with { active, reason }: reception on doctors and cashiers (D-35). Deactivating a doctor waits
-// for the review of future appointments of module M2 (REC-35) and is rejected until then xd
+// POST /api/staff/reception/staff/:employeeId/status with { active, reason }: reception on doctors and cashiers (D-35). Deactivating a doctor depends
+// on the doctor's assigned pending appointments: a doctor with any is rejected with 409 DOCTOR_DEACTIVATION_BLOCKED and their folios (D-126) xd
 accountsRouter.post('/reception/staff/:employeeId/status', requireStaffRole('receptionist'), async (req, res) => {
   const employeeId = parseIdText(req.params.employeeId);
   const b = bodyOf(req.body) as Partial<StaffAccountStateRequest>;

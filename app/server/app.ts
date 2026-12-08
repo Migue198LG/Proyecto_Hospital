@@ -11,6 +11,7 @@ import { requireHospitalNetworkForStaff } from './network.js';
 import { accountsRouter } from './routes/accounts.js';
 import { adminRouter } from './routes/admin.js';
 import { adminReviewRouter } from './routes/adminReview.js';
+import { doctorRecordsRouter } from './routes/doctorRecords.js';
 import { cashierRouter } from './routes/cashier.js';
 import { appointmentsRouter } from './routes/appointments.js';
 import { authRouter } from './routes/auth.js';
@@ -82,6 +83,7 @@ export function createApp(): express.Express {
   app.use('/api/staff', cashierRouter, adminRouter, staffFreeAppointmentsRouter);
   // Patient record and catalog change log (030_administracion_revision.sql; SPEC-018, ADM-28) xd
   app.use('/api/staff', adminReviewRouter);
+  app.use('/api/staff', doctorRecordsRouter); // rubric 3P (038): the doctor's patient log and the history of issued prescriptions xd
   app.use('/api/staff', ticketsRouter); // D-113; D-147: patient ticket for reception and the administrator
   app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception and cashier), lane servicios-c xd
   app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84) xd

@@ -14,7 +14,10 @@
     "test": "node --import tsx --test server/test/",
     "demo": "node ../scripts/demo.mjs",
     "demo:down": "node ../scripts/demo.mjs down",
-    "demo:reset": "node ../scripts/demo.mjs reset"
+    "demo:reset": "node ../scripts/demo.mjs reset",
+    "demo:scenarios": "node ../scripts/demo.mjs scenarios",
+    "demo:local-reset": "node ../scripts/demo-db.mjs reset",
+    "demo:escenarios": "node ../scripts/demo-db.mjs escenarios"
   },
   "dependencies": {
     "@fontsource/rubik": "^5.3.1",

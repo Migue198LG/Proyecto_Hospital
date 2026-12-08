@@ -143,7 +143,7 @@ export interface ApiError {
   message: string;
   /** Only with RATE_LIMITED from the sign-in: whole minutes (rounded up, at least 1) left of the lock on the access value; the same Retry-After header carries seconds. */
   retryAfterMinutes?: number;
-  /** Only with SCHEDULE_STRANDS_APPOINTMENTS (027): the folios of the appointments in the way, at most 20 xd */
+  /** Only with SCHEDULE_STRANDS_APPOINTMENTS (027) and DOCTOR_DEACTIVATION_BLOCKED (016): the folios of the appointments in the way, at most 20 xd */
   folios?: string[];
 }
 
@@ -1119,7 +1119,7 @@ export interface ConsultationHistoryLogItem {
   specialty: string;
   room: string;
 }
-/** GET /api/staff/doctor/patient-log?patientId= or ?name= (hospital network only; the doctor sees only patients with whom they have or had appointments; diagnosis only from an issued prescription, D-42) */
+/** GET /api/staff/doctor/patient-log?patientId= or ?name= (hospital network only; the doctor sees only patients with whom they have or had appointments; diagnosis only from an issued prescription, D-42; the database's '—' for another doctor's appointments reaches the client as null) */
 export interface DoctorPatientLogItem {
   logId: number;
   loggedAt: string;
@@ -1544,4 +1544,21 @@ export interface RoomOption {
   code: string;
   name: string;
   floor: number | null;
+}
+
+/** GET /api/staff/doctor/prescriptions?from=&to=&q=&page=&pageSize= (the signed-in doctor's whole history of issued prescriptions, newest first, D-122, D-142; no 30-day limit) */
+export interface DoctorPrescriptionListItem {
+  prescriptionFolio: string;
+  issuedAt: string;
+  appointmentFolio: string;
+  patientId: number;
+  patient: string;
+  patientAgeYears: number;
+  doctor: string;
+  doctorLicense: string;
+  diagnosis: string;
+  treatment: string;
+  treatmentDuration: string;
+  observations: string | null;
+  medications: Array<{ lineNumber: number; text: string; instructions: string }>;
 }

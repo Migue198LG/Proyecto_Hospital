@@ -34,6 +34,10 @@ Estado: borrador v0.11, 2026-11-30 (D-132–D-133: se agregó una nota sobre D-1
 | Cuatro funciones | 7.5% | Nombradas en `07-data-model.md` (propuesto); SQL en M3 | Esquema | Planeado |
 | Inserción de una cita desde la aplicación con validaciones | 30% | [SPEC-001](../specs/001-schedule-appointment.md) implementada en M4 | Stack (D-85); P-01/P-05 (P-03 resuelta por D-127) | Planeado |
 
+### Entrega final (tercer parcial)
+
+Las 11 filas de la rúbrica del tercer parcial, con la ruta, el objeto SQL y la demostración que muestra cada una y las diferencias que se mencionan al profesor, están en [el mapa de la rúbrica](rubric-3p-map.md); lo que pide cada fila y las decisiones que la cubren están en `../plans/2026-12-06-final-delivery-rubric.md`. El front corre sobre la API; solo dos pantallas del médico (lista de recetas con todo el historial y bitácora de pacientes) todavía no usan las rutas nuevas, así que el mapa muestra esos dos puntos por la API y SSMS. Los estados que ahí aparecen describen lo construido y mostrado, nunca una aprobación.
+
 ### Registro de evidencia
 
 | Fecha | Elemento | Resultado |

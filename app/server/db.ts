@@ -16,11 +16,15 @@ export function getPool(): Promise<sql.ConnectionPool> {
     user: config.db.user,
     password: config.db.password,
     options: { trustServerCertificate: config.db.trustServerCertificate, encrypt: true },
-    connectionTimeout: 5000,
+    connectionTimeout: 15000,
     requestTimeout: 20000,
-    pool: { max: 20, min: 0, idleTimeoutMillis: 30000, acquireTimeoutMillis: 5000 },
+    // The acquire and create timeouts exceed the 5 s lock timeout of the procedures, so a request waiting on a lock fails with its SQL error first, not as a pool
+    // timeout; validateConnection 'socket' drops a dead connection when it is borrowed (mssql 12) xd
+    pool: { max: 20, min: 2, idleTimeoutMillis: 300000, acquireTimeoutMillis: 15000, createTimeoutMillis: 15000 },
+    validateConnection: 'socket',
   });
-  p.on('error', (e) => console.warn('db pool error', (e as { code?: string }).code));
+  // Logs no credentials: only the error name, code and the first 120 characters of the message, which can name the host and port (for example "Failed to connect to localhost:1433") xd
+  p.on('error', (e) => console.warn('db pool error', (e as Error)?.name, (e as { code?: string })?.code ?? '', String((e as Error)?.message ?? '').slice(0, 120)));
   pool = p
     .connect()
     .catch((e) => {

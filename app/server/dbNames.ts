@@ -23,6 +23,7 @@ export const PARAMS = {
   receptionId: 'identificador_recepcion',
   folio: 'folio',
   refundDelayMinutes: 'retraso_reembolso_minutos',
+  refundDelayMinutesList: 'retraso_minutos', // usp_listar_reembolsos_paciente (038): effective state without sweeping or locking xd
   actorAccountId: 'id_cuenta_actor',
   idempotencyKey: 'clave_idempotencia',
 } as const;
@@ -172,3 +173,7 @@ export const PROC_LIST_FREE_BENEFITS_RECEPTION = 'usp_listar_beneficios_gratuito
 export const PROC_CHANGE_DOCTOR_SCHEDULE = 'usp_cambiar_horario_doctor'; // @hash_token, @id_doctor, @fecha_vigencia_inicio, @bloques (JSON), @motivo, @ip_cliente -> 2 result sets: summary, blocks xd
 export const VIEW_DOCTOR_SCHEDULE = 'vw_horario_doctor'; // doctorId, blockId, weekday, weekdayName, shift, startTime, endTime, roomId, roomCode, validFrom, validTo, isCurrent, isFuture (text times and dates) xd
 export const VIEW_RECEPTION_ROOMS = 'vw_consultorios_recepcion'; // roomId, code, name, floor (active rooms) xd
+
+// Rubric 3P block (038_rubrica_3p.sql). The doctor and the staff member are the institutional identifier of the session, never a value of the request (D-87) xd
+export const PROC_DOCTOR_PRESCRIPTION_LIST = 'usp_listar_recetas_doctor'; // @identificador_doctor varchar(20), @desde date NULL, @hasta date NULL, @texto nvarchar(200) NULL, @pagina int, @tamano int, @total int OUTPUT -> prescriptionFolio, issuedAt (UTC), appointmentFolio, patientId, patient, patientAgeYears, doctor, doctorLicense, diagnosis, treatment, treatmentDuration, observations, medications (JSON text or NULL) xd
+export const PROC_ISSUE_PATIENT_TICKET = 'usp_emitir_ticket_paciente'; // @identificador_personal varchar(20) (reception or administrator), @id_paciente int -> set 1: patientId, patientName, total; set 2: kind, reference, itemName, quantity, unitPrice, lineTotal, createdAt xd

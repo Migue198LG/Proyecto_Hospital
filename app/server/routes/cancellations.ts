@@ -4,9 +4,10 @@ import type { CancelAppointmentResponse, CancellationPreview, RecentCancellation
 import { config } from '../config.js';
 import { assertCanActForPatient, requirePatient, requireStaffRole, resolvePatientSubject } from '../auth.js';
 import { execProc, sql } from '../db.js';
-import { PARAMS, PROC_CANCEL_APPOINTMENT, PROC_CANCEL_APPOINTMENT_RECEPTION, PROC_CANCELLATION_PREVIEW, PROC_LIST_PATIENT_REFUNDS, PROC_RUN_SWEEPS, VIEW_RECENT_CANCELLATIONS } from '../dbNames.js';
+import { PARAMS, PROC_CANCEL_APPOINTMENT, PROC_CANCEL_APPOINTMENT_RECEPTION, PROC_CANCELLATION_PREVIEW, PROC_LIST_PATIENT_REFUNDS, VIEW_RECENT_CANCELLATIONS } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
+import { requestSweep } from '../scheduler.js';
 import { getPool } from '../db.js';
 import { toOffsetIso } from '../time.js';
 import { isId, onBadPathEncoding, parseIdText } from './catalog.js';
@@ -96,17 +97,24 @@ cancellationsRouter.post('/appointments/:folio/cancel', requirePatient, async (r
 cancellationsRouter.get('/patients/:id/refunds', requirePatient, async (req, res) => {
   const patientId = resolvePatientSubject(req, parseIdText(req.params.id));
   if (config.useMocks) return res.json(mocks.listRefunds(patientId));
-  // D-89: the sweeps also run when the data are read, so a refund past its delay shows as completed even if the timer has not ticked xd
-  try {
-    await execProc(PROC_RUN_SWEEPS, { [PARAMS.refundDelayMinutes]: { type: sql.Int, value: config.refundSimulatedDelayMinutes } });
-  } catch (e) {
-    // A busy agenda or a failed sweep must not hide the list; the next read or timer tick retries (the scheduler logs persistent failures) xd
-    if (typeof (e as { number?: unknown }).number !== 'number') throw e;
-  }
-  // The reading goes through the procedure, which checks that the account may see the patient (guardian rule, 51082) xd
-  const [refundRows] = await execProc<Record<string, any>>(PROC_LIST_PATIENT_REFUNDS, {
-    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId },
+  // D-89: a refund past its delay shows as completed when it is read. The procedure computes that effective state without writing and without waiting for
+  // the agenda lock (038), so a busy agenda cannot hold the read; the sweep that really completes it is requested after the answer, never awaited xd
+  await respondWithRefunds(execProc, requestSweep, req.actor!.accountId, patientId, (items) => res.json(items));
+});
+
+// The refund read with its collaborators passed in (a test seam like the one of scheduler.ts, unchanged in production): it calls only the list procedure,
+// never PROC_RUN_SWEEPS, and asks for the sweep only after the answer was sent, without awaiting it xd
+export async function respondWithRefunds(
+  exec: typeof execProc,
+  askForSweep: () => void,
+  accountId: number,
+  patientId: number,
+  send: (items: RefundItem[]) => void,
+): Promise<void> {
+  const [refundRows] = await exec<Record<string, any>>(PROC_LIST_PATIENT_REFUNDS, {
+    [PARAMS.actorAccountId]: { type: sql.Int, value: accountId },
     [PARAMS.patientId]: { type: sql.Int, value: patientId },
+    [PARAMS.refundDelayMinutesList]: { type: sql.Int, value: config.refundSimulatedDelayMinutes },
   });
   const items: RefundItem[] = (refundRows ?? []).map((r) => ({
     refundId: Number(r.refundId),
@@ -121,8 +129,9 @@ cancellationsRouter.get('/patients/:id/refunds', requirePatient, async (req, res
     requestedAt: iso(r.requestedAt),
     executedAt: r.executedAt === null ? null : iso(r.executedAt),
   }));
-  res.json(items);
-});
+  send(items);
+  askForSweep();
+}
 cancellationsRouter.use(onBadPathEncoding);
 
 // POST /api/staff/appointments/CIT-2026-000110/cancel: reception cancels on the patient's behalf; the actor is the signed-in receptionist xd
