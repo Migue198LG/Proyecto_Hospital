@@ -8,7 +8,7 @@
   D-134 "antes de leer cualquier dato", tal como se aplica (instruccion del dueno, 2026-12-08): la base lee solo la fila de la sesion (por el hash del token) y el rol xd
   de su cuenta, y con personal fuera de la red lanza 51280 sin escribir nada y sin leer el actor xd
   Errores nuevos: 51280 OUTSIDE_HOSPITAL_NETWORK. Bloque reservado 51280-51289 para este archivo xd
-  No cambia ninguna tabla ni columna: docs/07-data-model.md y los generados de exports/ siguen igual xd
+  No cambia ninguna tabla ni columna; solo cambia el texto de sesion_usuario en docs/07-data-model.md, y por eso se regeneran los de exports/ xd
 */
 USE Hospital;
 GO
