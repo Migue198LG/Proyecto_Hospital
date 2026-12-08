@@ -41,6 +41,45 @@ To mention to the instructor; none is changed here.
 11. **UPDATE trigger.** It is INSTEAD OF UPDATE, DELETE and *rejects* the change, so that the log is insert-only. The INSERT one validates the row (D-115). As an extra there is a trigger that *records* in the catalog log.
 12. **Patient's history.** The patient sees it in the app by session. The search by id or full name is shown in SSMS.
 
+## Demonstration script
+
+Rehearsed on 2026-12-08 on a database built from `main` (f3136cc, plus PR 46): every row of the map worked in the app and in SSMS. Follow it in this order on one database, so that no scenario is used twice. Take the e-mails, the doctors' identifiers, and the folios from the final table of `preparar_escenarios_demo.sql` (columns `folio`, `acceso_paciente`, and `acceso_medico`); the ones named here are those of a first run and change with every run. The numbers in "What to say" are those of "Differences between the rubric and the decisions" above.
+
+### Before the class
+
+1. Build the database the same day: `npm run demo:local-reset` on the presenter's laptop or `npm run demo:reset` with Docker (`espanol/DB/pruebas/demo_ssms/README.md`). Prepare the scenarios less than 2 hours before the class and inside the doctors' working hours; otherwise G is inserted directly and cannot start before its time, and the refund bands of A, B, and I move.
+2. Leave the application server stopped until step 3 below.
+3. Staff screens work only from the addresses in `HOSPITAL_NETWORK_CIDRS` (`app/README.md`); check that the browser's address is listed.
+
+### In front of the instructor
+
+| Step | Rubric point | Who | What to do | What is seen | What to say |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Two stored procedures | SSMS, server stopped | Run `01_sp_vencer_citas.sql` (C) and `02_sp_marcar_inasistencias.sql` (E) | Before and after: C becomes "Cancelada por falta de pago" and E "No acudió" | 6 and 1 |
+| 2 | Two triggers | SSMS, server stopped | Run `06_trigger_insert.sql` and `05_trigger_update.sql` (H; both roll back); optionally `10_trigger_bitacora_catalogo.sql` | Errors 51090 and 51100; the log is unchanged | 11 |
+| 3 | Update the status (timer) | Server | Start the server; do not run `03` or `04`, which consume A, B, I, C2, F, D, and E2 | Within a minute the log shows "Sweep: …"; C3 expires about 5 minutes after the preparation | 6 |
+| 4 | Cancel an appointment | Patient A | "Citas", "Cancelar cita" | The 50% preview with the three bands, then "Cancelada por el paciente" and the refund in process | 4 |
+| 5 | Cancel an appointment | Patients B and I | The same | B: 0%. I: 100%, and "Ver seguimiento del reembolso" | 4 |
+| 6 | Cancel an appointment (doctor) | `REC-00001` | "Cancelaciones", F's request with its reason, "Aprobar", "Confirmar aprobación" | "Cancelada por el doctor", 100% refund | 5 |
+| 7 | Update the status | Patient D | "Citas", "Pagar en línea", "Pagar en línea" | "Pago verificado": status 1 to 2 | — |
+| 8 | Update the status and 8 hours (timer) | SSMS | Run `09_barrido_servidor.sql` | The changes to 3 and 7 written by the system (C2, C3, E2) with the local time | 6 and 1 |
+| 9 | Register and deactivate a doctor | `REC-00001` | "Personal", "Registrar personal", "Médico"; fill with fictional data, "Registrar" | The generated identifier and a temporary password shown once | — |
+| 10 | Register and deactivate a doctor | `REC-00001` | "Personal": "Desactivar" DOC-ONC-00030 with a reason, then DOC-ONC-00031 | 00030 is rejected with "Cita que impide la baja" and its folio; 00031 "Se desactivó la cuenta" | 10 |
+| 11 | Generate a prescription | G's doctor (`acceso_medico`) | "Agenda", "Ir a consultas", "Iniciar consulta"; write weight, height, findings, diagnosis, treatment, its duration, 2 or 3 medications with instructions, and the result; wait for "Guardado"; "Cerrar consulta y emitir receta", "Cerrar y emitir receta" | The RCT- folio, the appointment "Atendida", "Ver receta" and "Imprimir receta" (PDF) | 3; the patient receives it printed and does not see it in the portal (D-142) |
+| 12 | Issue the patient's total | `REC-00001` | "Ticket del paciente": 10, then 12 | $2,555.00 and $1,080.00 in 5 lines each | 2 |
+| 13 | Show every prescription the doctor issued | DOC-MGE-00014 | "Recetas" | 6 prescriptions, newest first; SSMS `08` (b) by license and by name | 7 |
+| 14 | Show the doctor the log of their patients | DOC-MGE-00014 | "Bitácora de citas": "Nombre completo" `lucia hernandez ortega`, or "Número de paciente" 12 | 14 movements of 4 doctors; the diagnosis only on the doctor's own appointments; SSMS `08` (a) | 9 |
+| 15 | Show only the doctor's appointments | SSMS | `08_lecturas_rubrica.sql`, part (e) | The appointments of Dr. Andrés Salas Quiroga | 8 |
+| 16 | Patient's appointment history | `lucia.hernandez@correo.demo` | "Citas", "Persona": Lucía Hernández Ortega | 5 appointments in 4 statuses; SSMS `08` (h) | 12 |
+| 17 | Register and deactivate a doctor (database) | SSMS | `07_baja_medico.sql` | 51066 with the folio; 00031 deactivated with its history kept, then reactivated | 10 |
+
+### Known rough spots
+
+- The consultation screen shows "Esta función todavía no está disponible." in the blocks of conditions and allergies, previous consultations, and service results. They are not rubric points.
+- In "Recetas", the two seed prescriptions carry an `REC-` folio and the issued ones `RCT-`, until the seed is corrected.
+- If step 10 already deactivated DOC-ONC-00031, `07_baja_medico.sql` reactivates it first and prints a notice; the run is still valid.
+- "Llegadas de hoy" lists the "Demo Llegada" appointments; any arrival not registered within 15 minutes of its start becomes "No acudió".
+
 ## Not shown yet
 
 - The database reload of `scripts/demo-db.mjs` (the presenter's laptop, D-146) has been tried on SQL Server 2022 in a disposable container; its run on SQL Server 2025 Express with TCP 1433 and mixed mode is still to be done by the presenter.
