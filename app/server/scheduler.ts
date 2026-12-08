@@ -5,7 +5,7 @@ import { PARAMS, PROC_RUN_SWEEPS } from './dbNames.js';
 
 const INTERVAL_MS = 60_000;
 const FIRST_RUN_MS = 10_000;
-const MIN_GAP_MS = 15_000; // a sweep that succeeded less than this ago is not repeated, whoever asks (timer or read) xd
+const MIN_GAP_MS = 15_000; // requestSweep skips a sweep that succeeded less than this ago; the timer tick never does, so a sweep runs at most 60 s apart xd
 
 // Test seams: the procedure caller and the clock, replaced only by the tests; the production behavior is unchanged xd
 let exec: typeof execProc = execProc;
@@ -26,9 +26,10 @@ let inFlight: Promise<void> | undefined;
 const warned = new Set<string>();
 let failing = false;
 
-// One sweep run: expires unpaid holds, marks the automatic consultation no-show (D-91) and completes simulated refunds (D-89, D-38); never two at once xd
+// One sweep run: expires unpaid holds, marks the automatic consultation no-show (D-91) and completes simulated refunds (D-89, D-38); never two at once.
+// The timer calls it directly and ignores MIN_GAP_MS: a read that asked for a sweep at T+46 must not push the next tick from T+60 to T+120 xd
 export async function runOnce(): Promise<void> {
-  if (inFlight || recent()) return;
+  if (inFlight) return;
   inFlight = (async () => {
     try {
       const [counts] = await exec<{ expiredCount?: number; noShowCount?: number; completedRefunds?: number }>(PROC_RUN_SWEEPS, { [PARAMS.refundDelayMinutes]: { type: sql.Int, value: config.refundSimulatedDelayMinutes } });
