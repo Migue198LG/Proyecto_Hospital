@@ -248,7 +248,7 @@ describe('incomplete care (D-92, D-81)', () => {
     const bad = await save(cookie, C1, r0, { heightM: 170 });
     assert.equal(bad.status, 400);
     assert.equal(bad.body.code, 'VALIDATION_ERROR');
-    const r = await call('GET', `${D}/prescriptions/REC-2026-000001`, { cookie, from: INSIDE });
+    const r = await call('GET', `${D}/prescriptions/RCT-2026-000001`, { cookie, from: INSIDE });
     assert.equal(r.status, 404); // valid folio shape, no such prescription in the mock: never 400 xd
   });
 

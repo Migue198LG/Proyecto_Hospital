@@ -664,7 +664,7 @@ EXEC #verificar N'Rubrica 3P: el nombre sin titulo devuelve las mismas 4 filas',
 EXEC #t N'Rubrica 3P: sin nombre ni cedula da 51009', N'EXEC dbo.usp_recetas_emitidas_medico @cedula = NULL, @nombre_completo = NULL;', 51009;
 EXEC #t N'Rubrica 3P: un medico desconocido no devuelve filas', N'DELETE FROM #mis; INSERT INTO #mis EXEC dbo.usp_recetas_emitidas_medico @cedula = ''NO-EXISTE''; IF EXISTS (SELECT 1 FROM #mis) THROW 50001, N''hay filas'', 1;', 0;
 -- Sobre los datos de prueba de 007: el doctor con mas recetas emitidas; las filas coinciden con sus recetas y sus lineas xd
-DECLARE @ced_007 varchar(20) = (SELECT TOP (1) r.cedula_doctor_congelada FROM dbo.receta AS r WHERE r.estado = 'issued' AND r.folio LIKE 'REC-%' GROUP BY r.cedula_doctor_congelada ORDER BY COUNT(*) DESC, r.cedula_doctor_congelada);
+DECLARE @ced_007 varchar(20) = (SELECT TOP (1) r.cedula_doctor_congelada FROM dbo.receta AS r WHERE r.estado = 'issued' AND r.folio LIKE 'RCT-%' GROUP BY r.cedula_doctor_congelada ORDER BY COUNT(*) DESC, r.cedula_doctor_congelada);
 SET @sql = CONCAT(N'DELETE FROM #mis; INSERT INTO #mis EXEC dbo.usp_recetas_emitidas_medico @cedula = ''', @ced_007, N''';');
 EXEC #t N'Rubrica 3P (007): las recetas emitidas del doctor con mas recetas en los datos de prueba', @sql, 0;
 SET @ok = CASE WHEN @ced_007 IS NOT NULL
@@ -672,7 +672,7 @@ SET @ok = CASE WHEN @ced_007 IS NOT NULL
                 AND (SELECT COUNT(*) FROM #mis) = (SELECT COUNT(*) FROM dbo.receta r LEFT JOIN dbo.partida_receta pr ON pr.id_receta = r.id_receta WHERE r.estado = 'issued' AND r.cedula_doctor_congelada = @ced_007)
                 AND NOT EXISTS (SELECT 1 FROM #mis WHERE doctorLicense <> @ced_007 OR diagnosis IS NULL) THEN 1 ELSE 0 END;
 EXEC #verificar N'Rubrica 3P (007): una fila por medicamento y una por receta sin medicamentos, solo emitidas y todas del doctor', @ok, N'las filas no coinciden con las recetas de 007';
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.receta WHERE estado = 'issued' AND folio LIKE 'REC-%' AND duracion_tratamiento = N'Según indicación médica') THEN 1 ELSE 0 END;
+SET @ok = CASE WHEN EXISTS (SELECT 1 FROM dbo.receta WHERE estado = 'issued' AND folio LIKE 'RCT-%' AND duracion_tratamiento = N'Según indicación médica') THEN 1 ELSE 0 END;
 EXEC #verificar N'D-112: las recetas de 007 reciben una duracion neutral (dato de prueba)', @ok, N'las recetas de 007 no tienen la duracion de relleno';
 -- El doctor lee su receta por el folio de la cita xd
 SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_doctor @identificador_doctor = ''', @id_doc, N''', @folio = ''', @f2, N''';');

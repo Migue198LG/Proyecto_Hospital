@@ -190,7 +190,7 @@ FROM dbo.bitacora_historial_consulta WHERE desenlace_consulta = 'completed' AND 
 INSERT INTO dbo.bitacora_historial_consulta (tipo_actor, id_cuenta_actor, ip_cliente, id_cita, folio_cita, fecha_cita, hora_cita, id_paciente, folio_receta, id_doctor, desenlace_consulta, id_especialidad, id_consultorio, fecha_registro)
 VALUES ('system', NULL, NULL, @h_cita, @h_folio, @h_fecha, @h_hora, @h_pac, @h_rec, @h_doc, 'completed', @h_esp, @h_con, '2091-01-01T10:00:00'),
        ('system', NULL, NULL, @h_cita, @h_folio, @h_fecha, @h_hora, @h_pac, @h_rec, @h_doc, 'incomplete', @h_esp, @h_con, '2091-01-01T10:00:01'),
-       ('system', NULL, NULL, @h_cita, @h_folio, @h_fecha, @h_hora, @h_pac, 'REC-2099-999999', @h_doc, 'completed', @h_esp, @h_con, '2091-01-01T10:00:02'),
+       ('system', NULL, NULL, @h_cita, @h_folio, @h_fecha, @h_hora, @h_pac, 'RCT-2099-999999', @h_doc, 'completed', @h_esp, @h_con, '2091-01-01T10:00:02'),
        ('system', NULL, NULL, @h_cita, @h_folio, @h_fecha, @h_hora, @h_pac, @h_rec, @h_doc, 'no_show', @h_esp, @h_con, '2091-01-01T10:00:03');
 DELETE FROM #r_his;
 INSERT INTO #r_his EXEC dbo.usp_listar_historial_consulta @identificador_administrador = @adm, @desde = '2091-01-01', @hasta = '2091-01-01', @total = @t OUTPUT;
