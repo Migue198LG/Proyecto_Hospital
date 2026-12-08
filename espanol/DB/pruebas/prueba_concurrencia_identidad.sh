@@ -322,7 +322,7 @@ WHILE @i < 20
 BEGIN
     SET @i += 1; SET @n = 0;
     BEGIN TRY
-        EXEC dbo.usp_validar_sesion @hash_token = @tv, @minutos_inactividad = NULL;
+        EXEC dbo.usp_validar_sesion @hash_token = @tv, @minutos_inactividad_personal = NULL, @minutos_inactividad_paciente = NULL, @en_red_hospital = 1;
     END TRY
     BEGIN CATCH
         SET @n = ERROR_NUMBER();

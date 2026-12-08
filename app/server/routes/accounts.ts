@@ -6,7 +6,7 @@ import type { AccountStateRequest, StaffAccountStateRequest, UpdateStaffContactR
 import { requireStaffRole } from '../auth.js';
 import { AppError } from '../errors.js';
 import { identity } from '../identity.js';
-import { clientAddress, requireNetworkUnlessDoctor } from '../network.js';
+import { clientAddress } from '../network.js';
 import { changeOwnPassword } from './me.js';
 import { onBadPathEncoding, parseIdText } from './catalog.js';
 
@@ -25,8 +25,8 @@ function reasonOf(value: unknown): string {
 }
 
 // PATCH /api/staff/me/contact: only the contact e-mail and phone of the own employee record (MED-10); any other field is rejected (CA-16).
-// The doctor's profile is a non-clinical function: reachable from outside the hospital network with a session (D-99) xd
-accountsRouter.patch('/me/contact', requireStaffRole('doctor'), requireNetworkUnlessDoctor, async (req, res) => {
+// On site only, like every staff function, the doctor's included (D-122; D-150) xd
+accountsRouter.patch('/me/contact', requireStaffRole('doctor'), async (req, res) => {
   const b = bodyOf(req.body);
   const keys = Object.keys(b);
   if (keys.length !== 2 || !keys.includes('contactEmail') || !keys.includes('phone')) throw new AppError('VALIDATION_ERROR');
@@ -38,9 +38,9 @@ accountsRouter.patch('/me/contact', requireStaffRole('doctor'), requireNetworkUn
   res.status(204).end();
 });
 
-// PATCH /api/staff/me/password: every staff role changes its own password (owner's answer D-150, findings F1/F3/F28; the doctor MED-10). Reception, cash
-// desk and administration stay network-only; the doctor may use it off site (D-99) xd
-accountsRouter.patch('/me/password', requireStaffRole('doctor', 'receptionist', 'cashier', 'administrator'), requireNetworkUnlessDoctor, async (req, res) => {
+// PATCH /api/staff/me/password: every staff role changes its own password (owner's answer D-150, findings F1/F3/F28; the doctor MED-10). On site only for every
+// staff role, the doctor's included (D-122; D-150) xd
+accountsRouter.patch('/me/password', requireStaffRole('doctor', 'receptionist', 'cashier', 'administrator'), async (req, res) => {
   await changeOwnPassword(req.sessionTokenHash!, req.body, req.actor!.mustChangePassword);
   res.status(204).end();
 });

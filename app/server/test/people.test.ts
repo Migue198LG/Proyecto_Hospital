@@ -10,7 +10,8 @@ process.env.USE_MOCKS = 'true';
 process.env.HOSPITAL_NETWORK_CIDRS = '10.0.0.0/8';
 process.env.TRUSTED_PROXIES = '127.0.0.1/32, ::1/128';
 process.env.APP_ORIGIN = 'http://localhost:3000';
-process.env.SESSION_IDLE_MINUTES = '';
+process.env.SESSION_IDLE_MINUTES_STAFF = '';
+process.env.SESSION_IDLE_MINUTES_PATIENT = '';
 
 const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD, setMockDoctorHasAppointments } = await import('../identityMock.js');

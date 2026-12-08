@@ -9,7 +9,7 @@
   Redefine: usp_recetas_emitidas_medico (018; la busqueda por nombre ya no distingue acentos), usp_citas_por_nombre_medico (017; acepta el titulo, usa la etiqueta
   del catalogo y excluye las pendientes con la ventana clinica vencida) y usp_listar_reembolsos_paciente (013; parametro nuevo @retraso_minutos al final, estado
   efectivo sin escribir ni tomar candados) xd
-  Errores: se reusan 51009, 51016, 51022, 51082, 51180, 51181 y 51242. Bloque provisional 51300-51309 reservado para este bloque, sin uso por ahora xd
+  Errores: se reusan 51009, 51016, 51022, 51082, 51180, 51181 y 51242. Su bloque provisional 51300-51309 no se uso y paso al bloque 4; la reserva de este archivo es 51320-51339 (glosario.md) xd
   Retirados y no reutilizables: 51120, 51127, 51128, 51171, 51132, 51194, 51195 y 51230-51240 xd
   No cambia ninguna tabla ni columna: docs/07-data-model.md y los generados de exports/ siguen igual xd
 */

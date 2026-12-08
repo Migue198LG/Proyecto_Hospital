@@ -1,7 +1,7 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // The doctor's own records for the rubric (038_rubrica_3p.sql): the log of the appointments of a patient the doctor has (D-114, D-117) and the whole
-// history of the prescriptions the doctor issued (D-122, D-142). Mounted under /api/staff behind the hospital-network check of app.ts (D-41); neither route is
-// in the off-site list of network.ts. The doctor is the institutional identifier of the session, never a value of the request (D-87). xd
+// history of the prescriptions the doctor issued (D-122, D-142). Mounted under /api/staff behind the hospital-network check of app.ts, with no exception for any
+// role or route (D-41; D-122; D-134). The doctor is the institutional identifier of the session, never a value of the request (D-87). xd
 import { Router } from 'express';
 import type { Request } from 'express';
 import type { DoctorPatientLogItem, DoctorPrescriptionListItem, LogPage } from '../../shared/contract.js';

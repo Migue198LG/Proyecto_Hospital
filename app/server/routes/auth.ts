@@ -43,7 +43,7 @@ export function toSessionInfo(a: Actor): SessionInfo {
   return { role: a.role, displayName: a.displayName, identifier: a.identifier, patients: a.patients, mustChangePassword: a.mustChangePassword };
 }
 
-// POST /api/auth/login: format, throttle (D-103), credential, Argon2id, then state and network, then the session (RNF-11, CA-01 to CA-06) xd
+// POST /api/auth/login: format, throttle (D-103), credential, Argon2id, then state, then the session (RNF-11, CA-01 to CA-06). A staff identifier from outside the hospital network is refused before all of it (D-134) xd
 authRouter.post('/login', async (req, res) => {
   const body = req.body as Partial<LoginRequest> | null;
   if (typeof body !== 'object' || body === null || Array.isArray(body) || typeof body.password !== 'string' || body.password.length === 0 || body.password.length > PASSWORD_MAX_LENGTH) {
@@ -51,6 +51,9 @@ authRouter.post('/login', async (req, res) => {
   }
   const parsed = parseAccess(body.access);
   if (!parsed) throw new AppError('LOGIN_FORMAT_INVALID');
+  // D-134: a staff identifier from outside the hospital network is refused before any read (lock key, throttle, credential) and before Argon2;
+  // the answer is the same whether the account exists, is active or the password is right, and nothing is recorded or counted xd
+  if (parsed.kind === 'staff' && !isInsideHospitalNetwork(req)) throw new AppError('OUTSIDE_HOSPITAL_NETWORK');
   const ip = clientAddress(req) ?? null;
   const { maxAttempts, windowMinutes } = config.loginThrottle;
   const password = body.password;
@@ -76,8 +79,8 @@ authRouter.post('/login', async (req, res) => {
       await identity.recordFailure(credential.accountId, parsed.access, ip); // RNF-11: with the internal key when it matched xd
       throw new AppError('ACCOUNT_INACTIVE');
     }
-    // Reception, cash desk and administration only from the hospital network, checked after the credential (RNF-11); the patient and the doctor from anywhere (D-41; D-99) xd
-    if ((config.staffRolesNetworkOnly as string[]).includes(credential.role) && !isInsideHospitalNetwork(req)) throw new AppError('OUTSIDE_HOSPITAL_NETWORK');
+    // Defense after the credential: every non-patient role needs the hospital network (D-41; D-122); it covers a staff account reached with an e-mail xd
+    if (credential.role !== 'patient' && !isInsideHospitalNetwork(req)) throw new AppError('OUTSIDE_HOSPITAL_NETWORK');
     const newHash = needsRehash(credential.passwordHash) ? await hashPassword(password) : null;
     const { token, hash } = newToken();
     let actor: Actor;

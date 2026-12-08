@@ -361,7 +361,7 @@ Identidad de inicio de sesión de toda persona que ingresa. Cada cuenta tiene ex
 
 ### user_session
 
-Sesión del lado del servidor de una cuenta que inició sesión (SPEC-009; D-51). El navegador guarda solo un token aleatorio opaco; esta tabla guarda el hash SHA-256 de ese token, de modo que leer la base de datos nunca produce un token utilizable. La sesión se crea al iniciar sesión, se refresca en cada petición validada y se revoca (nunca se borra) al cerrar sesión (D-65), al desactivar la cuenta (SPEC-004), al cambiar su contraseña o al vencer. Los tiempos de inactividad y de vida máxima y si una cuenta puede tener varias sesiones a la vez están abiertos (Q-2; P-10), así que las columnas de vencimiento admiten nulo y un nulo desactiva ese límite. Está pendiente el visto bueno del dueño de preferir esta tabla frente a una columna de versión de sesión en la cuenta (SPEC-009).
+Sesión del lado del servidor de una cuenta que inició sesión (SPEC-009; D-51). El navegador guarda solo un token aleatorio opaco; esta tabla guarda el hash SHA-256 de ese token, de modo que leer la base de datos nunca produce un token utilizable. La sesión se crea al iniciar sesión, se refresca en cada petición validada y se revoca (nunca se borra) al cerrar sesión (D-65), al desactivar la cuenta (SPEC-004), al cambiar su contraseña o al vencer. El límite de inactividad es de 15 minutos para el personal y 30 para los pacientes (D-135) y la vida máxima es de 8 horas (D-103); los límites de inactividad se pasan al validar y la vida máxima al iniciar sesión, donde fija `expires_at` (un ajuste vacío desactiva uno, solo para pruebas); si una cuenta puede tener varias sesiones a la vez sigue abierto (P-10). Está pendiente el visto bueno del dueño de preferir esta tabla frente a una columna de versión de sesión en la cuenta (SPEC-009).
 
 | Columna | Tipo | Nulo | Predeterminado | Clave | Restricciones | Descripción |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -369,7 +369,7 @@ Sesión del lado del servidor de una cuenta que inició sesión (SPEC-009; D-51)
 | user_account_id | int | no | | FK → user_account.user_account_id | | Cuenta dueña de la sesión; solo la llave interna (RN-44) |
 | token_hash | binary(32) | no | | | UQ uq_user_session_token_hash | SHA-256 del token opaco de 32 bytes; el token nunca llega a la base de datos |
 | created_at | datetime2(3) | no | SYSUTCDATETIME() | | | Instante de inicio de sesión en UTC |
-| last_activity_at | datetime2(3) | no | | | CK last_activity_at >= created_at | Última petición validada en UTC; sirve para el vencimiento por inactividad cuando Q-2 fije un límite |
+| last_activity_at | datetime2(3) | no | | | CK last_activity_at >= created_at | Última petición validada en UTC; sirve para el vencimiento por inactividad (D-135: 15 minutos para el personal y 30 para el paciente); una petición de personal desde fuera de la red del hospital no la renueva (D-134) |
 | expires_at | datetime2(3) | sí | | | CK expires_at is null or expires_at > created_at | Límite de vida absoluta en UTC; nulo significa sin límite absoluto hasta Q-2 |
 | revoked_at | datetime2(3) | sí | | | CK revoked_at and revocation_reason are both null or both present, and revoked_at >= created_at | Instante en que la sesión dejó de valer; nunca se borra una vez puesto |
 | revocation_reason | varchar(24) | sí | | | CK revocation_reason in (logout, account_deactivated, password_changed, idle_expired, absolute_expired) | Por qué se revocó la sesión |

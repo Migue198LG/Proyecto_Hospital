@@ -28,6 +28,13 @@ export interface Credential {
   isActive: boolean;
 }
 
+// What the database needs to validate a session (D-134, D-135): idle limits per role group (null: off for that group) and the network position xd
+export interface SessionCheck {
+  staffIdleMinutes: number | null;
+  patientIdleMinutes: number | null;
+  insideHospitalNetwork: boolean;
+}
+
 export interface IdentityService {
   getCredential(access: string): Promise<Credential | undefined>;
   recordFailure(accountId: number | null, access: string, ip: string | null): Promise<void>;
@@ -37,8 +44,8 @@ export interface IdentityService {
   accessLockRemainingMs(access: string, maxAttempts: number, lockMinutes: number): Promise<number>;
   // Throws AppError ACCOUNT_INACTIVE or PASSWORD_STALE (the route answers LOGIN_FAILED for the second one) xd
   startSession(accountId: number, verifiedHash: string, tokenHash: Buffer, ip: string | null, maxMinutes: number | null, newHash: string | null): Promise<Actor>;
-  // Throws AppError SESSION_INVALID xd
-  validateSession(tokenHash: Buffer, idleMinutes: number | null): Promise<Actor>;
+  // Throws AppError SESSION_INVALID, or OUTSIDE_HOSPITAL_NETWORK for a staff session used from outside (D-134: nothing is refreshed or revoked) xd
+  validateSession(tokenHash: Buffer, check: SessionCheck): Promise<Actor>;
   endSession(tokenHash: Buffer): Promise<void>;
   sessionCredential(tokenHash: Buffer): Promise<{ accountId: number; passwordHash: string }>;
   changePassword(tokenHash: Buffer, currentHash: string, newHash: string, revokeOthers: boolean): Promise<void>;
