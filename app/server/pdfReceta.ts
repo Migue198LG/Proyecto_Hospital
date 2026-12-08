@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-// PDF of the final prescription (D-52, D-90; RN-67) with pdfkit, in its own file: the other PDFs of the server live in pdf.ts. The content is PROVISIONAL (MED-09):
+// PDF of the prescription the doctor issued (D-142, D-90) with pdfkit, in its own file: the other PDFs of the server live in pdf.ts. The content is PROVISIONAL (MED-09):
 // folio, issue date, patient and age, doctor and professional license, findings, diagnosis, treatment and its duration, medications with their instructions,
 // the indicated services as plain text (D-77), and observations. It only prints what the database froze at closure; it reads nothing else. xd
 import PDFDocument from 'pdfkit';

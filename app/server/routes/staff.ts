@@ -1,10 +1,10 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 import { Router } from 'express';
-import type { AdminReviewItem, ArrivalItem, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorAgendaItem, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, ReceptionFollowUpItem, RegisterArrivalRequest, RegisterArrivalResponse } from '../../shared/contract.js';
+import type { ArrivalItem, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorAgendaItem, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, ReceptionFollowUpItem, RegisterArrivalRequest, RegisterArrivalResponse } from '../../shared/contract.js';
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, getPool, sql } from '../db.js';
-import { PARAMS, PROC_DECIDE_CANCELLATION_REQUEST, PROC_REGISTER_ARRIVAL, PROC_REQUEST_DOCTOR_CANCELLATION, VIEW_DOCTOR_CANCELLATION_REQUESTS, VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN, VIEW_RECEPTION_CANCELLATION_REQUESTS, VIEW_ADMIN_REVIEW, VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_ARRIVALS, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
+import { PARAMS, PROC_DECIDE_CANCELLATION_REQUEST, PROC_REGISTER_ARRIVAL, PROC_REQUEST_DOCTOR_CANCELLATION, VIEW_DOCTOR_CANCELLATION_REQUESTS, VIEW_DOCTOR_CANCELLATION_REQUESTS_DOCTOR_COLUMN, VIEW_RECEPTION_CANCELLATION_REQUESTS, VIEW_DOCTOR_AGENDA, VIEW_RECEPTION_ARRIVALS, VIEW_RECEPTION_FOLLOW_UP } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { requireHospitalNetworkForStaff, requireNetworkUnlessDoctor } from '../network.js';
@@ -70,23 +70,6 @@ staffRouter.get('/reception-follow-up', requireStaffRole('receptionist'), async 
     room: room(r.consultorio),
     startAt: `${isoDate(r.fecha_local)}T${hhmmss(r.hora_inicio_local)}-06:00`,
     minutesElapsed: Number(r.minutos_transcurridos),
-  }));
-  res.json(items);
-});
-
-// Items waiting for the administrator: sale cancellations, sale incidents, repeated custom services xd
-staffRouter.get('/admin-review', requireStaffRole('administrator'), async (_req, res) => {
-  if (config.useMocks) return res.json(mocks.listAdminReview());
-  const result = await (await getPool())
-    .request()
-    .query(`SELECT tipo_revision, id_referencia, fecha, descripcion, ocurrencias, estado FROM ${VIEW_ADMIN_REVIEW} ORDER BY fecha DESC`);
-  const items: AdminReviewItem[] = result.recordset.map((r) => ({
-    kind: r.tipo_revision,
-    referenceId: Number(r.id_referencia),
-    date: r.fecha instanceof Date ? toOffsetIso(r.fecha) : String(r.fecha),
-    description: r.descripcion,
-    occurrences: Number(r.ocurrencias),
-    status: r.estado,
   }));
   res.json(items);
 });

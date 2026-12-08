@@ -1,26 +1,28 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-// In-hospital service purchases (D-94 phase 9; D-105 to D-111; 021_d94_servicios_hospital.sql and 031), lane servicios-c. Mounted under /api/staff behind the
+// In-hospital service purchases (D-94 phase 9; D-109; 021_d94_servicios_hospital.sql and 031), lane servicios-c. Mounted under /api/staff behind the
 // hospital network check of app.ts (RNF-03, D-41); each route runs session and role before reading anything, and the actor of every procedure is the session's
 // institutional identifier (D-87), never a value of the request. Reception registers and reschedules purchases and reads their derived label (REC-23); the
-// cashier lists what it may collect and sells medications with service lines (the procedure of 012 extended by 021); the administrator reads and reviews
-// the «Servicio realizado sin pagar» incidents (D-107). Reception and the cashier never see results or clinical data. Mock mode keeps a small in-memory store:
-// it checks shapes, roles and idempotency, not the time rules, which the SQL test proves (prueba_compras_servicios_hospital.sql) xd
+// cashier lists what it may collect and sells medications with the collection of those purchases (the procedure of 012 extended by 021). Reception and the cashier
+// never see results or clinical data. Mock mode keeps a small in-memory store: it checks shapes, roles and idempotency, not the time rules, which the SQL test
+// proves (prueba_compras_servicios_hospital.sql) xd
 import { Router } from 'express';
 import type { Request } from 'express';
 import type {
   CashierReceiptServiceLine, CashierServiceLine, CashierServicePurchase, CashierServiceSaleLine, CashierServiceSaleRequest, CashierServiceSaleResponse,
-  ServicePaymentIncident, ServicePurchaseLineRequest, ServicePurchaseRequest, ServicePurchaseRequestLine, ServicePurchaseResponse, ServicePurchaseStatus,
+  ServicePurchaseLineRequest, ServicePurchaseRequest, ServicePurchaseRequestLine, ServicePurchaseResponse, ServicePurchaseStatus,
   ServiceRescheduleResponse,
 } from '../../shared/contract.js';
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, getPool, sql } from '../db.js';
 import {
-  PROC_ADMIN_REVIEW_SERVICE_INCIDENT, PROC_CASHIER_COLLECT_SALE, PROC_RECEPTION_REGISTER_SERVICE_PURCHASE, PROC_RECEPTION_RESCHEDULE_SERVICE_REQUEST,
-  VIEW_ADMIN_SERVICE_INCIDENTS, VIEW_CASHIER_RECEIPT_SERVICE_LINES, VIEW_CASHIER_RECEIPTS, VIEW_CASHIER_SERVICE_LINES, VIEW_CASHIER_SERVICE_PURCHASES,
+  PROC_CASHIER_COLLECT_SALE, PROC_RECEPTION_REGISTER_SERVICE_PURCHASE, PROC_RECEPTION_RESCHEDULE_SERVICE_REQUEST,
+  VIEW_CASHIER_RECEIPT_SERVICE_LINES, VIEW_CASHIER_RECEIPTS, VIEW_CASHIER_SERVICE_LINES, VIEW_CASHIER_SERVICE_PURCHASES,
   VIEW_RECEPTION_SERVICE_PURCHASE_STATUS,
 } from '../dbNames.js';
 import { AppError } from '../errors.js';
+import { hospitalPrescriptionPatient, listCashierMedications } from '../adminMock.js';
+import { findCatalogService } from '../servicesMock.js';
 import { toOffsetIso } from '../time.js';
 import { isId, onBadPathEncoding, parseIdText } from './catalog.js';
 
@@ -93,7 +95,7 @@ export function parseServicePurchaseBody(raw: unknown): ServicePurchaseRequest {
   return out;
 }
 
-const SALE_KEYS = new Set(['collectionToken', 'expectedTotal', 'patientId', 'walkInCustomerId', 'buyerName', 'lines', 'prescriptionSource', 'prescriptionFolio', 'prescriptionConfirmed', 'antibioticRecorded', 'validityAndBalanceConfirmed', 'documentAction']);
+const SALE_KEYS = new Set(['collectionToken', 'expectedTotal', 'patientId', 'walkInCustomerId', 'buyerName', 'lines', 'prescriptionSource', 'prescriptionFolio', 'prescriptionConfirmed', 'antibioticRecorded']);
 
 function parseSaleLine(l: unknown): CashierServiceSaleLine {
   const o = bodyOf(l);
@@ -106,24 +108,13 @@ function parseSaleLine(l: unknown): CashierServiceSaleLine {
     if (!isId(o.requestId)) throw new AppError('VALIDATION_ERROR');
     return { requestId: o.requestId };
   }
-  if (keys.includes('serviceId') && keys.every((k) => ['serviceId', 'specialtyId', 'description', 'reason'].includes(k))) {
-    if (!isId(o.serviceId, MAX_SMALLINT)) throw new AppError('VALIDATION_ERROR');
-    if (o.specialtyId !== undefined && !isId(o.specialtyId, MAX_SMALLINT)) throw new AppError('VALIDATION_ERROR');
-    for (const k of ['description', 'reason'] as const) {
-      const v = o[k];
-      if (v !== undefined && (typeof v !== 'string' || v.trim().length < 1 || v.trim().length > 300)) throw new AppError('VALIDATION_ERROR');
-    }
-    const line: { serviceId: number; specialtyId?: number; description?: string; reason?: string } = { serviceId: o.serviceId };
-    if (o.specialtyId !== undefined) line.specialtyId = o.specialtyId as number;
-    if (o.description !== undefined) line.description = (o.description as string).trim();
-    if (o.reason !== undefined) line.reason = (o.reason as string).trim();
-    return line;
-  }
   throw new AppError('VALIDATION_ERROR');
 }
 
-// POST /cashier/service-sales: the body of /cashier/sales with three kinds of line; at least one service line (a sale of medications only keeps using
-// /cashier/sales); no repeated medication or request; a buyer who only gives a name cannot buy services (SERVICE_BUYER_MISMATCH, as the database) xd
+// POST /cashier/service-sales: the body of /cashier/sales with two kinds of line; at least one service line (a sale of medications only keeps using
+// /cashier/sales); no repeated medication or request; a buyer who only gives a name cannot buy services (SERVICE_BUYER_MISMATCH, as the database). xd
+// Unlike /cashier/sales, the buyer is always sent: the service lines come from one buyer's list, and with a hospital prescription that buyer must be xd
+// the prescription's patient (PRESCRIPTION_PATIENT_MISMATCH from the database) xd
 export function parseServiceSaleBody(raw: unknown): CashierServiceSaleRequest {
   const b = bodyOf(raw);
   if (Object.keys(b).some((k) => !SALE_KEYS.has(k))) throw new AppError('VALIDATION_ERROR');
@@ -142,15 +133,13 @@ export function parseServiceSaleBody(raw: unknown): CashierServiceSaleRequest {
   if (b.buyerName !== undefined) throw new AppError('SERVICE_BUYER_MISMATCH');
   if (b.prescriptionSource !== undefined && b.prescriptionSource !== 'hospital' && b.prescriptionSource !== 'external') throw new AppError('VALIDATION_ERROR');
   if (b.prescriptionFolio !== undefined && (typeof b.prescriptionFolio !== 'string' || b.prescriptionFolio.length < 1 || b.prescriptionFolio.length > 20)) throw new AppError('VALIDATION_ERROR');
-  if (b.documentAction !== undefined && b.documentAction !== 'stamped_returned' && b.documentAction !== 'retained') throw new AppError('VALIDATION_ERROR');
   const out: CashierServiceSaleRequest = { collectionToken: b.collectionToken, expectedTotal: b.expectedTotal, lines };
   if (b.patientId !== undefined) out.patientId = b.patientId as number;
   if (b.walkInCustomerId !== undefined) out.walkInCustomerId = b.walkInCustomerId as number;
   if (b.prescriptionSource !== undefined) out.prescriptionSource = b.prescriptionSource;
   if (b.prescriptionFolio !== undefined) out.prescriptionFolio = b.prescriptionFolio as string;
-  const flags = { prescriptionConfirmed: optionalFlag(b.prescriptionConfirmed), antibioticRecorded: optionalFlag(b.antibioticRecorded), validityAndBalanceConfirmed: optionalFlag(b.validityAndBalanceConfirmed) };
+  const flags = { prescriptionConfirmed: optionalFlag(b.prescriptionConfirmed), antibioticRecorded: optionalFlag(b.antibioticRecorded) };
   for (const [k, v] of Object.entries(flags)) if (v !== undefined) (out as unknown as Record<string, unknown>)[k] = v;
-  if (b.documentAction !== undefined) out.documentAction = b.documentAction;
   return out;
 }
 
@@ -162,12 +151,7 @@ export function purchaseLinesJson(lines: ServicePurchaseLineRequest[]): string {
 export function saleLinesJson(lines: CashierServiceSaleLine[]): string {
   return JSON.stringify(lines.map((l) => {
     if ('medicationId' in l) return { idMedicamento: l.medicationId, cantidad: l.quantity };
-    if ('requestId' in l) return { idSolicitudServicio: l.requestId };
-    const o: Record<string, unknown> = { idServicio: l.serviceId };
-    if (l.specialtyId !== undefined) o.idEspecialidad = l.specialtyId;
-    if (l.description !== undefined) o.descripcion = l.description;
-    if (l.reason !== undefined) o.motivo = l.reason;
-    return o;
+    return { idSolicitudServicio: l.requestId };
   }));
 }
 
@@ -176,8 +160,8 @@ export function saleLinesJson(lines: CashierServiceSaleLine[]): string {
 function toRequestLine(r: Record<string, unknown>): ServicePurchaseRequestLine {
   return {
     requestId: Number(r.requestId), serviceId: Number(r.serviceId), service: String(r.service), laboratory: String(r.laboratory),
-    startAt: isoOrNull(r.startAt), endAt: isoOrNull(r.endAt), state: String(r.state), price: Number(r.price), payBefore: Boolean(r.payBefore),
-    collectibleUntil: isoOrNull(r.collectibleUntil),
+    startAt: iso(r.startAt), endAt: iso(r.endAt), state: String(r.state), price: Number(r.price),
+    collectibleUntil: iso(r.collectibleUntil),
   };
 }
 
@@ -192,32 +176,21 @@ function toStatus(r: Record<string, unknown>): ServicePurchaseStatus {
 function toCashierPurchase(r: Record<string, unknown>): CashierServicePurchase {
   return {
     folio: String(r.folio), registeredAt: iso(r.registeredAt), patientId: numOrNull(r.patientId), customerId: numOrNull(r.customerId), customer: String(r.customer),
-    customerKind: r.customerKind as CashierServicePurchase['customerKind'], amount: Number(r.amount), pendingCount: Number(r.pendingCount), mandatoryCount: Number(r.mandatoryCount),
+    customerKind: r.customerKind as CashierServicePurchase['customerKind'], amount: Number(r.amount), pendingCount: Number(r.pendingCount),
   };
 }
 
 function toCashierLine(r: Record<string, unknown>): CashierServiceLine {
   return {
-    folio: String(r.folio), requestId: Number(r.requestId), service: String(r.service), laboratory: String(r.laboratory), startAt: isoOrNull(r.startAt), endAt: isoOrNull(r.endAt),
-    price: Number(r.price), payBefore: Boolean(r.payBefore), state: String(r.state), stateLabel: String(r.stateLabel), collectibleUntil: isoOrNull(r.collectibleUntil),
-    incidentState: (textOrNull(r.incidentState) as CashierServiceLine['incidentState']), mandatory: Boolean(r.mandatory),
+    folio: String(r.folio), requestId: Number(r.requestId), service: String(r.service), laboratory: String(r.laboratory), startAt: iso(r.startAt), endAt: iso(r.endAt),
+    price: Number(r.price), state: String(r.state), stateLabel: String(r.stateLabel), collectibleUntil: isoOrNull(r.collectibleUntil),
   };
 }
 
 function toReceiptServiceLine(r: Record<string, unknown>): CashierReceiptServiceLine {
   return {
     lineNumber: Number(r.lineNumber), requestId: Number(r.requestId), serviceFolio: String(r.serviceFolio), service: String(r.service), laboratory: String(r.laboratory),
-    startAt: isoOrNull(r.startAt), endAt: isoOrNull(r.endAt), state: String(r.state), unitPrice: Number(r.unitPrice),
-  };
-}
-
-function toIncident(r: Record<string, unknown>): ServicePaymentIncident {
-  return {
-    incidentId: Number(r.incidentId), folio: String(r.folio), requestId: Number(r.requestId), customer: String(r.customer),
-    customerKind: r.customerKind as ServicePaymentIncident['customerKind'], service: String(r.service), laboratory: String(r.laboratory),
-    technician: textOrNull(r.technician), performedAt: isoOrNull(r.performedAt), amount: Number(r.amount), state: r.state as ServicePaymentIncident['state'],
-    stateLabel: String(r.stateLabel), recordedBy: String(r.recordedBy), recordedAt: iso(r.recordedAt), reason: String(r.reason), paidSaleFolio: textOrNull(r.paidSaleFolio),
-    paidAt: isoOrNull(r.paidAt), reviewer: textOrNull(r.reviewer), reviewedAt: isoOrNull(r.reviewedAt), reviewReason: textOrNull(r.reviewReason),
+    startAt: iso(r.startAt), endAt: iso(r.endAt), state: String(r.state), unitPrice: Number(r.unitPrice),
   };
 }
 
@@ -225,14 +198,8 @@ function toIncident(r: Record<string, unknown>): ServicePaymentIncident {
 
 interface MockRequest extends ServicePurchaseRequestLine { folio: string; patientId: number | null; customerId: number | null; paid: boolean }
 interface MockPurchase { key: string; folio: string; patientId: number | null; customerId: number | null; registeredAt: string; signature: string; requestIds: number[] }
-const MOCK_CATALOG: Record<number, { name: string; price: number; payBefore: boolean; custom: boolean }> = {
-  1: { name: 'Toma de signos vitales', price: 150, payBefore: true, custom: false },
-  2: { name: 'Vacunación infantil', price: 400, payBefore: false, custom: false },
-  3: { name: 'Servicio personalizado', price: 100, payBefore: true, custom: true },
-};
 let mockPurchases = new Map<string, MockPurchase>();
 let mockRequests = new Map<number, MockRequest>();
-let mockIncidents = new Map<number, ServicePaymentIncident>();
 let mockSales = new Map<string, { signature: string; response: CashierServiceSaleResponse }>();
 let mockNext = { request: 1, folio: 1, sale: 1 };
 
@@ -241,17 +208,6 @@ export function resetServicesHospitalMock(): void {
   mockRequests = new Map();
   mockSales = new Map();
   mockNext = { request: 1, folio: 1, sale: 1 };
-  // A performed pay-after service of patient 1 left unpaid, with its system incident (D-105) xd
-  mockRequests.set(900, {
-    requestId: 900, folio: 'SRV-2026-000900', patientId: 1, customerId: null, serviceId: 2, service: 'Vacunación infantil', laboratory: 'Laboratorio de Pediatría',
-    startAt: '2026-12-04T10:00:00-06:00', endAt: '2026-12-04T11:00:00-06:00', state: 'performed', price: 400, payBefore: false, collectibleUntil: null, paid: false,
-  });
-  mockIncidents = new Map([[1, {
-    incidentId: 1, folio: 'SRV-2026-000900', requestId: 900, customer: 'Paciente Demo', customerKind: 'patient', service: 'Vacunación infantil',
-    laboratory: 'Laboratorio de Pediatría', technician: 'Técnico Demo', performedAt: '2026-12-04T11:00:00-06:00', amount: 400, state: 'pending', stateLabel: 'Pendiente',
-    recordedBy: 'system', recordedAt: '2026-12-04T21:00:00-06:00', reason: 'Servicio realizado sin pagar', paidSaleFolio: null, paidAt: null, reviewer: null, reviewedAt: null,
-    reviewReason: null,
-  }]]);
 }
 resetServicesHospitalMock();
 
@@ -266,8 +222,9 @@ function mockRegister(input: ServicePurchaseRequest): { body: ServicePurchaseRes
     if (found.signature !== signature) throw new AppError('SERVICE_REGISTRATION_KEY_CONFLICT');
     return { body: view(found, true), created: false };
   }
-  const items = input.lines.map((l) => ({ l, s: MOCK_CATALOG[l.serviceId] }));
-  if (items.some((x) => !x.s || x.s.custom)) throw new AppError('SERVICE_NOT_SELLABLE'); // D-108: reception does not offer the custom service xd
+  // The ids and prices are the ones of GET /api/services/catalog (R1) xd
+  const items = input.lines.map((l) => ({ l, s: findCatalogService(l.serviceId) }));
+  if (items.some((x) => !x.s)) throw new AppError('SERVICE_NOT_SELLABLE');
   const total = items.reduce((sum, x) => sum + x.s!.price, 0);
   if (Math.round(total * 100) !== Math.round(input.expectedTotal * 100)) throw new AppError('SALE_TOTAL_CHANGED');
   const folio = `SRV-2026-${String(mockNext.folio++).padStart(6, '0')}`;
@@ -277,9 +234,9 @@ function mockRegister(input: ServicePurchaseRequest): { body: ServicePurchaseRes
     const start = new Date(l.startAt);
     const startAt = toOffsetIso(start);
     mockRequests.set(id, {
-      requestId: id, folio, patientId: purchase.patientId, customerId: purchase.customerId, serviceId: l.serviceId, service: s!.name, laboratory: 'Laboratorio de Servicios generales',
-      startAt, endAt: toOffsetIso(new Date(start.getTime() + 3_600_000)), state: s!.payBefore ? 'pending_collection' : 'to_perform', price: s!.price, payBefore: s!.payBefore,
-      collectibleUntil: s!.payBefore ? toOffsetIso(new Date(start.getTime() + 900_000)) : null, paid: false,
+      requestId: id, folio, patientId: purchase.patientId, customerId: purchase.customerId, serviceId: l.serviceId, service: s!.name, laboratory: s!.laboratory,
+      startAt, endAt: toOffsetIso(new Date(start.getTime() + 3_600_000)), state: 'pending_collection', price: s!.price,
+      collectibleUntil: toOffsetIso(new Date(start.getTime() + 900_000)), paid: false,
     });
     purchase.requestIds.push(id);
   }
@@ -297,7 +254,13 @@ function mockSale(input: CashierServiceSaleRequest, cashier: string): { body: Ca
   const lines: CashierReceiptServiceLine[] = [];
   let total = 0;
   input.lines.forEach((l, i) => {
-    if ('medicationId' in l) { total += 10 * l.quantity; return; }
+    if ('medicationId' in l) {
+      // The real unit price of the medication (C6), as the database charges it xd
+      const m = listCashierMedications().find((x) => x.medicationId === l.medicationId);
+      if (!m) throw new AppError('MEDICATION_UNAVAILABLE');
+      total += Math.round(l.quantity * m.unitPrice * 100) / 100;
+      return;
+    }
     if ('requestId' in l) {
       const r = mockRequests.get(l.requestId);
       if (!r) throw new AppError('SERVICE_PURCHASE_NOT_FOUND');
@@ -307,27 +270,21 @@ function mockSale(input: CashierServiceSaleRequest, cashier: string): { body: Ca
       lines.push({ lineNumber: i + 1, requestId: r.requestId, serviceFolio: r.folio, service: r.service, laboratory: r.laboratory, startAt: r.startAt, endAt: r.endAt, state: r.state === 'pending_collection' ? 'to_perform' : r.state, unitPrice: r.price });
       return;
     }
-    const s = MOCK_CATALOG[l.serviceId];
-    if (!s) throw new AppError('SERVICE_NOT_SELLABLE');
-    if (s.custom !== (l.description !== undefined && l.reason !== undefined) || (!s.custom && (l.description !== undefined || l.reason !== undefined))) throw new AppError('VALIDATION_ERROR');
-    total += s.price;
-    lines.push({ lineNumber: i + 1, requestId: 0, serviceFolio: 'SRV-2026-999999', service: s.name, laboratory: 'Laboratorio de Servicios generales', startAt: null, endAt: null, state: 'to_perform', unitPrice: s.price });
   });
-  // PROVISIONAL (no ID 16, reading (a)): the day sale must include the buyer's performed unpaid services with a pending or reviewed incident xd
-  const owed = [...mockIncidents.values()].filter((x) => x.state !== 'paid_later' && mockRequests.get(x.requestId)?.patientId === (input.patientId ?? -1));
+  // D-119 point 3: a hospital prescription is sold only in the name of its patient xd
+  const rxPatient = input.prescriptionSource === 'hospital' && input.prescriptionFolio !== undefined ? hospitalPrescriptionPatient(input.prescriptionFolio) : undefined;
+  if (rxPatient !== undefined && input.patientId !== rxPatient) throw new AppError('PRESCRIPTION_PATIENT_MISMATCH');
   const collected = new Set(input.lines.filter((l): l is { requestId: number } => 'requestId' in l).map((l) => l.requestId));
-  if (owed.some((x) => !collected.has(x.requestId))) throw new AppError('SERVICE_MANDATORY_CHARGE_MISSING');
   if (Math.round(total * 100) !== Math.round(input.expectedTotal * 100)) throw new AppError('SALE_TOTAL_CHANGED');
   const folio = `VTA-2026-${String(900000 + mockNext.sale++).padStart(6, '0')}`;
   for (const id of collected) {
     const r = mockRequests.get(id)!;
     r.paid = true;
     if (r.state === 'pending_collection') r.state = 'to_perform';
-    for (const inc of mockIncidents.values()) if (inc.requestId === id && inc.state !== 'paid_later') Object.assign(inc, { state: 'paid_later', stateLabel: 'Pagada después', paidSaleFolio: folio, paidAt: toOffsetIso(new Date()) });
   }
   const response: CashierServiceSaleResponse = {
     saleId: 900000 + mockNext.sale, folio, soldAt: toOffsetIso(new Date()), cashierId: cashier, buyer: 'Paciente Demo', buyerKind: input.patientId !== undefined ? 'patient' : 'walk_in',
-    prescriptionSource: null, prescriptionFolio: null, documentAction: null, lineCount: input.lines.length, total, status: 'Cobrada', alreadyCollected: false, serviceLines: lines,
+    prescriptionSource: null, prescriptionFolio: null, lineCount: input.lines.length, total, status: 'Cobrada', alreadyCollected: false, serviceLines: lines,
   };
   mockSales.set(input.collectionToken, { signature, response });
   return { body: response, created: true };
@@ -336,7 +293,7 @@ function mockSale(input: CashierServiceSaleRequest, cashier: string): { body: Ca
 // ---- Reception (RN-22: reception registers and reschedules, never collects) xd
 
 // POST /api/staff/reception/service-purchases: 201 the first time, 200 with alreadyRegistered for the same key and content, 409 for the same key with
-// other content. Pay-before services are born «Pendiente de cobro»; pay-after services are born to perform without payment (D-94 point 2) xd
+// other content. Every service is born «Pendiente de cobro» and is paid before it is performed (D-83) xd
 servicesHospitalRouter.post('/reception/service-purchases', requireStaffRole('receptionist'), async (req, res) => {
   const input = parseServicePurchaseBody(req.body);
   const identifier = actorIdentifier(req);
@@ -418,21 +375,20 @@ servicesHospitalRouter.get('/cashier/service-purchases', requireStaffRole('cashi
     const byFolio = new Map<string, CashierServicePurchase>();
     for (const r of mockRequests.values()) {
       if (r.paid || r.state === 'no_show') continue;
-      const p = byFolio.get(r.folio) ?? { folio: r.folio, registeredAt: r.startAt ?? '', patientId: r.patientId, customerId: r.customerId, customer: 'Paciente Demo', customerKind: r.patientId !== null ? 'patient' : 'walk_in', amount: 0, pendingCount: 0, mandatoryCount: 0 };
+      const p = byFolio.get(r.folio) ?? { folio: r.folio, registeredAt: r.startAt, patientId: r.patientId, customerId: r.customerId, customer: 'Paciente Demo', customerKind: r.patientId !== null ? 'patient' : 'walk_in', amount: 0, pendingCount: 0 };
       p.amount += r.price;
       p.pendingCount += 1;
-      if ([...mockIncidents.values()].some((x) => x.requestId === r.requestId && x.state !== 'paid_later')) p.mandatoryCount += 1;
       byFolio.set(r.folio, p);
     }
     return res.json([...byFolio.values()]);
   }
   const result = await (await getPool()).request().query(
-    `SELECT TOP (200) folio, registeredAt, patientId, customerId, customer, customerKind, amount, pendingCount, mandatoryCount FROM ${VIEW_CASHIER_SERVICE_PURCHASES} ORDER BY registeredAt, folio`,
+    `SELECT TOP (200) folio, registeredAt, patientId, customerId, customer, customerKind, amount, pendingCount FROM ${VIEW_CASHIER_SERVICE_PURCHASES} ORDER BY registeredAt, folio`,
   );
   res.json(result.recordset.map(toCashierPurchase));
 });
 
-// GET /api/staff/cashier/service-lines?patientId= or ?walkInCustomerId=: one buyer's collectible lines, with «Realizado, por cobrar» and the mandatory flag xd
+// GET /api/staff/cashier/service-lines?patientId= or ?walkInCustomerId=: one buyer's collectible lines xd
 servicesHospitalRouter.get('/cashier/service-lines', requireStaffRole('cashier'), async (req, res) => {
   const hasPatient = req.query.patientId !== undefined;
   const hasCustomer = req.query.walkInCustomerId !== undefined;
@@ -442,19 +398,15 @@ servicesHospitalRouter.get('/cashier/service-lines', requireStaffRole('cashier')
   if (config.useMocks) {
     const body: CashierServiceLine[] = [...mockRequests.values()]
       .filter((r) => !r.paid && r.state !== 'no_show' && (hasPatient ? r.patientId === id : r.customerId === id))
-      .map((r) => {
-        const inc = [...mockIncidents.values()].find((x) => x.requestId === r.requestId);
-        return {
-          folio: r.folio, requestId: r.requestId, service: r.service, laboratory: r.laboratory, startAt: r.startAt, endAt: r.endAt, price: r.price, payBefore: r.state === 'pending_collection',
-          state: r.state, stateLabel: r.state === 'pending_collection' ? 'Pendiente de cobro' : r.state === 'performed' ? 'Realizado, por cobrar' : 'Por realizar, por cobrar',
-          collectibleUntil: r.collectibleUntil, incidentState: inc?.state ?? null, mandatory: r.state === 'performed' && !!inc && inc.state !== 'paid_later',
-        };
-      });
+      .map((r): CashierServiceLine => ({
+        folio: r.folio, requestId: r.requestId, service: r.service, laboratory: r.laboratory, startAt: r.startAt, endAt: r.endAt, price: r.price,
+        state: r.state, stateLabel: 'Pendiente de cobro', collectibleUntil: r.collectibleUntil,
+      }));
     return res.json(body);
   }
   const column = hasPatient ? 'patientId' : 'customerId';
   const result = await (await getPool()).request().input('id', sql.Int, id).query(
-    `SELECT folio, requestId, service, laboratory, startAt, endAt, price, payBefore, state, stateLabel, collectibleUntil, incidentState, mandatory FROM ${VIEW_CASHIER_SERVICE_LINES} WHERE ${column} = @id ORDER BY startAt, requestId`,
+    `SELECT folio, requestId, service, laboratory, startAt, endAt, price, state, stateLabel, collectibleUntil FROM ${VIEW_CASHIER_SERVICE_LINES} WHERE ${column} = @id ORDER BY startAt, requestId`,
   );
   res.json(result.recordset.map(toCashierLine));
 });
@@ -467,7 +419,7 @@ async function readServiceLines(saleId: number): Promise<CashierReceiptServiceLi
 }
 
 // POST /api/staff/cashier/service-sales: the sale with service lines (usp_cobrar_venta of 012 extended by 021: same procedure, signature and result).
-// 201 the first time, 200 with alreadyCollected for the same token and sale; at night the cash desk sells medications only (SERVICE_NIGHT_IN_PERSON) xd
+// 201 the first time, 200 with alreadyCollected for the same token and sale; the cash desk collects services at any hour (D-83) xd
 servicesHospitalRouter.post('/cashier/service-sales', requireStaffRole('cashier'), async (req, res) => {
   const input = parseServiceSaleBody(req.body);
   const identifier = actorIdentifier(req);
@@ -487,21 +439,19 @@ servicesHospitalRouter.post('/cashier/service-sales', requireStaffRole('cashier'
     folio_receta: { type: sql.VarChar(8000), value: input.prescriptionFolio ?? null },
     receta_confirmada: { type: sql.Bit, value: input.prescriptionConfirmed ?? false },
     registro_antibiotico_anotado: { type: sql.Bit, value: input.antibioticRecorded ?? null },
-    vigencia_y_saldo_confirmados: { type: sql.Bit, value: input.validityAndBalanceConfirmed ?? null },
-    accion_documento: { type: sql.VarChar(8000), value: input.documentAction ?? null },
   });
   const r = rows?.[0];
   if (!r) throw new AppError('INTERNAL_ERROR');
   const body: CashierServiceSaleResponse = {
     saleId: Number(r.saleId), folio: String(r.folio), soldAt: iso(r.soldAt), cashierId: String(r.cashierId), buyer: String(r.buyer), buyerKind: r.buyerKind as CashierServiceSaleResponse['buyerKind'],
     prescriptionSource: textOrNull(r.prescriptionSource) as CashierServiceSaleResponse['prescriptionSource'], prescriptionFolio: textOrNull(r.prescriptionFolio),
-    documentAction: textOrNull(r.documentAction), lineCount: Number(r.lineCount), total: Number(r.total), status: String(r.status), alreadyCollected: Boolean(r.alreadyCollected),
+    lineCount: Number(r.lineCount), total: Number(r.total), status: String(r.status), alreadyCollected: Boolean(r.alreadyCollected),
     serviceLines: await readServiceLines(Number(r.saleId)),
   };
   res.status(body.alreadyCollected ? 200 : 201).json(body);
 });
 
-// GET /api/staff/cashier/receipts/:folio/service-lines: the service lines of a receipt with their SRV folio and slot (null until check-in, D-110) xd
+// GET /api/staff/cashier/receipts/:folio/service-lines: the service lines of a receipt with their SRV folio and slot xd
 servicesHospitalRouter.get('/cashier/receipts/:folio/service-lines', requireStaffRole('cashier'), async (req, res) => {
   const folio = req.params.folio;
   if (typeof folio !== 'string' || !/^VTA-\d{4}-\d{6}$/.test(folio)) throw new AppError('VALIDATION_ERROR');
@@ -516,47 +466,6 @@ servicesHospitalRouter.get('/cashier/receipts/:folio/service-lines', requireStaf
   const first = head.recordset[0];
   if (!first) throw new AppError('SALE_NOT_FOUND');
   res.json(await readServiceLines(Number(first.saleId)));
-});
-
-// ---- Administrator (D-107) xd
-
-// GET /api/staff/admin/service-incidents?state=pending|reviewed|paid_later: the «Servicio realizado sin pagar» incidents, pending first xd
-servicesHospitalRouter.get('/admin/service-incidents', requireStaffRole('administrator'), async (req, res) => {
-  const state = req.query.state;
-  if (state !== undefined && state !== 'pending' && state !== 'reviewed' && state !== 'paid_later') throw new AppError('VALIDATION_ERROR');
-  actorIdentifier(req);
-  if (config.useMocks) return res.json([...mockIncidents.values()].filter((x) => state === undefined || x.state === state));
-  const request = (await getPool()).request();
-  if (state !== undefined) request.input('state', sql.VarChar(12), state);
-  const result = await request.query(
-    `SELECT TOP (200) incidentId, folio, requestId, customer, customerKind, service, laboratory, technician, performedAt, amount, state, stateLabel, recordedBy, recordedAt, reason, paidSaleFolio, paidAt, reviewer, reviewedAt, reviewReason FROM ${VIEW_ADMIN_SERVICE_INCIDENTS}${state === undefined ? '' : ' WHERE state = @state'} ORDER BY CASE state WHEN 'pending' THEN 0 ELSE 1 END, recordedAt DESC, incidentId DESC`,
-  );
-  res.json(result.recordset.map(toIncident));
-});
-
-const REVIEW_KEYS = new Set(['reason']);
-
-// POST /api/staff/admin/service-incidents/:id/review { reason }: «Revisada» with a mandatory reason, the reviewer and the time; it never forgives the debt (D-107) xd
-servicesHospitalRouter.post('/admin/service-incidents/:id/review', requireStaffRole('administrator'), async (req, res) => {
-  const id = parseIdText(req.params.id);
-  const b = bodyOf(req.body);
-  if (Object.keys(b).some((k) => !REVIEW_KEYS.has(k)) || typeof b.reason !== 'string' || b.reason.trim().length < 1 || b.reason.trim().length > 500) throw new AppError('VALIDATION_ERROR');
-  const identifier = actorIdentifier(req);
-  if (config.useMocks) {
-    const inc = mockIncidents.get(id);
-    if (!inc) throw new AppError('SERVICE_INCIDENT_NOT_FOUND');
-    if (inc.state !== 'pending') throw new AppError('SERVICE_INCIDENT_NOT_PENDING');
-    Object.assign(inc, { state: 'reviewed', stateLabel: 'Revisada', reviewer: identifier, reviewedAt: toOffsetIso(new Date()), reviewReason: b.reason.trim() });
-    return res.json(inc);
-  }
-  const [rows] = await execProc<Record<string, unknown>>(PROC_ADMIN_REVIEW_SERVICE_INCIDENT, {
-    identificador_administrador: { type: sql.VarChar(20), value: identifier },
-    id_incidencia: { type: sql.Int, value: id },
-    motivo_revision: { type: sql.NVarChar(4000), value: b.reason },
-  });
-  const r = rows?.[0];
-  if (!r) throw new AppError('INTERNAL_ERROR');
-  res.json(toIncident(r));
 });
 
 servicesHospitalRouter.use(onBadPathEncoding);

@@ -1544,5 +1544,5 @@ Rules and evidence: D-35; D-42.
 | --- | --- |
 | Mechanism of the time rules | SQL Server Express does not include SQL Server Agent. It remains to decide whether RT-01 to RT-04 run with a Node.js server timer, with lazy evaluation on every query, or with both. Until then the document governs (RN-06; D-83; D-131; D-57). |
 | Staff login outside the network | D-41 restricts staff access to the hospital network; sheet CU-02 applies the restriction from login. Confirm that login too is rejected outside the network. |
-| Second-submission code versus later decisions | The database still has indisponibilidad_doctor, adenda_receta, solicitud_anulacion_venta, incidencia_venta, and the custom service, withdrawn by D-119, D-120, D-123, and D-132. The sheets follow the decisions; the database is adjusted in the third submission. |
+| Second-submission code versus later decisions | Resolved on 2026-12-07: the database built by `espanol/DB/` (migrations 035 to 037) no longer has indisponibilidad_doctor, adenda_receta, solicitud_anulacion_venta, incidencia_venta, or the custom service, withdrawn by D-119, D-120, D-123, and D-132. The sheets follow the decisions. |
 | Eight appointment statuses | S1 lists seven; status 8 «Atención incompleta» (D-81) is pending validation with the instructor (IQ-15). |

@@ -1,9 +1,9 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // In-memory consultations for USE_MOCKS=true (M5): the same rules as 018_consultas.sql (assigned doctor only, check-in, state 2, clinical window, stale
-// revision, required fields, atomic closure, prescriptions of the patient). Fictional data; the real behavior is proved in
+// revision, required fields, atomic closure, the doctor's prescription). Fictional data; the real behavior is proved in
 // espanol/DB/pruebas/prueba_consultas.sql, not here. xd
 import type {
-  CloseConsultationResponse, ConsultationDetail, DeclareIncompleteResponse, MedicationLine, PatientPrescriptionItem, PrescriptionView,
+  CloseConsultationResponse, ConsultationDetail, DeclareIncompleteResponse, MedicationLine, PrescriptionView,
   ReceptionInProgressItem, SaveConsultationRequest, SaveConsultationResponse, ServiceLine,
 } from '../shared/contract.js';
 import { AppError } from './errors.js';
@@ -191,17 +191,4 @@ export function doctorPrescription(folio: string, doctor: string): PrescriptionV
   const c = [...cases.values()].find((x) => (x.prescriptionFolio === folio || x.folio === folio) && x.state === 'issued' && x.doctor === doctor);
   if (!c) throw new AppError('CONSULTATION_PRESCRIPTION_NOT_FOUND');
   return view(c);
-}
-
-// The patient subject was already checked against the session; a prescription of another patient, in progress or incomplete is the same 404 (RN-67) xd
-export function patientPrescription(patientId: number, folio: string): PrescriptionView {
-  const c = [...cases.values()].find((x) => (x.prescriptionFolio === folio || x.folio === folio) && x.state === 'issued' && x.patientId === patientId);
-  if (!c) throw new AppError('CONSULTATION_PRESCRIPTION_NOT_FOUND');
-  return view(c);
-}
-
-export function listPatientPrescriptions(patientId: number): PatientPrescriptionItem[] {
-  return [...cases.values()]
-    .filter((c) => c.state === 'issued' && c.patientId === patientId)
-    .map((c) => ({ appointmentFolio: c.folio, prescriptionFolio: c.prescriptionFolio!, issuedAt: toOffsetIso(new Date(c.issuedMs!)), doctor: c.doctor === DOCTOR ? DOCTOR_NAME : 'Dr. Demo Dos', specialty: 'Medicina general' }));
 }

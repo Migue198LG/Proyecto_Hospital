@@ -1,8 +1,9 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-// In-memory doctor schedules and absences for USE_MOCKS=true (027_personal_horarios.sql; SPEC-011). It repeats the shape rules of the procedures (JSON shape, shift fit, at
-// least 120 minutes, 30-minute break between blocks of one shift (P-03, PROVISIONAL), room conflict D-73, past dates, absence rules) so the screens can be built. It does NOT
-// prove the SQL (that is espanol/DB/pruebas/prueba_horarios.sql) and it knows no appointments, so it never rejects a change for stranding appointments. xd
-import type { AddAbsenceRequest, ChangeScheduleRequest, ChangeScheduleResponse, DoctorAbsenceItem, RoomOption, ScheduleBlockItem } from '../shared/contract.js';
+// In-memory doctor schedules for USE_MOCKS=true (027_personal_horarios.sql; SPEC-011; no absences, D-132). It repeats the shape rules of the procedures (JSON shape, shift fit, at
+// least 120 minutes, two blocks of one shift may not overlap or touch and no break is imposed (D-127), room conflict D-73, past dates) so the screens can be built. Every
+// simulated doctor starts with a seeded weekly schedule that follows its shift and days. It does NOT prove the SQL (that is espanol/DB/pruebas/prueba_horarios.sql) and it
+// knows no appointments, so it never rejects a change for stranding appointments. xd
+import type { ChangeScheduleRequest, ChangeScheduleResponse, RoomOption, ScheduleBlockItem } from '../shared/contract.js';
 import { AppError } from './errors.js';
 import * as mocks from './mocks.js';
 
@@ -14,21 +15,32 @@ const ROOMS: Array<RoomOption & { active: boolean }> = [
 ];
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const MIN_BLOCK = 120;
-const MIN_BREAK = 30;
 
 interface Block { blockId: number; doctorId: number; weekday: number; start: number; end: number; shift: 'morning' | 'afternoon'; roomId: number; from: string; to: string | null }
-interface Absence { absenceId: number; doctorId: number; startDate: string; startMin: number | null; endDate: string; endMin: number | null; reason: string | null }
 
 let blocks: Block[] = [];
-let absences: Absence[] = [];
 let nextBlock = 1;
-let nextAbsence = 1;
 
-export function resetMockSchedules(): void {
-  blocks = [];
-  absences = [];
-  nextBlock = 1;
-  nextAbsence = 1;
+// The weekday numbers of mocks.listDoctors (names) as the procedures number them: 1 Monday to 7 Sunday xd
+const DAY_NUMBER: Record<string, number> = { Lunes: 1, Martes: 2, Miércoles: 3, Jueves: 4, Viernes: 5, Sábado: 6, Domingo: 7 };
+
+// One whole-shift block per working day for every simulated doctor, valid since before today; rooms rotate so no two doctors share a room at the same hours xd
+function seededBlocks(): Block[] {
+  const out: Block[] = [];
+  let id = 1;
+  for (const doctor of mocks.listSpecialties().flatMap((s) => mocks.listDoctors(s.id))) {
+    const morning = doctor.shift === 'Matutino';
+    for (const day of doctor.days) {
+      out.push({ blockId: id++, doctorId: doctor.id, weekday: DAY_NUMBER[day]!, start: morning ? 420 : 840, end: morning ? 840 : 1260, shift: morning ? 'morning' : 'afternoon', roomId: ((doctor.id - 1) % 3) + 1, from: '2026-01-01', to: null });
+    }
+  }
+  return out;
+}
+
+// seed=false starts with no schedule at all (the tests of the change rules) xd
+export function resetMockSchedules(seed = true): void {
+  blocks = seed ? seededBlocks() : [];
+  nextBlock = blocks.length + 1;
 }
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -79,7 +91,8 @@ export function changeSchedule(doctorId: number, req: ChangeScheduleRequest): Ch
     for (const b of wanted.slice(i + 1)) {
       // D-73/RN-13: one room per doctor, weekday and shift (PROVISIONAL) xd
       if (a.weekday === b.weekday && a.shift === b.shift && a.roomId !== b.roomId) throw new AppError('SCHEDULE_RULE');
-      if (a.weekday === b.weekday && a.shift === b.shift && a.start < b.end + MIN_BREAK && b.start < a.end + MIN_BREAK) throw new AppError('SCHEDULE_RULE');
+      // D-127: no break is imposed, but two blocks of one shift may not overlap or touch xd
+      if (a.weekday === b.weekday && a.shift === b.shift && a.start <= b.end && b.start <= a.end) throw new AppError('SCHEDULE_RULE');
     }
   }
   const mine = blocks.filter((b) => b.doctorId === doctorId);
@@ -104,25 +117,4 @@ export function changeSchedule(doctorId: number, req: ChangeScheduleRequest): Ch
   return { doctorId, effectiveFrom: from, openedBlocks: toOpen.length, closedBlocks: toClose.length, blocks: listBlocks(doctorId) };
 }
 
-export function listAbsences(doctorId: number): DoctorAbsenceItem[] {
-  const today = localToday();
-  return absences
-    .filter((a) => a.doctorId === doctorId && a.endDate >= today)
-    .sort((a, b) => a.startDate.localeCompare(b.startDate) || (a.startMin ?? 0) - (b.startMin ?? 0))
-    .map((a) => ({ absenceId: a.absenceId, doctorId: a.doctorId, startDate: a.startDate, startTime: a.startMin === null ? null : hhmm(a.startMin), endDate: a.endDate, endTime: a.endMin === null ? null : hhmm(a.endMin), reason: a.reason }));
-}
-
-export function addAbsence(doctorId: number, req: AddAbsenceRequest): DoctorAbsenceItem {
-  assertDoctor(doctorId);
-  const startMin = req.startTime === undefined ? null : minutes(req.startTime);
-  const endMin = req.endTime === undefined ? null : minutes(req.endTime);
-  const startMs = Date.parse(`${req.startDate}T00:00:00Z`) + (startMin ?? 0) * 60000;
-  const endMs = endMin === null ? Date.parse(`${req.endDate}T00:00:00Z`) + 86400000 : Date.parse(`${req.endDate}T00:00:00Z`) + endMin * 60000;
-  const nowLocal = Date.now() - 6 * 3600000;
-  // Whole days may start today; with times the instant is compared. At most 366 days counting both ends; not starting over a year from today xd
-  const startPast = startMin === null ? req.startDate < localToday() : startMs < nowLocal;
-  if (startPast || endMs <= startMs || req.startDate > addDays(localToday(), 366) || Date.parse(`${req.endDate}T00:00:00Z`) > Date.parse(`${req.startDate}T00:00:00Z`) + 365 * 86400000) throw new AppError('ABSENCE_RULE');
-  const a: Absence = { absenceId: nextAbsence++, doctorId, startDate: req.startDate, startMin, endDate: req.endDate, endMin, reason: req.reason ?? null };
-  absences.push(a);
-  return listAbsences(doctorId).find((x) => x.absenceId === a.absenceId)!;
-}
+resetMockSchedules(); // the simulated doctors start with their seeded schedule xd

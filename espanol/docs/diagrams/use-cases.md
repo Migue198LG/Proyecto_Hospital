@@ -1544,5 +1544,5 @@ Reglas y evidencia: D-35; D-42.
 | --- | --- |
 | Mecanismo de las reglas temporales | SQL Server Express no incluye el Agente SQL. Falta decidir si RT-01 a RT-04 se ejecutan con un temporizador del servidor Node.js, con evaluación perezosa en cada consulta o con ambos. Hasta entonces el documento manda (RN-06; D-83; D-131; D-57). |
 | Inicio de sesión del personal fuera de la red | D-41 restringe el acceso del personal a la red del hospital; la ficha CU-02 aplica la restricción desde el inicio de sesión. Confirmar que también el login se rechaza fuera de la red. |
-| Código de la 2da entrega frente a decisiones posteriores | La base aún tiene indisponibilidad_doctor, adenda_receta, solicitud_anulacion_venta, incidencia_venta y servicio personalizado, retirados por D-119, D-120, D-123 y D-132. Las fichas siguen las decisiones; la base se ajusta en la 3ra entrega. |
+| Código de la 2da entrega frente a decisiones posteriores | Resuelto el 2026-12-07: la base que construye `espanol/DB/` (migraciones 035 a 037) ya no tiene indisponibilidad_doctor, adenda_receta, solicitud_anulacion_venta, incidencia_venta ni servicio personalizado, retirados por D-119, D-120, D-123 y D-132. Las fichas siguen las decisiones. |
 | Ocho estados de cita | S1 enumera siete; el estado 8 «Atención incompleta» (D-81) está por validar con la profesora (IQ-15). |

@@ -2,6 +2,8 @@
 
 Estado: **borrador**. Responsable: propietario del proyecto con Claude/Codex. Fecha: 2026-12-01. Cubre la solicitud del cajero para anular una venta finalizada y la sección de revisión del administrador para la entrega final (D-86; `plans/2026-12-01-post-entrega-plan.md`). Nada de esto está implementado, bocetado ni probado todavía. El efecto en dinero y existencias de una anulación aprobada está pendiente (P-07) y esta especificación no lo decide.
 
+**Retirado el 2026-12-07 (D-119; migración 035):** esta especificación queda superada: la solicitud de anulación, la decisión del administrador, la cola de revisión, la revisión de incidencias, sus tablas, procedimientos, vistas y rutas (`/cashier/void-requests`, `/admin/review`) se quitaron de la base y del servidor, y una venta finalizada nunca se anula ni se marca después. El texto queda como historia; el expediente del paciente y la bitácora del catálogo del mismo carril se conservan (SPEC-018).
+
 ## Necesidad y alcance
 
 Una venta finalizada nunca se edita (RN-62; D-38). Cuando el cajero se equivocó, el único camino es una solicitud de anulación con motivo y evidencia opcional, que el administrador aprueba o rechaza con un motivo. La sección de revisión del administrador (UI-A08) es la única cola de lo que espera una decisión suya (D-47): las solicitudes de anulación de venta y las revisiones que subsisten de D-24/D-26, es decir, las incidencias de venta y las descripciones repetidas de `Servicio personalizado`, más la incidencia "Servicio realizado sin pagar" que D-94 y D-107 recuperan (2026-12-04). Resultado observable: el cajero recibe un folio `ANU-AAAA-NNNNNN` y ve el estado de la solicitud en su propia lista; el administrador decide cada elemento una sola vez, con un motivo escrito; nada en `venta`, `linea_venta`, existencias ni registros de dinero cambia por la decisión.
@@ -71,6 +73,8 @@ Pila: Node.js, TypeScript, Express y `mssql`; HTML, Tailwind CSS y TypeScript en
 No ejecutada. Aquí se registrarán los casos corridos contra un SQL Server real, separando los datos simulados. Preguntas abiertas para el propietario: P-07 (efecto de una anulación aprobada), P-08 (evidencia y manejo de la receta en ventas), P-02 (entradas y ajustes de existencias), P-10 (sesiones); si la evidencia es obligatoria u opcional; si se puede anular la venta de otro cajero; el umbral de repetición; C-30 (incidencias de venta solo con datos de prueba); el almacenamiento y los límites de la evidencia; la tabla de auditoría de ventas; el registro de códigos de error.
 
 ## Construido en el carril administracion-revision (2026-12-06): lo que existe
+
+**Retirado el 2026-12-07 (migración 035, D-119):** todo lo de esta sección sobre solicitudes de anulación, cola de revisión e incidencias ya no existe (`solicitud_anulacion_venta`, `incidencia_venta`, `usp_solicitar_anulacion_venta`, `usp_decidir_anulacion_venta`, `usp_revisar_incidencia_venta`, `usp_listar_cola_revision`, `vw_admin_cola_revision`, `vw_revision_administrador`, `fn_folio_anulacion`, `fn_venta_anulada`, el disparador y los errores 51230 a 51240); quedan solo el expediente del paciente y la bitácora del catálogo.
 
 Construido sobre la base `recortes-base`. Nada de esto decide P-07: una anulación aprobada solo MARCA la venta como anulada (D-118); no se mueve dinero ni existencias y no se resta nada de ningún total. Cada lectura marcada PROVISIONAL es una elección conservadora para construir, no una decisión, y está en el informe del carril.
 

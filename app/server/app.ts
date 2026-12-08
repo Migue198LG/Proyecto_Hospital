@@ -19,7 +19,7 @@ import { cancellationsRouter, staffCancellationsRouter } from './routes/cancella
 import { freeAppointmentsRouter, staffFreeAppointmentsRouter } from './routes/freeAppointments.js';
 import { catalogRouter } from './routes/catalog.js';
 import { listsRouter } from './routes/lists.js';
-import { prescriptionsRouter, staffConsultationsRouter } from './routes/consultations.js';
+import { staffConsultationsRouter } from './routes/consultations.js';
 import { meRouter } from './routes/me.js';
 import { minorsRouter } from './routes/minors.js';
 import { peopleRouter } from './routes/people.js';
@@ -79,12 +79,12 @@ export function createApp(): express.Express {
   app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter, schedulesRouter);
   // L6: cashier under /api/staff/cashier/* and administrator log reads under /api/staff/admin/* (a deviation from the planned prefixes, recorded in SPEC-015 and SPEC-018) xd
   app.use('/api/staff', cashierRouter, adminRouter, staffFreeAppointmentsRouter);
-  // Void requests, review queue, patient record and catalog change log (030_administracion_revision.sql; SPEC-016, SPEC-018, ADM-28) xd
+  // Patient record and catalog change log (030_administracion_revision.sql; SPEC-018, ADM-28) xd
   app.use('/api/staff', adminReviewRouter);
-  app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception, cashier, administrator), lane servicios-c xd
-  app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84, D-110) xd
+  app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception and cashier), lane servicios-c xd
+  app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84) xd
   app.use('/api/auth', authRouter);
-  app.use('/api', meRouter, minorsRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, prescriptionsRouter, freeAppointmentsRouter);
+  app.use('/api', meRouter, minorsRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, freeAppointmentsRouter);
   // Alta-perfil-paciente: registration of people (staff paths under /staff/registration keep the prefix-level network check above) and POST /auth/register xd
   app.use('/api', registrationRouter);
   // Alta-perfil-paciente: the patient's health profile (/me/health, /patients/:id/health, /me/profile) xd

@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-// Doctor schedules by blocks, breaks and absences in mock mode (027_personal_horarios.sql; SPEC-011 conductas 7 y 8, CA-06, CA-07, CA-11, CA-13): network, session and role
+// Doctor schedules by blocks in mock mode (027_personal_horarios.sql; SPEC-011 conducta 7, CA-06, CA-07, CA-11; no absences, D-132): network, session and role
 // before anything is read, the body validation, the shape rules of the procedure and the folios in the error body. The SQL itself is proved by
 // espanol/DB/pruebas/prueba_horarios.sql; these answers come from the mock and prove none of it. xd
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ process.env.SESSION_IDLE_MINUTES = '';
 const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
 const { resetMockSchedules } = await import('../scheduleMock.js');
-const { parseScheduleBody, parseAbsenceBody } = await import('../routes/schedules.js');
+const { parseScheduleBody } = await import('../routes/schedules.js');
 const { toApiError, ERROR_TABLE } = await import('../errors.js');
 const mocks = await import('../mocks.js');
 
@@ -36,7 +36,7 @@ after(() => {
 });
 beforeEach(() => {
   resetMockIdentity();
-  resetMockSchedules();
+  resetMockSchedules(false); // no schedule at all: the change rules start from nothing (the seeded schedule has its own test)
 });
 
 async function call(method: string, path: string, opts: { body?: unknown; cookie?: string | null; from?: string } = {}) {
@@ -171,55 +171,58 @@ describe('doctor schedules by blocks (027; SPEC-011 conducta 7)', () => {
   });
 });
 
-describe('doctor absences (027; SPEC-011 conducta 8, CA-13)', () => {
-  it('reception registers whole days and an absence by hours, and lists them', async () => {
+describe('the doctor absences are gone (D-132)', () => {
+  it('the two absence routes answer 404 NOT_FOUND to reception inside the network', async () => {
     const rec = await login('REC-00001');
-    const a = await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(30), endDate: day(32), reason: 'Congreso' } });
-    assert.equal(a.status, 201, JSON.stringify(a.body));
-    assert.equal(a.body.startTime, null);
-    assert.equal(a.body.endTime, null);
-    const b = await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(40), startTime: '10:00', endDate: day(40), endTime: '12:00' } });
-    assert.equal(b.status, 201);
-    assert.equal(b.body.startTime, '10:00');
-    const list = await call('GET', sched('absences'), { cookie: rec });
-    assert.deepEqual(list.body.map((x: { startDate: string }) => x.startDate), [day(30), day(40)]);
+    const get = await call('GET', sched('absences'), { cookie: rec });
+    assert.equal(get.status, 404);
+    assert.equal(get.body.code, 'NOT_FOUND');
+    const post = await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(30), endDate: day(32), reason: 'Congreso' } });
+    assert.equal(post.status, 404);
+    assert.equal(post.body.code, 'NOT_FOUND');
   });
+});
 
-  it('CA-13: starting in the past, ending before starting, an empty interval and more than 366 days are ABSENCE_RULE (422)', async () => {
+describe('the seeded schedule of the simulated doctors (D-127: no break, no absences)', () => {
+  it('every simulated doctor starts with whole-shift blocks on its working days, and the room of one is not the room of another at the same hours', async () => {
+    resetMockSchedules();
     const rec = await login('REC-00001');
-    const bads = [
-      { startDate: day(-1), endDate: day(-1) },
-      { startDate: day(10), endDate: day(9) },
-      { startDate: day(10), startTime: '10:00', endDate: day(10), endTime: '09:00' },
-      { startDate: day(10), endDate: day(500) },
-    ];
-    for (const b of bads) {
-      const r = await call('POST', sched('absences'), { cookie: rec, body: b });
-      assert.equal(r.status, 422, JSON.stringify(b));
-      assert.equal(r.body.code, 'ABSENCE_RULE');
+    const all: Array<{ doctorId: number; weekday: number; startTime: string; endTime: string; roomId: number; shift: string }> = [];
+    for (const s of mocks.listSpecialties()) {
+      for (const d of mocks.listDoctors(s.id)) {
+        const r = await call('GET', `/api/staff/reception/doctors/${d.id}/schedule`, { cookie: rec });
+        assert.equal(r.status, 200);
+        assert.equal(r.body.length, d.days.length, d.name);
+        assert.ok(r.body.every((b: { isCurrent: boolean; validTo: null }) => b.isCurrent && b.validTo === null));
+        all.push(...r.body);
+      }
     }
-    assert.deepEqual((await call('GET', sched('absences'), { cookie: rec })).body, []);
+    assert.ok(all.length > 0);
+    for (const [i, a] of all.entries()) {
+      for (const b of all.slice(i + 1)) {
+        if (a.doctorId !== b.doctorId && a.weekday === b.weekday && a.roomId === b.roomId) assert.notEqual(a.shift, b.shift, 'two doctors share a room in one shift');
+      }
+    }
   });
 
-  it('whole days may start today; 366 days counting both ends pass and 367 do not; an absence cannot start over a year away', async () => {
+  it('no break is imposed (a gap of one slot between blocks of one shift is fine), but blocks of one shift that overlap or touch are SCHEDULE_RULE', async () => {
     const rec = await login('REC-00001');
-    assert.equal((await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(0), endDate: day(0) } })).status, 201);
-    assert.equal((await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(10), endDate: day(10 + 365) } })).status, 201);
-    const r = await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(10), endDate: day(10 + 366) } });
-    assert.equal(r.status, 422);
-    assert.equal((await call('POST', sched('absences'), { cookie: rec, body: { startDate: day(400), endDate: day(400) } })).status, 422);
+    const gap = await call('PUT', sched('schedule'), { cookie: rec, body: { effectiveFrom: day(10), blocks: [blk(1, '07:00', '09:00'), blk(1, '09:30', '12:00')] } });
+    assert.equal(gap.status, 200, JSON.stringify(gap.body));
+    const touching = await call('PUT', sched('schedule'), { cookie: rec, body: { effectiveFrom: day(20), blocks: [blk(1, '07:00', '09:00'), blk(1, '09:00', '12:00')] } });
+    assert.equal(touching.status, 422);
+    assert.equal(touching.body.code, 'SCHEDULE_RULE');
   });
 
-  it('validation (400): one time without the other, off the grid, bad dates, long reason', async () => {
+  it('a schedule change over a seeded doctor closes its seeded blocks the day before', async () => {
+    resetMockSchedules();
     const rec = await login('REC-00001');
-    const bads: unknown[] = [
-      { startDate: day(10), startTime: '10:00', endDate: day(10) },
-      { startDate: day(10), startTime: '10:15', endDate: day(10), endTime: '12:00' },
-      { startDate: '2026-13-01', endDate: day(10) },
-      { startDate: day(10), endDate: day(10), reason: 'x'.repeat(201) },
-    ];
-    for (const b of bads) assert.equal((await call('POST', sched('absences'), { cookie: rec, body: b })).status, 400, JSON.stringify(b));
-    assert.throws(() => parseAbsenceBody({ startDate: day(10), endDate: day(10), endTime: '12:00' }));
+    const before = (await call('GET', sched('schedule'), { cookie: rec })).body.length;
+    assert.ok(before > 0);
+    const r = await call('PUT', sched('schedule'), { cookie: rec, body: { effectiveFrom: day(10), blocks: [blk(2, '07:00', '11:00', 1)] } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.closedBlocks, before);
+    assert.equal(r.body.openedBlocks, 1);
   });
 });
 
@@ -228,8 +231,6 @@ describe('who may call the schedule routes (CA-06, CA-07, D-41)', () => {
     ['GET', '/api/staff/reception/rooms'],
     ['GET', `/api/staff/reception/doctors/${doctorA}/schedule`],
     ['PUT', `/api/staff/reception/doctors/${doctorA}/schedule`, { effectiveFrom: day(10), blocks: [blk(1, '07:00', '11:00')] }],
-    ['GET', `/api/staff/reception/doctors/${doctorA}/absences`],
-    ['POST', `/api/staff/reception/doctors/${doctorA}/absences`, { startDate: day(10), endDate: day(10) }],
   ];
 
   it('administrator, cashier and doctor are 403 FORBIDDEN_ROLE; a patient is 403; no session is 401', async () => {
@@ -257,8 +258,8 @@ describe('who may call the schedule routes (CA-06, CA-07, D-41)', () => {
 describe('error answers of 027', () => {
   it('the new codes keep their SQL numbers and statuses, and the folios are taken from the message, at most 20, never the SQL text', () => {
     assert.deepEqual(
-      (['SCHEDULE_RULE', 'SCHEDULE_ROOM_CONFLICT', 'SCHEDULE_STRANDS_APPOINTMENTS', 'SCHEDULE_UNCHANGED', 'ABSENCE_RULE', 'ABSENCE_OVERLAPS_APPOINTMENTS'] as const).map((c) => [ERROR_TABLE[c].sqlNumber, ERROR_TABLE[c].status]),
-      [[51190, 422], [51191, 409], [51192, 409], [51193, 409], [51194, 422], [51195, 409]],
+      (['SCHEDULE_RULE', 'SCHEDULE_ROOM_CONFLICT', 'SCHEDULE_STRANDS_APPOINTMENTS', 'SCHEDULE_UNCHANGED'] as const).map((c) => [ERROR_TABLE[c].sqlNumber, ERROR_TABLE[c].status]),
+      [[51190, 422], [51191, 409], [51192, 409], [51193, 409]],
     );
     const many = Array.from({ length: 25 }, (_, i) => `CIT-2026-${String(i + 1).padStart(6, '0')}`);
     const e = toApiError({ number: 51192, message: `El cambio dejaría citas fuera del horario: ${many.join(', ')}` });
@@ -266,8 +267,14 @@ describe('error answers of 027', () => {
     assert.equal(e.body.code, 'SCHEDULE_STRANDS_APPOINTMENTS');
     assert.equal(e.body.folios?.length, 20);
     assert.ok(!e.body.message.includes('CIT-'));
-    const o = toApiError({ number: 51195, message: 'Hay citas del médico en ese intervalo: CIT-2026-000007' });
-    assert.deepEqual(o.body.folios, ['CIT-2026-000007']);
+    // 51194 and 51195 were retired with the absences (D-132, 037) and are not reused: they are no longer mapped, and no folios are taken from them
+    for (const number of [51194, 51195]) {
+      const o = toApiError({ number, message: 'Hay citas del médico en ese intervalo: CIT-2026-000007' });
+      assert.equal(o.status, 500);
+      assert.equal(o.body.code, 'INTERNAL_ERROR');
+      assert.equal(o.body.folios, undefined);
+      assert.ok(!Object.values(ERROR_TABLE).some((e) => 'sqlNumber' in e && e.sqlNumber === number));
+    }
     assert.equal(toApiError({ number: 51190, message: 'CIT-2026-000001' }).body.folios, undefined);
   });
 });

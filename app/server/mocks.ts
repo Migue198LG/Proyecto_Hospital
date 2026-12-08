@@ -1,5 +1,5 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-import type { AdminReviewItem, AppointmentReceiptData, ArrivalRegistryItem, DoctorConsultationItem, AppointmentPaymentDetail, ArrivalItem, CancelAppointmentResponse, CancellationPreview, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, PayAppointmentResponse, PaymentState, Slot, Specialty } from '../shared/contract.js';
+import type { AppointmentReceiptData, ArrivalRegistryItem, DoctorConsultationItem, AppointmentPaymentDetail, ArrivalItem, CancelAppointmentResponse, CancellationPreview, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, PayAppointmentResponse, PaymentState, Slot, Specialty } from '../shared/contract.js';
 import { config } from './config.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
@@ -222,13 +222,6 @@ export function listDoctorAgenda(_doctorId: number, date: string): DoctorAgendaI
 export function listReceptionFollowUp(): ReceptionFollowUpItem[] {
   return [
     { kind: 'Pagada sin desenlace', folio: 'CIT-DEMO-0003', patient: 'Paciente Demo Adulto', doctor: 'Dra. Demo Uno', room: 'Consultorio 102', startAt: '2026-12-07T09:00:00-06:00', minutesElapsed: 20 },
-  ];
-}
-
-export function listAdminReview(): AdminReviewItem[] {
-  return [
-    { kind: 'Anulación de venta', referenceId: 1, date: '2026-11-30T10:15:00-06:00', description: 'Medicamento cobrado dos veces', occurrences: 1, status: 'pending' },
-    { kind: 'Servicio personalizado repetido', referenceId: 4, date: '2026-11-30T12:40:00-06:00', description: 'curación de herida', occurrences: 2, status: 'repetido' },
   ];
 }
 

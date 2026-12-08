@@ -1,30 +1,28 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-// Consultation in progress, autosave, atomic closure, incomplete care and the final prescription (M5, SPEC-002; 018_consultas.sql).
+// Consultation in progress, autosave, atomic closure, incomplete care and the final prescription of the doctor (M5, SPEC-002; 018_consultas.sql).
 // The doctor and the receptionist are the identifier of the session, never a value of the request. The doctor's routes are clinical, so they are NOT in the
-// off-site list of network.ts: they need the hospital network (D-41), checked before the body is read. The patient's routes need only the session (RN-67). xd
+// off-site list of network.ts: they need the hospital network (D-41), checked before the body is read. The patient portal has no prescription routes (D-142). xd
 import { Router, type Request } from 'express';
 import type {
-  CloseConsultationResponse, ConsultationDetail, DeclareIncompleteResponse, MedicationLine, PatientPrescriptionItem, PrescriptionView, ReceptionInProgressItem,
+  CloseConsultationResponse, ConsultationDetail, DeclareIncompleteResponse, MedicationLine, PrescriptionView, ReceptionInProgressItem,
   SaveConsultationRequest, SaveConsultationResponse, ServiceLine,
 } from '../../shared/contract.js';
-import { requirePatient, requireStaffRole, resolvePatientSubject } from '../auth.js';
+import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import * as mock from '../consultationMock.js';
 import { execProc, getPool, sql } from '../db.js';
 import {
-  PARAMS, PROC_CLOSE_CONSULTATION, PROC_DECLARE_INCOMPLETE, PROC_DECLARE_INCOMPLETE_RECEPTION, PROC_DOCTOR_PRESCRIPTION, PROC_GET_CONSULTATION, PROC_LIST_PATIENT_PRESCRIPTIONS,
-  PROC_PATIENT_PRESCRIPTION, PROC_SAVE_CONSULTATION, PROC_START_CONSULTATION, VIEW_RECEPTION_CONSULTATIONS_IN_PROGRESS,
+  PROC_CLOSE_CONSULTATION, PROC_DECLARE_INCOMPLETE, PROC_DECLARE_INCOMPLETE_RECEPTION, PROC_DOCTOR_PRESCRIPTION, PROC_GET_CONSULTATION,
+  PROC_SAVE_CONSULTATION, PROC_START_CONSULTATION, VIEW_RECEPTION_CONSULTATIONS_IN_PROGRESS,
 } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import { clientAddress } from '../network.js';
 import { renderPrescriptionPdf } from '../pdfReceta.js';
 import { toOffsetIso } from '../time.js';
-import { onBadPathEncoding, parseIdText } from './catalog.js';
+import { onBadPathEncoding } from './catalog.js';
 
 // Mounted under /api/staff (behind the hospital-network check) xd
 export const staffConsultationsRouter = Router();
-// Mounted under /api: the patient or the guardian of a linked minor reads the final prescription xd
-export const prescriptionsRouter = Router();
 
 const APPOINTMENT_FOLIO = /^CIT-\d{4}-\d{6}$/;
 const ANY_FOLIO = /^(CIT|RCT|REC)-\d{4}-\d{6}$/;
@@ -253,42 +251,3 @@ staffConsultationsRouter.post('/reception/consultations/:folio/incomplete', requ
   res.json(toDeclared(rows?.[0]));
 });
 staffConsultationsRouter.use(onBadPathEncoding);
-
-// ---- Patient or guardian: final prescriptions (RN-67; D-52, D-76) xd
-
-// GET /api/patients/1/prescriptions: the final prescriptions of the patient (or of a linked minor), newest first xd
-prescriptionsRouter.get('/patients/:id/prescriptions', requirePatient, async (req, res) => {
-  const patientId = resolvePatientSubject(req, parseIdText(req.params.id));
-  if (config.useMocks) return res.json(mock.listPatientPrescriptions(patientId));
-  const [rows] = await execProc<Row>(PROC_LIST_PATIENT_PRESCRIPTIONS, {
-    id_cuenta_actor: { type: sql.Int, value: req.actor!.accountId },
-    [PARAMS.patientId]: { type: sql.Int, value: patientId },
-  });
-  const items: PatientPrescriptionItem[] = (rows ?? []).map((r) => ({ appointmentFolio: r.appointmentFolio, prescriptionFolio: r.prescriptionFolio, issuedAt: iso(r.issuedAt), doctor: r.doctor, specialty: r.specialty }));
-  res.json(items);
-});
-
-async function patientView(req: Request): Promise<PrescriptionView> {
-  const patientId = resolvePatientSubject(req, parseIdText(req.params.id));
-  const folio = parseFolio(req.params.folio, ANY_FOLIO);
-  if (config.useMocks) return mock.patientPrescription(patientId, folio);
-  return toPrescription(
-    await execProc<Row>(PROC_PATIENT_PRESCRIPTION, {
-      id_cuenta_actor: { type: sql.Int, value: req.actor!.accountId },
-      [PARAMS.patientId]: { type: sql.Int, value: patientId },
-      folio: { type: sql.VarChar(20), value: folio },
-    }),
-  );
-}
-
-// GET /api/patients/1/prescriptions/RCT-2027-000001: another patient's, an in-progress or an incomplete one is the same 404 (RN-67) xd
-prescriptionsRouter.get('/patients/:id/prescriptions/:folio', requirePatient, async (req, res) => {
-  res.json(await patientView(req));
-});
-
-// GET /api/patients/1/prescriptions/RCT-2027-000001/pdf: attachment receta-<folio>.pdf, never cached xd
-prescriptionsRouter.get('/patients/:id/prescriptions/:folio/pdf', requirePatient, async (req, res) => {
-  const view = await patientView(req);
-  sendPdf(res, view, await renderPrescriptionPdf(view));
-});
-prescriptionsRouter.use(onBadPathEncoding);

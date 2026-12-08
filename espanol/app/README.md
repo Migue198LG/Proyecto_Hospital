@@ -287,13 +287,12 @@ SELECT dbo.fn_total_venta(1) AS total;
 
 El lienzo usa además tres funciones: `fn_horarios_especialidad` (horarios por especialidad), `fn_proxima_fecha_doctor` (la próxima fecha disponible de un médico) y `fn_horarios_por_dia` (horarios por día).
 
-2. Las 4 vistas:
+2. Las 3 vistas:
 
 ```sql
 SELECT TOP 10 * FROM dbo.vw_agenda_doctor;
 SELECT TOP 10 * FROM dbo.vw_citas_paciente;
 SELECT TOP 10 * FROM dbo.vw_seguimiento_recepcion;
-SELECT TOP 10 * FROM dbo.vw_revision_administrador;
 ```
 
 También existen `vw_bitacora_estado_cita` (la bitácora de estados de la cita) y la vista de demostración `vw_pacientes_demo`.

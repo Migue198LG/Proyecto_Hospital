@@ -248,39 +248,38 @@ JOIN dbo.empleado e ON e.numero_empleado = v.num
 JOIN dbo.cuenta_usuario c ON c.identificador_institucional = 'REC-00001';
 GO
 
--- Servicios: 4 generales, 26 de especialidad y el servicio personalizado (31); Crioterapia queda inactivo xd
-INSERT INTO dbo.servicio (nombre, precio, ambito, descripcion, reservable_en_linea, requiere_receta, es_personalizado, activo) VALUES
-    (N'Análisis de sangre (Biometría hemática)', 180.00, 'general', N'Conteo de células de la sangre.', 1, 0, 0, 1),
-    (N'Química sanguínea', 320.00, 'general', N'Glucosa, urea, creatinina y colesterol.', 1, 0, 0, 1),
-    (N'Examen general de orina', 150.00, 'general', N'Análisis físico, químico y microscópico de la orina.', 1, 0, 0, 1),
-    (N'Radiografía de tórax', 420.00, 'general', N'Imagen de tórax en dos proyecciones.', 1, 0, 0, 1),
-    (N'Electrocardiograma', 450.00, 'specialty', N'Registro de la actividad eléctrica del corazón.', 1, 0, 0, 1),
-    (N'Ecocardiograma', 1800.00, 'specialty', N'Ultrasonido del corazón.', 1, 0, 0, 1),
-    (N'Prueba de esfuerzo', 1500.00, 'specialty', N'Electrocardiograma durante ejercicio controlado.', 1, 0, 0, 1),
-    (N'Biopsia de piel', 1200.00, 'specialty', N'Toma de muestra de piel para estudio.', 1, 0, 0, 1),
-    (N'Crioterapia', 600.00, 'specialty', N'Tratamiento de lesiones con nitrógeno líquido.', 1, 0, 0, 0),
-    (N'Dermatoscopia', 500.00, 'specialty', N'Revisión de lesiones con dermatoscopio.', 1, 0, 0, 1),
-    (N'Papanicolaou', 380.00, 'specialty', N'Citología cervical.', 1, 0, 0, 1),
-    (N'Ultrasonido pélvico', 900.00, 'specialty', N'Ultrasonido de útero y ovarios.', 1, 0, 0, 1),
-    (N'Colposcopia', 1100.00, 'specialty', N'Exploración del cuello uterino.', 1, 0, 0, 1),
-    (N'Depuración de creatinina', 480.00, 'specialty', N'Medición de la función renal en orina de 24 horas.', 1, 0, 0, 1),
-    (N'Ultrasonido renal', 850.00, 'specialty', N'Ultrasonido de riñones y vías urinarias.', 1, 0, 0, 1),
-    (N'Electrolitos séricos', 360.00, 'specialty', N'Sodio, potasio, cloro y calcio.', 1, 0, 0, 1),
-    (N'Bioimpedancia', 350.00, 'specialty', N'Composición corporal por bioimpedancia.', 1, 0, 0, 1),
-    (N'Plan de alimentación', 700.00, 'specialty', N'Plan personalizado de alimentación.', 1, 0, 0, 1),
-    (N'Antropometría completa', 300.00, 'specialty', N'Medidas corporales y pliegues cutáneos.', 1, 0, 0, 1),
-    (N'Examen de agudeza visual', 250.00, 'specialty', N'Medición de la agudeza visual.', 1, 0, 0, 1),
-    (N'Tonometría', 400.00, 'specialty', N'Medición de la presión intraocular.', 1, 0, 0, 1),
-    (N'Fondo de ojo', 650.00, 'specialty', N'Revisión de la retina con dilatación.', 1, 0, 0, 1),
-    (N'Marcadores tumorales', 2500.00, 'specialty', N'Panel de marcadores tumorales en sangre.', 1, 0, 0, 1),
-    (N'Mastografía', 1300.00, 'specialty', N'Estudio de imagen de mama.', 1, 0, 0, 1),
-    (N'Radiografía de rodilla', 480.00, 'specialty', N'Imagen de la rodilla en dos proyecciones.', 1, 0, 0, 1),
-    (N'Densitometría ósea', 1400.00, 'specialty', N'Medición de la densidad de los huesos.', 1, 0, 0, 1),
-    (N'Rehabilitación física', 550.00, 'specialty', N'Sesión de rehabilitación con terapeuta.', 1, 0, 0, 1),
-    (N'Tamiz neonatal', 950.00, 'specialty', N'Detección de enfermedades metabólicas del recién nacido.', 1, 0, 0, 1),
-    (N'Vacunación infantil', 400.00, 'specialty', N'Aplicación del esquema de vacunación.', 1, 0, 0, 1),
-    (N'Inyección', 150.00, 'specialty', N'Aplicación de medicamento inyectable indicado por receta.', 1, 1, 0, 1),
-    (N'Servicio personalizado', 100.00, 'general', N'Servicio fuera del catálogo que describe el paciente o recepción.', 0, 0, 1, 1);
+-- Servicios: 4 generales y 26 de especialidad; Crioterapia queda inactivo xd
+INSERT INTO dbo.servicio (nombre, precio, ambito, descripcion, reservable_en_linea, requiere_receta, activo) VALUES
+    (N'Análisis de sangre (Biometría hemática)', 180.00, 'general', N'Conteo de células de la sangre.', 1, 0, 1),
+    (N'Química sanguínea', 320.00, 'general', N'Glucosa, urea, creatinina y colesterol.', 1, 0, 1),
+    (N'Examen general de orina', 150.00, 'general', N'Análisis físico, químico y microscópico de la orina.', 1, 0, 1),
+    (N'Radiografía de tórax', 420.00, 'general', N'Imagen de tórax en dos proyecciones.', 1, 0, 1),
+    (N'Electrocardiograma', 450.00, 'specialty', N'Registro de la actividad eléctrica del corazón.', 1, 0, 1),
+    (N'Ecocardiograma', 1800.00, 'specialty', N'Ultrasonido del corazón.', 1, 0, 1),
+    (N'Prueba de esfuerzo', 1500.00, 'specialty', N'Electrocardiograma durante ejercicio controlado.', 1, 0, 1),
+    (N'Biopsia de piel', 1200.00, 'specialty', N'Toma de muestra de piel para estudio.', 1, 0, 1),
+    (N'Crioterapia', 600.00, 'specialty', N'Tratamiento de lesiones con nitrógeno líquido.', 1, 0, 0),
+    (N'Dermatoscopia', 500.00, 'specialty', N'Revisión de lesiones con dermatoscopio.', 1, 0, 1),
+    (N'Papanicolaou', 380.00, 'specialty', N'Citología cervical.', 1, 0, 1),
+    (N'Ultrasonido pélvico', 900.00, 'specialty', N'Ultrasonido de útero y ovarios.', 1, 0, 1),
+    (N'Colposcopia', 1100.00, 'specialty', N'Exploración del cuello uterino.', 1, 0, 1),
+    (N'Depuración de creatinina', 480.00, 'specialty', N'Medición de la función renal en orina de 24 horas.', 1, 0, 1),
+    (N'Ultrasonido renal', 850.00, 'specialty', N'Ultrasonido de riñones y vías urinarias.', 1, 0, 1),
+    (N'Electrolitos séricos', 360.00, 'specialty', N'Sodio, potasio, cloro y calcio.', 1, 0, 1),
+    (N'Bioimpedancia', 350.00, 'specialty', N'Composición corporal por bioimpedancia.', 1, 0, 1),
+    (N'Plan de alimentación', 700.00, 'specialty', N'Plan personalizado de alimentación.', 1, 0, 1),
+    (N'Antropometría completa', 300.00, 'specialty', N'Medidas corporales y pliegues cutáneos.', 1, 0, 1),
+    (N'Examen de agudeza visual', 250.00, 'specialty', N'Medición de la agudeza visual.', 1, 0, 1),
+    (N'Tonometría', 400.00, 'specialty', N'Medición de la presión intraocular.', 1, 0, 1),
+    (N'Fondo de ojo', 650.00, 'specialty', N'Revisión de la retina con dilatación.', 1, 0, 1),
+    (N'Marcadores tumorales', 2500.00, 'specialty', N'Panel de marcadores tumorales en sangre.', 1, 0, 1),
+    (N'Mastografía', 1300.00, 'specialty', N'Estudio de imagen de mama.', 1, 0, 1),
+    (N'Radiografía de rodilla', 480.00, 'specialty', N'Imagen de la rodilla en dos proyecciones.', 1, 0, 1),
+    (N'Densitometría ósea', 1400.00, 'specialty', N'Medición de la densidad de los huesos.', 1, 0, 1),
+    (N'Rehabilitación física', 550.00, 'specialty', N'Sesión de rehabilitación con terapeuta.', 1, 0, 1),
+    (N'Tamiz neonatal', 950.00, 'specialty', N'Detección de enfermedades metabólicas del recién nacido.', 1, 0, 1),
+    (N'Vacunación infantil', 400.00, 'specialty', N'Aplicación del esquema de vacunación.', 1, 0, 1),
+    (N'Inyección', 150.00, 'specialty', N'Aplicación de medicamento inyectable indicado por receta.', 1, 1, 1);
 GO
 
 -- Especialidad de cada servicio de especialidad (26 filas; la de Crioterapia queda inactiva por ser un servicio inactivo) xd
@@ -320,16 +319,16 @@ GO
 
 -- Medicamentos con la existencia FINAL; el modulo C inserta entradas y ventas cuya suma por medicamento es exactamente esta existencia xd
 INSERT INTO dbo.medicamento (nombre, presentacion, unidad_venta, precio_unitario, existencia, clase_dispensacion, requiere_receta, es_antibiotico, activo) VALUES
-    (N'Losartán', N'Tabletas 50 mg, caja con 30', N'Caja', 185.00, 42, 'III', 1, 0, 1),
-    (N'Metformina', N'Tabletas 850 mg, caja con 30', N'Caja', 70.00, 60, 'III', 1, 0, 1),
+    (N'Losartán', N'Tabletas 50 mg, caja con 30', N'Caja', 185.00, 42, 'IV', 1, 0, 1),
+    (N'Metformina', N'Tabletas 850 mg, caja con 30', N'Caja', 70.00, 60, 'IV', 1, 0, 1),
     (N'Amoxicilina', N'Cápsulas 500 mg, caja con 12', N'Caja', 120.00, 81, 'IV', 1, 1, 1),
     (N'Cefalexina', N'Cápsulas 500 mg, caja con 12', N'Caja', 210.00, 0, 'IV', 1, 1, 1),
-    (N'Omeprazol', N'Cápsulas 20 mg, caja con 14', N'Caja', 95.00, 75, 'III', 1, 0, 1),
+    (N'Omeprazol', N'Cápsulas 20 mg, caja con 14', N'Caja', 95.00, 75, 'IV', 1, 0, 1),
     (N'Ibuprofeno', N'Tabletas 400 mg, caja con 20', N'Caja', 60.00, 120, 'V', 0, 0, 1),
     (N'Paracetamol', N'Tabletas 500 mg, caja con 20', N'Caja', 45.00, 150, 'VI', 0, 0, 1),
     (N'Ácido acetilsalicílico', N'Tabletas 100 mg, caja con 30', N'Caja', 40.00, 90, 'VI', 0, 0, 1),
     (N'Loratadina', N'Tabletas 10 mg, caja con 10', N'Caja', 80.00, 55, 'V', 0, 0, 1),
-    (N'Salbutamol', N'Inhalador 100 mcg, 200 dosis', N'Pieza', 165.00, 18, 'III', 1, 0, 1);
+    (N'Salbutamol', N'Inhalador 100 mcg, 200 dosis', N'Pieza', 165.00, 18, 'IV', 1, 0, 1);
 GO
 
 -- Pacientes: tabla de trabajo; las edades son relativas a hoy (Lucia 34, Mateo 8, Valeria 18 anos y 2 meses) xd
@@ -1278,33 +1277,33 @@ CREATE TABLE #c_sol
 (
     k int NOT NULL PRIMARY KEY, rk varchar(6) NOT NULL, canal varchar(10) NOT NULL, pac varchar(12) NULL,
     cli_nom nvarchar(60) NULL, cli_ap nvarchar(60) NULL, cuenta_ref varchar(12) NOT NULL, serv nvarchar(80) NOT NULL,
-    descr nvarchar(300) NULL, dia int NOT NULL, minutos int NULL, estado varchar(18) NOT NULL, tec varchar(20) NULL,
+    dia int NOT NULL, minutos int NULL, estado varchar(18) NOT NULL, tec varchar(20) NULL,
     id_paciente int NULL, id_cliente int NULL, id_cta_reserva int NULL, id_servicio smallint NULL, precio decimal(12,2) NULL,
     nombre nvarchar(80) NULL, lab nvarchar(80) NULL, start_local datetime2(3) NULL, start_utc datetime2(3) NULL,
     id_turno tinyint NULL, creacion_utc datetime2(3) NULL, llegada_utc datetime2(3) NULL, desenlace_utc datetime2(3) NULL,
     id_cta_recep int NULL, id_tecnico int NULL, id_reserva int NULL, id_solicitud int NULL
 );
-INSERT INTO #c_sol (k, rk, canal, pac, cli_nom, cli_ap, cuenta_ref, serv, descr, dia, minutos, estado, tec) VALUES
-    (1,  'R01', 'online',  'lucia',    NULL, NULL, 'self',      N'Química sanguínea', NULL, -20, 540, 'performed', 'EMP-00056'),
-    (2,  'R02', 'online',  'lucia',    NULL, NULL, 'self',      N'Electrocardiograma', NULL, 5, 630, 'to_perform', NULL),
-    (3,  'R03', 'online',  'javier',   NULL, NULL, 'self',      N'Radiografía de tórax', NULL, -35, 660, 'performed', 'EMP-00057'),
-    (4,  'R03', 'online',  'javier',   NULL, NULL, 'self',      N'Examen general de orina', NULL, -35, 720, 'performed', 'EMP-00057'),
-    (5,  'R04', 'online',  'mateo',    NULL, NULL, 'lucia',     N'Vacunación infantil', NULL, -12, 960, 'performed', 'EMP-00051'),
-    (6,  'R05', 'online',  'sofia',    NULL, NULL, 'self',      N'Examen de agudeza visual', NULL, 9, 900, 'to_perform', NULL),
-    (7,  'R06', 'online',  'emilio',   NULL, NULL, 'self',      N'Densitometría ósea', NULL, -8, 600, 'performed', 'EMP-00054'),
-    (8,  'R07', 'online',  'camila',   NULL, NULL, 'self',      N'Bioimpedancia', NULL, -15, 510, 'no_show', NULL),
-    (9,  'R08', 'online',  'diego',    NULL, NULL, 'self',      N'Análisis de sangre (Biometría hemática)', NULL, -50, 480, 'performed', 'EMP-00058'),
-    (10, 'R09', 'online',  'anapaula', NULL, NULL, 'self',      N'Plan de alimentación', NULL, 3, 810, 'to_perform', NULL),
-    (11, 'R10', 'online',  'hugo',     NULL, NULL, 'self',      N'Prueba de esfuerzo', NULL, 0, NULL, 'arrival_registered', 'EMP-00049'),
-    (12, 'R11', 'online',  'sofia',    NULL, NULL, 'self',      N'Examen general de orina', NULL, -28, 870, 'performed', 'EMP-00056'),
-    (13, 'R12', 'online',  'fernanda', NULL, NULL, 'self',      N'Electrocardiograma', NULL, -3, 1020, 'performed', 'EMP-00050'),
-    (14, 'R13', 'cashier', 'teresa',   NULL, NULL, 'CAJ-00001', N'Servicio personalizado', N'Toma de presión arterial y glucosa capilar', -14, 570, 'performed', 'EMP-00057'),
-    (15, 'R14', 'cashier', NULL, N'Aurelio', N'Becerra', 'CAJ-00002', N'Servicio personalizado', N'Toma de presión arterial y glucosa capilar', -9, 600, 'performed', 'EMP-00058'),
-    (16, 'R15', 'cashier', 'hugo',      NULL, NULL, 'CAJ-00001', N'Servicio personalizado', N'toma de presión arterial y glucosa capilar', 1, 660, 'to_perform', NULL),
-    (17, 'R16', 'cashier', NULL, N'Beatriz', N'Cabrera', 'CAJ-00002', N'Rehabilitación física', NULL, -6, 960, 'performed', 'EMP-00055'),
-    (18, 'R17', 'cashier', NULL, N'Cristian', N'Dávila', 'CAJ-00001', N'Electrocardiograma', NULL, -4, 750, 'performed', 'EMP-00049'),
-    (19, 'R18', 'cashier', 'javier',    NULL, NULL, 'CAJ-00002', N'Ecocardiograma', NULL, -18, 930, 'performed', 'EMP-00050'),
-    (20, 'R19', 'cashier', NULL, N'Dalia', N'Estrada', 'CAJ-00001', N'Química sanguínea', NULL, -2, 510, 'performed', 'EMP-00056');
+INSERT INTO #c_sol (k, rk, canal, pac, cli_nom, cli_ap, cuenta_ref, serv, dia, minutos, estado, tec) VALUES
+    (1,  'R01', 'online',  'lucia',    NULL, NULL, 'self',      N'Química sanguínea', -20, 540, 'performed', 'EMP-00056'),
+    (2,  'R02', 'online',  'lucia',    NULL, NULL, 'self',      N'Electrocardiograma', 5, 630, 'to_perform', NULL),
+    (3,  'R03', 'online',  'javier',   NULL, NULL, 'self',      N'Radiografía de tórax', -35, 660, 'performed', 'EMP-00057'),
+    (4,  'R03', 'online',  'javier',   NULL, NULL, 'self',      N'Examen general de orina', -35, 720, 'performed', 'EMP-00057'),
+    (5,  'R04', 'online',  'mateo',    NULL, NULL, 'lucia',     N'Vacunación infantil', -12, 960, 'performed', 'EMP-00051'),
+    (6,  'R05', 'online',  'sofia',    NULL, NULL, 'self',      N'Examen de agudeza visual', 9, 900, 'to_perform', NULL),
+    (7,  'R06', 'online',  'emilio',   NULL, NULL, 'self',      N'Densitometría ósea', -8, 600, 'performed', 'EMP-00054'),
+    (8,  'R07', 'online',  'camila',   NULL, NULL, 'self',      N'Bioimpedancia', -15, 510, 'no_show', NULL),
+    (9,  'R08', 'online',  'diego',    NULL, NULL, 'self',      N'Análisis de sangre (Biometría hemática)', -50, 480, 'performed', 'EMP-00058'),
+    (10, 'R09', 'online',  'anapaula', NULL, NULL, 'self',      N'Plan de alimentación', 3, 810, 'to_perform', NULL),
+    (11, 'R10', 'online',  'hugo',     NULL, NULL, 'self',      N'Prueba de esfuerzo', 0, NULL, 'arrival_registered', 'EMP-00049'),
+    (12, 'R11', 'online',  'sofia',    NULL, NULL, 'self',      N'Examen general de orina', -28, 870, 'performed', 'EMP-00056'),
+    (13, 'R12', 'online',  'fernanda', NULL, NULL, 'self',      N'Electrocardiograma', -3, 1020, 'performed', 'EMP-00050'),
+    (14, 'R13', 'cashier', 'teresa',   NULL, NULL, 'REC-00001', N'Examen general de orina', -14, 570, 'performed', 'EMP-00057'),
+    (15, 'R14', 'cashier', NULL, N'Aurelio', N'Becerra', 'REC-00001', N'Examen general de orina', -9, 600, 'performed', 'EMP-00058'),
+    (16, 'R15', 'cashier', 'hugo',      NULL, NULL, 'REC-00001', N'Examen general de orina', 1, 660, 'to_perform', NULL),
+    (17, 'R16', 'cashier', NULL, N'Beatriz', N'Cabrera', 'REC-00001', N'Rehabilitación física', -6, 960, 'performed', 'EMP-00055'),
+    (18, 'R17', 'cashier', NULL, N'Cristian', N'Dávila', 'REC-00001', N'Electrocardiograma', -4, 750, 'performed', 'EMP-00049'),
+    (19, 'R18', 'cashier', 'javier',    NULL, NULL, 'REC-00001', N'Ecocardiograma', -18, 930, 'performed', 'EMP-00050'),
+    (20, 'R19', 'cashier', NULL, N'Dalia', N'Estrada', 'REC-00001', N'Química sanguínea', -2, 510, 'performed', 'EMP-00056');
 GO
 
 -- Resolucion de claves: cliente, cuenta que reserva, servicio, laboratorio, tecnico y recepcionista que registra la llegada xd
@@ -1312,6 +1311,7 @@ UPDATE s SET id_paciente = p.id_paciente FROM #c_sol s JOIN #c_pac p ON p.clave 
 UPDATE s SET id_cliente = c.id_cliente_sin_cuenta FROM #c_sol s JOIN dbo.cliente_sin_cuenta c ON c.nombre = s.cli_nom AND c.apellido_paterno = s.cli_ap;
 UPDATE s SET id_cta_reserva = CASE
         WHEN s.cuenta_ref LIKE 'CAJ-%' THEN (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = s.cuenta_ref)
+        WHEN s.cuenta_ref LIKE 'REC-%' THEN (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = s.cuenta_ref)
         WHEN s.cuenta_ref = 'self' THEN p.id_cuenta
         ELSE (SELECT q.id_cuenta FROM #c_pac q WHERE q.clave = s.cuenta_ref) END
 FROM #c_sol s LEFT JOIN #c_pac p ON p.clave = s.pac;
@@ -1363,11 +1363,10 @@ UPDATE s SET id_reserva = r.id_reserva FROM #c_sol s JOIN #c_res r ON r.rk = s.r
 GO
 
 -- Solicitudes de servicio: precio y nombre congelados, una hora en la rejilla, tecnico solo si hubo llegada xd
-INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, cantidad, precio_unitario, descripcion_personalizada, motivo_personalizado,
+INSERT INTO dbo.solicitud_servicio (id_servicio, nombre_servicio_congelado, id_reserva_servicio, cantidad, precio_unitario,
                                     fecha_inicio_programado, fecha_fin_programado, id_turno_programado, nombre_laboratorio_congelado, estado_cumplimiento,
                                     id_tecnico_realiza, fecha_asignacion_tecnico, id_cuenta_asigna_tecnico, fecha_desenlace, fecha_creacion)
-SELECT s.id_servicio, s.nombre, s.id_reserva, 1, s.precio, s.descr,
-       CASE WHEN s.descr IS NOT NULL THEN N'Control de rutina pedido por el cliente' END,
+SELECT s.id_servicio, s.nombre, s.id_reserva, 1, s.precio,
        s.start_utc, DATEADD(minute, 60, s.start_utc), s.id_turno, s.lab, s.estado,
        s.id_tecnico, CASE WHEN s.id_tecnico IS NOT NULL THEN s.llegada_utc END, CASE WHEN s.id_tecnico IS NOT NULL THEN s.id_cta_recep END,
        s.desenlace_utc, s.creacion_utc
@@ -1411,7 +1410,7 @@ GO
 -- Bitacora de solicitudes: alta, llegada, realizacion, inasistencia y correccion xd
 INSERT INTO dbo.bitacora_solicitud_servicio (id_solicitud_servicio, aspecto, valor_anterior, valor_nuevo, detalle, tipo_actor, id_cuenta_actor, motivo, fecha_registro)
 SELECT s.id_solicitud, 'request', NULL, 'to_perform', N'Reserva ' + r.folio + N' de ' + s.nombre,
-       CASE s.canal WHEN 'online' THEN 'patient' ELSE 'cashier' END, s.id_cta_reserva, NULL, s.creacion_utc
+       CASE WHEN s.canal = 'online' THEN 'patient' WHEN s.cuenta_ref LIKE 'REC-%' THEN 'receptionist' ELSE 'cashier' END, s.id_cta_reserva, NULL, s.creacion_utc
 FROM #c_sol s JOIN #c_res r ON r.rk = s.rk;
 INSERT INTO dbo.bitacora_solicitud_servicio (id_solicitud_servicio, aspecto, valor_anterior, valor_nuevo, detalle, tipo_actor, id_cuenta_actor, motivo, fecha_registro)
 SELECT s.id_solicitud, 'fulfillment', 'to_perform', 'arrival_registered', N'Llegada registrada; técnico ' + s.tec, 'receptionist', s.id_cta_recep, NULL, s.llegada_utc

@@ -41,6 +41,9 @@ export function resetServicesMock(): void {
 
 export const listOnlineServices = (): OnlineServiceItem[] => CATALOG.map((c) => ({ ...c }));
 
+// One catalog for every simulated service route: reception's registration and the cashier's collection read their ids, names, laboratories and prices here too (R1) xd
+export const findCatalogService = (serviceId: number): OnlineServiceItem | undefined => CATALOG.find((c) => c.serviceId === serviceId);
+
 // Local midnight (UTC instant) of a YYYY-MM-DD date xd
 const localMidnight = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + OFFSET_MS);
 const localMinutes = (d: Date) => {
@@ -172,10 +175,10 @@ export function seedRequestForCheckIn(start: Date): number {
   return row.requestId;
 }
 
-// The day's services by local start date, plus the ones the cashier added that still wait for their slot (D-110), as the view does xd
+// The day's services by local start date, as the view does xd
 export const listTodayServices = (date: string): StaffServiceTodayItem[] =>
-  requests.filter((r) => (r.startAt === null ? r.state === 'to_perform' : toOffsetIso(new Date(r.startAt)).slice(0, 10) === date)).map((r) => ({
-    requestId: r.requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, startAt: r.startAt, endAt: r.endAt,
+  requests.filter((r) => r.startAt !== null && toOffsetIso(new Date(r.startAt)).slice(0, 10) === date).map((r) => ({
+    requestId: r.requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, startAt: r.startAt!, endAt: r.endAt!,
     state: r.state, stateLabel: r.stateLabel, paid: r.paid, arrivedAt: r.arrivedAt, technician: r.technician,
   }));
 
@@ -185,13 +188,13 @@ export function checkIn(requestId: number, body: ServiceCheckInRequest, now = ne
   if (r.state === 'pending_collection') throw new AppError('SERVICE_CHECKIN_PENDING_COLLECTION');
   if (r.arrivedAt) throw new AppError('SERVICE_CHECKIN_ALREADY_DONE');
   if (r.state !== 'to_perform') throw new AppError('SERVICE_CHECKIN_WRONG_STATE');
-  const start = r.startAt ? Date.parse(r.startAt) : null;
-  if (start !== null && (now.getTime() < start - 15 * 60_000 || now.getTime() > start + 15 * 60_000)) throw new AppError('SERVICE_CHECKIN_OUTSIDE_WINDOW');
+  const start = Date.parse(r.startAt!);
+  if (now.getTime() < start - 15 * 60_000 || now.getTime() > start + 15 * 60_000) throw new AppError('SERVICE_CHECKIN_OUTSIDE_WINDOW');
   const tech = TECHNICIANS.find((t) => t.technicianId === body.technicianId);
   if (!tech || !tech.active || tech.specialtyId !== r.laboratorySpecialtyId) throw new AppError('SERVICE_TECHNICIAN_INVALID');
   r.state = 'arrival_registered';
   r.stateLabel = 'Llegada registrada';
   r.arrivedAt = toOffsetIso(now);
   r.technician = tech.name;
-  return { requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, technician: tech.name, startAt: r.startAt!, endAt: r.endAt!, arrivedAt: r.arrivedAt, slotAssigned: false };
+  return { requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, technician: tech.name, startAt: r.startAt!, endAt: r.endAt!, arrivedAt: r.arrivedAt };
 }

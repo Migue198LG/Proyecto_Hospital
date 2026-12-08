@@ -234,10 +234,6 @@ EXEC #mk_doc @run, 13, 'MGE', 0, 1, 1, 1, @rec, NULL, @d_vw1 OUTPUT, @r_vw1 OUTP
 EXEC #mk_doc @run, 14, 'MGE', 0, 1, 1, 1, @rec, NULL, @d_vw2 OUTPUT, @r_vw2 OUTPUT;
 EXEC #mk_doc @run, 15, 'MGE', 0, 1, 1, 1, @rec, NULL, @d_hor OUTPUT, @r_hor OUTPUT;
 EXEC #mk_doc @run, 16, 'MGE', 0, 1, 1, 1, @rec, NULL, @d_hs OUTPUT, @r_hs OUTPUT;   -- doctor propio del caso de 22 inicios, sin citas de fechas fijas xd
--- Ausencia del doctor de prueba el jueves 2027-03-04, dia completo xd
-INSERT INTO dbo.indisponibilidad_doctor (id_doctor, fecha_inicio, fecha_fin, motivo, id_cuenta_creacion)
-VALUES (@d_unav, '2027-03-04', '2027-03-04', N'Prueba de ausencia', @rec);
-
 DECLARE @c bit, @det nvarchar(300), @folio1 varchar(20), @cita1 int;
 
 -- ===== Reserva valida y formato del resultado xd
@@ -284,8 +280,7 @@ EXEC #reservar N'51002 falla: 12:30 local termina fuera del turno', @pa3, @d_mge
 EXEC #reservar N'51002 falla: 20:00 local termina despues de las 21:00', @pa3, @d_mge2, @e_mge, '2027-03-04T02:00:00', @r, NULL, 51002;
 EXEC #reservar N'51002 ok: 12:00 local cabe en el turno matutino', @pa3, @d_mge2, @e_mge, '2027-03-03T18:00:00', @r, NULL, 0;
 EXEC #reservar N'51002 falla: consultorio inactivo', @pa4, @d_roominact, @e_mge, @s0, @r, NULL, 51002;
-EXEC #reservar N'51002 falla: dia de ausencia del doctor', @pa4, @d_unav, @e_mge, @jue, @r, NULL, 51002;
-EXEC #reservar N'51002 ok: el dia anterior a la ausencia', @pa4, @d_unav, @e_mge, @s0, @r, NULL, 0;
+EXEC #reservar N'D-132: sin ausencias, el jueves del doctor 9 se agenda', @pa4, @d_unav, @e_mge, @jue, @r, NULL, 0;
 
 -- ===== 51003 TOO_SOON_48H xd
 EXEC #reservar N'51003 falla: una ranura antes de las 48 h', @pa5, @d_mge4, @e_mge, '2027-03-03T15:30:00', @r, NULL, 51003;

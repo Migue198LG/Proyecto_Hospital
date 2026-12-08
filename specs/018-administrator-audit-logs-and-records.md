@@ -91,6 +91,9 @@ Built and run on scratch SQL Server copies (2026-12-04). `espanol/DB/pruebas/pru
 
 - **D-117:** `usp_listar_bitacora_citas_paciente` and `vw_doctor_bitacora_citas` are redefined so the doctor sees a patient's history only if the doctor has at least one appointment with that patient in effective status 2, 5, 6, or 8 (D-91: a status-2 appointment past its start plus 15 minutes with no arrival or prescription counts as 7 even before the sweep runs); statuses 1 and 3 alone show nothing (nor does 4). D-114 is kept: the diagnosis only from prescriptions issued by the consulting doctor, "—" otherwise. This replaces the provisional scope reading noted above.
 - **D-118:** `fn_ticket_paciente` gains a `voided bit` column (`fn_venta_anulada`: the sale's latest void request is approved); `fn_total_ticket_paciente` and `usp_ticket_paciente` follow. A voided sale stays in the breakdown marked voided and is NOT subtracted from the total while P-07 is open; the total does not change.
+
+**Retired 2026-12-07 (D-119; migration 035):** `fn_venta_anulada` and the `voided` column of `fn_ticket_paciente`, `usp_ticket_paciente`, and the patient record were dropped, so the ticket marks no sale as voided.
+
 - `prueba_administracion_lecturas.sql` covers both: a doctor with only a status 1 or 3 appointment sees nothing, with one in 2, 5, 6 or 8 sees it, and one stored in 2 but already 7 in effect (D-91, before the sweep) does not open it; a sale with an approved void (a fixture sale and the seed sales of `007`) is marked and the total keeps it.
 - Verification (temporary database, `025_revision_final.sql` run twice without error): `prueba_corte_identidad` 62, `prueba_listas_llegadas` 54, `prueba_registro_personas` 198, `prueba_administracion_lecturas` 109 cases, 0 failures (2026-12-05, after the D-117 effective-state fix; the other 11 suites also green); Node tests 152 pass.
 

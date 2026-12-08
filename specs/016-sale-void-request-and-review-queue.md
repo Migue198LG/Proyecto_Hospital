@@ -2,6 +2,8 @@
 
 Status: **draft**. Owner: project owner with Claude/Codex. Date: 2026-12-01. Covers the cashier's request to void a finalized sale and the administrator's review section for the final submission (D-86; `plans/2026-12-01-post-entrega-plan.md`). Nothing here is implemented, mocked up, or tested yet. The money and stock effect of an approved void is open (P-07) and this specification does not decide it.
 
+**Retired 2026-12-07 (D-119; migration 035):** this specification is superseded: the void request, the administrator's decision, the review queue, the incident review, their tables, procedures, views, and routes (`/cashier/void-requests`, `/admin/review`) were removed from the database and the server, and a finalized sale is never voided or flagged afterwards. The text stays as history; the patient record and the catalog change log of the same lane remain (SPEC-018).
+
 ## Need and scope
 
 A finalized sale is never edited (RN-62; D-38). When the cashier made a mistake, the only path is a void request with a reason and optional evidence, which the administrator approves or rejects with a reason. The administrator's review section (UI-A08) is the single queue of everything awaiting an administrator decision (D-47): sale void requests and the reviews that remain from D-24/D-26, namely sale incidents and repeated `Servicio personalizado` descriptions, plus the "Servicio realizado sin pagar" incident that D-94 and D-107 bring back (2026-12-04). Observable result: the cashier gets an `ANU-AAAA-NNNNNN` folio and sees the request status in their own list; the administrator decides each item once, with a written reason; nothing in `venta`, `linea_venta`, stock, or any money record changes because of the decision.
@@ -71,6 +73,8 @@ Stack: Node.js, TypeScript, Express, and `mssql`; HTML, Tailwind CSS, and TypeSc
 Not executed. Record here the cases run against a real SQL Server, separating simulated data. Open questions for the owner: P-07 (effect of an approved void), P-08 (evidence and prescription handling in sales), P-02 (stock entries and adjustments), P-10 (sessions); whether evidence is required or optional; whether another cashier's sale can be voided; the repetition threshold; C-30 (sale incidents with fixtures only); the evidence storage and limits; the audit table for sales; the error-code registry.
 
 ## Built in lane administracion-revision (2026-12-06): what exists
+
+**Retired 2026-12-07 (migration 035, D-119):** everything in this section about void requests, the review queue, and incidents no longer exists (`solicitud_anulacion_venta`, `incidencia_venta`, `usp_solicitar_anulacion_venta`, `usp_decidir_anulacion_venta`, `usp_revisar_incidencia_venta`, `usp_listar_cola_revision`, `vw_admin_cola_revision`, `vw_revision_administrador`, `fn_folio_anulacion`, `fn_venta_anulada`, the trigger, and errors 51230 to 51240); only the patient record and the catalog change log remain.
 
 Built over the base of `recortes-base`. Nothing here decides P-07: an approved void only MARKS the sale as voided (D-118); no money and no stock move, and nothing is subtracted from any total. Every reading below marked PROVISIONAL is a conservative choice made to build, not a decision, and is listed in the lane report.
 

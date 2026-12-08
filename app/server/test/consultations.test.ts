@@ -1,6 +1,6 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // Consultation routes in mock mode (M5, SPEC-002): the hospital network, the session and the role, the assigned doctor, check-in and start time, autosave with a
-// stale revision, atomic closure, the final prescription of the patient or the guardian and its PDF, and incomplete care. Mock answers do NOT prove the real
+// stale revision, atomic closure, the final prescription of the doctor and its PDF, the withdrawn portal routes (D-142), and incomplete care. Mock answers do NOT prove the real
 // behavior: the SQL side is in espanol/DB/pruebas/prueba_consultas.sql and prueba_concurrencia_consulta.sh. They run without a database and without a fixed port. xd
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
@@ -187,7 +187,7 @@ describe('autosave with revision and atomic closure (D-30, RN-45)', () => {
   });
 });
 
-describe('the final prescription: the patient, the guardian, the doctor and its PDF (RN-67)', () => {
+describe('the final prescription: the doctor and its PDF (D-142)', () => {
   async function issue(folio: string): Promise<string> {
     const cookie = await doctor();
     const r0 = (await start(cookie, folio)).body.revision as string;
@@ -197,45 +197,14 @@ describe('the final prescription: the patient, the guardian, the doctor and its 
     return ok.body.prescriptionFolio as string;
   }
 
-  it('the patient lists and reads the own prescription and downloads it as a PDF', async () => {
+  it('D-142: the patient portal has no prescription routes: the list, the reading and the PDF answer 404 NOT_FOUND, for the patient and for the guardian of a minor', async () => {
     const folio = await issue(C1);
     const cookie = await patient();
-    const list = await call('GET', '/api/patients/1/prescriptions', { cookie });
-    assert.equal(list.status, 200);
-    assert.equal(list.body.length, 1);
-    assert.equal(list.body[0].prescriptionFolio, folio);
-    const one = await call('GET', `/api/patients/1/prescriptions/${folio}`, { cookie });
-    assert.equal(one.status, 200);
-    assert.equal(one.body.diagnosis, 'Lumbalgia');
-    assert.equal(one.body.treatmentDuration, '5 días');
-    const pdf = await call('GET', `/api/patients/1/prescriptions/${folio}/pdf`, { cookie });
-    assert.equal(pdf.status, 200);
-    assert.match(pdf.headers.get('content-type') ?? '', /application\/pdf/);
-    assert.match(pdf.headers.get('content-disposition') ?? '', new RegExp(`attachment; filename="receta-${folio}.pdf"`));
-    assert.equal(pdf.headers.get('cache-control'), 'no-store');
-    assert.equal(pdf.raw.subarray(0, 5).toString('latin1'), '%PDF-');
-  });
-
-  it('another patient, an in-progress consultation and an unknown folio are the same 404; a patientId outside the session is 403', async () => {
-    const folio = await issue(C1);
-    const cookie = await patient();
-    // patient 2 (the minor of the session) has no prescription: the folio of patient 1 is the same 404 as an unknown one xd
-    assert.equal((await call('GET', `/api/patients/2/prescriptions/${folio}`, { cookie })).body.code, 'CONSULTATION_PRESCRIPTION_NOT_FOUND');
-    assert.equal((await call('GET', '/api/patients/1/prescriptions/RCT-2026-999999', { cookie })).status, 404);
-    assert.equal((await call('GET', `/api/patients/1/prescriptions/${C2}`, { cookie })).status, 404);
-    const denied = await call('GET', `/api/patients/3/prescriptions/${folio}`, { cookie });
-    assert.equal(denied.status, 403);
-    assert.equal(denied.body.code, 'PATIENT_ACCESS_DENIED');
-    assert.equal((await call('GET', '/api/patients/1/prescriptions')).status, 401);
-  });
-
-  it('the guardian reads the prescription of the linked minor', async () => {
-    advanceMockClock(7 * 3_600_000);
-    const folio = await issue(C4);
-    const cookie = await patient();
-    const one = await call('GET', `/api/patients/2/prescriptions/${folio}`, { cookie });
-    assert.equal(one.status, 200, JSON.stringify(one.body));
-    assert.equal(one.body.patientAgeYears, 8);
+    for (const path of ['/api/patients/1/prescriptions', `/api/patients/1/prescriptions/${folio}`, `/api/patients/1/prescriptions/${folio}/pdf`, `/api/patients/2/prescriptions/${folio}`, `/api/patients/2/prescriptions/${folio}/pdf`]) {
+      const r = await call('GET', path, { cookie });
+      assert.equal(r.status, 404, path);
+      assert.equal(r.body.code, 'NOT_FOUND', path);
+    }
   });
 
   it('the doctor reads the own prescription by the appointment folio; reception and other doctors do not', async () => {

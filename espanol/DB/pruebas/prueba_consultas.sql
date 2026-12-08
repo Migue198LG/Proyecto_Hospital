@@ -1,7 +1,7 @@
 /*
   prueba_consultas.sql xd
   Prueba autocontenida de la consulta en curso, el autoguardado, el cierre atomico, la atencion incompleta, el barrido de la ventana clinica y las
-  lecturas de la receta (018_consultas.sql, modulo M5; D-30, D-42, D-57, D-76, D-92, RN-45, RN-67 y la rubrica 3P) con fechas de referencia fijas xd
+  lectura de la receta por el medico, sin recetas en el portal del paciente (D-142) (018_consultas.sql, modulo M5; D-30, D-42, D-57, D-76, D-92, RN-45 y la rubrica 3P) con fechas de referencia fijas xd
   Crea sus propias filas con el prefijo 'Prueba' y un numero de corrida nuevo, asi que se puede correr varias veces xd
   Uso: sqlcmd -b -I -d <copia de prueba> -i prueba_consultas.sql (termina con error si algun caso falla) xd
   NUNCA correr esta prueba en la base desde la que se presenta: va en una copia de prueba. No desactiva disparadores ni restricciones ni borra filas de bitacora xd
@@ -21,7 +21,6 @@ GO
 
 CREATE TABLE #res (caso nvarchar(200) NOT NULL, ok bit NOT NULL);
 CREATE TABLE #cfg (usuario sysname NULL);
-CREATE TABLE #lista (appointmentFolio varchar(20), prescriptionFolio varchar(20), issuedAt datetime2(3), doctor nvarchar(200), specialty nvarchar(100));
 CREATE TABLE #caja (folio varchar(20), lineNumber smallint, medicationName nvarchar(200));
 CREATE TABLE #mis (prescriptionFolio varchar(20), issuedAt datetime2(3), appointmentFolio varchar(20), patient nvarchar(240), patientAgeYears tinyint, doctor nvarchar(200),
                    doctorLicense varchar(20), diagnosis nvarchar(max), lineNumber smallint, medication nvarchar(200), instructions nvarchar(300), treatment nvarchar(max), treatmentDuration nvarchar(100), observations nvarchar(max));
@@ -634,36 +633,13 @@ END;
 SET @fcp = (SELECT folio FROM dbo.receta WHERE id_cita = @cpa);
 SET @fcm = (SELECT folio FROM dbo.receta WHERE id_cita = @cm);
 
-SET @sql = CONCAT(N'DELETE FROM #lista; INSERT INTO #lista EXEC dbo.usp_listar_recetas_paciente @id_cuenta_actor = ', @cpp, N', @id_paciente = ', @pp, N';');
-EXEC #t N'Paciente: lista sus recetas finales', @sql, 0;
-SET @ok = CASE WHEN (SELECT COUNT(*) FROM #lista) = 1 AND EXISTS (SELECT 1 FROM #lista WHERE prescriptionFolio = @fcp AND appointmentFolio = @fpa) THEN 1 ELSE 0 END;
-EXEC #verificar N'Paciente: la lista trae solo su receta final con el folio de la cita', @ok, N'la lista no coincide';
-SET @sql = CONCAT(N'EXEC dbo.usp_listar_recetas_paciente @id_cuenta_actor = ', @cpq, N', @id_paciente = ', @pp, N';');
-EXEC #t N'Paciente: otro paciente no lista las recetas ajenas (51082)', @sql, 51082;
-SET @sql = CONCAT(N'DELETE FROM #lista; INSERT INTO #lista EXEC dbo.usp_listar_recetas_paciente @id_cuenta_actor = ', @cta_tut, N', @id_paciente = ', @pm, N';');
-EXEC #t N'Paciente: el tutor activo lista las recetas de su menor', @sql, 0;
-SET @ok = CASE WHEN EXISTS (SELECT 1 FROM #lista WHERE prescriptionFolio = @fcm) THEN 1 ELSE 0 END;
-EXEC #verificar N'Paciente: la lista del menor trae su receta', @ok, N'la lista del menor no coincide';
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cpp, N', @id_paciente = ', @pp, N', @folio = ''', @fcp, N''';');
-EXEC #t N'Paciente (RN-67): lee su receta final por el folio de la receta', @sql, 0;
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cpp, N', @id_paciente = ', @pp, N', @folio = ''', @fpa, N''';');
-EXEC #t N'Paciente: tambien por el folio de la cita', @sql, 0;
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cpq, N', @id_paciente = ', @pq, N', @folio = ''', @fcp, N''';');
-EXEC #t N'Paciente (RN-67): la receta de otro paciente da 51147', @sql, 51147;
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cpq, N', @id_paciente = ', @pp, N', @folio = ''', @fcp, N''';');
-EXEC #t N'Paciente (RN-67): pedir la receta ajena con el paciente ajeno da el mismo 51147', @sql, 51147;
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cpp, N', @id_paciente = ', @pp, N', @folio = ''RCT-2027-999999'';');
-EXEC #t N'Paciente: una receta inexistente da el mismo 51147', @sql, 51147;
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cpq, N', @id_paciente = ', @pq, N', @folio = ''', @fpb, N''';');
-EXEC #t N'Paciente: una consulta en curso no es una receta (51147)', @sql, 51147;
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cpp, N', @id_paciente = ', @p4, N', @folio = ''', @f4, N''';');
-EXEC #t N'Paciente: una consulta incompleta ajena no es una receta (51147)', @sql, 51147;
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cta_tut, N', @id_paciente = ', @pm, N', @folio = ''', @fcm, N''';');
-EXEC #t N'Paciente: el tutor activo lee la receta de su menor', @sql, 0;
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cta_tut2, N', @id_paciente = ', @pm, N', @folio = ''', @fcm, N''';');
-EXEC #t N'Paciente: un tutor de otro menor no la lee (51147)', @sql, 51147;
-SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_paciente @id_cuenta_actor = ', @cta_tut2, N', @id_paciente = ', @pm2, N', @folio = ''', @fm2, N''';');
-EXEC #t N'Paciente: un tutor con el vinculo inactivo no lee (51147)', @sql, 51147;
+-- D-142: el portal del paciente ya no lee recetas (se retiraron las dos lecturas); el medico sigue leyendo las que emitio xd
+SET @ok = CASE WHEN OBJECT_ID(N'dbo.usp_listar_recetas_paciente', N'P') IS NULL AND OBJECT_ID(N'dbo.usp_obtener_receta_paciente', N'P') IS NULL THEN 1 ELSE 0 END;
+EXEC #verificar N'D-142: las lecturas de recetas del paciente ya no existen', @ok, N'sigue alguna lectura del paciente';
+SET @ok = CASE WHEN OBJECT_ID(N'dbo.adenda_receta', N'U') IS NULL AND NOT EXISTS (SELECT 1 FROM sys.objects WHERE name IN (N'fk_adenda_receta_id_receta', N'fk_adenda_receta_id_doctor', N'pk_adenda_receta', N'df_adenda_receta_fecha_creacion')) THEN 1 ELSE 0 END;
+EXEC #verificar N'D-120: la tabla adenda_receta ya no existe ni deja restricciones', @ok, N'sigue la tabla de adendas';
+SET @sql = CONCAT(N'EXEC dbo.usp_obtener_receta_doctor @identificador_doctor = ''', @id_doc2, N''', @folio = ''', @fcm, N''';');
+EXEC #t N'D-142: el doctor sigue leyendo la receta del menor que el emitio', @sql, 0;
 
 -- ===== Rubrica 3P: recetas emitidas de un medico por cedula o nombre completo, solo objeto SQL (sin GRANT ni ruta) xd
 -- @doc cerro: @c2 (1 medicamento: Naproxeno), @c3 (sin medicamentos) y @cpa (2 medicamentos); @cpb esta en curso y no cuenta xd
