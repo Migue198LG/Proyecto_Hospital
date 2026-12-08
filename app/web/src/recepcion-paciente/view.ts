@@ -1,8 +1,9 @@
 // Owner: team front-recepcion (UI-R03). Other teams change this file only through a reviewed PR.
 // Draws «Registrar paciente»: the form, or the result with the temporary password shown once.
-import { button, heading } from '../ui/controls.js';
+import { button, heading, message } from '../ui/controls.js';
 import { ONCE_TEXT } from '../ui/validate.js';
 import { el } from '../ui/dom.js';
+import { unknownResult } from '../ui/unknown.js';
 import { patientForm } from './components/patient-form.js';
 import { state } from './state.js';
 
@@ -31,7 +32,8 @@ function form(a: ViewActions): HTMLElement[] {
   const send = button(state.sending ? 'Registrando…' : 'Registrar paciente', a.onSubmit);
   send.disabled = state.sending;
   const parts: HTMLElement[] = patientForm(a.onChange);
-  if (state.errors.server) parts.push(el('p', { class: 'text-error', text: state.errors.server, attrs: { role: 'alert' } }));
+  if (state.unknown) parts.push(unknownResult(state.unknown));
+  if (state.errors.server) parts.push(message('error', state.errors.server));
   parts.push(el('div', {}, [send]));
   return [el('div', { class: 'flex max-w-3xl flex-col gap-6' }, parts)];
 }

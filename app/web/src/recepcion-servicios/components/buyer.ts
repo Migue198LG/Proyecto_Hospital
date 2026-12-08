@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R05). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
 // Who buys: a registered patient or a walk-in customer, by number.
 import { field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';

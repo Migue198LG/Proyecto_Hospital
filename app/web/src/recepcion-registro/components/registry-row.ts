@@ -19,8 +19,14 @@ export function registryRow(x: ArrivalRegistryItem): HTMLElement {
   if (x.technician) lines.push(`Técnico: ${x.technician}`);
   if (x.isFree) lines.push('Sin costo');
   const status = x.arrivedAt ? `${x.status}. Llegó ${formatTime(x.arrivedAt)}` : x.status;
+  const side: Node[] = [el('p', { text: status }), el('p', { class: 'text-ink-soft', text: WINDOW[x.windowState] })];
+  // While the check-in window is open, the row leads to «Llegadas de hoy» with the form already open (D-55; D-128) xd
+  if (x.kind === 'consultation' && x.windowState === 'open' && !x.arrivedAt && (x.paid || x.isFree)) {
+    side.push(el('a', { class: 'inline-flex min-h-11 items-center font-medium text-mint underline underline-offset-4', text: 'Registrar llegada',
+      attrs: { href: `/recepcion-llegadas.html?cita=${encodeURIComponent(x.itemId)}`, 'aria-label': `Registrar llegada de ${x.patient}, cita ${x.folio}` } }));
+  }
   return el('li', { class: 'flex flex-wrap items-start justify-between gap-3 border-b border-line-soft py-3' }, [
     el('div', { class: 'min-w-0' }, [el('p', { class: 'font-medium', text: x.patient }), ...lines.map((t) => el('p', { class: 'text-sm text-ink-soft', text: t }))]),
-    el('div', { class: 'text-sm sm:text-right' }, [el('p', { text: status }), el('p', { class: 'text-ink-soft', text: WINDOW[x.windowState] })]),
+    el('div', { class: 'text-sm sm:text-right' }, side),
   ]);
 }

@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Entry point of «Personal»: loads one kind of staff and sends activation changes.
 import '../style.css';
-import { api, ApiClientError } from '../api.js';
+import { api, ApiClientError, isLost } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { state } from './state.js';
@@ -15,7 +15,8 @@ if (frame) {
     onKind: (kind) => { state.kind = kind; state.change = undefined; load(); },
     onStart: (employeeId, active) => {
       state.done = '';
-      state.change = { employeeId, active, reason: '', error: '', folios: [], sending: false };
+      state.unknown = false;
+      state.change = { employeeId, active, reason: '', error: '', folios: [], serverError: '', sending: false };
       update();
       main.querySelector<HTMLElement>('#reason')?.focus();
     },
@@ -25,13 +26,20 @@ if (frame) {
     onRetry: load,
   }));
 
+  // Only the latest load is drawn: a late answer for another kind is discarded xd
+  let seq = 0;
   function load(): void {
+    const mine = ++seq;
     state.status = 'loading';
     update();
     api.staff(state.kind)
-      .then((items) => { state.items = items; state.status = 'ready'; live.textContent = `${items.length} registros.`; })
-      .catch((error: unknown) => { state.status = 'failed'; state.error = errorText(error); live.textContent = state.error; })
-      .finally(update);
+      .then((items) => { if (mine === seq) { state.items = items; state.status = 'ready'; live.textContent = `${items.length} registros.`; } })
+      .catch((error: unknown) => { if (mine === seq) { state.status = 'failed'; state.error = errorText(error); live.textContent = state.error; } })
+      .finally(() => {
+        if (mine !== seq) return;
+        update();
+        main.querySelector<HTMLElement>('[data-unknown], li [role="alert"]')?.focus();
+      });
   }
 
   async function confirm(): Promise<void> {
@@ -39,6 +47,7 @@ if (frame) {
     if (!c) return;
     c.error = c.reason.trim() ? '' : 'Escriba el motivo.';
     c.folios = [];
+    c.serverError = '';
     if (c.error) {
       update();
       focusFirstError(main);
@@ -53,11 +62,20 @@ if (frame) {
       live.textContent = state.done;
       load();
     } catch (error) {
+      if (isLost(error)) {
+        // D-145: unknown result; close the form and show the list as the server has it now xd
+        state.change = undefined;
+        state.unknown = true;
+        live.textContent = 'No se sabe si se guardó; se recargó la lista.';
+        load();
+        return;
+      }
+      // D-126: a rejection is the server's answer, not a problem of the reason; the list reloads to show the current state xd
       c.sending = false;
-      c.error = errorText(error);
+      c.serverError = errorText(error);
       c.folios = error instanceof ApiClientError ? error.folios : [];
-      update();
-      focusFirstError(main);
+      live.textContent = c.serverError;
+      load();
     }
   }
 

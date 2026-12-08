@@ -1,7 +1,7 @@
 // Owner: team front-admin (UI-A02). Other teams change this file only through a reviewed PR.
 // State of «Recepcionistas»: the accounts, a state change with its reason, and the creation of a receptionist (D-47; D-71; D-150).
 import type { ReceptionistAccountItem } from '../../../shared/contract.js';
-import { curpError, optionalEmailError, required } from '../ui/validate.js';
+import { curpError, optionalEmailError, required, optionalPhoneError } from '../ui/validate.js';
 
 export type FieldName = 'firstName' | 'lastNamePaternal' | 'lastNameMaternal' | 'curp' | 'employeeNumber' | 'hireDate' | 'contactEmail' | 'phone';
 
@@ -29,16 +29,18 @@ export interface AccountsState {
   errors: Partial<Record<FieldName | 'server', string>>;
   sending: boolean;
   created: Created | undefined;
+  // D-145: what the reload found after a write that got no answer; '' when there is nothing to say xd
+  unknown: string;
 }
 
 const EMPTY: Record<FieldName, string> = { firstName: '', lastNamePaternal: '', lastNameMaternal: '', curp: '', employeeNumber: '', hireDate: '', contactEmail: '', phone: '' };
 
 export const state: AccountsState = {
-  status: 'loading', error: '', accounts: [], change: undefined, done: '', creating: false, values: { ...EMPTY }, errors: {}, sending: false, created: undefined,
+  status: 'loading', error: '', accounts: [], change: undefined, done: '', creating: false, values: { ...EMPTY }, errors: {}, sending: false, created: undefined, unknown: '',
 };
 
 export function openForm(): void {
-  Object.assign(state, { creating: true, values: { ...EMPTY }, errors: {}, sending: false, created: undefined, done: '', change: undefined });
+  Object.assign(state, { creating: true, values: { ...EMPTY }, errors: {}, sending: false, created: undefined, done: '', change: undefined, unknown: '' });
 }
 
 export function validate(): boolean {
@@ -50,6 +52,7 @@ export function validate(): boolean {
     employeeNumber: required(v.employeeNumber, 'Escriba el número de empleado.'),
     hireDate: required(v.hireDate, 'Escriba la fecha de ingreso.'),
     contactEmail: optionalEmailError(v.contactEmail),
+    phone: optionalPhoneError(v.phone),
   };
   state.errors = Object.fromEntries(Object.entries(e).filter(([, m]) => m !== undefined));
   return Object.keys(state.errors).length === 0;

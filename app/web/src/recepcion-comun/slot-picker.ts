@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R05, UI-R08). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R07, UI-R08). Other teams change this file only through a reviewed PR.
 // A day field and the free starts of that day as radio rows; used for services and for free appointments.
 import { el } from '../ui/dom.js';
 import { formatTime } from '../ui/format.js';

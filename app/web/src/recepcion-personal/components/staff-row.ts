@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // One staff member with the deactivate or reactivate action, which asks for a reason.
 import type { StaffListItem } from '../../../../shared/contract.js';
-import { button, field } from '../../ui/controls.js';
+import { button, field, message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { canToggle, type Change } from '../state.js';
 
@@ -26,6 +26,7 @@ function changeForm(c: Change, a: RowActions): HTMLElement {
   send.disabled = c.sending;
   return el('div', { class: 'mt-3 flex flex-col gap-3 border-l-4 border-mint bg-mint-bg p-4' }, [
     field({ id: 'reason', label: 'Motivo (obligatorio)', value: c.reason, error: c.error || undefined, onInput: a.onReason }),
+    ...(c.serverError ? [message('error', c.serverError)] : []),
     ...blockers(c.folios),
     el('div', { class: 'flex flex-wrap gap-3' }, [send, button('Cancelar', a.onCancel, false)]),
   ]);

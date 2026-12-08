@@ -3,6 +3,7 @@
 import '../style.css';
 import { api } from '../api.js';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
+import { announcePdf, appointmentPdf } from '../paciente-comun/pdf.js';
 import { findAppointment } from '../paciente-comun/records.js';
 import { errorText, keepFocus } from '../ui/controls.js';
 import { folio, phaseOf, state, type Phase } from './state.js';
@@ -23,7 +24,7 @@ if (frame) {
         .then(() => { state.copied = 'ok'; }, () => { state.copied = 'no'; })
         .finally(update);
     },
-    onPdf() { window.print(); },
+    onPdf() { if (state.appointment) announcePdf(appointmentPdf(state.appointment.folio, state.appointment.person.patientId), live); },
     onRetry: load,
   };
 

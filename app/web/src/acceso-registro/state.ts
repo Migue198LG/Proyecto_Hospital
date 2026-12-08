@@ -77,6 +77,7 @@ export function validate(): boolean {
   if (curpError(f.curp)) e.curp = 'La CURP debe tener 18 caracteres, por ejemplo LOGM850315MDFPRR09.';
   if (!EMAIL.test(f.email.trim())) e.email = 'Escriba un correo completo, por ejemplo nombre@correo.com.';
   if (!f.password) e.password = 'Escriba una contraseña.';
+  else if (f.password.length < 8) e.password = 'La contraseña debe tener al menos 8 caracteres.';
   else if (f.password !== f.password2) e.password2 = 'Las contraseñas no coinciden. Escríbala igual en los dos campos.';
   if (f.height.trim() && !/^\d{2,3}$/.test(f.height.trim())) e.height = 'Escriba su estatura solo con números, por ejemplo 165.';
   if (f.weight.trim() && !/^\d{1,3}([.,]\d)?$/.test(f.weight.trim())) e.weight = 'Escriba su peso solo con números, por ejemplo 72.';

@@ -1,5 +1,5 @@
 // Owner: team front-acceso (UI-C01, UI-C04). Other teams change this file only through a reviewed PR.
-// Sign-in and the change of a password set by someone else (D-27; D-136; D-150), on /api/auth and /api/me.
+// Sign-in and the change of the session's password, forced (D-27; D-136; D-150) or voluntary, on /api/auth and /api/me.
 import type { ErrorCode, Role } from '../../../shared/contract.js';
 import { api, ApiClientError } from '../api.js';
 
@@ -15,7 +15,6 @@ export const HOME: Record<Role, string> = {
 // The doctor portal (Isaac's) still reads this key to know the role; it holds no secret.
 const PORTAL_ROLE: Record<Role, string> = { patient: 'paciente', doctor: 'medico', receptionist: 'recepcion', cashier: 'caja', administrator: 'administrador' };
 const SESSION = 'portal.sesion';
-const PENDING = 'acceso.temporal';
 
 const codeOf = (error: unknown): ErrorCode => (error instanceof ApiClientError ? error.code : 'INTERNAL_ERROR');
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : 'No se pudo completar la operación.');
@@ -34,10 +33,7 @@ export async function login(access: string, password: string): Promise<LoginResu
     const s = await api.login({ access: access.trim(), password });
     remember(s.role, s.displayName, s.identifier, access.includes('@') ? access.trim().toLowerCase() : null);
     // D-150: a password set by someone else is changed before anything else; the session only allows that change.
-    if (s.mustChangePassword) {
-      sessionStorage.setItem(PENDING, JSON.stringify({ account: s.identifier ?? access.trim(), staff: s.role !== 'patient' }));
-      return { ok: false, kind: 'temporary', message: '' };
-    }
+    if (s.mustChangePassword) return { ok: false, kind: 'temporary', message: '' };
     return { ok: true, role: s.role };
   } catch (error) {
     const message = messageOf(error);
@@ -62,17 +58,18 @@ export async function login(access: string, password: string): Promise<LoginResu
 export interface PendingChange {
   account: string;
   staff: boolean;
+  /** True while the password was set by someone else (D-150); false for a voluntary change. */
+  forced: boolean;
 }
 
-/** The account whose password must be changed, as the sign-in left it. */
-export function pendingChange(): PendingChange | undefined {
-  const raw = sessionStorage.getItem(PENDING);
-  if (!raw) return undefined;
-  const v: unknown = JSON.parse(raw);
-  if (typeof v !== 'object' || v === null) return undefined;
-  const account = Reflect.get(v, 'account');
-  const staff = Reflect.get(v, 'staff');
-  return typeof account === 'string' && typeof staff === 'boolean' ? { account, staff } : undefined;
+/** The signed-in account whose password is changed, read from the server's session; undefined without a session. */
+export async function pendingChange(): Promise<PendingChange | undefined> {
+  try {
+    const s = await api.session();
+    return { account: s.identifier ?? s.displayName, staff: s.role !== 'patient', forced: s.mustChangePassword };
+  } catch {
+    return undefined;
+  }
 }
 
 export type ChangeResult = { ok: true; home: string } | { ok: false; kind: 'current' | 'session' | 'other'; message: string };
@@ -80,7 +77,6 @@ export type ChangeResult = { ok: true; home: string } | { ok: false; kind: 'curr
 export async function changeTemporaryPassword(p: PendingChange, current: string, next: string): Promise<ChangeResult> {
   try {
     await api.changePassword(p.staff, { currentPassword: current, newPassword: next, confirmPassword: next });
-    sessionStorage.removeItem(PENDING);
     // The change revokes the other sessions; this one stays, so the role's home opens directly.
     const s = await api.session();
     remember(s.role, s.displayName, s.identifier);
@@ -94,6 +90,5 @@ export async function changeTemporaryPassword(p: PendingChange, current: string,
 
 export async function signOut(): Promise<void> {
   sessionStorage.removeItem(SESSION);
-  sessionStorage.removeItem(PENDING);
   await api.logout().catch(() => undefined);
 }

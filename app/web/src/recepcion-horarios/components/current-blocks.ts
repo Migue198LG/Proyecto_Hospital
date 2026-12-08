@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // The doctor's blocks in force and the ones already scheduled to start later.
 import type { ScheduleBlockItem } from '../../../../shared/contract.js';
 import { message } from '../../ui/controls.js';

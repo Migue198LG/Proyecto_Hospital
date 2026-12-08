@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // State of «Registrar personal»: the kind, the form values and errors, and the answer shown once (D-136).
 import type { Specialty, StaffKind } from '../../../shared/contract.js';
-import { curpError, optionalEmailError, required } from '../ui/validate.js';
+import { curpError, optionalEmailError, required, optionalPhoneError } from '../ui/validate.js';
 
 export type FieldName = 'firstName' | 'lastNamePaternal' | 'lastNameMaternal' | 'curp' | 'employeeNumber' | 'hireDate' | 'contactEmail' | 'phone' | 'license';
 
@@ -20,17 +20,19 @@ export interface AltaState {
   specialties: Specialty[];
   errors: Partial<Record<FieldName | 'kind' | 'specialty' | 'laboratory' | 'server', string>>;
   sending: boolean;
+  // D-145: what is known after a registration that got no answer; '' when nothing is pending xd
+  unknown: string;
   result: Result | undefined;
 }
 
 const EMPTY: Record<FieldName, string> = { firstName: '', lastNamePaternal: '', lastNameMaternal: '', curp: '', employeeNumber: '', hireDate: '', contactEmail: '', phone: '', license: '' };
 
 export const state: AltaState = {
-  kind: undefined, values: { ...EMPTY }, specialtyId: undefined, attendsMinors: false, laboratory: undefined, specialties: [], errors: {}, sending: false, result: undefined,
+  kind: undefined, values: { ...EMPTY }, specialtyId: undefined, attendsMinors: false, laboratory: undefined, specialties: [], errors: {}, sending: false, result: undefined, unknown: '',
 };
 
 export function resetForm(): void {
-  Object.assign(state, { values: { ...EMPTY }, specialtyId: undefined, attendsMinors: false, laboratory: undefined, errors: {}, sending: false, result: undefined });
+  Object.assign(state, { values: { ...EMPTY }, specialtyId: undefined, attendsMinors: false, laboratory: undefined, errors: {}, sending: false, result: undefined, unknown: '' });
 }
 
 export function validate(): boolean {
@@ -43,6 +45,7 @@ export function validate(): boolean {
     employeeNumber: required(v.employeeNumber, 'Escriba el número de empleado.'),
     hireDate: required(v.hireDate, 'Escriba la fecha de ingreso.'),
     contactEmail: optionalEmailError(v.contactEmail),
+    phone: optionalPhoneError(v.phone),
   };
   if (state.kind === 'doctor') {
     e.license = /^\d{7,8}$/.test(v.license.trim()) ? undefined : 'Escriba la cédula: 7 u 8 dígitos.';

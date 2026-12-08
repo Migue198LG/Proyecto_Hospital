@@ -8,4 +8,4 @@ export interface HomeState {
   records: Records;
 }
 
-export const state: HomeState = { status: 'loading', error: '', records: { appointments: [], cases: [], refunds: [] } };
+export const state: HomeState = { status: 'loading', error: '', records: { appointments: [], cases: [], replacements: [], refunds: [] } };

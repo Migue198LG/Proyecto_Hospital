@@ -17,7 +17,7 @@ export interface RefundsState {
 const id = new URLSearchParams(location.search).get('id');
 
 export const state: RefundsState = {
-  status: 'loading', error: '', records: { appointments: [], cases: [], refunds: [] }, origin: 'todos',
+  status: 'loading', error: '', records: { appointments: [], cases: [], replacements: [], refunds: [] }, origin: 'todos',
   view: id ? 'detail' : 'list', selected: id ? Number(id) : undefined,
 };
 

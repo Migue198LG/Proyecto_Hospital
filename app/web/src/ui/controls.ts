@@ -21,7 +21,7 @@ export function heading(title: string, intro: string): HTMLElement {
 
 export function message(kind: 'loading' | 'empty' | 'error' | 'ok', text: string): HTMLElement {
   const cls = { loading: 'text-ink-soft', empty: 'text-ink-soft', error: 'text-error', ok: 'text-mint' }[kind];
-  return el('p', { class: `py-3 ${cls}`, text, attrs: kind === 'error' ? { role: 'alert' } : {} });
+  return el('p', { class: `py-3 ${cls}`, text, attrs: kind === 'error' ? { role: 'alert', tabindex: '-1' } : {} });
 }
 
 // The Spanish message the API sent; network failures already come as INTERNAL_ERROR with their own message.
@@ -90,7 +90,8 @@ export function radios<T extends string>(p: RadioProps<T>): HTMLElement {
 
 // Focus the first input that carries an error, after a render.
 export function focusFirstError(root: HTMLElement): void {
-  root.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)')?.focus();
+  // A field with an error first; otherwise the alert that explains what failed xd
+  (root.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)') ?? root.querySelector<HTMLElement>('[role="alert"]'))?.focus();
 }
 
 // Input types that support a selection range (e-mail and number do not).

@@ -44,6 +44,9 @@ export function buyerSection(a: BuyerActions): HTMLElement {
     radios<BuyerMode>({ name: 'mode', legend: '¿Quién compra?', options: modes, selected: state.mode, error: state.mode ? undefined : state.errors.buyer, onSelect: a.onMode }),
   ];
   if (state.mode === 'registered') parts.push(...registered(a));
+  // «Cobrar» without a chosen buyer: the radio list may not be on screen yet, so the error goes here xd
+  const listed = state.resultStatus === 'ready' && state.results.length > 0;
+  if (state.mode === 'registered' && state.errors.buyer && !listed) parts.push(message('error', state.errors.buyer));
   if (state.mode === 'name') {
     parts.push(el('div', { class: 'w-72 max-w-full' }, [field({ id: 'buyer-name', label: 'Nombre del comprador', value: state.buyerName, error: state.errors.buyerName,
       onInput: (v) => { state.buyerName = v; } })]));

@@ -73,8 +73,10 @@ if (frame) {
       chooseServices(await api.cashierServiceLines(b.kind === 'patient' ? { patientId: b.id } : { walkInCustomerId: b.id }));
       for (const l of state.services) if (l.folio === folio) state.chosen.add(l.requestId);
       state.serviceStatus = 'ready';
-    } catch {
+    } catch (error) {
       state.serviceStatus = 'failed';
+      state.serviceError = errorText(error);
+      live.textContent = `No se pudieron cargar los servicios por cobrar. ${state.serviceError}`;
     }
     if (state.buyer === b) update();
   }
@@ -134,6 +136,7 @@ if (frame) {
     state.sending = false;
     update();
     if (state.receipt) main.focus();
+    else focusFirstError(main);
   }
 
   void load();

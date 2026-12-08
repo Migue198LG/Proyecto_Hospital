@@ -1,13 +1,16 @@
-// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R05). Other teams change this file only through a reviewed PR.
 // Draws «Cancelaciones» from the state: pending requests first, as the API sends them.
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { recentSection } from './components/recent.js';
 import { requestRow, type RowActions } from './components/request-row.js';
+import { unknownResult } from '../ui/unknown.js';
 import { state } from './state.js';
 
 export interface ViewActions extends Omit<RowActions, 'onStart'> {
   onStart: (requestId: number, approve: boolean) => void;
   onRetry: () => void;
+  onRetryRecent: () => void;
 }
 
 function list(a: ViewActions): HTMLElement {
@@ -22,6 +25,7 @@ function list(a: ViewActions): HTMLElement {
 
 export function render(main: HTMLElement, a: ViewActions): void {
   const parts: HTMLElement[] = [heading('Cancelaciones', 'Un médico nunca cancela directamente: recepción aprueba o rechaza su solicitud antes del inicio de la cita.')];
+  if (state.unknown) parts.push(unknownResult('La lista ya se recargó: revise si la decisión quedó antes de intentarlo otra vez.'));
   if (state.done) parts.push(message('ok', state.done));
-  main.replaceChildren(...parts, list(a));
+  main.replaceChildren(...parts, list(a), recentSection(a.onRetryRecent));
 }

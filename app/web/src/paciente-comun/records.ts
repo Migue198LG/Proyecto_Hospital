@@ -38,8 +38,13 @@ export interface Records {
   appointments: Appointment[];
   /** Incomplete-consultation cases (D-57; D-79; D-80), with the person they belong to. */
   cases: { item: FreeBenefitItem; person: SessionPatient }[];
+  /** Free replacements of a consultation No-show, open 48 hours from start + 15 minutes (D-80; D-102). */
+  replacements: FreeBenefitItem[];
   refunds: RefundItem[];
 }
+
+/** A free appointment that can still be booked: no choice made and its 48 hours not over. */
+export const bookable = (b: FreeBenefitItem): boolean => b.state === 'available' && Date.parse(b.deadline) > Date.now();
 
 /** Everything about appointments for the given people, newest first. */
 export async function loadRecords(people: SessionPatient[]): Promise<Records> {
@@ -47,8 +52,9 @@ export async function loadRecords(people: SessionPatient[]): Promise<Records> {
   const appointments = all.flatMap((x) => x.list).sort((a, b) => byStart(b, a));
   const cases = all.flatMap((x, i) => x.benefits.filter((b) => b.reason === 'incomplete_consultation').map((item) => ({ item, person: people[i] ?? people[0] })))
     .filter((c): c is Records['cases'][number] => c.person !== undefined);
+  const replacements = all.flatMap((x) => x.benefits.filter((b) => b.reason === 'no_show'));
   const refunds = all.flatMap((x) => x.refunds).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
-  return { appointments, cases, refunds };
+  return { appointments, cases, replacements, refunds };
 }
 
 /** One appointment by folio, searched among the people of the account (without their refunds, which are slow to read). */

@@ -1,9 +1,10 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Draws «Registrar personal»: the form, or the result with the temporary password shown once.
 import type { StaffKind } from '../../../shared/contract.js';
-import { button, heading, radios } from '../ui/controls.js';
+import { button, heading, message, radios } from '../ui/controls.js';
 import { ONCE_TEXT } from '../ui/validate.js';
 import { el } from '../ui/dom.js';
+import { unknownResult } from '../ui/unknown.js';
 import { personFields } from './components/person-fields.js';
 import { roleFields } from './components/role-fields.js';
 import { state, type Result } from './state.js';
@@ -35,7 +36,8 @@ function form(a: ViewActions): HTMLElement[] {
   send.disabled = state.sending;
   const parts: HTMLElement[] = [radios<StaffKind>({ name: 'kind', legend: 'Tipo de personal', options: KINDS, selected: state.kind, error: state.errors.kind, onSelect: a.onKind })];
   if (state.kind) parts.push(personFields(), ...roleFields(a.onChange));
-  if (state.errors.server) parts.push(el('p', { class: 'text-error', text: state.errors.server, attrs: { role: 'alert' } }));
+  if (state.unknown) parts.push(unknownResult(state.unknown));
+  if (state.errors.server) parts.push(message('error', state.errors.server));
   parts.push(el('div', {}, [send]));
   return [el('div', { class: 'flex max-w-3xl flex-col gap-6' }, parts)];
 }

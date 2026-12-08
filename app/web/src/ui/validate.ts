@@ -12,3 +12,17 @@ export const orNull = (value: string): string | null => value.trim() || null;
 
 /** Text under a temporary password the server generated; the page shows it once and never stores it. */
 export const ONCE_TEXT = 'Entréguela a la persona. Se muestra una sola vez y deberá cambiarla al entrar.';
+
+// A telephone is optional; when written, 10 to 15 digits with spaces, dashes or a leading + (the column holds 20 characters) xd
+export const optionalPhoneError = (value: string): string | undefined => {
+  const v = value.trim();
+  if (!v) return undefined;
+  const digits = v.replace(/\D/g, '').length;
+  return /^\+?[\d\s-]+$/.test(v) && digits >= 10 && digits <= 15 ? undefined : 'Escriba un teléfono de 10 dígitos (puede llevar lada) o déjelo vacío.';
+};
+
+/** Whole years from a YYYY-MM-DD birth date to `today` (also YYYY-MM-DD, the hospital's day). */
+export function yearsOld(birth: string, today: string): number {
+  const years = Number(today.slice(0, 4)) - Number(birth.slice(0, 4));
+  return today.slice(5) < birth.slice(5) ? years - 1 : years;
+}
