@@ -9,7 +9,7 @@ export function serviceSection(onChange: () => void): HTMLElement | undefined {
   if (state.mode !== 'registered' || !state.buyer) return undefined;
   let body: HTMLElement;
   if (state.serviceStatus === 'loading') body = message('loading', 'Cargando servicios por cobrar…');
-  else if (state.serviceStatus === 'failed') body = message('error', 'No se pudieron cargar los servicios por cobrar.');
+  else if (state.serviceStatus === 'failed') body = message('error', `No se pudieron cargar los servicios por cobrar. ${state.serviceError}`);
   else if (!state.services.length) body = message('empty', 'Esta persona no tiene servicios por cobrar.');
   else {
     body = el('fieldset', { class: 'flex flex-col' }, [

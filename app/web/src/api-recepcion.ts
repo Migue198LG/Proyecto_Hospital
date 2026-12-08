@@ -14,6 +14,7 @@ import type {
   FreeAppointmentResponse,
   FreeBenefitItem,
   ReceptionCancellationRequestItem,
+  RecentCancellationItem,
   ReceptionFollowUpItem,
   ReceptionInProgressItem,
   RegisterArrivalRequest,
@@ -32,6 +33,7 @@ import type {
   ServicePurchaseRequest,
   ServicePurchaseResponse,
   ServicePurchaseStatus,
+  ServiceRescheduleResponse,
   ServiceTechnicianItem,
   StaffAccountStateRequest,
   StaffKind,
@@ -52,6 +54,8 @@ export const receptionApi = {
   inProgress: () => request<ReceptionInProgressItem[]>('/api/staff/reception/consultations-in-progress'),
   declareIncomplete: (folio: string, body: DeclareIncompleteRequest) =>
     post<DeclareIncompleteResponse>(`/api/staff/reception/consultations/${enc(folio)}/incomplete`, body),
+  // Patient and doctor cancellations of the last 30 days, no clinical data (UI-R05) xd
+  recentCancellations: () => request<RecentCancellationItem[]>('/api/staff/cancellations/recent'),
   cancellationRequests: () => request<ReceptionCancellationRequestItem[]>('/api/staff/reception/cancellation-requests'),
   decideCancellation: (id: number, body: DecideCancellationRequest) =>
     post<DecideCancellationResponse>(`/api/staff/reception/cancellation-requests/${enc(id)}/decision`, body),
@@ -66,6 +70,9 @@ export const receptionApi = {
     post<RegisterPatientByReceptionResponse>('/api/staff/registration/patients', body),
   // Services bought at the hospital: registered by reception, paid at the cash desk (D-83; D-144) xd
   servicePurchases: () => request<ServicePurchaseStatus[]>('/api/staff/reception/service-purchases'),
+  // Moves a service whose collection expired to another hour: same folio and frozen price (D-109) xd
+  rescheduleService: (requestId: number, startAt: string) =>
+    post<ServiceRescheduleResponse>(`/api/staff/reception/service-requests/${enc(requestId)}/reschedule`, { startAt }),
   registerPurchase: (body: ServicePurchaseRequest) => post<ServicePurchaseResponse>('/api/staff/reception/service-purchases', body),
   // Free follow-up and replacement appointments booked for a patient who is present (D-80) xd
   freeBenefits: (patientId: number) => request<FreeBenefitItem[]>(`/api/staff/patients/${enc(patientId)}/free-appointments`),

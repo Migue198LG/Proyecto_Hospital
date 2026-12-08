@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Draws «Horarios de médicos»: doctor choice, blocks in force and the editor of the complete new weekly schedule.
 import { button, field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';

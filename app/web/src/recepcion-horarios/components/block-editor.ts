@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // One editable block of the new weekly schedule: day, start, end and room.
 import type { RoomOption } from '../../../../shared/contract.js';
 import { button, field, radios } from '../../ui/controls.js';

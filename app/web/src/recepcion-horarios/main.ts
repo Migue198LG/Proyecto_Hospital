@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Entry point of «Horarios de médicos»: loads specialties and rooms, the chosen doctor's blocks, and saves a new weekly schedule.
 import '../style.css';
 import { api, ApiClientError } from '../api.js';
@@ -41,9 +41,13 @@ if (frame) {
 
   async function pickSpecialty(id: number): Promise<void> {
     Object.assign(state, { specialtyId: id, doctorId: undefined, doctors: [], blocks: [], blocksStatus: 'idle', draft: undefined, done: '' });
+    update();
+    // A late answer for a specialty no longer chosen is discarded xd
     try {
-      state.doctors = await api.doctors(id);
+      const doctors = await api.doctors(id);
+      if (state.specialtyId === id) state.doctors = doctors;
     } catch (error) {
+      if (state.specialtyId !== id) return;
       state.loadError = errorText(error);
       live.textContent = state.loadError;
     }
@@ -54,9 +58,12 @@ if (frame) {
     Object.assign(state, { doctorId: id, blocksStatus: 'loading', draft: undefined, done: '' });
     update();
     try {
-      state.blocks = await api.schedule(id);
+      const blocks = await api.schedule(id);
+      if (state.doctorId !== id) return;
+      state.blocks = blocks;
       state.blocksStatus = 'ready';
     } catch (error) {
+      if (state.doctorId !== id) return;
       state.blocksStatus = 'failed';
       state.loadError = errorText(error);
       live.textContent = state.loadError;
@@ -88,6 +95,7 @@ if (frame) {
     }
     state.sending = false;
     update();
+    if (state.errors.server) focusFirstError(main);
   }
 
   load();

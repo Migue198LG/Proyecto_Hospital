@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R05). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
 // Choose a catalog service and its start, then add it to the purchase; added lines can be removed before registering.
 import { button, radios } from '../../ui/controls.js';
 import { slotPicker } from '../../recepcion-comun/slot-picker.js';

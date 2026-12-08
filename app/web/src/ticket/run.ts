@@ -2,6 +2,7 @@
 // Runs «Ticket del paciente» inside a role's frame: checks the number, asks the API and moves the focus to the ticket.
 import { api } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
+import { formatMoney } from '../ui/format.js';
 import type { Frame } from '../ui/staff-frame.js';
 import { state } from './state.js';
 import { render } from './view.js';
@@ -21,7 +22,7 @@ export function runTicket({ main, live }: Frame): void {
     try {
       state.ticket = await api.patientTicket(id);
       state.status = 'ready';
-      live.textContent = `Ticket emitido: total ${state.ticket.total} pesos.`;
+      live.textContent = `Ticket emitido: total ${formatMoney(state.ticket.total)}.`;
     } catch (error) {
       state.status = 'failed';
       state.loadError = errorText(error);

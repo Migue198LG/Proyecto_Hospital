@@ -14,6 +14,7 @@ export interface ViewActions extends RowActions {
   onFilter: (key: keyof Filters, value: string) => void;
   onClear: () => void;
   onRetry: () => void;
+  onPdf: (a: Appointment) => void;
 }
 
 const LINK = 'font-medium text-mint underline underline-offset-4';
@@ -72,6 +73,6 @@ export function render(main: HTMLElement, self: SessionPatient, people: SessionP
     ]),
   );
   const columns: Node[] = [el('div', { class: 'flex min-w-0 flex-col gap-4' }, list)];
-  if (chosen) columns.push(detail(chosen, self));
+  if (chosen) columns.push(detail(chosen, self, a.onPdf));
   main.replaceChildren(head, el('div', { class: 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]' }, columns));
 }

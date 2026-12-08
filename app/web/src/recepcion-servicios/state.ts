@@ -1,4 +1,4 @@
-// Owner: team front-recepcion (UI-R05). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
 // State of «Compra de servicios»: the buyer, the lines being added and the answer of the registration (D-83; D-144).
 import type { OnlineServiceItem, ServicePurchaseResponse, ServicePurchaseStatus, ServiceSlot } from '../../../shared/contract.js';
 

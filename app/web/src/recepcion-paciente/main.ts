@@ -1,7 +1,7 @@
 // Owner: team front-recepcion (UI-R03). Other teams change this file only through a reviewed PR.
 // Entry point of «Registrar paciente»: validates the form and sends the registration.
 import '../style.css';
-import { api } from '../api.js';
+import { api, isLost } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { orNull } from '../ui/validate.js';
@@ -22,6 +22,7 @@ if (frame) {
     }
     const v = state.values;
     state.sending = true;
+    state.unknown = '';
     update();
     try {
       state.result = await api.registerPatient({
@@ -30,12 +31,18 @@ if (frame) {
       });
       live.textContent = `Se registró a ${state.result.fullName}.`;
     } catch (error) {
-      state.errors.server = errorText(error);
-      live.textContent = state.errors.server;
+      if (isLost(error)) {
+        // D-145: there is no patient list to reload here; the CURP is unique, so a second attempt cannot create the patient twice xd
+        state.unknown = 'Envíe el formulario otra vez: si el sistema responde que la CURP ya está registrada, el primer envío sí quedó y la contraseña temporal no llegó a esta pantalla.';
+        live.textContent = state.unknown;
+      } else {
+        state.errors.server = errorText(error);
+        live.textContent = state.errors.server;
+      }
     }
     state.sending = false;
     update();
-    main.querySelector<HTMLElement>('[role="status"], [role="alert"]')?.focus();
+    main.querySelector<HTMLElement>('[role="status"], [data-unknown], [role="alert"]')?.focus();
   }
 
   update();

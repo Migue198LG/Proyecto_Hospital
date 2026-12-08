@@ -13,18 +13,36 @@ export type { LogFilter } from './api-admin.js';
 export class ApiClientError extends Error implements ApiError {
   code: ApiError['code'];
   folios: string[];
-  constructor(e: ApiError) {
+  /** True when the answer never arrived or could not be read, so a write may or may not have been saved (D-145). */
+  lost: boolean;
+  constructor(e: ApiError, lost = false) {
     super(e.message);
     this.code = e.code;
     this.folios = e.folios ?? [];
+    this.lost = lost;
   }
 }
+
+/** D-145: the write's result is unknown; the page reloads before letting it be sent again. */
+export const isLost = (error: unknown): boolean => error instanceof ApiClientError && error.lost;
 
 const UNEXPECTED: ApiError = { code: 'INTERNAL_ERROR', message: 'Ocurrió un error inesperado.' };
 const OFFLINE: ApiError = { code: 'INTERNAL_ERROR', message: 'No se pudo conectar con el servidor.' };
 const TIMEOUT: ApiError = { code: 'INTERNAL_ERROR', message: 'El servidor tardó demasiado en responder. Intente de nuevo.' };
 const TIMEOUT_MS = 10_000;
 export const LOGIN_PAGE = '/final/iniciar-sesion.html';
+export const CHANGE_PASSWORD_PAGE = '/final/cambiar-contrasena.html';
+export const NETWORK_PAGE = '/final/solo-red.html';
+// The doctor's pages show the network failure in place: a failed autosave stays on screen and blocks closure (D-30; RN-45). xd
+const DOCTOR_PAGES = '/final/medico/';
+
+// D-150 and D-41: these answers mean the page itself cannot be used, so the browser goes to the page that explains it.
+// The sign-in page shows the network error in place, and each destination page never redirects to itself.
+function leaveFor(code: string): void {
+  const here = location.pathname;
+  if (code === 'PASSWORD_CHANGE_REQUIRED' && here !== CHANGE_PASSWORD_PAGE) location.assign(CHANGE_PASSWORD_PAGE);
+  if (code === 'OUTSIDE_HOSPITAL_NETWORK' && here !== NETWORK_PAGE && here !== LOGIN_PAGE && !here.startsWith(DOCTOR_PAGES)) location.assign(NETWORK_PAGE);
+}
 
 function isApiError(data: unknown): data is ApiError {
   if (typeof data !== 'object' || data === null) return false;
@@ -39,7 +57,7 @@ export async function request<T>(path: string, init: RequestInit = {}, canTimeOu
   try {
     res = await fetch(path, { ...init, signal: controller.signal });
   } catch {
-    throw new ApiClientError(controller.signal.aborted ? TIMEOUT : OFFLINE);
+    throw new ApiClientError(controller.signal.aborted ? TIMEOUT : OFFLINE, true);
   } finally {
     clearTimeout(timer);
   }
@@ -47,10 +65,31 @@ export async function request<T>(path: string, init: RequestInit = {}, canTimeOu
   const data: unknown = await res.json().catch(() => undefined);
   if (!res.ok) {
     if (res.status === 401 && isApiError(data) && data.code === 'SESSION_INVALID') location.assign(LOGIN_PAGE);
-    throw new ApiClientError(isApiError(data) ? data : UNEXPECTED);
+    if (isApiError(data)) leaveFor(data.code);
+    throw new ApiClientError(isApiError(data) ? data : UNEXPECTED, !isApiError(data) && res.status >= 500);
   }
   if (data === undefined) throw new ApiClientError(UNEXPECTED);
   return data as T;
+}
+
+// D-52: a PDF the server sends as an attachment; an error answer arrives as ApiClientError like any other call. xd
+export async function download(path: string, fileName: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(path);
+  } catch {
+    throw new ApiClientError(OFFLINE);
+  }
+  if (!res.ok) {
+    const data: unknown = await res.json().catch(() => undefined);
+    throw new ApiClientError(isApiError(data) ? data : UNEXPECTED);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 // Function declarations, not consts: the api-<area>.ts modules import them back while this module is still loading. xd

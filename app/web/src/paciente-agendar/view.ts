@@ -30,11 +30,14 @@ function steps(first: string): HTMLElement {
 function caseNote(): HTMLElement | undefined {
   const k = state.kase;
   if (!k) return undefined;
-  return el('p', { class: 'rounded-md bg-mint-bg px-4 py-3', text: `Cita de seguimiento sin costo del caso ${k.folio} (consulta incompleta de ${k.specialty} del ${formatDate(k.originalStartAt)}). La persona y la especialidad ya están fijas; viene elegido el médico de la consulta original y puede cambiarlo por otro médico de la misma especialidad. Elija fecha y horario.` });
+  const origin = k.reason === 'no_show' ? `Reposición sin costo de la cita ${k.folio} («No acudió»` : `Cita de seguimiento sin costo del caso ${k.folio} (consulta incompleta`;
+  return el('p', { class: 'rounded-md bg-mint-bg px-4 py-3', text: `${origin} de ${k.specialty} del ${formatDate(k.originalStartAt)}). La persona y la especialidad ya están fijas; viene elegido el médico de la consulta original y puede cambiarlo por otro médico de la misma especialidad. Elija fecha y horario.` });
 }
 
 export function render(main: HTMLElement, people: SessionPatient[], a: ViewActions): void {
-  const backHref = followUp() ? `/final/paciente/consulta-incompleta.html?caso=${encodeURIComponent(caseId)}` : '/final/paciente/inicio.html';
+  // A No-show replacement has no case page: it goes back to «Citas» (D-102) xd
+  const backHref = !followUp() ? '/final/paciente/inicio.html' : state.kase?.reason === 'no_show'
+    ? `/final/paciente/citas.html?folio=${encodeURIComponent(caseId)}` : `/final/paciente/consulta-incompleta.html?caso=${encodeURIComponent(caseId)}`;
   if (state.status === 'loading') return main.replaceChildren(message('loading', 'Cargando especialidades y médicos…'));
   if (state.status === 'failed') return main.replaceChildren(message('error', state.error), button('Intentar de nuevo', a.onRetry));
   if (caseId && !state.kase) {
@@ -42,9 +45,9 @@ export function render(main: HTMLElement, people: SessionPatient[], a: ViewActio
       el('h1', { class: 'text-2xl font-semibold', text: 'Agendar cita de seguimiento' }),
       el('p', { class: 'rounded-md border border-error px-4 py-3 text-error', attrs: { role: 'alert' } }, [
         el('strong', { text: 'Esta cita de seguimiento ya no se puede agendar. ' }),
-        `El caso ${caseId} ya tiene una elección o pasaron las 48 horas para reagendar sin costo.`,
+        `La cita ${caseId} ya tiene una elección o una cita sin costo, o pasaron las 48 horas para agendarla.`,
       ]),
-      el('a', { class: LINK, text: 'Ver el caso', attrs: { href: backHref } }),
+      el('a', { class: LINK, text: 'Ir a mis citas', attrs: { href: `/final/paciente/citas.html?folio=${encodeURIComponent(caseId)}` } }),
     ]));
   }
   const person = people.find((p) => p.patientId === state.person) ?? people[0];
@@ -53,7 +56,7 @@ export function render(main: HTMLElement, people: SessionPatient[], a: ViewActio
   const n = many ? 1 : 0;
   const questions: Node[] = [
     steps(many ? 'Persona, médico y horario' : 'Médico y horario'),
-    el('h1', { class: 'text-2xl font-semibold', text: followUp() ? 'Agendar cita de seguimiento' : 'Agendar consulta' }),
+    el('h1', { class: 'text-2xl font-semibold', text: !followUp() ? 'Agendar consulta' : state.kase?.reason === 'no_show' ? 'Agendar reposición sin costo' : 'Agendar cita de seguimiento' }),
   ];
   const note = caseNote();
   if (note) questions.push(note);

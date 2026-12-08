@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R01). Other teams change this file only through a reviewed PR.
 // Check-in form: identity document (D-55), the guardian for a minor (D-70) and, for a service, a technician of its laboratory (D-84).
-import { button, field, radios } from '../../ui/controls.js';
+import { button, field, message, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import type { CheckInForm, DocType } from '../state.js';
 
@@ -42,12 +42,12 @@ export function renderCheckInForm(p: CheckInProps): HTMLElement {
   if (p.guardianName !== null || f.errors.guardian) parts.push(guardianBox(p));
   if (f.kind === 'service') {
     const options: [string, string][] = f.technicians.map((t) => [String(t.technicianId), t.name]);
-    parts.push(options.length
+    parts.push(f.techniciansLoading ? message('loading', 'Cargando los técnicos del laboratorio…') : options.length
       ? radios<string>({ name: 'tech', legend: 'Técnico del laboratorio', options, selected: f.technicianId === undefined ? undefined : String(f.technicianId),
         error: f.errors.technician, onSelect: (v) => { f.technicianId = Number(v); p.onChange(); } })
       : el('p', { class: 'text-error', text: 'No hay técnicos activos en este laboratorio.' }));
   }
-  if (f.errors.server) parts.push(el('p', { class: 'text-error', text: f.errors.server, attrs: { role: 'alert' } }));
+  if (f.errors.server) parts.push(message('error', f.errors.server));
   parts.push(el('p', { class: 'text-sm text-ink-soft', text: 'La llegada queda definitiva: no se corrige ni se anula.' }));
   const send = button(f.sending ? 'Registrando…' : 'Registrar llegada', p.onSubmit);
   send.disabled = f.sending;

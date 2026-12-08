@@ -8,6 +8,7 @@ import type { Appointment } from '../../paciente-comun/records.js';
 import { lowerFirst, statusText } from '../../paciente-comun/texts.js';
 import { caseOf, refundOf, state, upcoming } from '../state.js';
 import { detailNote } from './detail-note.js';
+import { pdfNote } from '../../paciente-comun/pdf.js';
 
 const CHOICE: Record<string, string> = { available: 'Pendiente', used: 'Continuar seguimiento', refund_chosen: 'Solicitar reembolso', forfeited: 'Continuar seguimiento', expired: 'Pendiente' };
 
@@ -35,7 +36,7 @@ function rows(a: Appointment, self: SessionPatient): [string, string][] {
   return out;
 }
 
-export function detail(a: Appointment, self: SessionPatient): HTMLElement {
+export function detail(a: Appointment, self: SessionPatient, onPdf: (a: Appointment) => void): HTMLElement {
   const receipt = upcoming(a) || a.statusNo === 6;
   const title = a.freeOrigin ? 'Cita de seguimiento sin costo' : receipt ? 'Comprobante de cita' : 'Detalle de la cita';
   const parts: Node[] = [
@@ -51,10 +52,14 @@ export function detail(a: Appointment, self: SessionPatient): HTMLElement {
   if (upcoming(a) && !a.freeOrigin) {
     parts.push(el('p', { class: 'text-sm text-ink-soft', text: 'Política de cancelación: puede cancelar en línea antes de la hora de inicio; reembolso del 100% con 48 horas o más de anticipación, del 50% de 24 a menos de 48 horas y del 0% con menos de 24 horas.' }));
   }
-  if (receipt) {
+  // The server issues the PDF only for a paid appointment (D-52): a free follow-up or replacement has no payment, so no receipt (D-80) xd
+  if (receipt && a.statusNo !== 1 && a.price > 0 && !a.freeOrigin) {
     const pdf = el('button', { class: 'min-h-11 self-start rounded-md border border-line px-4 py-2 font-medium', text: 'Descargar comprobante (PDF)', attrs: { type: 'button' } });
-    pdf.addEventListener('click', () => window.print());
+    pdf.id = 'pdf'; // keepFocus finds the button again by its id after each redraw xd
+    pdf.addEventListener('click', () => onPdf(a));
     parts.push(pdf);
+    const note = pdfNote(a.folio);
+    if (note) parts.push(note);
   }
   return el('aside', { class: 'flex flex-col gap-3 rounded-lg border border-line-soft p-5', attrs: { 'aria-labelledby': 'detail-title' } }, parts);
 }

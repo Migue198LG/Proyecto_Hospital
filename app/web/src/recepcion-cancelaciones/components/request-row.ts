@@ -1,7 +1,7 @@
-// Owner: team front-recepcion (UI-R07). Other teams change this file only through a reviewed PR.
+// Owner: team front-recepcion (UI-R05). Other teams change this file only through a reviewed PR.
 // One cancellation request with «Aprobar» and «Rechazar» while it can still be decided, and the decision form when open.
 import type { ReceptionCancellationRequestItem } from '../../../../shared/contract.js';
-import { button, field } from '../../ui/controls.js';
+import { button, field, message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatTime } from '../../ui/format.js';
 import type { Decision } from '../state.js';
@@ -21,6 +21,7 @@ function decisionForm(d: Decision, a: RowActions): HTMLElement {
   return el('div', { class: 'mt-3 flex flex-col gap-3 border-l-4 border-mint bg-mint-bg p-4' }, [
     el('p', { text: d.approve ? 'La cita quedará «Cancelada por el doctor» y el paciente recibirá el reembolso en línea.' : 'La cita sigue en pie; el médico verá el motivo.' }),
     field({ id: 'reason', label: d.approve ? 'Nota (opcional)' : 'Motivo del rechazo (obligatorio)', value: d.reason, error: d.error || undefined, onInput: a.onReason }),
+    ...(d.serverError ? [message('error', d.serverError)] : []),
     el('div', { class: 'flex flex-wrap gap-3' }, [send, button('Cancelar', a.onCancel, false)]),
   ]);
 }
