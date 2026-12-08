@@ -18,8 +18,8 @@ function row(r: CashierReceipt, a: ViewActions): HTMLElement {
   const open = state.opened?.folio === r.folio ? state.opened : undefined;
   const top = el('div', { class: 'flex flex-wrap items-center justify-between gap-3' }, [
     el('div', {}, [
-      el('p', { class: 'font-medium', text: `${r.folio} · ${r.buyer}` }),
-      el('p', { class: 'text-sm text-ink-soft', text: `${formatDate(r.soldAt)}, ${formatTime(r.soldAt)} · ${r.lineCount} línea(s) · ${formatMoney(r.total)} · ${r.status}` }),
+      el('p', { class: 'font-medium', text: `${r.folio}: ${r.buyer}` }),
+      el('p', { class: 'text-sm text-ink-soft', text: `${formatDate(r.soldAt)}, ${formatTime(r.soldAt)}; ${r.lineCount} línea(s); ${formatMoney(r.total)}; ${r.status}` }),
     ]),
     ...(open ? [] : [button(`Ver ${r.folio}`, () => a.onOpen(r.folio), false)]),
   ]);

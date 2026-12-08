@@ -10,7 +10,7 @@ export function medRow(m: CashierMedication): HTMLElement {
   return el('li', { class: 'flex flex-wrap items-start justify-between gap-3 border-b border-line-soft py-3' }, [
     el('div', { class: 'min-w-0' }, [
       el('p', { class: 'font-medium', text: `${m.name} ${m.presentation}` }),
-      el('p', { class: 'text-sm text-ink-soft', text: `${formatMoney(m.unitPrice)} por ${m.saleUnit} · ${marks.join(' · ')}` }),
+      el('p', { class: 'text-sm text-ink-soft', text: `${formatMoney(m.unitPrice)} por ${m.saleUnit}; ${marks.join(', ')}` }),
     ]),
     el('p', { class: `font-semibold ${stockClass}`, text: m.stock === 0 ? 'Agotado' : `${m.stock} en existencia` }),
   ]);

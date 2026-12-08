@@ -12,7 +12,7 @@ export interface BuyerActions {
 }
 
 const key = (b: CashierBuyer): string => `${b.kind}-${b.id}`;
-const label = (b: CashierBuyer): string => `${b.fullName} · ${b.kind === 'patient' ? 'Paciente' : 'Cliente sin cuenta'}${b.email ? ` · ${b.email}` : ''}`;
+const label = (b: CashierBuyer): string => `${b.fullName} (${b.kind === 'patient' ? 'Paciente' : 'Cliente sin cuenta'}${b.email ? `, ${b.email}` : ''})`;
 
 function results(a: BuyerActions): HTMLElement {
   switch (state.resultStatus) {

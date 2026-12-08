@@ -22,8 +22,8 @@ function changeForm(c: Change, a: RowActions): HTMLElement {
 }
 
 export function staffRow(x: StaffListItem, c: Change | undefined, a: RowActions): HTMLElement {
-  const lines = [[x.identifier, x.employeeNumber].filter(Boolean).join(' · ')];
-  if (x.specialty) lines.push(`${x.specialty}${x.professionalLicense ? ` · cédula ${x.professionalLicense}` : ''}${x.attendsMinors ? ' · atiende menores' : ''}`);
+  const lines = [[x.identifier, x.employeeNumber].filter(Boolean).join(', ')];
+  if (x.specialty) lines.push(`${x.specialty}${x.professionalLicense ? `, cédula ${x.professionalLicense}` : ''}${x.attendsMinors ? ', atiende menores' : ''}`);
   if (x.laboratory) lines.push(x.laboratory);
   const end = el('div', { class: 'flex flex-wrap items-center gap-3' }, [el('span', { class: 'text-sm', text: x.active ? 'Activo' : 'Inactivo' })]);
   if (canToggle(x) && !c) end.append(button(x.active ? 'Desactivar' : 'Reactivar', a.onStart, false));

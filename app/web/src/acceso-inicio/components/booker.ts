@@ -19,7 +19,7 @@ function board(a: BookerActions): Node[] {
   const slot = sp.slots[i];
   if (!slot) return [];
   const others = sp.slots.map((o, j) => ({ o, j })).filter(({ j }) => j !== i).map(({ o, j }) => {
-    const b = el('button', { class: 'min-h-11 rounded-md border border-line px-3 text-sm', text: `${formatTime(o.startAt)}, ${formatDate(o.startAt)}`, attrs: { type: 'button', id: `slot-${j}` } });
+    const b = el('button', { class: 'min-h-11 rounded-md border border-line px-3 text-sm', text: `${formatTime(o.startAt)}, ${formatDate(o.startAt)}, con ${o.doctor}`, attrs: { type: 'button', id: `slot-${j}` } });
     b.addEventListener('click', () => a.onSlot(j));
     return b;
   });

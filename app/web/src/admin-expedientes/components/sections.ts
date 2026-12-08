@@ -34,42 +34,42 @@ function item(title: string, lines: (string | null | false)[]): HTMLElement {
 export function header(r: Rec): HTMLElement {
   const h = r.header;
   return el('section', { class: 'flex flex-col gap-1 rounded-md border border-line p-4' }, [
-    el('h2', { class: 'text-xl font-semibold', text: `${h.fullName} · paciente ${h.patientId}` }),
-    el('p', { text: `Nacimiento ${formatBirthDate(h.birthDate)} (${h.age} años)${h.gender ? ` · ${say(GENDER, h.gender)}` : ''}${h.bloodType ? ` · sangre ${h.bloodType}` : ''}` }),
-    el('p', { class: 'text-sm text-ink-soft', text: [h.email, h.phone, h.hasAccount ? 'con cuenta' : 'sin cuenta', h.active ? 'activo' : 'desactivado'].filter(Boolean).join(' · ') }),
+    el('h2', { class: 'text-xl font-semibold', text: `${h.fullName}, paciente ${h.patientId}` }),
+    el('p', { text: `Nacimiento ${formatBirthDate(h.birthDate)} (${h.age} años)${h.gender ? `, ${say(GENDER, h.gender)}` : ''}${h.bloodType ? `, sangre ${h.bloodType}` : ''}` }),
+    el('p', { class: 'text-sm text-ink-soft', text: [h.email, h.phone, h.hasAccount ? 'con cuenta' : 'sin cuenta', h.active ? 'activo' : 'desactivado'].filter(Boolean).join(', ') }),
   ]);
 }
 
 export const health = (r: Rec): HTMLElement => section('Salud', r.health.map((x) => item(`${KIND[x.kind]}: ${x.description}`, [
-  `${x.source} · ${when(x.recordedAt)}${x.active ? '' : ' · inactivo'}`,
+  `${x.source}; ${when(x.recordedAt)}${x.active ? '' : '; inactivo'}`,
 ])), 'Sin datos de salud.');
 
 export const appointments = (r: Rec): HTMLElement => section('Citas', r.appointments.map((x) => {
   const consultation = x.consultationState === 'in_progress'
     ? 'Consulta en curso — visible solo para el médico asignado'
     : x.consultationState === 'incomplete'
-      ? `Consulta incompleta${x.caseDeclaredBy ? `, declarada por ${say(DECLARED, x.caseDeclaredBy)}` : ''}${x.careProvided ? ` · ${say(CARE, x.careProvided)}` : ''}${x.patientChoice ? ` · eligió ${say(CHOICE, x.patientChoice)}` : ''}${x.caseState ? ` · ${say(CASE, x.caseState)}` : ''}`
+      ? `Consulta incompleta${x.caseDeclaredBy ? `, declarada por ${say(DECLARED, x.caseDeclaredBy)}` : ''}${x.careProvided ? `; ${say(CARE, x.careProvided)}` : ''}${x.patientChoice ? `; eligió ${say(CHOICE, x.patientChoice)}` : ''}${x.caseState ? `; ${say(CASE, x.caseState)}` : ''}`
       : x.prescriptionFolio ? `Receta ${x.prescriptionFolio}` : null;
-  return item(`${x.folio} · ${x.status}`, [`${when(x.startAt)} · ${x.doctor} · ${x.specialty} · ${formatMoney(x.price)}`, consultation]);
+  return item(`${x.folio}: ${x.status}`, [`${when(x.startAt)}; ${x.doctor}; ${x.specialty}; ${formatMoney(x.price)}`, consultation]);
 }), 'Sin citas.');
 
 export const prescriptions = (r: Rec): HTMLElement => section('Recetas emitidas', r.prescriptions.map((p) => {
   const lines = r.prescriptionLines.filter((l) => l.prescriptionFolio === p.folio).map((l) => `${l.kind === 'medication' ? 'Medicamento' : 'Servicio'}: ${l.itemText} — ${l.instructions}`);
-  return item(`${p.folio} · cita ${p.appointmentFolio}`, [
-    `${when(p.issuedAt)} · ${p.doctor}${p.weightKg ? ` · ${p.weightKg} kg` : ''}${p.heightCm ? ` · ${p.heightCm} cm` : ''}`,
+  return item(`${p.folio}, cita ${p.appointmentFolio}`, [
+    `${when(p.issuedAt)}; ${p.doctor}${p.weightKg ? `; ${p.weightKg} kg` : ''}${p.heightCm ? `; ${p.heightCm} cm` : ''}`,
     p.diagnosis && `Diagnóstico: ${p.diagnosis}`, p.findings && `Hallazgos: ${p.findings}`, p.treatment && `Tratamiento: ${p.treatment}`,
     p.treatmentDuration && `Duración: ${p.treatmentDuration}`, p.notes && `Observaciones: ${p.notes}`, ...lines,
   ]);
 }), 'Sin recetas emitidas.');
 
-export const services = (r: Rec): HTMLElement => section('Servicios', r.services.map((s) => item(`${s.serviceName} · ${s.reservationFolio}`, [
-  `${s.laboratory} · ${when(s.scheduledAt)} · ${s.quantity} × ${formatMoney(s.unitPrice)} · ${s.fulfillment}`, s.resultSummary && `Resultado: ${s.resultSummary}`,
+export const services = (r: Rec): HTMLElement => section('Servicios', r.services.map((s) => item(`${s.serviceName}, ${s.reservationFolio}`, [
+  `${s.laboratory}; ${when(s.scheduledAt)}; ${s.quantity} × ${formatMoney(s.unitPrice)}; ${s.fulfillment}`, s.resultSummary && `Resultado: ${s.resultSummary}`,
 ])), 'Sin servicios.');
 
-export const payments = (r: Rec): HTMLElement => section('Pagos y reembolsos en línea', r.payments.map((p) => item(`${PAY[p.kind]} · ${formatMoney(p.amount)}`, [
-  `${p.reference} · ${when(p.occurredAt)} · ${p.status}`,
+export const payments = (r: Rec): HTMLElement => section('Pagos y reembolsos en línea', r.payments.map((p) => item(`${PAY[p.kind]}: ${formatMoney(p.amount)}`, [
+  `${p.reference}; ${when(p.occurredAt)}; ${p.status}`,
 ])), 'Sin pagos.');
 
-export const sales = (r: Rec): HTMLElement => section('Ventas en caja', r.sales.map((s) => item(`${s.folio} · ${formatMoney(s.total)}`, [
-  `${when(s.soldAt)} · cajero ${s.cashierId}`,
+export const sales = (r: Rec): HTMLElement => section('Ventas en caja', r.sales.map((s) => item(`${s.folio}: ${formatMoney(s.total)}`, [
+  `${when(s.soldAt)}; cajero ${s.cashierId}`,
 ])), 'Sin ventas.');

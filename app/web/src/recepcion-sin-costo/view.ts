@@ -17,10 +17,10 @@ const when = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
 
 function row(x: FreeBenefitItem, a: ViewActions): HTMLElement {
   const b = state.booking?.benefit.folio === x.folio ? state.booking : undefined;
-  const lines = [`${x.specialty} · ${x.originalDoctor} · cita original ${when(x.originalStartAt)}`,
+  const lines = [`${x.specialty} con ${x.originalDoctor}; cita original ${when(x.originalStartAt)}`,
     x.state === 'available' ? `Se puede agendar hasta ${when(x.deadline)}` : `${STATE_TEXT[x.state]}${x.freeFolio ? `: ${x.freeFolio}` : ''}`];
   const top = el('div', { class: 'flex flex-wrap items-start justify-between gap-3' }, [
-    el('div', { class: 'min-w-0' }, [el('p', { class: 'font-medium', text: `${x.folio} · ${REASON_TEXT[x.reason]}` }),
+    el('div', { class: 'min-w-0' }, [el('p', { class: 'font-medium', text: `${x.folio}: ${REASON_TEXT[x.reason]}` }),
       ...lines.map((t) => el('p', { class: 'text-sm text-ink-soft', text: t }))]),
     ...(x.canBook && !b ? [button('Agendar', () => a.onStart(x.folio), false)] : []),
   ]);

@@ -23,19 +23,19 @@ function item(title: string, lines: string[]): HTMLElement {
 }
 
 export const statusRow = (x: AppointmentStatusLogItem): HTMLElement => item(`${x.folio}: ${x.previousStatus} → ${x.newStatus}`, [
-  `${when(x.loggedAt)} · ${x.actor}`,
-  `Costo ${formatMoney(x.cost)} · ${x.policy}${x.band ? ` · ${x.band}` : ''}${x.refundedAmount ? ` · reembolso ${formatMoney(x.refundedAmount)}` : ''}`,
+  `${when(x.loggedAt)}; ${x.actor}`,
+  `Costo ${formatMoney(x.cost)}; ${x.policy}${x.band ? `; ${x.band}` : ''}${x.refundedAmount ? `; reembolso ${formatMoney(x.refundedAmount)}` : ''}`,
   x.reason ? `Motivo: ${x.reason}` : '',
 ]);
 
-export const historyRow = (x: ConsultationHistoryLogItem): HTMLElement => item(`${x.folio} · ${OUTCOME[x.outcome]}`, [
-  `${when(x.loggedAt)} · ${x.username ?? 'Sistema'} (${x.role})${x.ip ? ` · IP ${x.ip}` : ''}`,
-  `${x.patient} con ${x.doctor} · ${x.specialty} · ${x.room}`,
+export const historyRow = (x: ConsultationHistoryLogItem): HTMLElement => item(`${x.folio}: ${OUTCOME[x.outcome]}`, [
+  `${when(x.loggedAt)}; ${x.username ?? 'Sistema'} (${x.role})${x.ip ? `; IP ${x.ip}` : ''}`,
+  `${x.patient} con ${x.doctor}; ${x.specialty}; ${x.room}`,
   x.prescriptionFolio ? `Receta ${x.prescriptionFolio}` : '',
 ]);
 
-export const catalogRow = (x: CatalogChangeLogItem): HTMLElement => item(`${x.entityName ?? `Servicio ${x.entityId}`} · ${x.operation === 'insert' ? 'Alta' : 'Cambio'} de ${FIELD[x.field] ?? x.field}`, [
-  `${when(x.loggedAt)} · ${x.actor ?? 'Sistema'}`,
+export const catalogRow = (x: CatalogChangeLogItem): HTMLElement => item(`${x.entityName ?? `Servicio ${x.entityId}`}: ${x.operation === 'insert' ? 'Alta' : 'Cambio'} de ${FIELD[x.field] ?? x.field}`, [
+  `${when(x.loggedAt)}; ${x.actor ?? 'Sistema'}`,
   `${x.previousValue ?? '—'} → ${x.newValue ?? '—'}`,
   x.reason ? `Motivo: ${x.reason}` : '',
 ]);

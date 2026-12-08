@@ -12,8 +12,8 @@ function item(a: Appointment, kid: boolean): HTMLElement {
   const parts: Node[] = [];
   if (kid) parts.push(el('span', { class: 'block text-sm font-medium', text: a.person.name }));
   parts.push(
-    el('span', { class: 'block font-semibold', text: `${a.specialty}${a.freeOrigin ? ' · Seguimiento sin costo' : ''}` }),
-    el('span', { class: 'block text-sm text-ink-soft', text: `${a.doctor} · ${when(a.startAt)}` }),
+    el('span', { class: 'block font-semibold', text: `${a.specialty}${a.freeOrigin ? ' (seguimiento sin costo)' : ''}` }),
+    el('span', { class: 'block text-sm text-ink-soft', text: `Con ${a.doctor}; ${when(a.startAt)}` }),
     el('span', { class: `block text-sm ${a.statusNo === 1 ? 'text-amber' : 'text-mint'}`, text: action }),
     el('span', { class: `mt-1 inline-block ${LINK}`, text: 'Ver detalle' }),
   );
@@ -48,8 +48,8 @@ export function nextAppointment(a: Appointment | undefined, kid: boolean): HTMLE
   const name = firstName(a.person);
   const parts: Node[] = [
     eyebrow,
-    el(level, { class: titleClass, text: `${kid ? `${name} · ` : ''}${a.specialty}${a.freeOrigin ? ' (seguimiento sin costo)' : ''}, ${when(a.startAt)}` }),
-    el('p', { text: `Con ${a.doctor} · ${a.room ?? 'Consultorio por asignar'}` }),
+    el(level, { class: titleClass, text: `${kid ? `${name}: ` : ''}${a.specialty}${a.freeOrigin ? ' (seguimiento sin costo)' : ''}, ${when(a.startAt)}` }),
+    el('p', { text: `Con ${a.doctor}, ${a.room ?? 'Consultorio por asignar'}` }),
   ];
   if (a.statusNo === 1) parts.push(el('p', { class: 'text-amber', text: `Pendiente de pago: ${sentence(payAction(a).replace(/^P/, 'p'))} Si no paga a tiempo, la cita se cancela.` }));
   parts.push(el('p', {
