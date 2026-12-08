@@ -16,8 +16,9 @@ let last: { folio: string; kind: 'loading' | 'ok' | 'error'; text: string } | un
 export function announcePdf(job: Promise<void>, folio: string, live: HTMLElement, redraw: () => void): void {
   const show = (kind: 'loading' | 'ok' | 'error', text: string): void => {
     last = { folio, kind, text };
-    live.textContent = kind === 'error' ? '' : text; // the error is a role="alert" note: announcing it twice would repeat it xd
     redraw();
+    // A drawn error note is role="alert" and announces itself; when another folio is on screen there is no note, so the live region says it xd
+    live.textContent = kind === 'error' && document.getElementById('pdf-note') ? '' : text;
   };
   show('loading', 'Preparando el comprobante…');
   job.then(() => show('ok', 'Se descargó el comprobante.'), (error: unknown) => {

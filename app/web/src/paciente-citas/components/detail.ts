@@ -55,6 +55,7 @@ export function detail(a: Appointment, self: SessionPatient, onPdf: (a: Appointm
   // The server issues the PDF only for a paid appointment (D-52): a free follow-up or replacement has no payment, so no receipt (D-80) xd
   if (receipt && a.statusNo !== 1 && a.price > 0 && !a.freeOrigin) {
     const pdf = el('button', { class: 'min-h-11 self-start rounded-md border border-line px-4 py-2 font-medium', text: 'Descargar comprobante (PDF)', attrs: { type: 'button' } });
+    pdf.id = 'pdf'; // keepFocus finds the button again by its id after each redraw xd
     pdf.addEventListener('click', () => onPdf(a));
     parts.push(pdf);
     const note = pdfNote(a.folio);

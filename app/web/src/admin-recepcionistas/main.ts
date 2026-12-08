@@ -70,6 +70,7 @@ if (frame) {
     if (!validate()) { update(); focusFirstError(main); return; }
     const v = state.values;
     state.sending = true;
+    state.unknown = ''; // a notice from an earlier attempt without answer no longer applies xd
     update();
     let created = false;
     try {
