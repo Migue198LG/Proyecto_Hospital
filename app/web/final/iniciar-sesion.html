@@ -1,77 +1,12 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Iniciar sesión · Hospital Callejas</title>
-  <link rel="stylesheet" href="/src/final/clinica.css">
-</head>
-<body>
-  <a class="skip" href="#contenido">Saltar al contenido</a>
-  <header class="bar">
-    <div class="wrap">
-      <a class="brand" href="index.html">Hospital Callejas</a>
-      <div class="pubacts"><a class="link48" href="index.html">Volver al inicio</a></div>
-    </div>
-  </header>
-  <main class="login-bg" id="contenido">
-    <svg class="grain" aria-hidden="true" focusable="false"><filter id="papel"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#papel)"/></svg>
-    <span class="appt a1" aria-hidden="true"></span><span class="appt a2" aria-hidden="true"></span><span class="appt a3" aria-hidden="true"></span><span class="appt a4" aria-hidden="true"></span>
-    <div class="card-wrap wrap max-w-[460px]">
-      <div class="access-card">
-        <h1 id="h-login">Iniciar sesión</h1>
-
-        <div role="alert">
-          <div class="alert" id="alerta" hidden>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6M12 16.5v.01"/></svg>
-            <p><span id="alerta-texto"></span> <a id="alerta-red" href="solo-red.html?caso=fuera" hidden>Ver qué hacer</a></p>
-          </div>
-        </div>
-        <div class="note" id="entro" role="status" hidden>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>
-          <p><b>Sesión iniciada.</b> <span id="entro-texto"></span></p>
-        </div>
-
-        <form id="form" novalidate aria-labelledby="h-login">
-          <div class="fld" id="fld-usuario">
-            <label for="usuario" id="usuario-label">Correo electrónico</label>
-            <div class="ctl has-ico" id="usuario-ctl">
-              <svg class="ico" id="ico-correo" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
-              <svg class="ico" id="ico-personal" hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17c1-2 2.4-3 4-3s3 1 4 3"/></svg>
-              <input id="usuario" name="usuario" type="text" placeholder="nombre@correo.com" autocomplete="username" autocapitalize="off" inputmode="email" spellcheck="false" aria-describedby="usuario-err" required>
-              <span class="tag" id="tag-personal" aria-hidden="true" hidden>Personal</span>
-            </div>
-            <p class="msg err" id="usuario-err"></p>
-          </div>
-          <p class="sr" aria-live="polite" id="modo"></p>
-
-          <div class="fld" id="fld-clave">
-            <label for="clave">Contraseña</label>
-            <div class="ctl has-ico has-eye">
-              <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
-              <input id="clave" name="clave" type="password" placeholder="Su contraseña" autocomplete="current-password" aria-describedby="caps clave-err" required>
-              <button type="button" class="eye" id="ojo" aria-controls="clave" aria-label="Mostrar contraseña" aria-pressed="false">
-                <svg class="eye-open" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-                <svg class="eye-shut" hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17.5 17.5 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
-              </button>
-            </div>
-            <p class="msg err" id="clave-err"></p>
-            <p class="msg caps" id="caps" aria-live="polite" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg>Bloq Mayús está activado</p>
-            <details class="more">
-              <summary><span class="m-open">¿Olvidó su contraseña?</span><span class="m-close">Ocultar</span></summary>
-              <div>
-                <p>Por seguridad, el sistema no envía correos para recuperarla.</p>
-                <p>Acuda al hospital con una identificación oficial: si es paciente o personal del hospital, a recepción; si es recepcionista, con la administración. Ahí le darán una contraseña temporal que deberá cambiar al entrar.</p>
-              </div>
-            </details>
-          </div>
-
-          <button type="submit" class="btn primary" id="entrar">Iniciar sesión</button>
-        </form>
-        <p class="after">¿No tiene cuenta? <a href="crear-cuenta.html">Crear cuenta</a></p>
-      </div>
-    </div>
-  </main>
-  <script type="module" src="/src/final/acceso/iniciar-sesion.ts"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Iniciar sesión · Hospital Callejas</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/acceso-login/main.ts"></script>
+  </body>
 </html>

@@ -1,74 +1,12 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cambiar contraseña temporal · Hospital Callejas</title>
-  <link rel="stylesheet" href="/src/final/clinica.css">
-</head>
-<body>
-  <a class="skip" href="#contenido">Saltar al contenido</a>
-  <header class="bar">
-    <div class="wrap">
-      <a class="brand" href="index.html">Hospital Callejas</a>
-      <div class="pubacts"><a class="link48" href="iniciar-sesion.html" id="salir">Cerrar sesión</a></div>
-    </div>
-  </header>
-  <main class="login-bg" id="contenido">
-    <svg class="grain" aria-hidden="true" focusable="false"><filter id="papel"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#papel)"/></svg>
-    <span class="appt a1" aria-hidden="true"></span><span class="appt a2" aria-hidden="true"></span><span class="appt a3" aria-hidden="true"></span><span class="appt a4" aria-hidden="true"></span>
-    <div class="card-wrap wrap max-w-[520px]">
-      <div class="access-card">
-        <h1 id="h-cambio" tabindex="-1">Cambie su contraseña temporal</h1>
-
-        <div id="paso-form" class="flex flex-col gap-5">
-          <p class="lead">Entró con una contraseña temporal que le dieron en el hospital. Para usar el sistema, escriba una contraseña nueva; la temporal dejará de servir.</p>
-          <p class="lead">Cuenta: <b id="cuenta"></b></p>
-          <div role="alert">
-            <div class="alert" id="alerta" hidden>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6M12 16.5v.01"/></svg>
-              <p id="alerta-texto"></p>
-            </div>
-          </div>
-          <form id="form" novalidate aria-labelledby="h-cambio">
-            <div class="fld" id="fld-actual">
-              <label for="actual">Contraseña temporal</label>
-              <p class="hint" id="actual-h">La que le entregaron y con la que acaba de entrar.</p>
-              <div class="ctl"><input id="actual" type="password" autocomplete="current-password" aria-required="true" aria-describedby="actual-h actual-err"></div>
-              <p class="msg err" id="actual-err"></p>
-            </div>
-            <div class="fld" id="fld-nueva">
-              <label for="nueva">Contraseña nueva</label>
-              <p class="hint" id="nueva-h">No puede ser igual a la contraseña temporal.</p>
-              <div class="ctl has-eye">
-                <input id="nueva" type="password" autocomplete="new-password" aria-required="true" aria-describedby="nueva-h nueva-err">
-                <button type="button" class="eye" id="ojo" aria-controls="nueva nueva2" aria-label="Mostrar contraseñas" aria-pressed="false">
-                  <svg class="eye-open" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-                  <svg class="eye-shut" hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17.5 17.5 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
-                </button>
-              </div>
-              <p class="msg err" id="nueva-err"></p>
-            </div>
-            <div class="fld" id="fld-nueva2">
-              <label for="nueva2">Confirmar contraseña nueva</label>
-              <div class="ctl"><input id="nueva2" type="password" autocomplete="new-password" aria-required="true" aria-describedby="nueva2-err"></div>
-              <p class="msg err" id="nueva2-err"></p>
-            </div>
-            <button type="submit" class="btn primary" id="guardar">Guardar contraseña</button>
-          </form>
-          <p class="note-line">Mientras no la cambie, el sistema no le permite hacer nada más.</p>
-        </div>
-
-        <div id="paso-listo" class="flex flex-col gap-5" hidden>
-          <div class="note" role="status">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>
-            <p><b>Su contraseña quedó cambiada.</b> Desde ahora entre con ella; la temporal ya no sirve.</p>
-          </div>
-          <a class="btn primary" href="iniciar-sesion.html">Continuar</a>
-        </div>
-      </div>
-    </div>
-  </main>
-  <script type="module" src="/src/final/acceso/cambiar-contrasena.ts"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cambiar contraseña · Hospital Callejas</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/acceso-contrasena/main.ts"></script>
+  </body>
 </html>
