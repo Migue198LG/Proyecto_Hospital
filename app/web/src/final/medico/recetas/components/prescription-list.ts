@@ -1,6 +1,6 @@
 // Owner: team front-medico (UI-D04). Other teams change this file only through a reviewed PR. xd
 // The prescriptions as list rows: folio and appointment, issue date and time, patient with age, diagnosis, and the «Ver» and «Imprimir» links. xd
-import type { PrescriptionView } from '../../../../../../shared/contract.js';
+import type { DoctorPrescriptionListItem } from '../../../../../../shared/contract.js';
 import { el } from '../../../../ui/dom.js';
 import { formatDate, formatTime } from '../../../../ui/format.js';
 import { link } from '../../comun/piezas.js';
@@ -14,7 +14,7 @@ const labeled = (a: HTMLAnchorElement, label: string): HTMLAnchorElement => {
 
 const soft = (text: string): HTMLElement => el('p', { class: 'text-sm text-ink-soft', text });
 
-function row(r: PrescriptionView): HTMLElement {
+function row(r: DoctorPrescriptionListItem): HTMLElement {
   const href = prescriptionHref(r.prescriptionFolio);
   return el('li', { class: 'flex flex-col gap-3 border-b border-line-soft py-3 sm:flex-row sm:items-start sm:justify-between' }, [
     el('div', { class: 'min-w-0 flex-1' }, [
@@ -31,4 +31,4 @@ function row(r: PrescriptionView): HTMLElement {
   ]);
 }
 
-export const prescriptionList = (items: PrescriptionView[]): HTMLElement => el('ul', { attrs: { 'aria-label': 'Recetas emitidas' } }, items.map(row));
+export const prescriptionList = (items: DoctorPrescriptionListItem[]): HTMLElement => el('ul', { attrs: { 'aria-label': 'Recetas emitidas' } }, items.map(row));

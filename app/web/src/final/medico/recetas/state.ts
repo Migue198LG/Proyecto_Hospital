@@ -1,38 +1,38 @@
 // Owner: team front-medico (UI-D04). Other teams change this file only through a reviewed PR. xd
-// State of the list of prescriptions: the doctor's issued prescriptions, newest first, and the search text. xd
-import type { PrescriptionView } from '../../../../../shared/contract.js';
-import { PAST_DAYS } from '../comun/constantes.js';
-import { appointments, loadDays } from '../comun/citas.js';
-import { dayRange, todayKey } from '../comun/fechas.js';
-import { loadPrescriptions } from '../comun/lecturas.js';
+// State of the list of prescriptions: one page of everything the doctor issued, newest first, and the search text (D-122; D-142). xd
+import type { DoctorPrescriptionListItem, LogPage } from '../../../../../shared/contract.js';
+import { doctorApi } from '../../../api-medico.js';
 
 export interface ListState {
-  all: PrescriptionView[];
+  result: LogPage<DoctorPrescriptionListItem> | undefined;
   query: string;
+  page: number;
 }
 
-export const state: ListState = { all: [], query: '' };
+export const state: ListState = { result: undefined, query: '', page: 1 };
 
-/**
- * The API has no list of the doctor's prescriptions: the closed consultations of today and the previous PAST_DAYS days are read, and each
- * prescription is asked by its appointment folio. xd
- */
-export async function loadAll(): Promise<void> {
-  const today = todayKey();
-  await loadDays([today, ...dayRange(today, -PAST_DAYS)]);
-  const closed = appointments().filter((a) => a.state === 'closed');
-  state.all = (await loadPrescriptions(closed.map((a) => a.folio))).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+// Only the newest request may change the list: an older answer that arrives late is dropped. xd
+let latest = 0;
+
+/** Reads the current page for the current search; false when a newer request replaced this one. xd */
+export async function loadPage(): Promise<boolean> {
+  const mine = ++latest;
+  try {
+    const result = await doctorApi.prescriptionList(state.query, state.page);
+    if (mine !== latest) return false;
+    state.result = result;
+    return true;
+  } catch (error) {
+    if (mine !== latest) return false;
+    throw error;
+  }
 }
 
 export function setQuery(text: string): void {
-  state.query = text.trim().toLowerCase();
+  state.query = text.trim();
+  state.page = 1;
 }
 
-/** The prescriptions whose folio, appointment folio or patient contains the search text. xd */
-export function visible(): PrescriptionView[] {
-  const q = state.query;
-  if (!q) return state.all;
-  return state.all.filter(
-    (r) => r.prescriptionFolio.toLowerCase().includes(q) || r.appointmentFolio.toLowerCase().includes(q) || r.patient.toLowerCase().includes(q),
-  );
+export function setPage(page: number): void {
+  state.page = page;
 }

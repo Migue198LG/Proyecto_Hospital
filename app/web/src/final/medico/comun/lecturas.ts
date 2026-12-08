@@ -1,6 +1,6 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
-// Reads built on the doctor's API: a small request pool, the consultation or null, and several prescriptions at once. xd
-import type { ConsultationDetail, PrescriptionView } from '../../../../../shared/contract.js';
+// Reads built on the doctor's API: a small request pool and the consultation or null. xd
+import type { ConsultationDetail } from '../../../../../shared/contract.js';
 import { ApiClientError } from '../../../api.js';
 import { doctorApi } from '../../../api-medico.js';
 
@@ -23,20 +23,4 @@ export async function consultationOrNull(folio: string): Promise<ConsultationDet
     if (isCode(error, 'CONSULTATION_NOT_IN_PROGRESS')) return null;
     throw error;
   }
-}
-
-/**
- * The prescriptions of several appointments, six requests at a time. One the server does not find (CONSULTATION_PRESCRIPTION_NOT_FOUND) is
- * left out, so it does not hide the others; any other failure rejects. xd
- */
-export async function loadPrescriptions(folios: string[]): Promise<PrescriptionView[]> {
-  const out: PrescriptionView[] = [];
-  await pool(folios, 6, async (folio) => {
-    try {
-      out.push(await doctorApi.prescription(folio));
-    } catch (error) {
-      if (!isCode(error, 'CONSULTATION_PRESCRIPTION_NOT_FOUND')) throw error;
-    }
-  });
-  return out;
 }
