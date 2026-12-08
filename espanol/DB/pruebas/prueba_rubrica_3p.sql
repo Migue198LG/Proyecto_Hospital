@@ -136,7 +136,8 @@ INSERT INTO #ctx (k, v) VALUES ('ced_salas', @ced);
 DELETE FROM #r_med;
 INSERT INTO #r_med EXEC dbo.usp_recetas_emitidas_medico @cedula = @ced;
 SET @n = (SELECT COUNT(*) FROM dbo.receta WHERE estado = 'issued' AND cedula_doctor_congelada = @ced);
-SET @ok = CASE WHEN @ced IS NOT NULL AND @n >= 1 AND (SELECT COUNT(*) FROM #r_med) = @n
+-- Una fila por linea de medicamento: se cuentan los folios distintos xd
+SET @ok = CASE WHEN @ced IS NOT NULL AND @n >= 1 AND (SELECT COUNT(DISTINCT prescriptionFolio) FROM #r_med) = @n
                 AND NOT EXISTS (SELECT 1 FROM #r_med WHERE doctorLicense <> @ced) THEN 1 ELSE 0 END;
 EXEC #verificar N'(b) La cedula de DOC-MGE-00014 (leida de la base) da todas sus recetas emitidas y solo las suyas', @ok, N'filas distintas';
 -- Historial completo: la receta emitida mas antigua, de hace mas de 30 dias, tambien sale por la cedula de quien la emitio (ambas se leen de la base) xd
