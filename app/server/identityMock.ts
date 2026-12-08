@@ -285,7 +285,9 @@ export async function setStaffAccountState(tokenHash: Buffer, employeeId: number
 // ---- Registration of doctors (016_registro_personas.sql; D-116) xd
 const staffKeys = new Set<string>(); // CURP, employee number and license already used by a registered doctor (the seeds are not listed) xd
 const doctorsWithAppointments = new Map<number, string[]>(); // employee id -> folios of the appointments in effective state 1 or 2 that block the deactivation (test helper) xd
-const registered = new Map<number, { curp: string; number: string; license: string; specialtyId: number; specialty: string; fullName: string; attendsMinors: boolean }>();
+// Doctors keep their registration data; a receptionist or cashier created in the mock keeps only the number and the full name xd
+interface RegisteredStaff { number: string; fullName: string; curp?: string; license?: string; specialtyId?: number; specialty?: string; attendsMinors?: boolean }
+const registered = new Map<number, RegisteredStaff>();
 
 // Test helper: marks a mock doctor as having assigned pending appointments, so the deactivation is rejected like the database does xd
 export function setMockDoctorHasAppointments(employeeId: number, has: boolean, folios: string[] = ['CIT-2026-000001']): void {
@@ -333,14 +335,90 @@ export async function registerDoctor(tokenHash: Buffer, d: DoctorRegistration, p
   return { employeeId, accountId: id, role: 'doctor', identifier, fullName };
 }
 
-export async function listDoctorStaff(): Promise<StaffListItem[]> {
+// Staff list of reception: doctors, receptionists and cashiers, with kind equal to the role and without the administrator, as vw_personal_recepcion does.
+// Technicians have no account here; block 5 completes kind=technician xd
+export async function listStaff(): Promise<StaffListItem[]> {
   return (await load())
-    .filter((a) => a.role === 'doctor')
+    .filter((a) => a.role === 'doctor' || a.role === 'receptionist' || a.role === 'cashier')
+    .sort((a, b) => (a.employeeId ?? 0) - (b.employeeId ?? 0))
     .map((a) => {
       const r = registered.get(a.employeeId ?? 0);
       return {
-        employeeId: a.employeeId ?? 0, kind: 'doctor' as const, fullName: r?.fullName ?? a.displayName, employeeNumber: r?.number ?? '', identifier: a.identifier, active: a.active,
+        employeeId: a.employeeId ?? 0, kind: a.role as 'doctor' | 'receptionist' | 'cashier', fullName: r?.fullName ?? a.displayName, employeeNumber: r?.number ?? '', identifier: a.identifier, active: a.active,
         specialtyId: r?.specialtyId ?? null, specialty: r?.specialty ?? null, professionalLicense: r?.license ?? null, attendsMinors: r?.attendsMinors ?? null, laboratory: null,
       };
     });
+}
+export const listDoctorStaff = async (): Promise<StaffListItem[]> => (await listStaff()).filter((s) => s.kind === 'doctor');
+
+// A11: the receptionist or cashier that registerStaff validated becomes an account of this mock (same push as registerDoctor): it is listed, can sign in with
+// the initial password and carries the D-150 flag. The ids come from here, so there is a single allocator of account and employee ids. An access value
+// already in use is rejected: a reset of only one of the mocks would otherwise leave an old account that shadows the new one xd
+export async function addCreatedStaffAccount(s: { role: 'receptionist' | 'cashier'; identifier: string; fullName: string; employeeNumber: string; passwordHash: string }): Promise<{ accountId: number; employeeId: number }> {
+  if (!s.passwordHash.startsWith('$argon2id$')) throw new AppError('VALIDATION_ERROR');
+  const all = await load();
+  if (all.some((a) => normalize(a.access) === normalize(s.identifier))) throw new AppError('STAFF_DUPLICATE');
+  const employeeId = Math.max(0, ...all.map((a) => a.employeeId ?? 0)) + 1;
+  const id = Math.max(0, ...all.map((a) => a.id)) + 1;
+  all.push({
+    id, role: s.role, access: s.identifier, identifier: s.identifier, displayName: s.fullName, active: true, patientId: null, employeeId, doctorId: null,
+    patients: [], contactEmail: null, phone: null, createdAt: new Date().toISOString(), deactivatedAt: null, reactivatedAt: null, hash: s.passwordHash, mustChange: true, // D-150 xd
+  });
+  registered.set(employeeId, { number: s.employeeNumber, fullName: s.fullName });
+  return { accountId: id, employeeId };
+}
+
+// True when an account of this mock already uses the access value (same NFKC comparison as sign-in); the registration route asks before regMock writes xd
+export async function isAccessTaken(access: string): Promise<boolean> {
+  return (await load()).some((a) => normalize(a.access) === normalize(access));
+}
+
+// A11: the patient that reception registers with a login e-mail becomes a patient account of this mock, flagged by D-150; patientId is the one regMock gave xd
+export async function addCreatedPatientAccount(p: { patientId: number; loginEmail: string; fullName: string; birthDate: string; passwordHash: string }): Promise<{ accountId: number }> {
+  if (!p.passwordHash.startsWith('$argon2id$')) throw new AppError('VALIDATION_ERROR');
+  const all = await load();
+  if (all.some((a) => normalize(a.access) === normalize(p.loginEmail))) throw new AppError('EMAIL_TAKEN');
+  const id = Math.max(0, ...all.map((a) => a.id)) + 1;
+  all.push({
+    id, role: 'patient', access: p.loginEmail.trim().toLowerCase(), identifier: null, displayName: p.fullName, active: true, patientId: p.patientId, employeeId: null, doctorId: null,
+    patients: [{ patientId: p.patientId, name: p.fullName, birthDate: p.birthDate, isOwn: true, isMinor: false }],
+    contactEmail: null, phone: null, createdAt: new Date().toISOString(), deactivatedAt: null, reactivatedAt: null, hash: p.passwordHash, mustChange: true, // D-150 xd
+  });
+  return { accountId: id };
+}
+
+// D-136, D-149: a new temporary password for an existing account, with the order of checks of usp_emitir_contrasena_temporal_con_referencia: hash format, actor
+// against kind, target, role matrix, state, then every session of the target is revoked and the hash and the D-150 flag are set. The internal resolve passes
+// no check (attachSession already applied the network and idle rules) and does not touch the activity. recordWithoutAccount tells a patient record that has no
+// account (ACCOUNT_NOT_FOUND) from an id that does not exist (PATIENT_RECORD_NOT_FOUND). There is no account log in the mock; the SQL test covers the event.
+// PROVISIONAL (owner has not decided): rejecting an inactive account, revoking all sessions, and not cutting the D-103 lockout streak (failures stay) xd
+export async function issueTemporaryPassword(
+  tokenHash: Buffer,
+  kind: 'account' | 'employee' | 'patient',
+  id: number,
+  passwordHash: string,
+  recordWithoutAccount: (patientId: number) => boolean,
+  patientRecordInactive: (patientId: number) => boolean = () => false,
+): Promise<{ accountId: number; role: 'patient' | 'doctor' | 'receptionist' | 'cashier'; identifier: string | null; issuedAt: string }> {
+  if (!passwordHash.startsWith('$argon2id$')) throw new AppError('VALIDATION_ERROR');
+  const { account: actor } = await resolve(tokenHash, null, false);
+  if (!((kind === 'account' && actor.role === 'administrator') || (kind !== 'account' && actor.role === 'receptionist'))) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  const all = await load();
+  let target: MockAccount | undefined;
+  if (kind === 'account') target = all.find((a) => a.id === id);
+  else if (kind === 'employee') target = all.find((a) => a.employeeId === id);
+  else {
+    target = all.find((a) => a.patientId === id || a.patients.some((p) => p.patientId === id && p.isOwn));
+    if (!target) throw new AppError(recordWithoutAccount(id) ? 'ACCOUNT_NOT_FOUND' : 'PATIENT_RECORD_NOT_FOUND');
+  }
+  if (!target) throw new AppError('ACCOUNT_NOT_FOUND');
+  const matrix = (kind === 'account' && target.role === 'receptionist') || (kind === 'employee' && ['doctor', 'cashier'].includes(target.role)) || (kind === 'patient' && target.role === 'patient');
+  if (!matrix) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  // As 040: the account or its record inactive; the mock only models an inactive patient record (mocks.ts), not an inactive employee record xd
+  const recordId = kind === 'patient' ? id : target.patientId;
+  if (!target.active || (target.role === 'patient' && recordId !== null && patientRecordInactive(recordId))) throw new AppError('TEMPORARY_PASSWORD_ACCOUNT_INACTIVE');
+  revokeAll(target.id);
+  target.hash = passwordHash;
+  target.mustChange = true;
+  return { accountId: target.id, role: target.role as 'patient' | 'doctor' | 'receptionist' | 'cashier', identifier: target.role === 'patient' ? null : target.identifier, issuedAt: new Date().toISOString() };
 }

@@ -971,3 +971,16 @@ GET {{base}}/staff/tickets/patients/12
 ### Sign out. Expected: 204
 POST {{base}}/auth/logout
 Origin: http://localhost:3000
+
+### Temporary password (D-136, D-149; block 3). Sign in as reception first. No body is needed; the password is shown once and the account must change it
+### Reception: a new temporary password for the doctor of employee 2. Expected: 200 { accountId, role, identifier, temporaryPassword, issuedAt }; Cache-Control: no-store
+POST {{base}}/staff/reception/staff/2/temporary-password
+Origin: http://localhost:3000
+
+### Reception: a new temporary password for the account of patient 1 (a record without an account answers 404 ACCOUNT_NOT_FOUND). Expected: 200, identifier null
+POST {{base}}/staff/reception/patients/1/temporary-password
+Origin: http://localhost:3000
+
+### Administrator (sign in as ADM-00001 first): a new temporary password for the receptionist account 7. Expected: 200 with role receptionist
+POST {{base}}/staff/admin/receptionist-accounts/7/temporary-password
+Origin: http://localhost:3000

@@ -2,7 +2,7 @@
 // Registration of people (SPEC-010, SPEC-011; 016_registro_personas.sql): receptionist, cashier, technician and patient by reception under /api/staff/registration
 // (behind the hospital network, session and role: D-35, D-47, D-84, D-41), and the public adult self-registration at /api/auth/register.
 // The role of a new account comes from the route, never from the body. The initial password of a staff or patient account is generated here, hashed with
-// Argon2id and returned once to whoever creates it (PROVISIONAL reading of Q-11/P-02). xd
+// Argon2id and returned once to whoever creates it (D-136). xd
 import { createHash } from 'node:crypto';
 import { Router, type Request } from 'express';
 import type {
@@ -21,6 +21,7 @@ import { config } from '../config.js';
 import { execProc, sql } from '../db.js';
 import { PROC_REGISTER_PATIENT_RECEPTION, PROC_REGISTER_PATIENT_SELF, PROC_REGISTER_STAFF, PROC_REGISTER_TECHNICIAN } from '../dbNames.js';
 import { AppError, toApiError } from '../errors.js';
+import * as mock from '../identityMock.js';
 import * as mocks from '../mocks.js';
 import { clientAddress } from '../network.js';
 import { hashPassword, PASSWORD_MAX_LENGTH } from '../password.js';
@@ -118,7 +119,10 @@ async function registerStaffMember(req: Request, targetRole: 'receptionist' | 'c
   const initialPassword = generateInitialPassword();
   const passwordHash = await hashPassword(initialPassword);
   if (config.useMocks) {
-    return { ...regMock.registerStaff(req.actor!.role, targetRole, m, fullName(m)), initialPassword };
+    const created = regMock.registerStaff(req.actor!.role, targetRole, m, fullName(m));
+    // A11: the mock account exists in the identity mock too (listed, can sign in with the initial password, flagged by D-150); its ids are the ones returned xd
+    const account = await mock.addCreatedStaffAccount({ role: targetRole, identifier: created.identifier, fullName: created.fullName, employeeNumber: m.employeeNumber, passwordHash });
+    return { ...created, ...account, initialPassword };
   }
   const [rows] = await execProc<Record<string, unknown>>(PROC_REGISTER_STAFF, {
     hash_token: { type: sql.VarBinary(32), value: req.sessionTokenHash },
@@ -216,7 +220,10 @@ registrationRouter.post('/staff/registration/patients', requireStaffRole('recept
   const passwordHash = initialPassword === null ? null : await hashPassword(initialPassword);
   let r: { patientId: number; accountId: number | null; hasAccount: boolean; fullName: string };
   if (config.useMocks) {
-    r = regMock.registerPatientByReception(req.actor!.role, { curp: p.curp, birthDate: p.birthDate, email: p.loginEmail ?? null }, name);
+    const identityTaken = p.loginEmail ? await mock.isAccessTaken(p.loginEmail) : false;
+    r = regMock.registerPatientByReception(req.actor!.role, { curp: p.curp, birthDate: p.birthDate, email: p.loginEmail ?? null }, name, () => identityTaken);
+    // A11: a record with an account is also an account of the identity mock, flagged by D-150 xd
+    if (passwordHash !== null && p.loginEmail) r = { ...r, ...(await mock.addCreatedPatientAccount({ patientId: r.patientId, loginEmail: p.loginEmail, fullName: name, birthDate: p.birthDate, passwordHash })) };
   } else {
     const [rows] = await execProc<Record<string, unknown>>(PROC_REGISTER_PATIENT_RECEPTION, {
       hash_token: { type: sql.VarBinary(32), value: req.sessionTokenHash },

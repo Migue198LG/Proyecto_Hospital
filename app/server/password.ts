@@ -1,5 +1,6 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // Argon2id password hashing (D-88). The hash is computed and verified here; the database only compares the stored hash string (compare-and-set, 013). xd
+import { randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 
 // Algorithm.Argon2id of @node-rs/argon2 is a const enum in its type definitions; the number is used so it also works without type information xd
@@ -10,6 +11,11 @@ export const ARGON2_PARAMS = { memoryCost: 19456, timeCost: 2, parallelism: 1 } 
 export const PASSWORD_MAX_LENGTH = 256;
 
 const PREFIX = '$argon2id$';
+
+// D-136: random from a cryptographic generator, 16 characters (96 bits), shown once, stored only as an Argon2id hash; it meets the 8-character minimum of D-150 xd
+export function generateTemporaryPassword(): string {
+  return randomBytes(12).toString('base64url');
+}
 
 // Hash of a password with a fresh random salt: the same password gives different hashes xd
 export async function hashPassword(password: string): Promise<string> {

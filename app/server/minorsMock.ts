@@ -62,6 +62,12 @@ async function syncSession(accountId: number): Promise<void> {
   await setMockAccountPatients(accountId, [...own, ...linked]);
 }
 
+// True for a minor of this mock (seeded or linked here): a record that has no account of its own. Not imported by identityMock, to avoid a cycle; the
+// temporary-password route combines it with isMockPatientRecord, and block 5 replaces both helpers with one patient list xd
+export function isMockMinorRecord(patientId: number): boolean {
+  return minors.some((m) => m.patientId === patientId);
+}
+
 export function listMinors(accountId: number): MinorItem[] {
   return minors.filter((m) => m.link?.accountId === accountId)
     .sort((a, b) => b.birthDate.localeCompare(a.birthDate) || a.patientId - b.patientId)

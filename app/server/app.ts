@@ -30,6 +30,7 @@ import { receiptsRouter } from './routes/receipts.js';
 import { registrationRouter } from './routes/registration.js';
 import { schedulesRouter } from './routes/schedules.js';
 import { staffRouter } from './routes/staff.js';
+import { temporaryPasswordsRouter } from './routes/temporaryPasswords.js';
 import { ticketsRouter } from './routes/tickets.js';
 import { servicesHospitalRouter } from './routes/servicesHospital.js';
 import { servicesRouter } from './routes/services.js';
@@ -86,6 +87,7 @@ export function createApp(): express.Express {
   app.use('/api/staff', doctorRecordsRouter); // rubric 3P (038): the doctor's patient log and the history of issued prescriptions xd
   app.use('/api/staff', ticketsRouter); // D-113; D-147: patient ticket for reception and the administrator
   app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception and cashier), lane servicios-c xd
+  app.use('/api/staff', temporaryPasswordsRouter); // D-136, D-149: a new temporary password for an existing account (reception and the administrator)
   app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84) xd
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, minorsRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, freeAppointmentsRouter);

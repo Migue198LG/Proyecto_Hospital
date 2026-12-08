@@ -96,7 +96,7 @@ Answered by the owner on 2026-12-01 and recorded in `docs/00-context.md`: Q-1 (D
 | Q-8 | A paid consultation with a recorded arrival that the doctor never starts: which status it ends in and who sets it | D-43; D-57; REC-30 |
 | Q-9 | The in-hospital service purchase readings that reverse D-83 in part (pay-after, night sales, purchases pending collection): C-01, C-02, C-27, REC-23/CAJ-03, CAJ-05. **Answered by D-94 (2026-12-02):** all adopted; **refined by D-105–D-111 (2026-12-04)** | alignment plan section 4 |
 | Q-10 | The CURP CHECK accepts `[HMX]` in position 11 while the canvas reading ACC-05 says `[HM]` | ACC-05 |
-| Q-11 | The first password of a new staff account and how it reaches the person, since the system sends no e-mail | D-76; SPEC-004 |
+| Q-11 | The first password of a new staff account and how it reaches the person, since the system sends no e-mail. **Answered by D-136 (2026-12-06):** the server generates it and it is shown once | D-76; SPEC-004 |
 | Q-12 | Still open from the documents: P-02, P-03, P-05, P-07, P-08, P-12, P-28, P-30, P-31 (remainder), P-33, P-35 | `docs/00-context.md` |
 
 ## 7. Verification of this plan

@@ -151,6 +151,8 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   SERVICE_TECHNICIAN_INVALID: { sqlNumber: 51172, status: 422, message: 'El técnico no está activo, no es del laboratorio del servicio o ya atiende otro servicio a esa hora.' },
   DB_UNAVAILABLE: { status: 503, message: 'La base de datos no está disponible. Intenta de nuevo en un momento.' },
   OUTSIDE_HOSPITAL_NETWORK: { sqlNumber: 51280, status: 403, message: 'Disponible solo desde la red del hospital.' },
+  // Temporary password (040_contrasena_temporal.sql, block 51290-51299; D-136, D-149); PROVISIONAL reading, the owner has not decided it xd
+  TEMPORARY_PASSWORD_ACCOUNT_INACTIVE: { sqlNumber: 51290, status: 409, message: 'La cuenta está inactiva; no se genera una contraseña temporal.' },
   PASSWORD_CHANGE_REQUIRED: { status: 403, message: 'Debe cambiar su contraseña antes de continuar.' }, // D-150, finding F1 xd
   NOT_FOUND: { status: 404, message: 'La ruta solicitada no existe.' },
   INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error interno. Intenta de nuevo más tarde.' },

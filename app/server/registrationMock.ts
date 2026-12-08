@@ -13,6 +13,7 @@ export const MOCK_EMAIL_TAKEN = 'paciente.demo@correo.demo';
 const curps = new Set<string>();
 const emails = new Set<string>();
 const staffKeys = new Set<string>();
+const patientIds = new Set<number>(); // every patient this mock creates, with or without an account xd
 let nextId = 1000;
 const counters: Record<string, number> = {};
 
@@ -20,6 +21,7 @@ export function resetRegistrationMock(): void {
   curps.clear();
   emails.clear();
   staffKeys.clear();
+  patientIds.clear();
   nextId = 1000;
   for (const k of Object.keys(counters)) delete counters[k];
 }
@@ -51,17 +53,26 @@ export function registerPatientSelf(p: MockPatientInput): void {
 }
 
 // Reception: an existing record is 51060 (account), 51061 (former minor) or 51065 (registered by reception); then the e-mail xd
-export function registerPatientByReception(actorRole: string, p: MockPatientInput, fullName: string): { patientId: number; accountId: number | null; hasAccount: boolean; fullName: string } {
+// emailTaken: an access e-mail that only the identity mock knows (a seeded or changed login), checked at the same step as the database's 51078, so a rejection
+// writes nothing here and a retry with another e-mail succeeds, as the single transaction of 033 does xd
+export function registerPatientByReception(actorRole: string, p: MockPatientInput, fullName: string, emailTaken: (email: string) => boolean = () => false): { patientId: number; accountId: number | null; hasAccount: boolean; fullName: string } {
   if (actorRole !== 'receptionist') throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
   if (ageOn(p.birthDate) < 18) throw new AppError('REGISTRATION_UNDER_18');
   if (p.curp === MOCK_CURP_WITH_ACCOUNT) throw new AppError('CURP_TAKEN');
   if (p.curp === MOCK_CURP_FORMER_MINOR) throw new AppError('CURP_FORMER_LINKED_MINOR');
   if (p.curp === MOCK_CURP_WITHOUT_ACCOUNT || p.curp === MOCK_CURP_LINKED_MINOR || curps.has(p.curp)) throw new AppError('PATIENT_ALREADY_REGISTERED');
-  if (p.email && (p.email === MOCK_EMAIL_TAKEN || emails.has(p.email))) throw new AppError('EMAIL_TAKEN');
+  if (p.email && (p.email === MOCK_EMAIL_TAKEN || emails.has(p.email) || emailTaken(p.email))) throw new AppError('EMAIL_TAKEN');
   curps.add(p.curp);
   if (p.email) emails.add(p.email);
   nextId += 1;
+  patientIds.add(nextId);
   return { patientId: nextId, accountId: p.email ? nextId + 5000 : null, hasAccount: p.email !== null, fullName };
+}
+
+// True for a patient record this mock created (with or without an account). The temporary-password route combines it with isMockMinorRecord to tell
+// a record without an account from an id that does not exist; block 5 replaces both helpers with one patient list xd
+export function isMockPatientRecord(patientId: number): boolean {
+  return patientIds.has(patientId);
 }
 
 // Staff accounts: reception creates doctors, receptionists and cashiers; the administrator only receptionists (D-35, D-47) xd

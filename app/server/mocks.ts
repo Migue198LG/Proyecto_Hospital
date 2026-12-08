@@ -19,6 +19,8 @@ const patients: DemoPatient[] = [
   { id: 3, name: 'Paciente Demo Inactivo', birthDate: '1985-01-01' },
 ];
 const INACTIVE_PATIENT_ID = 3;
+// The seeded inactive patient record (paciente.activo = 0 in the database); the temporary-password mock rejects it like 040 xd
+export const isMockInactivePatient = (patientId: number): boolean => patientId === INACTIVE_PATIENT_ID;
 const INACTIVE_DOCTOR_ID = 99; // not listed, only reachable by id xd
 const TAKEN_DOCTOR_ID = 1; // its 09:00 block always answers SLOT_TAKEN xd
 const TAKEN_HOUR = 9;
