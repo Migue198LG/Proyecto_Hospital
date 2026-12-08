@@ -12,11 +12,21 @@ export interface RowActions {
   onCancel: () => void;
 }
 
+// The appointments that block the deactivation, so reception knows which ones to resolve first (D-126) xd
+function blockers(folios: string[]): HTMLElement[] {
+  if (!folios.length) return [];
+  return [
+    el('p', { class: 'text-sm font-medium', text: folios.length === 1 ? 'Cita que impide la baja:' : 'Citas que impiden la baja:' }),
+    el('ul', { class: 'list-disc pl-6 text-sm' }, folios.map((f) => el('li', { text: f }))),
+  ];
+}
+
 function changeForm(c: Change, a: RowActions): HTMLElement {
   const send = button(c.sending ? 'Guardando…' : c.active ? 'Confirmar reactivación' : 'Confirmar desactivación', a.onConfirm);
   send.disabled = c.sending;
   return el('div', { class: 'mt-3 flex flex-col gap-3 border-l-4 border-mint bg-mint-bg p-4' }, [
     field({ id: 'reason', label: 'Motivo (obligatorio)', value: c.reason, error: c.error || undefined, onInput: a.onReason }),
+    ...blockers(c.folios),
     el('div', { class: 'flex flex-wrap gap-3' }, [send, button('Cancelar', a.onCancel, false)]),
   ]);
 }
