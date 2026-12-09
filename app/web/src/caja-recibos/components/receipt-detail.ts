@@ -5,9 +5,8 @@ import { el } from '../../ui/dom.js';
 import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
 import { DOC_HEAD, DOC_TOTAL } from '../../ui/look-doc.js';
 import { ACTS, DD_SUMMARY, DL_SUMMARY, DT_SUMMARY } from '../../ui/look-list.js';
+import { saleFacts } from '../../caja-comun/sale-facts.js';
 import type { Opened } from '../state.js';
-
-const SOURCE = { hospital: 'receta del hospital', external: 'receta externa' };
 
 export function receiptDetail(o: Opened, onClose: () => void): HTMLElement {
   if (o.status === 'loading') return message('loading', 'Cargando recibo…');
@@ -27,11 +26,8 @@ export function receiptDetail(o: Opened, onClose: () => void): HTMLElement {
   ]));
   const print = button('Imprimir', () => window.print(), false);
   return el('div', { class: 'flex flex-col gap-3.5' }, [
-    el('div', { class: DOC_HEAD }, [
-      el('h3', { class: 'text-xl font-semibold', text: `Recibo ${d.folio}` }),
-      el('p', { class: 'text-base text-ink-soft', text: `${d.buyer}; ${formatDate(d.soldAt)}, ${formatTime(d.soldAt)}; cajero ${d.cashierId}` }),
-    ]),
-    ...(d.prescriptionSource ? [el('p', { class: 'text-base text-ink-soft', text: `Con ${SOURCE[d.prescriptionSource]}${d.prescriptionFolio ? ` ${d.prescriptionFolio}` : ''}` })] : []),
+    el('div', { class: DOC_HEAD }, [el('h3', { class: 'text-xl font-semibold', text: `Recibo ${d.folio}` })]),
+    saleFacts(d),
     el('ul', {}, rows),
     el('p', { class: DOC_TOTAL, text: `Total: ${formatMoney(d.total)} (${d.status})` }),
     el('div', { class: `${ACTS} print:hidden` }, [print, button('Cerrar', onClose, false)]),

@@ -33,7 +33,7 @@ function results(a: BuyerActions): HTMLElement {
 function registered(a: BuyerActions): HTMLElement[] {
   if (state.buyer && !state.results.length) return [message('ok', `Comprador: ${buyerLabel(state.buyer)}`)];
   const form = el('form', { class: FILTERS, attrs: { novalidate: '' } }, [
-    el('div', { class: FILTER_FIELD_GROW }, [field({ id: 'q', label: 'Nombre o correo', value: state.query, error: state.resultStatus === 'failed' ? undefined : state.errors.query,
+    el('div', { class: FILTER_FIELD_GROW }, [field({ id: 'q', label: 'Nombre o correo', hint: 'Busque por nombre o correo.', value: state.query, error: state.resultStatus === 'failed' ? undefined : state.errors.query,
       onInput: (v) => { state.query = v; }, action: { text: 'Buscar', type: 'submit' } })]),
   ]);
   form.addEventListener('submit', (e) => { e.preventDefault(); a.onSearch(); });

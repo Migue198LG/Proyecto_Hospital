@@ -37,7 +37,9 @@ function form(a: ViewActions): HTMLElement[] {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const intro = heading('Venta', 'Medicamentos y servicios que registró recepción. Las consultas se pagan en línea, no en caja.', 'staff');
+  // The title names the step as the canvas does: a new sale, or the sale just collected xd
+  const title = state.receipt ? (state.receipt.alreadyCollected ? 'Venta ya cobrada' : 'Venta cobrada') : 'Nueva venta';
+  const intro = heading(title, 'Medicamentos y servicios que registró recepción. Las consultas se pagan en línea, no en caja.', 'staff');
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.loadError), button('Reintentar', a.onRetry)); return; }
   if (state.receipt) { intro.classList.add('print:hidden'); main.replaceChildren(intro, receiptView(state.receipt, chosenServices().length, a.onNew)); return; }

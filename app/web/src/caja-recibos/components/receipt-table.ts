@@ -1,5 +1,5 @@
 // Owner: team front-caja (UI-K04). Other teams change this file only through a reviewed PR. xd
-// The receipts as the canvas table (K04 .tbl): folio and time, buyer, lines, total, status and «Ver»; the open one is marked. xd
+// The receipts as the canvas table (K04 .tbl): folio and time, buyer (marked when without an account), lines, total, status and «Ver»; the open one is marked. xd
 import type { CashierReceipt } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
@@ -16,7 +16,7 @@ function row(r: CashierReceipt, onOpen: (folio: string) => void): HTMLTableRowEl
       el('span', { class: `${T_MAIN} ${T_ID}`, text: r.folio }),
       el('span', { class: T_SUB, text: `${formatDate(r.soldAt)}, ${formatTime(r.soldAt)}` }),
     ]),
-    el('td', { class: TD, text: r.buyer }),
+    el('td', { class: TD }, r.buyerKind === 'patient' ? [r.buyer] : [r.buyer, el('span', { class: T_SUB, text: 'Cliente sin cuenta' })]),
     el('td', { class: TD, text: `${r.lineCount} línea(s)` }),
     el('td', { class: `${TD} ${T_NUM}`, text: formatMoney(r.total) }),
     el('td', { class: TD, text: r.status }),

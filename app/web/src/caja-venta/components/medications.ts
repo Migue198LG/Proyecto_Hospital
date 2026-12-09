@@ -5,7 +5,7 @@ import { button, field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatMoney } from '../../ui/format.js';
 import { emptyLine, linkButton, listRow } from '../../ui/list-row.js';
-import { ROWS, SECTION, SECTION_TITLE } from '../../ui/look-list.js';
+import { INLINE_TITLE, ROWS, SECTION, SECTION_TITLE } from '../../ui/look-list.js';
 import { state } from '../state.js';
 import { prescriptionLookup } from './prescription.js';
 
@@ -32,7 +32,9 @@ export function medicationSection(a: MedActions): HTMLElement {
   const available = state.medications.filter((m) => m.stock > 0);
   return el('section', { class: SECTION }, [
     el('h2', { class: SECTION_TITLE, text: '3. Medicamentos (opcional)' }),
+    el('h3', { class: INLINE_TITLE, text: 'Receta del hospital (opcional)' }),
     prescriptionLookup(a.onLookup),
+    el('h3', { class: INLINE_TITLE, text: 'Agregar medicamento' }),
     el('div', { class: 'max-h-80 overflow-y-auto border-y border-line-soft' }, [radios<string>({ name: 'med', legend: 'Medicamento', error: state.errors.med,
       options: available.map((m) => [String(m.medicationId), medLabel(m)]), selected: state.medId === undefined ? undefined : String(state.medId),
       onSelect: (v) => { state.medId = Number(v); a.onChange(); } })]),
