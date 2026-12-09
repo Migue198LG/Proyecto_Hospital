@@ -3,10 +3,13 @@
 // (behind the hospital network, session and role: D-35, D-47, D-84, D-41), and the public adult self-registration at /api/auth/register.
 // The role of a new account comes from the route, never from the body. The initial password of a staff or patient account is generated here, hashed with
 // Argon2id and returned once to whoever creates it (D-136). xd
-import { createHash } from 'node:crypto';
 import { Router, type Request } from 'express';
 import type {
+  ActivateFormerMinorRequest,
+  EnablePortalAccessRequest,
+  FormerMinorLookup,
   PatientGender,
+  PortalAccessEnabled,
   RegisterPatientByReceptionRequest,
   RegisterPatientByReceptionResponse,
   RegisterPatientRequest,
@@ -19,17 +22,23 @@ import type {
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, sql } from '../db.js';
-import { PROC_REGISTER_PATIENT_RECEPTION, PROC_REGISTER_PATIENT_SELF, PROC_REGISTER_STAFF, PROC_REGISTER_TECHNICIAN } from '../dbNames.js';
+import {
+  PROC_ENABLE_PATIENT_PORTAL, PROC_FORMER_MINOR_ACTIVATE, PROC_FORMER_MINOR_LOOKUP, PROC_REGISTER_PATIENT_RECEPTION, PROC_REGISTER_PATIENT_SELF, PROC_REGISTER_STAFF, PROC_REGISTER_TECHNICIAN,
+} from '../dbNames.js';
 import { AppError, toApiError } from '../errors.js';
 import * as mock from '../identityMock.js';
+import * as minorsMock from '../minorsMock.js';
 import * as mocks from '../mocks.js';
 import { clientAddress } from '../network.js';
-import { hashPassword, PASSWORD_MAX_LENGTH } from '../password.js';
+import { generateTemporaryPassword, hashPassword, PASSWORD_MAX_LENGTH } from '../password.js';
 import * as regMock from '../registrationMock.js';
-import { onBadPathEncoding, parseDateText } from './catalog.js';
+import { addressBucket, digest, hit, registrationLimits, resetRegistrationLimiter } from '../registrationLimiter.js';
+import { onBadPathEncoding, parseDateText, parseIdText } from './catalog.js';
 import { generateInitialPassword } from './people.js';
 
 export const registrationRouter = Router();
+// The limiter moved to registrationLimiter.ts in 041 (the former-minor routes share it); the tests still import these two from here xd
+export { registrationLimits, resetRegistrationLimiter };
 
 const CURP = /^[A-Z]{4}\d{6}[HMX][A-Z]{5}[A-Z0-9]\d$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -251,54 +260,11 @@ registrationRouter.post('/staff/registration/patients', requireStaffRole('recept
 // ---- Public adult self-registration (UI-C02) xd
 
 // PROVISIONAL (sin ID; review of 2026-12-06): the route keeps the distinct answers of SPEC-010 (D-60, D-68; CA-02, CA-03) for "CURP taken" (51060), "e-mail
-// taken" (51078) and "former linked minor, activate your account" (51061). Only two answers stay generic and are not told apart: a record that reception
-// registered without an account (51063; P-31 is open) and a CURP that already belongs to a minor with a guardian (the 51062 the database raises for an adult's
+// taken" (51078), "former linked minor, activate your account" (51061) and, since 041, "already registered, go to reception" (51063; D-137: the owner decided it, so the
+// record without an account has its own answer). Only one answer stays generic: a CURP that already belongs to a minor with a guardian (the 51062 the database raises for an adult's
 // submitted date; D-60 does not accept revealing it). The idea of not enumerating CURP or e-mail at all is a proposal for the owner, not built: it would contradict
 // D-60, D-68 and CA-02/CA-03, and a success still differs from a conflict (an e-mail confirmation would close that, and D-76 sends no e-mail). The attempt limit below
 // is what slows enumeration down. xd
-const CLASH_CODES = new Set(['CURP_RECORD_WITHOUT_ACCOUNT']);
-
-const toInt = (raw: string | undefined, fallback: number) => (raw !== undefined && /^\d{1,6}$/.test(raw) && Number(raw) > 0 ? Number(raw) : fallback);
-// PROVISIONAL (D-103 pattern, values open under P-10): per address 20 attempts, per CURP or e-mail 5 attempts, in a 15-minute window; in process (D-85) xd
-export const registrationLimits = {
-  perAddress: toInt(process.env.REGISTRATION_MAX_PER_ADDRESS, 20),
-  perValue: toInt(process.env.REGISTRATION_MAX_PER_VALUE, 5),
-  windowMs: toInt(process.env.REGISTRATION_WINDOW_MINUTES, 15) * 60000,
-};
-const attempts = new Map<string, number[]>();
-const MAX_KEYS = 50000;
-
-export function resetRegistrationLimiter(): void {
-  attempts.clear();
-}
-
-// Counts the attempt under the key and throws RATE_LIMITED when the key already has `max` attempts in the window; the answer is the same whether the value exists or not xd
-function hit(key: string, max: number, now: number): void {
-  const fresh = (attempts.get(key) ?? []).filter((t) => now - t < registrationLimits.windowMs);
-  if (fresh.length >= max) {
-    // Re-inserted at the end, so a blocked key is the last to be evicted when the map is full
-    attempts.delete(key);
-    attempts.set(key, fresh);
-    const oldest = fresh[0] ?? now;
-    throw new AppError('RATE_LIMITED', undefined, Math.max(1, Math.ceil((oldest + registrationLimits.windowMs - now) / 1000)));
-  }
-  fresh.push(now);
-  attempts.delete(key);
-  attempts.set(key, fresh);
-  if (attempts.size > MAX_KEYS) attempts.delete(attempts.keys().next().value as string);
-}
-
-const digest = (v: string) => createHash('sha256').update(v).digest('hex');
-
-// One bucket per IPv4 address and per IPv6 /64 (a single subscriber holds a whole /64) xd
-function addressBucket(address: string): string {
-  if (!address.includes(':')) return address;
-  const [head = '', tail] = address.split('::');
-  const first = head === '' ? [] : head.split(':');
-  const last = tail === undefined || tail === '' ? [] : tail.split(':');
-  const groups = tail === undefined ? first : [...first, ...Array(Math.max(0, 8 - first.length - last.length)).fill('0'), ...last];
-  return `${groups.slice(0, 4).map((g) => g.toLowerCase().padStart(4, '0')).join(':')}::/64`;
-}
 
 function parseSelfBody(raw: unknown): RegisterPatientRequest & { lastNameMaternal: string | null; phone: string | null; gender: PatientGender | null } {
   const b = bodyOf(raw);
@@ -355,7 +321,7 @@ registrationRouter.post('/auth/register', async (req, res) => {
   } catch (e) {
     const code = toApiError(e).body.code;
     // 51062 here means the CURP already belongs to a minor with a guardian: the submitted date was an adult's, so it is a clash like the others xd
-    if (CLASH_CODES.has(code) || code === 'REGISTRATION_UNDER_18') {
+    if (code === 'REGISTRATION_UNDER_18') {
       console.warn(`registration clash: ${code}`); // never a value of the request, not even a hash of it
       throw new AppError('REGISTRATION_NOT_AVAILABLE');
     }
@@ -363,6 +329,116 @@ registrationRouter.post('/auth/register', async (req, res) => {
   }
   const body: RegisterPatientResponse = { registered: true };
   res.status(201).json(body);
+});
+
+// ---- "Active su cuenta" of a former minor (D-68, D-45; SPEC-008; 041). Public: no session. They share the counters of the self-registration (address bucket and per value) xd
+
+// POST /api/auth/former-minor/lookup body { curp }: the outcome by CURP; the name and birth date come only when the person is eligible (D-68 asks for it; open question 5) xd
+registrationRouter.post('/auth/former-minor/lookup', async (req, res) => {
+  noStore(res);
+  const now = Date.now();
+  hit(`ip:${addressBucket(clientAddress(req) ?? 'unknown')}`, registrationLimits.perAddress, now);
+  const curp = curpOf(bodyOf(req.body).curp);
+  hit(`former-curp:${digest(curp)}`, registrationLimits.perValue, now);
+  let out: FormerMinorLookup;
+  if (config.useMocks) {
+    out = regMock.lookupFormerMinor(curp);
+  } else {
+    const [rows] = await execProc<Record<string, unknown>>(PROC_FORMER_MINOR_LOOKUP, { curp: { type: sql.VarChar(18), value: curp } });
+    const r = rows?.[0];
+    if (!r) throw new AppError('INTERNAL_ERROR');
+    out = { outcome: r.outcome as FormerMinorLookup['outcome'] };
+    if (out.outcome === 'eligible') {
+      out.fullName = String(r.fullName);
+      out.birthDate = r.birthDate instanceof Date ? r.birthDate.toISOString().slice(0, 10) : String(r.birthDate).slice(0, 10);
+    }
+  }
+  res.json(out);
+});
+
+// POST /api/auth/former-minor/activate body { curp, email, password, phone?, gender? }: creates the account of a former minor with the password the person chose (no forced change)
+// and ends every active guardian link (D-45). The same validation as the self-registration; a repeat is FORMER_MINOR_NOT_ELIGIBLE; the ids are never sent back xd
+registrationRouter.post('/auth/former-minor/activate', async (req, res) => {
+  noStore(res);
+  const now = Date.now();
+  const address = clientAddress(req) ?? 'unknown';
+  hit(`ip:${addressBucket(address)}`, registrationLimits.perAddress, now);
+  const b = bodyOf(req.body) as Partial<Record<keyof ActivateFormerMinorRequest, unknown>>;
+  const password = b.password;
+  if (typeof password !== 'string' || password.length < 8 || password.length > PASSWORD_MAX_LENGTH || (b.confirmPassword !== undefined && b.confirmPassword !== password)) throw new AppError('VALIDATION_ERROR');
+  const curp = curpOf(b.curp);
+  const mail = email(b.email, true)!;
+  const tel = phone(b.phone);
+  const gender = genderOf(b.gender);
+  hit(`former-curp:${digest(curp)}`, registrationLimits.perValue, now);
+  hit(`mail:${digest(mail)}`, registrationLimits.perValue, now);
+  const passwordHash = await hashPassword(password); // always computed before the database, so a clash costs what a success costs xd
+  if (config.useMocks) {
+    const identityTaken = await mock.isAccessTaken(mail);
+    const rec = regMock.activateFormerMinor(curp, mail, () => identityTaken);
+    // The person chose the password, so no D-150 flag. Block 5 unifies the mock patient lists: this account and the record of regMock will hang from one list xd
+    await mock.addCreatedPatientAccount({ patientId: rec.patientId, loginEmail: mail, fullName: rec.fullName, birthDate: rec.birthDate, passwordHash, mustChange: false, curp });
+  } else {
+    await execProc(PROC_FORMER_MINOR_ACTIVATE, {
+      curp: { type: sql.VarChar(18), value: curp },
+      correo: { type: sql.NVarChar(4000), value: mail },
+      hash_contrasena: { type: sql.VarChar(8000), value: passwordHash },
+      telefono: { type: sql.VarChar(100), value: tel },
+      genero: { type: sql.VarChar(100), value: gender },
+      ip_cliente: { type: sql.VarChar(45), value: address === 'unknown' ? null : address },
+    });
+  }
+  const body: RegisterPatientResponse = { registered: true };
+  res.status(201).json(body);
+});
+
+// ---- Reception enables the portal of an existing adult record without an account (D-137; D-150; D-136) xd
+
+// A record the mock knows by id: the three demo patients, the records of registrationMock (seeded or created) and the minors of minorsMock; block 5 replaces this lookup xd
+function mockPortalSubject(patientId: number): { fullName: string; birthDate: string; active: boolean; hasAccount: boolean; formerLinked: boolean; curp?: string } | undefined {
+  const demo = mocks.listDemoPatients().find((p) => p.id === patientId);
+  if (demo) return { fullName: demo.name, birthDate: demo.birthDate, active: !mocks.isMockInactivePatient(patientId), hasAccount: false, formerLinked: false };
+  const rec = regMock.findPatientRecord(patientId);
+  if (rec) return { fullName: rec.fullName, birthDate: rec.birthDate, active: true, hasAccount: rec.hasAccount, formerLinked: rec.hadGuardian, curp: rec.curp };
+  const minor = minorsMock.minorRecordInfo(patientId);
+  return minor ? { fullName: minor.fullName, birthDate: minor.birthDate, active: true, hasAccount: false, formerLinked: false } : undefined;
+}
+
+// POST /api/staff/reception/patients/12/portal-access body { loginEmail }: reception verifies an official identification at the desk (not recorded here: open question 16),
+// then a temporary password is generated, hashed and shown once. The account must change it at its first sign-in (D-150). The order of the checks is the procedure's:
+// the record exists (51242), it is active, an adult and without an account (51309), a former linked minor goes to "Active su cuenta" (51061), then the e-mail (51078) xd
+registrationRouter.post('/staff/reception/patients/:patientId/portal-access', requireStaffRole('receptionist'), async (req, res) => {
+  const patientId = parseIdText(req.params.patientId);
+  const b = bodyOf(req.body) as Partial<Record<keyof EnablePortalAccessRequest, unknown>>;
+  const loginEmail = email(b.loginEmail, true)!;
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await hashPassword(temporaryPassword);
+  let r: { patientId: number; fullName: string };
+  if (config.useMocks) {
+    const subject = mockPortalSubject(patientId);
+    if (!subject) throw new AppError('PATIENT_RECORD_NOT_FOUND');
+    if (!subject.active || regMock.ageOn(subject.birthDate) < 18 || subject.hasAccount || (await mock.hasPatientAccount(patientId))) throw new AppError('PORTAL_ACCESS_NOT_ALLOWED');
+    if (subject.formerLinked) throw new AppError('CURP_FORMER_LINKED_MINOR');
+    if (regMock.emailUsed(loginEmail) || (await mock.isAccessTaken(loginEmail))) throw new AppError('EMAIL_TAKEN');
+    // D-150 + D-136: reception set the password, so the account is flagged. Block 5 unifies the mock patient lists (critique B5) xd
+    await mock.addCreatedPatientAccount({ patientId, loginEmail, fullName: subject.fullName, birthDate: subject.birthDate, passwordHash, ...(subject.curp === undefined ? {} : { curp: subject.curp }) });
+    regMock.markPortalEnabled(patientId, loginEmail);
+    r = { patientId, fullName: subject.fullName };
+  } else {
+    const [rows] = await execProc<Record<string, unknown>>(PROC_ENABLE_PATIENT_PORTAL, {
+      hash_token: { type: sql.VarBinary(32), value: req.sessionTokenHash },
+      id_paciente: { type: sql.Int, value: patientId },
+      correo_acceso: { type: sql.NVarChar(4000), value: loginEmail },
+      hash_contrasena: { type: sql.VarChar(8000), value: passwordHash },
+      ip_cliente: { type: sql.VarChar(45), value: clientAddress(req) ?? null },
+    });
+    const row = rows?.[0];
+    if (!row) throw new AppError('INTERNAL_ERROR');
+    r = { patientId: Number(row.patientId), fullName: String(row.fullName) };
+  }
+  const body: PortalAccessEnabled = { ...r, loginEmail, temporaryPassword };
+  noStore(res);
+  res.status(200).json(body);
 });
 
 registrationRouter.use(onBadPathEncoding);

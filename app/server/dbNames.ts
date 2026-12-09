@@ -3,7 +3,7 @@
 // Stored procedures (EXECUTE) xd
 export const PROC_LIST_SPECIALTIES = 'usp_listar_especialidades'; // @id_paciente int NULL -> id, code, name, price xd
 export const PROC_LIST_DOCTORS = 'usp_listar_doctores'; // @id_especialidad smallint, @id_paciente int NULL -> id, name, shift, days ("Lunes,Martes") xd
-export const PROC_DOCTOR_SLOTS = 'usp_horarios_doctor'; // @id_doctor int, @fecha date -> startAt, endAt (datetime2(3), UTC) xd
+export const PROC_DOCTOR_SLOTS = 'usp_horarios_doctor'; // @id_doctor int, @fecha date -> startAt, endAt (datetime2(3), UTC), roomId, room (room code; 041) xd
 export const PROC_BOOK_APPOINTMENT = 'usp_agendar_cita'; // @id_cuenta_actor int (session account, mandatory since 015), @id_paciente int, @id_doctor int, @id_especialidad smallint, @fecha_inicio datetimeoffset(3) -> folio, status, paymentReference, paymentDeadline (UTC), price xd
 
 export const PROC_REGISTER_ARRIVAL = 'usp_registrar_llegada'; // @id_cita int, @tipo_documento varchar(10), @documento_otro nvarchar(60) NULL, @id_tutor int NULL, @notas nvarchar(300) NULL, @identificador_recepcion varchar(20) -> folio, patient, doctor, room, arrivedAt (UTC) xd
@@ -180,3 +180,16 @@ export const PROC_ISSUE_PATIENT_TICKET = 'usp_emitir_ticket_paciente'; // @ident
 
 // Temporary password (040_contrasena_temporal.sql; D-136, D-149): the actor is the session token, never a value of the request xd
 export const PROC_ISSUE_TEMPORARY_PASSWORD = 'usp_emitir_contrasena_temporal'; // @hash_token, @tipo_objetivo varchar(10) account|employee|patient, @id_objetivo int, @hash_contrasena, @ip_cliente -> accountId, role, identifier, issuedAt, revokedSessions xd
+
+// Doctor, patient and public routes (041_medico_paciente_publico.sql; block 4). Wrappers only: the *_con_referencia cores are never granted. Doctor actors are the institutional identifier of the session xd
+export const PROC_DOCTOR_PROFILE = 'usp_perfil_doctor'; // @identificador_doctor -> set 1: identifier, fullName, specialty, license, curp, employeeNumber, hiredOn, seesMinors, email, phone, specialtyId; set 2: the current and future schedule blocks (weekday, weekdayName, shift, startTime, endTime, roomCode, validFrom, validTo, isCurrent, blockId, roomId, isFuture) xd
+export const PROC_DOCTOR_PATIENT_RECORD = 'usp_expediente_doctor'; // @identificador_doctor, @folio_cita, @fecha date NULL -> 4 sets: header, health (allergy|condition|measurement), consultations, results; 51310 not this doctor's appointment, 51311 outside its D-24 window xd
+export const PROC_DOCTOR_SERVICE_RESULT = 'usp_resultado_servicio_doctor'; // @identificador_doctor, @id_paciente, @id_solicitud -> the columns of usp_resultado_servicio_paciente; 51301 outside the window, 51302 xd
+export const PROC_DOCTOR_INCOMPLETE_CASE = 'usp_caso_incompleto_doctor'; // @identificador_doctor, @folio_cita -> folio, declaredBy, declaredByName, declaredAt, reason, careProvided, caseState xd
+export const PROC_CHOOSE_INCOMPLETE_REFUND = 'usp_elegir_reembolso_consulta_incompleta'; // @id_cuenta_actor, @folio_cita -> folio, caseState, choice, choiceAt, refundAmount, refundState, replayed xd
+export const PROC_OWN_PATIENT_ACCOUNT = 'usp_cuenta_propia_paciente'; // @id_cuenta_actor -> accountId, patientId, fullName, birthDate, curp, loginEmail, contactEmail, phone xd
+export const PROC_PUBLIC_PAYMENT_LOOKUP = 'usp_consultar_pago_publico'; // @folio, @codigo_referencia char(20) -> amount, currency, paymentDeadline (UTC), status; 51307 for every failed pair xd
+export const PROC_PUBLIC_PAYMENT_PAY = 'usp_pagar_cita_publico'; // @folio, @codigo_referencia, @clave_idempotencia -> the 10 columns of usp_pagar_cita_simulado; the server sends only outcome, status, amount and paidAt xd
+export const PROC_FORMER_MINOR_LOOKUP = 'usp_consultar_exmenor'; // @curp -> outcome, fullName, birthDate xd
+export const PROC_FORMER_MINOR_ACTIVATE = 'usp_activar_cuenta_exmenor'; // @curp, @correo, @hash_contrasena, @telefono, @genero, @ip_cliente -> accountId, patientId (never sent to the client) xd
+export const PROC_ENABLE_PATIENT_PORTAL = 'usp_habilitar_portal_paciente'; // @hash_token, @id_paciente, @correo_acceso, @hash_contrasena, @ip_cliente -> patientId, accountId (never sent), fullName xd

@@ -56,9 +56,26 @@ function lines<K extends string>(v: unknown, textKey: 'text', other: K): Array<{
   });
 }
 
+const MAX_ALLERGIES = 20;
+// The allergies this consultation adds (041, item 6): absent or null keeps what is saved, [] clears it; each one is trimmed, 1 to 200 characters, at most 20, and a repeat
+// ignoring case is ALLERGY_LINE_DUPLICATED (the database also says 51303). Returns the trimmed list, or undefined when it was not sent xd
+function parseAllergies(v: unknown): string[] | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!Array.isArray(v) || v.length > MAX_ALLERGIES) throw new AppError('VALIDATION_ERROR');
+  const list = v.map((x) => {
+    if (typeof x !== 'string') throw new AppError('VALIDATION_ERROR');
+    const t = x.trim();
+    if (t.length < 1 || t.length > 200) throw new AppError('VALIDATION_ERROR');
+    return t;
+  });
+  if (new Set(list.map((t) => t.toLowerCase())).size !== list.length) throw new AppError('ALLERGY_LINE_DUPLICATED');
+  return list;
+}
+
 export function parseSaveBody(body: unknown): SaveConsultationRequest {
   const o = object(body);
   if (typeof o.revision !== 'string' || !REVISION.test(o.revision)) throw new AppError('VALIDATION_ERROR');
+  const allergies = parseAllergies(o.allergies);
   return {
     revision: o.revision,
     weightKg: numberOrNull(o.weightKg),
@@ -71,6 +88,7 @@ export function parseSaveBody(body: unknown): SaveConsultationRequest {
     outcome: textOrNull(o.outcome, 300),
     medications: lines(o.medications, 'text', 'instructions') as MedicationLine[],
     services: lines(o.services, 'text', 'indication') as ServiceLine[],
+    ...(allergies === undefined ? {} : { allergies }),
   };
 }
 
@@ -85,13 +103,14 @@ function toDetail(sets: Row[][]): ConsultationDetail {
   const r = sets[0]?.[0];
   if (!r) throw new AppError('INTERNAL_ERROR');
   return {
-    folio: r.folio, patient: r.patient, birthDate: day(r.birthDate), ageYears: Number(r.ageYears), gender: r.gender ?? null, specialty: r.specialty, room: r.room ? `Consultorio ${r.room}` : null,
+    folio: r.folio, patientId: Number(r.patientId), patient: r.patient, birthDate: day(r.birthDate), ageYears: Number(r.ageYears), gender: r.gender ?? null, specialty: r.specialty, room: r.room ? `Consultorio ${r.room}` : null,
     startAt: iso(r.startAt), endAt: iso(r.endAt), arrivedAt: isoOrNull(r.arrivedAt), state: r.state, revision: r.revision, startedAt: iso(r.startedAt), lastSavedAt: iso(r.lastSavedAt),
     windowEndsAt: iso(r.windowEndsAt), toClose: Boolean(r.toClose), weightKg: numOrNull(r.weightKg), heightM: numOrNull(r.heightM), findings: r.findings ?? null, diagnosis: r.diagnosis ?? null,
     treatment: r.treatment ?? null, treatmentDuration: r.treatmentDuration ?? null, observations: r.observations ?? null, outcome: r.outcome ?? null,
     prescriptionFolio: r.prescriptionFolio ?? null, issuedAt: isoOrNull(r.issuedAt), alreadyStarted: r.alreadyStarted === null || r.alreadyStarted === undefined ? null : Boolean(r.alreadyStarted),
     medications: (sets[1] ?? []).map((m) => ({ text: m.text, instructions: m.instructions })),
     services: (sets[2] ?? []).map((s) => ({ text: s.text, indication: s.indication })),
+    allergies: (sets[3] ?? []).map((a) => ({ lineNumber: Number(a.lineNumber), description: a.description })),
   };
 }
 
@@ -99,11 +118,12 @@ function toPrescription(sets: Row[][]): PrescriptionView {
   const r = sets[0]?.[0];
   if (!r) throw new AppError('CONSULTATION_PRESCRIPTION_NOT_FOUND');
   return {
-    prescriptionFolio: r.prescriptionFolio, issuedAt: iso(r.issuedAt), appointmentFolio: r.appointmentFolio, specialty: r.specialty, doctor: r.doctor, doctorLicense: r.doctorLicense,
+    prescriptionFolio: r.prescriptionFolio, issuedAt: iso(r.issuedAt), appointmentFolio: r.appointmentFolio, patientId: Number(r.patientId), outcome: r.outcome ?? null, specialty: r.specialty, doctor: r.doctor, doctorLicense: r.doctorLicense,
     patient: r.patient, patientAgeYears: Number(r.patientAgeYears), weightKg: numOrNull(r.weightKg), heightM: numOrNull(r.heightM), findings: r.findings ?? null, diagnosis: r.diagnosis,
     treatment: r.treatment, treatmentDuration: r.treatmentDuration, observations: r.observations ?? null,
     medications: (sets[1] ?? []).map((m) => ({ text: m.text, instructions: m.instructions })),
     services: (sets[2] ?? []).map((s) => ({ text: s.text, indication: s.indication })),
+    allergies: (sets[3] ?? []).map((a) => ({ lineNumber: Number(a.lineNumber), description: a.description })),
   };
 }
 
@@ -148,6 +168,7 @@ staffConsultationsRouter.put('/doctor/consultations/:folio', requireStaffRole('d
     desenlace: { type: sql.NVarChar(4000), value: body.outcome },
     medicamentos: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(body.medications) },
     servicios: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(body.services) },
+    alergias: { type: sql.NVarChar(sql.MAX), value: body.allergies === undefined ? null : JSON.stringify(body.allergies) }, // NULL keeps the saved lines, '[]' clears them xd
   });
   const r = rows?.[0];
   if (!r) throw new AppError('INTERNAL_ERROR');
@@ -187,7 +208,7 @@ function toDeclared(r: Row | undefined): DeclareIncompleteResponse {
 staffConsultationsRouter.post('/doctor/consultations/:folio/incomplete', requireStaffRole('doctor'), async (req, res) => {
   const folio = parseFolio(req.params.folio);
   const body = parseDeclare(req.body);
-  if (config.useMocks) return res.json(mock.declareIncomplete(folio, doctorId(req), body.careProvided));
+  if (config.useMocks) return res.json(mock.declareIncomplete(folio, doctorId(req), body.careProvided, body.reason));
   const [rows] = await execProc<Row>(PROC_DECLARE_INCOMPLETE, {
     ...doctorParams(req, folio),
     motivo: { type: sql.NVarChar(4000), value: body.reason },
@@ -240,7 +261,7 @@ staffConsultationsRouter.get('/reception/consultations-in-progress', requireStaf
 staffConsultationsRouter.post('/reception/consultations/:folio/incomplete', requireStaffRole('receptionist'), async (req, res) => {
   const folio = parseFolio(req.params.folio);
   const body = parseDeclare(req.body);
-  if (config.useMocks) return res.json(mock.declareIncompleteByReception(folio, body.careProvided));
+  if (config.useMocks) return res.json(mock.declareIncompleteByReception(folio, body.careProvided, body.reason));
   const [rows] = await execProc<Row>(PROC_DECLARE_INCOMPLETE_RECEPTION, {
     folio_cita: { type: sql.VarChar(20), value: folio },
     identificador_recepcion: { type: sql.VarChar(20), value: req.actor!.identifier },

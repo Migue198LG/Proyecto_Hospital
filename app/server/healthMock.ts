@@ -22,6 +22,8 @@ let allergies: MockAllergy[] = [];
 let measurements: MockMeasurement[] = [];
 let contacts = new Map<number, Contact>();
 let conditions: Array<HealthCondition & { patientId: number }> = [];
+// Name of the doctor who recorded a clinician allergy (the doctor's record shows it, 041); kept apart so HealthAllergy keeps its shape xd
+let authors = new Map<number, string>();
 
 // Fictional starting state of patient 1 (the adult demo patient): one allergy and one measurement recorded by a doctor, one previous condition xd
 function seed(): void {
@@ -29,6 +31,7 @@ function seed(): void {
   allergies = [{ patientId: 1, allergyId: 400, description: 'Sulfas', source: 'clinician', reportedBy: 'doctor', recordedAt: T0, active: true, deactivatedAt: null, deactivationReason: null, withdrawable: false }];
   measurements = [{ patientId: 1, heightCm: 172, weightKg: 70, source: 'clinician', reportedBy: 'doctor', recordedAt: T0 }];
   contacts = new Map();
+  authors = new Map([[400, 'Dr. Demo Uno']]);
   conditions = [{ patientId: 1, description: 'Hipertensión', recordedBy: 'Dr. Demo Uno', recordedAt: T0, active: true }];
 }
 seed();
@@ -111,4 +114,31 @@ export function withdrawAllergy(actor: Actor, patientId: number, allergyId: numb
   a.deactivatedAt = new Date().toISOString();
   a.deactivationReason = reason;
   return { allergyId, deactivatedAt: a.deactivatedAt };
+}
+
+// D-120 (041): the allergies a consultation adds enter the record as new clinician entries; the earlier ones, from the patient or a doctor, stay xd
+export function addClinicianAllergies(patientId: number, descriptions: string[], doctorName: string, atMs: number): void {
+  for (const description of descriptions) {
+    nextAllergyId += 1;
+    allergies.push({ patientId, allergyId: nextAllergyId, description, source: 'clinician', reportedBy: 'doctor', recordedAt: new Date(atMs).toISOString(), active: true, deactivatedAt: null, deactivationReason: null, withdrawable: false });
+    authors.set(nextAllergyId, doctorName);
+  }
+}
+
+// What a doctor with an open window reads of a patient's health (041, usp_expediente_doctor set 2): active allergies with who recorded them, the measurements and the conditions xd
+export function recordOf(patientId: number): {
+  allergyState: 'unknown' | 'none_known' | 'recorded';
+  allergies: Array<{ lineNumber: number; description: string; source: 'self_reported' | 'clinician'; reportedBy: MockAllergy['reportedBy']; recordedAt: string; recordedBy: string | null; active: boolean }>;
+  measurements: HealthMeasurement[];
+  conditions: HealthCondition[];
+} {
+  // Every allergy with its flag, as set 2 of usp_expediente_doctor (a withdrawn one comes with active = 0); the mock keeps no stored 'none_known' state xd
+  const mine = allergies.filter((a) => a.patientId === patientId);
+  const strip = <T extends { patientId: number }>({ patientId: _p, ...rest }: T) => rest;
+  return {
+    allergyState: mine.some((a) => a.active) ? 'recorded' : 'unknown',
+    allergies: mine.map((a, i) => ({ lineNumber: i + 1, description: a.description, source: a.source, reportedBy: a.reportedBy, recordedAt: a.recordedAt, recordedBy: a.source === 'clinician' ? authors.get(a.allergyId) ?? null : null, active: a.active })),
+    measurements: measurements.filter((m) => m.patientId === patientId).slice().reverse().map((m) => strip(m)),
+    conditions: conditions.filter((c) => c.patientId === patientId).map((c) => strip(c)),
+  };
 }

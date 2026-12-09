@@ -231,20 +231,33 @@ describe('public self-registration without enumeration (PROVISIONAL)', () => {
     assert.equal(m.body.code, 'EMAIL_TAKEN');
   });
 
-  it('a record registered by reception without account (P-31) and a CURP of a minor with guardian give one identical answer', async () => {
-    const answers: Reply[] = [];
-    for (const curp of [reg.MOCK_CURP_WITHOUT_ACCOUNT, reg.MOCK_CURP_LINKED_MINOR]) answers.push(await call('POST', '/api/auth/register', { from: fresh(), body: self(2, { curp }) }));
-    const first = answers[0]!;
-    assert.equal(first.status, 409);
-    assert.equal(first.body.code, 'REGISTRATION_NOT_AVAILABLE');
-    for (const a of answers) {
-      assert.equal(a.status, first.status);
-      assert.deepEqual(a.body, first.body);
-      assert.equal(a.headers.get('cache-control'), first.headers.get('cache-control'));
-      assert.equal(a.headers.get('retry-after'), null);
-    }
-    const text = JSON.stringify(first.body).toLowerCase();
+  it('a record registered by reception without account has its own answer, "ya está registrado, acuda a recepción" (D-137, P17); a CURP of a minor with guardian keeps the generic one', async () => {
+    const own = await call('POST', '/api/auth/register', { from: fresh(), body: self(2, { curp: reg.MOCK_CURP_WITHOUT_ACCOUNT }) });
+    assert.equal(own.status, 409);
+    assert.equal(own.body.code, 'CURP_RECORD_WITHOUT_ACCOUNT');
+    assert.match(own.body.message, /acuda a recepción/i);
+    assert.match(own.body.message, /identificación oficial/i);
+    const minor = await call('POST', '/api/auth/register', { from: fresh(), body: self(2, { curp: reg.MOCK_CURP_LINKED_MINOR }) });
+    assert.equal(minor.status, 409);
+    assert.equal(minor.body.code, 'REGISTRATION_NOT_AVAILABLE');
+    assert.equal(minor.headers.get('retry-after'), null);
+    const text = JSON.stringify(minor.body).toLowerCase();
     assert.ok(!text.includes('curp') && !text.includes('correo'));
+  });
+
+  it('the CURP of a record that reception created WITHOUT an account is CURP_RECORD_WITHOUT_ACCOUNT, and one created WITH an account is CURP_TAKEN (D-137; as the database, 51063 and 51060)', async () => {
+    const rec = await login('REC-00001');
+    const noAccount = patient(6); // no loginEmail: no account
+    assert.equal((await call('POST', '/api/staff/registration/patients', { cookie: rec, body: noAccount })).status, 201);
+    const own = await call('POST', '/api/auth/register', { from: fresh(), body: self(6, { curp: noAccount.curp }) });
+    assert.equal(own.status, 409);
+    assert.equal(own.body.code, 'CURP_RECORD_WITHOUT_ACCOUNT');
+    assert.match(own.body.message, /acuda a recepción/i);
+    const withAccount = patient(7, { loginEmail: 'pablo7@correo.demo' });
+    assert.equal((await call('POST', '/api/staff/registration/patients', { cookie: rec, body: withAccount })).status, 201);
+    const taken = await call('POST', '/api/auth/register', { from: fresh(), body: self(7, { curp: withAccount.curp }) });
+    assert.equal(taken.status, 409);
+    assert.equal(taken.body.code, 'CURP_TAKEN');
   });
 
   it('a second registration with the CURP just registered is the same answer', async () => {
@@ -297,5 +310,72 @@ describe('public self-registration without enumeration (PROVISIONAL)', () => {
   it('a request from another origin is refused before the body is read (CSRF)', async () => {
     const res = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://evil.example', 'X-Forwarded-For': fresh() }, body: JSON.stringify(self(9)) });
     assert.equal(res.status, 403);
+  });
+});
+
+describe('former minor: lookup and activation (D-137; 041)', () => {
+  const LOOKUP = '/api/auth/former-minor/lookup';
+  const ACTIVATE = '/api/auth/former-minor/activate';
+  const look = (curp: string) => call('POST', LOOKUP, { from: fresh(), body: { curp } });
+
+  it('the lookup gives each of the five outcomes and the name and birth date only when eligible', async () => {
+    const eligible = await look(reg.MOCK_CURP_FORMER_MINOR);
+    assert.equal(eligible.status, 200);
+    assert.equal(eligible.body.outcome, 'eligible');
+    assert.ok(eligible.body.fullName && eligible.body.birthDate);
+    assert.equal((await look('ZZZZ000101HDFRRA00')).body.outcome, 'no_record');
+    assert.equal((await look(reg.MOCK_CURP_WITH_ACCOUNT)).body.outcome, 'account_exists');
+    assert.equal((await look(reg.MOCK_CURP_LINKED_MINOR)).body.outcome, 'under_18');
+    const never = await look(reg.MOCK_CURP_WITHOUT_ACCOUNT);
+    assert.equal(never.body.outcome, 'never_linked');
+    assert.deepEqual(Object.keys(never.body), ['outcome']);
+  });
+
+  it('activation creates the account (201), keeps the chosen password without a forced change, and a second one is 409 FORMER_MINOR_NOT_ELIGIBLE', async () => {
+    const body = { curp: reg.MOCK_CURP_FORMER_MINOR, email: 'fabiola@correo.demo', password: 'una-clave-larga-123', confirmPassword: 'una-clave-larga-123' };
+    const r = await call('POST', ACTIVATE, { from: fresh(), body });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.registered, true);
+    const again = await call('POST', ACTIVATE, { from: fresh(), body: { ...body, email: 'otra@correo.demo' } });
+    assert.equal(again.status, 409);
+    assert.equal(again.body.code, 'FORMER_MINOR_NOT_ELIGIBLE');
+  });
+
+  it('a taken e-mail is 409 EMAIL_TAKEN', async () => {
+    const r = await call('POST', ACTIVATE, { from: fresh(), body: { curp: reg.MOCK_CURP_FORMER_MINOR, email: reg.MOCK_EMAIL_TAKEN, password: 'una-clave-larga-123', confirmPassword: 'una-clave-larga-123' } });
+    assert.equal(r.status, 409);
+    assert.equal(r.body.code, 'EMAIL_TAKEN');
+  });
+
+  it('the address limiter stops repeated lookups with 429 RATE_LIMITED', async () => {
+    const from = fresh();
+    let last = 0;
+    for (let i = 0; i < registrationLimits.perAddress + 1; i++) last = (await call('POST', LOOKUP, { from, body: { curp: reg.MOCK_CURP_FORMER_MINOR } })).status;
+    assert.equal(last, 429);
+  });
+});
+
+describe('reception enables the portal of an existing record (D-137; 041)', () => {
+  const path = (id: number) => `/api/staff/reception/patients/${id}/portal-access`;
+
+  it('the receptionist gets a temporary password once, no-store, and the account must change it at its first sign-in', async () => {
+    const cookie = await login('REC-00001');
+    const r = await call('POST', path(7), { cookie, body: { loginEmail: 'sinc@correo.demo' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(Object.keys(r.body).sort(), ['fullName', 'loginEmail', 'patientId', 'temporaryPassword']);
+    const signIn = await call('POST', '/api/auth/login', { from: fresh(), body: { access: 'sinc@correo.demo', password: r.body.temporaryPassword } });
+    assert.equal(signIn.status, 200);
+    assert.equal(signIn.body.mustChangePassword, true);
+    const again = await call('POST', path(7), { cookie, body: { loginEmail: 'otro@correo.demo' } });
+    assert.equal(again.status, 409);
+    assert.equal(again.body.code, 'PORTAL_ACCESS_NOT_ALLOWED');
+  });
+
+  it('the cashier is 403, a former linked minor is CURP_FORMER_LINKED_MINOR and an unknown record is PATIENT_RECORD_NOT_FOUND', async () => {
+    assert.equal((await call('POST', path(7), { cookie: await login('CAJ-00001'), body: { loginEmail: 'x@correo.demo' } })).status, 403);
+    const cookie = await login('REC-00001');
+    assert.equal((await call('POST', path(8), { cookie, body: { loginEmail: 'x@correo.demo' } })).body.code, 'CURP_FORMER_LINKED_MINOR');
+    assert.equal((await call('POST', path(999), { cookie, body: { loginEmail: 'x@correo.demo' } })).body.code, 'PATIENT_RECORD_NOT_FOUND');
   });
 });

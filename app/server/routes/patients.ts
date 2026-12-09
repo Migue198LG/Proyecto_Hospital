@@ -11,10 +11,12 @@ import { onBadPathEncoding, parseIdText } from './catalog.js';
 
 export const patientsRouter = Router();
 
-type Row = Omit<PatientAppointment, 'startAt' | 'endAt' | 'paymentDeadline'> & {
+type Row = Omit<PatientAppointment, 'startAt' | 'endAt' | 'paymentDeadline' | 'paidAt' | 'cancelledAt'> & {
   startAt: Date;
   endAt: Date;
   paymentDeadline: Date | null;
+  paidAt: Date | null;
+  cancelledAt: Date | null;
 };
 
 // GET /api/patients/1/appointments: the patient's appointments, newest first xd
@@ -37,6 +39,11 @@ patientsRouter.get('/patients/:id/appointments', requirePatient, async (req, res
     startAt: toOffsetIso(r.startAt),
     endAt: toOffsetIso(r.endAt),
     paymentDeadline: r.paymentDeadline ? toOffsetIso(r.paymentDeadline) : null,
+    paidAt: r.paidAt ? toOffsetIso(r.paidAt) : null,
+    doctorId: Number(r.doctorId),
+    specialtyId: Number(r.specialtyId),
+    cancelledAt: r.cancelledAt ? toOffsetIso(r.cancelledAt) : null,
+    cancellationReason: r.cancellationReason ?? null,
   }));
   res.json(body);
 });

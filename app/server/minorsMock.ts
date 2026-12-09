@@ -68,6 +68,12 @@ export function isMockMinorRecord(patientId: number): boolean {
   return minors.some((m) => m.patientId === patientId);
 }
 
+// Name and birth date of a minor record of this mock (041: reception's portal enabling reads them to tell a minor from an adult); block 5 replaces it with the single patient list xd
+export function minorRecordInfo(patientId: number): { fullName: string; birthDate: string } | undefined {
+  const m = minors.find((x) => x.patientId === patientId);
+  return m ? { fullName: fullName(m), birthDate: m.birthDate } : undefined;
+}
+
 export function listMinors(accountId: number): MinorItem[] {
   return minors.filter((m) => m.link?.accountId === accountId)
     .sort((a, b) => b.birthDate.localeCompare(a.birthDate) || a.patientId - b.patientId)

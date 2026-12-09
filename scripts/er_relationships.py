@@ -43,7 +43,7 @@ PANELS = [
     ("er-logical-people-clinical", ["role", "user_account", "employee", "doctor", "patient", "self_reported_health_entry",
                                     "medical_record", "patient_allergy",
                                     "patient_condition", "prescription",
-                                    "prescription_item", "prescription_service_item", "technician",
+                                    "prescription_item", "prescription_service_item", "prescription_allergy_line", "technician",
                                     "guardian",
                                     "patient_guardian"]),  # D-33/D-34 additions; D-46 self-reported entries; D-55 prescription as consultation record; D-76 removed the e-mail tables; D-77 service lines xd
     ("er-logical-catalogs-audit", ["hospital_shift", "specialty", "consultation_room", "service", "specialty_service",

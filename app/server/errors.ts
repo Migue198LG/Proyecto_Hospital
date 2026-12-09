@@ -68,7 +68,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   CURP_TAKEN: { sqlNumber: 51060, status: 409, message: 'Ya existe una cuenta de paciente ligada a esta CURP.' },
   CURP_FORMER_LINKED_MINOR: { sqlNumber: 51061, status: 409, message: 'Esta CURP pertenece a un menor que ya es adulto; active su cuenta.' },
   REGISTRATION_UNDER_18: { sqlNumber: 51062, status: 422, message: 'El registro es para adultos; un menor lo agrega su tutor.' },
-  CURP_RECORD_WITHOUT_ACCOUNT: { sqlNumber: 51063, status: 409, message: 'Esta CURP ya está registrada en recepción sin cuenta; acuda a recepción.' },
+  CURP_RECORD_WITHOUT_ACCOUNT: { sqlNumber: 51063, status: 409, message: 'Esta CURP ya está registrada en el hospital. Acuda a recepción con una identificación oficial para habilitar su acceso al portal.' },
   STAFF_DUPLICATE: { sqlNumber: 51064, status: 409, message: 'Ya existe un empleado con esa CURP, número de empleado o cédula.' },
   PATIENT_ALREADY_REGISTERED: { sqlNumber: 51065, status: 409, message: 'Este paciente ya está registrado.' },
   DOCTOR_DEACTIVATION_BLOCKED: { sqlNumber: 51066, status: 409, message: 'El médico tiene citas asignadas pendientes y no se puede dar de baja.' },
@@ -153,6 +153,19 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   OUTSIDE_HOSPITAL_NETWORK: { sqlNumber: 51280, status: 403, message: 'Disponible solo desde la red del hospital.' },
   // Temporary password (040_contrasena_temporal.sql, block 51290-51299; D-136, D-149); PROVISIONAL reading, the owner has not decided it xd
   TEMPORARY_PASSWORD_ACCOUNT_INACTIVE: { sqlNumber: 51290, status: 409, message: 'La cuenta está inactiva; no se genera una contraseña temporal.' },
+  // Doctor, patient and public routes (041_medico_paciente_publico.sql, block 51300-51319; 51300 reserved); the numbers are PROVISIONAL until the integrator closes glosario.md xd
+  PATIENT_RECORD_NOT_AVAILABLE: { sqlNumber: 51301, status: 404, message: 'El expediente de este paciente no está disponible.' },
+  SERVICE_RESULT_NOT_FOUND: { sqlNumber: 51302, status: 404, message: 'El resultado no existe o no está disponible.' },
+  ALLERGY_LINE_DUPLICATED: { sqlNumber: 51303, status: 400, message: 'La alergia está repetida en esta consulta.' },
+  INCOMPLETE_CASE_NOT_FOUND: { sqlNumber: 51304, status: 404, message: 'La consulta no tiene un caso de atención incompleta.' },
+  INCOMPLETE_CASE_NOT_AWAITING: { sqlNumber: 51305, status: 409, message: 'El caso ya tiene una elección registrada.' },
+  INCOMPLETE_CASE_NO_PAYMENT: { sqlNumber: 51306, status: 409, message: 'Esta cita no tiene un pago en línea que reembolsar.' },
+  PUBLIC_PAYMENT_NOT_FOUND: { sqlNumber: 51307, status: 404, message: 'No encontramos una cita pendiente de pago con ese folio y esa línea de captura.' },
+  FORMER_MINOR_NOT_ELIGIBLE: { sqlNumber: 51308, status: 409, message: 'Esta CURP ya no puede activar una cuenta. Revise de nuevo.' },
+  PORTAL_ACCESS_NOT_ALLOWED: { sqlNumber: 51309, status: 409, message: 'No se puede habilitar el portal para este registro.' },
+  // The doctor's record by folio (the front contract of Diego's branch keeps these two names; his numbers 51280 and 51281 are not used: 51280 is OUTSIDE_HOSPITAL_NETWORK) xd
+  RECORD_APPOINTMENT_NOT_FOUND: { sqlNumber: 51310, status: 404, message: 'La cita no existe para este médico.' },
+  RECORD_NOT_OPEN: { sqlNumber: 51311, status: 409, message: 'El expediente se abre 24 horas antes de una cita pagada y se cierra cuando termina la consulta.' },
   PASSWORD_CHANGE_REQUIRED: { status: 403, message: 'Debe cambiar su contraseña antes de continuar.' }, // D-150, finding F1 xd
   NOT_FOUND: { status: 404, message: 'La ruta solicitada no existe.' },
   INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error interno. Intenta de nuevo más tarde.' },
