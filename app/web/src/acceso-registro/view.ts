@@ -1,9 +1,9 @@
 // Owner: team front-acceso (UI-C02). Other teams change this file only through a reviewed PR.
 // Draws «Crear cuenta de paciente» from the state: the form, «Active su cuenta» or the account created.
-import { ACTION_BAR } from '../acceso-comun/look.js';
 import { el } from '../ui/dom.js';
 import { TITLE_PORTAL } from '../ui/look-frame.js';
 import { ACTION_PRIMARY, LINK_ACTION_STRONG } from '../ui/look-form.js';
+import { FORM_ACTS } from '../ui/look-list.js';
 import type { RegisterActions } from './actions.js';
 import { health } from './components/health.js';
 import { loginData } from './components/login-data.js';
@@ -29,7 +29,7 @@ function form(a: RegisterActions): HTMLElement {
   const boxes = [summary(), serverError()];
   for (const box of boxes) if (box) parts.push(box);
   // The sections carry their own line and padding, so the form has no gap. xd
-  parts.push(personal(a), loginData(a), health(a), el('div', { class: ACTION_BAR }, [submit]),
+  parts.push(personal(a), loginData(a), health(a), el('div', { class: FORM_ACTS }, [submit]),
     el('p', { class: 'mt-2 text-base text-ink-soft' }, ['¿Ya tiene cuenta? ', el('a', { class: LINK_ACTION_STRONG, text: 'Iniciar sesión', attrs: { href: '/final/iniciar-sesion.html' } })]));
   const node = el('form', { class: 'flex flex-col', attrs: { novalidate: '', 'aria-labelledby': 'register-title' } }, parts);
   node.addEventListener('submit', (e) => {
