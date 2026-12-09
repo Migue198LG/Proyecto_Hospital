@@ -69,8 +69,8 @@ export const STICKY_ACTS =
 /** Staff frame with the compact menu: under 1024 px the side menu and who are hidden and «Menú» opens them under the header. xd */
 export const STAFF_BODY_COMPACT =
   'mx-auto grid max-w-330 grid-cols-1 gap-x-8 px-4 min-[1024px]:grid-cols-[220px_minmax(0,1fr)] print:grid-cols-1';
-export const SIDE_NAV_COMPACT = 'self-start pt-7 max-[1023px]:hidden min-[1024px]:sticky min-[1024px]:top-0';
-export const WHO_COMPACT = `${WHO_STAFF} max-[1023px]:hidden`;
+export const SIDE_NAV_COMPACT = 'self-start pt-7 max-[1024px]:hidden min-[1024px]:sticky min-[1024px]:top-0';
+export const WHO_COMPACT = `${WHO_STAFF} max-[1024px]:hidden`;
 export const MENU = 'ml-auto min-[1024px]:hidden';
 export const MENU_BUTTON =
   'flex min-h-12 cursor-pointer list-none items-center rounded-md border border-line px-4 font-medium [&::-webkit-details-marker]:hidden ' +
