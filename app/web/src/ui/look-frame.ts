@@ -54,5 +54,5 @@ export const FOOTER_TEXT = 'border-t border-line-soft pt-4 text-sm text-ink-soft
 /** Page title (h1) and its introduction: portal pages (patient and public) and the doctor's and staff pages. xd */
 export const TITLE_PORTAL = 'text-3xl font-semibold tracking-[-0.01em] text-balance min-[700px]:text-4xl';
 export const INTRO_PORTAL = 'mt-1 max-w-[62ch] text-base text-ink-soft';
-export const TITLE_STAFF = 'text-3xl font-semibold';
+export const TITLE_STAFF = 'text-3xl font-semibold tracking-[-0.01em] text-balance min-[700px]:text-4xl';
 export const INTRO_STAFF = 'mt-1 text-ink-soft';

@@ -8,7 +8,7 @@ import type { IconDef, IconName } from './icon-types.js';
 export type { IconName } from './icon-types.js';
 
 export interface IconOptions {
-  size?: 16 | 20 | 24 | 30;
+  size?: 16 | 20 | 22 | 24 | 28 | 30 | 40;
   label?: string;
   class?: string;
 }

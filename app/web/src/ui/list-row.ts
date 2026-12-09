@@ -2,6 +2,7 @@
 // The list row of the canvases (.rows): name and grey lines at the left, state and text actions at the right, stacked below 521 px.
 // Put the class ROWS on the <ul> so the container query works. xd
 import { el } from './dom.js';
+import { icon, type IconName } from './icon.js';
 import { LINK_ROW } from './look-form.js';
 import { EMPTY, EMPTY_LINE, ROW, ROW_END, ROW_META, ROW_NAME } from './look-list.js';
 
@@ -25,6 +26,7 @@ export function listRow(name: string, lines: string[], end: Node[], extra?: HTML
 }
 
 /** An empty list as the canvas draws it: one quiet line with a line below, no box. xd */
-export function emptyLine(text: string): HTMLDivElement {
-  return el('div', { class: EMPTY }, [el('p', { class: EMPTY_LINE, text })]);
+export function emptyLine(text: string, iconName?: IconName): HTMLDivElement {
+  const line = el('p', { class: EMPTY_LINE, text });
+  return el('div', { class: EMPTY }, iconName ? [icon(iconName, { size: 28, class: 'text-ink-soft' }), line] : [line]);
 }
