@@ -38,6 +38,6 @@ function slotList(p: SlotPickerProps): HTMLElement {
 export function slotPicker(p: SlotPickerProps): HTMLElement {
   return el('div', { class: 'flex flex-col gap-3' }, [
     el('div', { class: 'w-56' }, [field({ id: `${p.id}-day`, label: 'Día', type: 'date', value: p.date, onInput: p.onDate })]),
-    el('div', { class: 'max-h-80 overflow-y-auto' }, [slotList(p)]),
+    el('div', { class: 'max-h-80 overflow-y-auto border-y border-line-soft' }, [slotList(p)]),
   ]);
 }
