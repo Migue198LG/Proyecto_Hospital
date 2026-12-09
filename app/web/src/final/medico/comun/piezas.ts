@@ -3,7 +3,7 @@
 import { el } from '../../../ui/dom.js';
 import { LINK_ACTION, MORE_SUMMARY, MORE_TEXT } from '../../../ui/look-form.js';
 import { INTRO_STAFF, TITLE_STAFF } from '../../../ui/look-frame.js';
-import { STATUS_CHIP } from '../../../ui/look-list.js';
+import { statusChip } from '../../../ui/look-list.js';
 import { NOTICE } from '../../../ui/notice.js';
 import { UNAVAILABLE } from './constantes.js';
 import type { StatusText } from './estado.js';
@@ -28,7 +28,7 @@ export const alertBox = (text: string): HTMLElement =>
   el('p', { class: `${SPACED} ${NOTICE.error}`, text, attrs: { role: 'alert', tabindex: '-1' } });
 
 /** A status chip in its tone (never mint). xd */
-export const statusLabel = (s: StatusText): HTMLElement => el('span', { class: STATUS_CHIP[s.tone], text: s.text });
+export const statusLabel = (s: StatusText): HTMLElement => statusChip(s.text, s.tone);
 
 /** A navigation link styled as an action; a list row passes its smaller class. xd */
 export const link = (text: string, href: string, cls = LINK_ACTION): HTMLAnchorElement => el('a', { class: cls, text, attrs: { href } });

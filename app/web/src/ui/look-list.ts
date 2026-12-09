@@ -34,18 +34,17 @@ export const TAB =
 /** Status tones: always text plus a shape, never mint. xd */
 export type Tone = 'normal' | 'done' | 'soft' | 'warn' | 'bad';
 
-const CHIP =
-  'inline-flex items-center gap-1.75 self-start whitespace-nowrap rounded-md border px-2.5 py-0.75 text-sm font-medium ' +
-  'before:size-2.25 before:rounded-full before:border-2';
-const TRIANGLE = 'before:rounded-none before:border-0 before:bg-current before:[clip-path:polygon(50%_0,100%_100%,0_100%)]';
+// Each tone draws its own mark before the text (dot, filled dot, dash, triangle, square), so no two utilities compete. xd
+const CHIP = 'inline-flex w-fit items-center gap-1.75 whitespace-nowrap rounded-md border px-2.5 py-0.75 text-sm font-medium';
+const DOT = 'before:size-2.25 before:rounded-full before:border-2';
 
 /** The full class of a status chip in each tone. xd */
 export const STATUS_CHIP: Record<Tone, string> = {
-  normal: `${CHIP} border-line text-ink before:border-ink-soft`,
-  done: `${CHIP} border-line text-ink before:border-ink before:bg-ink`,
-  soft: `${CHIP} border-dashed border-line text-ink-off before:h-0.5 before:w-2.5 before:rounded-none before:border-0 before:bg-ink-off`,
-  warn: `${CHIP} border-line text-amber ${TRIANGLE}`,
-  bad: `${CHIP} border-error-line text-error before:rounded-xs before:border-error before:bg-error`,
+  normal: `${CHIP} border-line text-ink ${DOT} before:border-ink-soft`,
+  done: `${CHIP} border-line text-ink ${DOT} before:border-ink before:bg-ink`,
+  soft: `${CHIP} border-dashed border-line text-ink-off before:h-0.5 before:w-2.5 before:bg-ink-off`,
+  warn: `${CHIP} border-line text-amber before:size-2.5 before:bg-current before:[clip-path:polygon(50%_0,100%_100%,0_100%)]`,
+  bad: `${CHIP} border-error-line text-error before:size-2.25 before:rounded-xs before:bg-error`,
 };
 
 /** Text color of each tone, for a status written inside a sentence or a legend. xd */

@@ -5,7 +5,7 @@ const FOCUS_INK = 'focus-visible:outline-3 focus-visible:outline-offset-3 focus-
 
 /** Primary action: mint text with a thick underline, never a filled button. xd */
 export const ACTION_PRIMARY =
-  'inline-flex min-h-12 cursor-pointer items-center justify-center self-start border-b-3 border-mint px-1.5 text-lg leading-tight ' +
+  'inline-flex min-h-12 cursor-pointer items-center justify-center w-fit border-b-3 border-mint px-1.5 text-lg leading-tight ' +
   `font-semibold text-mint-deep transition-colors hover:border-mint-deep hover:bg-mint-bg ${FOCUS_INK} ` +
   'disabled:cursor-progress disabled:border-line disabled:text-ink-soft aria-disabled:cursor-progress aria-disabled:border-line ' +
   'aria-disabled:text-ink-soft motion-reduce:transition-none';
@@ -13,7 +13,7 @@ export const ACTION_PRIMARY =
 export const ACTION_PRIMARY_SM = ACTION_PRIMARY.replace('px-1.5 text-lg', 'px-4.5 text-base');
 /** Secondary action: ink text with a thin underline. xd */
 export const ACTION_QUIET =
-  'inline-flex min-h-12 cursor-pointer items-center justify-center self-start px-1 text-base leading-tight font-medium text-ink ' +
+  'inline-flex min-h-12 cursor-pointer items-center justify-center w-fit px-1 text-base leading-tight font-medium text-ink ' +
   `underline decoration-line underline-offset-4 hover:text-mint hover:decoration-mint ${FOCUS_INK} ` +
   'disabled:cursor-progress disabled:text-ink-soft aria-disabled:cursor-progress aria-disabled:text-ink-soft';
 /** A link that acts (navigation styled as an action). xd */
@@ -36,12 +36,11 @@ export const CAPS = 'flex items-center gap-1.5 text-base font-medium text-amber'
 
 const CONTROL =
   'w-full rounded-md border border-line bg-paper px-3.5 text-lg text-ink placeholder:text-ink-off hover:border-ink-soft ' +
-  'focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-mint aria-invalid:border-2 aria-invalid:border-error ' +
-  'read-only:bg-off-bg';
-/** Text control of 52 px; INPUT_LG (56 px) is for the access pages. xd */
-export const INPUT = `min-h-13 ${CONTROL}`;
-export const INPUT_LG = `min-h-14 ${CONTROL}`;
-export const SELECT = `${INPUT} cursor-pointer`;
+  'focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-mint aria-invalid:border-2 aria-invalid:border-error';
+/** Text control of 52 px; INPUT_LG (56 px) is for the access pages; only text inputs turn grey when read-only (a select always matches :read-only). xd */
+export const INPUT = `min-h-13 ${CONTROL} read-only:bg-off-bg`;
+export const INPUT_LG = `min-h-14 ${CONTROL} read-only:bg-off-bg`;
+export const SELECT = `min-h-13 ${CONTROL} cursor-pointer`;
 export const TEXTAREA =
   'min-h-26 w-full resize-y rounded-md border border-line bg-paper px-3.5 py-3 text-md text-ink focus-visible:outline-3 ' +
   'focus-visible:outline-offset-1 focus-visible:outline-mint aria-invalid:border-2 aria-invalid:border-error';

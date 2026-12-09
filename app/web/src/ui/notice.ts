@@ -24,6 +24,8 @@ export const NOTICE_TITLE: Record<NoticeKind, string> = {
 export interface NoticeOptions {
   title?: string;
   attrs?: Record<string, string>;
+  /** Extra layout classes (a margin), never colors. xd */
+  class?: string;
 }
 
 /** A notice box: an optional bold first line, then the body (text and inline elements). xd */
@@ -31,5 +33,5 @@ export function notice(kind: NoticeKind, body: (Node | string)[], o: NoticeOptio
   const parts: Node[] = [];
   if (o.title !== undefined) parts.push(el('p', { class: NOTICE_TITLE[kind], text: o.title }));
   if (body.length > 0) parts.push(el('p', {}, body));
-  return el('div', { class: NOTICE[kind], attrs: o.attrs ?? {} }, parts);
+  return el('div', { class: o.class ? `${o.class} ${NOTICE[kind]}` : NOTICE[kind], attrs: o.attrs ?? {} }, parts);
 }
