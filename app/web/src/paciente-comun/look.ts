@@ -12,18 +12,13 @@ export const DOC_WRAP =
 /** Title block at the top of a FORM column. xd */
 export const TOP = 'flex flex-col gap-6 pb-7';
 
-export const SECTION_TITLE = 'text-2xl font-semibold';
-/** Help line under a numbered question: it lines up with the question text. xd */
-export const SECTION_HELP_INDENT = '-mt-2 max-w-[calc(70ch+40px)] pl-10 text-sm text-ink-soft';
 export const WAIT = 'py-4 text-ink-soft';
 
-// Action bar: a line above; on a phone it sticks to the bottom (paper background, never a shadow). xd
+// The action bar after an alert (no line); on a phone it sticks to the bottom like FORM_ACTS_STICKY of ui/ (paper, never a shadow). xd
 const BAR_PHONE =
   'max-[700px]:[@media(min-height:600px)]:sticky max-[700px]:[@media(min-height:600px)]:bottom-0 max-[700px]:[@media(min-height:600px)]:z-3 ' +
   'max-[700px]:[@media(min-height:600px)]:-mx-4 max-[700px]:[@media(min-height:600px)]:bg-paper max-[700px]:[@media(min-height:600px)]:px-4 ' +
   'max-[700px]:[@media(min-height:600px)]:py-3';
-export const ACTION_BAR =
-  'flex flex-wrap items-center gap-x-7 gap-y-3 border-t-2 border-line pt-7 ' + BAR_PHONE;
 /** The same bar with no line, for when an alert sits just above it. xd */
 export const ACTION_BAR_AFTER_ALERT =
   'flex flex-wrap items-center gap-x-7 gap-y-3 border-t-0 pt-3.5 ' + BAR_PHONE;
@@ -31,7 +26,6 @@ export const ACTION_BAR_AFTER_ALERT =
 export const MTOTAL = 'hidden basis-full justify-between text-md max-[700px]:flex';
 
 export const MORE_ACTIONS = 'flex flex-wrap items-center gap-x-6 gap-y-3 border-t-2 border-line pt-6';
-export const MORE_BODY = 'flex max-w-[70ch] flex-col gap-1.5 pb-1.5 leading-[1.45]';
 /** A «Leer más» summary outside a MORE_TEXT block keeps the 16 px of its page. xd */
 export const MORE_SUMMARY_INHERIT = `${MORE_SUMMARY} text-base`;
 

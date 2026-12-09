@@ -3,9 +3,9 @@
 import { el } from '../../ui/dom.js';
 import { addHours } from '../../ui/days.js';
 import { formatDate, formatDateTime, formatMoney, formatTime } from '../../ui/format.js';
-import { ACTION_PRIMARY, MORE_SUMMARY, MORE_TEXT } from '../../ui/look-form.js';
+import { ACTION_PRIMARY, MORE_BODY, MORE_SUMMARY, MORE_TEXT } from '../../ui/look-form.js';
 import { notice } from '../../ui/notice.js';
-import { FACT_ROW, MORE_BODY } from '../../paciente-comun/look.js';
+import { FACT_ROW } from '../../paciente-comun/look.js';
 import { firstName, type Appointment } from '../../paciente-comun/records.js';
 import { lowerFirst } from '../../paciente-comun/texts.js';
 import { state } from '../state.js';

@@ -3,8 +3,8 @@
 import type { CancellationPreview } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { formatDateTime, formatMoney } from '../../ui/format.js';
-import { SECTION } from '../../ui/look-list.js';
-import { SECTION_TITLE } from '../../paciente-comun/look.js';
+import { SECTION, SECTION_TITLE } from '../../ui/look-list.js';
+
 import { lowerFirst } from '../../paciente-comun/texts.js';
 
 // A deadline row: the current one has a light mint fill. Whole strings. xd

@@ -3,8 +3,8 @@
 import type { SessionPatient } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { notice } from '../../ui/notice.js';
-import { SECTION } from '../../ui/look-list.js';
-import { SECTION_HELP_INDENT, WAIT } from '../../paciente-comun/look.js';
+import { SECTION, SECTION_HELP_INDENT } from '../../ui/look-list.js';
+import { WAIT } from '../../paciente-comun/look.js';
 import { yearsBetween } from '../../ui/days.js';
 import { formatDay, formatMoney } from '../../ui/format.js';
 import { cardGroup, question, radioCard } from '../../paciente-comun/choice.js';

@@ -7,13 +7,14 @@ import { formatDate } from '../ui/format.js';
 import { ACTION_PRIMARY, ACTION_QUIET } from '../ui/look-form.js';
 import { TITLE_PORTAL } from '../ui/look-frame.js';
 import { notice } from '../ui/notice.js';
-import { ACTION_BAR, COLS, DOC_WRAP, FORM, MTOTAL, TOP } from '../paciente-comun/look.js';
+import { COLS, DOC_WRAP, FORM, MTOTAL, TOP } from '../paciente-comun/look.js';
 import { flowSteps } from '../paciente-comun/steps.js';
 import { calendar } from './components/calendar.js';
 import { doctorQuestion, personQuestion, specialtyQuestion, type ChoiceActions } from './components/choices.js';
 import { hours } from './components/hours.js';
 import { summary, total } from './components/summary.js';
 import { caseId, followUp, state } from './state.js';
+import { FORM_ACTS_STICKY } from '../ui/look-list.js';
 
 export interface ViewActions extends ChoiceActions {
   onMonth: (m: string) => void;
@@ -60,7 +61,7 @@ export function render(main: HTMLElement, people: SessionPatient[], a: ViewActio
   questions.push(specialtyQuestion(person, 1 + n, a), doctorQuestion(2 + n, a), calendar(3 + n, a.onMonth, a.onDay), hours(4 + n, a.onHour));
   const go = button('Continuar a revisión', a.onGo);
   go.id = 'booking-go';
-  questions.push(el('div', { class: ACTION_BAR }, [
+  questions.push(el('div', { class: FORM_ACTS_STICKY }, [
     el('p', { class: MTOTAL }, [el('span', { text: 'Consulta: ' }), el('strong', { class: 'font-semibold', text: total() })]),
     el('a', { class: ACTION_QUIET, text: followUp() ? 'Volver al caso' : 'Volver al inicio', attrs: { href: backHref } }), go,
   ]));

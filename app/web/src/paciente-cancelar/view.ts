@@ -4,9 +4,9 @@ import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { formatDate, formatDateTime, formatMoney, formatTime } from '../ui/format.js';
 import { ACTION_PRIMARY, ACTION_QUIET } from '../ui/look-form.js';
-import { DD, DL_ROW, DT, SECTION } from '../ui/look-list.js';
+import { DD, DL_ROW, DT, FORM_ACTS_STICKY, SECTION, SECTION_TITLE } from '../ui/look-list.js';
 import { notice } from '../ui/notice.js';
-import { ACTION_BAR, BACK, DL_WRAP, SECTION_TITLE, TOP } from '../paciente-comun/look.js';
+import { BACK, DL_WRAP, TOP } from '../paciente-comun/look.js';
 import { STATUS } from '../paciente-comun/records.js';
 import { lowerFirst, sentence } from '../paciente-comun/texts.js';
 import { consequences, refundSection } from './components/refund.js';
@@ -55,7 +55,7 @@ export function render(main: HTMLElement, onCancel: () => void): void {
     const go = button(state.sending ? 'Cancelando…' : 'Cancelar la cita', onCancel);
     go.id = 'cancel-go';
     go.setAttribute('aria-disabled', String(state.sending));
-    parts.push(consequences(p, Boolean(a.freeOrigin)), el('div', { class: ACTION_BAR }, [go, el('a', { class: ACTION_QUIET, text: 'Volver sin cancelar', attrs: { href: `/final/paciente/citas.html?folio=${encodeURIComponent(a.folio)}` } })]));
+    parts.push(consequences(p, Boolean(a.freeOrigin)), el('div', { class: FORM_ACTS_STICKY }, [go, el('a', { class: ACTION_QUIET, text: 'Volver sin cancelar', attrs: { href: `/final/paciente/citas.html?folio=${encodeURIComponent(a.folio)}` } })]));
   }
   main.replaceChildren(el('div', { class: '@container flex max-w-225 flex-col' }, parts));
 }

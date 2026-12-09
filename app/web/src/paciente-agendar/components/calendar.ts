@@ -4,10 +4,10 @@ import { el } from '../../ui/dom.js';
 import { addMonths, daysInMonth, weekday } from '../../ui/days.js';
 import { formatDay } from '../../ui/format.js';
 import { FIELD_ERROR } from '../../ui/look-form.js';
-import { SECTION } from '../../ui/look-list.js';
+import { SECTION, SECTION_HELP_INDENT } from '../../ui/look-list.js';
 import { select } from '../../ui/select.js';
 import { question } from '../../paciente-comun/choice.js';
-import { SECTION_HELP_INDENT, WAIT } from '../../paciente-comun/look.js';
+import { WAIT } from '../../paciente-comun/look.js';
 import { closedReason, workDays } from '../data.js';
 import { chosenDoctor, lastDay, slotKey, state, today } from '../state.js';
 

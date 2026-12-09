@@ -3,8 +3,8 @@
 import { el } from '../../ui/dom.js';
 import { isoAt } from '../../ui/days.js';
 import { formatTime } from '../../ui/format.js';
-import { SECTION } from '../../ui/look-list.js';
-import { SECTION_HELP_INDENT, WAIT } from '../../paciente-comun/look.js';
+import { SECTION, SECTION_HELP_INDENT } from '../../ui/look-list.js';
+import { WAIT } from '../../paciente-comun/look.js';
 import { cardGroup, question, radioCard } from '../../paciente-comun/choice.js';
 import { chosenDoctor, slotKey, state } from '../state.js';
 

@@ -2,9 +2,9 @@
 // Draws «Comprobante de cita»: title and status, the payment or what was settled, notes and the receipt.
 import { button, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
-import { LINK_ACTION, MORE_SUMMARY, MORE_TEXT } from '../ui/look-form.js';
+import { LINK_ACTION, MORE_BODY, MORE_SUMMARY, MORE_TEXT } from '../ui/look-form.js';
 import { INTRO_PORTAL, TITLE_PORTAL } from '../ui/look-frame.js';
-import { COLS, DOC_WRAP, FORM, MORE_ACTIONS, MORE_BODY, TOP } from '../paciente-comun/look.js';
+import { COLS, DOC_WRAP, FORM, MORE_ACTIONS, TOP } from '../paciente-comun/look.js';
 import { refundPolicy, statusLabel } from '../paciente-comun/texts.js';
 import type { Appointment } from '../paciente-comun/records.js';
 import { pdfNote } from '../paciente-comun/pdf.js';

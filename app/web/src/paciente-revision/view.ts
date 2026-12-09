@@ -7,12 +7,13 @@ import { isoAt } from '../ui/days.js';
 import { formatDay, formatMoney, formatTime } from '../ui/format.js';
 import { ACTION_PRIMARY, ACTION_QUIET } from '../ui/look-form.js';
 import { docAside } from '../paciente-comun/doc.js';
-import { ACTION_BAR, ACTION_BAR_AFTER_ALERT, COLS, DOC_WRAP, FORM, MTOTAL, TOP } from '../paciente-comun/look.js';
+import { ACTION_BAR_AFTER_ALERT, COLS, DOC_WRAP, FORM, MTOTAL, TOP } from '../paciente-comun/look.js';
 import { flowSteps } from '../paciente-comun/steps.js';
 import type { BookingDraft } from '../paciente-comun/draft.js';
 import { alert } from './components/alert.js';
 import { facts } from './components/facts.js';
 import { backHref, state } from './state.js';
+import { FORM_ACTS_STICKY } from '../ui/look-list.js';
 
 export interface ViewActions {
   onConfirm: () => void;
@@ -51,7 +52,7 @@ export function render(main: HTMLElement, people: SessionPatient[], d: BookingDr
   ];
   const notice = alert(d, person);
   if (notice) parts.push(notice);
-  parts.push(el('div', { class: notice ? ACTION_BAR_AFTER_ALERT : ACTION_BAR }, [
+  parts.push(el('div', { class: notice ? ACTION_BAR_AFTER_ALERT : FORM_ACTS_STICKY }, [
     el('p', { class: MTOTAL }, [el('span', { text: 'Consulta: ' }), el('strong', { class: 'font-semibold', text: total })]),
     el('a', { class: ACTION_QUIET, text: `Anterior: ${first.toLowerCase()}`, attrs: { href: backHref(d) } }), primary(d, a),
   ]));
