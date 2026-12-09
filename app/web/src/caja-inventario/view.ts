@@ -2,8 +2,10 @@
 // Draws «Existencias»: a filter by name and the medication list.
 import { button, field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
-import { EMPTY, EMPTY_LINE, FILTER_FIELD, FILTERS, ROWS } from '../ui/look-list.js';
-import { medRow } from './components/med-row.js';
+import { FILTER_FIELD_GROW } from '../caja-comun/look.js';
+import { emptyLine } from '../ui/list-row.js';
+import { FILTERS } from '../ui/look-list.js';
+import { medTable } from './components/med-table.js';
 import { state, visible } from './state.js';
 
 export interface ViewActions {
@@ -13,11 +15,14 @@ export interface ViewActions {
 
 export function render(main: HTMLElement, a: ViewActions): void {
   const intro = heading('Existencias', 'Medicamentos activos en su unidad de venta. Los cambios de precio y de existencia los hace administración.', 'staff');
+  intro.querySelector('h1')?.setAttribute('id', 'page-title');
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando existencias…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.error), button('Reintentar', a.onRetry)); return; }
   const list = visible();
-  main.replaceChildren(intro,
-    el('div', { class: FILTERS }, [el('div', { class: FILTER_FIELD }, [field({ id: 'filter', label: 'Buscar medicamento', value: state.filter, onInput: a.onFilter })])]),
-    list.length ? el('ul', { class: `${ROWS} max-w-225` }, list.map(medRow))
-      : el('div', { class: EMPTY }, [el('p', { class: EMPTY_LINE, text: state.medications.length ? 'Ningún medicamento coincide.' : 'No hay medicamentos activos.' })])); // Empty line; becomes emptyLine() from ui/ when it exists xd
+  const search = el('form', { class: FILTERS, attrs: { novalidate: '' } }, [el('div', { class: FILTER_FIELD_GROW }, [
+    field({ id: 'filter', label: 'Buscar medicamento', value: state.filter, onInput: a.onFilter, action: { text: 'Buscar', type: 'submit' } })])]);
+  // The list already filters while typing; «Buscar» only keeps Enter from reloading the page xd
+  search.addEventListener('submit', (e) => e.preventDefault());
+  main.replaceChildren(intro, search, list.length ? medTable(list)
+    : emptyLine(state.medications.length ? 'Ningún medicamento coincide.' : 'No hay medicamentos activos.', state.medications.length ? 'search' : undefined));
 }
