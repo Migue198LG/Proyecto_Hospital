@@ -135,6 +135,15 @@ Cada error que imprima es un lugar donde tu front todavía usa tu contrato viejo
 | Ficha, historial (`final/medico/ficha/history.ts`) | Recibías todo el historial y tú lo cortabas a 3 | Sin `?date=` el servidor ya devuelve solo las 3 últimas. "Ver otros" debe llamar otra vez a la ruta con `?date=AAAA-MM-DD`. Las filas con `statusCode` 8 son consultas incompletas: muéstralas como tales, no como consultas anteriores normales. |
 | Ficha, resultado de servicio | Antes no estaba disponible | Ya existe `GET /api/staff/doctor/patients/:patientId/service-results/:requestId`. Si el lienzo muestra "Ver resultado", úsala. |
 
+Luego corrige estos puntos del front que encontró la revisión de tu commit 23d89d5:
+
+| Archivo en `app/web/src/` | Qué cambiar |
+| --- | --- |
+| `final/medico/consulta/components/allergy-field.ts` | Bórralo. El campo no debe llamar a la API (reglas 2 y 4). Las alergias pasan a ser líneas de la consulta en curso, como las líneas de medicamentos: el formulario las guarda y el autoguardado las manda como `allergies`. |
+| `paciente-caso/` | Después de un error, vuelve a habilitar el botón (se queda muerto en "Enviando…") y muestra el mensaje en español del error (regla 13). En `view.ts`, quita `.catch(() => undefined)`. |
+| `acceso-linea/` | Quita el código de envío que ya nada usa (regla 10). La página solo limita por el folio y la referencia de pago (D-139); no la limites a pacientes sin cuenta salvo que el dueño lo decida. |
+| `final/medico/perfil/components/schedule.ts` | Asegúrate de que estén hechos los cuatro puntos de A1; la revisión encontró solo uno. |
+
 Borra las funciones del cliente que ya no uses (`publicLine`, `payPublicLine`, `chooseCaseRefund`, `recordAllergy`), luego corre las verificaciones de la sección 5, haz commit y push:
 
 ```bash
