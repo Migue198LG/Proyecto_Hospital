@@ -45,6 +45,9 @@ export const PORTAL_MAIN = `mx-auto w-full max-w-310 px-4 ${PAGE_MAIN}`;
 export const PUBLIC_LIST = 'ml-auto flex flex-wrap items-center gap-2.5';
 export const PUBLIC_LINK = 'inline-flex min-h-12 items-center text-mint hover:text-mint-deep';
 
+/** A 1240 px column of the public and patient pages, for blocks that sit inside a full-width band. xd */
+export const WRAP = 'mx-auto w-full max-w-310 px-4';
+
 export const FOOTER = 'mx-auto w-full max-w-310 px-4 pt-2 pb-8';
 export const FOOTER_TEXT = 'border-t border-line-soft pt-4 text-sm text-ink-soft';
 
