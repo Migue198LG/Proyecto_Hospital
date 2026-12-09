@@ -56,8 +56,8 @@ export function booker(a: BookerActions): HTMLElement {
   const options: [string, string][] = state.specialties.map((s) => [String(s.id), s.name]);
   const { top, rest } = board(a);
   return el('section', { class: 'flex min-w-0 max-w-105 grow basis-80 flex-col gap-1.5', attrs: { id: 'agendar', 'aria-labelledby': 'booker-title' } }, [
-    el('h2', { class: 'text-lg font-normal text-ink-soft', text: 'Próximo horario libre', attrs: { id: 'booker-title' } }),
-    select({ id: 'specialty', label: 'Especialidad', value: String(state.current), options, onChange: (v) => a.onSpecialty(Number(v)) }),
+    el('h2', { class: 'text-lg font-semibold text-ink-soft', text: 'Próximo horario libre', attrs: { id: 'booker-title' } }),
+    select({ id: 'specialty', label: 'Especialidad', value: String(state.current), options, bare: true, onChange: (v) => a.onSpecialty(Number(v)) }),
     el('div', { class: 'mt-3.5 flex min-h-[calc(clamp(48px,6vw,72px)+100px)] flex-col gap-0.5 border-t-2 border-ink pt-4.5' }, top),
     ...rest,
   ]);

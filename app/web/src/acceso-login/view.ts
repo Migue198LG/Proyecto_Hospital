@@ -32,14 +32,21 @@ export function render(main: HTMLElement, a: ViewActions): void {
     error: state.errors.access,
     hint: staff ? 'Acceso de personal. Escriba su identificador institucional.' : undefined,
     large: true,
+    icon: staff ? 'id-card' : 'mail',
+    inputClass: staff ? 'uppercase tracking-[0.04em] pr-28' : undefined,
     autocomplete: 'username',
     inputmode: staff ? 'text' : 'email',
     placeholder: staff ? 'DOC-CAR-00001' : 'nombre@correo.com',
     attrs: { autocapitalize: staff ? 'characters' : 'off', spellcheck: 'false' },
     onInput: a.onAccess,
   });
+  // With a staff identifier the canvas marks the field «Personal» at its right; decoration only (the mode is announced in the live region). xd
+  if (staff) access.querySelector('input')?.parentElement?.append(el('span', {
+    class: 'pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-sm bg-mint-bg px-2 py-0.5 text-sm font-semibold text-mint-deep',
+    text: 'Personal', attrs: { 'aria-hidden': 'true' },
+  }));
   const password = passwordField({
-    id: 'password', label: 'Contraseña', value: state.password, shown: state.shown, caps: state.caps, large: true,
+    id: 'password', label: 'Contraseña', value: state.password, shown: state.shown, caps: state.caps, large: true, lock: true,
     autocomplete: 'current-password', error: state.errors.password,
     onInput: a.onPassword, onToggle: a.onToggle, onCaps: a.onCaps,
   });

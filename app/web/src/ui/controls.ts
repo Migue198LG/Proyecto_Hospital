@@ -2,10 +2,12 @@
 // Small form and message pieces shared by the staff pages: buttons, labeled fields, radio groups and state messages.
 import { ApiClientError } from '../api.js';
 import { el } from './dom.js';
-import { ACTION_PRIMARY, ACTION_QUIET, FIELD_ERROR, FIELD_WRAP, HINT, INPUT, INPUT_LG, LABEL, SEARCH, SEARCH_BTN } from './look-form.js';
+import {
+  ACTION_PRIMARY, ACTION_QUIET, FIELD_ERROR, FIELD_WRAP, HINT, INPUT, INPUT_ICON, INPUT_ICON_PAD, INPUT_LG, LABEL, OPTIONAL_TAG, SEARCH, SEARCH_BTN,
+} from './look-form.js';
 import { INTRO_PORTAL, INTRO_STAFF, TITLE_PORTAL, TITLE_STAFF } from './look-frame.js';
 import { LOADING } from './look-list.js';
-import { icon } from './icon.js';
+import { icon, type IconName } from './icon.js';
 import { NOTICE, noticeIcon } from './notice.js';
 
 export { checkbox, radios, type CheckProps, type RadioProps } from './choices.js';
@@ -65,16 +67,28 @@ export interface FieldProps {
   attrs?: Record<string, string>;
   /** The 56 px control of the access pages. xd */
   large?: boolean;
+  /** Extra classes for the <input> only (for example uppercase with tracking); the control's own class stays. xd */
+  inputClass?: string;
+  /** Draws «(opcional)» after the label, grey and weight 400; the label text must not carry it. xd */
+  optional?: boolean;
+  /** A 20 px icon inside the control, at its left. xd */
+  icon?: IconName;
   /** A button inside the field at the right of the input («Buscar»); submit when it sends its form. xd */
   action?: { text: string; type?: 'button' | 'submit'; onClick?: () => void };
   onInput: (value: string) => void;
 }
 
-function withAction(input: HTMLInputElement, a: NonNullable<FieldProps['action']>): HTMLElement {
-  input.classList.add('min-w-0', 'flex-auto');
+/** A field label; with «optional», «(opcional)» follows in grey inside the same label. xd */
+export function labelOf(id: string, text: string, optional = false): HTMLLabelElement {
+  return el('label', { class: LABEL, attrs: { for: id } }, optional ? [text, ' ', el('span', { class: OPTIONAL_TAG, text: '(opcional)' })] : [text]);
+}
+
+/** The control (the input, or the input with its icon) and the button beside it; the control grows, the button keeps its width. xd */
+function withAction(control: HTMLElement, a: NonNullable<FieldProps['action']>): HTMLElement {
+  control.classList.add('min-w-0', 'flex-auto');
   const b = el('button', { class: SEARCH_BTN, text: a.text, attrs: { type: a.type ?? 'button' } });
   if (a.onClick) b.addEventListener('click', a.onClick);
-  return el('div', { class: SEARCH }, [input, b]);
+  return el('div', { class: SEARCH }, [control, b]);
 }
 
 export function field(p: FieldProps): HTMLElement {
@@ -82,12 +96,14 @@ export function field(p: FieldProps): HTMLElement {
   if (p.inputmode) attrs.inputmode = p.inputmode;
   if (p.placeholder) attrs.placeholder = p.placeholder;
   Object.assign(attrs, p.attrs);
-  const input = el('input', { class: p.large ? INPUT_LG : INPUT, attrs });
+  const look = [p.large ? INPUT_LG : INPUT, p.icon ? INPUT_ICON_PAD : '', p.inputClass ?? ''].filter(Boolean).join(' ');
+  const input = el('input', { class: look, attrs });
   input.value = p.value;
   input.addEventListener('input', () => p.onInput(input.value));
-  const parts: Node[] = [el('label', { class: LABEL, text: p.label, attrs: { for: p.id } })];
+  const parts: Node[] = [labelOf(p.id, p.label, p.optional)];
   if (p.hint) parts.push(el('p', { class: HINT, text: p.hint, attrs: { id: `${p.id}-hint` } }));
-  parts.push(p.action ? withAction(input, p.action) : input);
+  const control = p.icon ? el('div', { class: 'relative flex' }, [icon(p.icon, { size: 20, class: INPUT_ICON }), input]) : input;
+  parts.push(p.action ? withAction(control, p.action) : control);
   const described = [p.hint ? `${p.id}-hint` : '', p.error ? `${p.id}-error` : ''].filter(Boolean).join(' ');
   if (described) input.setAttribute('aria-describedby', described);
   if (p.error) {
