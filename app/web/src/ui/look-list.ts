@@ -1,6 +1,7 @@
 // Owner: team front-base. Other teams change this file only through a reviewed PR. xd
 // Clínica blanca classes of lists, tables, tabs, status labels, sections and dialogs (theme tokens only; no cards). xd
 import { el } from './dom.js';
+import { STICKY_ACTS } from './look-frame.js';
 
 /** Row list: name and meta at the left, the end column (status, actions) at the right from 521 px. xd */
 export const ROWS = '@container';
@@ -105,7 +106,4 @@ export const SECTION_HELP_INDENT = '-mt-2 max-w-[calc(70ch+40px)] pl-10 text-sm 
 /** A pending project fact (address, telephone): purple, weight 500, a thin dashed underline (.doc-ref). xd */
 export const DOC_REF = 'font-medium text-doc underline decoration-dashed decoration-1 underline-offset-3';
 /** FORM_ACTS that sticks to the bottom of a phone screen (under 700 px wide, at least 600 px high), on paper, never a shadow. xd */
-export const FORM_ACTS_STICKY =
-  'flex flex-wrap items-center gap-x-7 gap-y-2 border-t-2 border-line pt-7 max-[700px]:[@media(min-height:600px)]:sticky ' +
-  'max-[700px]:[@media(min-height:600px)]:bottom-0 max-[700px]:[@media(min-height:600px)]:z-3 max-[700px]:[@media(min-height:600px)]:-mx-4 ' +
-  'max-[700px]:[@media(min-height:600px)]:bg-paper max-[700px]:[@media(min-height:600px)]:px-4 max-[700px]:[@media(min-height:600px)]:py-3';
+export const FORM_ACTS_STICKY = `${FORM_ACTS} ${STICKY_ACTS}`;

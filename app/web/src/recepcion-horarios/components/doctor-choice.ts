@@ -2,6 +2,7 @@
 // Specialty, then doctor, both as radio groups.
 import { message, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { SECTION } from '../../ui/look-list.js';
 import { state } from '../state.js';
 
 export interface ChoiceActions {
@@ -18,5 +19,5 @@ export function doctorChoice(a: ChoiceActions): HTMLElement {
         selected: state.doctorId === undefined ? undefined : String(state.doctorId), onSelect: (v) => a.onDoctor(Number(v)) })
       : message('empty', 'No hay médicos activos en esta especialidad.'));
   }
-  return el('section', { class: 'grid max-w-3xl gap-6 sm:grid-cols-2' }, parts);
+  return el('section', { class: `${SECTION} @container` }, [el('div', { class: 'grid max-w-205 grid-cols-1 gap-x-8 gap-y-6 @min-[561px]:grid-cols-2' }, parts)]);
 }

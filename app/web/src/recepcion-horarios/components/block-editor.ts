@@ -7,9 +7,9 @@ import { WEEKDAYS, type DraftBlock } from '../state.js';
 
 export function blockEditor(b: DraftBlock, i: number, rooms: RoomOption[], onChange: () => void, onRemove: () => void): HTMLElement {
   const days: [string, string][] = WEEKDAYS.map((d, n) => [String(n + 1), d]);
-  return el('li', { class: 'flex flex-col gap-4 rounded-md border border-line p-4' }, [
-    el('h3', { class: 'font-semibold', text: `Bloque ${i + 1}` }),
-    el('div', { class: 'grid gap-4 sm:grid-cols-3' }, [
+  return el('li', { class: '@container flex flex-col gap-4 border-t border-line-mid pt-4' }, [
+    el('h3', { class: 'text-lg font-semibold', text: `Bloque ${i + 1}` }),
+    el('div', { class: 'grid grid-cols-1 gap-4 @min-[641px]:grid-cols-3' }, [
       radios<string>({ name: `day-${i}`, legend: 'Día', options: days, selected: b.weekday === undefined ? undefined : String(b.weekday),
         onSelect: (v) => { b.weekday = Number(v); onChange(); } }),
       el('div', { class: 'flex flex-col gap-4' }, [
