@@ -4,6 +4,7 @@ import '../style.css';
 import { INDEX, mountPublicFrame } from '../acceso-comun/frame.js';
 import { button } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { icon } from '../ui/icon.js';
 import { TITLE_PORTAL } from '../ui/look-frame.js';
 import { ACTION_PRIMARY, LINK_ACTION } from '../ui/look-form.js';
 import { CASES, currentCase } from './state.js';
@@ -25,6 +26,7 @@ const actions: HTMLElement[] = c.ended
 actions.push(el('a', { class: LINK_ACTION, text: 'Ir al inicio del hospital', attrs: { href: INDEX } }));
 
 main.replaceChildren(el('div', { class: 'flex flex-col gap-4' }, [
+  icon('lock', { size: 40, class: 'text-ink-soft' }),
   el('h1', { class: TITLE_PORTAL, text: c.title }),
   el('p', { class: 'text-lg', text: c.text }),
   el('p', { class: 'text-ink-soft', text: c.help }),

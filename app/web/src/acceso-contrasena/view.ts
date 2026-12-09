@@ -3,7 +3,7 @@
 import { field } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { TITLE_PORTAL } from '../ui/look-frame.js';
-import { ACTION_PRIMARY, LINK_ACTION } from '../ui/look-form.js';
+import { ACTION_PRIMARY } from '../ui/look-form.js';
 import { notice } from '../ui/notice.js';
 import { passwordField } from '../acceso-comun/password.js';
 import { state, type PasswordField } from './state.js';
@@ -13,7 +13,6 @@ export interface ViewActions {
   onToggle: () => void;
   onCaps: (on: boolean) => void;
   onSubmit: () => void;
-  onSignOut: () => void;
 }
 
 function done(home: string): HTMLElement[] {
@@ -33,7 +32,7 @@ function form(a: ViewActions): HTMLElement[] {
   const node = el('form', { class: 'flex flex-col gap-4', attrs: { novalidate: '', 'aria-labelledby': 'change-title' } }, [
     field({ id: 'current', label: state.forced ? 'Contraseña temporal' : 'Contraseña actual', type: 'password', value: v.current, error: state.errors.current, autocomplete: 'current-password', large: true,
       hint: state.forced ? 'La que le entregaron y con la que acaba de entrar.' : 'Con la que entró hoy.', onInput: (x) => a.onInput('current', x) }),
-    passwordField({ id: 'next', label: 'Contraseña nueva', value: v.next, shown: state.shown, caps: state.caps, autocomplete: 'new-password', large: true,
+    passwordField({ id: 'next', label: 'Contraseña nueva', value: v.next, shown: state.shown, caps: state.caps, autocomplete: 'new-password', large: true, controls: 'next2',
       error: state.errors.next, hint: `Al menos 8 caracteres. No puede ser igual a la contraseña ${state.forced ? 'temporal' : 'actual'}.`,
       onInput: (x) => a.onInput('next', x), onToggle: a.onToggle, onCaps: a.onCaps }),
     field({ id: 'next2', label: 'Confirmar contraseña nueva', type: state.shown ? 'text' : 'password', value: v.next2, error: state.errors.next2,
@@ -44,8 +43,6 @@ function form(a: ViewActions): HTMLElement[] {
     e.preventDefault();
     a.onSubmit();
   });
-  const out = el('button', { class: `${LINK_ACTION} self-start`, text: 'Cerrar sesión', attrs: { type: 'button' } });
-  out.addEventListener('click', a.onSignOut);
   const parts: HTMLElement[] = [
     el('p', { class: 'text-md text-ink-soft', text: state.forced
       ? 'Entró con una contraseña temporal que le dieron en el hospital. Para usar el sistema, escriba una contraseña nueva; la temporal dejará de servir.'
@@ -54,7 +51,7 @@ function form(a: ViewActions): HTMLElement[] {
   ];
   if (state.alert) parts.push(notice('error', [state.alert], { attrs: { role: 'alert' } }));
   parts.push(node);
-  if (state.forced) parts.push(el('p', { class: 'text-sm text-ink-soft', text: 'Mientras no la cambie, el sistema no le permite hacer nada más.' }), out);
+  if (state.forced) parts.push(el('p', { class: 'text-sm text-ink-soft', text: 'Mientras no la cambie, el sistema no le permite hacer nada más.' }));
   return parts;
 }
 

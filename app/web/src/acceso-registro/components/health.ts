@@ -1,10 +1,9 @@
 // Owner: team front-acceso (UI-C02). Other teams change this file only through a reviewed PR.
 // Section 3 «Datos de salud» (optional, D-61): allergies, height and weight reported by the patient.
 import { field } from '../../ui/controls.js';
-import { SECTION_HELP_INDENT } from '../../acceso-comun/look.js';
 import { el } from '../../ui/dom.js';
 import { ACTION_QUIET, INPUT, LEGEND, LINK_ACTION } from '../../ui/look-form.js';
-import { R_TAG } from '../../ui/look-list.js';
+import { R_TAG, SECTION_HELP_INDENT } from '../../ui/look-list.js';
 import type { RegisterActions } from '../actions.js';
 import { state } from '../state.js';
 import { section } from './section.js';
