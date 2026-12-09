@@ -36,7 +36,7 @@ function list(a: ViewActions): HTMLElement[] {
 export function render(main: HTMLElement, a: ViewActions): void {
   const head: Node[] = [
     el('a', { class: LINK, text: 'Volver a Citas', attrs: { href: '/final/paciente/citas.html' } }),
-    heading('Seguimiento de reembolsos', formatDateTime(new Date().toISOString())),
+    heading('Seguimiento de reembolsos', formatDateTime(new Date().toISOString()), 'portal'),
   ];
   if (state.status === 'loading') return main.replaceChildren(...head, message('loading', 'Cargando sus reembolsos…'));
   if (state.status === 'failed') return main.replaceChildren(...head, message('error', `No se pudo cargar el seguimiento de sus reembolsos. ${state.error}`), button('Intentar de nuevo', a.onRetry));

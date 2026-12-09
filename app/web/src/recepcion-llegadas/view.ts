@@ -49,5 +49,5 @@ function content(a: ViewActions): HTMLElement[] {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  main.replaceChildren(heading('Llegadas de hoy', 'Recepción no cobra ni ve contenido clínico.'), ...content(a));
+  main.replaceChildren(heading('Llegadas de hoy', 'Recepción no cobra ni ve contenido clínico.', 'staff'), ...content(a));
 }

@@ -7,7 +7,7 @@ import { focusFirstError, keepFocus } from '../ui/controls.js';
 import { isStaff, state, validate } from './state.js';
 import { render } from './view.js';
 
-const { main, live } = mountPublicFrame();
+const { main, live } = mountPublicFrame('login');
 
 const update = (): void => keepFocus(main, () => render(main, { onAccess, onPassword, onToggle, onCaps, onSubmit }));
 

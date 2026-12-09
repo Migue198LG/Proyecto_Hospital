@@ -27,5 +27,5 @@ export function render(main: HTMLElement, a: ViewActions): void {
     el('div', { class: 'w-56' }, [field({ id: 'day', label: 'Día', type: 'date', value: state.date, onInput: a.onDate })]),
     button('Ver el día', a.onSearch, false),
   ]);
-  main.replaceChildren(heading('Registro del día', 'Todas las consultas y los servicios de un día, con su llegada. Sin contenido clínico.'), search, results(a));
+  main.replaceChildren(heading('Registro del día', 'Todas las consultas y los servicios de un día, con su llegada. Sin contenido clínico.', 'staff'), search, results(a));
 }

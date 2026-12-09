@@ -12,9 +12,9 @@ export function which(onService: (key: string) => void): HTMLElement {
   const error = lack ? { id: 'which-error', text: `Falta elegir la fecha y el horario de ${lack.name}.` } : undefined;
   const cards = lines.map((l) => radioCard({
     name: 'service', value: l.key, title: l.name, meta: [l.startAt ? lineWhen(l.startAt) : 'Sin fecha ni horario todavía'], end: formatMoney(l.price),
-    checked: l.key === state.current, invalid: error?.id, onSelect: onService,
+    checked: l.key === state.current, invalid: error?.id, variant: 'row', onSelect: onService,
   }));
   return el('section', { class: 'flex flex-col gap-3', attrs: { 'aria-labelledby': 'q-which' } }, [
-    question(1, '¿De qué servicio elige el horario?', 'q-which'), cardGroup('Servicio', cards, error),
+    question(1, '¿De qué servicio elige el horario?', 'q-which'), cardGroup('Servicio', cards, 'rows', error),
   ]);
 }

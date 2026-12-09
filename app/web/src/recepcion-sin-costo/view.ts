@@ -43,7 +43,7 @@ export function render(main: HTMLElement, a: ViewActions): void {
     el('button', { class: 'min-h-11 rounded-md bg-mint px-4 py-2 font-medium text-white', text: 'Buscar', attrs: { type: 'submit' } }),
   ]);
   search.addEventListener('submit', (e) => { e.preventDefault(); a.onSearch(); });
-  const parts: HTMLElement[] = [heading('Citas sin costo', 'Seguimiento por consulta incompleta o reposición por inasistencia, dentro de las 48 horas, con el paciente presente.'), search];
+  const parts: HTMLElement[] = [heading('Citas sin costo', 'Seguimiento por consulta incompleta o reposición por inasistencia, dentro de las 48 horas, con el paciente presente.', 'staff'), search];
   const d = state.done;
   if (d) parts.push(message('ok', `Cita sin costo ${d.folio} agendada para ${when(d.startAt)} (original ${d.originalFolio}).`));
   main.replaceChildren(...parts, el('section', { class: 'mt-6' }, results(a)));

@@ -2,6 +2,7 @@
 // A modal confirmation on the native <dialog>: showModal() traps the focus, Escape closes it, and the focus returns where it was. xd
 import { button } from '../../../ui/controls.js';
 import { el } from '../../../ui/dom.js';
+import { DIALOG, DIALOG_ACTS, DIALOG_BODY, DIALOG_TITLE } from '../../../ui/look-list.js';
 
 export interface DialogOptions {
   id: string;
@@ -28,7 +29,7 @@ export function openDialog(o: DialogOptions): ConfirmDialog {
   const titleId = `${o.id}-title`;
   const error = el('p', { class: 'text-error', attrs: { role: 'alert' } });
   const root = el('dialog', {
-    class: 'm-auto w-[min(32rem,calc(100%-2rem))] rounded-md border border-line bg-white p-6 text-ink backdrop:bg-ink/40',
+    class: DIALOG,
     attrs: { id: o.id, 'aria-labelledby': titleId },
   });
   const handle: ConfirmDialog = {
@@ -39,9 +40,9 @@ export function openDialog(o: DialogOptions): ConfirmDialog {
   };
   const cancel = button(o.cancelText ?? 'Volver', handle.close, false);
   root.append(
-    el('h2', { class: 'text-xl font-semibold', text: o.title, attrs: { id: titleId } }),
-    el('div', { class: 'mt-3 flex flex-col gap-3' }, [...o.body, error]),
-    el('div', { class: 'mt-5 flex flex-wrap gap-3' }, [handle.confirm, cancel]),
+    el('h2', { class: DIALOG_TITLE, text: o.title, attrs: { id: titleId } }),
+    el('div', { class: DIALOG_BODY }, [...o.body, error]),
+    el('div', { class: DIALOG_ACTS }, [handle.confirm, cancel]),
   );
   root.addEventListener('close', () => {
     root.remove();

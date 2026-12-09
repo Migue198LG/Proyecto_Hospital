@@ -25,11 +25,11 @@ function group(title: string, list: ServiceRow[], chosen: ServiceRow | undefined
 
 export function render(main: HTMLElement, people: SessionPatient[], a: ViewActions): void {
   const buy = el('a', { class: BUY, text: 'Comprar servicios', attrs: { href: '/final/paciente/comprar-servicios.html' } });
-  const head = el('div', { class: 'flex flex-wrap items-start justify-between gap-3' }, [heading('Servicios', formatDate(new Date().toISOString())), buy]);
+  const head = el('div', { class: 'flex flex-wrap items-start justify-between gap-3' }, [heading('Servicios', formatDate(new Date().toISOString()), 'portal'), buy]);
   if (state.status === 'loading') return main.replaceChildren(head, message('loading', 'Cargando sus servicios…'));
   if (state.status === 'failed') return main.replaceChildren(head, message('error', `No se pudieron cargar sus servicios. ${state.error}`), button('Intentar de nuevo', a.onRetry));
   if (!state.rows.length) {
-    return main.replaceChildren(heading('Servicios', formatDate(new Date().toISOString())), el('div', { class: 'flex flex-col gap-3' }, [
+    return main.replaceChildren(heading('Servicios', formatDate(new Date().toISOString()), 'portal'), el('div', { class: 'flex flex-col gap-3' }, [
       el('h2', { class: 'text-xl font-semibold', text: 'Aún no tiene servicios' }),
       el('p', { text: 'Aquí verá sus servicios próximos y anteriores, con su lugar, su técnico y su resultado.' }), buy,
     ]));

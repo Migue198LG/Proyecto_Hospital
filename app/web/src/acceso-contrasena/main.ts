@@ -16,7 +16,7 @@ const pending = await pendingChange();
 if (!pending) {
   location.replace(LOGIN);
 } else {
-  const { main, live } = mountPublicFrame(pending.forced ? [] : [['Volver', HOME_BACK]]);
+  const { main, live } = mountPublicFrame('form', pending.forced ? [] : [['Volver', HOME_BACK]]);
   state.account = pending.account;
   state.forced = pending.forced;
   const focus = (id: string): void => document.getElementById(id)?.focus();

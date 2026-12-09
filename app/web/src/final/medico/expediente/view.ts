@@ -1,6 +1,7 @@
 // Owner: team front-medico (UI-D03). Other teams change this file only through a reviewed PR. xd
 // Draws the record: the way back, the patient box, the way to the consultation and the sections without an endpoint. xd
 import { el } from '../../../ui/dom.js';
+import { CRUMB_LINK } from '../../../ui/look-list.js';
 import { doctorPage, apptHref, recordOpen, started } from '../comun/reglas.js';
 import { alertBox, link, note, pageTitle } from '../comun/piezas.js';
 import { patientBox } from '../ficha/patient-box.js';
@@ -10,7 +11,7 @@ import type { RecordState } from './state.js';
 const BUTTON = 'inline-flex min-h-11 items-center rounded-md bg-mint px-4 py-2 font-medium text-white';
 
 const crumb = (folio: string): HTMLElement =>
-  el('nav', { class: 'mb-4 text-ink-soft', attrs: { 'aria-label': 'Ruta' } }, [link('Agenda', doctorPage('agenda')), ` / ${folio}`]);
+  el('nav', { class: 'mb-4 text-sm text-ink-soft', attrs: { 'aria-label': 'Ruta' } }, [link('Agenda', doctorPage('agenda'), CRUMB_LINK), ` / ${folio}`]);
 
 export function render(main: HTMLElement, state: RecordState): void {
   const { folio, appointment: a } = state;
