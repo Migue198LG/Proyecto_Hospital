@@ -3,15 +3,12 @@
 import type { CashierMedication } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { formatMoney } from '../../ui/format.js';
+import { listRow } from '../../ui/list-row.js';
+import { statusChip } from '../../ui/look-list.js';
 
 export function medRow(m: CashierMedication): HTMLElement {
   const marks = [`Fracción ${m.fraction}`, m.prescriptionRequired ? 'Requiere receta' : 'Sin receta', ...(m.antibiotic ? ['Antibiótico'] : [])];
-  const stockClass = m.stock === 0 ? 'text-error' : m.stock < 10 ? 'text-amber' : '';
-  return el('li', { class: 'flex flex-wrap items-start justify-between gap-3 border-b border-line-soft py-3' }, [
-    el('div', { class: 'min-w-0' }, [
-      el('p', { class: 'font-medium', text: `${m.name} ${m.presentation}` }),
-      el('p', { class: 'text-sm text-ink-soft', text: `${formatMoney(m.unitPrice)} por ${m.saleUnit}; ${marks.join(', ')}` }),
-    ]),
-    el('p', { class: `font-semibold ${stockClass}`, text: m.stock === 0 ? 'Agotado' : `${m.stock} en existencia` }),
-  ]);
+  const text = m.stock === 0 ? 'Agotado' : `${m.stock} en existencia`;
+  const stock = m.stock === 0 ? statusChip(text, 'bad') : m.stock < 10 ? statusChip(text, 'warn') : el('p', { class: 'text-md font-medium', text });
+  return listRow(`${m.name} ${m.presentation}`, [`${formatMoney(m.unitPrice)} por ${m.saleUnit}; ${marks.join(', ')}`], [stock]);
 }
