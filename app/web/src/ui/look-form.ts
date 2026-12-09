@@ -87,3 +87,11 @@ export const HOUR_NAME = 'text-xl font-semibold';
 /** Numbered question or section heading: a plain number, never a circle. xd */
 export const QUESTION = 'flex items-baseline gap-3 text-2xl leading-snug font-semibold';
 export const QUESTION_N = 'w-7 flex-none font-semibold text-mint';
+
+/** The text a «Leer más» or «¿Olvidó…?» disclosure opens: a 70-character column close under its summary (.more > div). xd */
+export const MORE_BODY = 'flex max-w-[70ch] flex-col gap-1.5 pb-1.5 leading-[1.45]';
+/** The «(opcional)» mark inside a label: grey and weight 400. xd */
+export const OPTIONAL_TAG = 'font-normal text-ink-soft';
+/** The leading icon inside a text control (20 px, mint, never clickable); the control gets INPUT_ICON_PAD. xd */
+export const INPUT_ICON = 'pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-mint';
+export const INPUT_ICON_PAD = 'pl-12';

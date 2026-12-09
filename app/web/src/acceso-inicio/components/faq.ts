@@ -1,7 +1,7 @@
 // Owner: team front-acceso (UI-C00). Other teams change this file only through a reviewed PR.
 // «Preguntas frecuentes» and the help row of the home.
-import { DOC_REF } from '../../acceso-comun/doc-ref.js';
 import { el } from '../../ui/dom.js';
+import { DOC_REF } from '../../ui/look-list.js';
 import { icon } from '../../ui/icon.js';
 import { LINK_ACTION_LG, LINK_INLINE } from '../../ui/look-form.js';
 import { BLOCK, H2 } from './blocks.js';

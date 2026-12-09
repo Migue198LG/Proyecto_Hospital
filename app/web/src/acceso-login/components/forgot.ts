@@ -1,8 +1,7 @@
 // Owner: team front-acceso (UI-C01). Other teams change this file only through a reviewed PR.
 // «¿Olvidó su contraseña?»: the system sends no e-mail (D-76), so the password is reset in person (D-136).
-import { MORE_BODY } from '../../acceso-comun/look.js';
 import { el } from '../../ui/dom.js';
-import { MORE_SUMMARY, MORE_TEXT } from '../../ui/look-form.js';
+import { MORE_BODY, MORE_SUMMARY, MORE_TEXT } from '../../ui/look-form.js';
 
 export function forgot(): HTMLElement {
   // No box: a mint summary close under the password field, and the text in a 70-character column. xd
