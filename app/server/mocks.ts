@@ -372,8 +372,8 @@ export function findAppointmentByFolio(folio: string): ReceptionAppointmentBase 
 // Fictional staff data for the hospital-network routes xd
 export function listDoctorAgenda(_doctorId: number, date: string): DoctorAgendaItem[] {
   return [
-    { folio: 'CIT-DEMO-0001', patient: 'Paciente Demo Adulto', startAt: `${date}T09:00:00-06:00`, endAt: `${date}T09:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
-    { folio: 'CIT-DEMO-0002', patient: 'Paciente Demo Menor', startAt: `${date}T11:00:00-06:00`, endAt: `${date}T11:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
+    { folio: 'CIT-2026-000201', patient: 'Paciente Demo Adulto', startAt: `${date}T09:00:00-06:00`, endAt: `${date}T09:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
+    { folio: 'CIT-2026-000204', patient: 'Paciente Demo Menor', startAt: `${date}T11:00:00-06:00`, endAt: `${date}T11:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
   ];
 }
 

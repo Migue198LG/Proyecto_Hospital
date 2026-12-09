@@ -191,7 +191,7 @@ function declare(c: MockCase, careProvided: 'none' | 'partial', by: 'receptionis
 export function declareIncomplete(folio: string, doctor: string, careProvided: 'none' | 'partial', reason = 'Consulta declarada incompleta'): DeclareIncompleteResponse {
   const c = own(folio, doctor);
   applyWindow(c);
-  return declare(c, careProvided, 'doctor', reason, doctor === DOCTOR ? DOCTOR_NAME : 'Dr. Demo Dos');
+  return declare(c, careProvided, 'doctor', reason, doctor === DOCTOR ? DOCTOR_NAME : 'Dra. Demo Dos');
 }
 
 export function declareIncompleteByReception(folio: string, careProvided: 'none' | 'partial', reason = 'Consulta declarada incompleta'): DeclareIncompleteResponse {
@@ -206,7 +206,7 @@ export function receptionInProgress(): ReceptionInProgressItem[] {
   return [...cases.values()]
     .filter((c) => c.state === 'in_progress' || (c.state === 'none' && c.arrived && c.status === 2 && now() < c.startMs + 24 * HOUR))
     .map((c) => ({
-      folio: c.folio, patient: c.patient, doctor: c.doctor === DOCTOR ? DOCTOR_NAME : 'Dr. Demo Dos', room: 'Consultorio 1', startAt: toOffsetIso(new Date(c.startMs)),
+      folio: c.folio, patient: c.patient, doctor: c.doctor === DOCTOR ? DOCTOR_NAME : 'Dra. Demo Dos', room: 'Consultorio 1', startAt: toOffsetIso(new Date(c.startMs)),
       startedAt: c.state === 'none' ? null : toOffsetIso(new Date(c.startedMs ?? now())), arrivedAt: c.arrived ? toOffsetIso(new Date(c.startMs - 5 * 60_000)) : null,
       windowEndsAt: toOffsetIso(new Date(c.startMs + 24 * HOUR)), canDeclare: c.state === 'none' ? now() >= c.startMs : true,
     }));
@@ -215,7 +215,7 @@ export function receptionInProgress(): ReceptionInProgressItem[] {
 function view(c: MockCase): PrescriptionView {
   return {
     prescriptionFolio: c.prescriptionFolio!, issuedAt: toOffsetIso(new Date(c.issuedMs!)), appointmentFolio: c.folio, patientId: c.patientId, outcome: c.data.outcome, specialty: 'Medicina general',
-    doctor: c.doctor === DOCTOR ? DOCTOR_NAME : 'Dr. Demo Dos', doctorLicense: 'CED-0000001', patient: c.patient, patientAgeYears: c.age, weightKg: c.data.weightKg, heightM: c.data.heightM,
+    doctor: c.doctor === DOCTOR ? DOCTOR_NAME : 'Dra. Demo Dos', doctorLicense: 'CED-0000001', patient: c.patient, patientAgeYears: c.age, weightKg: c.data.weightKg, heightM: c.data.heightM,
     findings: c.data.findings, diagnosis: c.data.diagnosis ?? '', treatment: c.data.treatment ?? '', treatmentDuration: c.data.treatmentDuration ?? '', observations: c.data.observations,
     medications: c.data.medications as MedicationLine[], services: c.data.services as ServiceLine[], allergies: c.allergies.map((description, i) => ({ lineNumber: i + 1, description })),
   };
@@ -313,7 +313,7 @@ const ageOn = (birth: string) => {
   return t.getUTCFullYear() - y - (t.getUTCMonth() + 1 < m || (t.getUTCMonth() + 1 === m && t.getUTCDate() < d) ? 1 : 0);
 };
 
-const SOURCE_TEXT = { patient: 'Reportado por el paciente', guardian: 'Reportado por el tutor', doctor: 'Medido por el médico en consulta' } as const;
+const SOURCE_TEXT = { patient: 'Reportado por el paciente', guardian: 'Reportado por el tutor', doctor: 'Registrado por el médico en consulta' } as const;
 const num = (n: number) => String(Number(n.toFixed(2)));
 
 // The record of one appointment of this doctor (UI-D03; D-24, D-122, D-142), in the front contract of Diego's branch. It follows usp_expediente_doctor: a folio that does not exist or is
@@ -331,7 +331,7 @@ export function doctorPatientFile(doctor: string, folio: string, date: string | 
   const live: HistoryRow[] = [...cases.values()]
     .filter((x) => x.patientId === patientId && (x.status === 6 || x.status === 8))
     .map((x) => ({
-      patientId, folio: x.folio, daysAgo: (now() - x.startMs) / (24 * HOUR), doctorIdentifier: x.doctor, doctor: x.doctor === DOCTOR ? DOCTOR_NAME : 'Dr. Demo Dos', specialty: 'Medicina general',
+      patientId, folio: x.folio, daysAgo: (now() - x.startMs) / (24 * HOUR), doctorIdentifier: x.doctor, doctor: x.doctor === DOCTOR ? DOCTOR_NAME : 'Dra. Demo Dos', specialty: 'Medicina general',
       status: x.status === 6 ? (6 as const) : (8 as const), prescriptionFolio: x.prescriptionFolio, diagnosis: x.status === 6 ? x.data.diagnosis : null,
     }));
   const all = [...fixedRecordHistory().filter((h) => h.patientId === patientId), ...live].sort((a, b) => a.daysAgo - b.daysAgo);

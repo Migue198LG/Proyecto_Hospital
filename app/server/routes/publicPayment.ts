@@ -3,7 +3,7 @@
 // mounted under /api/public, outside /api/staff). The person gives the appointment folio AND the 20-digit payment reference together; the answer is only the amount, the deadline and
 // the state, never a name, doctor, specialty or time. Every failed pair (unknown folio, wrong reference, bad format, a free appointment) is the same 404 PUBLIC_PAYMENT_NOT_FOUND, with the
 // same body, so an answer never says which half of the pair was wrong. It does NOT make the pair unguessable: folios and payment references are sequential today (005_procedimientos.sql), so
-// whoever knows one pair can try its neighbours; the attempt limits (publicLimiter.ts) are PROVISIONAL and only slow that guessing down, until the owner decides whether the references
+// whoever knows one pair can try its neighbours; the attempt limits (publicLimiter.ts) are PROVISIONAL and only the per-address one slows that guessing down (the per-folio failure counter never blocks a correct pair), until the owner decides whether the references
 // become random (open question B7/8; generation is not changed here). Both routes are POST so the folio and the reference never travel in a URL; the answers are never cached; the server
 // never logs them. A staff cookie used from outside the hospital counts as anonymous here (D-134). xd
 import { Router } from 'express';

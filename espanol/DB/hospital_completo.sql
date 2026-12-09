@@ -20910,7 +20910,7 @@ BEGIN
                                      CASE WHEN rc.estatura_cm IS NOT NULL AND rc.peso_kg IS NOT NULL THEN N', ' ELSE N'' END,
                                      CASE WHEN rc.peso_kg IS NULL THEN N'' WHEN rc.estatura_cm IS NULL THEN CONCAT(N'Peso ', CONVERT(nvarchar(12), CONVERT(float, rc.peso_kg)), N' kg')
                                           ELSE CONCAT(N'peso ', CONVERT(nvarchar(12), CONVERT(float, rc.peso_kg)), N' kg') END),
-               N'Medido por el médico en consulta', rc.fecha_emision, CAST(1 AS bit)
+               N'Registrado por el médico en consulta', rc.fecha_emision, CAST(1 AS bit)
         FROM dbo.receta AS rc JOIN dbo.cita AS c ON c.id_cita = rc.id_cita
         WHERE c.id_paciente = @id_paciente AND rc.estado = 'issued' AND (rc.estatura_cm IS NOT NULL OR rc.peso_kg IS NOT NULL)
     ) AS h
