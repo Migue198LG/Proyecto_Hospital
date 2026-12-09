@@ -135,6 +135,15 @@ Every error it prints is a place where your front still uses your old contract. 
 | Ficha, history (`final/medico/ficha/history.ts`) | You received the whole history and cut it to 3 yourself | Without `?date=` the server already returns only the last 3. "Ver otros" must call the route again with `?date=YYYY-MM-DD`. Rows with `statusCode` 8 are incomplete consultations: show them as such, not as ordinary previous consultations. |
 | Ficha, service result | Not available before | `GET /api/staff/doctor/patients/:patientId/service-results/:requestId` now exists. If the canvas shows "Ver resultado", use it. |
 
+Then fix these front points that the review of your commit 23d89d5 found:
+
+| File in `app/web/src/` | What to change |
+| --- | --- |
+| `final/medico/consulta/components/allergy-field.ts` | Delete it. The field must not call the API (rules 2 and 4). The allergies become lines of the consultation in progress, like the medication lines: the form keeps them and the autosave sends them as `allergies`. |
+| `paciente-caso/` | After an error, enable the button again (it stays dead on "Enviando…") and show the Spanish message of the error (rule 13). In `view.ts`, remove `.catch(() => undefined)`. |
+| `acceso-linea/` | Remove the submit code that nothing uses anymore (rule 10). The page only limits by the folio and the payment reference (D-139); do not limit it to patients without an account unless the owner decides so. |
+| `final/medico/perfil/components/schedule.ts` | Make sure the four points of A1 are done; the review found only one. |
+
 Delete the client functions you no longer use (`publicLine`, `payPublicLine`, `chooseCaseRefund`, `recordAllergy`), then run the checks of section 5, commit, and push:
 
 ```bash
