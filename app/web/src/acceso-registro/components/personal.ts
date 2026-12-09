@@ -40,10 +40,10 @@ export function personal(a: RegisterActions): HTMLElement {
     field({
       id: 'curp', label: 'CURP', value: f.curp, error: state.errors.curp, placeholder: 'LOGM850315MDFPRR09',
       hint: 'Tiene 18 letras y números. Sirve para que cada paciente tenga una sola cuenta.',
-      attrs: { maxlength: '18', autocapitalize: 'characters', spellcheck: 'false' },
+      inputClass: 'tracking-[0.04em]', attrs: { maxlength: '18', autocapitalize: 'characters', spellcheck: 'false' },
       onInput: (v) => a.onField('curp', v.toUpperCase()),
     }),
-    select({ id: 'gender', label: 'Género (opcional)', value: f.gender, options: GENDERS, autocomplete: 'sex', onChange: (v) => a.onField('gender', v) }),
-    field({ id: 'phone', label: 'Teléfono (opcional)', type: 'tel', value: f.phone, placeholder: '55 1234 5678', autocomplete: 'tel', inputmode: 'tel', onInput: (v) => a.onField('phone', v) }),
+    select({ id: 'gender', label: 'Género', optional: true, value: f.gender, options: GENDERS, autocomplete: 'sex', onChange: (v) => a.onField('gender', v) }),
+    field({ id: 'phone', label: 'Teléfono', optional: true, type: 'tel', value: f.phone, placeholder: '55 1234 5678', autocomplete: 'tel', inputmode: 'tel', onInput: (v) => a.onField('phone', v) }),
   ]);
 }

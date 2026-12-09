@@ -100,3 +100,12 @@ export const DIALOG =
 export const DIALOG_TITLE = 'text-2xl leading-snug font-semibold';
 export const DIALOG_BODY = 'mt-4 flex flex-col gap-4';
 export const DIALOG_ACTS = 'mt-4 flex flex-wrap items-center gap-x-7 gap-y-2 border-t border-line-soft pt-3';
+/** The help under a numbered question, indented so it starts under the title (.sec .help). xd */
+export const SECTION_HELP_INDENT = '-mt-2 max-w-[calc(70ch+40px)] pl-10 text-sm text-ink-soft';
+/** A pending project fact (address, telephone): purple, weight 500, a thin dashed underline (.doc-ref). xd */
+export const DOC_REF = 'font-medium text-doc underline decoration-dashed decoration-1 underline-offset-3';
+/** FORM_ACTS that sticks to the bottom of a phone screen (under 700 px wide, at least 600 px high), on paper, never a shadow. xd */
+export const FORM_ACTS_STICKY =
+  'flex flex-wrap items-center gap-x-7 gap-y-2 border-t-2 border-line pt-7 max-[700px]:[@media(min-height:600px)]:sticky ' +
+  'max-[700px]:[@media(min-height:600px)]:bottom-0 max-[700px]:[@media(min-height:600px)]:z-3 max-[700px]:[@media(min-height:600px)]:-mx-4 ' +
+  'max-[700px]:[@media(min-height:600px)]:bg-paper max-[700px]:[@media(min-height:600px)]:px-4 max-[700px]:[@media(min-height:600px)]:py-3';

@@ -16,7 +16,7 @@ export function loginData(a: RegisterActions): HTMLElement {
     }),
     // The two passwords side by side when the form is wider than 520 px. xd
     el('div', { class: 'grid grid-cols-1 gap-x-5 gap-y-4 @min-[521px]:grid-cols-2' }, [passwordField({
-      id: 'password', label: 'Contraseña', value: f.password, shown: state.shown, caps: state.caps, autocomplete: 'new-password',
+      id: 'password', label: 'Contraseña', value: f.password, shown: state.shown, caps: state.caps, autocomplete: 'new-password', controls: 'password2',
       error: state.errors.password, onInput: (v) => a.onField('password', v), onToggle: a.onToggle, onCaps: a.onCaps,
     }),
     field({
