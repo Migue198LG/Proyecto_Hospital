@@ -13,14 +13,20 @@ export const ACTION_PRIMARY = `${PRIMARY_HEAD} px-1.5 text-lg ${PRIMARY_TAIL}`;
 /** The same primary action in a dense place (filters, rows). xd */
 export const ACTION_PRIMARY_SM = `${PRIMARY_HEAD} px-4.5 text-base ${PRIMARY_TAIL}`;
 /** Secondary action: ink text with a thin underline. xd */
-export const ACTION_QUIET =
-  'inline-flex min-h-12 cursor-pointer items-center justify-center w-fit px-1 text-base leading-tight font-medium text-ink ' +
+const QUIET_HEAD = 'inline-flex min-h-12 cursor-pointer items-center justify-center w-fit';
+const QUIET_TAIL =
+  'text-base leading-tight font-medium text-ink ' +
   `underline decoration-line underline-offset-4 hover:text-mint hover:decoration-mint ${FOCUS_INK} ` +
   'disabled:cursor-progress disabled:text-ink-soft aria-disabled:cursor-progress aria-disabled:text-ink-soft';
+export const ACTION_QUIET = `${QUIET_HEAD} px-1 ${QUIET_TAIL}`;
+/** The same secondary action beside ACTION_PRIMARY_SM, with its padding. xd */
+export const ACTION_QUIET_SM = `${QUIET_HEAD} px-4.5 ${QUIET_TAIL}`;
 const LINK_BOX = 'inline-flex cursor-pointer items-center whitespace-nowrap text-base';
 const LINK_LOOK = 'text-mint underline underline-offset-3 hover:text-mint-deep';
 /** A link that acts (navigation styled as an action). xd */
 export const LINK_ACTION = `${LINK_BOX} min-h-12 font-medium ${LINK_LOOK}`;
+/** The same link at 18 px, for the public home page. xd */
+export const LINK_ACTION_LG = `inline-flex min-h-12 cursor-pointer items-center whitespace-nowrap text-lg font-medium ${LINK_LOOK}`;
 /** The same link inside a list row. xd */
 export const LINK_ROW = `${LINK_BOX} min-h-11 font-medium ${LINK_LOOK}`;
 /** The bolder link of the access pages. xd */
