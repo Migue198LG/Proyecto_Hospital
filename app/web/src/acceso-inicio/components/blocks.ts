@@ -2,19 +2,25 @@
 // Fixed blocks of the home: hero, «De hoy a su consulta», specialties and services, and «Su visita».
 import { el } from '../../ui/dom.js';
 import { formatMoney } from '../../ui/format.js';
+import { LINK_ACTION, LINK_ACTION_LG } from '../../ui/look-form.js';
 import { state } from '../state.js';
 
-const H2 = 'text-2xl font-semibold';
-const BLOCK = 'flex flex-col gap-4 border-t border-line-soft py-10';
-const LINK = 'font-medium text-mint underline underline-offset-4';
+/** Each block of the home: a 2 px line above (none on the first), 64 px above and below; its grids answer to the block's width. xd */
+export const BLOCK = '@container flex flex-col gap-7 border-t-2 border-line py-16 first:border-t-0';
+export const H2 = 'text-4xl font-semibold tracking-[-0.01em]';
+const INTRO = '-mt-3.5 max-w-[60ch] text-lg text-ink-soft';
+const H3 = 'text-xl font-semibold';
 
 export function hero(): HTMLElement {
-  return el('div', { class: 'flex flex-col gap-4' }, [
-    el('h1', { class: 'text-3xl font-semibold sm:text-4xl', text: 'Su cita médica, en línea y a su hora' }),
-    el('p', { class: 'text-lg', text: 'Elija especialidad, médico y horario, y pague en línea. El día de su cita, registre su llegada en recepción con una identificación oficial.' }),
-    el('ul', { class: 'flex list-disc flex-col gap-1 pl-6' }, ['Desde su teléfono o computadora', 'Para usted o un menor vinculado a su cuenta', 'Pago en línea, no en caja']
-      .map((t) => el('li', { text: t }))),
-    el('a', { class: LINK, text: 'Ver especialidades', attrs: { href: '#especialidades' } }),
+  // Title, text, link, then the list in one row (the canvas order); the stressed part of the title stays in ink (mint is only for actions). xd
+  return el('div', { class: 'flex min-w-0 grow-999 basis-115 flex-col gap-5.5' }, [
+    el('h1', { class: 'max-w-[15ch] text-[length:clamp(38px,5.4vw,64px)] leading-[1.04] font-normal tracking-[-0.02em] text-balance' }, [
+      'Su cita médica, ', el('span', { class: 'font-semibold', text: 'en línea y a su hora' }),
+    ]),
+    el('p', { class: 'max-w-[46ch] text-lg text-ink-soft', text: 'Elija especialidad, médico y horario, y pague en línea. El día de su cita, registre su llegada en recepción con una identificación oficial.' }),
+    el('a', { class: `${LINK_ACTION_LG} self-start`, text: 'Ver especialidades', attrs: { href: '#especialidades' } }),
+    el('ul', { class: 'flex list-disc flex-wrap gap-x-5.5 gap-y-2 text-base' }, ['Desde su teléfono o computadora', 'Para usted o un menor vinculado a su cuenta', 'Pago en línea, no en caja']
+      .map((t) => el('li', { class: 'ml-5', text: t }))),
   ]);
 }
 
@@ -28,12 +34,13 @@ const STEPS: [string, string, string, string][] = [
 export function steps(): HTMLElement {
   return el('section', { class: BLOCK, attrs: { 'aria-labelledby': 'steps-title' } }, [
     el('h2', { class: H2, text: 'De hoy a su consulta', attrs: { id: 'steps-title' } }),
-    el('p', { class: 'text-ink-soft', text: 'Por ejemplo, para una consulta el jueves 5 de noviembre a las 9:00 a. m.' }),
-    el('ol', { class: 'grid gap-4 md:grid-cols-3' }, STEPS.map(([time, when, title, text]) => el('li', { class: 'flex flex-col gap-1 rounded-lg bg-mint-bg p-4' }, [
-      el('span', { class: 'text-2xl font-semibold text-mint', text: time }),
+    el('p', { class: INTRO, text: 'Por ejemplo, para una consulta el jueves 5 de noviembre a las 9:00 a. m.' }),
+    // Three flat columns (one under 720 px of the block), the time large and in ink. xd
+    el('ol', { class: 'grid grid-cols-1 gap-6 @min-[721px]:grid-cols-3 @min-[721px]:gap-8' }, STEPS.map(([time, when, title, text]) => el('li', { class: 'flex flex-col gap-2' }, [
+      el('span', { class: 'text-[length:clamp(30px,3.4vw,44px)] leading-none font-semibold tracking-[-0.02em]', text: time }),
       el('span', { class: 'text-sm text-ink-soft', text: when }),
-      el('h3', { class: 'mt-2 font-semibold', text: title }),
-      el('p', { text }),
+      el('h3', { class: `mt-1 ${H3}`, text: title }),
+      el('p', { class: 'text-ink-soft', text }),
     ]))),
   ]);
 }
@@ -42,8 +49,9 @@ const SERVICES: [string, number][] = [['Electrocardiograma', 450], ['Ecocardiogr
 
 export function specialties(onPick: (id: number) => void): HTMLElement {
   const list = state.specialties.map((s) => {
-    const b = el('button', { class: 'flex min-h-11 w-full flex-col items-start rounded-md px-3 py-2 text-left hover:bg-mint-bg', attrs: { type: 'button' } }, [
-      el('span', { class: 'font-medium', text: s.name }),
+    // A flat row with a line below; the name turns mint and underlined on hover. xd
+    const b = el('button', { class: 'group flex min-h-16 w-full cursor-pointer flex-col items-start justify-center border-b border-line-soft py-2 text-left text-ink', attrs: { type: 'button' } }, [
+      el('span', { class: 'text-lg font-semibold group-hover:text-mint group-hover:underline group-hover:underline-offset-3', text: s.name }),
       el('span', { class: 'text-sm text-ink-soft', text: s.summary }),
       el('span', { class: 'sr-only', text: ': ver horarios' }),
     ]);
@@ -52,14 +60,18 @@ export function specialties(onPick: (id: number) => void): HTMLElement {
   });
   return el('section', { class: BLOCK, attrs: { id: 'especialidades', 'aria-labelledby': 'specialties-title' } }, [
     el('h2', { class: H2, text: 'Especialidades y servicios', attrs: { id: 'specialties-title' } }),
-    el('p', { class: 'text-ink-soft', text: 'Consultas de 7:00 a. m. a 9:00 p. m., y servicios que puede reservar en línea.' }),
-    el('div', { class: 'grid gap-8 md:grid-cols-2' }, [
-      el('div', {}, [el('h3', { class: 'mb-2 text-lg font-semibold', text: 'Especialidades' }), el('ul', { class: 'grid gap-1 sm:grid-cols-2' }, list)]),
-      el('div', { class: 'flex flex-col gap-3' }, [
-        el('h3', { class: 'text-lg font-semibold', text: 'Algunos servicios' }),
-        el('dl', {}, SERVICES.map(([name, price]) => el('div', { class: 'flex justify-between gap-4 border-b border-line-soft py-2' }, [el('dt', { text: name }), el('dd', { class: 'font-medium', text: formatMoney(price) })]))),
-        el('p', { class: 'text-sm text-ink-soft', text: 'Se compran por separado de la consulta y se pagan al reservarlos, desde el siguiente horario de 30 minutos hasta tres meses después.' }),
-        el('a', { class: LINK, text: 'Reservar un servicio', attrs: { href: '/final/iniciar-sesion.html' } }),
+    el('p', { class: INTRO, text: 'Consultas de 7:00 a. m. a 9:00 p. m., y servicios que puede reservar en línea.' }),
+    el('div', { class: 'grid grid-cols-1 gap-x-16 gap-y-10 @min-[821px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]' }, [
+      el('div', {}, [el('h3', { class: `mb-2.5 ${H3}`, text: 'Especialidades' }), el('ul', { class: 'grid grid-cols-1 gap-x-6 @min-[481px]:grid-cols-2' }, list)]),
+      el('div', { class: 'flex flex-col' }, [
+        el('h3', { class: `mb-2.5 ${H3}`, text: 'Algunos servicios' }),
+        el('dl', {}, SERVICES.map(([name, price]) => el('div', { class: 'flex min-h-16 items-baseline justify-between gap-4 border-b border-line-soft py-2' }, [
+          el('dt', { class: 'text-lg', text: name }), el('dd', { class: 'font-medium whitespace-nowrap', text: formatMoney(price) }),
+        ]))),
+        el('p', { class: 'mt-2 flex flex-wrap items-center gap-x-4 text-base text-ink-soft' }, [
+          el('span', { text: 'Se compran por separado de la consulta y se pagan al reservarlos, desde el siguiente horario de 30 minutos hasta tres meses después.' }),
+          el('a', { class: LINK_ACTION, text: 'Reservar un servicio', attrs: { href: '/final/iniciar-sesion.html' } }),
+        ]),
       ]),
     ]),
   ]);
@@ -74,13 +86,14 @@ const HOURS: [string, string, string][] = [
 export function visit(): HTMLElement {
   return el('section', { class: BLOCK, attrs: { id: 'visita', 'aria-labelledby': 'visit-title' } }, [
     el('h2', { class: H2, text: 'Su visita', attrs: { id: 'visit-title' } }),
-    el('div', { class: 'grid gap-8 md:grid-cols-2' }, [
-      el('div', {}, [el('h3', { class: 'mb-2 text-lg font-semibold', text: 'Cómo llegar' }), el('p', { class: 'text-ink-soft', text: 'Dirección y mapa: por definir.' })]),
+    el('div', { class: 'grid grid-cols-1 gap-x-16 gap-y-10 @min-[821px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]' }, [
+      el('div', {}, [el('h3', { class: `mb-1.5 ${H3}`, text: 'Cómo llegar' }), el('p', { class: 'max-w-[60ch] text-ink-soft', text: 'Dirección y mapa: por definir.' })]),
       el('div', {}, [
-        el('h3', { class: 'mb-2 text-lg font-semibold', text: 'Horarios' }),
-        el('dl', {}, HOURS.map(([name, note, hours]) => el('div', { class: 'flex justify-between gap-4 border-b border-line-soft py-2' }, [
-          el('dt', {}, [el('span', { class: 'block font-medium', text: name }), el('span', { class: 'text-sm text-ink-soft', text: note })]),
-          el('dd', { class: 'text-right', text: hours }),
+        el('h3', { class: `mb-1.5 ${H3}`, text: 'Horarios' }),
+        // The hours under a 2 px ink line: the name and its note at the left, the hours at the right. xd
+        el('dl', { class: 'border-t-2 border-ink' }, HOURS.map(([name, note, hours]) => el('div', { class: 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 border-b border-line-soft py-3' }, [
+          el('dt', { class: 'font-medium' }, [el('span', { class: 'block', text: name }), el('span', { class: 'block text-sm font-normal text-ink-soft', text: note })]),
+          el('dd', { class: 'text-right font-medium', text: hours }),
         ]))),
       ]),
     ]),

@@ -11,8 +11,8 @@ import { render, type ViewActions } from './view.js';
 
 const { main, live } = mountPublicFrame('full', [
   ['Agendar cita', '#agendar'], ['Especialidades', '#especialidades'], ['Su visita', '#visita'], ['Preguntas', '#preguntas'],
-  ['Pagar con línea de captura', '/final/pagar-linea-captura.html'], ['Iniciar sesión', '/final/iniciar-sesion.html'], ['Crear cuenta', '/final/crear-cuenta.html'],
-]);
+  ['Pagar con línea de captura', '/final/pagar-linea-captura.html'],
+], [['Iniciar sesión', '/final/iniciar-sesion.html'], ['Crear cuenta', '/final/crear-cuenta.html']]);
 
 const actions: ViewActions = {
   onSpecialty: choose,

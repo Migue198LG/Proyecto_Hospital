@@ -1,10 +1,10 @@
 // Owner: team front-acceso (UI-C00). Other teams change this file only through a reviewed PR.
 // «Preguntas frecuentes» and the help row of the home.
 import { el } from '../../ui/dom.js';
+import { LINK_ACTION_LG, LINK_INLINE } from '../../ui/look-form.js';
+import { BLOCK, H2 } from './blocks.js';
 
 type Part = string | string[];
-
-const LINK = 'font-medium text-mint underline underline-offset-4';
 
 const FAQ: [string, Part[]][] = [
   ['¿Cómo pago mi consulta?', [
@@ -27,31 +27,35 @@ const FAQ: [string, Part[]][] = [
 
 const part = (p: Part): HTMLElement => (typeof p === 'string'
   ? el('p', { text: p })
-  : el('ul', { class: 'list-disc pl-6' }, p.map((t) => el('li', { text: t }))));
+  : el('ul', { class: 'list-disc pl-5' }, p.map((t) => el('li', { text: t }))));
 
 export function faq(): HTMLElement {
-  const items = FAQ.map(([question, answer]) => el('details', { class: 'border-b border-line-soft py-2' }, [
-    el('summary', { class: 'min-h-11 cursor-pointer content-center font-medium', text: question }),
-    el('div', { class: 'flex flex-col gap-2 pb-2' }, answer.map(part)),
+  // One column of at most 860 px with a line above; each question has a line below and keeps the native marker (icons wait for the owner). xd
+  const items = FAQ.map(([question, answer]) => el('details', { class: 'border-b border-line-soft' }, [
+    el('summary', { class: 'min-h-15 cursor-pointer content-center py-2 text-lg font-medium', text: question }),
+    el('div', { class: 'flex max-w-[70ch] flex-col gap-2 pb-4.5 text-ink-soft' }, answer.map(part)),
   ]));
   // D-139: the payment of a consultation booked by reception for someone without an account.
   items[0]?.lastElementChild?.append(el('p', {}, [
     'Si recepción le agendó la cita y usted no tiene cuenta, vea ',
-    el('a', { class: LINK, text: 'Pagar con línea de captura', attrs: { href: '/final/pagar-linea-captura.html' } }),
+    el('a', { class: LINK_INLINE, text: 'Pagar con línea de captura', attrs: { href: '/final/pagar-linea-captura.html' } }),
     '.',
   ]));
-  return el('section', { class: 'flex flex-col gap-2 border-t border-line-soft py-10', attrs: { id: 'preguntas', 'aria-labelledby': 'faq-title' } }, [
-    el('h2', { class: 'mb-2 text-2xl font-semibold', text: 'Preguntas frecuentes', attrs: { id: 'faq-title' } }),
-    ...items,
+  return el('section', { class: BLOCK, attrs: { id: 'preguntas', 'aria-labelledby': 'faq-title' } }, [
+    el('h2', { class: H2, text: 'Preguntas frecuentes', attrs: { id: 'faq-title' } }),
+    el('div', { class: 'flex max-w-215 flex-col border-t border-line-soft' }, items),
   ]);
 }
 
 export function help(): HTMLElement {
-  return el('section', { class: 'flex flex-wrap items-center justify-between gap-4 rounded-lg bg-mint-bg p-6', attrs: { 'aria-labelledby': 'help-title' } }, [
-    el('div', {}, [
-      el('h2', { class: 'text-xl font-semibold', text: '¿Necesita ayuda para agendar?', attrs: { id: 'help-title' } }),
-      el('p', { text: 'Revise las preguntas frecuentes. Teléfono de contacto: por definir.' }),
+  // Another block, with no background: the title and text at the left, the link at the right. xd
+  return el('section', { class: BLOCK, attrs: { 'aria-labelledby': 'help-title' } }, [
+    el('div', { class: 'flex flex-wrap items-baseline justify-between gap-x-10 gap-y-3' }, [
+      el('div', {}, [
+        el('h2', { class: 'text-2xl font-semibold', text: '¿Necesita ayuda para agendar?', attrs: { id: 'help-title' } }),
+        el('p', { class: 'mt-1 text-lg text-ink-soft', text: 'Revise las preguntas frecuentes. Teléfono de contacto: por definir.' }),
+      ]),
+      el('a', { class: LINK_ACTION_LG, text: 'Ver preguntas frecuentes', attrs: { href: '#preguntas' } }),
     ]),
-    el('a', { class: LINK, text: 'Ver preguntas frecuentes', attrs: { href: '#preguntas' } }),
   ]);
 }
