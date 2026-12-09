@@ -88,6 +88,14 @@ export const HOUR_NAME = 'text-xl font-semibold';
 export const QUESTION = 'flex items-baseline gap-3 text-2xl leading-snug font-semibold';
 export const QUESTION_N = 'w-7 flex-none font-semibold text-mint';
 
+/** Grid of form fields: 240 px columns (reception), or 280 px (administration). xd */
+export const FIELD_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-x-6 gap-y-4.5';
+export const FIELD_GRID_WIDE = 'grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-x-6 gap-y-5';
+/** «Buscar» inside a field: the input grows, the button keeps its width. xd */
+export const SEARCH = 'flex gap-2';
+export const SEARCH_BTN =
+  'min-h-12 flex-none cursor-pointer rounded-md border border-line bg-paper px-4 text-base font-medium text-ink hover:border-ink-soft ' +
+  'hover:bg-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink';
 /** The text a «Leer más» or «¿Olvidó…?» disclosure opens: a 70-character column close under its summary (.more > div). xd */
 export const MORE_BODY = 'flex max-w-[70ch] flex-col gap-1.5 pb-1.5 leading-[1.45]';
 /** The «(opcional)» mark inside a label: grey and weight 400. xd */
