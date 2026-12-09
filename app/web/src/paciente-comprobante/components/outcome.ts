@@ -3,10 +3,11 @@
 import { el } from '../../ui/dom.js';
 import { addHours } from '../../ui/days.js';
 import { formatDate, formatDateTime, formatMoney, formatTime } from '../../ui/format.js';
-import { ACTION_PRIMARY, MORE_BODY, MORE_SUMMARY, MORE_TEXT } from '../../ui/look-form.js';
+import { ACTION_PRIMARY } from '../../ui/look-form.js';
 import { notice } from '../../ui/notice.js';
 import { FACT_ROW } from '../../paciente-comun/look.js';
 import { firstName, type Appointment } from '../../paciente-comun/records.js';
+import { more } from '../../paciente-comun/more.js';
 import { lowerFirst } from '../../paciente-comun/texts.js';
 import { state } from '../state.js';
 
@@ -36,11 +37,10 @@ export function settled(a: Appointment): HTMLElement {
       item('Si cancela', el('p', { text: 'Puede cancelarla en «Citas» antes de su inicio, sin reembolso, y pierde la cita sin costo.' })),
     ]);
   }
+  const bring = kid ? `Como la cita es de ${firstName(a.person)}, presente la identificación oficial de quien lo acompaña como tutor.` : 'Si la cita es de un menor, presente la identificación oficial de quien lo acompaña como tutor.';
+  const how = `Registre ${kid ? 'la' : 'su'} llegada entre 15 minutos antes y 15 minutos después de la hora de la consulta y presente una identificación oficial. ${bring}`;
   return el('ul', { class: 'flex flex-col pt-2' }, [
     item('Pagado', el('p', { text: `${formatMoney(a.price)}${state.paidAt ? ` el ${lowerFirst(formatDateTime(state.paidAt))}` : ''}` })),
-    item('Llegada', el('p', { text: `${win}, en recepción. Después, la cita se marca «No acudió», sin reembolso.` }), el('details', { class: MORE_TEXT }, [
-      el('summary', { class: MORE_SUMMARY, text: 'Leer más' }),
-      el('div', { class: MORE_BODY }, [el('p', { text: `Registre ${kid ? 'la' : 'su'} llegada entre 15 minutos antes y 15 minutos después de la hora de la consulta y presente una identificación oficial. ${kid ? `Como la cita es de ${firstName(a.person)}, presente la identificación oficial de quien lo acompaña como tutor.` : 'Si la cita es de un menor, presente la identificación oficial de quien lo acompaña como tutor.'}` })]),
-    ])),
+    item('Llegada', el('p', { text: `${win}, en recepción. Después, la cita se marca «No acudió», sin reembolso.` }), more('Leer más', 'Leer menos', [el('p', { text: how })])),
   ]);
 }

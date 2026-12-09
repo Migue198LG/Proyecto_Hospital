@@ -1,6 +1,7 @@
 // Owner: team front-paciente (UI-P01–UI-P16). Other teams change this file only through a reviewed PR.
 // A radio card: a native radio with a name, meta lines and an optional amount at the end, inside a <label>.
 import { el } from '../ui/dom.js';
+import { icon } from '../ui/icon.js';
 import {
   FIELD_ERROR, HOUR_NAME, OPT_END, OPT_META, OPT_NAME, QUESTION, QUESTION_N, RADIO_ROW, RADIO_ROW_END, RADIO_TILE, ROW_INPUT,
   TILE_BODY, TILE_INPUT, TILE_META, TILE_NAME,
@@ -15,6 +16,10 @@ export interface CardProps {
   title: string;
   meta?: string[];
   end?: string;
+  /** A tile's own row under a thin line: a grey label and its value (the next free date of a doctor). xd */
+  line?: [string, string];
+  /** Mark shown on the tile once it is chosen («Su elección»), with a check. xd */
+  chosenMark?: string;
   checked: boolean;
   disabled?: boolean;
   invalid?: string;
@@ -37,6 +42,14 @@ function tileBody(p: CardProps, hour: boolean): Node[] {
     el('span', { class: hour ? HOUR_NAME : TILE_NAME, text: p.title }),
     ...(p.meta ?? []).map((m) => el('span', { class: TILE_META, text: m })),
   ];
+  if (p.line) {
+    parts.push(el('span', { class: 'mt-2 flex flex-col border-t border-line-soft pt-2.5 text-base' }, [
+      el('span', { class: 'text-ink-soft', text: p.line[0] }), el('span', { class: 'font-medium', text: p.line[1] }),
+    ]));
+  }
+  if (p.chosenMark && p.checked) {
+    parts.push(el('span', { class: 'mt-2 inline-flex items-center gap-1.5 text-base font-semibold text-mint', attrs: { 'aria-hidden': 'true' } }, [icon('check', { size: 16 }), p.chosenMark]));
+  }
   if (p.end) parts.push(el('span', { class: 'text-md font-medium', text: p.end }));
   return [el('span', { class: TILE_BODY }, parts)];
 }
@@ -71,7 +84,7 @@ const LAYOUT: Record<CardLayout, string> = {
 /** A group of cards with its legend and error. xd */
 export function cardGroup(legend: string, cards: HTMLElement[], layout: CardLayout, error?: { id: string; text: string }): HTMLElement {
   const parts: Node[] = [el('legend', { class: 'sr-only', text: legend })];
-  if (error) parts.push(el('p', { class: FIELD_ERROR, text: error.text, attrs: { id: error.id } }));
+  if (error) parts.push(el('p', { class: FIELD_ERROR, attrs: { id: error.id } }, [icon('alert', { size: 16 }), el('span', { text: error.text })]));
   parts.push(el('div', { class: LAYOUT[layout] }, cards));
   return el('fieldset', { class: '@container min-w-0' }, parts);
 }

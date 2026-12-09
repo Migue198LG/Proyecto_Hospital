@@ -1,6 +1,7 @@
 // Owner: team front-paciente (UI-P03). Other teams change this file only through a reviewed PR.
 // «¿Qué día?»: a month list and one radio per day, with how many free starts it has.
 import { el } from '../../ui/dom.js';
+import { icon } from '../../ui/icon.js';
 import { addMonths, daysInMonth, weekday } from '../../ui/days.js';
 import { formatDay } from '../../ui/format.js';
 import { FIELD_ERROR } from '../../ui/look-form.js';
@@ -67,7 +68,7 @@ export function calendar(n: number, onMonth: (m: string) => void, onDay: (d: str
       el('p', { class: 'flex min-h-13 items-center text-md font-medium', text: state.day ? `Día elegido: ${formatDay(state.day)}` : 'Elija un día en el calendario.' }),
     ]),
   );
-  if (state.tried && !state.day) parts.push(el('p', { class: FIELD_ERROR, text: 'Elija un día para continuar.' }));
+  if (state.tried && !state.day) parts.push(el('p', { class: FIELD_ERROR }, [icon('alert', { size: 16 }), el('span', { text: 'Elija un día para continuar.' })]));
   parts.push(el('fieldset', { class: 'min-w-0' }, [el('legend', { class: 'sr-only', text: `Días de ${monthName(state.month)}` }), el('div', { class: 'grid grid-cols-7 gap-x-0 gap-y-2.5 pl-px' }, cells)]));
   return el('section', { class: SECTION, attrs: { 'aria-labelledby': 'q-day' } }, parts);
 }
