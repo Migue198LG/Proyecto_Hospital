@@ -33,6 +33,8 @@ export const LINK_ROW = `${LINK_BOX} min-h-11 font-medium ${LINK_LOOK}`;
 export const LINK_ACTION_STRONG = `${LINK_BOX} min-h-12 font-semibold ${LINK_LOOK}`;
 /** A link inside a sentence: it keeps the line's size and height. xd */
 export const LINK_INLINE = LINK_LOOK;
+/** A lone field that should not stretch across the page (640 px). xd */
+export const FIELD_MAX = 'max-w-160';
 /** «Leer más»: the disclosure (summary or button) after a help line, and the text it opens. xd */
 export const MORE_SUMMARY = 'inline-flex min-h-11 cursor-pointer items-center text-mint underline underline-offset-3';
 export const MORE_TEXT = 'text-sm text-ink-soft';

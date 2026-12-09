@@ -1,7 +1,7 @@
 // Owner: team front-admin (UI-A06). Other teams change this file only through a reviewed PR.
 // The rows of each log; the consultation history carries no clinical column (D-42).
 import type { AppointmentStatusLogItem, CatalogChangeLogItem, ConsultationHistoryLogItem } from '../../../../shared/contract.js';
-import { el } from '../../ui/dom.js';
+import { listRow } from '../../ui/list-row.js';
 import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
 
 const when = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
@@ -16,10 +16,7 @@ const FIELD: Record<string, string> = {
 };
 
 function item(title: string, lines: string[]): HTMLElement {
-  return el('li', { class: 'border-b border-line-soft py-3' }, [
-    el('p', { class: 'font-medium', text: title }),
-    ...lines.filter(Boolean).map((t) => el('p', { class: 'text-sm text-ink-soft', text: t })),
-  ]);
+  return listRow(title, lines.filter(Boolean), []);
 }
 
 // A system event has no user and no role worth repeating («Sistema (Sistema)»); roles read in Spanish xd

@@ -5,7 +5,8 @@ import { el } from './dom.js';
 import { ACTION_PRIMARY, ACTION_QUIET, FIELD_ERROR, FIELD_WRAP, HINT, INPUT, INPUT_LG, LABEL } from './look-form.js';
 import { INTRO_PORTAL, INTRO_STAFF, TITLE_PORTAL, TITLE_STAFF } from './look-frame.js';
 import { LOADING } from './look-list.js';
-import { NOTICE } from './notice.js';
+import { icon } from './icon.js';
+import { NOTICE, noticeIcon } from './notice.js';
 
 export { checkbox, radios, type CheckProps, type RadioProps } from './choices.js';
 export { focusFirstError, keepFocus } from './focus.js';
@@ -34,7 +35,16 @@ const MESSAGE: Record<'loading' | 'empty' | 'error' | 'ok', string> = {
 };
 
 export function message(kind: 'loading' | 'empty' | 'error' | 'ok', text: string): HTMLElement {
-  return el('p', { class: MESSAGE[kind], text, attrs: kind === 'error' ? { role: 'alert', tabindex: '-1' } : {} });
+  if (kind === 'error') {
+    return el('div', { class: `${MESSAGE.error} grid grid-cols-[22px_minmax(0,1fr)] gap-x-3`, attrs: { role: 'alert', tabindex: '-1' } }, [
+      noticeIcon('error'),
+      el('p', { text }),
+    ]);
+  }
+  if (kind === 'ok') {
+    return el('p', { class: `${MESSAGE.ok} flex items-start gap-2` }, [icon('check-circle', { size: 22, class: 'mt-0.5 text-ok-ink' }), el('span', { text })]);
+  }
+  return el('p', { class: MESSAGE[kind], text });
 }
 
 // The Spanish message the API sent; network failures already come as INTERNAL_ERROR with their own message.
