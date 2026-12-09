@@ -46,6 +46,8 @@ Each canvas page has a name in the canvas page list (for example `Citas · 1 · 
 
 The owner creates the four branches from `main`. Do not create them yourself.
 
+Current handoff (2026-12-08): [handoff-2026-12-08-pr51-and-style.md](../handoff-2026-12-08-pr51-and-style.md) explains how PR 51 is reworked, which numbers and files are reserved for the owner, and the order in which the front gets the look of the canvases.
+
 ### 2.1 Block 1 in detail: the patient according to the canvas and to what booking already is
 
 Agendar consulta is already Final from the second submission (`agendar.html`, steps 1 and 2). Use it as the reference for quality and style. The rest of the booking flow is the receipt: `comprobante.html` is still Provisional.
