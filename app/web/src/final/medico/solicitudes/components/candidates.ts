@@ -2,6 +2,7 @@
 // «Pedir la cancelación de una cita»: paid appointments still to come without a request, each with a link to the request form. xd
 import { el } from '../../../../ui/dom.js';
 import { formatDate } from '../../../../ui/format.js';
+import { LINK_ROW } from '../../../../ui/look-form.js';
 import { appointments } from '../../comun/citas.js';
 import { AHEAD_DAYS } from '../../comun/constantes.js';
 import { timeRange } from '../../comun/fechas.js';
@@ -24,7 +25,7 @@ export function renderCandidates(): HTMLElement {
         el('p', { class: 'text-sm text-ink-soft', text: timeRange(a.start, a.end) }),
         el('p', { class: 'text-sm text-ink-soft', text: `${a.patient}, folio ${a.folio}` }),
       ]),
-      selfStart(link('Pedir cancelación', apptHref('solicitud', a))),
+      selfStart(link('Pedir cancelación', apptHref('solicitud', a), LINK_ROW)),
     ]));
   return el('section', { class: 'mt-8', attrs: { 'aria-labelledby': 'solicitudes-nueva' } }, [
     el('h2', { class: 'text-lg font-semibold', text: 'Pedir la cancelación de una cita', attrs: { id: 'solicitudes-nueva' } }),

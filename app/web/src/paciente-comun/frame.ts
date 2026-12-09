@@ -32,7 +32,6 @@ function header(f: Omit<PatientFrame, 'main' | 'live'>, current: PatientPage): H
   });
   const out = el('button', { class: SIGN_OUT, text: 'Cerrar sesión', attrs: { type: 'button' } });
   out.addEventListener('click', () => void signOut().then(() => location.assign('/final/index.html')));
-  // The DOM order stays brand, who, menu; the classes put the menu in the header row from 1140 px. xd
   return el('header', { class: `${HEADER} print:hidden` }, [
     el('div', { class: HEADER_ROW }, [
       el('a', { class: BRAND, text: 'Hospital Callejas', attrs: { href: '/final/paciente/inicio.html' } }),

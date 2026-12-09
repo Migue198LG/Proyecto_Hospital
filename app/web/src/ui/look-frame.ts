@@ -11,14 +11,14 @@ export const HEADER_ROW = 'mx-auto flex min-h-17 max-w-310 flex-wrap items-cente
 export const HEADER_ROW_WIDE = 'mx-auto flex min-h-17 max-w-330 flex-wrap items-center gap-x-4 gap-y-2 px-4';
 export const BRAND = 'mr-3 flex min-h-12 items-center font-semibold text-ink';
 
-/** Main menu of the patient portal: below the brand on narrow screens, in the header row from 1140 px. xd */
-export const TOP_NAV = 'order-3 w-full min-[1140px]:order-2 min-[1140px]:w-auto';
+/** Main menu of the patient portal: its own full-width row under the brand and who, so the visual order matches the DOM. xd */
+export const TOP_NAV = 'w-full';
 export const TOP_NAV_LIST = 'flex flex-wrap gap-0.5';
 export const TOP_NAV_LINK =
   'flex min-h-12 items-center whitespace-nowrap border-b-3 border-transparent px-3 text-base text-ink-soft hover:text-ink ' +
   'aria-[current=page]:border-mint aria-[current=page]:font-medium aria-[current=page]:text-ink';
 /** Who is signed in and «Cerrar sesión» in the patient header. xd */
-export const WHO_PORTAL = 'order-2 ml-auto flex items-center gap-4 text-base text-ink-soft min-[1140px]:order-3';
+export const WHO_PORTAL = 'ml-auto flex items-center gap-4 text-base text-ink-soft';
 
 /** Doctor's and staff header: who is signed in, at the right. xd */
 export const WHO_STAFF = 'ml-auto flex flex-wrap items-center gap-4 text-sm text-ink-soft';

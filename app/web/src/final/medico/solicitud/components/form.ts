@@ -1,6 +1,7 @@
 // Owner: team front-medico (UI-D06). Other teams change this file only through a reviewed PR. xd
 // The request form: a required reason of up to 300 characters, sent before the start of the appointment (D-122). xd
 import { el } from '../../../../ui/dom.js';
+import { LINK_ACTION } from '../../../../ui/look-form.js';
 import { doctorPage } from '../../comun/reglas.js';
 import { link } from '../../comun/piezas.js';
 import { MAX_REASON, state } from '../state.js';
@@ -25,7 +26,7 @@ export function renderForm(p: FormProps): HTMLElement {
   if (state.error) parts.push(el('p', { class: 'text-sm text-error', text: state.error, attrs: { id: 'motivo-error' } }));
   const form = el('form', { class: 'mt-4 flex max-w-xl flex-col gap-2', attrs: { novalidate: '' } }, [
     ...parts,
-    el('div', { class: 'mt-2 flex flex-wrap items-center gap-4' }, [send, link('Cancelar', doctorPage('solicitudes'))]),
+    el('div', { class: 'mt-2 flex flex-wrap items-center gap-4' }, [send, link('Cancelar', doctorPage('solicitudes'), LINK_ACTION)]),
   ]);
   form.addEventListener('submit', (event) => {
     event.preventDefault();

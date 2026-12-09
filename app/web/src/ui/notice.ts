@@ -10,11 +10,11 @@ const LINKS = '[&_a]:font-medium [&_a]:text-current [&_a]:underline [&_a]:underl
 /** The box of each kind; an error box can take the focus, so its ring is drawn in ink. xd */
 export const NOTICE: Record<NoticeKind, string> = {
   info: `${BOX} border-info-line bg-info-bg text-info ${LINKS}`,
-  warn: `${BOX} border-line bg-paper text-ink ${LINKS}`,
+  warn: `${BOX} border-line bg-paper text-ink ${LINKS} [&_strong]:text-amber`,
   error: `${BOX} border-error-line bg-error-bg text-error focus:outline-3 focus:outline-offset-2 focus:outline-ink ${LINKS}`,
 };
 
-/** The first line of a notice; in a warning it carries the amber. xd */
+/** The first line of a notice; in a warning it carries the amber, as a bold part of its body does. xd */
 export const NOTICE_TITLE: Record<NoticeKind, string> = {
   info: 'font-semibold',
   warn: 'font-semibold text-amber',

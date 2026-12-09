@@ -12,7 +12,7 @@ export function flowSteps(label: string, steps: { name: string; href?: string }[
     const text = `${i + 1}. ${s.name}`;
     if (i === current) return el('li', { class: `${STEP} border-mint font-semibold text-ink`, text, attrs: { 'aria-current': 'step' } });
     if (s.href && i < current) {
-      return el('li', { class: `${STEP} border-line` }, [el('a', { class: 'flex min-h-12 flex-col justify-end text-ink hover:text-mint', text, attrs: { href: s.href } })]);
+      return el('li', { class: `${STEP} border-line` }, [el('a', { class: 'flex min-h-12 flex-col justify-end text-mint underline underline-offset-3 hover:text-mint-deep', text, attrs: { href: s.href } })]);
     }
     return el('li', { class: `${STEP} ${i < current ? 'border-line text-ink' : 'border-line-soft text-ink-soft'}`, text });
   }))]);

@@ -2,7 +2,7 @@
 // Status texts of the doctor's pages and their tone (the shared tones of ui/look-list.ts); mint is kept for actions, so no status uses it. xd
 import type { DoctorCancellationRequestItem } from '../../../../../shared/contract.js';
 import { formatTime } from '../../../ui/format.js';
-import { STATUS_TONE, TONE_TEXT, type Tone } from '../../../ui/look-list.js';
+import { STATUS_TONE, type Tone } from '../../../ui/look-list.js';
 import type { Appt } from './citas.js';
 import { STATUS_PAID } from './reglas.js';
 
@@ -12,9 +12,6 @@ export interface StatusText {
   text: string;
   tone: Tone;
 }
-
-/** Text color of each tone, for the legend of Agenda. xd */
-export const TONE_CLASS = TONE_TEXT;
 
 /** Status as the doctor reads it: «Por cerrar», «En consulta» and «Llegó» refine status 2 (paid); otherwise the server's text. xd */
 export function apptStatus(a: Appt): StatusText {

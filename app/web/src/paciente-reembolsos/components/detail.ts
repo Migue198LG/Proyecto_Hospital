@@ -3,6 +3,7 @@
 import type { RefundItem } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { formatDateTime, formatMoney, formatTime } from '../../ui/format.js';
+import { TONE_TEXT } from '../../ui/look-list.js';
 import { lowerFirst, sentence } from '../../paciente-comun/texts.js';
 import { ORIGIN } from '../state.js';
 import { summaryRow } from './summary.js';
@@ -54,7 +55,7 @@ export function detail(r: RefundItem, many: boolean, onList: () => void): HTMLEl
       el('ol', { class: 'flex flex-col gap-3' }, steps(r).map(([name, text, st, ok], i) => el('li', { class: 'flex gap-3' }, [
         el('span', { class: 'w-8 shrink-0 text-lg font-semibold text-ink-soft', text: String(i + 1), attrs: { 'aria-hidden': 'true' } }),
         el('div', { class: 'min-w-0 flex-1' }, [el('p', { class: 'font-medium', text: name }), el('p', { class: 'text-sm', text })]),
-        el('span', { class: `text-sm font-medium ${ok ? 'text-mint' : 'text-ink-soft'}`, text: st }),
+        el('span', { class: `text-sm font-medium ${ok ? TONE_TEXT.done : 'text-ink-soft'}`, text: st }),
       ]))),
     ]),
     el('div', { class: 'flex flex-wrap gap-x-6' }, [

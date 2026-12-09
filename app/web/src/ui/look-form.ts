@@ -4,25 +4,29 @@
 const FOCUS_INK = 'focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink';
 
 /** Primary action: mint text with a thick underline, never a filled button. xd */
-export const ACTION_PRIMARY =
-  'inline-flex min-h-12 cursor-pointer items-center justify-center w-fit border-b-3 border-mint px-1.5 text-lg leading-tight ' +
-  `font-semibold text-mint-deep transition-colors hover:border-mint-deep hover:bg-mint-bg ${FOCUS_INK} ` +
+const PRIMARY_HEAD = 'inline-flex min-h-12 cursor-pointer items-center justify-center w-fit border-b-3 border-mint';
+const PRIMARY_TAIL =
+  `leading-tight font-semibold text-mint-deep transition-colors hover:border-mint-deep hover:bg-mint-bg ${FOCUS_INK} ` +
   'disabled:cursor-progress disabled:border-line disabled:text-ink-soft aria-disabled:cursor-progress aria-disabled:border-line ' +
   'aria-disabled:text-ink-soft motion-reduce:transition-none';
+export const ACTION_PRIMARY = `${PRIMARY_HEAD} px-1.5 text-lg ${PRIMARY_TAIL}`;
 /** The same primary action in a dense place (filters, rows). xd */
-export const ACTION_PRIMARY_SM = ACTION_PRIMARY.replace('px-1.5 text-lg', 'px-4.5 text-base');
+export const ACTION_PRIMARY_SM = `${PRIMARY_HEAD} px-4.5 text-base ${PRIMARY_TAIL}`;
 /** Secondary action: ink text with a thin underline. xd */
 export const ACTION_QUIET =
   'inline-flex min-h-12 cursor-pointer items-center justify-center w-fit px-1 text-base leading-tight font-medium text-ink ' +
   `underline decoration-line underline-offset-4 hover:text-mint hover:decoration-mint ${FOCUS_INK} ` +
   'disabled:cursor-progress disabled:text-ink-soft aria-disabled:cursor-progress aria-disabled:text-ink-soft';
+const LINK_BOX = 'inline-flex cursor-pointer items-center whitespace-nowrap text-base';
+const LINK_LOOK = 'text-mint underline underline-offset-3 hover:text-mint-deep';
 /** A link that acts (navigation styled as an action). xd */
-export const LINK_ACTION =
-  'inline-flex min-h-12 cursor-pointer items-center whitespace-nowrap text-base font-medium text-mint underline underline-offset-3 hover:text-mint-deep';
+export const LINK_ACTION = `${LINK_BOX} min-h-12 font-medium ${LINK_LOOK}`;
 /** The same link inside a list row. xd */
-export const LINK_ROW = LINK_ACTION.replace('min-h-12', 'min-h-11');
+export const LINK_ROW = `${LINK_BOX} min-h-11 font-medium ${LINK_LOOK}`;
 /** The bolder link of the access pages. xd */
-export const LINK_ACTION_STRONG = LINK_ACTION.replace('font-medium', 'font-semibold');
+export const LINK_ACTION_STRONG = `${LINK_BOX} min-h-12 font-semibold ${LINK_LOOK}`;
+/** A link inside a sentence: it keeps the line's size and height. xd */
+export const LINK_INLINE = LINK_LOOK;
 /** «Leer más»: the disclosure (summary or button) after a help line, and the text it opens. xd */
 export const MORE_SUMMARY = 'inline-flex min-h-11 cursor-pointer items-center text-mint underline underline-offset-3';
 export const MORE_TEXT = 'text-sm text-ink-soft';
@@ -52,10 +56,10 @@ export const LEGEND_QUESTION = 'mb-1.5 p-0 text-2xl leading-snug font-semibold';
 const CHOICE_FOCUS = 'has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 has-focus-visible:outline-ink';
 const CHOICE_OFF = 'has-disabled:cursor-not-allowed has-disabled:text-ink-off';
 /** Option row: a native radio or checkbox, its name and meta, and an optional end column. xd */
-export const RADIO_ROW =
-  'group grid min-h-16 cursor-pointer grid-cols-[22px_minmax(0,1fr)] items-center gap-x-3.5 border-b border-line-soft p-3 ' +
-  `hover:bg-hover has-checked:bg-mint-bg ${CHOICE_FOCUS} ${CHOICE_OFF}`;
-export const RADIO_ROW_END = RADIO_ROW.replace('grid-cols-[22px_minmax(0,1fr)]', 'grid-cols-[22px_minmax(0,1fr)_auto]');
+const RADIO_ROW_REST =
+  `items-center gap-x-3.5 border-b border-line-soft p-3 hover:bg-hover has-checked:bg-mint-bg ${CHOICE_FOCUS} ${CHOICE_OFF}`;
+export const RADIO_ROW = `group grid min-h-16 cursor-pointer grid-cols-[22px_minmax(0,1fr)] ${RADIO_ROW_REST}`;
+export const RADIO_ROW_END = `group grid min-h-16 cursor-pointer grid-cols-[22px_minmax(0,1fr)_auto] ${RADIO_ROW_REST}`;
 export const ROW_INPUT = 'm-0 size-5.5 accent-mint focus-visible:outline-none';
 export const OPT_NAME = 'block text-lg group-has-checked:font-medium';
 export const OPT_META = 'block text-base text-ink-soft';

@@ -1,10 +1,10 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
 // Small pieces of the doctor's pages built with el(): title, notes, alerts, status labels, links, «Leer más» and a busy button. xd
 import { el } from '../../../ui/dom.js';
-import { LINK_ACTION, MORE_SUMMARY, MORE_TEXT } from '../../../ui/look-form.js';
+import { LINK_INLINE, MORE_SUMMARY, MORE_TEXT } from '../../../ui/look-form.js';
 import { INTRO_STAFF, TITLE_STAFF } from '../../../ui/look-frame.js';
 import { statusChip } from '../../../ui/look-list.js';
-import { NOTICE } from '../../../ui/notice.js';
+import { NOTICE, notice } from '../../../ui/notice.js';
 import { UNAVAILABLE } from './constantes.js';
 import type { StatusText } from './estado.js';
 
@@ -18,9 +18,9 @@ export function pageTitle(title: string, intro?: string): HTMLElement {
   return el('div', {}, parts);
 }
 
-/** A note box: 'info' is the blue note, 'warn' keeps the amber as text on paper. Children may mix text and elements (bold parts). xd */
+/** A note box (the shared notice): 'info' is the blue note; 'warn' is ink on paper and only its bold part is amber. xd */
 export function note(children: (Node | string)[], kind: 'info' | 'warn' = 'info'): HTMLElement {
-  return el('div', { class: `${SPACED} ${NOTICE[kind]}` }, [el('p', { class: kind === 'warn' ? 'text-amber' : '' }, children)]);
+  return notice(kind, children, { class: SPACED });
 }
 
 /** An error the person must read; focusable so a page can move the focus to it. xd */
@@ -30,8 +30,8 @@ export const alertBox = (text: string): HTMLElement =>
 /** A status chip in its tone (never mint). xd */
 export const statusLabel = (s: StatusText): HTMLElement => statusChip(s.text, s.tone);
 
-/** A navigation link styled as an action; a list row passes its smaller class. xd */
-export const link = (text: string, href: string, cls = LINK_ACTION): HTMLAnchorElement => el('a', { class: cls, text, attrs: { href } });
+/** A navigation link: inline in a sentence by default; a standalone action, a list row or a breadcrumb passes its class. xd */
+export const link = (text: string, href: string, cls = LINK_INLINE): HTMLAnchorElement => el('a', { class: cls, text, attrs: { href } });
 
 /** A section whose data have no endpoint yet; it never shows simulated data. xd */
 export function unavailableSection(title: string, id: string): HTMLElement {
