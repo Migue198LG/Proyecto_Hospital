@@ -2,6 +2,9 @@
 // «Su cita»: what was chosen so far, the price and the payment term.
 import { el } from '../../ui/dom.js';
 import { formatDay, formatMoney } from '../../ui/format.js';
+import { MORE_SUMMARY, MORE_TEXT } from '../../ui/look-form.js';
+import { docAside } from '../../paciente-comun/doc.js';
+import { switchText } from '../../paciente-comun/more.js';
 import { chosenDoctor, chosenSpecialty, followUp, state } from '../state.js';
 import { hourText } from './hours.js';
 
@@ -15,22 +18,19 @@ export function summary(personName: string): HTMLElement {
     ['Paciente', personName], ['Especialidad', chosenSpecialty()?.name], ['Médico', chosenDoctor()?.name],
     ['Fecha', state.day ? formatDay(state.day) : undefined], ['Horario', state.day && state.hour !== undefined ? hourText(state.day, state.hour) : undefined],
   ];
-  const parts: Node[] = [
-    el('div', { class: 'flex flex-wrap items-baseline justify-between gap-2' }, [el('h2', { class: 'text-xl font-semibold', text: 'Su cita' }), el('span', { class: 'text-sm text-ink-soft', text: 'Folio: se asigna al confirmar' })]),
-    el('dl', {}, rows.map(([k, v]) => el('div', { class: 'flex flex-wrap justify-between gap-x-4 border-b border-line-soft py-2' }, [
-      el('dt', { class: 'text-ink-soft', text: k }), el('dd', { class: v ? 'font-medium' : 'text-ink-soft', text: v ?? 'Sin elegir' }),
-    ]))),
-    el('p', { class: 'flex justify-between text-lg' }, [el('span', { text: 'Consulta' }), el('strong', { text: total() })]),
-    el('p', { class: 'text-sm', text: followUp() ? 'Sin costo: no hay línea de captura ni plazo de pago.' : 'Tendrá 8 horas para pagarla.' }),
-  ];
+  const extra: Node[] = [];
   if (!followUp()) {
-    parts.push(el('details', { class: 'text-sm' }, [
-      el('summary', { class: 'min-h-11 cursor-pointer content-center font-medium text-mint', text: 'Leer más sobre el pago' }),
-      el('ul', { class: 'list-disc pl-6' }, [
+    const toggle = el('summary', { class: MORE_SUMMARY, text: 'Leer más sobre el pago' });
+    const box = el('details', { class: MORE_TEXT }, [
+      toggle,
+      el('ul', { class: 'mb-1 flex list-disc flex-col gap-1.5 pl-4.5 text-ink' }, [
         'Al confirmar recibirá una línea de captura (referencia de pago) para pagar en línea.', 'Las 8 horas cuentan desde que confirma la cita.',
         'Si no paga a tiempo, la cita se cancela por falta de pago y el horario queda libre para otra persona.', 'La consulta no se paga en caja.',
       ].map((t) => el('li', { text: t }))),
-    ]));
+    ]);
+    switchText(box, toggle, 'Leer más sobre el pago', 'Leer menos');
+    extra.push(box);
   }
-  return el('aside', { class: 'flex flex-col gap-3 rounded-lg border border-line-soft p-5', attrs: { 'aria-label': 'Su cita' } }, parts);
+  const payLine = followUp() ? 'Sin costo: no hay línea de captura ni plazo de pago.' : 'Tendrá 8 horas para pagarla.';
+  return docAside({ label: 'Su cita', title: 'Su cita', meta: 'Folio: se asigna al confirmar', rows, sum: ['Consulta', total()], payLine }, extra);
 }
