@@ -41,7 +41,7 @@ export function header(r: Rec): HTMLElement {
   ]);
 }
 
-export const health = (r: Rec): HTMLElement => section('Salud', r.health.map((x) => item(`${KIND[x.kind]}: ${x.description}`, [
+export const health = (r: Rec): HTMLElement => section('Datos de salud', r.health.map((x) => item(`${KIND[x.kind]}: ${x.description}`, [
   `${x.source}; ${when(x.recordedAt)}${x.active ? '' : '; inactivo'}`,
 ])), 'Sin datos de salud.');
 

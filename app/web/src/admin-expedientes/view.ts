@@ -16,10 +16,10 @@ export interface ViewActions {
 
 export function render(main: HTMLElement, a: ViewActions): void {
   const form = el('form', { class: FILTERS, attrs: { novalidate: '' } }, [
-    el('div', { class: FIELD_GROW }, [field({ id: 'patient', label: 'Número de paciente', type: 'number', value: state.patientId, error: state.error, onInput: a.onPatient, action: { text: 'Consultar', type: 'submit' } })]),
+    el('div', { class: FIELD_GROW }, [field({ id: 'patient', label: 'Número de paciente', type: 'number', value: state.patientId, error: state.error, onInput: a.onPatient, action: { text: 'Buscar', type: 'submit' } })]),
   ]);
   form.addEventListener('submit', (e) => { e.preventDefault(); a.onSearch(); });
-  const parts: HTMLElement[] = [heading('Expedientes', 'Solo lectura. Solo desde la red del hospital.', 'staff'), form];
+  const parts: HTMLElement[] = [heading('Expedientes del hospital', 'Solo lectura. Solo desde la red del hospital.', 'staff'), form];
   if (state.status === 'loading') parts.push(message('loading', 'Cargando expediente…'));
   if (state.status === 'failed') parts.push(message('error', state.loadError));
   const r = state.record;

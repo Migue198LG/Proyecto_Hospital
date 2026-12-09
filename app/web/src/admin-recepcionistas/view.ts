@@ -20,7 +20,7 @@ export function render(main: HTMLElement, a: ViewActions): void {
   intro.classList.add('max-w-[62ch]');
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando cuentas…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.error), button('Reintentar', a.onRetry)); return; }
-  const head = el('div', { class: PAGE_HEAD }, state.creating ? [intro] : [intro, button('Nueva cuenta de recepción', a.onOpen)]);
+  const head = el('div', { class: PAGE_HEAD }, state.creating ? [intro] : [intro, button('Crear cuenta de recepción', a.onOpen)]);
   const parts: HTMLElement[] = [head];
   if (state.unknown) parts.push(unknownResult(state.unknown));
   if (state.done) parts.push(message('ok', state.done));

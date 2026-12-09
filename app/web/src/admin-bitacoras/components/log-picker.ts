@@ -11,8 +11,13 @@ const SEG = 'inline-flex min-h-11 cursor-pointer items-center rounded-md border 
   'hover:bg-hover has-checked:border-2 has-checked:border-mint has-checked:bg-mint-bg has-checked:px-4.25 has-checked:font-semibold ' +
   'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink';
 
+// The name of each log, shared by its segment and the results title (view.ts) xd
+export const LOG_NAMES: Record<LogKind, string> = {
+  status: 'Estatus de citas', history: 'Historial de citas médico–paciente', catalog: 'Cambios del catálogo de servicios',
+};
+
 export function logPicker(selected: LogKind, onSelect: (k: LogKind) => void): HTMLElement {
-  const kinds: [LogKind, string][] = [['status', 'Estados de citas'], ['history', 'Historial de consultas'], ['catalog', 'Cambios del catálogo de servicios']];
+  const kinds = Object.entries(LOG_NAMES) as [LogKind, string][];
   const labels = kinds.map(([value, label]) => {
     const input = el('input', { class: 'sr-only', attrs: { type: 'radio', name: 'kind', value } });
     input.checked = value === selected;

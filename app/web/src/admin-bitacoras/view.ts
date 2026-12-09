@@ -3,8 +3,9 @@
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { emptyLine } from '../ui/list-row.js';
-import { ACTS, COUNT, SECTION } from '../ui/look-list.js';
+import { ACTS, COUNT, SECTION, SECTION_TITLE } from '../ui/look-list.js';
 import { filters, type FilterActions } from './components/filters.js';
+import { LOG_NAMES } from './components/log-picker.js';
 import { logTableOf } from './components/rows.js';
 import { state } from './state.js';
 
@@ -37,6 +38,7 @@ export function render(main: HTMLElement, a: ViewActions): void {
   main.replaceChildren(
     heading('Bitácoras', 'Solo lectura: nadie modifica ni borra un registro. La consulta de administración no se registra en la versión académica.', 'staff'),
     filters(a),
-    el('section', { class: SECTION, attrs: { 'aria-label': 'Resultados' } }, results(a)),
+    // The canvas titles the results with the log's name; a ready page takes it from the loaded data, not the radio xd
+    el('section', { class: SECTION, attrs: { 'aria-label': 'Resultados' } }, [el('h2', { class: SECTION_TITLE, text: LOG_NAMES[state.status === 'ready' ? (state.loaded?.kind ?? state.kind) : state.kind] }), ...results(a)]),
   );
 }
