@@ -3,7 +3,13 @@
 import type { CancellationPreview } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { formatDateTime, formatMoney } from '../../ui/format.js';
+import { SECTION, SECTION_TITLE } from '../../ui/look-list.js';
+
 import { lowerFirst } from '../../paciente-comun/texts.js';
+
+// A deadline row: the current one has a light mint fill. Whole strings. xd
+const BAND = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 border-b border-line-soft p-3';
+const BAND_NOW = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 border-b border-line-soft bg-mint-bg p-3';
 
 const NAMES: Record<number, string> = { 100: '48 horas o más antes del inicio', 50: 'De 24 a menos de 48 horas antes', 0: 'Menos de 24 horas antes' };
 
@@ -19,22 +25,22 @@ export function refundSection(p: CancellationPreview): HTMLElement {
     : p.currentPercent === 100 ? 'Faltan más de 48 horas para el inicio.'
       : p.currentPercent === 50 ? `Faltan ${hours} horas para el inicio: de 24 a menos de 48 horas antes corresponde la mitad.`
         : `Faltan ${hours} horas para el inicio: con menos de 24 horas no hay reembolso.`;
-  const bands = p.bands.map((b) => el('li', { class: `flex justify-between gap-4 border-b border-line-soft px-2 py-2 ${b.isCurrent ? 'bg-mint-bg' : ''}` }, [
+  const bands = p.bands.map((b) => el('li', { class: b.isCurrent ? BAND_NOW : BAND }, [
     el('span', {}, [
       el('span', { class: 'block font-medium', text: NAMES[b.percent] ?? `${b.percent}%` }),
-      el('span', { class: 'block text-sm text-ink-soft', text: bandWhen(b) }),
-      ...(b.isCurrent ? [el('span', { class: 'block text-sm font-medium text-mint', text: 'Su caso: ahora' })] : []),
+      el('span', { class: 'block text-base text-ink-soft', text: bandWhen(b) }),
+      ...(b.isCurrent ? [el('span', { class: 'block text-sm font-semibold text-ink', text: 'Su caso: ahora' })] : []),
     ]),
-    el('span', { class: 'font-semibold', text: `${b.percent}%` }),
+    el('span', { class: 'text-lg font-semibold whitespace-nowrap', text: `${b.percent}%` }),
   ]));
-  return el('section', { class: 'flex flex-col gap-2' }, [
-    el('h2', { class: 'text-xl font-semibold', text: 'Reembolso' }),
-    el('p', { class: 'flex justify-between gap-4' }, [
-      el('span', { text: p.refundable ? 'Reembolso estimado' : 'Reembolso' }),
-      el('strong', { text: p.refundable ? `${formatMoney(p.estimatedRefund)} (${p.currentPercent}%)` : 'No aplica' }),
+  return el('section', { class: SECTION }, [
+    el('h2', { class: SECTION_TITLE, text: 'Reembolso' }),
+    el('p', { class: 'flex flex-wrap items-baseline gap-x-4 gap-y-1' }, [
+      el('span', { class: 'text-base text-ink-soft', text: p.refundable ? 'Reembolso estimado' : 'Reembolso' }),
+      el('strong', { class: 'text-xl font-semibold', text: p.refundable ? `${formatMoney(p.estimatedRefund)} (${p.currentPercent}%)` : 'No aplica' }),
     ]),
-    el('p', { text }),
-    el('ul', { attrs: { 'aria-label': 'Plazos de reembolso de consultas' } }, bands),
+    el('p', { class: 'max-w-[70ch]', text }),
+    el('ul', { class: 'max-w-180', attrs: { 'aria-label': 'Plazos de reembolso de consultas' } }, bands),
   ]);
 }
 
@@ -43,9 +49,9 @@ export function consequences(p: CancellationPreview, free: boolean): HTMLElement
     : !p.refundable ? 'No hay reembolso: la cita no está pagada. No tiene que ir a caja.'
       : p.currentPercent > 0 ? 'El reembolso se procesa en línea y lo sigue en «Seguimiento de reembolsos». No tiene que ir a caja.'
         : 'No hay reembolso (0%). No tiene que ir a caja.';
-  return el('section', { class: 'flex flex-col gap-2' }, [
-    el('h2', { class: 'text-xl font-semibold', text: 'Al cancelar' }),
-    el('ul', { class: 'list-disc pl-6' }, [
+  return el('section', { class: SECTION }, [
+    el('h2', { class: SECTION_TITLE, text: 'Al cancelar' }),
+    el('ul', { class: 'flex max-w-[70ch] list-disc flex-col gap-1.5 pl-5' }, [
       'La cita queda «Cancelada por el paciente» y su horario se libera.',
       second,
       'La cancelación no se deshace. Si quiere otra fecha, agende una cita nueva aparte.',

@@ -15,7 +15,7 @@ if (frame) {
   const { main, live, people } = frame;
   // Read through a call: the awaits below change the phase, which TypeScript's narrowing cannot see.
   const now = (): Phase => state.phase;
-  const update = (): void => keepFocus(main, () => render(main, actions));
+  const update = (): void => keepFocus(main, () => render(main, people, actions));
   const actions: ViewActions = {
     onPay() { void pay(false); },
     onDecline() { void pay(true); },

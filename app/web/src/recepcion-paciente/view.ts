@@ -3,6 +3,8 @@
 import { button, heading, message } from '../ui/controls.js';
 import { ONCE_TEXT } from '../ui/validate.js';
 import { el } from '../ui/dom.js';
+import { ACTS } from '../ui/look-list.js';
+import { NOTICE, NOTICE_TITLE } from '../ui/notice.js';
 import { unknownResult } from '../ui/unknown.js';
 import { patientForm } from './components/patient-form.js';
 import { state } from './state.js';
@@ -13,15 +15,19 @@ export interface ViewActions {
   onAgain: () => void;
 }
 
+// Closing bar of a form; becomes FORM_ACTS from ui/ when it exists xd
+const FORM_ACTS = `${ACTS} border-t-2 border-line pt-7`;
+
 function result(a: ViewActions): HTMLElement[] {
   const r = state.result;
   if (!r) return [];
-  const out: HTMLElement[] = [el('p', { class: 'text-mint', text: `Se registró a ${r.fullName} con el número de paciente ${r.patientId}${r.hasAccount ? ', con cuenta en línea' : ', sin cuenta en línea'}.`, attrs: { role: 'status', tabindex: '-1' } })];
+  const out: HTMLElement[] = [el('p', { class: 'text-base font-medium text-ink', text: `Se registró a ${r.fullName} con el número de paciente ${r.patientId}${r.hasAccount ? ', con cuenta en línea' : ', sin cuenta en línea'}.`, attrs: { role: 'status', tabindex: '-1' } })];
   if (r.initialPassword) {
-    out.push(el('div', { class: 'my-4 border-l-4 border-amber p-4' }, [
-      el('p', { class: 'font-medium', text: 'Contraseña temporal del portal' }),
+    out.push(el('div', { class: NOTICE.info }, [
+      el('p', { class: NOTICE_TITLE.info, text: 'Contraseña temporal del portal' }),
+      // One-time password look; becomes oneTimePassword()/ONCE_BOX from ui/ when it exists xd
       el('p', { class: 'my-2 font-mono text-xl', text: r.initialPassword }),
-      el('p', { class: 'text-sm text-ink-soft', text: ONCE_TEXT }),
+      el('p', { class: 'text-sm', text: ONCE_TEXT }),
     ]));
   }
   out.push(button('Registrar a otro paciente', a.onAgain, false));
@@ -34,8 +40,8 @@ function form(a: ViewActions): HTMLElement[] {
   const parts: HTMLElement[] = patientForm(a.onChange);
   if (state.unknown) parts.push(unknownResult(state.unknown));
   if (state.errors.server) parts.push(message('error', state.errors.server));
-  parts.push(el('div', {}, [send]));
-  return [el('div', { class: 'flex max-w-3xl flex-col gap-6' }, parts)];
+  parts.push(el('div', { class: FORM_ACTS }, [send]));
+  return [el('div', { class: 'flex max-w-220 flex-col gap-6' }, parts)];
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {

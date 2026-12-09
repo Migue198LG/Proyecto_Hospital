@@ -3,6 +3,8 @@
 import type { StaffListItem } from '../../../../shared/contract.js';
 import { button, field, message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { linkButton, listRow } from '../../ui/list-row.js';
+import { ACTS, INLINE_PANEL, statusChip } from '../../ui/look-list.js';
 import { canToggle, type Change } from '../state.js';
 
 export interface RowActions {
@@ -24,11 +26,11 @@ function blockers(folios: string[]): HTMLElement[] {
 function changeForm(c: Change, a: RowActions): HTMLElement {
   const send = button(c.sending ? 'Guardando…' : c.active ? 'Confirmar reactivación' : 'Confirmar desactivación', a.onConfirm);
   send.disabled = c.sending;
-  return el('div', { class: 'mt-3 flex flex-col gap-3 border-l-4 border-mint bg-mint-bg p-4' }, [
+  return el('div', { class: INLINE_PANEL }, [
     field({ id: 'reason', label: 'Motivo (obligatorio)', value: c.reason, error: c.error || undefined, onInput: a.onReason }),
     ...(c.serverError ? [message('error', c.serverError)] : []),
     ...blockers(c.folios),
-    el('div', { class: 'flex flex-wrap gap-3' }, [send, button('Cancelar', a.onCancel, false)]),
+    el('div', { class: ACTS }, [send, button('Cancelar', a.onCancel, false)]),
   ]);
 }
 
@@ -36,11 +38,7 @@ export function staffRow(x: StaffListItem, c: Change | undefined, a: RowActions)
   const lines = [[x.identifier, x.employeeNumber].filter(Boolean).join(', ')];
   if (x.specialty) lines.push(`${x.specialty}${x.professionalLicense ? `, cédula ${x.professionalLicense}` : ''}${x.attendsMinors ? ', atiende menores' : ''}`);
   if (x.laboratory) lines.push(x.laboratory);
-  const end = el('div', { class: 'flex flex-wrap items-center gap-3' }, [el('span', { class: 'text-sm', text: x.active ? 'Activo' : 'Inactivo' })]);
-  if (canToggle(x) && !c) end.append(button(x.active ? 'Desactivar' : 'Reactivar', a.onStart, false));
-  const top = el('div', { class: 'flex flex-wrap items-start justify-between gap-3' }, [
-    el('div', { class: 'min-w-0' }, [el('p', { class: 'font-medium', text: x.fullName }), ...lines.map((t) => el('p', { class: 'text-sm text-ink-soft', text: t }))]),
-    end,
-  ]);
-  return el('li', { class: 'border-b border-line-soft py-3' }, c ? [top, changeForm(c, a)] : [top]);
+  const end: Node[] = [statusChip(x.active ? 'Activo' : 'Inactivo', x.active ? 'done' : 'soft')];
+  if (canToggle(x) && !c) end.push(linkButton(x.active ? 'Desactivar' : 'Reactivar', a.onStart));
+  return listRow(x.fullName, lines, end, c ? changeForm(c, a) : undefined);
 }

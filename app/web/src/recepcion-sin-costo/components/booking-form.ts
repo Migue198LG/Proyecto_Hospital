@@ -3,6 +3,7 @@
 import { button, message, radios } from '../../ui/controls.js';
 import { slotPicker } from '../../recepcion-comun/slot-picker.js';
 import { el } from '../../ui/dom.js';
+import { ACTS, INLINE_PANEL } from '../../ui/look-list.js';
 import type { Booking } from '../state.js';
 
 export interface BookingActions {
@@ -30,6 +31,6 @@ export function bookingForm(b: Booking, a: BookingActions): HTMLElement {
       onDate: a.onDate, onSelect: (v) => { b.slotStart = v; a.onChange(); } }));
   }
   if (b.errors.server && b.doctorStatus !== 'failed') parts.push(message('error', b.errors.server));
-  parts.push(el('div', { class: 'flex flex-wrap gap-3' }, [send, button('Cancelar', a.onCancel, false)]));
-  return el('div', { class: 'mt-3 flex flex-col gap-4 rounded-md border border-line p-4' }, parts);
+  parts.push(el('div', { class: ACTS }, [send, button('Cancelar', a.onCancel, false)]));
+  return el('div', { class: INLINE_PANEL }, parts);
 }
