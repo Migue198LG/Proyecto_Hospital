@@ -25,6 +25,12 @@
   --color-info-bg: #F1F4F8;
   --color-info-line: #9FB1C7;
   --color-amber: #7A4200;
+  /* Owner exception 2026-12-09: the green list and the amber box of the canvases (their light values) xd */
+  --color-ok-bg: #EEF7F1;
+  --color-ok-ink: #1D5B34;
+  --color-ok-rule: #8CC2A0;
+  --color-warn-bg: #FFF4E5;
+  --color-warn-rule: #A86F1F;
   --color-doc: #7B2D9E;
   /* Type scale of the approved canvas on Tailwind's names, so existing classes take the new sizes xd */
   --text-xs: 14px;
