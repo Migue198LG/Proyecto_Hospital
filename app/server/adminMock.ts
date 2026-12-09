@@ -3,7 +3,7 @@
 // the stored procedures of 011, 012 and 020 closely enough to try the screens and to test the routes. Mock answers do NOT prove the real behavior: the SQL
 // side is in espanol/DB/pruebas/ (prueba_catalogos_admin, prueba_ventas_caja, prueba_administracion_lecturas). Never used with a database. xd
 import type {
-  AdminMedication, AdminRoom, AdminService, AdminSpecialty, AdminStockMovement, AdminStockResult, AppointmentStatusLogItem, CashierBuyer, CashierMedication,
+  AccountEventLogItem, AdminMedication, AdminRoom, AdminRoomOccupancyItem, AdminService, AdminSpecialty, AdminStockMovement, AdminStockResult, AppointmentStatusLogItem, CashierBuyer, CashierMedication,
   CashierPrescription, CashierReceipt, CashierReceiptDetail, CashierSaleRequest, CashierSaleResponse, ConsultationHistoryLogItem, DoctorPatientLogItem, Fraction, LogPage,
 } from '../shared/contract.js';
 import { AppError } from './errors.js';
@@ -195,7 +195,7 @@ function applyMovement(id: number, type: 'entry' | 'adjustment', quantity: numbe
   if (row.stock + quantity < 0) throw new AppError('STOCK_RULE');
   if (row.stock + quantity > 2_147_483_647) throw new AppError('CATALOG_VALIDATION');
   row.stock += quantity;
-  movements.push({ movementId: nextId.movement++, medicationId: id, medication: row.name, type, quantity, reason: blank(reason) ? null : clean(reason!), creatorType: 'administrator', actor, createdAt: new Date().toISOString() });
+  movements.push({ movementId: nextId.movement++, medicationId: id, medication: row.name, type, quantity, reason: blank(reason) ? null : clean(reason!), creatorType: 'account', actor, createdAt: new Date().toISOString() });
   return { medicationId: id, stock: row.stock };
 }
 export const stockEntry = (id: number, quantity: number, reason: string | null, actor: string) => applyMovement(id, 'entry', quantity, reason, actor);
@@ -234,6 +234,16 @@ export function setRoomActive(id: number, active: boolean): AdminRoom {
   if (!active && row.active && row.activeBlocks > 0) throw new AppError('ROOM_IN_USE');
   row.active = active;
   return { ...row };
+}
+
+// Occupancy of the rooms (vw_admin_consultorios_ocupacion): one row per schedule block; room 1 has three blocks, as its activeBlocks says, room 2 none xd
+export function listRoomOccupancy(roomId: number | null): AdminRoomOccupancyItem[] {
+  const all: AdminRoomOccupancyItem[] = [
+    { roomId: 1, roomCode: '101', shift: 'Matutino', weekday: 1, blockId: 1, doctorId: 2, doctor: 'Dr. Demo Uno', validFrom: '2026-01-01', validTo: null },
+    { roomId: 1, roomCode: '101', shift: 'Matutino', weekday: 2, blockId: 2, doctorId: 2, doctor: 'Dr. Demo Uno', validFrom: '2026-01-01', validTo: null },
+    { roomId: 1, roomCode: '101', shift: 'Vespertino', weekday: 1, blockId: 3, doctorId: 3, doctor: 'Dra. Demo Dos', validFrom: '2026-01-01', validTo: null },
+  ];
+  return all.filter((r) => (roomId === null || r.roomId === roomId) && rooms.some((x) => x.roomId === r.roomId)).sort((a, b) => a.roomCode.localeCompare(b.roomCode) || a.weekday - b.weekday || a.shift.localeCompare(b.shift));
 }
 
 // ---- Cashier (012) xd
@@ -399,4 +409,35 @@ export function doctorPatientLog(doctorIdentifier: string, q: { patientId: numbe
     .sort((a, b) => Date.parse(b.loggedAt) - Date.parse(a.loggedAt) || b.logId - a.logId)
     .map(({ patientId: _p, doctorIdentifier: _d, ...row }) => row);
   return { total: hit.length, page, pageSize, items: hit.slice((page - 1) * pageSize, page * pageSize) };
+}
+
+// ---- Account-event log (block 6; usp_listar_bitacora_eventos_cuenta) xd
+
+export type AccountEventRow = Omit<AccountEventLogItem, 'eventLabel' | 'subjectRoleLabel' | 'actorTypeLabel'>;
+// Fixed fictional rows. The failed sign-in has NO subject and carries no typed text: the text the person typed is never exposed (spec 1.5). eventType is open text xd
+const accountEvents: AccountEventRow[] = [
+  { logId: 1, loggedAt: '2026-11-02T09:00:00-06:00', eventType: 'account_created', subjectAccount: 'REC-00004', subjectRole: 'receptionist', subjectName: 'Recepcionista Demo Cuatro', previousValue: null, newValue: null, actorType: 'administrator', actor: 'ADM-00001', ip: '10.20.1.5', reason: null },
+  { logId: 2, loggedAt: '2026-11-02T09:00:01-06:00', eventType: 'identifier_issued', subjectAccount: 'REC-00004', subjectRole: 'receptionist', subjectName: 'Recepcionista Demo Cuatro', previousValue: null, newValue: 'REC-00004', actorType: 'administrator', actor: 'ADM-00001', ip: '10.20.1.5', reason: null },
+  { logId: 3, loggedAt: '2026-11-10T10:00:00-06:00', eventType: 'deactivated', subjectAccount: 'REC-00003', subjectRole: 'receptionist', subjectName: 'Recepcionista Demo Tres', previousValue: '1', newValue: '0', actorType: 'administrator', actor: 'ADM-00001', ip: '10.20.1.5', reason: 'Baja del personal' },
+  { logId: 4, loggedAt: '2026-11-12T11:30:00-06:00', eventType: 'reactivated', subjectAccount: 'REC-00003', subjectRole: 'receptionist', subjectName: 'Recepcionista Demo Tres', previousValue: '0', newValue: '1', actorType: 'administrator', actor: 'ADM-00001', ip: '10.20.1.5', reason: 'Regresa de licencia' },
+  { logId: 5, loggedAt: '2026-11-15T08:15:00-06:00', eventType: 'login_failed', subjectAccount: null, subjectRole: null, subjectName: null, previousValue: null, newValue: null, actorType: 'system', actor: null, ip: '203.0.113.9', reason: null },
+  { logId: 6, loggedAt: '2026-11-16T09:00:00-06:00', eventType: 'password_changed', subjectAccount: 'CAJ-00001', subjectRole: 'cashier', subjectName: 'Cajero Demo Uno', previousValue: null, newValue: null, actorType: 'cashier', actor: 'CAJ-00001', ip: '10.20.1.8', reason: null },
+  { logId: 7, loggedAt: '2026-11-20T12:00:00-06:00', eventType: 'record_registered', subjectAccount: null, subjectRole: null, subjectName: 'Técnico Demo Uno', previousValue: null, newValue: null, actorType: 'receptionist', actor: 'REC-00001', ip: '10.20.1.4', reason: null },
+  { logId: 8, loggedAt: '2026-11-21T12:00:00-06:00', eventType: 'attends_minors_set', subjectAccount: 'DOC-MGE-00001', subjectRole: 'doctor', subjectName: 'Dr. Demo Uno', previousValue: '0', newValue: '1', actorType: 'receptionist', actor: 'REC-00001', ip: '10.20.1.4', reason: null },
+];
+
+export interface AccountEventFilters { from: string | null; to: string | null; type: string | null; account: string | null; page: number; pageSize: number }
+
+// Same checks and order as the procedure: period (51180), then the filters and the page (51181); the account is the exact identifier or the exact login e-mail xd
+export function accountEventLog(f: AccountEventFilters): LogPage<AccountEventRow> {
+  checkFilters({ from: f.from, to: f.to, folio: null, page: f.page, pageSize: f.pageSize });
+  if (f.type !== null && !/^[a-z_]{1,32}$/.test(f.type)) throw new AppError('READ_FILTER_INVALID');
+  const account = f.account === null ? null : clean(f.account);
+  if (account !== null && account.length > 254) throw new AppError('READ_FILTER_INVALID');
+  const needle = account === null || account === '' ? null : account.toLowerCase();
+  const hit = accountEvents
+    .filter((r) => (f.from === null || r.loggedAt.slice(0, 10) >= f.from) && (f.to === null || r.loggedAt.slice(0, 10) <= f.to) && (f.type === null || r.eventType === f.type)
+      && (needle === null || (r.subjectAccount ?? '').toLowerCase() === needle))
+    .sort((a, b) => Date.parse(b.loggedAt) - Date.parse(a.loggedAt) || b.logId - a.logId);
+  return { total: hit.length, page: f.page, pageSize: f.pageSize, items: hit.slice((f.page - 1) * f.pageSize, f.page * f.pageSize).map((r) => ({ ...r })) };
 }

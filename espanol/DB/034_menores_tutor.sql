@@ -20,6 +20,9 @@
 */
 USE Hospital;
 GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 -- ============================================================ xd
 -- Lectura: menores vinculados a la cuenta xd

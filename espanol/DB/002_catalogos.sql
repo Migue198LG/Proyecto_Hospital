@@ -2,6 +2,7 @@
 USE Hospital;
 GO
 SET NOCOUNT ON;
+SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON; -- necesario para índices filtrados cuando se usa sqlcmd sin -I xd
 GO
 

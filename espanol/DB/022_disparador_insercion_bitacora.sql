@@ -10,6 +10,9 @@
 */
 USE Hospital;
 GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 CREATE OR ALTER TRIGGER dbo.trg_bitacora_estado_cita_valida_insercion ON dbo.bitacora_estado_cita
 AFTER INSERT

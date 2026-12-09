@@ -94,6 +94,8 @@ export type ErrorCode =
   // SPEC-018 and ADM-28 (030_administracion_revision.sql, block 51230-51249; the void and incident numbers were withdrawn by 035) xd
   | 'PATIENT_RECORD_NOT_FOUND'
   | 'CATALOG_LOG_IMMUTABLE'
+  // Block 6 (043_administracion_bitacoras_busqueda.sql, block 51360-51369; 51370-51379 reserved for block 7) xd
+  | 'WALK_IN_RECORD_NOT_FOUND'
   | 'MINOR_INVALID'
   | 'MINOR_ADULT'
   | 'MINOR_OTHER_GUARDIAN'
@@ -1054,6 +1056,8 @@ export interface AdminService {
   onlineBookable: boolean;
   prescriptionRequired: boolean;
   active: boolean;
+  /** Spanish text of scope, set by the server (A12) */
+  scopeLabel?: string;
 }
 export interface AdminServiceCreate {
   name: string;
@@ -1118,6 +1122,9 @@ export interface AdminStockMovement {
   creatorType: string;
   actor: string | null;
   createdAt: string;
+  /** Spanish texts of type and creatorType, set by the server (A12) */
+  typeLabel?: string;
+  creatorTypeLabel?: string;
 }
 export interface AdminRoom {
   roomId: number;
@@ -1126,6 +1133,10 @@ export interface AdminRoom {
   floor: number | null;
   active: boolean;
   activeBlocks: number;
+}
+/** GET /api/staff/admin/rooms/occupancy?roomId= : one row per schedule block that uses a room (vw_admin_consultorios_ocupacion) */
+export interface AdminRoomOccupancyItem {
+  roomId: number; roomCode: string; shift: string; weekday: number; blockId: number; doctorId: number; doctor: string; validFrom: string; validTo: string | null;
 }
 export interface AdminRoomCreate {
   code: string;
@@ -1482,24 +1493,27 @@ export interface CashierServiceSaleResponse extends CashierSaleResponse {
 // ---- SPEC-018 patient record, ADM-28 catalog change log (030_administracion_revision.sql; the sale void requests and the review queue were withdrawn by 035) ----
 /** GET /api/staff/admin/records/patients/:id (administrator; D-35, D-42: never a consultation in progress or the content of an incomplete one; no log row, P-12) */
 export interface PatientRecord {
-  header: { patientId: number; fullName: string; birthDate: string; age: number; gender: string | null; email: string | null; phone: string | null; bloodType: string | null; hasAccount: boolean; active: boolean };
-  health: Array<{ kind: 'allergy' | 'condition' | 'measurement'; description: string; source: string; recordedAt: string; active: boolean }>;
+  header: { patientId: number; fullName: string; birthDate: string; age: number; gender: string | null; email: string | null; phone: string | null; bloodType: string | null; hasAccount: boolean; active: boolean; genderLabel?: string | null };
+  health: Array<{ kind: 'allergy' | 'condition' | 'measurement'; kindLabel?: string; description: string; source: string; recordedAt: string; active: boolean }>;
   appointments: Array<{
     appointmentId: number; folio: string; startAt: string; doctor: string; specialty: string; status: string; statusCode: number; price: number;
     consultationState: 'in_progress' | 'issued' | 'incomplete' | null; consultationNote: string | null; prescriptionFolio: string | null;
     caseDeclaredBy: string | null; careProvided: string | null; patientChoice: string | null; caseState: string | null;
+    consultationStateLabel?: string | null; caseDeclaredByLabel?: string | null; careProvidedLabel?: string | null; patientChoiceLabel?: string | null; caseStateLabel?: string | null;
   }>;
   prescriptions: Array<{
     prescriptionId: number; folio: string; appointmentFolio: string; issuedAt: string; doctor: string; weightKg: number | null; heightCm: number | null;
     findings: string | null; diagnosis: string | null; treatment: string | null; treatmentDuration: string | null; notes: string | null;
   }>;
-  prescriptionLines: Array<{ prescriptionFolio: string; kind: 'medication' | 'service'; lineNumber: number; itemText: string; instructions: string }>;
+  prescriptionLines: Array<{ prescriptionFolio: string; kind: 'medication' | 'service'; kindLabel?: string; lineNumber: number; itemText: string; instructions: string }>;
   services: Array<{
     reservationFolio: string; serviceRequestId: number; serviceName: string; laboratory: string; unitPrice: number; quantity: number; scheduledAt: string;
-    fulfillment: string; resultSummary: string | null;
+    fulfillment: string; fulfillmentLabel?: string; resultSummary: string | null;
   }>;
-  payments: Array<{ kind: 'consultation_payment' | 'service_payment' | 'refund'; reference: string; amount: number; occurredAt: string; status: string }>;
+  payments: Array<{ kind: 'consultation_payment' | 'service_payment' | 'refund'; kindLabel?: string; reference: string; amount: number; occurredAt: string; status: string; statusLabel?: string }>;
   sales: Array<{ folio: string; soldAt: string; cashierId: string; total: number }>;
+  /** Guardian links of the patient (tutor and minors), from usp_vinculos_tutor_admin; block 6 */
+  guardianLinks?: GuardianLink[];
 }
 /** GET /api/staff/tickets/patients/:id (reception and administrator, D-113; D-147): what the patient already paid for services and medications, summed (fn_ticket_paciente). No payments, sale details or clinical content */
 export interface PatientTicket {
@@ -1522,6 +1536,37 @@ export interface CatalogChangeLogItem {
   newValue: string | null;
   actor: string | null;
   reason: string | null;
+  /** Spanish texts set by the server (A12); the codes above stay intact */
+  fieldLabel?: string;
+  operationLabel?: string;
+  previousLabel?: string | null;
+  newLabel?: string | null;
+}
+
+// ---- Block 6 (043_administracion_bitacoras_busqueda.sql): account-event log, person search, guardian links and walk-in record of the administrator (UI-A06, UI-A09) ----
+/** GET /api/staff/admin/logs/account-events (administrator only; never the text typed at a failed sign-in). eventType is open text: blocks 3-5 add types */
+export interface AccountEventLogItem {
+  logId: number; loggedAt: string; eventType: string; eventLabel: string;
+  subjectAccount: string | null; subjectRole: string | null; subjectRoleLabel: string | null; subjectName: string | null;
+  previousValue: string | null; newValue: string | null;
+  actorType: string; actorTypeLabel: string; actor: string | null; ip: string | null; reason: string | null;
+}
+export interface AdminPatientHit { patientId: number; fullName: string; birthDate: string; age: number; curp: string | null; email: string | null; phone: string | null; hasAccount: boolean; active: boolean; isMinor: boolean }
+export interface AdminWalkInHit { customerId: number; fullName: string; birthDate: string; age: number; phone: string | null; email: string | null; guardianName: string | null; registeredAt: string }
+/** GET /api/staff/admin/records/search?q= (name, CURP, e-mail or telephone; never the internal number) */
+export interface AdminPersonSearch { patients: AdminPatientHit[]; walkIns: AdminWalkInHit[] }
+export interface GuardianLink {
+  linkId: number; direction: 'guardian' | 'minor'; directionLabel: string; minorPatientId: number; minorName: string;
+  guardianName: string; guardianPatientId: number | null; relationship: string; active: boolean; linkedAt: string;
+  endedAt: string | null; endReason: 'unlinked' | 'adult_account_linked' | null; endReasonLabel: string | null;
+}
+/** GET /api/staff/admin/records/walk-ins/:id (D-129: never linked to a patient record) */
+export interface WalkInRecord {
+  header: { customerId: number; fullName: string; gender: string | null; genderLabel: string | null; birthDate: string; age: number; phone: string | null; email: string | null;
+            guardianName: string | null; guardianRelationship: string | null; guardianPhone: string | null; guardianEmail: string | null; registeredBy: string | null; registeredAt: string };
+  services: Array<{ reservationFolio: string; serviceRequestId: number; serviceName: string; laboratory: string; unitPrice: number; quantity: number; scheduledAt: string;
+                    fulfillment: string; fulfillmentLabel: string; paid: boolean; resultSummary: string | null }>;
+  sales: Array<{ folio: string; soldAt: string; cashierId: string; total: number }>;
 }
 
 // Free follow-up and free replacement appointments (SPEC-006; D-80, D-101, D-102; 029_reposicion_gratuita.sql) xd

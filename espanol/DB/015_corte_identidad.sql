@@ -10,6 +10,9 @@
   No cambia los internos (_con_referencia), asi que las pruebas y los scripts de concurrencia que los llaman siguen igual. Reusa los errores existentes
   (51009, 51019, 51021); no abre errores nuevos. Se puede volver a correr: todo es CREATE OR ALTER, GRANT y REVOKE idempotentes. Depende de 005, 009 y 013. xd
 */
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 -- Agenda una cita para el paciente de la sesion o, si es menor, para su hijo con vinculo activo. La cuenta es obligatoria; si no puede ver al paciente
 -- da 51009, el mismo "no hay cuenta autorizada" del interno, para no revelar si el paciente existe xd

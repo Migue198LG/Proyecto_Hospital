@@ -27,6 +27,9 @@
 */
 USE Hospital;
 GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 -- ============================================================ xd
 -- Beneficios gratuitos de un paciente a una fecha de referencia xd

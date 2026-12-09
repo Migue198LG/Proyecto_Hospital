@@ -86,6 +86,10 @@ DECLARE @pac int = SCOPE_IDENTITY();
 -- Una venta finalizada del paciente: el expediente la lista completa (D-119 punto 2: una venta cobrada es final) xd
 INSERT INTO dbo.venta (folio_recibo, id_cuenta_cajero, id_paciente, estado, monto_total, fecha_finalizacion)
 VALUES (CONCAT('VTA-2096-', RIGHT(CONCAT('000000', CAST(@run AS int) * 10 + 1), 6)), @cta_caj, @pac, 'finalized', 101.00, DATEADD(minute, -1, SYSUTCDATETIME()));
+-- Una linea que cuadra con el monto (bloque 6, xd): una venta finalizada sin lineas rompia la invariante monto = suma de lineas que revisa CA-17 de prueba_ventas_caja.sql
+-- cuando las pruebas corren en orden sobre la misma base. Sin movimiento de inventario: ningun disparador lo crea xd
+INSERT INTO dbo.linea_venta (id_venta, numero_linea, id_medicamento, cantidad, precio_unitario)
+SELECT SCOPE_IDENTITY(), 1, (SELECT TOP (1) id_medicamento FROM dbo.medicamento WHERE es_antibiotico = 0 ORDER BY id_medicamento), 1, 101.00;
 INSERT INTO #ctx (k, v) VALUES ('adm', @adm), ('rec', @rec), ('caj', @caj), ('usuario_app', @usuario), ('pac', CAST(@pac AS nvarchar(10))), ('run', @run);
 SET @ok = CASE WHEN @usuario IS NOT NULL AND @cta_caj IS NOT NULL AND @cta_adm IS NOT NULL AND (SELECT COUNT(*) FROM dbo.venta WHERE id_paciente = @pac) = 1 THEN 1 ELSE 0 END;
 EXEC #verificar N'Preparacion: usuario de la aplicacion, un cajero, un administrador y una venta propia', @ok, N'faltan datos de la semilla';

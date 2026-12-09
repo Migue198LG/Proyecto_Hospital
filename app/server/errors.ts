@@ -99,6 +99,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   READ_FILTER_INVALID: { sqlNumber: 51181, status: 400, message: 'El filtro, el folio o la página no son válidos.' },
   // Patient record and catalog change log (030_administracion_revision.sql, block 51230-51249; 51230-51240 retired with the sale voids and incidents by 035) xd
   PATIENT_RECORD_NOT_FOUND: { sqlNumber: 51242, status: 404, message: 'El paciente no existe.' },
+  WALK_IN_RECORD_NOT_FOUND: { sqlNumber: 51360, status: 404, message: 'El cliente sin cuenta no existe.' }, // block 6 (043; 51360-51369; 51370-51379 reserved for block 7) xd
   CATALOG_LOG_IMMUTABLE: { sqlNumber: 51244, status: 409, message: 'La bitácora del catálogo es de solo inserción.' },
   // Sale with a hospital prescription in the name of someone else (035_retirar_anulaciones_incidencias_venta.sql, block 51260-51269) xd
   PRESCRIPTION_PATIENT_MISMATCH: { sqlNumber: 51260, status: 422, message: 'La venta con receta del hospital se registra a nombre del paciente de la receta: deje el comprador vacío o elija a ese paciente.' },

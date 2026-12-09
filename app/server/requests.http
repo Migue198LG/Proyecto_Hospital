@@ -1057,3 +1057,96 @@ GET {{base}}/staff/arrival-registry?from=2026-12-01&to=2026-12-08&kind=service
 GET {{base}}/staff/reception/appointments/CIT-2026-000001
 ###
 GET {{base}}/staff/reception/free-replacements
+###
+### Block 6 (043_administracion_bitacoras_busqueda.sql): administrator catalogs, inventory, account-event log, person search. Sign in as ADM-00001 first. xd
+### Specialties. Expected: 200 list of {specialtyId, name, code, price, active, activeDoctors}
+GET {{base}}/staff/admin/specialties
+###
+### Create a specialty. Expected: 201 the full row; 409 CATALOG_DUPLICATE for a repeated name or code
+POST {{base}}/staff/admin/specialties
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "name": "Nefrología", "code": "NEF", "price": 700 }
+###
+### Edit a specialty (never the code: a code key is 409 CATALOG_DUPLICATE). Expected: 200
+PATCH {{base}}/staff/admin/specialties/1
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "price": 520 }
+###
+### Deactivate a specialty. Expected: 200, or 409 SPECIALTY_IN_USE (doctors or services, or only ten active)
+POST {{base}}/staff/admin/specialties/1/status
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "active": false }
+###
+### Rooms and their occupancy. Expected: 200
+GET {{base}}/staff/admin/rooms
+###
+GET {{base}}/staff/admin/rooms/occupancy?roomId=1
+###
+POST {{base}}/staff/admin/rooms
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "code": "301", "name": "Consultorio 301", "floor": 3 }
+###
+### Medications, creation and edit. Expected: 201 / 200 the full row; fraction III is 400 VALIDATION_ERROR
+GET {{base}}/staff/admin/medications
+###
+POST {{base}}/staff/admin/medications
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "name": "Ibuprofeno", "presentation": "Tabletas 400 mg", "saleUnit": "caja", "unitPrice": 55, "fraction": "V" }
+###
+PATCH {{base}}/staff/admin/medications/1
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "unitPrice": 48.5 }
+###
+### Stock entry (the reason is optional) and adjustment (the reason is mandatory: without it 422 STOCK_RULE). Expected: 201 {medicationId, stock}
+POST {{base}}/staff/admin/medications/1/stock-entries
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "quantity": 10, "reason": "Compra al proveedor" }
+###
+POST {{base}}/staff/admin/medications/1/stock-adjustments
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "quantity": -2, "reason": "Merma por caducidad" }
+###
+### Movements, newest first. Expected: 200 {total, page, pageSize, items} with typeLabel
+GET {{base}}/staff/admin/stock-movements?medicationId=1&page=1&pageSize=25
+###
+### Services. Expected: 200 list with scopeLabel; the POST is 201
+GET {{base}}/staff/admin/services
+###
+POST {{base}}/staff/admin/services
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "name": "Audiometría", "price": 450, "scope": "specialty", "specialtyIds": [4], "onlineBookable": true }
+###
+PATCH {{base}}/staff/admin/services/2
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "price": 190 }
+###
+### Account-event log. Expected: 200 {total, page, pageSize, items} with eventLabel; never the text typed at a failed sign-in
+GET {{base}}/staff/admin/logs/account-events?type=deactivated&account=REC-00003&page=1&pageSize=25
+###
+### Person search (2 to 100 characters): two lists. Expected: 200 {patients, walkIns}; 400 READ_FILTER_INVALID for a short text
+GET {{base}}/staff/admin/records/search?q=demo
+###
+### Patient record with guardianLinks and labels; walk-in record (404 WALK_IN_RECORD_NOT_FOUND when unknown)
+GET {{base}}/staff/admin/records/patients/1
+###
+GET {{base}}/staff/admin/records/walk-ins/1

@@ -4,11 +4,12 @@
 // writing anything. The actor of every procedure is the session's institutional identifier (D-87), never a value of the request. xd
 import { Router } from 'express';
 import type { Request } from 'express';
-import type { CatalogChangeLogItem, LogPage, PatientRecord } from '../../shared/contract.js';
+import type { AdminPersonSearch, CatalogChangeLogItem, GuardianLink, LogPage, PatientRecord, WalkInRecord } from '../../shared/contract.js';
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { getPool, sql } from '../db.js';
-import { PROC_ADMIN_CATALOG_LOG, PROC_ADMIN_PATIENT_RECORD } from '../dbNames.js';
+import { PROC_ADMIN_CATALOG_LOG, PROC_ADMIN_GUARDIAN_LINKS, PROC_ADMIN_PATIENT_RECORD, PROC_ADMIN_PERSON_SEARCH, PROC_ADMIN_WALK_IN_RECORD } from '../dbNames.js';
+import { withCatalogLogLabels, withLinkLabels, withRecordLabels, withWalkInLabels } from '../adminLabels.js';
 import { AppError } from '../errors.js';
 import * as mock from '../adminReviewMock.js';
 import { toOffsetIso } from '../time.js';
@@ -24,7 +25,7 @@ function identifierOf(req: Request): string {
 
 const NOT_ALLOWED = 'Método no permitido.';
 
-function queryText(value: unknown): string | undefined {
+export function queryText(value: unknown): string | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== 'string') throw new AppError('READ_FILTER_INVALID');
   return value;
@@ -36,7 +37,7 @@ function wholeNumber(value: unknown, fallback: number): number {
   return Number(t);
 }
 // The same page rules as the database (page 1 to 1 000 000, size 1 to 100), checked here too so both modes answer alike xd
-function pageParams(req: Request): { page: number; pageSize: number } {
+export function pageParams(req: Request): { page: number; pageSize: number } {
   const page = wholeNumber(req.query.page, 1);
   const pageSize = wholeNumber(req.query.pageSize, 25);
   if (page < 1 || page > 1_000_000 || pageSize < 1 || pageSize > 100) throw new AppError('READ_FILTER_INVALID');
@@ -48,7 +49,7 @@ function serviceIdFilter(value: unknown): number | null {
   if (!/^[1-9]\d{0,9}$/.test(t) || Number(t) > 2_147_483_647) throw new AppError('READ_FILTER_INVALID');
   return Number(t);
 }
-function periodDate(value: unknown): string | null {
+export function periodDate(value: unknown): string | null {
   const t = queryText(value);
   if (t === undefined) return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
@@ -69,7 +70,10 @@ adminReviewRouter.all(['/admin/records', '/admin/records/*splat'], requireStaffR
 adminReviewRouter.get('/admin/records/patients/:id', requireStaffRole('administrator'), async (req, res) => {
   const id = parseIdText(req.params.id);
   const identifier = identifierOf(req);
-  if (config.useMocks) return res.json(mock.patientRecord(id));
+  if (config.useMocks) {
+    const record = mock.patientRecord(id);
+    return res.json(withRecordLabels({ ...record, guardianLinks: mock.guardianLinks(id).map(withLinkLabels) }));
+  }
   const result = await (await getPool())
     .request()
     .input('identificador_administrador', sql.VarChar(20), identifier)
@@ -104,7 +108,80 @@ adminReviewRouter.get('/admin/records/patients/:id', requireStaffRole('administr
     payments: sets[6]!.map((r) => ({ kind: r.kind as PatientRecord['payments'][number]['kind'], reference: String(r.reference), amount: Number(r.amount), occurredAt: iso(r.occurredAt), status: String(r.status) })),
     sales: sets[7]!.map((r) => ({ folio: String(r.folio), soldAt: iso(r.soldAt), cashierId: String(r.cashierId), total: Number(r.total) })),
   };
+  // The links come from a second procedure (not from a redefined usp_expediente_paciente). The two reads are not atomic; both are reads, so a link that changes between them shows in the next read xd
+  body.guardianLinks = await readGuardianLinks(identifier, id);
+  res.json(withRecordLabels(body));
+});
+
+async function readGuardianLinks(identifier: string, patientId: number): Promise<GuardianLink[]> {
+  const result = await (await getPool())
+    .request()
+    .input('identificador_administrador', sql.VarChar(20), identifier)
+    .input('id_paciente', sql.Int, patientId)
+    .execute(PROC_ADMIN_GUARDIAN_LINKS);
+  return (result.recordset as unknown as Row[]).map((r) => withLinkLabels({
+    linkId: Number(r.linkId), direction: String(r.direction) as GuardianLink['direction'], minorPatientId: Number(r.minorPatientId), minorName: String(r.minorName), guardianName: String(r.guardianName),
+    guardianPatientId: numberOrNull(r.guardianPatientId), relationship: String(r.relationship), active: Boolean(r.active), linkedAt: iso(r.linkedAt), endedAt: r.endedAt === null || r.endedAt === undefined ? null : iso(r.endedAt),
+    endReason: textOrNull(r.endReason) as GuardianLink['endReason'],
+  }));
+}
+
+// GET /api/staff/admin/records/search?q= (UI-A09): patients and customers without an account, two separate lists; by name, CURP, e-mail or telephone, never by the internal number. 2 to 100
+// characters after trimming (the same technical bounds as reception's search would be a team call: the minimum here is 2). The patient record is opened from a result; the ticket is
+// GET /api/staff/tickets/patients/:id (not touched here) xd
+adminReviewRouter.get('/admin/records/search', requireStaffRole('administrator'), async (req, res) => {
+  const q = queryText(req.query.q);
+  if (q === undefined || q.trim().length < 2 || q.trim().length > 100) throw new AppError('READ_FILTER_INVALID');
+  const identifier = identifierOf(req);
+  if (config.useMocks) return res.json(mock.personSearch(q.trim()));
+  const result = await (await getPool())
+    .request()
+    .input('identificador_administrador', sql.VarChar(20), identifier)
+    .input('texto', sql.NVarChar(4000), q.trim())
+    .execute(PROC_ADMIN_PERSON_SEARCH);
+  const sets = result.recordsets as unknown as Row[][];
+  if (sets.length < 2) throw new AppError('INTERNAL_ERROR');
+  const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+  const body: AdminPersonSearch = {
+    patients: sets[0]!.map((r) => ({
+      patientId: Number(r.patientId), fullName: String(r.fullName), birthDate: day(r.birthDate), age: Number(r.age), curp: textOrNull(r.curp), email: textOrNull(r.email), phone: textOrNull(r.phone),
+      hasAccount: Boolean(r.hasAccount), active: Boolean(r.active), isMinor: Boolean(r.isMinor),
+    })),
+    walkIns: sets[1]!.map((r) => ({
+      customerId: Number(r.customerId), fullName: String(r.fullName), birthDate: day(r.birthDate), age: Number(r.age), phone: textOrNull(r.phone), email: textOrNull(r.email),
+      guardianName: textOrNull(r.guardianName), registeredAt: iso(r.registeredAt),
+    })),
+  };
   res.json(body);
+});
+
+// GET /api/staff/admin/records/walk-ins/:id: a customer without an account with the services and finalized sales of that record only (D-129: never joined to a patient) xd
+adminReviewRouter.get('/admin/records/walk-ins/:id', requireStaffRole('administrator'), async (req, res) => {
+  const id = parseIdText(req.params.id);
+  const identifier = identifierOf(req);
+  if (config.useMocks) return res.json(withWalkInLabels(mock.walkInRecord(id)));
+  const result = await (await getPool())
+    .request()
+    .input('identificador_administrador', sql.VarChar(20), identifier)
+    .input('id_cliente_sin_cuenta', sql.Int, id)
+    .execute(PROC_ADMIN_WALK_IN_RECORD);
+  const sets = result.recordsets as unknown as Row[][];
+  const h = sets[0]?.[0];
+  if (!h || sets.length < 3) throw new AppError('INTERNAL_ERROR');
+  const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+  const body: WalkInRecord = {
+    header: {
+      customerId: Number(h.customerId), fullName: String(h.fullName), gender: textOrNull(h.gender), genderLabel: null, birthDate: day(h.birthDate), age: Number(h.age), phone: textOrNull(h.phone),
+      email: textOrNull(h.email), guardianName: textOrNull(h.guardianName), guardianRelationship: textOrNull(h.guardianRelationship), guardianPhone: textOrNull(h.guardianPhone),
+      guardianEmail: textOrNull(h.guardianEmail), registeredBy: textOrNull(h.registeredBy), registeredAt: iso(h.registeredAt),
+    },
+    services: sets[1]!.map((r) => ({
+      reservationFolio: String(r.reservationFolio), serviceRequestId: Number(r.serviceRequestId), serviceName: String(r.serviceName), laboratory: String(r.laboratory), unitPrice: Number(r.unitPrice),
+      quantity: Number(r.quantity), scheduledAt: iso(r.scheduledAt), fulfillment: String(r.fulfillment), fulfillmentLabel: '', paid: Boolean(r.paid), resultSummary: textOrNull(r.resultSummary),
+    })),
+    sales: sets[2]!.map((r) => ({ folio: String(r.folio), soldAt: iso(r.soldAt), cashierId: String(r.cashierId), total: Number(r.total) })),
+  };
+  res.json(withWalkInLabels(body));
 });
 
 // GET /api/staff/admin/logs/catalog?from=&to=&serviceId=&page=&pageSize= (ADM-28). Other verbs under /admin/logs are already rejected with 405 by admin.ts xd
@@ -113,7 +190,10 @@ adminReviewRouter.get('/admin/logs/catalog', requireStaffRole('administrator'), 
   const f = { from: periodDate(req.query.from), to: periodDate(req.query.to), serviceId: serviceIdFilter(req.query.serviceId), page, pageSize };
   if (f.from !== null && f.to !== null && f.to < f.from) throw new AppError('PERIOD_INVALID');
   const identifier = identifierOf(req);
-  if (config.useMocks) return res.json(mock.catalogChanges(f));
+  if (config.useMocks) {
+    const page = mock.catalogChanges(f);
+    return res.json({ ...page, items: page.items.map(withCatalogLogLabels) });
+  }
   const result = await (await getPool())
     .request()
     .input('identificador_administrador', sql.VarChar(20), identifier)
@@ -128,7 +208,7 @@ adminReviewRouter.get('/admin/logs/catalog', requireStaffRole('administrator'), 
     total: Number(result.output.total ?? 0),
     page: f.page,
     pageSize: f.pageSize,
-    items: (result.recordset as unknown as Row[]).map((r) => ({
+    items: (result.recordset as unknown as Row[]).map((r) => withCatalogLogLabels({
       logId: Number(r.logId), loggedAt: iso(r.loggedAt), entity: 'service', entityId: Number(r.entityId), entityName: textOrNull(r.entityName), operation: r.operation as 'insert' | 'update',
       field: String(r.field), previousValue: textOrNull(r.previousValue), newValue: textOrNull(r.newValue), actor: textOrNull(r.actor), reason: textOrNull(r.reason),
     })),

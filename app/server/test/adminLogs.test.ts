@@ -213,7 +213,7 @@ describe('the actor is the session (D-87)', () => {
     const source = readFileSync(new URL('../routes/admin.ts', import.meta.url), 'utf8');
     assert.ok(!/req\.body|req\.params|req\.headers/.test(source), 'the log routes must not read a body, params or headers');
     const keys = [...source.matchAll(/req\.query\.(\w+)/g)].map((m) => m[1]).sort();
-    assert.deepEqual([...new Set(keys)], ['folio', 'from', 'page', 'pageSize', 'to']);
+    assert.deepEqual([...new Set(keys)], ['account', 'folio', 'from', 'page', 'pageSize', 'to', 'type']); // account and type: the account-event log of block 6 xd
     assert.ok(source.includes('req.actor?.identifier'));
     assert.ok(source.includes(".input('identificador_administrador', sql.VarChar(20), identifier)"));
     // A missing institutional identifier is SESSION_INVALID before any procedure runs xd
@@ -247,5 +247,70 @@ describe('error mapping of the new SQL numbers', () => {
     assert.equal(toApiError({ number: 51040 }).body.code, 'SESSION_INVALID');
     assert.equal(toApiError({ number: 51022 }).body.code, 'SESSION_INVALID');
     assert.equal(ERROR_TABLE.METHOD_NOT_ALLOWED.status, 405);
+  });
+});
+
+describe('the account-event log (block 6; UI-A06, D-120)', () => {
+  const EVENTS = '/api/staff/admin/logs/account-events';
+  it('is read by the administrator only, inside the network, and every write verb is 405', async () => {
+    const none = await call('GET', EVENTS);
+    assert.equal(none.status, 401);
+    for (const access of ['REC-00001', 'CAJ-00001', 'DOC-MGE-00001', 'paciente.demo@correo.demo']) {
+      const r = await call('GET', EVENTS, { cookie: await login(access) });
+      assert.equal(r.status, 403, access);
+      assert.equal(r.body.items, undefined);
+    }
+    const a = await admin();
+    assert.equal((await call('GET', EVENTS, { cookie: a, from: OUTSIDE })).body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.equal((await call(method, EVENTS, { cookie: a, body: {} })).status, 405, method);
+  });
+  it('returns labels next to the codes, newest first, and never the text typed at a failed sign-in', async () => {
+    const a = await admin();
+    const r = await call('GET', EVENTS, { cookie: a });
+    assert.equal(r.status, 200);
+    assert.ok(r.body.total >= 6);
+    assert.deepEqual(r.body.items.map((i: any) => i.logId), [...r.body.items.map((i: any) => i.logId)].sort((x: number, y: number) => y - x));
+    const failed = r.body.items.find((i: any) => i.eventType === 'login_failed');
+    assert.equal(failed.subjectAccount, null);
+    assert.equal(failed.eventLabel, 'Inicio de sesión fallido');
+    assert.equal(failed.actorType, 'system');
+    assert.equal(failed.actorTypeLabel, 'Sistema');
+    const off = r.body.items.find((i: any) => i.eventType === 'deactivated');
+    assert.equal(off.reason, 'Baja del personal');
+    assert.equal(off.actor, 'ADM-00001');
+    assert.equal(off.subjectRoleLabel, 'Recepción');
+    const keys = new Set(r.body.items.flatMap((i: any) => Object.keys(i)));
+    assert.deepEqual([...keys].sort(), ['actor', 'actorType', 'actorTypeLabel', 'eventLabel', 'eventType', 'ip', 'loggedAt', 'logId', 'newValue', 'previousValue', 'reason', 'subjectAccount', 'subjectName', 'subjectRole', 'subjectRoleLabel'].sort());
+    assert.ok(!JSON.stringify(r.body).includes('acceso_intentado') && !JSON.stringify(r.body).includes('attempted'));
+  });
+  it('filters by type, exact account and local day, and pages with a total', async () => {
+    const a = await admin();
+    assert.equal((await call('GET', `${EVENTS}?type=deactivated`, { cookie: a })).body.total, 1);
+    assert.equal((await call('GET', `${EVENTS}?account=REC-00003`, { cookie: a })).body.total, 2);
+    assert.equal((await call('GET', `${EVENTS}?account=REC-0000`, { cookie: a })).body.total, 0); // exact, not a prefix
+    assert.equal((await call('GET', `${EVENTS}?from=2026-11-10&to=2026-11-12`, { cookie: a })).body.total, 2);
+    const page = await call('GET', `${EVENTS}?page=2&pageSize=3`, { cookie: a });
+    assert.equal(page.body.items.length, 3);
+    assert.equal(page.body.page, 2);
+    assert.ok(page.body.total >= 8);
+  });
+  it('answers PERIOD_INVALID and READ_FILTER_INVALID', async () => {
+    const a = await admin();
+    const code = async (q: string) => (await call('GET', `${EVENTS}?${q}`, { cookie: a })).body.code;
+    assert.equal(await code('from=2026-02-30'), 'PERIOD_INVALID');
+    assert.equal(await code('from=2026-12-05&to=2026-12-04'), 'PERIOD_INVALID');
+    assert.equal(await code('type=Login'), 'READ_FILTER_INVALID');
+    assert.equal(await code('type=' + 'a'.repeat(33)), 'READ_FILTER_INVALID');
+    assert.equal(await code('type=a&type=b'), 'READ_FILTER_INVALID');
+    assert.equal(await code('account=' + 'x'.repeat(255)), 'READ_FILTER_INVALID');
+    assert.equal(await code('account=%20'), 'READ_FILTER_INVALID');
+    assert.equal(await code('pageSize=101'), 'READ_FILTER_INVALID');
+    assert.equal(await code('page=0'), 'READ_FILTER_INVALID');
+  });
+  it('gives an unknown event type the fallback label', async () => {
+    const { eventLabel, label, ACTOR_ROLE } = await import('../adminLabels.js');
+    assert.equal(eventLabel('brand_new_event'), 'Evento: brand_new_event');
+    assert.equal(eventLabel('temporary_password_issued'), 'Contraseña temporal emitida');
+    assert.equal(label(ACTOR_ROLE, 'robot'), 'Otro (robot)');
   });
 });

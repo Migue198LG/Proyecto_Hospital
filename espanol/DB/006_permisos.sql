@@ -21,6 +21,9 @@ GO
 
 USE Hospital;
 GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 -- Usuario de la base ligado al login xd
 IF USER_ID(N'app_hospital') IS NULL

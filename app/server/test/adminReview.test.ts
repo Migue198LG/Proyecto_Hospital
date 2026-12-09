@@ -17,6 +17,7 @@ process.env.SESSION_MAX_MINUTES = '';
 const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
 const { resetAdminReviewMock } = await import('../adminReviewMock.js');
+const { resetDemoPatients } = await import('../mocks.js');
 const { toApiError } = await import('../errors.js');
 
 const INSIDE = '10.1.1.5';
@@ -38,6 +39,7 @@ after(() => {
 beforeEach(() => {
   resetMockIdentity();
   resetAdminReviewMock();
+  resetDemoPatients();
 });
 
 interface Reply {
@@ -181,5 +183,132 @@ describe('error mapping of the SQL numbers', () => {
       assert.equal(r.status, 500, String(number));
       assert.equal(r.body.code, 'INTERNAL_ERROR', String(number));
     }
+  });
+});
+
+describe('person search, guardian links and walk-in record (block 6; UI-A09)', () => {
+  const SEARCH = '/api/staff/admin/records/search';
+  it('is administrator-only, inside the network, and read-only', async () => {
+    assert.equal((await call('GET', `${SEARCH}?q=demo`)).status, 401);
+    for (const access of ['REC-00001', 'CAJ-00001', 'DOC-MGE-00001']) assert.equal((await call('GET', `${SEARCH}?q=demo`, { cookie: await login(access) })).status, 403, access);
+    const a = await admin();
+    assert.equal((await call('GET', `${SEARCH}?q=demo`, { cookie: a, from: OUTSIDE })).body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    for (const path of [SEARCH, '/api/staff/admin/records/walk-ins/1']) for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.equal((await call(method, path, { cookie: a, body: {} })).status, 405, `${method} ${path}`);
+  });
+  it('answers two lists, by name without accents or case, CURP prefix, e-mail and telephone digits, never by the internal number', async () => {
+    const a = await admin();
+    const byName = await call('GET', `${SEARCH}?q=${encodeURIComponent('PACIENTE demo')}`, { cookie: a });
+    assert.equal(byName.status, 200);
+    assert.deepEqual(Object.keys(byName.body).sort(), ['patients', 'walkIns']);
+    assert.equal(byName.body.patients.length, 3); // the three seeded patients, inactive one included
+    assert.deepEqual(byName.body.patients.map((p: any) => p.fullName), [...byName.body.patients.map((p: any) => p.fullName)].sort());
+    assert.equal(byName.body.walkIns.length, 0);
+    assert.equal((await call('GET', `${SEARCH}?q=cliente%20demo%20sin`, { cookie: a })).body.walkIns[0].customerId, 1);
+    assert.equal((await call('GET', `${SEARCH}?q=PADA9005`, { cookie: a })).body.patients[0].patientId, 1);
+    assert.equal((await call('GET', `${SEARCH}?q=otro.demo@`, { cookie: a })).body.patients[0].patientId, 3);
+    assert.equal((await call('GET', `${SEARCH}?q=${encodeURIComponent('555 555-0101')}`, { cookie: a })).body.patients[0].patientId, 1);
+    assert.equal((await call('GET', `${SEARCH}?q=${encodeURIComponent('5552001001')}`, { cookie: a })).body.walkIns[0].customerId, 1);
+    const none = await call('GET', `${SEARCH}?q=zzzz`, { cookie: a });
+    assert.deepEqual(none.body, { patients: [], walkIns: [] });
+    assert.equal((await call('GET', `${SEARCH}?q=12`, { cookie: a })).body.patients.length, 0); // the internal number 1 or 2 is not a search key
+    const hit = byName.body.patients.find((p: any) => p.patientId === 2);
+    assert.equal(hit.isMinor, true);
+    assert.equal(hit.hasAccount, false);
+  });
+  it('rejects a text outside 2 to 100 characters', async () => {
+    const a = await admin();
+    for (const q of ['', '%20', 'a', '%20a%20', 'x'.repeat(101)]) assert.equal((await call('GET', `${SEARCH}?q=${q}`, { cookie: a })).body.code, 'READ_FILTER_INVALID', q);
+    assert.equal((await call('GET', SEARCH, { cookie: a })).body.code, 'READ_FILTER_INVALID');
+    assert.equal((await call('GET', `${SEARCH}?q=a&q=b`, { cookie: a })).body.code, 'READ_FILTER_INVALID');
+    assert.equal((await call('GET', `${SEARCH}?q=${'x'.repeat(100)}`, { cookie: a })).status, 200);
+  });
+  it('opens the record of any listed patient from a result and adds the guardian links of both directions', async () => {
+    const a = await admin();
+    const found = (await call('GET', `${SEARCH}?q=Menor`, { cookie: a })).body.patients[0];
+    const minor = await call('GET', `/api/staff/admin/records/patients/${found.patientId}`, { cookie: a });
+    assert.equal(minor.status, 200);
+    assert.equal(minor.body.header.patientId, found.patientId);
+    assert.ok(Array.isArray(minor.body.guardianLinks));
+    const adult = await call('GET', RECORD, { cookie: a });
+    assert.ok(Array.isArray(adult.body.guardianLinks));
+    for (const l of [...minor.body.guardianLinks, ...adult.body.guardianLinks]) {
+      assert.ok(l.direction === 'guardian' || l.direction === 'minor');
+      assert.equal(l.directionLabel, l.direction === 'guardian' ? 'Tutor del paciente' : 'Menor a su cargo');
+      assert.equal(typeof l.active, 'boolean');
+    }
+  });
+  it('returns the walk-in record with its services and finalized sales, labels next to the codes, and 404 for an unknown one', async () => {
+    const a = await admin();
+    const r = await call('GET', '/api/staff/admin/records/walk-ins/1', { cookie: a });
+    assert.equal(r.status, 200);
+    assert.deepEqual(Object.keys(r.body).sort(), ['header', 'sales', 'services']);
+    assert.equal(r.body.header.customerId, 1);
+    assert.equal(r.body.header.genderLabel, 'Femenino');
+    assert.equal(r.body.header.gender, 'female');
+    assert.equal(r.body.services[0].fulfillment, 'performed');
+    assert.equal(r.body.services[0].fulfillmentLabel, 'Realizado');
+    assert.equal(r.body.services[0].paid, true);
+    assert.deepEqual(Object.keys(r.body.sales[0]).sort(), ['cashierId', 'folio', 'soldAt', 'total']);
+    const minor = await call('GET', '/api/staff/admin/records/walk-ins/2', { cookie: a });
+    assert.equal(minor.body.header.guardianName, 'Tutor Demo Presente');
+    assert.deepEqual(minor.body.services, []);
+    const missing = await call('GET', '/api/staff/admin/records/walk-ins/99', { cookie: a });
+    assert.equal(missing.status, 404);
+    assert.equal(missing.body.code, 'WALK_IN_RECORD_NOT_FOUND');
+    assert.equal((await call('GET', '/api/staff/admin/records/walk-ins/0', { cookie: a })).body.code, 'VALIDATION_ERROR');
+  });
+});
+
+describe('Spanish labels next to the codes (A12; block 6)', () => {
+  it('adds them to the record and the catalog log and keeps every code intact', async () => {
+    const a = await admin();
+    const r = (await call('GET', RECORD, { cookie: a })).body;
+    assert.equal(r.header.genderLabel, null); // the demo patient has no gender recorded
+    assert.equal(r.health[0].kind, 'allergy');
+    assert.equal(r.health[0].kindLabel, 'Alergia');
+    const inProgress = r.appointments.find((x: any) => x.consultationState === 'in_progress');
+    assert.equal(inProgress.consultationStateLabel, 'En curso');
+    assert.equal(inProgress.caseStateLabel, null);
+    const issued = r.appointments.find((x: any) => x.consultationState === 'issued');
+    assert.equal(issued.consultationStateLabel, 'Receta emitida');
+    assert.equal(r.prescriptionLines[0].kindLabel, 'Medicamento');
+    assert.equal(r.payments[0].kind, 'consultation_payment');
+    assert.equal(r.payments[0].kindLabel, 'Pago de consulta');
+    assert.equal(r.payments[0].statusLabel, 'Pagado');
+    const log = (await call('GET', CATALOG_LOG, { cookie: a })).body.items;
+    const price = log.find((i: any) => i.field === 'price');
+    assert.equal(price.fieldLabel, 'Precio');
+    assert.equal(price.operationLabel, 'Cambio');
+    assert.equal(price.operation, 'update');
+    assert.equal(price.previousLabel, '$180.00');
+    assert.equal(price.newLabel, '$190.00');
+    assert.equal(price.previousValue, '180.00');
+    const active = log.find((i: any) => i.field === 'active');
+    assert.equal(active.fieldLabel, 'Activo');
+    assert.equal(active.previousLabel, 'Sí');
+    assert.equal(active.newLabel, 'No');
+  });
+  it('label helpers: values, flags, an unknown code and null', async () => {
+    const { valueLabel, label, CATALOG_FIELD, labelOrNull, GENDER, withLinkLabels } = await import('../adminLabels.js');
+    assert.equal(valueLabel('scope', 'specialty'), 'De especialidad');
+    assert.equal(valueLabel('scope', 'general'), 'General');
+    assert.equal(valueLabel('requires_prescription', '1'), 'Sí');
+    assert.equal(valueLabel('is_custom', '0'), 'No');
+    assert.equal(valueLabel('price', '1234.5'), '$1,234.50');
+    assert.equal(valueLabel('name', 'Radiografía'), 'Radiografía');
+    assert.equal(valueLabel('price', null), null);
+    assert.equal(label(CATALOG_FIELD, 'is_custom'), 'Servicio personalizado (retirado)');
+    assert.equal(label(CATALOG_FIELD, 'mystery'), 'Otro (mystery)');
+    assert.equal(label(CATALOG_FIELD, 'constructor'), 'Otro (constructor)');
+    assert.equal(labelOrNull(GENDER, null), null);
+    assert.equal(labelOrNull(GENDER, 'undisclosed'), 'Prefiere no decirlo');
+    const l = withLinkLabels({ linkId: 1, direction: 'minor', minorPatientId: 2, minorName: 'M', guardianName: 'G', guardianPatientId: null, relationship: 'Madre', active: false, linkedAt: 'x', endedAt: 'y', endReason: 'adult_account_linked' });
+    assert.equal(l.endReasonLabel, 'Cuenta propia al cumplir 18 años');
+  });
+  it('maps 51360 to WALK_IN_RECORD_NOT_FOUND (404) without leaking SQL text', () => {
+    const r = toApiError({ number: 51360, message: 'secret SQL text' });
+    assert.equal(r.status, 404);
+    assert.equal(r.body.code, 'WALK_IN_RECORD_NOT_FOUND');
+    assert.ok(!r.body.message.includes('secret'));
   });
 });

@@ -10,6 +10,7 @@ import { AppError, toApiError } from './errors.js';
 import { requireHospitalNetwork } from './network.js';
 import { accountsRouter } from './routes/accounts.js';
 import { adminRouter } from './routes/admin.js';
+import { adminCatalogsRouter } from './routes/adminCatalogs.js';
 import { adminReviewRouter } from './routes/adminReview.js';
 import { doctorPatientRecordRouter } from './routes/doctorPatientRecord.js';
 import { doctorRecordsRouter } from './routes/doctorRecords.js';
@@ -83,8 +84,8 @@ export function createApp(): express.Express {
 
   // Staff routes are mounted first and guarded by the hospital-network check (D-03/D-09/D-41; D-122: every doctor function on site, no exception); each route then runs session and role xd
   app.use('/api/staff', staffRouter, staffCancellationsRouter, accountsRouter, listsRouter, peopleRouter, staffConsultationsRouter, schedulesRouter);
-  // L6: cashier under /api/staff/cashier/* and administrator log reads under /api/staff/admin/* (a deviation from the planned prefixes, recorded in SPEC-015 and SPEC-018) xd
-  app.use('/api/staff', cashierRouter, adminRouter, staffFreeAppointmentsRouter);
+  // L6: cashier under /api/staff/cashier/* and administrator log reads under /api/staff/admin/* (a deviation from the planned prefixes, recorded in SPEC-015 and SPEC-018); block 6: the administrator's catalog routes (A10, SPEC-017) xd
+  app.use('/api/staff', cashierRouter, adminRouter, adminCatalogsRouter, staffFreeAppointmentsRouter);
   // Patient record and catalog change log (030_administracion_revision.sql; SPEC-018, ADM-28) xd
   app.use('/api/staff', adminReviewRouter);
   app.use('/api/staff', doctorRecordsRouter); // rubric 3P (038): the doctor's patient log and the history of issued prescriptions xd

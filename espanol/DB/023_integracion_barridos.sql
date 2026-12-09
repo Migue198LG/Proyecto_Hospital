@@ -8,6 +8,9 @@
 */
 USE Hospital;
 GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_ejecutar_barridos
     @retraso_reembolso_minutos int = 5

@@ -9,6 +9,7 @@
   (con -d, que es obligatorio, se elige la base). Solo en una copia de prueba; deja sus filas de prueba en esa copia; nunca en la base que se presenta.
   No desactiva disparadores ni restricciones ni borra filas: las ventas, lineas, verificaciones y movimientos son de solo insercion y la prueba lo comprueba xd
   Casos de SPEC-015: CA-01 a CA-07, CA-09 a CA-11, CA-13, CA-14, CA-16 a CA-21 y CA-23; CA-12 (red del hospital, rol y sesion) es del paso de la API;
+  CA-17 (totales) solo mira ventas con lineas, asi que el orden de las suites sobre una misma base no lo cambia (bloque 6, xd).
   CA-15 se comprueba en la pantalla; CA-08 y CA-22 estan en prueba_concurrencia_caja.sh; la detencion previa de CA-17 y CA-20 esta en
   prueba_migracion_ventas_caja.sh xd
 */
@@ -777,10 +778,11 @@ EXEC #verificar N'CA-19: los cuatro disparadores de solo insercion existen y est
 SET @ok = CASE WHEN EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'uq_venta_token_cobro' AND object_id = OBJECT_ID(N'dbo.venta') AND is_unique = 1 AND has_filter = 1)
                 AND COL_LENGTH('dbo.venta', 'token_cobro') = 40 THEN 1 ELSE 0 END;
 EXEC #verificar N'El token de cobro es varchar(40) con un indice unico filtrado', @ok, N'falta el token o su indice';
--- Se excluyen las ventas que crean las pruebas sin token: VTA-9999 (esta prueba) y VTA-2096 (prueba_administracion_revision.sql, una venta xd
--- finalizada sin lineas para el expediente), para que el orden en que corren las suites sobre la misma base no cambie el resultado xd
-SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.venta WHERE token_cobro IS NULL AND folio_recibo NOT LIKE 'VTA-9999-%' AND folio_recibo NOT LIKE 'VTA-2096-%'
-                                AND estado = 'finalized' AND monto_total <> dbo.fn_total_venta(id_venta)) THEN 1 ELSE 0 END;
+-- Solo cuentan las ventas con lineas (bloque 6, xd): la migracion 012 solo toca ventas con lineas, asi que una venta de prueba sin lineas no es un total que cambio la migracion.
+-- No se acota por el ano del folio: otras pruebas crean VTA-2027, VTA-2095 o VTA-2096. Antes se excluian a mano VTA-9999 y VTA-2096 xd
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.venta WHERE token_cobro IS NULL AND estado = 'finalized'
+                                AND EXISTS (SELECT 1 FROM dbo.linea_venta AS l WHERE l.id_venta = venta.id_venta)
+                                AND monto_total <> dbo.fn_total_venta(id_venta)) THEN 1 ELSE 0 END;
 EXEC #verificar N'CA-17: la migracion no cambio los totales de la semilla', @ok, N'hay totales que no cuadran';
 
 -- ===== El rol de la sesion de la aplicacion no cambia: el tiempo de espera de bloqueos sigue como estaba (la aplicacion reusa conexiones) xd

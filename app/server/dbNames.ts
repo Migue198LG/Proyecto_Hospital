@@ -119,6 +119,7 @@ export const VIEW_ADMIN_SERVICES = 'vw_admin_servicios'; // serviceId, name, des
 export const VIEW_ADMIN_MEDICATIONS = 'vw_admin_medicamentos'; // medicationId, name, presentation, saleUnit, unitPrice, stock, fraction, prescriptionRequired, antibiotic, active xd
 export const VIEW_ADMIN_STOCK_MOVEMENTS = 'vw_admin_movimientos_inventario'; // movementId, medicationId, medication, type, quantity, reason, creatorType, actor, createdAt xd
 export const VIEW_ADMIN_ROOMS = 'vw_admin_consultorios'; // roomId, code, name, floor, active, activeBlocks xd
+export const VIEW_ADMIN_ROOM_OCCUPANCY = 'vw_admin_consultorios_ocupacion'; // roomId, roomCode, shift, weekday, blockId, doctorId, doctor, validFrom, validTo xd
 
 // Log reads (SPEC-018 minimum and the doctor's patient log; 020_administracion_lecturas.sql). Each procedure returns one page and the total in the OUTPUT parameter @total.
 // The application never reads the log tables or their views: only these procedures (RN-17, D-51) xd
@@ -204,3 +205,8 @@ export const PROC_REGISTER_MINOR_RECEPTION = 'usp_registrar_menor_recepcion'; //
 export const PROC_APPOINTMENT_DETAIL_RECEPTION = 'usp_detalle_cita_recepcion'; // @hash_token, @folio_cita -> 3 sets: header, status history (fromStatus, toStatus, changedAt, actor; no reason), doctor cancellation requests; 51019 xd
 export const PROC_SERVICE_DETAIL_RECEPTION = 'usp_detalle_servicio_recepcion'; // @hash_token, @id_solicitud_servicio -> one row; 51125 xd
 export const PROC_FREE_REPLACEMENTS_RECEPTION = 'usp_listar_reposiciones_recepcion'; // @hash_token -> the columns of usp_listar_beneficios_gratuitos_recepcion plus patient, isMinor, guardianName xd
+// Block 6 (043_administracion_bitacoras_busqueda.sql): account-event log, person search, guardian links and walk-in record of the administrator. Procedures only (D-51) xd
+export const PROC_ADMIN_ACCOUNT_EVENT_LOG = 'usp_listar_bitacora_eventos_cuenta'; // @identificador_administrador, @desde, @hasta, @tipo_evento, @cuenta, @pagina, @tamano, @total OUTPUT -> logId, loggedAt (UTC), eventType, subjectAccount, subjectRole, subjectName, previousValue, newValue, actorType, actor, ip, reason xd
+export const PROC_ADMIN_PERSON_SEARCH = 'usp_buscar_personas_admin'; // @identificador_administrador, @texto -> set 1 patients (patientId, fullName, birthDate, age, curp, email, phone, hasAccount, active, isMinor), set 2 walk-ins (customerId, fullName, birthDate, age, phone, email, guardianName, registeredAt) xd
+export const PROC_ADMIN_GUARDIAN_LINKS = 'usp_vinculos_tutor_admin'; // @identificador_administrador, @id_paciente -> linkId, direction, minorPatientId, minorName, guardianName, guardianPatientId, relationship, active, linkedAt, endedAt, endReason xd
+export const PROC_ADMIN_WALK_IN_RECORD = 'usp_registro_cliente_sin_cuenta_admin'; // @identificador_administrador, @id_cliente_sin_cuenta -> 3 sets: header, services (reservationFolio ... resultSummary), finalized sales xd
