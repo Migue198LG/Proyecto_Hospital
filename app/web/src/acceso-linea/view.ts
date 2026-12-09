@@ -4,8 +4,9 @@ import type { PublicPaymentResult, PublicPaymentStatus } from '../../../shared/c
 import { button, field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { formatDateTime, formatMoney } from '../ui/format.js';
-import { DD_SUMMARY, DL_SUMMARY, DT_SUMMARY, type Tone, statusChip } from '../ui/look-list.js';
+import { ACTS, SECTION_TITLE } from '../ui/look-list.js';
 import { notice } from '../ui/notice.js';
+import { PAY_DD, PAY_DD_BIG, PAY_DD_LATE, PAY_DT, PAY_ROW, STATUS_CHIP_LG } from './look.js';
 import { state, type Key } from './state.js';
 
 export interface LineActions {
@@ -15,14 +16,14 @@ export interface LineActions {
   onAnother: () => void;
 }
 
-const STATUS: Record<PublicPaymentStatus['status'], { text: string; tone: Tone }> = {
+const STATUS: Record<PublicPaymentStatus['status'], { text: string; tone: 'normal' | 'done' | 'bad' }> = {
   pending: { text: 'Pendiente de pago', tone: 'normal' },
   paid: { text: 'Pagada', tone: 'done' },
   expired: { text: 'Vencida', tone: 'bad' },
   canceled: { text: 'Cancelada', tone: 'bad' },
 };
 
-const row = (term: string, value: Node | string): HTMLElement => el('div', { class: DL_SUMMARY }, [el('dt', { class: DT_SUMMARY, text: term }), el('dd', { class: DD_SUMMARY }, [value])]);
+const row = (term: string, value: string, look = PAY_DD): HTMLElement => el('div', { class: PAY_ROW }, [el('dt', { class: PAY_DT, text: term }), el('dd', { class: look, text: value })]);
 
 // A button that is busy keeps the focus: aria-disabled instead of disabled; the handlers ignore the click while busy. xd
 function busyButton(text: string, busyText: string, onClick: () => void, primary = true): HTMLButtonElement {
@@ -32,9 +33,10 @@ function busyButton(text: string, busyText: string, onClick: () => void, primary
 }
 
 function form(a: LineActions): HTMLElement {
-  const f = el('form', { class: 'flex flex-col items-start gap-4', attrs: { novalidate: '' } }, [
-    field({ id: 'folio', label: 'Folio de la cita', value: state.values.folio, error: state.errors.folio, placeholder: 'CIT-2026-000073', onInput: (v) => a.onInput('folio', v) }),
-    field({ id: 'reference', label: 'Referencia de pago (20 dígitos)', value: state.values.reference, error: state.errors.reference, inputmode: 'numeric',
+  const f = el('form', { class: 'flex flex-col gap-4', attrs: { novalidate: '' } }, [
+    field({ id: 'folio', label: 'Folio de la cita', value: state.values.folio, error: state.errors.folio, placeholder: 'CIT-2026-000073', large: true,
+      inputClass: 'uppercase tracking-[0.04em]', onInput: (v) => a.onInput('folio', v) }),
+    field({ id: 'reference', label: 'Referencia de pago (20 dígitos)', value: state.values.reference, error: state.errors.reference, inputmode: 'numeric', large: true,
       hint: 'Viene en la línea de captura que le dio recepción.', onInput: (v) => a.onInput('reference', v) }),
     busyButton('Buscar', 'Buscando…', a.onSearch),
   ]);
@@ -54,34 +56,28 @@ function summary(status: PublicPaymentStatus, a: LineActions): HTMLElement {
   const shown = STATUS[result && result.outcome !== 'declined' ? result.status : status.status];
   const settled = Boolean(result && result.outcome !== 'declined');
   const parts: Node[] = [
-    el('h2', { class: 'text-xl font-semibold', text: `Cita ${state.pair?.folio ?? ''}`, attrs: { id: 'line-title', tabindex: '-1' } }),
+    el('h2', { class: SECTION_TITLE, text: `Cita ${state.pair?.folio ?? ''}`, attrs: { id: 'line-title', tabindex: '-1' } }),
+    // The chip sits under the title as in the canvas; «Estado del pago» stays for screen readers. xd
+    el('p', {}, [el('span', { class: 'sr-only', text: 'Estado del pago: ' }), el('span', { class: STATUS_CHIP_LG[shown.tone], text: shown.text })]),
     el('dl', {}, [
-      row('Importe', formatMoney(status.amount)),
-      ...(settled ? [] : [row('Pagar antes de', formatDateTime(status.paymentDeadline))]),
-      row('Estado del pago', statusChip(shown.text, shown.tone)),
+      row('Importe', formatMoney(status.amount), PAY_DD_BIG),
+      ...(settled ? [] : [row('Pagar antes de', formatDateTime(status.paymentDeadline), status.status === 'pending' ? PAY_DD_LATE : PAY_DD)]),
     ]),
   ];
   if (result) parts.push(outcome(result));
-  if (!settled && status.status === 'pending') {
-    parts.push(
-      el('p', { class: 'text-sm text-ink-soft', text: 'El pago es simulado en esta versión académica: no se cobra dinero real.' }),
-      el('div', { class: 'flex flex-wrap items-center gap-x-7 gap-y-2' }, [
-        busyButton(`Pagar ${formatMoney(status.amount)} (simulado)`, 'Pagando…', () => a.onPay(false)),
-        busyButton('Simular pago rechazado', 'Pagando…', () => a.onPay(true), false),
-      ]),
-    );
-  }
-  parts.push(el('div', {}, [button('Buscar otra cita', a.onAnother, false)]));
-  return el('section', { class: 'flex flex-col gap-4', attrs: { 'aria-labelledby': 'line-title' } }, parts);
+  const pay = !settled && status.status === 'pending';
+  parts.push(el('div', { class: ACTS }, [
+    ...(pay ? [busyButton(`Pagar ${formatMoney(status.amount)} (simulado)`, 'Pagando…', () => a.onPay(false)), busyButton('Simular pago rechazado', 'Pagando…', () => a.onPay(true), false)] : []),
+    button('Buscar otra cita', a.onAnother, false),
+  ]));
+  // The simulated-payment note follows the buttons, as in the canvas. xd
+  if (pay) parts.push(el('p', { class: 'text-sm text-ink-soft', text: 'El pago es simulado en esta versión académica: no se cobra dinero real.' }));
+  return el('section', { class: 'flex flex-col gap-3 border-t-2 border-line pt-5', attrs: { 'aria-labelledby': 'line-title' } }, parts);
 }
 
 export function render(main: HTMLElement, a: LineActions): void {
   const parts: Node[] = [heading('Pagar una cita con línea de captura', 'Para la consulta que recepción agendó a una persona sin cuenta. Escriba el folio de la cita y la referencia de su línea de captura.', 'portal')];
-  if (state.alert) {
-    const alert = message('error', state.alert);
-    alert.id = 'alert';
-    parts.push(alert);
-  }
+  if (state.alert) parts.push(notice('error', [state.alert], { attrs: { id: 'alert', tabindex: '-1', role: 'alert' } }));
   parts.push(state.status ? summary(state.status, a) : form(a));
-  main.replaceChildren(...parts);
+  main.replaceChildren(el('div', { class: 'flex flex-col gap-5' }, parts));
 }
