@@ -45,7 +45,7 @@ function health(m: MinorItem, canEdit: boolean, a: ViewActions): HTMLElement {
   parts.push(el('p', { class: SECTION_SUB, text: intro }));
   // The frame's live region already announced it; the notice keeps it visible and takes the focus. xd
   if (n) parts.push(n.kind === 'ok' ? noticeOk(n.text, { id: 'notice', tabindex: '-1' }) : notice('error', [n.text], { attrs: { id: 'notice', tabindex: '-1' } }));
-  parts.push(measure('height', canEdit, a), measure('weight', canEdit, a), allergies(m, canEdit, a), conditions(state.health?.conditions ?? []));
+  parts.push(measure('height', canEdit, a), measure('weight', canEdit, a), allergies(canEdit, a), conditions(state.health?.conditions ?? []));
   return el('section', { class: SECTION, attrs: { 'aria-labelledby': 'health-title' } }, parts);
 }
 

@@ -2,8 +2,10 @@
 // The health writes of the guardian (D-61; D-67): one at a time, each with its result or its failure visible and announced. xd
 import type { HealthProfile } from '../../../shared/contract.js';
 import { api } from '../api.js';
+import type { ModalDialog } from '../ui/dialog.js';
 import type { AllergyActions } from './components/allergies.js';
 import type { MeasureActions } from './components/measure.js';
+import { openRemoveDialog } from './components/remove-dialog.js';
 import { writeFailure } from './errors.js';
 import { firstName, history, state, valueOf, type Measure } from './state.js';
 import { MEASURE_HELP, parseMeasure, showMeasure } from './texts.js';
@@ -18,7 +20,7 @@ export interface Ctx {
   end: () => void;
 }
 
-type Form = 'editing' | 'adding' | 'removing';
+type Form = 'editing' | 'adding';
 
 function invalid(ctx: Ctx, form: Form, text: string, focusId: string): void {
   const open = state[form];
@@ -28,8 +30,11 @@ function invalid(ctx: Ctx, form: Form, text: string, focusId: string): void {
   ctx.focus(focusId);
 }
 
-function write(ctx: Ctx, form: Form, focusId: string, call: () => Promise<HealthProfile>, done: string): void {
+// target: the inline form that is saved, or the modal that keeps its error inside and closes when the write succeeds. xd
+function write(ctx: Ctx, target: Form | ModalDialog, focusId: string, call: () => Promise<HealthProfile>, done: string): void {
   if (state.busy) return;
+  const label = typeof target === 'string' ? undefined : target.confirm.textContent;
+  if (typeof target !== 'string') { target.confirm.textContent = 'Eliminando…'; target.confirm.disabled = true; }
   state.busy = true;
   state.notice = undefined;
   ctx.say('Guardando…');
@@ -37,7 +42,7 @@ function write(ctx: Ctx, form: Form, focusId: string, call: () => Promise<Health
   call()
     .then((profile) => {
       state.health = profile;
-      state[form] = undefined;
+      if (typeof target === 'string') state[target] = undefined; else target.close();
       state.busy = false;
       state.notice = { kind: 'ok', text: `Datos guardados. ${done}` };
       ctx.say(state.notice.text);
@@ -46,15 +51,24 @@ function write(ctx: Ctx, form: Form, focusId: string, call: () => Promise<Health
     })
     .catch((error: unknown) => {
       state.busy = false;
+      if (typeof target !== 'string') { target.confirm.textContent = label ?? null; target.confirm.disabled = false; }
       const f = writeFailure(error);
       switch (f.kind) {
-        case 'ended': return ctx.end();
+        case 'ended':
+          if (typeof target !== 'string') target.close();
+          return ctx.end();
         case 'reload':
-          state[form] = undefined;
+          if (typeof target === 'string') state[target] = undefined; else target.close();
           state.notice = { kind: 'error', text: `No se guardó. ${f.text}` };
           ctx.say(state.notice.text);
           return ctx.reload();
-        case 'field': return invalid(ctx, form, `No se pudo guardar. ${f.text}`, focusId);
+        case 'field': {
+          const text = `No se pudo guardar. ${f.text}`;
+          if (typeof target === 'string') return invalid(ctx, target, text, focusId);
+          target.setError(text);
+          ctx.say(text);
+          return ctx.update();
+        }
       }
     });
 }
@@ -90,15 +104,21 @@ export function healthActions(ctx: Ctx): MeasureActions & AllergyActions {
       if (!draft) return invalid(ctx, 'adding', 'Escriba el nombre de la alergia.', 'allergy');
       write(ctx, 'adding', 'allergy', () => api.addAllergy({ description: draft }, ctx.id), `Alergia agregada: ${draft}.`);
     },
-    onAskRemove(allergyId) { state.removing = { allergyId, reason: '', error: '' }; state.notice = undefined; ctx.update(); ctx.focus('remove-title'); },
-    onReason(v) { if (state.removing) state.removing.reason = v; },
-    onCancelRemove() { const r = state.removing; state.removing = undefined; ctx.update(); if (r) ctx.focus(`remove-${r.allergyId}`); },
-    onRemove() {
-      const r = state.removing;
-      const reason = r?.reason.trim() ?? '';
-      if (!r || !reason) return invalid(ctx, 'removing', 'Escriba el motivo para eliminarla.', 'reason');
-      const label = state.health?.allergies.find((x) => x.allergyId === r.allergyId)?.description ?? '';
-      write(ctx, 'removing', 'reason', () => api.withdrawAllergy(r.allergyId, { reason }, ctx.id), `Se eliminó la alergia ${label}; queda en su historial.`);
+    onAskRemove(allergyId) {
+      const allergy = state.health?.allergies.find((x) => x.allergyId === allergyId);
+      const minor = state.minor;
+      if (!allergy || !minor) return;
+      openRemoveDialog(allergy, minor, (raw, dialog) => {
+        const reason = raw.trim();
+        if (!reason) {
+          const text = 'Escriba el motivo para eliminarla.';
+          dialog.setError(text);
+          ctx.say(text);
+          dialog.root.querySelector<HTMLElement>('#reason')?.focus();
+          return;
+        }
+        write(ctx, dialog, 'reason', () => api.withdrawAllergy(allergyId, { reason }, ctx.id), `Se eliminó la alergia ${allergy.description}; queda en su historial.`);
+      });
     },
   };
 }
