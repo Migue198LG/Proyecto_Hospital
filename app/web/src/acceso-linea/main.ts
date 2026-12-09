@@ -1,26 +1,81 @@
-// Owner: team front-acceso (UI-C05). Other teams change this file only through a reviewed PR.
-// Payment by línea de captura of a consultation that reception booked for a patient without an account (D-139).
-// The server has no public route for it yet, so the page says so instead of pretending a payment (D-38 simulates it once it exists).
+// Owner: team front-acceso (UI-C05). Other teams change this file only through a reviewed PR. xd
+// Payment by línea de captura of a consultation that reception booked for a patient without an account (D-139). No session: the folio and the reference
+// go together in the body of two POST requests, and the page shows only amount, deadline and status. The payment is simulated (D-38) and carries one key per attempt. xd
 import '../style.css';
+import { api } from '../api.js';
 import { mountPublicFrame } from '../acceso-comun/frame.js';
-import { el } from '../ui/dom.js';
-import { notice } from '../ui/notice.js';
+import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
+import { cleanFolio, cleanReference, reset, state, validate } from './state.js';
+import { render } from './view.js';
 
-const LINK = 'font-medium text-mint underline underline-offset-4';
-const { main } = mountPublicFrame('form');
+const { main, live } = mountPublicFrame('form');
+const focus = (id: string): void => document.getElementById(id)?.focus();
 
-main.replaceChildren(el('div', { class: 'flex flex-col gap-5' }, [
-  el('h1', { class: 'text-2xl font-semibold', text: 'Pagar una cita con línea de captura' }),
-  el('p', { text: 'Esta página sirve para pagar una consulta que recepción agendó para una persona sin cuenta, con el folio de la cita y su línea de captura.' }),
-  notice('warn', [
-    el('strong', { text: 'Todavía no está disponible. ' }),
-    'En esta versión del sistema aún no se puede consultar ni pagar una línea de captura sin iniciar sesión. No escriba aquí sus datos de pago.',
-  ], { attrs: { role: 'status' } }),
-  el('p', {}, [
-    'Si quiere agendar y pagar en línea, ',
-    el('a', { class: LINK, text: 'cree una cuenta', attrs: { href: '/final/crear-cuenta.html' } }),
-    ' o ',
-    el('a', { class: LINK, text: 'inicie sesión', attrs: { href: '/final/iniciar-sesion.html' } }),
-    '.',
-  ]),
-]));
+function fail(error: unknown): void {
+  state.alert = errorText(error);
+  live.textContent = state.alert;
+}
+
+const update = (): void => keepFocus(main, () => render(main, {
+  onInput(key, value) {
+    const hadError = Boolean(state.errors[key]);
+    state.values[key] = value;
+    delete state.errors[key];
+    if (hadError) update();
+  },
+  onSearch() {
+    if (state.busy) return;
+    state.alert = '';
+    state.result = undefined;
+    if (validate().length) { update(); focusFirstError(main); return; }
+    const pair = { folio: cleanFolio(state.values.folio), reference: cleanReference(state.values.reference) };
+    const mine = ++state.attempt;
+    state.busy = true;
+    update();
+    api.lookupPublicPayment(pair)
+      .then((status) => { if (mine !== state.attempt) return; state.pair = pair; state.status = status; live.textContent = `Cita ${pair.folio} encontrada.`; })
+      .catch((error: unknown) => { if (mine === state.attempt) fail(error); })
+      .finally(() => { if (mine !== state.attempt) return; state.busy = false; update(); focus(state.status ? 'line-title' : 'alert'); });
+  },
+  onPay(declined) {
+    const pair = state.pair;
+    if (state.busy || !pair) return;
+    state.alert = '';
+    state.result = undefined;
+    const mine = ++state.attempt;
+    state.busy = true;
+    update();
+    api.payPublicPayment({ ...pair, simulate: declined ? 'declined' : undefined }, state.key)
+      .then((result) => {
+        if (mine !== state.attempt) return;
+        state.result = result;
+        // The server's answer carries the real status of the line, also after a decline (D-145) xd
+        if (state.status) state.status = { ...state.status, status: result.status };
+        // A declined attempt wrote nothing: the next one is a new attempt with a new key (D-138) xd
+        if (result.outcome === 'declined') state.key = crypto.randomUUID();
+        live.textContent = result.outcome === 'matched' ? 'Pago registrado.' : 'El pago no se aplicó a la cita.';
+      })
+      // Lost answer, 5xx or 409: the real state is read again and shown, never the old pending one (D-145) xd
+      .catch((error: unknown) => {
+        if (mine !== state.attempt) return;
+        fail(error);
+        return api.lookupPublicPayment(pair)
+          .then((status) => {
+            if (mine !== state.attempt) return;
+            state.status = status;
+            // The re-read state speaks: a line already paid drops the connection error (D-145) xd
+            if (status.status === 'paid') { state.alert = ''; live.textContent = 'Pago registrado.'; }
+          })
+          .catch(() => undefined);
+      })
+      .finally(() => { if (mine !== state.attempt) return; state.busy = false; update(); focus(state.alert ? 'alert' : 'line-title'); });
+  },
+  onAnother() {
+    if (state.busy) return;
+    reset();
+    update();
+    focus('folio');
+  },
+}));
+
+update();

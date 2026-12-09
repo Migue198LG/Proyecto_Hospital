@@ -4,6 +4,7 @@ import type { FreeBenefitItem } from '../../../../shared/contract.js';
 import { button, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatDateTime, formatMoney } from '../../ui/format.js';
+import { INLINE_PANEL } from '../../ui/look-list.js';
 import { lowerFirst } from '../../paciente-comun/texts.js';
 import { state, type Pick } from '../state.js';
 
@@ -30,9 +31,10 @@ export function choice(c: FreeBenefitItem, price: number, a: ChoiceActions): HTM
   ];
   if (!open) parts.push(el('p', { class: 'text-sm text-amber', text: follow }));
   if (state.confirming) {
-    const yes = button('Solicitar reembolso', a.onConfirm);
+    const yes = button(state.sending ? 'Enviando…' : 'Solicitar reembolso', a.onConfirm);
+    if (state.sending) yes.setAttribute('aria-disabled', 'true');
     yes.id = 'confirm-go';
-    parts.push(el('div', { class: 'flex flex-col gap-3 rounded-md border border-line px-4 py-3', attrs: { role: 'group', 'aria-labelledby': 'confirm-title' } }, [
+    parts.push(el('div', { class: INLINE_PANEL, attrs: { role: 'group', 'aria-labelledby': 'confirm-title' } }, [
       el('p', { class: 'font-semibold', text: `¿Solicitar el reembolso del caso ${c.folio}?`, attrs: { id: 'confirm-title', tabindex: '-1' } }),
       el('p', { text: `Se le reembolsan ${formatMoney(price)} (100% del pago de la consulta) en línea y el caso se cierra.${open ? ' Ya no podrá agendar la cita de seguimiento sin costo.' : ''}` }),
       el('div', { class: 'flex flex-wrap gap-3' }, [yes, button('Volver', a.onBack, false)]),

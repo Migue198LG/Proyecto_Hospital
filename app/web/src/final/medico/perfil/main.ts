@@ -1,7 +1,9 @@
 // Owner: team front-medico (UI-D05). Other teams change this file only through a reviewed PR. xd
-// Entry point of Mi perfil (D-121): doctor frame, no data to load (the name and user come from the session), forms wired to the API. xd
+// Entry point of Mi perfil (D-121): doctor frame, the doctor's data and schedule read once, forms wired to the API. xd
 import '../../../style.css';
+import { doctorApi } from '../../../api-medico.js';
 import { focusFirstError } from '../../../ui/controls.js';
+import { errorText } from '../comun/fallo.js';
 import { mountDoctorFrame, type DoctorFrame } from '../comun/marco.js';
 import { saveContact, savePassword, validateContact, validatePassword } from './actions.js';
 import { clearFeedback, setValue, state } from './state.js';
@@ -32,4 +34,16 @@ async function submit(
 }
 
 const frame = await mountDoctorFrame('perfil');
-if (frame) show(frame, 'Mi perfil cargado.');
+if (frame) {
+  let announcement = 'Mi perfil cargado.';
+  try {
+    state.profile = await doctorApi.profile();
+    // The contact form starts from the current values, so saving one of them does not erase the other. xd
+    setValue('email', state.profile.email ?? '');
+    setValue('phone', state.profile.phone ?? '');
+  } catch (error) {
+    state.problem = errorText(error);
+    announcement = state.problem;
+  }
+  show(frame, announcement);
+}
