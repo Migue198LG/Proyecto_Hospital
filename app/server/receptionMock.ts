@@ -162,7 +162,7 @@ export function appointmentDetail(folio: string): ReceptionAppointmentDetail {
   const arrival = mocks.listArrivals().find((r) => r.folio === folio);
   const history: AppointmentStatusChange[] = [];
   const head: Omit<ReceptionAppointmentDetail, 'statusHistory' | 'cancellationRequests'> = {
-    folio, patientId: base.patientId, patient: card?.name ?? arrival?.patient ?? '', isMinor: card ? isMinorBirth(card.birthDate) : arrival?.isMinor ?? false,
+    folio, patientId: base.patientId, patient: card?.name ?? arrival?.patient ?? '', isMinor: card ? ageOn(card.birthDate, new Date(a.startAt)) < 18 : arrival?.isMinor ?? false, // the age on the appointment's local date, as the database xd
     guardianName: card?.guardian?.name ?? arrival?.guardianName ?? null, specialty: a.specialty, doctor: a.doctor, room: a.room ?? 'Consultorio 1', startAt: a.startAt, endAt: a.endAt,
     statusCode: mocks.statusCodeOfText(base.status), status: base.status, isFree: a.price === 0, paid: base.paid, paidAt: a.paidAt, paymentDeadline: base.status === 'Agendada pendiente de pago' ? a.paymentDeadline : null,
     refundState: base.refundState, arrivedAt: arrival?.arrivedAt ?? null, arrivalRegisteredBy: arrival?.arrivedAt ? 'Recepción Demo' : null, identityDocumentType: arrival?.arrivedAt ? 'ine' : null,
@@ -170,7 +170,9 @@ export function appointmentDetail(folio: string): ReceptionAppointmentDetail {
   };
   if (a.price === 0) {
     // A free appointment (D-80) is created already paid, in state 2: its history opens there, never at state 1 xd
-    history.push({ fromStatus: '', toStatus: 'Pagada pendiente por atender', changedAt: iso(base.createdAtMs), actor: 'Recepción' });
+    // The instant and the actor are the real ones of the booking (the patient or guardian from the portal, or reception), as vw_bitacora_estado_cita gives them; a seeded free origin has neither xd
+    const bookedFree = free.findFreeAppointment(folio);
+    history.push({ fromStatus: '', toStatus: 'Pagada pendiente por atender', changedAt: bookedFree ? iso(bookedFree.bookedAtMs) : iso(base.createdAtMs), actor: bookedFree ? bookedFree.bookedBy : 'Recepción' });
   } else {
     history.push({ fromStatus: '', toStatus: 'Agendada pendiente de pago', changedAt: iso(base.createdAtMs), actor: head.patient });
     if (a.paidAt) history.push({ fromStatus: 'Agendada pendiente de pago', toStatus: 'Pagada pendiente por atender', changedAt: a.paidAt, actor: 'Sistema' });

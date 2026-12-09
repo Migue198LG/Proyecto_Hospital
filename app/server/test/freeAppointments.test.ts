@@ -71,18 +71,26 @@ function startOn(hour: number, daysAhead = 5): string {
   const date = toOffsetIso(new Date(Date.now() + daysAhead * 86_400_000)).slice(0, 10);
   return `${date}T${String(hour).padStart(2, '0')}:00:00-06:00`;
 }
+// Doctor 2 (Medicina general) works Monday, Wednesday and Friday, 14:00 to 21:00: the first such day at least minDays ahead, so a booking with it never depends on today's weekday xd
+function doctor2At(hour: number, minDays = 5): string {
+  for (let d = minDays; d < minDays + 7; d++) {
+    const date = toOffsetIso(new Date(Date.now() + d * 86_400_000)).slice(0, 10);
+    if ([1, 3, 5].includes(new Date(`${date}T12:00:00-06:00`).getUTCDay())) return `${date}T${String(hour).padStart(2, '0')}:00:00-06:00`;
+  }
+  throw new Error('no Monday, Wednesday or Friday');
+}
 
-const ORIGINAL_NO_SHOW = 'CIT-2026-000201'; // patient 1, specialty 1, available
-const ORIGINAL_INCOMPLETE = 'CIT-2026-000202'; // patient 1, specialty 1, available
-const ORIGINAL_EXPIRED = 'CIT-2026-000203';
-const ORIGINAL_REFUND = 'CIT-2026-000204';
-const ORIGINAL_MINOR = 'CIT-2026-000205'; // patient 2 (the minor), specialty 2
+const ORIGINAL_NO_SHOW = 'CIT-2026-000501'; // patient 1, specialty 1, available
+const ORIGINAL_INCOMPLETE = 'CIT-2026-000502'; // patient 1, specialty 1, available
+const ORIGINAL_EXPIRED = 'CIT-2026-000503';
+const ORIGINAL_REFUND = 'CIT-2026-000504';
+const ORIGINAL_MINOR = 'CIT-2026-000505'; // patient 2 (the minor), specialty 2
 
 const book = (folio: string, cookie: string | null, body: unknown, from = OUTSIDE) => call('POST', `/api/appointments/${folio}/free-appointment`, { cookie, body, from });
 
 describe('who may read and book (SPEC-006, SPEC-009/CA-06 over HTTP)', () => {
   it('without a session the list and the booking answer 401 SESSION_INVALID', async () => {
-    for (const r of [await call('GET', '/api/patients/1/free-appointments'), await book(ORIGINAL_NO_SHOW, null, { doctorId: 1, startAt: startOn(10) })]) {
+    for (const r of [await call('GET', '/api/patients/1/free-appointments'), await book(ORIGINAL_NO_SHOW, null, { doctorId: 2, startAt: doctor2At(15) })]) {
       assert.equal(r.status, 401);
       assert.equal(r.body.code, 'SESSION_INVALID');
     }
@@ -91,7 +99,7 @@ describe('who may read and book (SPEC-006, SPEC-009/CA-06 over HTTP)', () => {
   it('reception, a doctor and the cashier get 403 FORBIDDEN_ROLE on the patient routes', async () => {
     for (const staff of ['REC-00001', 'DOC-MGE-00001', 'CAJ-00001']) {
       const cookie = await login(staff, INSIDE);
-      for (const r of [await call('GET', '/api/patients/1/free-appointments', { cookie, from: INSIDE }), await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 1, startAt: startOn(10) }, INSIDE)]) {
+      for (const r of [await call('GET', '/api/patients/1/free-appointments', { cookie, from: INSIDE }), await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 2, startAt: doctor2At(15) }, INSIDE)]) {
         assert.equal(r.status, 403, staff);
         assert.equal(r.body.code, 'FORBIDDEN_ROLE', staff);
       }
@@ -103,7 +111,7 @@ describe('who may read and book (SPEC-006, SPEC-009/CA-06 over HTTP)', () => {
     assert.equal(own.status, 403);
     assert.equal(own.body.code, 'FORBIDDEN_ROLE');
     const rec = await reception();
-    for (const r of [await call('GET', '/api/staff/patients/1/free-appointments', { cookie: rec }), await call('POST', `/api/staff/appointments/${ORIGINAL_NO_SHOW}/free-appointment`, { cookie: rec, body: { doctorId: 1, startAt: startOn(10) } })]) {
+    for (const r of [await call('GET', '/api/staff/patients/1/free-appointments', { cookie: rec }), await call('POST', `/api/staff/appointments/${ORIGINAL_NO_SHOW}/free-appointment`, { cookie: rec, body: { doctorId: 2, startAt: doctor2At(15) } })]) {
       assert.equal(r.status, 403);
       assert.equal(r.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
     }
@@ -114,21 +122,21 @@ describe('who may read and book (SPEC-006, SPEC-009/CA-06 over HTTP)', () => {
     const a = await call('GET', '/api/patients/3/free-appointments', { cookie });
     assert.equal(a.status, 403);
     assert.equal(a.body.code, 'PATIENT_ACCESS_DENIED');
-    const b = await book(ORIGINAL_NO_SHOW, cookie, { patientId: 3, doctorId: 1, startAt: startOn(10) });
+    const b = await book(ORIGINAL_NO_SHOW, cookie, { patientId: 3, doctorId: 2, startAt: doctor2At(15) });
     assert.equal(b.status, 403);
     assert.equal(b.body.code, 'PATIENT_ACCESS_DENIED');
   });
 
   it('the folio of another patient answers 404 APPOINTMENT_NOT_FOUND, the same as an unknown one', async () => {
     const cookie = await login('otro.demo@correo.demo');
-    const r = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 1, startAt: startOn(10) });
+    const r = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 2, startAt: doctor2At(15) });
     assert.equal(r.status, 404);
     assert.equal(r.body.code, 'APPOINTMENT_NOT_FOUND');
   });
 
   it('the state-changing routes need the app origin: 403 ORIGIN_REJECTED without it', async () => {
     const cookie = await patient();
-    const r = await call('POST', `/api/appointments/${ORIGINAL_NO_SHOW}/free-appointment`, { cookie, origin: null, body: { doctorId: 1, startAt: startOn(10) } });
+    const r = await call('POST', `/api/appointments/${ORIGINAL_NO_SHOW}/free-appointment`, { cookie, origin: null, body: { doctorId: 2, startAt: doctor2At(15) } });
     assert.equal(r.status, 403);
     assert.equal(r.body.code, 'ORIGIN_REJECTED');
   });
@@ -185,7 +193,7 @@ describe('the benefit list (D-80, D-102)', () => {
 describe('booking the free appointment (D-80, D-101)', () => {
   it('the patient books it: 201, status "Pagada pendiente por atender", price 0, the original and the reason; the benefit becomes used', async () => {
     const cookie = await patient();
-    const r = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 1, startAt: startOn(10) });
+    const r = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 2, startAt: doctor2At(15) });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.status, 'Pagada pendiente por atender');
     assert.equal(r.body.price, 0);
@@ -200,15 +208,15 @@ describe('booking the free appointment (D-80, D-101)', () => {
 
   it('only one per original appointment: the second try is 409 FREE_APPOINTMENT_ALREADY_USED', async () => {
     const cookie = await patient();
-    assert.equal((await book(ORIGINAL_INCOMPLETE, cookie, { doctorId: 1, startAt: startOn(10) })).status, 201);
-    const again = await book(ORIGINAL_INCOMPLETE, cookie, { doctorId: 2, startAt: startOn(11, 6) });
+    assert.equal((await book(ORIGINAL_INCOMPLETE, cookie, { doctorId: 2, startAt: doctor2At(15) })).status, 201);
+    const again = await book(ORIGINAL_INCOMPLETE, cookie, { doctorId: 2, startAt: doctor2At(17, 6) });
     assert.equal(again.status, 409);
     assert.equal(again.body.code, 'FREE_APPOINTMENT_ALREADY_USED');
   });
 
   it('the doctor may be another one of the same specialty, but not one of another specialty', async () => {
     const cookie = await patient();
-    const other = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 2, startAt: startOn(15) });
+    const other = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 2, startAt: doctor2At(15) });
     assert.equal(other.status, 201, JSON.stringify(other.body));
     const wrong = await book(ORIGINAL_INCOMPLETE, cookie, { doctorId: 3, startAt: startOn(10) });
     assert.equal(wrong.status, 422);
@@ -217,43 +225,49 @@ describe('booking the free appointment (D-80, D-101)', () => {
 
   it('past the 48 hours is 422 FREE_APPOINTMENT_WINDOW_EXPIRED and a chosen refund is 409 FREE_APPOINTMENT_REFUND_CHOSEN', async () => {
     const cookie = await patient();
-    const expired = await book(ORIGINAL_EXPIRED, cookie, { doctorId: 1, startAt: startOn(10) });
+    const expired = await book(ORIGINAL_EXPIRED, cookie, { doctorId: 2, startAt: doctor2At(15) });
     assert.equal(expired.status, 422);
     assert.equal(expired.body.code, 'FREE_APPOINTMENT_WINDOW_EXPIRED');
-    const refund = await book(ORIGINAL_REFUND, cookie, { doctorId: 1, startAt: startOn(10) });
+    const refund = await book(ORIGINAL_REFUND, cookie, { doctorId: 2, startAt: doctor2At(15) });
     assert.equal(refund.status, 409);
     assert.equal(refund.body.code, 'FREE_APPOINTMENT_REFUND_CHOSEN');
   });
 
+  it('a start outside the doctor\'s working days or shift is 422 OUTSIDE_DOCTOR_SCHEDULE (51002 of 029)', async () => {
+    const r = await book(ORIGINAL_NO_SHOW, await patient(), { doctorId: 2, startAt: doctor2At(9) }); // doctor 2 works 14:00 to 21:00 xd
+    assert.equal(r.status, 422, JSON.stringify(r.body));
+    assert.equal(r.body.code, 'OUTSIDE_DOCTOR_SCHEDULE');
+  });
+
   it('the normal date rules apply: less than 48 hours ahead is 422 TOO_SOON_48H and beyond three months is 422 TOO_FAR_3_MONTHS', async () => {
     const cookie = await patient();
-    const soon = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 1, startAt: startOn(10, 1) });
+    const soon = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 2, startAt: startOn(10, 1) });
     assert.equal(soon.status, 422);
     assert.equal(soon.body.code, 'TOO_SOON_48H');
-    const far = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 1, startAt: startOn(10, 120) });
+    const far = await book(ORIGINAL_NO_SHOW, cookie, { doctorId: 2, startAt: startOn(10, 120) });
     assert.equal(far.status, 422);
     assert.equal(far.body.code, 'TOO_FAR_3_MONTHS');
   });
 
   it('the guardian books the free appointment of the linked minor', async () => {
-    const r = await book(ORIGINAL_MINOR, await patient(), { patientId: 2, doctorId: 3, startAt: startOn(10) });
+    const r = await book(ORIGINAL_MINOR, await patient(), { patientId: 2, doctorId: 3, startAt: doctor2At(10) });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.originalFolio, ORIGINAL_MINOR);
   });
 
   it('reception books on behalf of the patient from the hospital network: 201 with the same answer', async () => {
     const cookie = await reception();
-    const r = await call('POST', `/api/staff/appointments/${ORIGINAL_NO_SHOW}/free-appointment`, { cookie, from: INSIDE, body: { doctorId: 1, startAt: startOn(10) } });
+    const r = await call('POST', `/api/staff/appointments/${ORIGINAL_NO_SHOW}/free-appointment`, { cookie, from: INSIDE, body: { doctorId: 2, startAt: doctor2At(15) } });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.price, 0);
     assert.equal(r.body.originalFolio, ORIGINAL_NO_SHOW);
-    const unknown = await call('POST', '/api/staff/appointments/CIT-2026-999999/free-appointment', { cookie, from: INSIDE, body: { doctorId: 1, startAt: startOn(10) } });
+    const unknown = await call('POST', '/api/staff/appointments/CIT-2026-999999/free-appointment', { cookie, from: INSIDE, body: { doctorId: 2, startAt: doctor2At(15) } });
     assert.equal(unknown.status, 404);
     assert.equal(unknown.body.code, 'APPOINTMENT_NOT_FOUND');
   });
 
   it('the cashier gets 403 FORBIDDEN_ROLE on the reception route', async () => {
-    const r = await call('POST', `/api/staff/appointments/${ORIGINAL_NO_SHOW}/free-appointment`, { cookie: await login('CAJ-00001', INSIDE), from: INSIDE, body: { doctorId: 1, startAt: startOn(10) } });
+    const r = await call('POST', `/api/staff/appointments/${ORIGINAL_NO_SHOW}/free-appointment`, { cookie: await login('CAJ-00001', INSIDE), from: INSIDE, body: { doctorId: 2, startAt: doctor2At(15) } });
     assert.equal(r.status, 403);
     assert.equal(r.body.code, 'FORBIDDEN_ROLE');
   });
@@ -262,7 +276,7 @@ describe('booking the free appointment (D-80, D-101)', () => {
 describe('the request (validation before the data)', () => {
   it('a malformed folio, body, doctor or startAt is 400 VALIDATION_ERROR', async () => {
     const cookie = await patient();
-    const good = { doctorId: 1, startAt: startOn(10) };
+    const good = { doctorId: 2, startAt: doctor2At(15) };
     const cases: Array<[string, unknown]> = [
       ['CIT-2026-12', good],
       [ORIGINAL_NO_SHOW, undefined],
@@ -293,7 +307,7 @@ describe('the guardian of an adult ward only reads (D-67; same rule as the datab
     const item = listFreeBenefits(1, guardianOfAdult).find((b) => b.folio === ORIGINAL_NO_SHOW);
     assert.equal(item?.state, 'available');
     assert.equal(item?.canBook, false);
-    assert.throws(() => bookFreeAppointment(ORIGINAL_NO_SHOW, { doctorId: 1, startAt: startOn(10) }, guardianOfAdult), (e: any) => e.code === 'APPOINTMENT_NOT_FOUND');
+    assert.throws(() => bookFreeAppointment(ORIGINAL_NO_SHOW, { doctorId: 2, startAt: doctor2At(15) }, guardianOfAdult), (e: any) => e.code === 'APPOINTMENT_NOT_FOUND');
   });
 
   it('reception (no actor) always may book an available benefit', () => {
@@ -321,8 +335,8 @@ describe('the incomplete-consultation refund (D-79; 041)', () => {
     const unknown = await refund('CIT-2026-999999', cookie);
     assert.equal(unknown.status, 404);
     assert.equal(unknown.body.code, 'APPOINTMENT_NOT_FOUND');
-    // Another patient's real folio (CIT-2026-000207, patient 3) answers exactly as the unknown one: same status, code and message, so its existence is not revealed
-    const other = await refund('CIT-2026-000207', cookie);
+    // Another patient's real folio (CIT-2026-000507, patient 3) answers exactly as the unknown one: same status, code and message, so its existence is not revealed
+    const other = await refund('CIT-2026-000507', cookie);
     assert.equal(other.status, unknown.status);
     assert.deepEqual(other.body, unknown.body);
     assert.equal((await refund('bad', cookie)).status, 400);
@@ -330,7 +344,7 @@ describe('the incomplete-consultation refund (D-79; 041)', () => {
 
   it('after the follow-up was chosen (booked) the refund is 409 INCOMPLETE_CASE_NOT_AWAITING', async () => {
     const cookie = await patient();
-    assert.equal((await book(ORIGINAL_INCOMPLETE, cookie, { doctorId: 1, startAt: startOn(10) })).status, 201);
+    assert.equal((await book(ORIGINAL_INCOMPLETE, cookie, { doctorId: 2, startAt: doctor2At(15) })).status, 201);
     const r = await refund(ORIGINAL_INCOMPLETE, cookie);
     assert.equal(r.status, 409);
     assert.equal(r.body.code, 'INCOMPLETE_CASE_NOT_AWAITING');

@@ -184,10 +184,12 @@ export function seedRequestForCheckIn(start: Date, patientId = 1): number {
 
 // The customer of a request is the patient of the single list (block 5), with the minor and guardian facts that D-128 and the check-in need xd
 interface Customer { name: string; isMinor: boolean; guardianId: number | null; guardianName: string | null }
-function customerOf(patientId: number): Customer {
+function customerOf(patientId: number, startAt: string | null = null): Customer {
   const c = mocks.findPatientCard(patientId);
   if (!c) return { name: 'Paciente Demo', isMinor: false, guardianId: null, guardianName: null };
-  return { name: c.name, isMinor: ageOnLocal(c.birthDate) < 18, guardianId: c.guardian?.accountId ?? null, guardianName: c.guardian?.name ?? null };
+  // Like fn_registro_llegadas and usp_detalle_servicio_recepcion: the age is the one on the local date of the service, and an adult shows no guardian xd
+  const isMinor = ageOnLocal(c.birthDate, startAt === null ? new Date() : new Date(startAt)) < 18;
+  return { name: c.name, isMinor, guardianId: isMinor ? c.guardian?.accountId ?? null : null, guardianName: isMinor ? c.guardian?.name ?? null : null };
 }
 function ageOnLocal(birthDate: string, now = new Date()): number {
   const [by, bm, bd] = birthDate.split('-').map(Number) as [number, number, number];
@@ -201,7 +203,7 @@ const windowOpenAt = (r: MockRequest, now: Date): boolean => r.state === 'to_per
 // The day's services by local start date, as the view does xd
 export const listTodayServices = (date: string, now = new Date()): StaffServiceTodayItem[] =>
   requests.filter((r) => r.startAt !== null && toOffsetIso(new Date(r.startAt)).slice(0, 10) === date).map((r) => {
-    const c = customerOf(r.patientId);
+    const c = customerOf(r.patientId, r.startAt);
     return {
       requestId: r.requestId, folio: r.folio, customer: c.name, service: r.service, laboratory: r.laboratory, startAt: r.startAt!, endAt: r.endAt!,
       state: r.state, stateLabel: r.stateLabel, paid: r.paid, arrivedAt: r.arrivedAt, technician: r.technician,
@@ -212,7 +214,7 @@ export const listTodayServices = (date: string, now = new Date()): StaffServiceT
 // Block 5: the service rows of "Registro de llegada" (D-130), with the columns of vw_registro_llegadas (place is the laboratory, channel the booking channel) xd
 export function serviceRegistryRows(now = new Date()): ArrivalRegistryItem[] {
   return requests.filter((r) => r.startAt !== null).map((r) => {
-    const c = customerOf(r.patientId);
+    const c = customerOf(r.patientId, r.startAt);
     const startMs = Date.parse(r.startAt!);
     const windowState: ArrivalRegistryItem['windowState'] = r.arrivedAt ? 'arrived'
       : r.state !== 'to_perform' || !r.paid ? 'not_applicable'
@@ -250,7 +252,7 @@ export const listAllTechnicians = (): Array<{ technicianId: number; name: string
 // The administrative detail of one request (never the result, RN-14) xd
 export function findServiceRequest(requestId: number): { row: MockRequest; customer: Customer } | undefined {
   const row = requests.find((r) => r.requestId === requestId);
-  return row ? { row, customer: customerOf(row.patientId) } : undefined;
+  return row ? { row, customer: customerOf(row.patientId, row.startAt) } : undefined;
 }
 
 export function checkIn(requestId: number, body: ServiceCheckInRequest, now = new Date()): ServiceCheckInResponse {
@@ -262,7 +264,7 @@ export function checkIn(requestId: number, body: ServiceCheckInRequest, now = ne
   const start = Date.parse(r.startAt!);
   if (now.getTime() < start - 15 * 60_000 || now.getTime() > start + 15 * 60_000) throw new AppError('SERVICE_CHECKIN_OUTSIDE_WINDOW');
   // A minor registers the arrival with the guardian present (D-128; 51015 as the consultation's check-in) xd
-  const customer = customerOf(r.patientId);
+  const customer = customerOf(r.patientId, r.startAt);
   if (customer.isMinor && body.guardianId !== customer.guardianId) throw new AppError('CHECKIN_GUARDIAN_REQUIRED');
   const tech = technicians.find((t) => t.technicianId === body.technicianId);
   if (!tech || !tech.active || tech.specialtyId !== r.laboratorySpecialtyId) throw new AppError('SERVICE_TECHNICIAN_INVALID');

@@ -158,9 +158,10 @@ describe('the arrival registry by range, kind, status and text (D-130, block 5)'
   });
 
   it('kind, status and q filter; a service row has its laboratory as place (never a Consultorio) and no doctor; a bad kind, status or text is 400', async () => {
-    const id = servicesMock.seedRequestForCheckIn(new Date(Date.now() + 5 * 60_000));
+    // The consultation rows are rounded to the nearest half hour: the service is seeded on the date of those rows so one date serves every query (no run near midnight misses them) xd
+    const id = servicesMock.seedRequestForCheckIn(new Date(Date.parse(mocks.listArrivals()[0]!.startAt)));
     const reception = await login('REC-00001', INSIDE);
-    const d = toOffsetIso(new Date(Date.now() + 5 * 60_000)).slice(0, 10);
+    const d = today();
     const all = await call('GET', `${REG}?date=${d}`, { cookie: reception, from: INSIDE });
     const services = await call('GET', `${REG}?date=${d}&kind=service`, { cookie: reception, from: INSIDE });
     assert.equal(services.status, 200);

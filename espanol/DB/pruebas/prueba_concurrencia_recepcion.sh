@@ -45,10 +45,13 @@ case "$RONDAS" in ''|*[!0-9]*) echo "FALLA: RONDAS_RECEPCION debe ser un entero"
 FALLAS=0
 TOTAL=0
 
-barrera() { sql -h -1 -W -Q "SET NOCOUNT ON; SELECT CONVERT(varchar(12), DATEADD(second, 5, GETDATE()), 114)" | head -1 | tr -d '\r'; }
-marca() { grep "^$2 " "$1" | head -1 | awk '{split($3, t, ":"); printf "%.7f", t[1]*3600 + t[2]*60 + t[3]}'; }
+# La barrera es una fecha y hora completas (no solo la hora del dia) y cada sesion espera con un WAITFOR DELAY calculado, asi que una ronda que cruza la medianoche no se rompe xd
+barrera() { sql -h -1 -W -Q "SET NOCOUNT ON; SELECT CONVERT(varchar(23), DATEADD(second, 5, GETDATE()), 121)" | head -1 | tr -d '\r'; }
+# Las marcas son microsegundos desde 1970 en UTC (DATEDIFF_BIG), comparables aunque la ronda cruce la medianoche UTC o local xd
+marca() { grep "^$2 " "$1" | head -1 | awk '{printf "%.0f", $2}'; }
+MARCA_SQL="CAST(DATEDIFF_BIG(microsecond, '1970-01-01', SYSUTCDATETIME()) AS varchar(30))"
 leer_rc() { local v; v="$(cat "$1" 2>/dev/null | tr -d '[:space:]')"; case "$v" in ''|*[!0-9]*) echo X ;; *) echo "$v" ;; esac; }
-espera_sql() { echo "IF CAST(GETDATE() AS time(3)) < CAST('${BARRERA}' AS time(3)) WAITFOR TIME '${BARRERA}'; ELSE PRINT 'BARRERA PERDIDA';"; }
+espera_sql() { echo "DECLARE @bar_ms int = DATEDIFF(millisecond, GETDATE(), CONVERT(datetime, '${BARRERA}', 121)); IF @bar_ms > 0 BEGIN DECLARE @bar_w char(12) = CONVERT(char(12), DATEADD(millisecond, @bar_ms, CAST('00:00:00' AS datetime)), 114); WAITFOR DELAY @bar_w; END ELSE PRINT 'BARRERA PERDIDA';"; }
 
 # Una ronda: <nombre> <recurso del candado retenido> <cuerpo A> <cuerpo B> xd
 correr() {
@@ -61,9 +64,9 @@ $(espera_sql)
 BEGIN TRANSACTION;
 DECLARE @rc int;
 EXEC @rc = sys.sp_getapplock @Resource = N'${recurso}', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
-PRINT 'H0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
+PRINT 'H0 ' + ${MARCA_SQL};
 WAITFOR DELAY '00:00:01.500';
-PRINT 'H1 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
+PRINT 'H1 ' + ${MARCA_SQL};
 COMMIT TRANSACTION;
 SQL
       echo $? > "$TMP/h.rc" ) &
@@ -71,18 +74,18 @@ SQL
 SET NOCOUNT ON; SET QUOTED_IDENTIFIER ON;
 $(espera_sql)
 WAITFOR DELAY '00:00:00.300';
-PRINT 'T0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
+PRINT 'T0 ' + ${MARCA_SQL};
 $3
-PRINT 'T1 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
+PRINT 'T1 ' + ${MARCA_SQL};
 SQL
       echo $? > "$TMP/a.rc" ) &
     ( sql > "$TMP/b.out" 2>&1 <<SQL
 SET NOCOUNT ON; SET QUOTED_IDENTIFIER ON;
 $(espera_sql)
 WAITFOR DELAY '00:00:00.300';
-PRINT 'T0 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
+PRINT 'T0 ' + ${MARCA_SQL};
 $4
-PRINT 'T1 ' + CONVERT(varchar(30), SYSUTCDATETIME(), 121);
+PRINT 'T1 ' + ${MARCA_SQL};
 SQL
       echo $? > "$TMP/b.rc" ) &
     wait
@@ -101,12 +104,17 @@ juzgar() {
     if ! awk -v h0="$H0" -v h1="$H1" -v a0="$A0" -v b0="$B0" 'BEGIN { exit !(h0 < a0 && h0 < b0 && a0 < h1 && b0 < h1) }'; then
         PROBLEMA="las sesiones no esperaron juntas el candado (H0=$H0 A0=$A0 B0=$B0 H1=$H1)"; return
     fi
-    local ra rb oka okb
+    local ra rb oka okb W1
     ra=$(leer_rc "$TMP/a.rc"); rb=$(leer_rc "$TMP/b.rc")
     oka=0; okb=0
     [ "$ra" = "0" ] && grep -q "^T1 " "$TMP/a.out" && ! grep -qE "^Msg [0-9]+," "$TMP/a.out" && oka=1
     [ "$rb" = "0" ] && grep -q "^T1 " "$TMP/b.out" && ! grep -qE "^Msg [0-9]+," "$TMP/b.out" && okb=1
     if [ $((oka + okb)) -ne 1 ]; then PROBLEMA="debia ganar exactamente una sesion (A=$oka B=$okb)"; return; fi
+    # El ganador debe haber esperado el candado retenido: su T1 llega despues de que la sesion H lo suelta (H1); sin esto una ronda pasaria aunque el candado no se tomara xd
+    if [ "$oka" = "1" ]; then W1=$(marca "$TMP/a.out" T1); else W1=$(marca "$TMP/b.out" T1); fi
+    if [ -z "$W1" ] || ! awk -v w1="$W1" -v h1="$H1" 'BEGIN { exit !(w1 > h1) }'; then
+        PROBLEMA="el ganador termino antes de que se soltara el candado retenido (T1=$W1 H1=$H1): no espero el candado"; return
+    fi
     # Si gana A (la baja) pierde B con el error de $6; si gana B pierde A con el error de $5 xd
     local perdedor="a" esperados="$5"
     [ "$oka" = "1" ] && { perdedor="b"; esperados="$6"; }
@@ -118,8 +126,19 @@ juzgar() {
 # Consulta escalar sobre la copia de prueba xd
 escalar() { sql -h -1 -W -Q "SET NOCOUNT ON; SET QUOTED_IDENTIFIER ON; $1" | head -1 | tr -d '\r '; }
 
+# Redibuja la corrida hasta que ninguno de sus datos exista ya en la copia (las filas se conservan a proposito) xd
+corrida_libre() {
+    local n
+    for _ in $(seq 1 30); do
+        RUN=$(( (RANDOM % 9000) + 1000 ))
+        n=$(escalar "SELECT (SELECT COUNT(*) FROM dbo.empleado WHERE numero_empleado LIKE 'PRR-${RUN}-%' OR curp LIKE 'PRUR${RUN}%') + (SELECT COUNT(*) FROM dbo.paciente WHERE curp LIKE 'PRUR${RUN}%') + (SELECT COUNT(*) FROM dbo.consultorio WHERE codigo = 'R${RUN}1') + (SELECT COUNT(*) FROM dbo.cuenta_usuario WHERE correo_acceso LIKE '%${RUN}@prueba.local')")
+        [ "$n" = "0" ] && return 0
+    done
+    return 1
+}
+
 for ronda in $(seq 1 "$RONDAS"); do
-    RUN=$(( (RANDOM % 9000) + 1000 ))
+    if ! corrida_libre; then echo "FALLA ronda $ronda: no se hallo un numero de corrida libre"; FALLAS=$((FALLAS + 1)); TOTAL=$((TOTAL + 3)); continue; fi
     PREF="PruebaRec${RUN}"
     sql > "$TMP/setup.out" 2>&1 <<SQL
 SET NOCOUNT ON; SET QUOTED_IDENTIFIER ON; SET XACT_ABORT ON;

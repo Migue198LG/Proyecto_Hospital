@@ -271,6 +271,37 @@ const booked: { patientId: number; doctorId: number; startMs: number; appointmen
  * so the single appointment list of this file, and with it the D-125 guard, the folio search, the patient record and reception's detail, sees them as the database does xd */
 export function removeLinkedAppointments(folios: Set<string>): void {
   for (let i = booked.length - 1; i >= 0; i--) if (folios.has(booked[i]!.appointment.folio)) booked.splice(i, 1);
+  for (const f of folios) {
+    const held = linkedHolds.get(f);
+    if (held === undefined) continue;
+    pending.delete(`${held.patientId}:${held.doctorId}`);
+    bookedStarts.set(held.doctorId, (bookedStarts.get(held.doctorId) ?? []).filter((s) => s !== held.startMs));
+    linkedHolds.delete(f);
+  }
+}
+const linkedHolds = new Map<string, { patientId: number; doctorId: number; startMs: number }>();
+/** The refusals of usp_agendar_cita_gratuita_con_referencia (029) that depend on the other appointments: 51005 (the patient already has a pending appointment, state 1 within its deadline or state 2, with the
+ * same doctor; the error carries its folio) and then 51001 (the doctor's interval is taken). It does not hold anything: registerLinkedBooking does once the free appointment exists xd */
+/** 51002 of 029 for a free appointment: the start and its 120 minutes inside the doctor's working days and shift. The free-appointment mock checks it after the 48-hour and
+ * three-month rules, not before them as 029 does, so its date-rule tests do not depend on the weekday they run; only a start that breaks both answers differently xd */
+export function assertInDoctorSchedule(doctorId: number, startMs: number): void {
+  const doctor = doctors.find((d) => d.id === doctorId);
+  if (!doctor) throw new AppError('VALIDATION_ERROR');
+  const local = toOffsetIso(new Date(startMs));
+  const minuteOfDay = Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
+  if (!doctor.days.includes(weekdayOf(local.slice(0, 10))) || minuteOfDay < doctor.from * 60 || minuteOfDay + DURATION_MIN > doctor.to * 60) throw new AppError('OUTSIDE_DOCTOR_SCHEDULE');
+}
+export function assertFreeSlotOpen(patientId: number, doctorId: number, startMs: number): void {
+  const doctorName = doctors.find((d) => d.id === doctorId)?.name;
+  const own = [...history, ...booked].filter((x) => x.patientId === patientId && x.appointment.doctor === doctorName && PENDING_STATUSES.has(effectiveStatus(x.appointment)));
+  if (own.length > 0 || pending.has(`${patientId}:${doctorId}`)) throw new AppError('PENDING_WITH_SAME_DOCTOR', undefined, undefined, own[0] ? [own[0].appointment.folio] : undefined);
+  if (overlapsBooked(doctorId, startMs)) throw new AppError('SLOT_TAKEN');
+}
+/** The free appointment now holds the patient-with-doctor mark and the doctor's interval, as a booking does; removeLinkedAppointments lets them go with it */
+export function registerLinkedBooking(folio: string, patientId: number, doctorId: number, startMs: number): void {
+  pending.add(`${patientId}:${doctorId}`);
+  bookedStarts.set(doctorId, [...(bookedStarts.get(doctorId) ?? []), startMs]);
+  linkedHolds.set(folio, { patientId, doctorId, startMs });
 }
 export function upsertLinkedAppointment(patientId: number, doctorId: number, appointment: MockAppointment): void {
   const startMs = Date.parse(appointment.startAt);

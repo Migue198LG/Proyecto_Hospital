@@ -29,7 +29,7 @@ CREATE TABLE #ult (numero int NOT NULL, mensaje nvarchar(2048) NULL);
 INSERT INTO #cod (nombre, numero) VALUES
     ('VALIDATION_ERROR', 51009), ('AGENDA_BUSY', 51010), ('SLOT_TAKEN', 51001), ('TOO_SOON_48H', 51003), ('PENDING_WITH_SAME_DOCTOR', 51005),
     ('AGE_SPECIALTY_MISMATCH', 51006), ('PATIENT_INACTIVE', 51007), ('GUARDIAN_REQUIRED', 51015), ('APPOINTMENT_NOT_FOUND', 51019),
-    ('SESSION_INVALID', 51075), ('ACCOUNT_ACTION_NOT_ALLOWED', 51079), ('ACCOUNT_STATE_UNCHANGED', 51080), ('PATIENT_ALREADY_REGISTERED', 51065),
+    ('SESSION_INVALID', 51075), ('ACCOUNT_ACTION_NOT_ALLOWED', 51079), ('PATIENT_ACCESS_DENIED', 51082), ('ACCOUNT_STATE_UNCHANGED', 51080), ('PATIENT_ALREADY_REGISTERED', 51065),
     ('SERVICE_PURCHASE_NOT_FOUND', 51125), ('INCOMPLETE_DECLARATION_NOT_ALLOWED', 51146), ('INCOMPLETE_WINDOW_CLOSED', 51144), ('TECHNICIAN', 51172),
     ('PATIENT_RECORD_NOT_FOUND', 51242), ('MINOR_INVALID', 51250), ('MINOR_ADULT', 51251), ('MINOR_OTHER_GUARDIAN', 51252),
     ('PATIENT_DEACTIVATION_PENDING', 51340), ('PATIENT_DEACTIVATION_GUARDIAN', 51341), ('TECHNICIAN_DEACTIVATION_BLOCKED', 51342),
@@ -558,6 +558,15 @@ EXEC #mk_reserva 'cashier', NULL, @cliAdulto, @cajSemilla, @xa23, @rs OUTPUT, @r
 EXEC #mk_sol @rs, @svc, 'to_perform', @inicioAdulto, NULL, NULL, NULL, @xa24, @ssCliAdulto OUTPUT;
 EXEC #pagar_caja @ssCliAdulto, @cajSemilla, @xa25;
 EXEC #g 'ssCliAdulto', @ssCliAdulto;
+-- Paciente adulto sin cuenta que conserva un vinculo activo con un tutor (D-45: el vinculo termina solo al activar la cuenta adulta): su servicio no muestra tutor, como el registro xd
+DECLARE @pAdLink int, @ssAdLink int;
+EXEC #mk_pac 'pAdLink', @run, @nac, 0, 1, NULL, @pAdLink OUTPUT;
+EXEC #mk_pac 'gAdLink', @run, @nac, 1, 1, NULL, @tmp OUTPUT, @ctmp OUTPUT;
+EXEC #mk_vinculo @pAdLink, @tmp, @rec, 1, @tmp OUTPUT;
+EXEC #mk_reserva 'cashier', @pAdLink, NULL, @cajSemilla, @xa23, @rs OUTPUT, @rsf OUTPUT;
+EXEC #mk_sol @rs, @svc, 'to_perform', @inicioAdulto, NULL, NULL, NULL, @xa24, @ssAdLink OUTPUT;
+EXEC #pagar_caja @ssAdLink, @cajSemilla, @xa25;
+EXEC #g 'ssAdLink', @ssAdLink;
 -- Servicio de hoy para el detalle con pago en caja y otro en linea (los dos ya estan arriba: C en caja, D y MS en linea) xd
 
 -- Reposiciones: una inasistencia (estado 7) de pFree dentro del plazo, otra ya usada con su reposicion y una del paciente pH (plazo vencido a R + 3 dias) xd
@@ -767,6 +776,13 @@ EXEC #mk_pac 'tMinCta', @runM, @nacMenorCta, 1, 1, NULL, @idMenorCta OUTPUT;
 EXEC #g 'tMinCta', @idMenorCta;
 EXEC #q N'M1: el menor del caso siguiente tiene cuenta activa y paciente activo', N'(SELECT COUNT(*) FROM dbo.paciente AS p JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = p.id_cuenta_usuario WHERE p.id_paciente = [[tMinCta]] AND p.activo = 1 AND cu.activo = 1 AND dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(SYSUTCDATETIME() AS date)) < 18) = 1';
 EXEC #menor N'M1: un menor con cuenta activa como tutor da 51344 (rama de la edad)', 'GUARDIAN_NOT_ELIGIBLE', N'[[tMinCta]]', N'RMBF000007HABCDEA0';
+-- 034 redefinido en 042: un tutor con la cuenta activa y paciente.activo = 0 (la baja ya confirmada) no vincula a un menor desde el portal: 51082 y ninguna fila de vinculo, solo la relectura dentro de la transaccion lo rechaza xd
+DECLARE @idGInact int, @ctaGInact int;
+EXEC #mk_pac 'gInactCta', @runM, '1985-05-05', 1, 0, NULL, @idGInact OUTPUT, @ctaGInact OUTPUT;
+EXEC #g 'gInactCta', @idGInact;
+EXEC #q N'M1: el tutor del caso siguiente tiene la cuenta activa y el paciente inactivo', N'(SELECT COUNT(*) FROM dbo.paciente AS p JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = p.id_cuenta_usuario WHERE p.id_paciente = [[gInactCta]] AND p.activo = 0 AND cu.activo = 1) = 1';
+EXEC #rej N'M1: vincular un menor desde el portal con el paciente tutor inactivo y la cuenta activa da 51082', 'PATIENT_ACCESS_DENIED', N'DECLARE @cta int = (SELECT id_cuenta_usuario FROM dbo.paciente WHERE id_paciente = [[gInactCta]]), @nac date = DATEADD(year, -5, CAST(SYSUTCDATETIME() AS date)); EXEC dbo.usp_vincular_menor_tutor @id_cuenta_actor = @cta, @curp = ~RMBF000008HABCDEA0~, @nombre = N~Menor~, @apellido_paterno = N~Inactivo~, @fecha_nacimiento = @nac, @genero = ~male~, @parentesco = N~Padre~;';
+EXEC #q N'M1: no quedo ni el menor ni su vinculo', N'NOT EXISTS (SELECT 1 FROM dbo.paciente WHERE curp = ~RMBF000008HABCDEA0~) AND NOT EXISTS (SELECT 1 FROM dbo.paciente_tutor AS pt JOIN dbo.tutor AS t ON t.id_tutor = pt.id_tutor WHERE t.id_cuenta_usuario = (SELECT id_cuenta_usuario FROM dbo.paciente WHERE id_paciente = [[gInactCta]]))';
 EXEC #menor N'M1: un tutor que no existe da 51242', 'PATIENT_RECORD_NOT_FOUND', N'2147000000', N'RMBF000005HABCDEA0';
 EXEC #menor N'M1: el cajero da 51079', 'ACCOUNT_ACTION_NOT_ALLOWED', N'[[tutOk]]', N'RMBF000006HABCDEA0', N'', N'@tCAJ';
 GO
@@ -813,6 +829,7 @@ EXEC #reg N'R1: servicio sin pagar no aplica a la ventana', N'@R', N'[[ssSinPago
 EXEC #reg N'R1: servicio de un menor trae a su tutor activo', N'@R', N'[[ssMS]]', N'x.isMinor = 1 AND x.guardianId = [[tMS]] AND x.guardianName IS NOT NULL AND x.channel = ~online~';
 EXEC #reg N'R1: servicio de un cliente sin cuenta menor trae su tutor', N'@R', N'[[ssCli]]', N'x.isMinor = 1 AND x.guardianId = [[tutCli]] AND x.guardianName LIKE N~TutorCli%~ AND x.patient LIKE N~ClienteMenor%~ AND x.channel = ~reception~';
 EXEC #reg N'R1: un cliente sin cuenta que cumple 18 antes del servicio es adulto: sin tutor, como en la llegada de 036', N'@R', N'[[ssCliAdulto]]', N'x.isMinor = 0 AND x.guardianId IS NULL AND x.guardianName IS NULL AND x.patient LIKE N~ClienteCumple%~';
+EXEC #reg N'R1: un paciente adulto con un vinculo activo no muestra tutor en el registro', N'@R', N'[[ssAdLink]]', N'x.isMinor = 0 AND x.guardianId IS NULL AND x.guardianName IS NULL AND x.patient LIKE N~%pAdLink%~';
 EXEC #q N'R1: los servicios del registro son los de fn_servicios_recepcion, y al reves', N'NOT EXISTS ((SELECT requestId, localDate FROM dbo.fn_servicios_recepcion(@R)) EXCEPT (SELECT itemId, localDate FROM dbo.fn_registro_llegadas(@R) WHERE kind = ~service~)) AND NOT EXISTS ((SELECT itemId, localDate FROM dbo.fn_registro_llegadas(@R) WHERE kind = ~service~) EXCEPT (SELECT requestId, localDate FROM dbo.fn_servicios_recepcion(@R)))';
 GO
 -- Copia literal de fn_registro_llegadas de 017 (la que existia antes de 042), solo para comparar la rama de consultas fila por fila; se borra al terminar xd
@@ -936,6 +953,8 @@ EXEC #c N'D1: detalle del servicio de un menor con tutor', 0, N'DELETE FROM #ds;
 EXEC #q N'D1: paciente menor con su tutor activo', N'(SELECT COUNT(*) FROM #ds WHERE customerKind = ~patient~ AND isMinor = 1 AND guardianName IS NOT NULL AND bookingChannel = ~online~) = 1';
 EXEC #c N'D1: detalle del servicio de un cliente que cumple 18 antes del servicio', 0, N'DELETE FROM #ds; INSERT INTO #ds EXEC dbo.usp_detalle_servicio_recepcion @hash_token = @tREC, @id_solicitud_servicio = [[ssCliAdulto]];';
 EXEC #q N'D1: ese cliente es adulto el dia del servicio y no trae tutor', N'(SELECT COUNT(*) FROM #ds WHERE customerKind = ~walk_in~ AND isMinor = 0 AND guardianName IS NULL AND customer LIKE N~ClienteCumple%~) = 1';
+EXEC #c N'D1: detalle del servicio de un paciente adulto con vinculo activo', 0, N'DELETE FROM #ds; INSERT INTO #ds EXEC dbo.usp_detalle_servicio_recepcion @hash_token = @tREC, @id_solicitud_servicio = [[ssAdLink]];';
+EXEC #q N'D1: ese paciente adulto no trae tutor ni es menor, igual que el registro', N'(SELECT COUNT(*) FROM #ds WHERE customerKind = ~patient~ AND isMinor = 0 AND guardianName IS NULL) = 1';
 EXEC #rej N'D1: una solicitud que no existe da 51125', 'SERVICE_PURCHASE_NOT_FOUND', N'EXEC dbo.usp_detalle_servicio_recepcion @hash_token = @tREC, @id_solicitud_servicio = 2147000000;';
 EXEC #rej N'D1: el cajero da 51079 en el servicio', 'ACCOUNT_ACTION_NOT_ALLOWED', N'EXEC dbo.usp_detalle_servicio_recepcion @hash_token = @tCAJ, @id_solicitud_servicio = [[ssC]];';
 GO

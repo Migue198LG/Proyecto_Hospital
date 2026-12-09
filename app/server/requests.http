@@ -997,7 +997,7 @@ GET {{base}}/staff/doctor/consultations/CIT-2026-000205/incomplete-case
 GET {{base}}/staff/doctor/consultations?from=2026-12-01&to=2026-12-08
 ###
 # Patient: choose the incomplete-consultation refund, and read the own account xd
-POST {{base}}/appointments/CIT-2026-000202/incomplete-refund
+POST {{base}}/appointments/CIT-2026-000502/incomplete-refund
 Origin: http://localhost:3000
 ###
 GET {{base}}/me

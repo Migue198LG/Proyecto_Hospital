@@ -753,7 +753,8 @@ BEGIN
                      WHEN c.id_cliente_sin_cuenta IS NOT NULL
                      THEN CASE WHEN dbo.fn_edad_paciente(c.fecha_nacimiento, CAST(dbo.fn_hora_local(ss.fecha_inicio_programado) AS date)) < 18 THEN 1 ELSE 0 END
                      ELSE 0 END AS bit) AS isMinor,
-           CASE WHEN p.id_paciente IS NOT NULL THEN g.nombre_tutor
+           CASE WHEN p.id_paciente IS NOT NULL
+                THEN CASE WHEN dbo.fn_edad_paciente(p.fecha_nacimiento, CAST(dbo.fn_hora_local(ss.fecha_inicio_programado) AS date)) < 18 THEN g.nombre_tutor END -- el paciente adulto no muestra tutor, como fn_registro_llegadas xd
                 WHEN dbo.fn_edad_paciente(c.fecha_nacimiento, CAST(dbo.fn_hora_local(ss.fecha_inicio_programado) AS date)) < 18
                 THEN tc.nombre + N' ' + tc.apellido_paterno + ISNULL(N' ' + tc.apellido_materno, N'') END AS guardianName,
            ss.nombre_servicio_congelado AS [service], ss.nombre_laboratorio_congelado AS laboratory,

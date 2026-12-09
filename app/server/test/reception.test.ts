@@ -16,12 +16,13 @@ process.env.SESSION_MAX_MINUTES = '';
 
 const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
-const { resetServicesMock, seedRequestForCheckIn } = await import('../servicesMock.js');
+const { resetServicesMock, seedRequestForCheckIn, findServiceRequest } = await import('../servicesMock.js');
 const { resetFreeAppointmentsMock } = await import('../freeAppointmentsMock.js');
 const { resetMockConsultations } = await import('../consultationMock.js');
 const { resetReceptionMock, advanceReceptionClock } = await import('../receptionMock.js');
 const { toApiError, AppError } = await import('../errors.js');
 const { toOffsetIso } = await import('../time.js');
+const { listArrivals } = await import('../mocks.js');
 const { buildPatientRecord, buildAppointmentDetail } = await import('../routes/reception.js');
 
 const INSIDE = '10.1.1.5';
@@ -77,7 +78,7 @@ function startAt(hour: number, minDays = 4): string {
   for (let d = minDays; d < minDays + 10; d++) {
     const date = toOffsetIso(new Date(Date.now() + d * 86_400_000)).slice(0, 10);
     const weekday = new Date(`${date}T12:00:00-06:00`).getUTCDay();
-    if (weekday >= 1 && weekday <= 5) return `${date}T${String(hour).padStart(2, '0')}:00:00-06:00`;
+    if ([1, 3, 5].includes(weekday)) return `${date}T${String(hour).padStart(2, '0')}:00:00-06:00`; // Monday, Wednesday or Friday: every seeded doctor used here works then, doctor 2 only those days xd
   }
   throw new Error('no weekday');
 }
@@ -451,22 +452,22 @@ describe('details and replacements (A4, A11)', () => {
     const rec = await reception();
     const list = await call('GET', `${R}/free-replacements`, { cookie: rec });
     assert.equal(list.status, 200);
-    assert.deepEqual(list.body.map((x: { folio: string }) => x.folio), ['CIT-2026-000201', 'CIT-2026-000205']);
+    assert.deepEqual(list.body.map((x: { folio: string }) => x.folio), ['CIT-2026-000501', 'CIT-2026-000505']);
     assert.ok(list.body.every((x: { reason: string; state: string }) => x.reason === 'no_show' && x.state === 'available'));
-    const minor = list.body.find((x: { folio: string }) => x.folio === 'CIT-2026-000205');
+    const minor = list.body.find((x: { folio: string }) => x.folio === 'CIT-2026-000505');
     assert.deepEqual([minor.patient, minor.isMinor, minor.guardianName, minor.patientId], ['Paciente Demo Menor', true, 'Paciente Demo Adulto', 2]);
-    const booked = await call('POST', '/api/staff/appointments/CIT-2026-000201/free-appointment', { cookie: rec, body: { doctorId: 1, startAt: startAt(10) } });
+    const booked = await call('POST', '/api/staff/appointments/CIT-2026-000501/free-appointment', { cookie: rec, body: { doctorId: 2, startAt: startAt(15) } });
     assert.equal(booked.status, 201, JSON.stringify(booked.body));
-    assert.deepEqual((await call('GET', `${R}/free-replacements`, { cookie: rec })).body.map((x: { folio: string }) => x.folio), ['CIT-2026-000205']);
+    assert.deepEqual((await call('GET', `${R}/free-replacements`, { cookie: rec })).body.map((x: { folio: string }) => x.folio), ['CIT-2026-000505']);
     const detail = await call('GET', `${R}/appointments/${booked.body.folio}`, { cookie: rec });
-    assert.equal(detail.body.replacesFolio, 'CIT-2026-000201');
+    assert.equal(detail.body.replacesFolio, 'CIT-2026-000501');
   });
 });
 
 describe('free appointments in the single appointment list (mock parity)', () => {
   it('a free replacement booked by reception blocks the deactivation with its folio, is found by its CIT folio, is in the record and has paid true and a room in its detail', async () => {
     const rec = await reception();
-    const booked = await call('POST', '/api/staff/appointments/CIT-2026-000201/free-appointment', { cookie: rec, body: { doctorId: 1, startAt: startAt(10) } });
+    const booked = await call('POST', '/api/staff/appointments/CIT-2026-000501/free-appointment', { cookie: rec, body: { doctorId: 2, startAt: startAt(15) } });
     assert.equal(booked.status, 201, JSON.stringify(booked.body));
     const free = booked.body.folio as string;
     // Patient 1's other appointments (CIT-2026-000110, 111, 112, 113) also block; the free folio is among the folios of the 409 xd
@@ -482,26 +483,54 @@ describe('free appointments in the single appointment list (mock parity)', () =>
     assert.deepEqual([row.isFree, row.paid, row.statusCode], [true, true, '2']);
     const detail = await call('GET', `${R}/appointments/${free}`, { cookie: rec });
     assert.equal(detail.status, 200);
-    assert.deepEqual([detail.body.isFree, detail.body.paid, detail.body.statusCode, detail.body.replacesFolio], [true, true, '2', 'CIT-2026-000201']);
+    assert.deepEqual([detail.body.isFree, detail.body.paid, detail.body.statusCode, detail.body.replacesFolio], [true, true, '2', 'CIT-2026-000501']);
     assert.ok(typeof detail.body.room === 'string' && detail.body.room.length > 0, 'a free appointment has a room, as in the database');
     assert.deepEqual(detail.body.statusHistory.map((h: { toStatus: string }) => h.toStatus), ['Pagada pendiente por atender']);
   });
 
-  it('the free appointment of a minor is a folio of the 409, after the CIT folios of earlier bookings and before nothing else', async () => {
+  it('a free appointment is refused like 029 (51005 with the folio of the pending one, 51001 for a taken slot), is registered as pending and its folio is one of the 409 of a deactivation', async () => {
     const rec = await reception();
-    // Patient 2 (Paciente Demo Menor) has no seeded pending appointment; bookings of other tests of this process may add folios, so only membership is asserted xd
-    const booked = await call('POST', '/api/staff/appointments/CIT-2026-000205/free-appointment', { cookie: rec, body: { doctorId: 3, startAt: startAt(9) } });
+    // 51005: patient 2 books the only Pediatría doctor first (a 409 here only means an earlier test of this process already did), so the free appointment with the same doctor is refused with that folio xd
+    await call('POST', `${R}/patients/2/appointments`, { cookie: rec, body: { doctorId: 3, specialtyId: 2, startAt: startAt(10) } });
+    const refused = await call('POST', '/api/staff/appointments/CIT-2026-000505/free-appointment', { cookie: rec, body: { doctorId: 3, startAt: startAt(9) } });
+    assert.equal(refused.status, 409, JSON.stringify(refused.body));
+    assert.equal(refused.body.code, 'PENDING_WITH_SAME_DOCTOR');
+    assert.equal(refused.body.folios.length, 1);
+    assert.match(refused.body.folios[0], /^CIT-\d{4}-\d{6}$/);
+    // A doctor with whom patient 1 has nothing pending: the free appointment is created and from then on it is the pending one with that doctor xd
+    const booked = await call('POST', '/api/staff/appointments/CIT-2026-000501/free-appointment', { cookie: rec, body: { doctorId: 2, startAt: startAt(15) } });
     assert.equal(booked.status, 201, JSON.stringify(booked.body));
-    const blocked = await call('POST', `${R}/patients/2/status`, { cookie: rec, body: { active: false, reason: 'Baja' } });
+    const again = await call('POST', `${R}/patients/1/appointments`, { cookie: rec, body: { doctorId: 2, specialtyId: 1, startAt: startAt(16) } });
+    assert.equal(again.status, 409, JSON.stringify(again.body));
+    assert.equal(again.body.code, 'PENDING_WITH_SAME_DOCTOR');
+    // 51001: another patient's free appointment in the interval the first one holds with the same doctor xd
+    const taken = await call('POST', '/api/staff/appointments/CIT-2026-000507/free-appointment', { cookie: rec, body: { doctorId: 2, startAt: startAt(15) } });
+    assert.equal(taken.status, 409, JSON.stringify(taken.body));
+    assert.equal(taken.body.code, 'SLOT_TAKEN');
+    const blocked = await call('POST', `${R}/patients/1/status`, { cookie: rec, body: { active: false, reason: 'Baja' } });
     assert.equal(blocked.status, 409, JSON.stringify(blocked.body));
     assert.ok(blocked.body.folios.includes(booked.body.folio), JSON.stringify(blocked.body.folios));
+  });
+
+  it('the history of a free appointment carries the real booking instant and actor (the patient from the portal, reception otherwise); a seeded free origin is registered at price 0', async () => {
+    const rec = await reception();
+    const before = Date.now();
+    const booked = await call('POST', '/api/staff/appointments/CIT-2026-000501/free-appointment', { cookie: rec, body: { doctorId: 2, startAt: startAt(15) } });
+    assert.equal(booked.status, 201, JSON.stringify(booked.body));
+    const detail = await call('GET', `${R}/appointments/${booked.body.folio}`, { cookie: rec });
+    const [row] = detail.body.statusHistory;
+    assert.equal(row.actor, 'Recepción');
+    assert.ok(Date.parse(row.changedAt) >= before - 1000 && Date.parse(row.changedAt) <= Date.now() + 1000, row.changedAt);
+    const origin = await call('GET', `${R}/appointments/CIT-2026-000506`, { cookie: rec });
+    assert.equal(origin.body.isFree, true, 'the origin that was itself a free replacement is free');
   });
 });
 
 describe('the registry opens its details and the replacements open their originals (D-130, mock parity)', () => {
   it('every consultation folio of the registry is a valid folio and opens its detail; the origins of the free replacements open too', async () => {
     const rec = await reception();
-    const today = toOffsetIso(new Date()).slice(0, 10);
+    // The arrival rows are rounded to the nearest half hour, so the date comes from the rows (a run between 23:45 and midnight would otherwise miss them) xd
+    const today = listArrivals()[0]!.startAt.slice(0, 10);
     const registry = await call('GET', `/api/staff/arrival-registry?date=${today}`, { cookie: rec });
     const rows = registry.body.filter((x: { kind: string }) => x.kind === 'consultation');
     assert.ok(rows.length > 0);
@@ -517,7 +546,7 @@ describe('the registry opens its details and the replacements open their origina
       assert.equal(detail.status, 200, `${item.folio}: ${JSON.stringify(detail.body)}`);
       assert.equal(detail.body.statusCode, '7', 'the origin of a replacement is a No-show');
     }
-    const booked = await call('POST', '/api/staff/appointments/CIT-2026-000201/free-appointment', { cookie: rec, body: { doctorId: 1, startAt: startAt(10) } });
+    const booked = await call('POST', '/api/staff/appointments/CIT-2026-000501/free-appointment', { cookie: rec, body: { doctorId: 2, startAt: startAt(15) } });
     const replaced = await call('GET', `${R}/appointments/${booked.body.folio}`, { cookie: rec });
     assert.equal((await call('GET', `${R}/appointments/${replaced.body.replacesFolio}`, { cookie: rec })).status, 200);
   });
@@ -540,5 +569,16 @@ describe('the folios of a blocked change (FOLIO_CODES)', () => {
     assert.deepEqual(toApiError(new AppError('TECHNICIAN_DEACTIVATION_BLOCKED', undefined, undefined, ['SRV-2026-000001', 'SRV-2026-000001'])).body.folios, ['SRV-2026-000001']);
     assert.equal(toApiError(sqlError(51344, 'x')).status, 422);
     assert.equal(toApiError(sqlError(51343, 'x')).body.code, 'TECHNICIAN_NOT_FOUND');
+  });
+});
+
+describe('the minority of a service is the one on its own local date (as fn_registro_llegadas and usp_detalle_servicio_recepcion)', () => {
+  it('patient 2 (born 2018-03-10) is a minor with a guardian for a service tomorrow and an adult without one for a service after turning 18', () => {
+    const soon = findServiceRequest(seedRequestForCheckIn(new Date(Date.now() + 86_400_000), 2))!;
+    assert.equal(soon.customer.isMinor, true);
+    const later = findServiceRequest(seedRequestForCheckIn(new Date('2036-06-01T16:00:00Z'), 2))!;
+    assert.equal(later.customer.isMinor, false);
+    assert.equal(later.customer.guardianId, null);
+    assert.equal(later.customer.guardianName, null);
   });
 });

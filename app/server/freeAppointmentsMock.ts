@@ -6,7 +6,7 @@ import type { BookFreeAppointmentRequest, FreeAppointmentResponse, FreeBenefitIt
 import { assertCanActForPatient } from './auth.js';
 import { AppError } from './errors.js';
 import type { Actor } from './identity.js';
-import { addIncompleteRefund, hasDemoPatient, removeLinkedAppointments, upsertLinkedAppointment } from './mocks.js';
+import { assertInDoctorSchedule, addIncompleteRefund, assertFreeSlotOpen, hasDemoPatient, registerLinkedBooking, removeLinkedAppointments, upsertLinkedAppointment } from './mocks.js';
 import { toOffsetIso } from './time.js';
 
 interface MockBenefit extends Omit<FreeBenefitItem, 'openedAt' | 'deadline' | 'originalStartAt' | 'state' | 'canBook' | 'caseReason' | 'declaredBy' | 'choiceAt'> {
@@ -23,6 +23,9 @@ interface MockBenefit extends Omit<FreeBenefitItem, 'openedAt' | 'deadline' | 'o
   /** Set when the free appointment is booked: the doctor and the start (block 5: reception's detail of the free folio) */
   freeDoctorId?: number;
   freeStartAt?: string;
+  /** The booking instant and who booked it (the patient or guardian by name, or reception), for the history row of the free folio, as vw_bitacora_estado_cita gives it */
+  freeBookedAtMs?: number;
+  freeBookedBy?: string;
 }
 
 const SYSTEM_REASON = 'No se cerró dentro de la ventana clínica de 24 horas'; // the same text as the database xd
@@ -35,15 +38,15 @@ const HOUR = 3_600_000;
 
 function seed(): MockBenefit[] {
   return [
-    { folio: 'CIT-2026-000201', reason: 'no_show', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 1, originalDoctor: DOCTOR_NAME[1]!, hoursSinceOpened: 12, state: 'available', freeFolio: null },
-    { folio: 'CIT-2026-000202', reason: 'incomplete_consultation', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 2, originalDoctor: DOCTOR_NAME[2]!, hoursSinceOpened: 30, state: 'available', freeFolio: null, caseReason: SYSTEM_REASON, declaredBy: 'system' },
-    { folio: 'CIT-2026-000203', reason: 'no_show', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 1, originalDoctor: DOCTOR_NAME[1]!, hoursSinceOpened: 100, state: 'expired', freeFolio: null },
-    { folio: 'CIT-2026-000204', reason: 'incomplete_consultation', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 1, originalDoctor: DOCTOR_NAME[1]!, hoursSinceOpened: 20, state: 'refund_chosen', freeFolio: null, caseReason: 'El doctor tuvo que atender una urgencia', declaredBy: 'doctor', choiceAfterHours: 2 },
-    { folio: 'CIT-2026-000205', reason: 'no_show', patientId: 2, specialtyId: 2, specialty: 'Pediatría', originalDoctorId: 3, originalDoctor: DOCTOR_NAME[3]!, hoursSinceOpened: 5, state: 'available', freeFolio: null },
+    { folio: 'CIT-2026-000501', reason: 'no_show', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 1, originalDoctor: DOCTOR_NAME[1]!, hoursSinceOpened: 12, state: 'available', freeFolio: null },
+    { folio: 'CIT-2026-000502', reason: 'incomplete_consultation', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 2, originalDoctor: DOCTOR_NAME[2]!, hoursSinceOpened: 30, state: 'available', freeFolio: null, caseReason: SYSTEM_REASON, declaredBy: 'system' },
+    { folio: 'CIT-2026-000503', reason: 'no_show', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 1, originalDoctor: DOCTOR_NAME[1]!, hoursSinceOpened: 100, state: 'expired', freeFolio: null },
+    { folio: 'CIT-2026-000504', reason: 'incomplete_consultation', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 1, originalDoctor: DOCTOR_NAME[1]!, hoursSinceOpened: 20, state: 'refund_chosen', freeFolio: null, caseReason: 'El doctor tuvo que atender una urgencia', declaredBy: 'doctor', choiceAfterHours: 2 },
+    { folio: 'CIT-2026-000505', reason: 'no_show', patientId: 2, specialtyId: 2, specialty: 'Pediatría', originalDoctorId: 3, originalDoctor: DOCTOR_NAME[3]!, hoursSinceOpened: 5, state: 'available', freeFolio: null },
     // An incomplete consultation of a FREE replacement: there was no online payment, so the refund is not offered (INCOMPLETE_CASE_NO_PAYMENT; open question 4) xd
     // Another patient's incomplete consultation (patient 3, not linked to the demo account): the refund answers it exactly as an unknown folio xd
-    { folio: 'CIT-2026-000207', reason: 'incomplete_consultation', patientId: 3, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 1, originalDoctor: DOCTOR_NAME[1]!, hoursSinceOpened: 8, state: 'available', freeFolio: null, caseReason: 'Falla del equipo', declaredBy: 'receptionist' },
-    { folio: 'CIT-2026-000206', reason: 'incomplete_consultation', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 2, originalDoctor: DOCTOR_NAME[2]!, hoursSinceOpened: 10, state: 'available', freeFolio: null, caseReason: 'Falla del equipo', declaredBy: 'receptionist', paid: false },
+    { folio: 'CIT-2026-000507', reason: 'incomplete_consultation', patientId: 3, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 1, originalDoctor: DOCTOR_NAME[1]!, hoursSinceOpened: 8, state: 'available', freeFolio: null, caseReason: 'Falla del equipo', declaredBy: 'receptionist' },
+    { folio: 'CIT-2026-000506', reason: 'incomplete_consultation', patientId: 1, specialtyId: 1, specialty: 'Medicina general', originalDoctorId: 2, originalDoctor: DOCTOR_NAME[2]!, hoursSinceOpened: 10, state: 'available', freeFolio: null, caseReason: 'Falla del equipo', declaredBy: 'receptionist', paid: false },
   ];
 }
 
@@ -57,7 +60,8 @@ const synced = new Set<string>();
 function syncAppointments(): void {
   for (const b of benefits) {
     const opened = createdAt - b.hoursSinceOpened * HOUR;
-    const price = b.price ?? (b.specialtyId === 1 ? 500 : 600);
+    // An origin that was itself a free replacement (paid === false, CIT-2026-000506) was created at price 0, as in the database xd
+    const price = b.paid === false ? 0 : b.price ?? (b.specialtyId === 1 ? 500 : 600);
     const start = toOffsetIso(new Date(opened - 15 * 60_000));
     synced.add(b.folio);
     upsertLinkedAppointment(b.patientId, b.originalDoctorId, {
@@ -155,7 +159,12 @@ export function bookFreeAppointment(folio: string, req: BookFreeAppointmentReque
   if ((Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16))) % 30 !== 0 || local.slice(17, 19) !== '00') throw new AppError('VALIDATION_ERROR');
   if (start.getTime() < Date.now() + 2 * DAY) throw new AppError('TOO_SOON_48H');
   if (start.getTime() >= Date.now() + 92 * DAY) throw new AppError('TOO_FAR_3_MONTHS');
+  assertInDoctorSchedule(req.doctorId, start.getTime()); // 51002 of 029 (after the date rules here; see mocks.ts) xd
+  assertFreeSlotOpen(b.patientId, req.doctorId, start.getTime()); // 51005 and 51001 of 029, after the date rules xd
   const free = `CIT-2026-${String(++lastFolio).padStart(6, '0')}`;
+  registerLinkedBooking(free, b.patientId, req.doctorId, start.getTime());
+  b.freeBookedAtMs = Date.now();
+  b.freeBookedBy = actor === null ? 'Recepción' : actor.displayName;
   b.state = 'used';
   b.freeFolio = free;
   b.freeDoctorId = req.doctorId;
@@ -177,8 +186,8 @@ export function freeLinks(folio: string): { replacementFolio: string | null; rep
 }
 
 /** A free appointment booked in this process, by its own folio; null for any other folio */
-export function findFreeAppointment(folio: string): { patientId: number; specialty: string; doctorId: number; doctor: string; startAt: string } | null {
+export function findFreeAppointment(folio: string): { patientId: number; specialty: string; doctorId: number; doctor: string; startAt: string; bookedAtMs: number; bookedBy: string } | null {
   const b = benefits.find((x) => x.freeFolio === folio);
   if (!b || b.freeDoctorId === undefined || b.freeStartAt === undefined) return null;
-  return { patientId: b.patientId, specialty: b.specialty, doctorId: b.freeDoctorId, doctor: DOCTOR_NAME[b.freeDoctorId] ?? 'Doctor', startAt: b.freeStartAt };
+  return { patientId: b.patientId, specialty: b.specialty, doctorId: b.freeDoctorId, doctor: DOCTOR_NAME[b.freeDoctorId] ?? 'Doctor', startAt: b.freeStartAt, bookedAtMs: b.freeBookedAtMs ?? Date.now(), bookedBy: b.freeBookedBy ?? 'Recepción' };
 }
