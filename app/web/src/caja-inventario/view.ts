@@ -2,6 +2,7 @@
 // Draws «Existencias»: a filter by name and the medication list.
 import { button, field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { EMPTY, EMPTY_LINE, FILTER_FIELD, FILTERS, ROWS } from '../ui/look-list.js';
 import { medRow } from './components/med-row.js';
 import { state, visible } from './state.js';
 
@@ -16,6 +17,7 @@ export function render(main: HTMLElement, a: ViewActions): void {
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.error), button('Reintentar', a.onRetry)); return; }
   const list = visible();
   main.replaceChildren(intro,
-    el('div', { class: 'mb-4 w-72 max-w-full' }, [field({ id: 'filter', label: 'Buscar medicamento', value: state.filter, onInput: a.onFilter })]),
-    list.length ? el('ul', { class: 'max-w-3xl' }, list.map(medRow)) : message('empty', state.medications.length ? 'Ningún medicamento coincide.' : 'No hay medicamentos activos.'));
+    el('div', { class: FILTERS }, [el('div', { class: FILTER_FIELD }, [field({ id: 'filter', label: 'Buscar medicamento', value: state.filter, onInput: a.onFilter })])]),
+    list.length ? el('ul', { class: `${ROWS} max-w-225` }, list.map(medRow))
+      : el('div', { class: EMPTY }, [el('p', { class: EMPTY_LINE, text: state.medications.length ? 'Ningún medicamento coincide.' : 'No hay medicamentos activos.' })])); // Empty line; becomes emptyLine() from ui/ when it exists xd
 }

@@ -2,6 +2,7 @@
 // Draws «Bitácoras»: filters, the page of entries and the page buttons.
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { ACTS, EMPTY, EMPTY_LINE, ROWS, SECTION } from '../ui/look-list.js';
 import { filters, type FilterActions } from './components/filters.js';
 import { catalogRow, historyRow, statusRow } from './components/rows.js';
 import { state } from './state.js';
@@ -9,6 +10,9 @@ import { state } from './state.js';
 export interface ViewActions extends FilterActions {
   onPage: (page: number) => void;
 }
+
+// Count line of 16 px; becomes COUNT from ui/ when it exists xd
+const COUNT = 'text-base text-ink-soft';
 
 function rows(): HTMLElement[] {
   const l = state.loaded;
@@ -25,7 +29,7 @@ function results(a: ViewActions): HTMLElement[] {
   if (state.status === 'loading') return [message('loading', 'Consultando…')];
   if (state.status === 'failed') return [message('error', state.error)];
   const page = state.loaded?.page;
-  if (!page || !page.total) return [message('empty', 'No hay registros con esos filtros.')];
+  if (!page || !page.total) return [el('div', { class: EMPTY }, [el('p', { class: EMPTY_LINE, text: 'No hay registros con esos filtros.' })])]; // Empty line; becomes emptyLine() from ui/ when it exists xd
   const pages = Math.max(1, Math.ceil(page.total / page.pageSize));
   const prev = button('Página anterior', () => a.onPage(page.page - 1), false);
   const next = button('Página siguiente', () => a.onPage(page.page + 1), false);
@@ -34,9 +38,9 @@ function results(a: ViewActions): HTMLElement[] {
   prev.disabled = page.page <= 1;
   next.disabled = page.page >= pages;
   return [
-    el('p', { class: 'text-sm text-ink-soft', text: `${page.total} registro(s), página ${page.page} de ${pages}` }),
-    el('ul', { class: 'max-w-3xl' }, rows()),
-    el('div', { class: 'flex flex-wrap gap-3' }, [prev, next]),
+    el('p', { class: COUNT, text: `${page.total} registro(s), página ${page.page} de ${pages}` }),
+    el('ul', { class: `${ROWS} max-w-205` }, rows()),
+    el('div', { class: ACTS }, [prev, next]),
   ];
 }
 
@@ -44,6 +48,6 @@ export function render(main: HTMLElement, a: ViewActions): void {
   main.replaceChildren(
     heading('Bitácoras', 'Solo lectura: nadie modifica ni borra un registro. La consulta de administración no se registra en la versión académica.', 'staff'),
     filters(a),
-    el('section', { class: 'mt-8 flex flex-col gap-3', attrs: { 'aria-label': 'Resultados' } }, results(a)),
+    el('section', { class: SECTION, attrs: { 'aria-label': 'Resultados' } }, results(a)),
   );
 }

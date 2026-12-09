@@ -2,10 +2,14 @@
 // Draws «Recepcionistas»: what the administrator may do, the accounts and the creation form.
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { ROWS, SECTION } from '../ui/look-list.js';
 import { unknownResult } from '../ui/unknown.js';
 import { accountRow, emptyAccounts, type RowActions } from './components/account-row.js';
 import { newForm, type FormActions } from './components/new-form.js';
 import { state } from './state.js';
+
+// Section title of 22 px; becomes SECTION_TITLE from ui/ when it exists xd
+const SECTION_TITLE = 'text-2xl font-semibold';
 
 export interface ViewActions extends RowActions, FormActions {
   onOpen: () => void;
@@ -19,10 +23,10 @@ export function render(main: HTMLElement, a: ViewActions): void {
   const parts: HTMLElement[] = [intro];
   if (state.unknown) parts.push(unknownResult(state.unknown));
   if (state.done) parts.push(message('ok', state.done));
-  parts.push(state.creating ? newForm(a) : el('div', { class: 'mb-6' }, [button('Nueva cuenta de recepción', a.onOpen)]));
-  parts.push(el('section', { class: 'mt-6' }, [
-    el('h2', { class: 'text-xl font-semibold', text: 'Cuentas' }),
-    state.accounts.length ? el('ul', {}, state.accounts.map((x) => accountRow(x, a))) : emptyAccounts(),
+  parts.push(state.creating ? newForm(a) : el('div', {}, [button('Nueva cuenta de recepción', a.onOpen)]));
+  parts.push(el('section', { class: SECTION }, [
+    el('h2', { class: SECTION_TITLE, text: 'Cuentas' }),
+    state.accounts.length ? el('ul', { class: ROWS }, state.accounts.map((x) => accountRow(x, a))) : emptyAccounts(),
   ]));
   main.replaceChildren(...parts);
 }

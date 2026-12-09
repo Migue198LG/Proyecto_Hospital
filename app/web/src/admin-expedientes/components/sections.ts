@@ -1,10 +1,13 @@
 // Owner: team front-admin (UI-A09). Other teams change this file only through a reviewed PR.
 // The parts of a patient record. A consultation in progress shows no content (D-30), nor does an incomplete one (D-42).
 import type { PatientRecord } from '../../../../shared/contract.js';
-import { message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { listRow } from '../../ui/list-row.js';
+import { EMPTY, EMPTY_LINE, ROW_META, ROWS, SECTION } from '../../ui/look-list.js';
 import { formatBirthDate, formatDate, formatMoney, formatTime } from '../../ui/format.js';
 
+// Section title of 22 px; becomes SECTION_TITLE from ui/ when it exists xd
+const SECTION_TITLE = 'text-2xl font-semibold';
 type Rec = PatientRecord;
 const when = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
 const KIND = { allergy: 'Alergia', condition: 'Padecimiento', measurement: 'Medición' };
@@ -21,25 +24,22 @@ const PAY_STATE: Record<string, string> = { paid: 'pagado', pending: 'pendiente'
 const PAY = { consultation_payment: 'Pago de consulta', service_payment: 'Pago de servicio', refund: 'Reembolso' };
 
 function section(title: string, items: HTMLElement[], empty: string): HTMLElement {
-  return el('section', { class: 'flex flex-col gap-1' }, [
-    el('h2', { class: 'text-xl font-semibold', text: title }),
-    items.length ? el('ul', {}, items) : message('empty', empty),
+  return el('section', { class: SECTION }, [
+    el('h2', { class: SECTION_TITLE, text: title }),
+    items.length ? el('ul', { class: ROWS }, items) : el('div', { class: EMPTY }, [el('p', { class: EMPTY_LINE, text: empty })]), // Empty line; becomes emptyLine() from ui/ when it exists xd
   ]);
 }
 
 function item(title: string, lines: (string | null | false)[]): HTMLElement {
-  return el('li', { class: 'border-b border-line-soft py-2' }, [
-    el('p', { class: 'font-medium', text: title }),
-    ...lines.filter((t): t is string => Boolean(t)).map((t) => el('p', { class: 'text-sm text-ink-soft', text: t })),
-  ]);
+  return listRow(title, lines.filter((t): t is string => Boolean(t)), []);
 }
 
 export function header(r: Rec): HTMLElement {
   const h = r.header;
-  return el('section', { class: 'flex flex-col gap-1 rounded-md border border-line p-4' }, [
-    el('h2', { class: 'text-xl font-semibold', text: `${h.fullName}, paciente ${h.patientId}` }),
-    el('p', { text: `Nacimiento ${formatBirthDate(h.birthDate)} (${h.age} años)${h.gender ? `, ${say(GENDER, h.gender)}` : ''}${h.bloodType ? `, sangre ${h.bloodType}` : ''}` }),
-    el('p', { class: 'text-sm text-ink-soft', text: [h.email, h.phone, h.hasAccount ? 'con cuenta' : 'sin cuenta', h.active ? 'activo' : 'desactivado'].filter(Boolean).join(', ') }),
+  return el('section', { class: SECTION }, [
+    el('h2', { class: SECTION_TITLE, text: `${h.fullName}, paciente ${h.patientId}` }),
+    el('p', { class: 'text-md', text: `Nacimiento ${formatBirthDate(h.birthDate)} (${h.age} años)${h.gender ? `, ${say(GENDER, h.gender)}` : ''}${h.bloodType ? `, sangre ${h.bloodType}` : ''}` }),
+    el('p', { class: ROW_META, text: [h.email, h.phone, h.hasAccount ? 'con cuenta' : 'sin cuenta', h.active ? 'activo' : 'desactivado'].filter(Boolean).join(', ') }),
   ]);
 }
 
