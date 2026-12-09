@@ -8,7 +8,7 @@ import { CASES, currentCase } from './state.js';
 
 const LOGIN = '/final/iniciar-sesion.html';
 const LINK = 'inline-flex min-h-11 items-center font-medium text-mint underline underline-offset-4';
-const { main } = mountPublicFrame();
+const { main } = mountPublicFrame('notice');
 const c = CASES[currentCase()];
 document.title = `${c.title} · Hospital Callejas`;
 
@@ -23,7 +23,7 @@ const actions: HTMLElement[] = c.ended
   : [button('Intentar de nuevo', retry), el('a', { class: LINK, text: 'Volver a iniciar sesión', attrs: { href: LOGIN } })];
 actions.push(el('a', { class: LINK, text: 'Ir al inicio del hospital', attrs: { href: INDEX } }));
 
-main.replaceChildren(el('div', { class: 'flex flex-col gap-4 rounded-lg border border-line-soft p-6' }, [
+main.replaceChildren(el('div', { class: 'flex flex-col gap-5' }, [
   el('h1', { class: 'text-2xl font-semibold', text: c.title }),
   el('p', { class: 'text-lg', text: c.text }),
   el('p', { class: 'text-ink-soft', text: c.help }),

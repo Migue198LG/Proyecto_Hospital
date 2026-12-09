@@ -4,6 +4,9 @@ import type { SessionInfo, SessionPatient } from '../../../shared/contract.js';
 import { signOut } from '../acceso-comun/account.js';
 import { api, CHANGE_PASSWORD_PAGE, LOGIN_PAGE } from '../api.js';
 import { el } from '../ui/dom.js';
+import {
+  BRAND, FOOTER, FOOTER_TEXT, HEADER, HEADER_ROW, PORTAL_MAIN, SIGN_OUT, SKIP, TOP_NAV, TOP_NAV_LINK, TOP_NAV_LIST, WHO_PORTAL,
+} from '../ui/look-frame.js';
 
 export type PatientPage = 'inicio' | 'agendar' | 'citas' | 'servicios' | 'menores' | 'datos';
 
@@ -23,18 +26,18 @@ const PAGES: [PatientPage, string, string][] = [
 
 function header(f: Omit<PatientFrame, 'main' | 'live'>, current: PatientPage): HTMLElement {
   const links = PAGES.filter(([id]) => id !== 'menores' || f.people.length > 1).map(([id, label, href]) => {
-    const a = el('a', { class: 'inline-flex min-h-11 items-center border-b-4 px-1', text: label, attrs: { href: `/final/paciente/${href}` } });
-    a.classList.add(id === current ? 'border-mint' : 'border-transparent');
+    const a = el('a', { class: TOP_NAV_LINK, text: label, attrs: { href: `/final/paciente/${href}` } });
     if (id === current) a.setAttribute('aria-current', 'page');
     return el('li', {}, [a]);
   });
-  const out = el('button', { class: 'min-h-11 underline underline-offset-4 hover:text-mint', text: 'Cerrar sesión', attrs: { type: 'button' } });
+  const out = el('button', { class: SIGN_OUT, text: 'Cerrar sesión', attrs: { type: 'button' } });
   out.addEventListener('click', () => void signOut().then(() => location.assign('/final/index.html')));
-  return el('header', { class: 'border-b border-line-soft print:hidden' }, [
-    el('div', { class: 'mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2' }, [
-      el('a', { class: 'text-lg font-semibold', text: 'Hospital Callejas', attrs: { href: '/final/paciente/inicio.html' } }),
-      el('div', { class: 'flex flex-wrap items-center gap-4 text-sm' }, [el('span', { text: f.self.name }), out]),
-      el('nav', { class: 'w-full', attrs: { 'aria-label': 'Menú principal' } }, [el('ul', { class: 'flex flex-wrap gap-x-5' }, links)]),
+  // The DOM order stays brand, who, menu; the classes put the menu in the header row from 1140 px. xd
+  return el('header', { class: `${HEADER} print:hidden` }, [
+    el('div', { class: HEADER_ROW }, [
+      el('a', { class: BRAND, text: 'Hospital Callejas', attrs: { href: '/final/paciente/inicio.html' } }),
+      el('div', { class: WHO_PORTAL }, [el('span', { text: f.self.name }), out]),
+      el('nav', { class: TOP_NAV, attrs: { 'aria-label': 'Menú principal' } }, [el('ul', { class: TOP_NAV_LIST }, links)]),
     ]),
   ]);
 }
@@ -61,12 +64,12 @@ export async function mountPatientFrame(current: PatientPage): Promise<PatientFr
     return undefined;
   }
   const people = [self, ...session.patients.filter((p) => p !== self)];
-  const skip = el('a', { class: 'sr-only focus:not-sr-only focus:block focus:p-2 print:hidden', text: 'Saltar al contenido', attrs: { href: '#contenido' } });
+  const skip = el('a', { class: `${SKIP} print:hidden`, text: 'Saltar al contenido', attrs: { href: '#contenido' } });
   const live = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } });
-  const main = el('main', { class: 'mx-auto w-full max-w-5xl px-4 py-6', attrs: { id: 'contenido', tabindex: '-1' } });
+  const main = el('main', { class: PORTAL_MAIN, attrs: { id: 'contenido', tabindex: '-1' } });
   // D-38: the data come from the hospital database; payments are simulated.
-  const footer = el('footer', { class: 'border-t border-line-soft print:hidden' }, [
-    el('p', { class: 'mx-auto max-w-5xl px-4 py-4 text-sm text-ink-soft', text: 'Versión académica: datos de la base del hospital y pagos simulados.' }),
+  const footer = el('footer', { class: `${FOOTER} print:hidden` }, [
+    el('p', { class: FOOTER_TEXT, text: 'Versión académica: datos de la base del hospital y pagos simulados.' }),
   ]);
   root.replaceChildren(skip, header({ session, self, people }, current), live, main, footer);
   return { main, live, session, self, people };

@@ -11,7 +11,7 @@ export interface ViewActions {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const intro = heading('Existencias', 'Medicamentos activos en su unidad de venta. Los cambios de precio y de existencia los hace administración.');
+  const intro = heading('Existencias', 'Medicamentos activos en su unidad de venta. Los cambios de precio y de existencia los hace administración.', 'staff');
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando existencias…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.error), button('Reintentar', a.onRetry)); return; }
   const list = visible();

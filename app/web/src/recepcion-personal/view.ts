@@ -27,7 +27,7 @@ function list(a: ViewActions): HTMLElement {
 
 export function render(main: HTMLElement, a: ViewActions): void {
   const parts: HTMLElement[] = [
-    heading('Personal', 'Recepción registra al personal y activa o desactiva médicos y cajeros. Las cuentas de recepción las administra el administrador.'),
+    heading('Personal', 'Recepción registra al personal y activa o desactiva médicos y cajeros. Las cuentas de recepción las administra el administrador.', 'staff'),
     el('p', { class: 'mb-4' }, [el('a', { class: 'font-medium text-mint underline underline-offset-4', text: 'Registrar personal', attrs: { href: '/recepcion-alta.html' } })]),
     el('div', { class: 'mb-4 max-w-md' }, [radios<StaffKind>({ name: 'kind', legend: 'Tipo de personal', options: KINDS, selected: state.kind, onSelect: a.onKind })]),
   ];

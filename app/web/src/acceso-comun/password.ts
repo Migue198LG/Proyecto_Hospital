@@ -1,6 +1,12 @@
 // Owner: team front-acceso (UI-C01–UI-C04). Other teams change this file only through a reviewed PR.
 // Password field with a show/hide button and a Caps Lock warning.
 import { el } from '../ui/dom.js';
+import { CAPS, FIELD_ERROR, FIELD_WRAP, HINT, INPUT, LABEL } from '../ui/look-form.js';
+
+// Show/hide inside the control, at its right edge; the focus ring is drawn in ink. xd
+const TOGGLE =
+  'absolute top-1/2 right-1 inline-flex min-h-11 -translate-y-1/2 cursor-pointer items-center rounded-md px-3 text-base font-medium ' +
+  'text-ink-soft hover:bg-hover hover:text-mint focus-visible:outline-3 focus-visible:outline-offset-0 focus-visible:outline-ink aria-pressed:text-mint';
 
 export interface PasswordProps {
   id: string;
@@ -20,7 +26,7 @@ export function passwordField(p: PasswordProps): HTMLElement {
   const notes: [string, string | undefined][] = [[`${p.id}-hint`, p.hint], [`${p.id}-caps`, p.caps ? 'Bloq Mayús está activado.' : undefined], [`${p.id}-error`, p.error]];
   const described = notes.filter(([, text]) => text).map(([id]) => id).join(' ');
   const input = el('input', {
-    class: 'min-h-11 min-w-0 flex-1 rounded-md border border-line px-3 py-2',
+    class: `${INPUT} pr-26`,
     attrs: { id: p.id, type: p.shown ? 'text' : 'password', autocomplete: p.autocomplete, spellcheck: 'false' },
   });
   input.value = p.value;
@@ -34,15 +40,15 @@ export function passwordField(p: PasswordProps): HTMLElement {
   input.addEventListener('keyup', caps);
   input.addEventListener('keydown', caps);
   const toggle = el('button', {
-    class: 'min-h-11 rounded-md border border-line px-3 text-sm',
+    class: TOGGLE,
     text: p.shown ? 'Ocultar' : 'Mostrar',
     attrs: { type: 'button', 'aria-controls': p.id, 'aria-pressed': String(p.shown), 'aria-label': p.shown ? 'Ocultar contraseña' : 'Mostrar contraseña' },
   });
   toggle.addEventListener('click', p.onToggle);
-  const parts: Node[] = [el('label', { class: 'font-medium', text: p.label, attrs: { for: p.id } })];
-  if (p.hint) parts.push(el('p', { class: 'text-sm text-ink-soft', text: p.hint, attrs: { id: `${p.id}-hint` } }));
-  parts.push(el('div', { class: 'flex gap-2' }, [input, toggle]));
-  if (p.caps) parts.push(el('p', { class: 'text-sm text-amber', text: 'Bloq Mayús está activado.', attrs: { id: `${p.id}-caps` } }));
-  if (p.error) parts.push(el('p', { class: 'text-sm text-error', text: p.error, attrs: { id: `${p.id}-error` } }));
-  return el('div', { class: 'flex flex-col gap-1' }, parts);
+  const parts: Node[] = [el('label', { class: LABEL, text: p.label, attrs: { for: p.id } })];
+  if (p.hint) parts.push(el('p', { class: HINT, text: p.hint, attrs: { id: `${p.id}-hint` } }));
+  parts.push(el('div', { class: 'relative flex' }, [input, toggle]));
+  if (p.caps) parts.push(el('p', { class: CAPS, text: 'Bloq Mayús está activado.', attrs: { id: `${p.id}-caps` } }));
+  if (p.error) parts.push(el('p', { class: FIELD_ERROR, text: p.error, attrs: { id: `${p.id}-error` } }));
+  return el('div', { class: FIELD_WRAP }, parts);
 }

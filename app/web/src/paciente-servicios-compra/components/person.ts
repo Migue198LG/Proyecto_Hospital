@@ -11,11 +11,11 @@ import { state } from '../state.js';
 export function person(people: SessionPatient[], onPerson: (id: number) => void): HTMLElement {
   const today = hospitalDay();
   const cards = people.map((p) => radioCard({
-    name: 'person', value: String(p.patientId), title: p.name, checked: p.patientId === state.person, disabled: !p.isOwn && !p.isMinor,
+    name: 'person', value: String(p.patientId), title: p.name, checked: p.patientId === state.person, disabled: !p.isOwn && !p.isMinor, variant: 'row',
     meta: [p.isOwn ? `Usted, ${yearsBetween(p.birthDate, today)} años` : p.isMinor ? `Menor vinculado a su cuenta, ${yearsBetween(p.birthDate, today)} años` : 'Ya cumplió 18 años: usted ya no puede comprar servicios a su nombre'],
     onSelect: (v) => onPerson(Number(v)),
   }));
-  const parts: Node[] = [question(1, '¿Para quién son los servicios?', 'q-person'), cardGroup('¿Para quién son los servicios?', cards)];
+  const parts: Node[] = [question(1, '¿Para quién son los servicios?', 'q-person'), cardGroup('¿Para quién son los servicios?', cards, 'rows')];
   const adult = people.find((p) => !p.isOwn && !p.isMinor);
   if (adult) {
     parts.push(el('div', { class: 'rounded-md bg-mint-bg px-4 py-3 text-sm' }, [

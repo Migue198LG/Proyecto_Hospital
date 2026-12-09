@@ -16,7 +16,7 @@ export function render(main: HTMLElement, a: ViewActions): void {
     el('button', { class: 'min-h-11 rounded-md bg-mint px-4 py-2 font-medium text-white', text: 'Consultar', attrs: { type: 'submit' } }),
   ]);
   form.addEventListener('submit', (e) => { e.preventDefault(); a.onSearch(); });
-  const parts: HTMLElement[] = [heading('Expedientes', 'Solo lectura. Solo desde la red del hospital.'), form];
+  const parts: HTMLElement[] = [heading('Expedientes', 'Solo lectura. Solo desde la red del hospital.', 'staff'), form];
   if (state.status === 'loading') parts.push(message('loading', 'Cargando expediente…'));
   if (state.status === 'failed') parts.push(message('error', state.loadError));
   const r = state.record;

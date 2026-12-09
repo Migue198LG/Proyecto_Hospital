@@ -42,7 +42,7 @@ function results(a: ViewActions): HTMLElement[] {
 
 export function render(main: HTMLElement, a: ViewActions): void {
   main.replaceChildren(
-    heading('Bitácoras', 'Solo lectura: nadie modifica ni borra un registro. La consulta de administración no se registra en la versión académica.'),
+    heading('Bitácoras', 'Solo lectura: nadie modifica ni borra un registro. La consulta de administración no se registra en la versión académica.', 'staff'),
     filters(a),
     el('section', { class: 'mt-8 flex flex-col gap-3', attrs: { 'aria-label': 'Resultados' } }, results(a)),
   );

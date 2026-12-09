@@ -52,7 +52,7 @@ export function detail(r: RefundItem, many: boolean, onList: () => void): HTMLEl
     el('section', { class: 'flex flex-col gap-2' }, [
       el('h2', { class: 'text-xl font-semibold', text: 'Seguimiento' }),
       el('ol', { class: 'flex flex-col gap-3' }, steps(r).map(([name, text, st, ok], i) => el('li', { class: 'flex gap-3' }, [
-        el('span', { class: `flex size-8 shrink-0 items-center justify-center rounded-full ${ok ? 'bg-mint text-white' : 'bg-mint-bg text-mint'}`, text: String(i + 1), attrs: { 'aria-hidden': 'true' } }),
+        el('span', { class: 'w-8 shrink-0 text-lg font-semibold text-ink-soft', text: String(i + 1), attrs: { 'aria-hidden': 'true' } }),
         el('div', { class: 'min-w-0 flex-1' }, [el('p', { class: 'font-medium', text: name }), el('p', { class: 'text-sm', text })]),
         el('span', { class: `text-sm font-medium ${ok ? 'text-mint' : 'text-ink-soft'}`, text: st }),
       ]))),

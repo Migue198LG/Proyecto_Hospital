@@ -45,5 +45,5 @@ function form(a: ViewActions): HTMLElement[] {
 export function render(main: HTMLElement, a: ViewActions): void {
   const back = el('p', { class: 'mb-2' }, [el('a', { class: 'text-mint underline underline-offset-4', text: 'Volver a Personal', attrs: { href: '/recepcion-personal.html' } })]);
   const intro = 'El sistema genera el identificador institucional y, para quien tiene cuenta, una contraseña temporal.';
-  main.replaceChildren(back, heading('Registrar personal', intro), ...(state.result ? result(state.result, a) : form(a)));
+  main.replaceChildren(back, heading('Registrar personal', intro, 'staff'), ...(state.result ? result(state.result, a) : form(a)));
 }

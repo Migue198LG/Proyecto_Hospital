@@ -9,7 +9,7 @@ import type { RegisterActions, TextKey } from './actions.js';
 import { birthDate, state, validate } from './state.js';
 import { render } from './view.js';
 
-const { main, live } = mountPublicFrame();
+const { main, live } = mountPublicFrame('register');
 const focus = (id: string): void => document.getElementById(id)?.focus();
 
 const actions: RegisterActions = {

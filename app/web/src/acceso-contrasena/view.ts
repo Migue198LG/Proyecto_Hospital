@@ -59,5 +59,5 @@ function form(a: ViewActions): HTMLElement[] {
 
 export function render(main: HTMLElement, a: ViewActions): void {
   const title = el('h1', { class: 'text-2xl font-semibold', text: state.home ? 'Contraseña cambiada' : state.forced ? 'Cambie su contraseña temporal' : 'Cambiar contraseña', attrs: { id: 'change-title', tabindex: '-1' } });
-  main.replaceChildren(el('div', { class: 'flex flex-col gap-5 rounded-lg border border-line-soft p-6' }, [title, ...(state.home ? done(state.home) : form(a))]));
+  main.replaceChildren(el('div', { class: 'flex flex-col gap-5' }, [title, ...(state.home ? done(state.home) : form(a))]));
 }

@@ -6,9 +6,9 @@ import { mountPublicFrame } from '../acceso-comun/frame.js';
 import { el } from '../ui/dom.js';
 
 const LINK = 'font-medium text-mint underline underline-offset-4';
-const { main } = mountPublicFrame();
+const { main } = mountPublicFrame('form');
 
-main.replaceChildren(el('div', { class: 'flex flex-col gap-4 rounded-lg border border-line-soft p-6' }, [
+main.replaceChildren(el('div', { class: 'flex flex-col gap-5' }, [
   el('h1', { class: 'text-2xl font-semibold', text: 'Pagar una cita con línea de captura' }),
   el('p', { text: 'Esta página sirve para pagar una consulta que recepción agendó para una persona sin cuenta, con el folio de la cita y su línea de captura.' }),
   el('p', { class: 'rounded-md border border-amber px-4 py-3 text-amber', attrs: { role: 'status' } }, [

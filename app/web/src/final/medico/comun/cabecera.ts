@@ -4,6 +4,8 @@
 import type { SessionInfo } from '../../../../../shared/contract.js';
 import { api, LOGIN_PAGE } from '../../../api.js';
 import { el } from '../../../ui/dom.js';
+import { BRAND, HEADER, HEADER_ROW_WIDE, SIDE_LINK, SIDE_LIST, SIDE_NAV, SIGN_OUT, WHO_BLOCK, WHO_NAME, WHO_STAFF } from '../../../ui/look-frame.js';
+import { R_TAG } from '../../../ui/look-list.js';
 import { doctorPage } from './reglas.js';
 
 export type DoctorPage = 'agenda' | 'consultas' | 'recetas' | 'bitacora' | 'solicitudes' | 'perfil';
@@ -20,7 +22,7 @@ export const PAGES: [DoctorPage, string, string][] = [
 
 // Sign-out leaves for the sign-in page even when the server cannot be reached: the tab forgets the person anyway. xd
 function signOut(): HTMLButtonElement {
-  const out = el('button', { class: 'underline underline-offset-4 hover:text-mint', text: 'Cerrar sesión', attrs: { type: 'button' } });
+  const out = el('button', { class: SIGN_OUT, text: 'Cerrar sesión', attrs: { type: 'button' } });
   out.addEventListener('click', () => {
     out.disabled = true;
     api.logout().catch(() => undefined).finally(() => location.assign(LOGIN_PAGE));
@@ -30,26 +32,25 @@ function signOut(): HTMLButtonElement {
 
 /** The page header: brand, «Médico», the doctor's name and identifier, and sign-out. xd */
 export function doctorHeader(session: SessionInfo): HTMLElement {
-  const who: Node[] = [el('span', { class: 'font-medium', text: session.displayName })];
-  if (session.identifier) who.push(el('span', { class: 'text-ink-soft', text: session.identifier }));
-  return el('header', { class: 'border-b border-line-soft' }, [
-    el('div', { class: 'mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3' }, [
-      el('div', { class: 'flex flex-wrap items-baseline gap-3' }, [
-        el('a', { class: 'font-semibold', text: 'Hospital Callejas', attrs: { href: doctorPage('agenda') } }),
-        el('span', { class: 'text-ink-soft', text: 'Médico' }),
+  const who: Node[] = [el('span', { class: WHO_NAME, text: session.displayName })];
+  if (session.identifier) who.push(el('span', { text: session.identifier }));
+  return el('header', { class: HEADER }, [
+    el('div', { class: HEADER_ROW_WIDE }, [
+      el('div', { class: 'flex flex-wrap items-center gap-x-3' }, [
+        el('a', { class: BRAND, text: 'Hospital Callejas', attrs: { href: doctorPage('agenda') } }),
+        el('span', { class: R_TAG, text: 'Médico' }),
       ]),
-      el('div', { class: 'flex flex-wrap items-center gap-4 text-sm' }, [el('span', { class: 'flex flex-col' }, who), signOut()]),
+      el('div', { class: WHO_STAFF }, [el('span', { class: WHO_BLOCK }, who), signOut()]),
     ]),
   ]);
 }
 
-/** The side menu (a column from 768 px, stacked above the content on narrow screens); the current page carries aria-current. xd */
+/** The side menu (a column from 901 px, stacked above the content on narrow screens); the current page carries aria-current. xd */
 export function doctorNav(current: DoctorPage): HTMLElement {
   const links = PAGES.map(([id, label, href]) => {
-    const a = el('a', { class: 'block border-l-4 px-3 py-2 hover:bg-mint-bg', text: label, attrs: { href } });
-    a.classList.add(id === current ? 'border-mint' : 'border-transparent');
+    const a = el('a', { class: SIDE_LINK, text: label, attrs: { href } });
     if (id === current) a.setAttribute('aria-current', 'page');
     return el('li', {}, [a]);
   });
-  return el('nav', { class: 'md:w-56 md:shrink-0', attrs: { 'aria-label': 'Menú del médico' } }, [el('ul', { class: 'flex flex-col gap-1' }, links)]);
+  return el('nav', { class: SIDE_NAV, attrs: { 'aria-label': 'Menú del médico' } }, [el('ul', { class: SIDE_LIST }, links)]);
 }

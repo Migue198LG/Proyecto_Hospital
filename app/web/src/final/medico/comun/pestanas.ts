@@ -1,6 +1,7 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
 // A row of tabs (WAI-ARIA tabs pattern): selected tab in mint, arrow keys, Home and End move between tabs. xd
 import { el } from '../../../ui/dom.js';
+import { TAB, TAB_LIST } from '../../../ui/look-list.js';
 
 export interface TabsProps<T extends string> {
   label: string;
@@ -11,7 +12,6 @@ export interface TabsProps<T extends string> {
   onSelect: (value: T) => void;
 }
 
-const TAB = 'min-h-11 border-b-2 px-4 py-2 font-medium';
 const tabId = (value: string): string => `tab-${value}`;
 
 // Which tab a key moves to; undefined for any other key. xd
@@ -31,9 +31,8 @@ export function tabs<T extends string>(p: TabsProps<T>): HTMLElement {
   };
   const buttons = p.tabs.map(([value, text], index) => {
     const selected = value === p.current;
-    const cls = selected ? `${TAB} border-mint text-ink` : `${TAB} border-transparent text-ink-soft`;
     const button = el('button', {
-      class: cls,
+      class: TAB,
       text,
       attrs: {
         type: 'button', role: 'tab', id: tabId(value), 'aria-selected': String(selected),
@@ -49,7 +48,7 @@ export function tabs<T extends string>(p: TabsProps<T>): HTMLElement {
     });
     return button;
   });
-  return el('div', { class: 'mb-4 flex flex-wrap border-b border-line-soft', attrs: { role: 'tablist', 'aria-label': p.label } }, buttons);
+  return el('div', { class: TAB_LIST, attrs: { role: 'tablist', 'aria-label': p.label } }, buttons);
 }
 
 /** The panel of the selected tab: same id as TabsProps.panelId, labelled by the selected tab. xd */

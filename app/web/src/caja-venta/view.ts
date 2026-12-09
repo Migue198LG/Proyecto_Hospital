@@ -33,7 +33,7 @@ function form(a: ViewActions): HTMLElement[] {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const intro = heading('Venta', 'Medicamentos y servicios que registró recepción. Las consultas se pagan en línea, no en caja.');
+  const intro = heading('Venta', 'Medicamentos y servicios que registró recepción. Las consultas se pagan en línea, no en caja.', 'staff');
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.loadError), button('Reintentar', a.onRetry)); return; }
   if (state.receipt) { main.replaceChildren(intro, receiptView(state.receipt, chosenServices().length, a.onNew)); return; }
