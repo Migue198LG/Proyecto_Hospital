@@ -12,7 +12,7 @@ const due = (l: Appointment[]): Appointment[] => l.filter((a) => a.statusNo === 
 const paid = (l: Appointment[]): Appointment[] => l.filter((a) => a.statusNo === 2).sort(byStart);
 const next = (l: Appointment[]): Appointment | undefined => [...due(l), ...paid(l)].sort(byStart)[0];
 const boxes = (l: Appointment[], kid: boolean, level: 'h2' | 'h3'): HTMLElement =>
-  el('div', { class: 'grid gap-4 md:grid-cols-2' }, [box('due', due(l), kid, level), box('paid', paid(l), kid, level)]);
+  el('div', { class: 'grid grid-cols-1 gap-6 min-[761px]:grid-cols-2' }, [box('due', due(l), kid, level), box('paid', paid(l), kid, level)]);
 
 function openCases(id: number): ReturnType<typeof casesNotice> {
   return casesNotice(state.records.cases.filter((c) => c.person.patientId === id && c.item.state === 'available').map((c) => c.item), '');
@@ -34,7 +34,7 @@ export function render(main: HTMLElement, self: SessionPatient, people: SessionP
       const notice = casesNotice(state.records.cases.filter((c) => c.person.patientId === m.patientId && c.item.state === 'available').map((c) => c.item), firstName(m));
       if (notice) section.push(notice);
     }
-    parts.push(el('section', { class: 'flex flex-col gap-4 border-t border-line-soft pt-6', attrs: { 'aria-label': 'Sus menores' } }, section));
+    parts.push(el('section', { class: 'flex flex-col gap-8 border-t-2 border-line pt-8', attrs: { 'aria-label': 'Sus menores' } }, section));
   }
-  main.replaceChildren(el('div', { class: 'flex flex-col gap-6' }, parts));
+  main.replaceChildren(el('div', { class: 'flex flex-col gap-8 pb-4' }, parts));
 }

@@ -1,7 +1,8 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // Fields of a doctor (license, specialty, minors) or a technician (one laboratory, D-84).
-import { field, radios } from '../../ui/controls.js';
+import { checkbox, field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { HINT } from '../../ui/look-form.js';
 import { state } from '../state.js';
 
 function specialtyRadios(onChange: () => void): HTMLElement {
@@ -11,10 +12,8 @@ function specialtyRadios(onChange: () => void): HTMLElement {
 }
 
 function minorsBox(onChange: () => void): HTMLElement {
-  const box = el('input', { class: 'size-5 accent-mint', attrs: { type: 'checkbox', id: 'minors' } });
-  box.checked = state.attendsMinors;
-  box.addEventListener('change', () => { state.attendsMinors = box.checked; onChange(); });
-  return el('label', { class: 'flex min-h-11 items-center gap-3', attrs: { for: 'minors' } }, [box, el('span', { text: 'Atiende menores de edad (Pediatría siempre los atiende)' })]);
+  return checkbox({ id: 'minors', label: 'Atiende menores de edad (Pediatría siempre los atiende)', checked: state.attendsMinors,
+    onChange: (c) => { state.attendsMinors = c; onChange(); } });
 }
 
 export function roleFields(onChange: () => void): HTMLElement[] {
@@ -23,7 +22,7 @@ export function roleFields(onChange: () => void): HTMLElement[] {
       field({ id: 'license', label: 'Cédula profesional (obligatorio)', hint: '7 u 8 dígitos.', value: state.values.license, error: state.errors.license, onInput: (v) => { state.values.license = v; } }),
       specialtyRadios(onChange),
       minorsBox(onChange),
-      el('p', { class: 'text-sm text-ink-soft', text: 'El horario y el consultorio se asignan después; sin horario no recibe citas.' }),
+      el('p', { class: HINT, text: 'El horario y el consultorio se asignan después; sin horario no recibe citas.' }),
     ];
   }
   if (state.kind !== 'technician') return [];

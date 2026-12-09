@@ -16,7 +16,7 @@ export function activateStep(a: RegisterActions): HTMLElement {
     el('div', { class: 'max-w-105' }, [field({
       id: 'activation-curp', label: 'Su CURP', value: state.activation.curp, error: state.activation.error || undefined,
       hint: 'Con ella encontramos el expediente que tenía cuando era menor de edad.', placeholder: 'HEOV081009MDFRRL02',
-      attrs: { maxlength: '18', autocapitalize: 'characters', spellcheck: 'false' }, onInput: a.onActivationCurp,
+      inputClass: 'uppercase tracking-[0.04em]', attrs: { maxlength: '18', autocapitalize: 'characters', spellcheck: 'false' }, onInput: a.onActivationCurp,
     })]),
     el('div', { class: ACTS }, [go, back]),
   ]);
