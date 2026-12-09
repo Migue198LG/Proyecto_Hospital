@@ -1,7 +1,7 @@
 // Owner: team front-acceso (UI-C00). Other teams change this file only through a reviewed PR.
 // Fixed blocks of the home: hero, «De hoy a su consulta», specialties and services, and «Su visita».
-import { DOC_REF } from '../../acceso-comun/doc-ref.js';
 import { el } from '../../ui/dom.js';
+import { DOC_REF } from '../../ui/look-list.js';
 import { formatMoney } from '../../ui/format.js';
 import { icon, type IconName } from '../../ui/icon.js';
 import { LINK_ACTION, LINK_ACTION_LG } from '../../ui/look-form.js';
