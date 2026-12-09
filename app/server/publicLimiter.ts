@@ -1,9 +1,10 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // Attempt limits of the public payment page (041; D-139: the page takes a folio and a payment reference and has no session). Two counters, in process (D-85), so a restart
-// clears them. Per address: every request counts, in a window. Per folio: only the FAILED attempts count, added over all addresses; the correct pair never consumes or meets that counter
-// (publicPayment.ts looks the pair up first), so nobody can lock the real payer out by exhausting the failures of a folio. These limits only SLOW DOWN guessing; they do not stop enumeration:
+// clears them. Per address: every request counts, in a window; this is the only limit that slows guessing. Per folio: only the FAILED attempts count, added over all addresses; the correct pair never consumes or meets that counter
+// (publicPayment.ts always looks the pair up first, deliberately: owner question 17), so nobody can lock the real payer out by exhausting the failures of a folio, but for the same reason that counter
+// does NOT slow guessing: a correct guess is served anyway and a wrong one is wrong either way (it only turns the 404 into a 429). The per-address limit only SLOWS DOWN guessing; it does not stop enumeration:
 // folios and payment references are sequential today (005_procedimientos.sql), so a guesser that already holds one pair can walk to the neighbours one folio at a time, each folio with its
-// own failure budget, and many addresses multiply the per-address budget. The values are PROVISIONAL (not decided by the owner) and stay so until the owner decides on random payment
+// own failure budget (which does not hold it back), and many addresses multiply the per-address budget. The values are PROVISIONAL (not decided by the owner) and stay so until the owner decides on random payment
 // references (open question B7/8; generation is not changed here). Accepted trade-off (open question 17): a folio's failures can be exhausted by a stranger, which only blocks wrong guesses.
 // The pattern is that of registrationLimiter.ts. xd
 import { AppError } from './errors.js';

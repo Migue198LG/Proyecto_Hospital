@@ -1,6 +1,6 @@
 # Modelo relacional normalizado
 
-Estado: nota de la segunda evaluación, 2026-11-30, alineada el 2026-12-07 con `docs/07-data-model.md` v0.20 (48 tablas, secciones 4 y 5) y con lo que retiran las migraciones 035 a 037. Los nombres de tablas y columnas son los del mapa `mapa-nombres.csv` (D-59). El script físico es `hospital_completo.sql`, en esta misma carpeta.
+Estado: nota de la segunda evaluación, 2026-11-30, alineada el 2026-12-08 con `docs/07-data-model.md` v0.22 (49 tablas, secciones 4 y 5) y con lo que retiran las migraciones 035 a 037. Los nombres de tablas y columnas son los del mapa `mapa-nombres.csv` (D-59). El script físico es `hospital_completo.sql`, en esta misma carpeta.
 
 ## Formas normales
 
@@ -31,7 +31,7 @@ Método: toda tabla tiene una llave sustituta de una sola columna (`id_<tabla>`)
 
 ## Justificación por grupo de tablas
 
-Los 46 nombres de esta tabla aparecen exactamente una vez en la columna `Tablas`; las otras dos tablas de la base, `verificacion_receta_venta` y `bitacora_cambio_catalogo`, todavía no tienen fila aquí (la nota es anterior a ellas).
+Los 47 nombres de esta tabla aparecen exactamente una vez en la columna `Tablas`; las otras dos tablas de la base, `verificacion_receta_venta` y `bitacora_cambio_catalogo`, todavía no tienen fila aquí (la nota es anterior a ellas).
 
 | Grupo | Tablas | Llave | Dependencias funcionales | 1FN | 2FN | 3FN | Copia congelada frente a duplicación |
 | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -417,7 +417,7 @@ EXEC #q N'Expediente (2): las alergias salen con su fuente y marca de vigencia (
 SET @cond = N'(SELECT COUNT(*) FROM #e2 WHERE kind = ''condition'') = 1 AND EXISTS (SELECT 1 FROM #e2 WHERE kind = ''condition'' AND [description] = N''Asma'' AND active = 1)';
 EXEC #q N'Expediente (2): el padecimiento sale con kind condition', @cond;
 SET @cond = N'(SELECT COUNT(*) FROM #e2 WHERE kind = ''measurement'') = 3 AND EXISTS (SELECT 1 FROM #e2 WHERE kind = ''measurement'' AND [description] = N''Talla 168 cm, peso 64 kg'' AND [source] = N''Reportado por el paciente'')
-              AND (SELECT COUNT(*) FROM #e2 WHERE kind = ''measurement'' AND [description] = N''Talla 170 cm, peso 70.5 kg'' AND [source] = N''Medido por el médico en consulta'') = 2';
+              AND (SELECT COUNT(*) FROM #e2 WHERE kind = ''measurement'' AND [description] = N''Talla 170 cm, peso 70.5 kg'' AND [source] = N''Registrado por el médico en consulta'') = 2';
 EXEC #q N'Expediente (2): las medidas salen como texto "Talla X cm, peso Y kg", la autorreportada y las dos que midio el medico al cerrar', @cond;
 SET @cond = N'(SELECT COUNT(*) FROM #e3) = 4 AND (SELECT COUNT(*) FROM #e3 WHERE statusCode = 6) = 3 AND (SELECT COUNT(*) FROM #e3 WHERE statusCode = 8) = 1 AND NOT EXISTS (SELECT 1 FROM #e3 WHERE appointmentFolio = ''' + @fH1 + N''')';
 EXEC #q N'Expediente (3): las tres ultimas atendidas y la incompleta como metadato (H1, mas antigua, no aparece)', @cond;

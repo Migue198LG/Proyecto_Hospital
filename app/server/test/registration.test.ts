@@ -349,9 +349,11 @@ describe('former minor: lookup and activation (D-137; 041)', () => {
 
   it('the address limiter stops repeated lookups with 429 RATE_LIMITED', async () => {
     const from = fresh();
-    let last = 0;
-    for (let i = 0; i < registrationLimits.perAddress + 1; i++) last = (await call('POST', LOOKUP, { from, body: { curp: reg.MOCK_CURP_FORMER_MINOR } })).status;
-    assert.equal(last, 429);
+    // A different valid CURP on every attempt, so the per-CURP limit never fires first and only the per-address one can answer 429 xd
+    const lookup = (i: number) => call('POST', LOOKUP, { from, body: { curp: `ZZZZ050101HDFRRN${String.fromCharCode(65 + i)}0` } });
+    assert.ok(registrationLimits.perAddress < 26);
+    for (let i = 0; i < registrationLimits.perAddress; i++) assert.notEqual((await lookup(i)).status, 429, `attempt ${i + 1}`);
+    assert.equal((await lookup(registrationLimits.perAddress)).status, 429);
   });
 });
 

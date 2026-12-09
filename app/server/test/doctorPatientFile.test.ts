@@ -261,6 +261,39 @@ describe('service result of a patient inside the window (D-24, D-122)', () => {
     assert.equal(r.status, 400);
     assert.equal(r.body.code, 'READ_FILTER_INVALID');
   });
+
+  it("another doctor cannot read the result of a patient whose open appointment is the first doctor's (fn_doctor_puede_leer_expediente): PATIENT_RECORD_NOT_AVAILABLE", async () => {
+    // A doctor registered by reception, who must change the initial password first (D-150); the open appointment of patient 1 (000201) is DOC-MGE-00001's xd
+    const reg = await call('POST', '/api/staff/reception/doctors', {
+      cookie: await login('REC-00001'),
+      body: { firstName: 'Dora', lastNamePaternal: 'Cruz', lastNameMaternal: 'Leal', curp: 'CULD800101MDFRRA05', employeeNumber: 'EMP-905', hireDate: '2020-01-01', specialtyId: 4, professionalLicense: 'CED-905', attendsMinors: true },
+    });
+    assert.equal(reg.status, 201, JSON.stringify(reg.body));
+    const signIn = await call('POST', '/api/auth/login', { body: { access: reg.body.identifier, password: reg.body.initialPassword } });
+    assert.equal(signIn.status, 200, JSON.stringify(signIn.body));
+    const next = 'Clave-Nueva-Medico-2026';
+    const changed = await call('PATCH', '/api/staff/me/password', { cookie: signIn.cookie, body: { currentPassword: reg.body.initialPassword, newPassword: next, confirmPassword: next } });
+    assert.equal(changed.status, 204, JSON.stringify(changed.body));
+    const other = await result(1, 701, signIn.cookie);
+    assert.equal(other.status, 404, JSON.stringify(other.body));
+    assert.equal(other.body.code, 'PATIENT_RECORD_NOT_AVAILABLE');
+    assert.equal((await result(1, 701, await login('DOC-MGE-00001'))).status, 200); // the assigned doctor still reads it
+  });
+
+  it('is on site only, doctor only and needs a session: 401, 403 outside the network and 403 for another role', async () => {
+    const path = '/api/staff/doctor/patients/1/service-results/701';
+    const none = await call('GET', path);
+    assert.equal(none.status, 401);
+    assert.equal(none.body.code, 'SESSION_INVALID');
+    const out = await call('GET', path, { cookie: await login('DOC-MGE-00001'), from: OUTSIDE });
+    assert.equal(out.status, 403);
+    assert.equal(out.body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+    for (const access of ['REC-00001', 'CAJ-00001', 'ADM-00001', 'paciente.demo@correo.demo']) {
+      const r = await call('GET', path, { cookie: await login(access) });
+      assert.equal(r.status, 403, access);
+      assert.equal(r.body.code, 'FORBIDDEN_ROLE');
+    }
+  });
 });
 
 describe('the incomplete case of an appointment (D-57, D-81, D-140)', () => {
