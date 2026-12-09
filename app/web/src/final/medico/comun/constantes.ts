@@ -7,6 +7,3 @@ export const PAST_DAYS = 30;
 export const AHEAD_DAYS = 30;
 /** Hours of the clinical window of a started consultation (D-57) and of the record opening before a paid appointment (D-24). xd */
 export const WINDOW_HOURS = 24;
-
-/** Text shown where the API has no endpoint yet; such a section never shows simulated data. xd */
-export const UNAVAILABLE = 'Esta función todavía no está disponible.';

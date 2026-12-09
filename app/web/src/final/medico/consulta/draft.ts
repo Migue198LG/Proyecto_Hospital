@@ -18,10 +18,16 @@ export interface Draft {
   outcome: string;
   medications: Line[];
   services: Line[];
+  /** The allergies this consultation adds, one description each; they enter the patient's record at closure (D-120). xd */
+  allergies: string[];
 }
 
 export type TextKey = 'weight' | 'height' | 'findings' | 'diagnosis' | 'treatment' | 'duration' | 'observations' | 'outcome';
 export type LineKey = 'medications' | 'services';
+
+/** At most 20 allergy lines of 1 to 200 characters, without repeats ignoring case: the server checks them again. xd */
+export const MAX_ALLERGIES = 20;
+export const ALLERGY_MAX = 200;
 
 const text = (value: string | null): string => value ?? '';
 
@@ -36,6 +42,7 @@ export const draftOf = (c: ConsultationDetail): Draft => ({
   outcome: text(c.outcome),
   medications: c.medications.map((m) => ({ name: m.text, detail: m.instructions })),
   services: c.services.map((s) => ({ name: s.text, detail: s.indication })),
+  allergies: c.allergies.map((a) => a.description),
 });
 
 export const blank = (value: string): boolean => value.trim() === '';
@@ -56,7 +63,7 @@ function amount(value: string, max: number): number | null | undefined {
 
 const orNull = (value: string): string | null => (blank(value) ? null : value);
 
-/** The body of the autosave; undefined when the weight or the height is not a valid number. Only complete lines are sent. xd */
+/** The body of the autosave; undefined when the weight or the height is not a valid number. Only complete lines are sent, and the allergies travel with them (they follow the autosave and its revision, D-30; RN-45). xd */
 export function toSaveRequest(draft: Draft, revision: string): SaveConsultationRequest | undefined {
   const weightKg = amount(draft.weight, 1000);
   const heightM = amount(draft.height, 10);
@@ -73,6 +80,7 @@ export function toSaveRequest(draft: Draft, revision: string): SaveConsultationR
     outcome: orNull(draft.outcome),
     medications: draft.medications.filter(complete).map((m) => ({ text: m.name.trim(), instructions: m.detail.trim() })),
     services: draft.services.filter(complete).map((s) => ({ text: s.name.trim(), indication: s.detail.trim() })),
+    allergies: draft.allergies.filter((a) => !blank(a)).map((a) => a.trim()),
   };
 }
 

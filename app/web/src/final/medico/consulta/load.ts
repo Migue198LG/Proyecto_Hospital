@@ -1,9 +1,9 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
-// Reads the appointment and its consultation from the server into the page state. xd
+// Reads the appointment, its consultation and, while it is in progress, the patient's record from the server into the page state. xd
 import type { ConsultationDetail, ErrorCode } from '../../../../../shared/contract.js';
 import { findAppointment, forgetDays, type Appt } from '../comun/citas.js';
 import { errorCode, errorText } from '../comun/fallo.js';
-import { consultationOrNull } from '../comun/lecturas.js';
+import { consultationOrNull, patientFileOrNull } from '../comun/lecturas.js';
 import { STATUS_PAID } from '../comun/reglas.js';
 import { draftOf } from './draft.js';
 import { leaveForm, state, type Notice } from './state.js';
@@ -43,6 +43,18 @@ async function readFresh(): Promise<ConsultationDetail | null> {
   return consultationOrNull(state.folio);
 }
 
+/** The record is read only while the consultation is in progress. Only «not open» and «not found» mean no record; any other failure shows its Spanish message and never blocks writing the consultation. xd */
+async function loadRecord(): Promise<void> {
+  state.file = null;
+  state.fileProblem = '';
+  if (state.detail?.state !== 'in_progress') return;
+  try {
+    state.file = await patientFileOrNull(state.folio);
+  } catch (error) {
+    state.fileProblem = errorText(error);
+  }
+}
+
 /** Reads again; a closed 24-hour window is applied by the server on the first read, so the second read shows the result. xd */
 export async function load(): Promise<Notice | undefined> {
   let notice: Notice | undefined;
@@ -62,5 +74,6 @@ export async function load(): Promise<Notice | undefined> {
   if (!state.appt && state.detail) state.appt = apptFromDetail(state.detail);
   if (state.detail) adoptDetail(state.detail);
   else leaveForm();
+  await loadRecord();
   return notice;
 }

@@ -11,9 +11,12 @@ import type {
   DeclareIncompleteResponse,
   DoctorCancellationRequestItem,
   DoctorConsultationItem,
+  DoctorPatientFile,
   DoctorPatientLogItem,
   DoctorPrescriptionListItem,
+  DoctorProfile,
   LogPage,
+  PatientServiceResult,
   PrescriptionView,
   SaveConsultationRequest,
   SaveConsultationResponse,
@@ -65,6 +68,12 @@ export const doctorApi = {
   /** One page of the status changes of a patient's appointments; the diagnosis comes only on this doctor's own appointments (D-114; D-117). xd */
   patientLog: (filter: PatientLogFilter, page: number) =>
     request<LogPage<DoctorPatientLogItem>>(`/api/staff/doctor/patient-log?${query({ ...filter, page, pageSize: PAGE_SIZE })}`),
+  /** The patient's read-only record for one of this doctor's appointments, during the window of UI-D03 (D-24; D-142); without a day the last three consultations and results, with a day (YYYY-MM-DD) all of that day's (D-122). xd */
+  patientFile: (folio: string, day?: string) => request<DoctorPatientFile>(`/api/staff/doctor/patient-file/${enc(folio)}${day ? `?date=${enc(day)}` : ''}`),
+  /** The text of one performed service of the patient, inside the same window (UI-D03 «Ver resultado»). xd */
+  serviceResult: (patientId: number, requestId: number) => request<PatientServiceResult>(`/api/staff/doctor/patients/${patientId}/service-results/${requestId}`),
+  /** The doctor's own data and schedule, read-only (D-121). xd */
+  profile: () => request<DoctorProfile>('/api/staff/doctor/profile'),
   /** Address of the prescription PDF (D-52) for a plain link: the server answers it as an attachment. xd */
   prescriptionPdfHref: (folio: string): string => `${prescriptionPath(folio)}/pdf`,
   /** Only the contact e-mail and phone (D-121; MED-10); 204 without a body. xd */
