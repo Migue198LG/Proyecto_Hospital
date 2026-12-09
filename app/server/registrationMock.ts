@@ -2,6 +2,7 @@
 // In-memory registration of people for USE_MOCKS=true (routes/registration.ts): the same errors and order of checks as 016_registro_personas.sql, with
 // fictional existing records. It never creates a session or a real account; the SQL test covers the account itself. Never used with a database. xd
 import { AppError } from './errors.js';
+import * as mocks from './mocks.js';
 
 // Existing fictional records that a registration can clash with (the database answers these with 51060, 51061, 51062 and 51063/51065) xd
 export const MOCK_CURP_WITH_ACCOUNT = 'PADA900515HDFRRN01';
@@ -14,12 +15,12 @@ const curps = new Set<string>();
 const accountCurps = new Set<string>(); // CURPs of the records this mock created WITH an account, or whose former minor activated one (041) xd
 const emails = new Set<string>();
 const staffKeys = new Set<string>();
-const patientIds = new Set<number>(); // every patient this mock creates, with or without an account xd
 let nextId = 1000;
 const counters: Record<string, number> = {};
 
 // 041: the patient records the portal enabling and the former-minor lookup read. Two are seeded: an adult that reception registered without an account (MOCK_CURP_WITHOUT_ACCOUNT,
-// patient 7) and a former minor who turned 18 and has not activated (MOCK_CURP_FORMER_MINOR, patient 8). Block 5 replaces this map with the single patient list of the mocks xd
+// patient 7) and a former minor who turned 18 and has not activated (MOCK_CURP_FORMER_MINOR, patient 8). Block 5: the records live in the single patient list of mocks.ts
+// (origin 'registration'); this view keeps the shape the routes read xd
 export interface MockPatientRecord {
   patientId: number;
   fullName: string;
@@ -29,16 +30,13 @@ export interface MockPatientRecord {
   /** The record had an active guardian link before turning 18 (D-68) */
   hadGuardian: boolean;
 }
-const records = new Map<number, MockPatientRecord>();
 export const MOCK_FORMER_MINOR_NAME = 'Fabiola Montes Aguirre';
 export const MOCK_FORMER_MINOR_BIRTH = '2005-01-01';
 
 function seedRecords(): void {
-  records.clear();
-  records.set(7, { patientId: 7, fullName: 'Paciente Demo Sin Cuenta', birthDate: '1985-01-01', curp: MOCK_CURP_WITHOUT_ACCOUNT, hasAccount: false, hadGuardian: false });
-  records.set(8, { patientId: 8, fullName: MOCK_FORMER_MINOR_NAME, birthDate: MOCK_FORMER_MINOR_BIRTH, curp: MOCK_CURP_FORMER_MINOR, hasAccount: false, hadGuardian: true });
-  patientIds.add(7);
-  patientIds.add(8);
+  mocks.removeDemoPatientsOf('registration');
+  mocks.addDemoPatient({ id: 7, name: 'Paciente Demo Sin Cuenta', birthDate: '1985-01-01', curp: MOCK_CURP_WITHOUT_ACCOUNT, hasAccount: false, hadGuardian: false, phone: '5555550107', origin: 'registration' });
+  mocks.addDemoPatient({ id: 8, name: MOCK_FORMER_MINOR_NAME, birthDate: MOCK_FORMER_MINOR_BIRTH, curp: MOCK_CURP_FORMER_MINOR, hasAccount: false, hadGuardian: true, origin: 'registration' });
 }
 
 export function resetRegistrationMock(): void {
@@ -46,7 +44,6 @@ export function resetRegistrationMock(): void {
   accountCurps.clear();
   emails.clear();
   staffKeys.clear();
-  patientIds.clear();
   nextId = 1000;
   for (const k of Object.keys(counters)) delete counters[k];
   seedRecords();
@@ -65,10 +62,11 @@ export interface MockPatientInput {
   curp: string;
   birthDate: string;
   email: string | null;
+  phone?: string | null;
 }
 
 // Self-registration: the order of 51060, 51061, 51062, 51063 and 51078 follows the procedure (CURP first, D-60) xd
-export function registerPatientSelf(p: MockPatientInput): void {
+export function registerPatientSelf(p: MockPatientInput, fullName = 'Paciente Registrado'): number {
   if (ageOn(p.birthDate) < 18) throw new AppError('REGISTRATION_UNDER_18');
   // 51060 only for a CURP that has an account; a record reception created without one answers 51063 (D-137), like the database xd
   if (p.curp === MOCK_CURP_WITH_ACCOUNT || accountCurps.has(p.curp)) throw new AppError('CURP_TAKEN');
@@ -79,6 +77,10 @@ export function registerPatientSelf(p: MockPatientInput): void {
   curps.add(p.curp);
   accountCurps.add(p.curp);
   if (p.email) emails.add(p.email);
+  nextId += 1;
+  // Block 5: a self-registered patient is on the single list too (the account itself stays outside this mock, as before) xd
+  mocks.addDemoPatient({ id: nextId, name: fullName, birthDate: p.birthDate, curp: p.curp, hasAccount: true, email: p.email, phone: p.phone ?? null, origin: 'registration' });
+  return nextId;
 }
 
 // Reception: an existing record is 51060 (account), 51061 (former minor) or 51065 (registered by reception); then the e-mail xd
@@ -97,15 +99,15 @@ export function registerPatientByReception(actorRole: string, p: MockPatientInpu
     accountCurps.add(p.curp);
   }
   nextId += 1;
-  patientIds.add(nextId);
-  records.set(nextId, { patientId: nextId, fullName, birthDate: p.birthDate, curp: p.curp, hasAccount: p.email !== null, hadGuardian: false });
+  mocks.addDemoPatient({ id: nextId, name: fullName, birthDate: p.birthDate, curp: p.curp, hasAccount: p.email !== null, email: p.email, phone: p.phone ?? null, origin: 'registration' });
   return { patientId: nextId, accountId: p.email ? nextId + 5000 : null, hasAccount: p.email !== null, fullName };
 }
 
-// True for a patient record this mock created (with or without an account). The temporary-password route combines it with isMockMinorRecord to tell
-// a record without an account from an id that does not exist; block 5 replaces both helpers with one patient list xd
+// True for an adult record of the single patient list (block 5: a query over it; the temporary-password route used it with isMockMinorRecord to tell a record without an
+// account from an id that does not exist) xd
 export function isMockPatientRecord(patientId: number): boolean {
-  return patientIds.has(patientId);
+  const c = mocks.findPatientCard(patientId);
+  return c !== undefined && ageOn(c.birthDate) >= 18;
 }
 
 // Staff accounts: reception creates doctors, receptionists and cashiers; the administrator only receptionists (D-35, D-47) xd
@@ -160,16 +162,19 @@ export function lookupFormerMinor(curp: string): { outcome: FormerMinorOutcome; 
 export function activateFormerMinor(curp: string, email: string, emailTaken: (email: string) => boolean = () => false): MockPatientRecord {
   if (lookupFormerMinor(curp).outcome !== 'eligible') throw new AppError('FORMER_MINOR_NOT_ELIGIBLE');
   if (email === MOCK_EMAIL_TAKEN || emails.has(email) || emailTaken(email)) throw new AppError('EMAIL_TAKEN');
-  const rec = [...records.values()].find((r) => r.curp === curp)!;
-  rec.hasAccount = true;
+  const card = mocks.allPatientCards().find((r) => r.curp === curp)!;
+  mocks.setPatientHasAccount(card.id, true, email);
+  const rec = toRecord(card);
   curps.add(curp);
   accountCurps.add(curp);
   emails.add(email);
   return rec;
 }
 
+const toRecord = (c: mocks.PatientCard): MockPatientRecord => ({ patientId: c.id, fullName: c.name, birthDate: c.birthDate, curp: c.curp, hasAccount: c.hasAccount, hadGuardian: c.hadGuardian });
 export function findPatientRecord(patientId: number): MockPatientRecord | undefined {
-  return records.get(patientId);
+  const c = mocks.findPatientCard(patientId);
+  return c ? toRecord(c) : undefined;
 }
 
 // True when the e-mail was used by a record this mock created or activated (the identity mock is asked separately) xd
@@ -179,10 +184,10 @@ export function emailUsed(email: string): boolean {
 
 // After reception enabled the portal of a record: it now has an account and its e-mail is used xd
 export function markPortalEnabled(patientId: number, email: string): void {
-  const rec = records.get(patientId);
-  if (rec) {
-    rec.hasAccount = true;
-    accountCurps.add(rec.curp);
+  const card = mocks.findPatientCard(patientId);
+  if (card) {
+    mocks.setPatientHasAccount(patientId, true, email);
+    accountCurps.add(card.curp);
   }
   emails.add(email);
 }

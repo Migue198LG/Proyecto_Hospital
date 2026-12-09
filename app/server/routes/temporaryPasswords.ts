@@ -24,7 +24,7 @@ export const temporaryPasswordsRouter = Router();
 
 type Kind = 'account' | 'employee' | 'patient';
 
-// A patient record that has no account (a minor, or an adult that reception registered without one) in the mock: block 5 replaces both helpers with one patient list xd
+// A patient record that has no account (a minor, or an adult that reception registered without one) in the mock: one query over the single patient list (block 5) xd
 const recordWithoutAccount = (patientId: number) => regMock.isMockPatientRecord(patientId) || minorsMock.isMockMinorRecord(patientId);
 
 // Shared behavior: the id is validated before any work, the body is not read (D-149 asks for no reason), and the answer is never cached xd

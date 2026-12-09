@@ -6,7 +6,7 @@ import type { BookFreeAppointmentRequest, FreeAppointmentResponse, FreeBenefitIt
 import { assertCanActForPatient } from './auth.js';
 import { AppError } from './errors.js';
 import type { Actor } from './identity.js';
-import { addIncompleteRefund } from './mocks.js';
+import { addIncompleteRefund, hasDemoPatient, removeLinkedAppointments, upsertLinkedAppointment } from './mocks.js';
 import { toOffsetIso } from './time.js';
 
 interface MockBenefit extends Omit<FreeBenefitItem, 'openedAt' | 'deadline' | 'originalStartAt' | 'state' | 'canBook' | 'caseReason' | 'declaredBy' | 'choiceAt'> {
@@ -20,6 +20,9 @@ interface MockBenefit extends Omit<FreeBenefitItem, 'openedAt' | 'deadline' | 'o
   /** Hours after opening at which the patient chose; set with refund_chosen */
   choiceAfterHours?: number;
   price?: number;
+  /** Set when the free appointment is booked: the doctor and the start (block 5: reception's detail of the free folio) */
+  freeDoctorId?: number;
+  freeStartAt?: string;
 }
 
 const SYSTEM_REASON = 'No se cerró dentro de la ventana clínica de 24 horas'; // the same text as the database xd
@@ -48,9 +51,36 @@ let benefits = seed();
 let lastFolio = 300;
 const createdAt = Date.now();
 
+// Block 5 (mock parity, D-125 and D-130): the origin appointment of each benefit (a No-show or an incomplete consultation) and the free appointment already booked are real appointments of the
+// patient, so they live in the single appointment list of mocks.ts, as they do in the database; the benefit state stays here xd
+const synced = new Set<string>();
+function syncAppointments(): void {
+  for (const b of benefits) {
+    const opened = createdAt - b.hoursSinceOpened * HOUR;
+    const price = b.price ?? (b.specialtyId === 1 ? 500 : 600);
+    const start = toOffsetIso(new Date(opened - 15 * 60_000));
+    synced.add(b.folio);
+    upsertLinkedAppointment(b.patientId, b.originalDoctorId, {
+      folio: b.folio, specialty: b.specialty, doctor: b.originalDoctor, startAt: start, endAt: toOffsetIso(new Date(opened - 15 * 60_000 + 120 * 60_000)), room: `Consultorio ${b.originalDoctorId}`,
+      status: b.reason === 'no_show' ? 'No acudió' : 'Atención incompleta', paymentReference: null, paymentDeadline: null, price,
+    });
+    if (b.freeFolio !== null && b.freeDoctorId !== undefined && b.freeStartAt !== undefined) {
+      synced.add(b.freeFolio);
+      upsertLinkedAppointment(b.patientId, b.freeDoctorId, {
+        folio: b.freeFolio, specialty: b.specialty, doctor: DOCTOR_NAME[b.freeDoctorId] ?? 'Doctor', startAt: b.freeStartAt, endAt: toOffsetIso(new Date(Date.parse(b.freeStartAt) + 120 * 60_000)),
+        room: `Consultorio ${b.freeDoctorId}`, status: 'Pagada pendiente por atender', paymentReference: null, paymentDeadline: null, price: 0,
+      });
+    }
+  }
+}
+syncAppointments();
+
 export function resetFreeAppointmentsMock(): void {
   benefits = seed();
   lastFolio = 300;
+  removeLinkedAppointments(synced);
+  synced.clear();
+  syncAppointments();
 }
 
 // The caller books for the own record or a linked minor, never for an adult ward (reception, with no actor, books for anyone) xd
@@ -95,6 +125,8 @@ export function chooseIncompleteRefund(folio: string, actor: Actor): IncompleteR
 
 /** @param actor the session actor, or null for reception */
 export function listFreeBenefits(patientId: number, actor: Actor | null): FreeBenefitItem[] {
+  // Block 5 (A4 of the wrapper): reception asking for a patient that does not exist gets 51242, not an empty list xd
+  if (actor === null && !hasDemoPatient(patientId)) throw new AppError('PATIENT_RECORD_NOT_FOUND');
   return benefits.filter((b) => b.patientId === patientId).map((b) => toItem(b, actor));
 }
 
@@ -126,5 +158,27 @@ export function bookFreeAppointment(folio: string, req: BookFreeAppointmentReque
   const free = `CIT-2026-${String(++lastFolio).padStart(6, '0')}`;
   b.state = 'used';
   b.freeFolio = free;
+  b.freeDoctorId = req.doctorId;
+  b.freeStartAt = toOffsetIso(start);
+  syncAppointments();
   return { folio: free, status: 'Pagada pendiente por atender', price: 0, originalFolio: b.folio, reason: b.reason, startAt: toOffsetIso(start) };
+}
+
+// ---- Block 5 (reception) xd
+
+/** UI-R08 1: the open free replacements after a No-show, for every patient, by deadline (the reservation stays in bookFreeAppointment) */
+export function listOpenReplacements(): FreeBenefitItem[] {
+  return benefits.map((b) => toItem(b, null)).filter((i) => i.reason === 'no_show' && i.state === 'available').sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline));
+}
+
+/** The original and the free appointment linked to a folio, for reception's detail (D-130) */
+export function freeLinks(folio: string): { replacementFolio: string | null; replacesFolio: string | null } {
+  return { replacementFolio: benefits.find((b) => b.folio === folio)?.freeFolio ?? null, replacesFolio: benefits.find((b) => b.freeFolio === folio)?.folio ?? null };
+}
+
+/** A free appointment booked in this process, by its own folio; null for any other folio */
+export function findFreeAppointment(folio: string): { patientId: number; specialty: string; doctorId: number; doctor: string; startAt: string } | null {
+  const b = benefits.find((x) => x.freeFolio === folio);
+  if (!b || b.freeDoctorId === undefined || b.freeStartAt === undefined) return null;
+  return { patientId: b.patientId, specialty: b.specialty, doctorId: b.freeDoctorId, doctor: DOCTOR_NAME[b.freeDoctorId] ?? 'Doctor', startAt: b.freeStartAt };
 }

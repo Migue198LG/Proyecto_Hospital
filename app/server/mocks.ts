@@ -16,14 +16,80 @@ const specialties: Specialty[] = [
   { id: 4, code: 'CAR', name: 'Cardiología', price: 850 },
 ];
 
-const patients: DemoPatient[] = [
-  { id: 1, name: 'Paciente Demo Adulto', birthDate: '1990-05-15' },
-  { id: 2, name: 'Paciente Demo Menor', birthDate: '2018-03-10' },
-  { id: 3, name: 'Paciente Demo Inactivo', birthDate: '1985-01-01' },
-];
-const INACTIVE_PATIENT_ID = 3;
+// Block 5 (critique B5): THE list of simulated patients. registrationMock, minorsMock (and the former-minor activation, the portal enabling and reception's minor registration that go through them)
+// all add here, so reception's search, the patient card, the booking and the deactivation see a patient created by any path. This module stays a leaf (it imports no other mock); each card carries
+// the origin that created it, so a mock's reset drops only its own cards. The guardian link and the account flag are kept in step by the module that owns them xd
+export type PatientOrigin = 'base' | 'registration' | 'minors';
+export interface PatientCard {
+  id: number;
+  name: string;
+  birthDate: string;
+  curp: string;
+  gender: string | null;
+  phone: string | null;
+  email: string | null;
+  hasAccount: boolean;
+  /** paciente.activo of the record (an inactive record may still have an active account: patient 3) */
+  active: boolean;
+  /** The record had an active guardian link before turning 18 (D-68) */
+  hadGuardian: boolean;
+  /** The active guardian of a minor: the guardian's account and name (the account is the link of 034) */
+  guardian: { accountId: number; name: string; relationship: string } | null;
+  createdAt: string;
+  origin: PatientOrigin;
+}
+const BASE_CREATED = '2026-01-01T09:00:00.000-06:00';
+function basePatients(): PatientCard[] {
+  const card = (id: number, name: string, birthDate: string, curp: string, over: Partial<PatientCard>): PatientCard =>
+    ({ id, name, birthDate, curp, gender: null, phone: null, email: null, hasAccount: false, active: true, hadGuardian: false, guardian: null, createdAt: BASE_CREATED, origin: 'base', ...over });
+  return [
+    card(1, 'Paciente Demo Adulto', '1990-05-15', 'PADA900515HDFRRN01', { gender: 'female', phone: '5555550101', email: 'paciente.demo@correo.demo', hasAccount: true }),
+    card(2, 'Paciente Demo Menor', '2018-03-10', 'DEME180310HDFMNR02', { gender: 'male' }),
+    card(3, 'Paciente Demo Inactivo', '1985-01-01', 'DEMI850101HDFMNC03', { email: 'otro.demo@correo.demo', hasAccount: true, active: false }),
+  ];
+}
+let patientCards: PatientCard[] = basePatients();
 // The seeded inactive patient record (paciente.activo = 0 in the database); the temporary-password mock rejects it like 040 xd
-export const isMockInactivePatient = (patientId: number): boolean => patientId === INACTIVE_PATIENT_ID;
+export const isMockInactivePatient = (patientId: number): boolean => patientCards.some((p) => p.id === patientId && !p.active);
+
+export const findPatientCard = (patientId: number): PatientCard | undefined => patientCards.find((p) => p.id === patientId);
+export const hasDemoPatient = (patientId: number): boolean => findPatientCard(patientId) !== undefined;
+export const allPatientCards = (): PatientCard[] => patientCards;
+
+/** Adds a patient to the single list, or updates the one with the same id (the fields given replace the old ones) */
+export function addDemoPatient(p: Partial<PatientCard> & Pick<PatientCard, 'id' | 'name' | 'birthDate'>): PatientCard {
+  const old = findPatientCard(p.id);
+  if (old) {
+    const { origin: _origin, ...rest } = p; // a card keeps the origin that created it, so a mock's reset drops only its own
+    return Object.assign(old, rest);
+  }
+  const card: PatientCard = { curp: '', gender: null, phone: null, email: null, hasAccount: false, active: true, hadGuardian: false, guardian: null, createdAt: new Date().toISOString(), origin: 'registration', ...p };
+  patientCards.push(card);
+  return card;
+}
+/** Test helper and reset of a mock: drops the cards an origin created (reset of registrationMock or minorsMock) */
+export function removeDemoPatientsOf(origin: PatientOrigin): void {
+  patientCards = patientCards.filter((p) => p.origin !== origin);
+}
+/** Test helper: restores the three base patients with their seeded flags and drops every other card */
+export function resetDemoPatients(): void {
+  patientCards = basePatients();
+}
+export function setPatientActive(patientId: number, active: boolean): void {
+  const c = findPatientCard(patientId);
+  if (c) c.active = active;
+}
+/** A minor record that now has (or no longer has) an active guardian; accountId is the guardian's account (034) */
+export function setPatientGuardian(patientId: number, guardian: PatientCard['guardian']): void {
+  const c = findPatientCard(patientId);
+  if (c) c.guardian = guardian;
+}
+export function setPatientHasAccount(patientId: number, hasAccount: boolean, email?: string | null): void {
+  const c = findPatientCard(patientId);
+  if (!c) return;
+  c.hasAccount = hasAccount;
+  if (email !== undefined) c.email = email;
+}
 const INACTIVE_DOCTOR_ID = 99; // not listed, only reachable by id xd
 const TAKEN_DOCTOR_ID = 1; // its 09:00 block always answers SLOT_TAKEN xd
 const TAKEN_HOUR = 9;
@@ -53,7 +119,7 @@ const bookedStarts = new Map<number, number[]>(); // doctorId -> booked start ti
 const pending = new Set<string>(); // "patientId:doctorId" of appointments booked in this process xd
 let lastFolio = 122;
 
-function ageOn(birthDate: string, now = new Date()): number {
+export function ageOn(birthDate: string, now = new Date()): number {
   const b = new Date(`${birthDate}T00:00:00Z`);
   let age = now.getUTCFullYear() - b.getUTCFullYear();
   if (now.getUTCMonth() < b.getUTCMonth() || (now.getUTCMonth() === b.getUTCMonth() && now.getUTCDate() < b.getUTCDate())) age--;
@@ -79,17 +145,17 @@ function lastBookableDate(now: Date): string {
 const weekdayOf = (date: string) => WEEKDAYS[new Date(`${date}T12:00:00-06:00`).getUTCDay()]!;
 
 export function listDemoPatients(): DemoPatient[] {
-  return patients;
+  return patientCards.map(({ id, name, birthDate }) => ({ id, name, birthDate }));
 }
 
 export function listSpecialties(patientId?: number): Specialty[] {
-  const patient = patients.find((p) => p.id === patientId);
+  const patient = patientCards.find((p) => p.id === patientId);
   if (patientId !== undefined && !patient) throw new AppError('VALIDATION_ERROR'); // the database raises 51009 xd
   return patient ? specialties.filter((s) => specialtyAllowed(s, patient)) : specialties;
 }
 
 export function listDoctors(specialtyId: number, patientId?: number): Doctor[] {
-  const patient = patients.find((p) => p.id === patientId);
+  const patient = patientCards.find((p) => p.id === patientId);
   if (patientId !== undefined && !patient) throw new AppError('VALIDATION_ERROR'); // the database raises 51009 xd
   const specialty = specialties.find((s) => s.id === specialtyId);
   if (specialty === undefined) return []; // unknown or inactive specialty xd
@@ -122,10 +188,10 @@ export function listSlots(doctorId: number, date: string): Array<Omit<Slot, 'roo
 }
 
 export function bookAppointment(req: BookAppointmentRequest): BookAppointmentResponse {
-  const patient = patients.find((p) => p.id === req.patientId);
+  const patient = patientCards.find((p) => p.id === req.patientId);
   const specialty = specialties.find((s) => s.id === req.specialtyId);
   if (!patient || !specialty) throw new AppError('VALIDATION_ERROR');
-  if (patient.id === INACTIVE_PATIENT_ID) throw new AppError('PATIENT_INACTIVE');
+  if (!patient.active) throw new AppError('PATIENT_INACTIVE');
   if (req.doctorId === INACTIVE_DOCTOR_ID) throw new AppError('DOCTOR_OR_SPECIALTY_INACTIVE');
   const doctor = doctors.find((d) => d.id === req.doctorId);
   if (!doctor || doctor.specialtyId !== specialty.id) throw new AppError('VALIDATION_ERROR');
@@ -143,7 +209,11 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
   if (start.getTime() < now.getTime() + 48 * 3600 * 1000) throw new AppError('TOO_SOON_48H'); // exactly 48 h is allowed xd
   if (local.slice(0, 10) > lastBookableDate(now)) throw new AppError('TOO_FAR_3_MONTHS');
 
-  if (pending.has(`${patient.id}:${doctor.id}`)) throw new AppError('PENDING_WITH_SAME_DOCTOR');
+  if (pending.has(`${patient.id}:${doctor.id}`)) {
+    // The database text of 51005 carries the folio of the patient's pending appointment, and the route returns it in folios (SPEC-011/CA-15) xd
+    const open = booked.find((b) => b.patientId === patient.id && b.doctorId === doctor.id && PENDING_STATUSES.has(effectiveStatus(b.appointment)));
+    throw new AppError('PENDING_WITH_SAME_DOCTOR', undefined, undefined, open ? [open.appointment.folio] : undefined);
+  }
   if ((doctor.id === TAKEN_DOCTOR_ID && minuteOfDay === TAKEN_HOUR * 60) || overlapsBooked(doctor.id, start.getTime())) throw new AppError('SLOT_TAKEN');
 
   pending.add(`${patient.id}:${doctor.id}`);
@@ -197,6 +267,18 @@ const history: { patientId: number; appointment: MockAppointment }[] = [
   },
 ];
 const booked: { patientId: number; doctorId: number; startMs: number; appointment: MockAppointment }[] = [];
+/** Block 5 (D-130, mock parity): registers or replaces an appointment created outside bookAppointment (the free ones and their no-show or incomplete origins, which freeAppointmentsMock owns)
+ * so the single appointment list of this file, and with it the D-125 guard, the folio search, the patient record and reception's detail, sees them as the database does xd */
+export function removeLinkedAppointments(folios: Set<string>): void {
+  for (let i = booked.length - 1; i >= 0; i--) if (folios.has(booked[i]!.appointment.folio)) booked.splice(i, 1);
+}
+export function upsertLinkedAppointment(patientId: number, doctorId: number, appointment: MockAppointment): void {
+  const startMs = Date.parse(appointment.startAt);
+  const at = booked.findIndex((b) => b.appointment.folio === appointment.folio);
+  const entry = { patientId, doctorId, startMs, appointment };
+  if (at >= 0) booked[at] = entry;
+  else booked.push(entry);
+}
 // Paid appointments of patient 1 relative to now, so each refund band and the "already started" error can be tried (RN-07) xd
 const HALF_HOUR = 30 * 60_000;
 function relativePaid(folio: string, hoursAhead: number, status = 'Pagada pendiente por atender'): { patientId: number; appointment: MockAppointment } {
@@ -234,6 +316,59 @@ export function listPatientAppointments(patientId: number): PatientAppointment[]
     .sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
 }
 
+// ---- Block 5 (reception): appointments of any patient, the booking on behalf of a patient and the administrative detail xd
+const PENDING_STATUSES = new Set(['Agendada pendiente de pago', 'Pagada pendiente por atender']);
+const STATUS_CODES: Record<string, string> = {
+  'Agendada pendiente de pago': '1', 'Pagada pendiente por atender': '2', 'Cancelada por falta de pago': '3', 'Cancelada por el paciente': '4', 'Cancelada por el doctor': '5',
+  Atendida: '6', 'No acudió': '7', 'Atención incompleta': '8',
+};
+export const statusCodeOfText = (status: string): string => STATUS_CODES[status] ?? '';
+
+/** Folios of the patient's appointments in effective state 1 or 2, by start (D-125 guard) */
+export function pendingAppointmentFolios(patientId: number): string[] {
+  return listPatientAppointments(patientId).filter((a) => PENDING_STATUSES.has(a.status)).sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt)).map((a) => a.folio);
+}
+
+/** Reception books for a patient: the same rules and errors as the patient's own booking; the unknown patient is PATIENT_RECORD_NOT_FOUND (51242) */
+export function bookAppointmentForPatient(patientId: number, req: Omit<BookAppointmentRequest, 'patientId'>): BookAppointmentResponse {
+  if (!findPatientCard(patientId)) throw new AppError('PATIENT_RECORD_NOT_FOUND');
+  return bookAppointment({ ...req, patientId });
+}
+
+export interface ReceptionAppointmentBase {
+  folio: string;
+  patientId: number;
+  appointment: PatientAppointment;
+  status: string;
+  paid: boolean;
+  refundState: string | null;
+  /** When the appointment was created: the payment deadline less its 8 hours for a booking of this process, else four days before the start */
+  createdAtMs: number;
+  /** The requests of the doctor to cancel it (decision is the state of the request: pending, approved or rejected) */
+  cancellationRequests: Array<{ requestedAt: string; reason: string; decision: string; decidedAt: string | null }>;
+}
+// Block 5 (D-130, mock parity): the fictional arrivals of "Registro de llegada" have real-shaped folios (CIT-YYYY-NNNNNN), so their detail opens like any appointment xd
+function arrivalEntry(folio: string): { patientId: number; doctorId: number; startMs: number; appointment: MockAppointment } | undefined {
+  const r = listArrivals().find((x) => x.folio === folio);
+  if (!r) return undefined;
+  return {
+    patientId: ARRIVAL_PATIENT_ID[r.patient] ?? 0, doctorId: doctors.find((d) => d.name === r.doctor)?.id ?? 0, startMs: Date.parse(r.startAt),
+    appointment: { folio: r.folio, specialty: 'Medicina general', doctor: r.doctor, startAt: r.startAt, endAt: r.endAt, room: r.room, status: r.status, paymentReference: null, paymentDeadline: null, price: 500 },
+  };
+}
+/** One appointment of the booking history (seeded or booked in this process) by folio, with its effective status */
+export function findAppointmentByFolio(folio: string): ReceptionAppointmentBase | undefined {
+  const e = [...history, ...booked].find((x) => x.appointment.folio === folio) ?? arrivalEntry(folio);
+  if (!e) return undefined;
+  const appointment = Object.assign(e.appointment, derivedFields(e.appointment));
+  const refund = listRefunds(e.patientId).find((r) => r.folio === folio);
+  const deadline = publicLines.get(folio)?.deadline;
+  return {
+    folio, patientId: e.patientId, appointment, status: effectiveStatus(e.appointment), paid: e.appointment.price === 0 || paymentStateOf(e.appointment) === 'paid', refundState: refund ? refund.state : null,
+    createdAtMs: deadline ? Date.parse(deadline) - 8 * 3_600_000 : Date.parse(e.appointment.startAt) - 4 * 86_400_000,
+    cancellationRequests: cancelRequests.filter((r) => r.folio === folio).map((r) => ({ requestedAt: r.requestedAt, reason: r.reason, decision: r.state, decidedAt: r.decidedAt })),
+  };
+}
 // Fictional staff data for the hospital-network routes xd
 export function listDoctorAgenda(_doctorId: number, date: string): DoctorAgendaItem[] {
   return [
@@ -264,12 +399,12 @@ function arrivalRow(id: number, folio: string, patient: string, offsetMin: numbe
 
 export function listArrivals(): ArrivalItem[] {
   const rows = [
-    arrivalRow(1, 'CIT-DEMO-0101', 'Paciente Demo Adulto', 0, {}),
-    arrivalRow(2, 'CIT-DEMO-0102', 'Paciente Demo Pendiente', 30, { status: 'Agendada pendiente de pago', paid: false }),
-    arrivalRow(3, 'CIT-DEMO-0103', 'Paciente Demo Registrado', 0, { doctor: 'Dra. Demo Dos', room: 'Consultorio 102' }),
-    arrivalRow(4, 'CIT-DEMO-0104', 'Paciente Demo Vencido', 30, { status: 'Cancelada por falta de pago', paid: false, windowOpen: false }),
-    arrivalRow(5, 'CIT-DEMO-0105', 'Paciente Demo Temprano', 90, {}),
-    arrivalRow(6, 'CIT-DEMO-0106', 'Paciente Demo Menor', 0, { isMinor: true, guardianId: 1, guardianName: 'Tutor Demo Uno', doctor: 'Dra. Demo Tres', room: 'Consultorio 103' }),
+    arrivalRow(1, 'CIT-2026-000401', 'Paciente Demo Adulto', 0, {}),
+    arrivalRow(2, 'CIT-2026-000402', 'Paciente Demo Pendiente', 30, { status: 'Agendada pendiente de pago', paid: false }),
+    arrivalRow(3, 'CIT-2026-000403', 'Paciente Demo Registrado', 0, { doctor: 'Dra. Demo Dos', room: 'Consultorio 102' }),
+    arrivalRow(4, 'CIT-2026-000404', 'Paciente Demo Vencido', 30, { status: 'Cancelada por falta de pago', paid: false, windowOpen: false }),
+    arrivalRow(5, 'CIT-2026-000405', 'Paciente Demo Temprano', 90, {}),
+    arrivalRow(6, 'CIT-2026-000406', 'Paciente Demo Menor', 0, { isMinor: true, guardianId: 1, guardianName: 'Tutor Demo Uno', doctor: 'Dra. Demo Tres', room: 'Consultorio 103' }),
   ];
   return rows.map((r) => (arrivedMock.has(r.appointmentId) ? { ...r, arrivedAt: arrivedMock.get(r.appointmentId)! } : r));
 }
@@ -379,7 +514,7 @@ function doCancel(e: OwnEntry, by: string): CancelAppointmentResponse {
   if (amount > 0) {
     refunds.push({ patientId: e.patientId, refundId: ++lastRefundId, folio: a.folio, specialty: a.specialty, doctor: a.doctor, paidAmount: a.price, percent, amount, origin: 'patient_cancellation', state: 'processing', requestedAt: now, executedAt: null });
   }
-  canceledLog.push({ folio: a.folio, status: CANCELED_STATUS, patient: patients.find((p) => p.id === e.patientId)?.name ?? '', doctor: a.doctor, startAt: a.startAt, canceledAt: now, canceledBy: by, refundAmount: amount, appointment: a });
+  canceledLog.push({ folio: a.folio, status: CANCELED_STATUS, patient: patientCards.find((p) => p.id === e.patientId)?.name ?? '', doctor: a.doctor, startAt: a.startAt, canceledAt: now, canceledBy: by, refundAmount: amount, appointment: a });
   return { folio: a.folio, status: CANCELED_STATUS, refundPercent: percent, refundAmount: amount, refundState: amount > 0 ? 'processing' : null };
 }
 
@@ -442,7 +577,7 @@ export function createCancellationRequest(body: CreateCancellationRequest): Crea
   if (a.price === 0) throw new AppError('CANCEL_REQUEST_NOT_ALLOWED');
   if (cancelRequests.some((r) => r.folio === a.folio && r.state === 'pending')) throw new AppError('CANCEL_REQUEST_ALREADY_PENDING');
   const requestedAt = toOffsetIso(new Date());
-  const patient = patients.find((p) => p.id === entry.patientId)?.name ?? '';
+  const patient = patientCards.find((p) => p.id === entry.patientId)?.name ?? '';
   cancelRequests.push({ requestId: ++lastRequestId, folio: a.folio, patient, startAt: a.startAt, reason: body.reason, state: 'pending', requestedAt, decidedAt: null, rejectionReason: null, doctor: a.doctor, decidedBy: null, decidedByIdentifier: null, entry });
   return { requestId: lastRequestId, folio: a.folio, state: 'pending', requestedAt };
 }
@@ -563,7 +698,7 @@ export function appointmentDetail(folio: string, patientId: number): Appointment
 }
 
 // ---- Lists of M4-C and the appointment receipt (mock mode) xd
-function registryRows(): ArrivalRegistryItem[] {
+export function registryRows(): ArrivalRegistryItem[] {
   return listArrivals().map((a): ArrivalRegistryItem => ({
     kind: 'consultation', itemId: a.appointmentId, folio: a.folio, patient: a.patient, isMinor: a.isMinor, guardianId: a.guardianId, guardianName: a.guardianName,
     doctor: a.doctor, service: null, place: a.room, technician: null, startAt: a.startAt, endAt: a.endAt, localDate: a.startAt.slice(0, 10), shift: 'Matutino',
@@ -608,7 +743,7 @@ export function receiptData(folio: string, patientId: number): AppointmentReceip
   if (paymentStateOf(a) !== 'paid') throw new AppError('RECEIPT_NOT_AVAILABLE');
   const paid = paidAtMs.get(folio);
   return {
-    folio, patient: patients.find((p) => p.id === e.patientId)?.name ?? '', specialty: a.specialty, doctor: a.doctor, startAt: a.startAt, endAt: a.endAt,
+    folio, patient: patientCards.find((p) => p.id === e.patientId)?.name ?? '', specialty: a.specialty, doctor: a.doctor, startAt: a.startAt, endAt: a.endAt,
     room: a.room ?? '', appointmentStatus: effectiveStatus(a), amount: a.price, currency: 'MXN', paidAt: paid !== undefined ? toOffsetIso(new Date(paid)) : null,
     transactionId: 'SIMTXN-DEMO', paymentReference: null, policyName: 'Política de cancelación vigente', fullRefundHours: REFUND_BANDS_H.full, partialRefundHours: REFUND_BANDS_H.partial,
     fullRefundPercent: 100, partialRefundPercent: 50, lateRefundPercent: 0,

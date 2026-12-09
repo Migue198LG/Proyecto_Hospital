@@ -143,7 +143,6 @@ export const PROC_PATIENT_SERVICE_PURCHASE = 'usp_compra_servicio_paciente'; // 
 export const PROC_PATIENT_SERVICE_RESULT = 'usp_resultado_servicio_paciente'; // @id_paciente, @id_cuenta_actor, @id_solicitud_servicio -> PatientServiceResult columns xd
 // Reception (stage 3): check-in with a technician of the laboratory (D-84), the day's services and the technicians; no result columns (RN-14) xd
 export const PROC_SERVICE_CHECK_IN = 'usp_registrar_llegada_servicio'; // @id_solicitud_servicio, @id_tecnico, @tipo_documento, @documento_otro, @id_tutor, @notas, @identificador_recepcion -> requestId, folio, customer, service, laboratory, technician, startAt, endAt, arrivedAt xd
-export const VIEW_RECEPTION_SERVICES = 'vw_servicios_recepcion'; // requestId, folio, customer, customerKind, service, laboratory, startAt, endAt, localDate, state, stateLabel, paid, arrivedAt, technician xd
 export const VIEW_SERVICE_TECHNICIANS = 'vw_tecnicos_laboratorio'; // technicianId, name, laboratory (active technicians only) xd
 
 // Patient record and catalog change log (030_administracion_revision.sql). Procedures only; the tables are never read directly (D-51) xd
@@ -193,3 +192,15 @@ export const PROC_PUBLIC_PAYMENT_PAY = 'usp_pagar_cita_publico'; // @folio, @cod
 export const PROC_FORMER_MINOR_LOOKUP = 'usp_consultar_exmenor'; // @curp -> outcome, fullName, birthDate xd
 export const PROC_FORMER_MINOR_ACTIVATE = 'usp_activar_cuenta_exmenor'; // @curp, @correo, @hash_contrasena, @telefono, @genero, @ip_cliente -> accountId, patientId (never sent to the client) xd
 export const PROC_ENABLE_PATIENT_PORTAL = 'usp_habilitar_portal_paciente'; // @hash_token, @id_paciente, @correo_acceso, @hash_contrasena, @ip_cliente -> patientId, accountId (never sent), fullName xd
+
+// Reception: patients, technicians, minors, details and replacements (042_recepcion_pacientes_registro_bajas.sql; block 5). Wrappers only: the *_con_referencia cores are never granted. These
+// procedures resolve the actor by @hash_token (the older reception ones use @identificador_*; see glosario.md). VIEW_RECEPTION_SERVICES is no longer read: GET /services/today reads the service rows of vw_registro_llegadas xd
+export const PROC_SET_PATIENT_STATE = 'usp_cambiar_estado_paciente'; // @hash_token, @id_paciente, @activar bit, @motivo nvarchar(4000), @ip_cliente -> patientId, isActive, changedAt, revokedSessions; 51340 (folios), 51341, 51080, 51242 xd
+export const PROC_SET_TECHNICIAN_STATE = 'usp_cambiar_estado_tecnico'; // @hash_token, @id_tecnico, @activar bit, @motivo, @ip_cliente -> technicianId, isActive, changedAt; 51342 (folios), 51343, 51080 xd
+export const PROC_SEARCH_PATIENTS_RECEPTION = 'usp_buscar_pacientes_recepcion'; // @hash_token, @texto nvarchar(100) -> patientId, fullName, birthDate, isMinor, curp, phone, contactEmail, hasAccount, isActive, guardianId, guardianName (TOP 50) xd
+export const PROC_PATIENT_RECORD_RECEPTION = 'usp_ficha_paciente_recepcion'; // @hash_token, @id_paciente -> 4 sets: header (+ gender, createdAt), links (relation guardian|minor), appointments, services; 51242 xd
+export const PROC_BOOK_APPOINTMENT_RECEPTION = 'usp_agendar_cita_recepcion'; // @hash_token, @id_paciente, @id_doctor, @id_especialidad, @fecha_inicio datetimeoffset(3) -> the columns of usp_agendar_cita xd
+export const PROC_REGISTER_MINOR_RECEPTION = 'usp_registrar_menor_recepcion'; // @hash_token, @id_paciente_tutor, @curp, @nombre, @apellido_paterno, @apellido_materno, @fecha_nacimiento, @genero, @parentesco, @ip_cliente -> patientId, fullName, guardianId, guardianName xd
+export const PROC_APPOINTMENT_DETAIL_RECEPTION = 'usp_detalle_cita_recepcion'; // @hash_token, @folio_cita -> 3 sets: header, status history (fromStatus, toStatus, changedAt, actor; no reason), doctor cancellation requests; 51019 xd
+export const PROC_SERVICE_DETAIL_RECEPTION = 'usp_detalle_servicio_recepcion'; // @hash_token, @id_solicitud_servicio -> one row; 51125 xd
+export const PROC_FREE_REPLACEMENTS_RECEPTION = 'usp_listar_reposiciones_recepcion'; // @hash_token -> the columns of usp_listar_beneficios_gratuitos_recepcion plus patient, isMinor, guardianName xd

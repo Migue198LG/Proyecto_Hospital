@@ -176,7 +176,12 @@ export function closeConsultation(folio: string, doctor: string, revision: strin
 function declare(c: MockCase, careProvided: 'none' | 'partial', by: 'receptionist' | 'doctor', reason: string, byName: string): DeclareIncompleteResponse {
   if (c.state !== 'none' && c.state !== 'in_progress') throw new AppError('CONSULTATION_NOT_IN_PROGRESS');
   if (c.status !== 2) throw new AppError('CONSULTATION_WRONG_STATUS');
-  if (c.state === 'none') throw new AppError('INCOMPLETE_DECLARATION_NOT_ALLOWED');
+  if (c.state === 'none') {
+    // D-140 (supersedes D-92 in part): reception declares a paid consultation with an arrival that the doctor never started. The doctor never does (51146, unchanged). PROVISIONAL readings (block 5, open
+    // question 7.2): only from the start time, and only as 'none' (nothing was started, so no partial care) xd
+    if (by === 'doctor' || !c.arrived || now() < c.startMs) throw new AppError('INCOMPLETE_DECLARATION_NOT_ALLOWED');
+    if (careProvided !== 'none') throw new AppError('VALIDATION_ERROR');
+  }
   c.state = 'incomplete';
   c.status = 8;
   c.incomplete = { by, byName, atMs: now(), reason, careProvided };
@@ -197,11 +202,13 @@ export function declareIncompleteByReception(folio: string, careProvided: 'none'
 }
 
 export function receptionInProgress(): ReceptionInProgressItem[] {
+  // D-140: a paid consultation with an arrival that the doctor never started is listed too, with startedAt null, while its 24-hour window is open xd
   return [...cases.values()]
-    .filter((c) => c.state === 'in_progress')
+    .filter((c) => c.state === 'in_progress' || (c.state === 'none' && c.arrived && c.status === 2 && now() < c.startMs + 24 * HOUR))
     .map((c) => ({
       folio: c.folio, patient: c.patient, doctor: c.doctor === DOCTOR ? DOCTOR_NAME : 'Dr. Demo Dos', room: 'Consultorio 1', startAt: toOffsetIso(new Date(c.startMs)),
-      startedAt: toOffsetIso(new Date(c.startedMs ?? now())), windowEndsAt: toOffsetIso(new Date(c.startMs + 24 * HOUR)), canDeclare: true,
+      startedAt: c.state === 'none' ? null : toOffsetIso(new Date(c.startedMs ?? now())), arrivedAt: c.arrived ? toOffsetIso(new Date(c.startMs - 5 * 60_000)) : null,
+      windowEndsAt: toOffsetIso(new Date(c.startMs + 24 * HOUR)), canDeclare: c.state === 'none' ? now() >= c.startMs : true,
     }));
 }
 

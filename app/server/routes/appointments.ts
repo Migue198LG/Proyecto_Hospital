@@ -16,7 +16,7 @@ export const appointmentsRouter = Router();
 // "Z", other offsets, missing seconds and fractions of a second are rejected. xd
 const START_AT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})-06:00$/;
 
-function isStartAt(value: unknown): value is string {
+export function isStartAt(value: unknown): value is string {
   const m = typeof value === 'string' ? START_AT.exec(value) : null;
   if (!m) return false;
   const year = Number(m[1]);

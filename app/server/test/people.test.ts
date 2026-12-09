@@ -227,3 +227,16 @@ describe('the folios in the way of a doctor deactivation (rubric 3P; D-126)', ()
     assert.deepEqual(body.folios, ['CIT-2026-000012']);
   });
 });
+
+describe('the staff list of technicians (kind=technician, D-126)', () => {
+  it('lists the technicians with their state, inactive ones included, in the same shape as the other staff, and never as a login', async () => {
+    const rec = await login('REC-00001');
+    const r = await call('GET', '/api/staff/reception/staff?kind=technician', { cookie: rec });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.ok(r.body.length >= 3 && r.body.every((x: { kind: string }) => x.kind === 'technician'));
+    assert.ok(r.body.some((x: { active: boolean }) => x.active === false), 'the inactive technician is not listed');
+    assert.ok(r.body.some((x: { active: boolean }) => x.active === true));
+    assert.ok(r.body.every((x: { identifier: unknown; employeeNumber: string }) => x.identifier === null && /^TEC-\d{5}$/.test(x.employeeNumber)));
+    assert.equal((await call('GET', '/api/staff/reception/staff?kind=other', { cookie: rec })).status, 400);
+  });
+});

@@ -42,7 +42,7 @@ function parseBody(body: unknown): BookFreeAppointmentRequest {
 
 const iso = (v: unknown) => (v instanceof Date ? toOffsetIso(v) : String(v));
 
-function toBenefit(r: Record<string, unknown>): FreeBenefitItem {
+export function toBenefit(r: Record<string, unknown>): FreeBenefitItem {
   return {
     folio: String(r.folio),
     reason: r.reason as FreeBenefitItem['reason'],

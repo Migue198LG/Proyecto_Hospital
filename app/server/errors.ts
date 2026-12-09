@@ -166,6 +166,12 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   // The doctor's record by folio (the front contract of Diego's branch keeps these two names; his numbers 51280 and 51281 are not used: 51280 is OUTSIDE_HOSPITAL_NETWORK) xd
   RECORD_APPOINTMENT_NOT_FOUND: { sqlNumber: 51310, status: 404, message: 'La cita no existe para este médico.' },
   RECORD_NOT_OPEN: { sqlNumber: 51311, status: 409, message: 'El expediente se abre 24 horas antes de una cita pagada y se cierra cuando termina la consulta.' },
+  // Reception: patients, technicians and minors (042_recepcion_pacientes_registro_bajas.sql, block 51340-51349; the numbers are PROVISIONAL until the integrator closes glosario.md; these procedures resolve the actor by @hash_token) xd
+  PATIENT_DEACTIVATION_PENDING: { sqlNumber: 51340, status: 409, message: 'El paciente tiene citas o servicios pendientes y no se puede dar de baja.' },
+  PATIENT_DEACTIVATION_GUARDIAN: { sqlNumber: 51341, status: 409, message: 'El paciente es tutor activo de un menor y no se puede dar de baja.' },
+  TECHNICIAN_DEACTIVATION_BLOCKED: { sqlNumber: 51342, status: 409, message: 'El técnico tiene un servicio con llegada registrada que aún no termina y no se puede dar de baja.' },
+  TECHNICIAN_NOT_FOUND: { sqlNumber: 51343, status: 404, message: 'El técnico no existe.' },
+  GUARDIAN_NOT_ELIGIBLE: { sqlNumber: 51344, status: 422, message: 'El tutor debe ser un paciente adulto activo con cuenta.' },
   PASSWORD_CHANGE_REQUIRED: { status: 403, message: 'Debe cambiar su contraseña antes de continuar.' }, // D-150, finding F1 xd
   NOT_FOUND: { status: 404, message: 'La ruta solicitada no existe.' },
   INTERNAL_ERROR: { status: 500, message: 'Ocurrió un error interno. Intenta de nuevo más tarde.' },
@@ -186,6 +192,10 @@ export class AppError extends Error {
     super(message ?? ERROR_TABLE[code].message);
   }
 }
+
+// Codes whose SQL text names the appointments or services in the way: their CIT or SRV folios go to the client (the text itself never does). PENDING_WITH_SAME_DOCTOR names the patient's own pending
+// appointment (SPEC-011/CA-15); SLOT_TAKEN stays out because its folio can belong to someone else xd
+export const FOLIO_CODES: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['SCHEDULE_STRANDS_APPOINTMENTS', 'DOCTOR_DEACTIVATION_BLOCKED', 'PATIENT_DEACTIVATION_PENDING', 'TECHNICIAN_DEACTIVATION_BLOCKED', 'PENDING_WITH_SAME_DOCTOR']);
 
 const DB_DOWN_CODES = new Set(['ESOCKET', 'ELOGIN', 'EINSTLOOKUP', 'ETIMEOUT', 'ECONNCLOSED']);
 
@@ -216,9 +226,9 @@ export function toApiError(err: unknown): { status: number; body: ApiError } {
   const hit = (Object.keys(ERROR_TABLE) as ErrorCode[]).find((c) => num !== undefined && ERROR_TABLE[c].sqlNumber === num);
   const code: ErrorCode = alias ?? hit ?? 'INTERNAL_ERROR';
   const out: ApiError = { code, message: ERROR_TABLE[code].message };
-  // The folios of the appointments in the way go in the body; the SQL text itself is never returned xd
-  if (code === 'SCHEDULE_STRANDS_APPOINTMENTS' || code === 'DOCTOR_DEACTIVATION_BLOCKED') {
-    const folios = (e?.message ?? '').match(/CIT-\d{4}-\d{6}/g);
+  // The folios of the appointments or services in the way go in the body; the SQL text itself is never returned xd
+  if (FOLIO_CODES.has(code)) {
+    const folios = (e?.message ?? '').match(/(?:CIT|SRV)-\d{4}-\d{6}/g);
     if (folios) out.folios = [...new Set(folios)].slice(0, 20);
   }
   return { status: ERROR_TABLE[code].status, body: out };

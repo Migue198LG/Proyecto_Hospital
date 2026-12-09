@@ -4,7 +4,7 @@ import type { ServiceCheckInRequest, ServiceCheckInResponse, ServiceTechnicianIt
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, getPool, sql } from '../db.js';
-import { PARAMS, PROC_SERVICE_CHECK_IN, VIEW_RECEPTION_SERVICES, VIEW_SERVICE_TECHNICIANS } from '../dbNames.js';
+import { PARAMS, PROC_SERVICE_CHECK_IN, VIEW_ARRIVAL_REGISTRY, VIEW_SERVICE_TECHNICIANS } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../servicesMock.js';
 import { toOffsetIso } from '../time.js';
@@ -39,7 +39,8 @@ function parseCheckIn(body: unknown): ServiceCheckInRequest {
   };
 }
 
-// GET /api/staff/services/today?date=YYYY-MM-DD: the day's services by start xd
+// GET /api/staff/services/today?date=YYYY-MM-DD: the day's services by start. Block 5 (A10): read from the service rows of vw_registro_llegadas (D-130), which adds isMinor, guardianId and
+// guardianName for the check-in of a minor (D-128) and windowOpen (the check-in window of D-83) xd
 servicesStaffRouter.get('/services/today', requireStaffRole('receptionist'), async (req, res) => {
   const date = parseDateText(req.query.date);
   if (config.useMocks) return res.json(mocks.listTodayServices(date));
@@ -47,21 +48,25 @@ servicesStaffRouter.get('/services/today', requireStaffRole('receptionist'), asy
     .request()
     .input('fecha', sql.Date, new Date(`${date}T00:00:00Z`))
     .query(
-      `SELECT requestId, folio, customer, [service], laboratory, startAt, endAt, [state], stateLabel, paid, arrivedAt, technician FROM ${VIEW_RECEPTION_SERVICES} WHERE localDate = @fecha ORDER BY startAt, requestId`,
+      `SELECT itemId, folio, patient, [service], place, startAt, endAt, statusCode, [status], paid, arrivedAt, technician, isMinor, guardianId, guardianName, windowState FROM ${VIEW_ARRIVAL_REGISTRY} WHERE kind = 'service' AND localDate = @fecha ORDER BY startAt, itemId`,
     );
   const items: StaffServiceTodayItem[] = result.recordset.map((r) => ({
-    requestId: Number(r.requestId),
+    requestId: Number(r.itemId),
     folio: String(r.folio),
-    customer: String(r.customer),
+    customer: String(r.patient),
     service: String(r.service),
-    laboratory: String(r.laboratory),
+    laboratory: String(r.place),
     startAt: iso(r.startAt),
     endAt: iso(r.endAt),
-    state: r.state,
-    stateLabel: String(r.stateLabel),
+    state: r.statusCode,
+    stateLabel: String(r.status),
     paid: Boolean(r.paid),
     arrivedAt: isoOrNull(r.arrivedAt),
     technician: strOrNull(r.technician),
+    isMinor: Boolean(r.isMinor),
+    guardianId: r.guardianId === null || r.guardianId === undefined ? null : Number(r.guardianId),
+    guardianName: strOrNull(r.guardianName),
+    windowOpen: r.windowState === 'open',
   }));
   res.json(items);
 });

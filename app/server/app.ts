@@ -29,6 +29,7 @@ import { patientsRouter } from './routes/patients.js';
 import { publicPaymentRouter } from './routes/publicPayment.js';
 import { paymentsRouter } from './routes/payments.js';
 import { receiptsRouter } from './routes/receipts.js';
+import { receptionRouter } from './routes/reception.js';
 import { registrationRouter } from './routes/registration.js';
 import { schedulesRouter } from './routes/schedules.js';
 import { staffRouter } from './routes/staff.js';
@@ -91,6 +92,7 @@ export function createApp(): express.Express {
   app.use('/api/staff', ticketsRouter); // D-113; D-147: patient ticket for reception and the administrator
   app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception and cashier), lane servicios-c xd
   app.use('/api/staff', temporaryPasswordsRouter); // D-136, D-149: a new temporary password for an existing account (reception and the administrator)
+  app.use('/api/staff', receptionRouter); // block 5 (042): reception patients, status changes, details and replacements; GET /reception/patients/search is registered before /:patientId xd
   app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84) xd
   app.use('/api/public', publicPaymentRouter); // 041: payment by folio and payment reference, no session (D-139); outside /api/staff, so no network check xd
   app.use('/api/auth', authRouter);

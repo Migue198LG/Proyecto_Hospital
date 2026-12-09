@@ -230,7 +230,7 @@ registrationRouter.post('/staff/registration/patients', requireStaffRole('recept
   let r: { patientId: number; accountId: number | null; hasAccount: boolean; fullName: string };
   if (config.useMocks) {
     const identityTaken = p.loginEmail ? await mock.isAccessTaken(p.loginEmail) : false;
-    r = regMock.registerPatientByReception(req.actor!.role, { curp: p.curp, birthDate: p.birthDate, email: p.loginEmail ?? null }, name, () => identityTaken);
+    r = regMock.registerPatientByReception(req.actor!.role, { curp: p.curp, birthDate: p.birthDate, email: p.loginEmail ?? null, phone: p.phone ?? null }, name, () => identityTaken);
     // A11: a record with an account is also an account of the identity mock, flagged by D-150 xd
     if (passwordHash !== null && p.loginEmail) r = { ...r, ...(await mock.addCreatedPatientAccount({ patientId: r.patientId, loginEmail: p.loginEmail, fullName: name, birthDate: p.birthDate, passwordHash })) };
   } else {
@@ -303,7 +303,7 @@ registrationRouter.post('/auth/register', async (req, res) => {
   const passwordHash = await hashPassword(p.password);
   try {
     if (config.useMocks) {
-      regMock.registerPatientSelf({ curp: p.curp, birthDate: p.birthDate, email: p.email });
+      regMock.registerPatientSelf({ curp: p.curp, birthDate: p.birthDate, email: p.email }, fullName({ firstName: p.firstName, lastNamePaternal: p.lastNamePaternal, lastNameMaternal: p.lastNameMaternal ?? null }));
     } else {
       await execProc(PROC_REGISTER_PATIENT_SELF, {
         nombre: { type: sql.NVarChar(4000), value: p.firstName },
@@ -394,14 +394,11 @@ registrationRouter.post('/auth/former-minor/activate', async (req, res) => {
 
 // ---- Reception enables the portal of an existing adult record without an account (D-137; D-150; D-136) xd
 
-// A record the mock knows by id: the three demo patients, the records of registrationMock (seeded or created) and the minors of minorsMock; block 5 replaces this lookup xd
+// A record the mock knows by id: the single patient list of mocks.ts (block 5 unified it: the demo patients, the records of registrationMock and the minors of minorsMock) xd
 function mockPortalSubject(patientId: number): { fullName: string; birthDate: string; active: boolean; hasAccount: boolean; formerLinked: boolean; curp?: string } | undefined {
-  const demo = mocks.listDemoPatients().find((p) => p.id === patientId);
-  if (demo) return { fullName: demo.name, birthDate: demo.birthDate, active: !mocks.isMockInactivePatient(patientId), hasAccount: false, formerLinked: false };
-  const rec = regMock.findPatientRecord(patientId);
-  if (rec) return { fullName: rec.fullName, birthDate: rec.birthDate, active: true, hasAccount: rec.hasAccount, formerLinked: rec.hadGuardian, curp: rec.curp };
-  const minor = minorsMock.minorRecordInfo(patientId);
-  return minor ? { fullName: minor.fullName, birthDate: minor.birthDate, active: true, hasAccount: false, formerLinked: false } : undefined;
+  const c = mocks.findPatientCard(patientId);
+  if (!c) return undefined;
+  return { fullName: c.name, birthDate: c.birthDate, active: c.active, hasAccount: c.hasAccount, formerLinked: c.hadGuardian, ...(c.curp === '' ? {} : { curp: c.curp }) };
 }
 
 // POST /api/staff/reception/patients/12/portal-access body { loginEmail }: reception verifies an official identification at the desk (not recorded here: open question 16),

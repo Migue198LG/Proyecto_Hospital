@@ -134,6 +134,18 @@ describe('who may read and book (SPEC-006, SPEC-009/CA-06 over HTTP)', () => {
   });
 });
 
+describe('reception reads the benefits of a patient that does not exist (block 5, A4)', () => {
+  it('patient 999 is 404 PATIENT_RECORD_NOT_FOUND, not an empty list; an existing patient is 200', async () => {
+    const rec = await reception();
+    const missing = await call('GET', '/api/staff/patients/999/free-appointments', { cookie: rec, from: INSIDE });
+    assert.equal(missing.status, 404, JSON.stringify(missing.body));
+    assert.equal(missing.body.code, 'PATIENT_RECORD_NOT_FOUND');
+    const known = await call('GET', '/api/staff/patients/1/free-appointments', { cookie: rec, from: INSIDE });
+    assert.equal(known.status, 200);
+    assert.ok(known.body.length >= 1);
+  });
+});
+
 describe('the benefit list (D-80, D-102)', () => {
   it('the patient reads the benefits of the own record with their states and 48-hour deadline', async () => {
     const r = await call('GET', '/api/patients/1/free-appointments', { cookie: await patient() });

@@ -227,6 +227,21 @@ describe('the seeded schedule of the simulated doctors (D-127: no break, no abse
   });
 });
 
+describe('the seeded appointments of doctor 4 stop a change that would strand them (D-141, 51192)', () => {
+  it('a schedule without Monday and Tuesday afternoons is 409 SCHEDULE_STRANDS_APPOINTMENTS with both folios; one that keeps them is accepted', async () => {
+    resetMockSchedules();
+    const rec = await login('REC-00001');
+    const path = '/api/staff/reception/doctors/4/schedule';
+    const strand = await call('PUT', path, { cookie: rec, body: { effectiveFrom: day(1), blocks: [blk(3, '14:00', '21:00', 1)], reason: 'Cambio' } });
+    assert.equal(strand.status, 409, JSON.stringify(strand.body));
+    assert.equal(strand.body.code, 'SCHEDULE_STRANDS_APPOINTMENTS');
+    assert.deepEqual(strand.body.folios, ['CIT-2026-000601', 'CIT-2026-000602']);
+    assert.ok(!('sql' in strand.body) && !/CIT-/.test(strand.body.message), 'the SQL text leaks');
+    const keep = await call('PUT', path, { cookie: rec, body: { effectiveFrom: day(1), blocks: [blk(1, '14:00', '21:00', 1), blk(2, '14:00', '21:00', 1)], reason: 'Cambio' } });
+    assert.equal(keep.status, 200, JSON.stringify(keep.body));
+  });
+});
+
 describe('who may call the schedule routes (CA-06, CA-07, D-41)', () => {
   const routes: Array<[string, string, unknown?]> = [
     ['GET', '/api/staff/reception/rooms'],

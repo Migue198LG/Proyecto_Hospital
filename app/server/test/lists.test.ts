@@ -17,6 +17,7 @@ const { createApp } = await import('../app.js');
 const { resetMockIdentity, MOCK_PASSWORD } = await import('../identityMock.js');
 const { toOffsetIso } = await import('../time.js');
 const mocks = await import('../mocks.js');
+const servicesMock = await import('../servicesMock.js');
 const { carryOverSince } = await import('../routes/lists.js');
 const { renderPdf, pdfHeader, pdfFieldTable } = await import('../pdf.js');
 
@@ -119,6 +120,71 @@ describe('reception arrival registry (REC-41)', () => {
     const r = await call('GET', '/api/staff/arrival-registry?date=2026-13-40', { cookie: reception, from: INSIDE });
     assert.equal(r.status, 400);
     assert.equal(r.body.code, 'VALIDATION_ERROR');
+  });
+});
+
+describe('the arrival registry by range, kind, status and text (D-130, block 5)', () => {
+  const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const REG = '/api/staff/arrival-registry';
+
+  it('a range returns the rows of every day in it and keeps the single date working; ?date with ?from, one end alone, from after to and an invalid text are refused', async () => {
+    const reception = await login('REC-00001', INSIDE);
+    const d = today();
+    const one = await call('GET', `${REG}?date=${d}`, { cookie: reception, from: INSIDE });
+    const range = await call('GET', `${REG}?from=${plusDays(d, -3)}&to=${plusDays(d, 3)}`, { cookie: reception, from: INSIDE });
+    assert.equal(range.status, 200, JSON.stringify(range.body));
+    assert.ok(range.body.length >= one.body.length && one.body.length >= 1);
+    assert.ok(range.body.every((r: { localDate: string }) => r.localDate >= plusDays(d, -3) && r.localDate <= plusDays(d, 3)));
+    const outside = await call('GET', `${REG}?from=${plusDays(d, 1)}&to=${plusDays(d, 5)}`, { cookie: reception, from: INSIDE });
+    assert.ok(outside.body.every((r: { localDate: string }) => r.localDate >= plusDays(d, 1)), 'a row before the range is listed');
+    assert.equal((await call('GET', `${REG}?date=${d}&from=${d}&to=${d}`, { cookie: reception, from: INSIDE })).status, 400);
+    assert.equal((await call('GET', `${REG}?date=${d}&from=${d}`, { cookie: reception, from: INSIDE })).status, 400);
+    assert.equal((await call('GET', `${REG}?from=${d}`, { cookie: reception, from: INSIDE })).status, 400);
+    assert.equal((await call('GET', `${REG}?to=${d}`, { cookie: reception, from: INSIDE })).status, 400);
+    const reversed = await call('GET', `${REG}?from=${plusDays(d, 2)}&to=${d}`, { cookie: reception, from: INSIDE });
+    assert.equal(reversed.status, 400);
+    assert.equal(reversed.body.code, 'PERIOD_INVALID');
+    assert.equal((await call('GET', `${REG}?from=2026-13-40&to=${d}`, { cookie: reception, from: INSIDE })).status, 400);
+  });
+
+  it('the limit is 93 days inclusive: 93 days are accepted, 94 are 400 VALIDATION_ERROR (PROVISIONAL, open question 7.7)', async () => {
+    const reception = await login('REC-00001', INSIDE);
+    const d = today();
+    const ok = await call('GET', `${REG}?from=${d}&to=${plusDays(d, 92)}`, { cookie: reception, from: INSIDE });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    const over = await call('GET', `${REG}?from=${d}&to=${plusDays(d, 93)}`, { cookie: reception, from: INSIDE });
+    assert.equal(over.status, 400);
+    assert.equal(over.body.code, 'VALIDATION_ERROR');
+  });
+
+  it('kind, status and q filter; a service row has its laboratory as place (never a Consultorio) and no doctor; a bad kind, status or text is 400', async () => {
+    const id = servicesMock.seedRequestForCheckIn(new Date(Date.now() + 5 * 60_000));
+    const reception = await login('REC-00001', INSIDE);
+    const d = toOffsetIso(new Date(Date.now() + 5 * 60_000)).slice(0, 10);
+    const all = await call('GET', `${REG}?date=${d}`, { cookie: reception, from: INSIDE });
+    const services = await call('GET', `${REG}?date=${d}&kind=service`, { cookie: reception, from: INSIDE });
+    assert.equal(services.status, 200);
+    assert.ok(services.body.length >= 1 && services.body.every((r: { kind: string }) => r.kind === 'service'));
+    const seeded = services.body.find((r: { itemId: number }) => r.itemId === id);
+    assert.ok(seeded, 'the seeded service is not listed');
+    assert.ok(!/Consultorio/.test(seeded.place) && /^Laboratorio/.test(seeded.place), seeded.place);
+    assert.equal(seeded.doctor, null);
+    assert.ok(seeded.service);
+    const consultations = await call('GET', `${REG}?date=${d}&kind=consultation`, { cookie: reception, from: INSIDE });
+    assert.ok(consultations.body.length >= 1 && consultations.body.every((r: { kind: string }) => r.kind === 'consultation'));
+    assert.equal(consultations.body.length + services.body.length, all.body.length);
+    const byStatus = await call('GET', `${REG}?date=${d}&status=to_perform`, { cookie: reception, from: INSIDE });
+    assert.ok(byStatus.body.length >= 1 && byStatus.body.every((r: { statusCode: string }) => r.statusCode === 'to_perform'));
+    const byFolio = await call('GET', `${REG}?date=${d}&q=${seeded.folio.toLowerCase()}`, { cookie: reception, from: INSIDE });
+    assert.deepEqual(byFolio.body.map((r: { itemId: number }) => r.itemId), [id]);
+    const byName = await call('GET', `${REG}?date=${d}&q=adulto`, { cookie: reception, from: INSIDE });
+    assert.ok(byName.body.length >= 1 && byName.body.every((r: { patient: string }) => /adulto/i.test(r.patient)));
+    const combined = await call('GET', `${REG}?date=${d}&kind=service&status=to_perform&q=${seeded.folio}`, { cookie: reception, from: INSIDE });
+    assert.equal(combined.body.length, 1);
+    for (const bad of ['kind=other', 'status=BAD%20STATUS', 'status=', 'q=']) {
+      assert.equal((await call('GET', `${REG}?date=${d}&${bad}`, { cookie: reception, from: INSIDE })).status, 400, bad);
+    }
+    assert.equal((await call('GET', `${REG}?date=${d}&q=${'x'.repeat(101)}`, { cookie: reception, from: INSIDE })).status, 400);
   });
 });
 

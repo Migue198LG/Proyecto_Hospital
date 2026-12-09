@@ -54,7 +54,8 @@ staffRouter.get('/doctor-agenda', requireStaffRole('doctor', 'receptionist'), as
   res.json(items);
 });
 
-// Reception only: the view lists every doctor's patients and folios; a doctor reads the own agenda through /doctor-agenda (RF-08; Codex review of PR 9) xd
+// Reception only: the view lists every doctor's patients and folios; a doctor reads the own agenda through /doctor-agenda (RF-08; Codex review of PR 9). Block 5 (D-131): the view no longer has the
+// 'Sin llegada a 15 minutos' kind, because the system sets a paid consultation without an arrival to No-show by itself; only 'Pagada sin desenlace' remains xd
 staffRouter.get('/reception-follow-up', requireStaffRole('receptionist'), async (_req, res) => {
   if (config.useMocks) return res.json(mocks.listReceptionFollowUp());
   const result = await (await getPool())
