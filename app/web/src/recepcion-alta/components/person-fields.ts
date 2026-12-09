@@ -4,6 +4,9 @@ import { field } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { state, type FieldName } from '../state.js';
 
+// Fields grid of 240 px columns; becomes FIELD_GRID from ui/ when it exists xd
+const FIELD_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-x-6 gap-y-4.5';
+
 const FIELDS: [FieldName, string, string?, string?][] = [
   ['firstName', 'Nombre(s) (obligatorio)'],
   ['lastNamePaternal', 'Apellido paterno (obligatorio)'],
@@ -16,7 +19,7 @@ const FIELDS: [FieldName, string, string?, string?][] = [
 ];
 
 export function personFields(): HTMLElement {
-  return el('div', { class: 'grid gap-4 sm:grid-cols-2' }, FIELDS.map(([name, label, type, hint]) => field({
+  return el('div', { class: FIELD_GRID }, FIELDS.map(([name, label, type, hint]) => field({
     id: name, label, type, hint, value: state.values[name], error: state.errors[name], onInput: (v) => { state.values[name] = v; },
   })));
 }

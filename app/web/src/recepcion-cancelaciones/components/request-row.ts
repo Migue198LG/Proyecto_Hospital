@@ -4,6 +4,8 @@ import type { ReceptionCancellationRequestItem } from '../../../../shared/contra
 import { button, field, message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatTime } from '../../ui/format.js';
+import { linkButton, listRow } from '../../ui/list-row.js';
+import { ACTS, INLINE_PANEL, statusChip, type Tone } from '../../ui/look-list.js';
 import type { Decision } from '../state.js';
 
 export interface RowActions {
@@ -14,15 +16,18 @@ export interface RowActions {
 }
 
 const STATE = { pending: 'Pendiente', approved: 'Aprobada', rejected: 'Rechazada' };
+const TONE: Record<ReceptionCancellationRequestItem['state'], Tone> = { pending: 'normal', approved: 'done', rejected: 'done' };
+// Reason field of 640 px; becomes FIELD_MAX from ui/ when it exists xd
+const FIELD_MAX = 'max-w-160';
 
 function decisionForm(d: Decision, a: RowActions): HTMLElement {
   const send = button(d.sending ? 'Guardando…' : d.approve ? 'Confirmar aprobación' : 'Confirmar rechazo', a.onConfirm);
   send.disabled = d.sending;
-  return el('div', { class: 'mt-3 flex flex-col gap-3 border-l-4 border-mint bg-mint-bg p-4' }, [
+  return el('div', { class: INLINE_PANEL }, [
     el('p', { text: d.approve ? 'La cita quedará «Cancelada por el doctor» y el paciente recibirá el reembolso en línea.' : 'La cita sigue en pie; el médico verá el motivo.' }),
-    field({ id: 'reason', label: d.approve ? 'Nota (opcional)' : 'Motivo del rechazo (obligatorio)', value: d.reason, error: d.error || undefined, onInput: a.onReason }),
+    el('div', { class: FIELD_MAX }, [field({ id: 'reason', label: d.approve ? 'Nota (opcional)' : 'Motivo del rechazo (obligatorio)', value: d.reason, error: d.error || undefined, onInput: a.onReason })]),
     ...(d.serverError ? [message('error', d.serverError)] : []),
-    el('div', { class: 'flex flex-wrap gap-3' }, [send, button('Cancelar', a.onCancel, false)]),
+    el('div', { class: ACTS }, [send, button('Cancelar', a.onCancel, false)]),
   ]);
 }
 
@@ -33,11 +38,7 @@ export function requestRow(x: ReceptionCancellationRequestItem, d: Decision | un
     `Motivo: «${x.reason}»`,
   ];
   if (x.decidedBy) lines.push(`Decidió ${x.decidedBy}${x.rejectionReason ? `. Motivo: «${x.rejectionReason}»` : ''}`);
-  const end = el('div', { class: 'flex flex-wrap items-center gap-3' }, [el('span', { class: 'text-sm', text: STATE[x.state] })]);
-  if (x.canDecide && !d) end.append(button('Aprobar', () => a.onStart(true), false), button('Rechazar', () => a.onStart(false), false));
-  const top = el('div', { class: 'flex flex-wrap items-start justify-between gap-3' }, [
-    el('div', { class: 'min-w-0' }, [el('p', { class: 'font-medium', text: x.patient }), ...lines.map((t) => el('p', { class: 'text-sm text-ink-soft', text: t }))]),
-    end,
-  ]);
-  return el('li', { class: 'border-b border-line-soft py-3' }, d ? [top, decisionForm(d, a)] : [top]);
+  const end: Node[] = [statusChip(STATE[x.state], TONE[x.state])];
+  if (x.canDecide && !d) end.push(el('span', { class: 'flex flex-wrap gap-x-5 gap-y-1' }, [linkButton('Aprobar', () => a.onStart(true)), linkButton('Rechazar', () => a.onStart(false))]));
+  return listRow(x.patient, lines, end, d ? decisionForm(d, a) : undefined);
 }
