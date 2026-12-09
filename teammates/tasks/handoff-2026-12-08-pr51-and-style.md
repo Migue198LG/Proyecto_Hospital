@@ -1,101 +1,255 @@
-# Handoff 2026-12-08: PR 51 rework, one front, and the style plan
+# Diego's guide, 2026-12-08: clean PR 51, then give every screen the look of its canvas
 
-For Diego, from the project owner. Read it all once before you touch the branch. It explains what happened to PR 51, what to change in it, and how the look of the front will be finished without breaking [front-quality.md](front-quality.md).
+For Diego and for the Claude that Diego uses. This replaces the earlier version of this file. Follow it in order, one step at a time. Do not skip a step and do not invent one. If a step does not work as written, stop and tell the owner what you saw.
 
-## 1. Where things stand
+## 0. What you do, in short
 
-- Your 12 fixes for Isaac's findings (commit `87bb274`) are in `main`. They were merged as PR 53, with 4 extra fixes from the owner's review: the doctor pages keep the off-network failure on screen (D-30, RN-45), the receipt PDF button is hidden for free appointments, the PDF notice keeps focus and belongs to one appointment, and the receptionist list refreshes after a creation.
-- Your branch `front-hallazgos-isaac` (PR 51) has two newer commits that cannot be merged as they are:
-  - `f541833`: migration `039_datos_rubrica_minimos.sql`, the regenerated `hospital_completo.sql`, and a Windows-only `.claude/launch.json`.
-  - `d0eeeb7`: migration `040_expediente_perfil_medico.sql`, the route file `app/server/routes/doctorFile.ts`, errors 51280 and 51281, the SQL tests, and the doctor front for the patient record ("Ficha") and "Mi perfil".
-- `main` already has its own `039_red_sesiones.sql` and `040_contrasena_temporal.sql`, so both of your migration numbers are taken. Error 51280 is already `OUTSIDE_HOSPITAL_NETWORK`: with your branch merged, every off-network staff request would answer 409 "El expediente se abre…" instead of 403.
-- The good parts are kept: the record and profile respect D-121, D-142, and D-87, they are on site only and read-only, and the grants are `EXECUTE` only. The owner's server block 4 implements your two routes with your exact paths and types, so your front keeps working.
+1. **Task A:** clean your branch `front-hallazgos-isaac` (PR 51). First fix the front findings (now). Then, when the owner tells you block 4 is in `main`, remove everything about the database and the server, keep your front, and connect it to the owner's routes.
+2. **Task B, when the owner tells you the shared style layer is in `main`:** give every screen the look of its Claude Design canvas: Acceso, Paciente, Médico, Recepción, Caja, and Administración. You work screen by screen with a checklist the owner publishes in `teammates/tasks/style/`.
 
-## 2. Rules that prevent these collisions
+The owner does the database, the server, the API, `app/web/src/style.css`, and `app/web/src/ui/**`. You do the rest of the front.
 
-1. **The owner builds all of the database, server, API, and security** ([final/README.md](final/README.md), section 2). A team PR never adds a migration, procedure, SQL test, route, or error code. If a screen needs data or a route, ask the owner; the owner publishes the contract first, with mock data.
-2. **Numbers are reserved.** Migrations 041 to 043 belong to server blocks 4 to 6. Error numbers go by block in `espanol/DB/glosario.md`: 51280–51289 (039), 51290–51299 (040), 51300–51319 (block 4), 51340–51349 (block 5), 51360–51369 (block 6), 51370–51379 (block 7, clients without an account and demo data). Never take a number that is not assigned to you.
-3. **Update before you work.** Run `git fetch origin` and `git merge origin/main` into your branch before each work session. Do not rebase and do not force-push: the repository never rewrites history.
-4. **The quality rules stay.** `python3 scripts/front_quality_check.py` must report 0 errors, and `npm run typecheck`, `npm test`, and `npm run build` in `app/` must pass. A PR that fails any of them is not merged.
-5. **One version of each part.** The front lives only in the modules of `app/web/src/` and the shells of `app/web/`. Never bring back anything from the `front-final` branch (its CSS files, mock data, dark mode, or root pages): use it only to look at. Edit the existing module of a page; never add a second module for the same page.
-6. **The canvas and the quality rules prevail over `front-final`.** Where `front-final` looks different from its canvas, or breaks a rule, the canvas and the rule win (section 4).
-7. **Shared files.** `.claude/` is shared by everyone through Git and the owner works on macOS: do not commit a Windows-only `launch.json`. Keep personal settings in `.claude/settings.local.json`, which Git ignores.
-8. **Your comment and commit mark.** `xd` is the owner's mark. Add your own row to the table of the "comment-xd" section of `SKILLS.md` (your Git `user.name` and your mark), or leave the mark empty. Do not use `xd`.
+## 1. Rules you never break
 
-## 3. PR 51: what to change, step by step
+1. **Never touch the database or the server.** No file in `espanol/DB/`, `app/server/`, or `app/shared/`. If a screen needs data or a route that does not exist, stop and ask the owner.
+2. **Never touch the shared style files.** Those are `app/web/src/style.css` and everything in `app/web/src/ui/`. If you need a new token or a new shared class, ask the owner.
+3. **The quality rules stay.** Read [front-quality.md](front-quality.md) once, fully. Tailwind classes and the tokens of `style.css` only. No CSS files, no `<style>`, no `style=""`, no hex colors in TypeScript, no `dark:`. Never paste HTML or CSS from a canvas. `el()` only, never `innerHTML`. Files under 150 lines, no `!` non-null assertions.
+4. **Do not change texts, data, ids, ARIA roles, or behavior while you restyle.** A restyle changes classes and the grouping of elements that already exist, nothing else. The only exception is the six fixes of B4. If the canvas shows a text or a behavior that the screen does not have, write it down and ask the owner; do not add it.
+5. **Where the canvas breaks a rule, the rule wins.** That means:
+   - no cards or boxed sections; use a column on white with a top line;
+   - amber only as urgency text, never as a box;
+   - no green;
+   - mint only for actions, selection, and the current place;
+   - no shadows and no all-caps headings;
+   - no numbered circles; a small status dot is allowed;
+   - targets of at least 44 px (`min-h-11`);
+   - times in 12-hour form through `ui/format.ts`.
+6. **Not approved yet, so do not build:** icons, the compact menu, "Leer menos", hiding the specialty label, reordering the review panel on mobile, decorative shapes.
+7. **Git:**
+   - Run `git fetch origin` before each work session. Bring `main` into your branch with `git merge origin/main`, never with rebase.
+   - Never `git push --force`.
+   - Stage files by name (`git add <path>`), never `git add -A` or `git add .`. That keeps `.claude/launch.json` and other local files out of commits.
+8. **Your mark.** Do not end comments or commits with `xd`; that is the owner's mark. If you want your own mark, add your row to the table in the "comment-xd" section of `SKILLS.md` in a separate small PR.
+9. **One version of each part.** Edit the existing module of a page. Never create a second module or a second HTML file for the same page. Never bring back anything from the `front-final` branch; only look at it.
 
-Work in your branch `front-hallazgos-isaac`.
+## 2. Before you start (once)
 
-1. Run `git fetch origin` and `git merge origin/main`. Resolve the conflicts on the side of `main`:
-   - `docs/rubric-3p-map.md` and `espanol/docs/rubric-3p-map.md`: `main` is right. Block 2 already closed the doctor's off-site gap (D-134).
-   - `espanol/DB/glosario.md`: keep `main`'s range table and its row 51280 `OUTSIDE_HOSPITAL_NETWORK`. Remove your rows 51280 and 51281.
-   - `espanol/DB/hospital_completo.sql`: take `main`'s file.
-2. Remove these files from the branch. The owner already has a copy of each.
-   - `espanol/DB/039_datos_rubrica_minimos.sql`
-   - `espanol/DB/040_expediente_perfil_medico.sql`
-   - `espanol/DB/pruebas/preparar_demo_expediente.sql`
-   - `espanol/DB/pruebas/prueba_expediente_medico.sql`
-   - `app/server/routes/doctorFile.ts`, its registration in the server, and `app/server/test/doctorFile.test.ts`
-   - The `RECORD_NOT_OPEN` and `RECORD_APPOINTMENT_NOT_FOUND` entries in `app/server/errors.ts`
-   - `.claude/launch.json`
-3. Keep the front:
-   - The doctor pages in `app/web/src/final/medico/` (`ficha/`, `perfil/`, `consulta/load.ts`)
-   - The types `DoctorPatientFile` and `DoctorProfile` in `app/shared/contract.ts`
-   - The client functions that call `GET /api/staff/doctor/patient-file/:folio` and `GET /api/staff/doctor/profile`
+Use **Git Bash** on Windows for every command below, so the commands work exactly as written.
 
-   Block 4 adds those same types and routes. Their extra fields are optional, and the errors keep the names `RECORD_NOT_OPEN` and `RECORD_APPOINTMENT_NOT_FOUND` with numbers in 51300–51319. When block 4 is in `main`, merge `origin/main` again and take `main`'s side in `contract.ts`.
-4. The data for the rubric item "al menos diez registros por tabla" is the owner's. It goes in the demo-data block, created through the real procedures: no "external" verifications on sales that had no prescription, and no backdated audit-log rows, because audit logs are insert-only (RN-17). Thank you for finding the three tables below ten rows; that list is used as it is.
-5. Fix the front findings of the review:
+```bash
+cd <your copy of Proyecto_Hospital>
+git fetch origin
+git status
+```
 
-   | File | Change |
-   | --- | --- |
-   | `final/medico/consulta/load.ts` | `patientFileOrNull(...).catch(() => null)` turns every failure into "El expediente se abre 24 horas antes…". Use `null` only for `RECORD_NOT_OPEN` and `RECORD_APPOINTMENT_NOT_FOUND`. For any other error, show its Spanish message (rule 13). |
-   | `final/medico/perfil/main.ts` | `.catch(() => null)` throws away the API's message. Show the `ErrorCode` message, not a generic "Recargue la página". |
-   | `final/medico/perfil/components/schedule.ts` | Remove the non-null assertion `blocks[0]!` (rule 5; the checker reports it). Show the times with `ui/format.ts` in 12-hour form ("7:00 a. m."), not "07:00". Take the validity dates per block, not only from the first block. Remove the `evening` key: the shifts are `morning`, `afternoon`, and `night`. |
-   | `final/medico/perfil/components/summary.ts` | Do not show "Atiende a menores" for Pediatría (UI-D05, D-69). |
-   | `final/medico/ficha/health.ts` | The current value is the newest value of each attribute (D-61), not the newest row: a row may hold only the weight or only the height. |
-   | `final/medico/ficha/history.ts` | The service result has no "Descargar PDF" yet because there is no route. Leave a visible note that it is pending, so the gap does not stay hidden. |
-   | Measurement labels | Use "Registrado por el médico en consulta" (D-61), not "Medido por el médico en consulta". |
+`git status` must say `nothing to commit`. If it shows changes, commit them in your branch or move them aside before you continue.
 
-6. Fix the six small points left from the PR 53 review:
-   - **Citas:** the link to book a replacement ignores `canBook`.
-   - **Revisión de agendar:** a No-show replacement is called "seguimiento del caso".
-   - **Personal (reception):** the "unknown" notice stays on screen after switching the kind of person.
-   - **Registro:** the probe treats any failure as "not found".
-   - **Llegadas:** the "unknown" banner text is stale after a reschedule.
-   - **Reprogramar:** the slot error is not linked to its radio group with `aria-describedby`.
-7. Before you push, run `front_quality_check.py`, then `typecheck`, `test`, and `build` in `app/`, then `python3 scripts/trace_check.py` if you touched Markdown. Push normally, without force.
-8. **Order:** PR 51 is merged after block 4 is in `main`. Until then, keep it as a draft. The owner tells you when block 4 lands.
+Then open Claude Code in the repository and paste the prompt of section 6.
 
-## 4. The style: making it look like the canvases without breaking the rules
+## 3. Task A: clean PR 51
 
-Why it looks different today: your `front-final` had the right look, with CSS files. PR 41 removed those CSS files because rule 7 allows only Tailwind and the tokens of `style.css`, and the pages were rebuilt without the look. The look comes back as Tailwind classes and tokens, never as CSS files or pasted canvas HTML (rules 7 and 11).
+Task A has two steps. A1 starts now. A2 starts when the owner tells you block 4 (PR 54) is in `main`, because your front needs the shared contract of block 4 to compile.
 
-The work comes in two steps, in this order:
+### A1. Fix the front findings of the review (now, in your branch as it is)
 
-1. **The owner's shared layer (one PR by the owner).** `style.css` and `ui/**` are owner files.
-   - The tokens of the "Clínica blanca" palette and the type scale go in `style.css`.
-   - The class recipes go in `ui/look-frame.ts`, `ui/look-form.ts`, and `ui/look-list.ts`, and the notices in `ui/notice.ts`.
-   - `ui/controls.ts` is split so that no file passes 150 lines.
-   - `heading()` gets a required `look: 'staff' | 'portal'`.
-   - The patient, doctor, and staff frames are aligned.
-   - Do not edit these files yourself.
-2. **Your part: page by page (after the shared layer and PR 51 are merged).** The owner publishes the per-screen list in `teammates/tasks/` with the file, the element, what the canvas shows, and the exact classes to use. Do the high-priority items first. Medium and low items are optional if time runs out. Each item changes only classes and the grouping of existing elements: no texts, data, ids, ARIA roles, or behavior.
+```bash
+git switch front-hallazgos-isaac
+git pull --ff-only origin front-hallazgos-isaac
+```
 
-Where `front-final` or a canvas board breaks a rule, use the variant that complies:
+Do not merge `main` yet. Fix these points in `app/web/src/`:
 
-- No cards or boxed sections. Use a column on white, with a top line where a separation is needed.
-- Amber only as urgency text, never as a box background.
-- No green: it is not in the palette.
-- Mint only for actions, selection, and the current place. States such as "Pagada" are not mint.
-- No shadows and no all-caps headings.
-- No numbered circles. A plain number is enough; a small status dot is allowed.
-- Targets of at least 44 px (`min-h-11`).
-- Times in 12-hour form through `ui/format.ts`.
-- Breakpoints copied from `front-final`: Tailwind `max-[N]` means "less than N", so `max-width: 900px` becomes `max-[901px]`.
+| File in `app/web/src/` | What to change |
+| --- | --- |
+| `final/medico/consulta/load.ts` | `.catch(() => null)` turns every failure into "El expediente se abre 24 horas antes…". Use `null` only for the errors `RECORD_NOT_OPEN` and `RECORD_APPOINTMENT_NOT_FOUND`. For any other error, show its Spanish message (rule 13). |
+| `final/medico/perfil/main.ts` | `.catch(() => null)` throws the API's message away. Show the `ErrorCode` message, not a generic "Recargue la página". |
+| `final/medico/perfil/components/schedule.ts` | Remove the non-null assertion `blocks[0]!` (rule 5). Show the times with `ui/format.ts` in 12-hour form ("7:00 a. m."), not "07:00". Take the validity dates per block, not only from the first block. Remove the `evening` key: the shifts are `morning`, `afternoon`, and `night`. |
+| `final/medico/perfil/components/summary.ts` | Do not show "Atiende a menores" for Pediatría (UI-D05, D-69). |
+| `final/medico/ficha/health.ts` | The current value is the newest value of each attribute (D-61), not the newest row: a row may hold only the weight or only the height. |
+| Measurement labels | Use "Registrado por el médico en consulta" (D-61), never "Medido por el médico en consulta". |
 
-The points that change a text or a behavior are the owner's decision and are not part of this pass: icons, the compact menu, "Leer menos", the visible label of the specialty field, and the order of the review aside on mobile.
+Run the checks of section 5, commit with a Spanish message, and push normally (`git push origin front-hallazgos-isaac`).
 
-## 5. One front: what the owner removes
+### A2. Bring `main`, drop the server and database, and connect your front (when the owner says block 4 is in `main`)
 
-After this pass the owner removes from `main` every old or duplicate version of a part, in a reviewed PR, so that each page and each shared piece exists once. If you find two modules for the same page, tell the owner; do not delete files from `main` on your own.
+```bash
+git fetch origin
+git switch front-hallazgos-isaac
+git merge origin/main
+```
+
+The merge will report conflicts. That is expected. Run these two commands **even if there are conflicts**. They make the database, server, shared contract, docs, and `.claude` folders exactly equal to `main`, and delete the files your branch added there:
+
+```bash
+git checkout origin/main -- espanol/DB app/server app/shared docs espanol/docs .claude
+git diff --name-only --diff-filter=A origin/main -- espanol/DB app/server app/shared docs espanol/docs .claude | xargs -r git rm -f
+```
+
+Check that nothing in those folders differs from `main`. This command must print nothing:
+
+```bash
+git diff --stat origin/main -- espanol/DB app/server app/shared docs espanol/docs .claude
+```
+
+This removes:
+- your migrations `039_datos_rubrica_minimos.sql`, `040_expediente_perfil_medico.sql`, and `041_reembolso_caso_pago_publico_alergias.sql`;
+- the SQL test and demo scripts;
+- the routes `doctorFile.ts`, `doctorAllergies.ts`, `incompleteCase.ts`, and your `publicPayment.ts`, with their tests;
+- your errors 51280 and 51281;
+- your `hospital_completo.sql`, `glosario.md`, and `rubric-3p-map.md` changes;
+- `.claude/launch.json`.
+
+The owner keeps a copy of all of it. Your idea of the three tables below ten rows is used by the owner's demo-data block.
+
+Now list the conflicts that remain. They are all in `app/web/`:
+
+```bash
+git diff --name-only --diff-filter=U
+```
+
+For each file it lists, open it and resolve the conflict:
+- Lines that come from `main` (the side after `=======`) include the owner's fixes from PR 53. Keep them.
+- Keep your new lines too when they do something different.
+- If you cannot tell which side is right, take `main`'s version of that file with `git checkout origin/main -- <file>` and write down what you lost.
+
+Then commit the merge:
+
+```bash
+git add <each file you resolved>
+git commit -m "Fusionar main y dejar la base, el servidor y el contrato iguales a main"
+```
+
+Now connect the front to block 4:
+
+```bash
+npm --prefix app run typecheck
+```
+
+Every error it prints is a place where your front still uses your old contract. Fix each one with this table. The comments in `app/shared/contract.ts` in `main` are the reference; read them.
+
+| Your screen | Your old call | The route in `main` |
+| --- | --- | --- |
+| Pagar con línea de captura (`acceso-linea/`) | `GET /api/public/capture-line?folio=&reference=` and `POST /api/public/capture-line/payment` | `POST /api/public/appointment-payment/lookup` (`PublicPaymentLookupRequest` → `PublicPaymentStatus`) and `POST /api/public/appointment-payment/pay` (`PublicPaymentPayRequest` → `PublicPaymentResult`) |
+| Consulta incompleta, refund (`paciente-caso/`) | `POST /api/appointments/:folio/incomplete-case/refund` with `{ patientId }` | `POST /api/appointments/:folio/incomplete-refund` with no body → `IncompleteRefundResult` |
+| Allergies in the consultation (`final/medico/consulta/`) | `POST /api/staff/doctor/consultations/:folio/allergies` | No separate route. The allergies travel inside the autosave: `allergies?: string[]` in `SaveConsultationRequest` (at most 20, 1 to 200 characters each, no repeats ignoring case: `ALLERGY_LINE_DUPLICATED`). The consultation returns them as `allergies: AllergyLine[]`. They follow the autosave and revision rules (D-30, RN-45). |
+| Ficha, history (`final/medico/ficha/history.ts`) | You received the whole history and cut it to 3 yourself | Without `?date=` the server already returns only the last 3. "Ver otros" must call the route again with `?date=YYYY-MM-DD`. Rows with `statusCode` 8 are incomplete consultations: show them as such, not as ordinary previous consultations. |
+| Ficha, service result | Not available before | `GET /api/staff/doctor/patients/:patientId/service-results/:requestId` now exists. If the canvas shows "Ver resultado", use it. |
+
+Delete the client functions you no longer use (`publicLine`, `payPublicLine`, `chooseCaseRefund`, `recordAllergy`), then run the checks of section 5, commit, and push:
+
+```bash
+git push origin front-hallazgos-isaac
+```
+
+Tell the owner: "PR 51 listo para revisión", with the last commit's SHA (`git log -1 --format=%H`).
+
+## 4. Task B: the look of every screen (when the owner tells you the shared layer is in `main`)
+
+### B1. What the owner gives you
+
+- The shared style layer in `main`:
+  - the tokens in `style.css`;
+  - the class recipes in `ui/look-frame.ts`, `ui/look-form.ts`, and `ui/look-list.ts`;
+  - the notices in `ui/notice.ts`;
+  - `button()`, `field()`, `heading()`, and the frames already restyled.
+- One checklist per area in `teammates/tasks/style/` (it arrives in `main` with the shared layer): `acceso.md`, `paciente-citas.md`, `paciente-servicios-datos.md`, `medico.md`, `recepcion.md`, `caja.md`, `admin.md`. Each item says the page, the file, the element, what the canvas shows, and the exact change, with the constant to use. The items are ordered high priority first.
+- The canvases, which are the source of truth for the look:
+
+  | Canvas | Link |
+  | --- | --- |
+  | Acceso al sistema | https://claude.ai/artifact/5DzMRsfDjJ6bsXF8iJKbFs |
+  | Paciente | https://claude.ai/artifact/DFqbpBbSnn6oLRH2TwskfW |
+  | Médico | https://claude.ai/artifact/SD2PN1P8pCoCyiKAjTuNaK |
+  | Recepción | https://claude.ai/artifact/TpS1Z9a4JkWbKbaWudBia1 |
+  | Caja | https://claude.ai/artifact/KF6iydpHsD476EmiScq8eu |
+  | Administración | https://claude.ai/artifact/EG3eq7m97wTZwZd4n4pmAL |
+
+### B2. Order, one branch and one PR per area
+
+Recepción, Caja, and Administración come first, because PR 51 does not touch them. Acceso, Paciente, and Médico come after PR 51 is merged, because PR 51 changes files there.
+
+| Order | Area | Branch | Checklist |
+| --- | --- | --- | --- |
+| 1 | Recepción | `estilo-recepcion` | `teammates/tasks/style/recepcion.md` |
+| 2 | Caja | `estilo-caja` | `teammates/tasks/style/caja.md` |
+| 3 | Administración | `estilo-admin` | `teammates/tasks/style/admin.md` |
+| 4 | Acceso | `estilo-acceso` | `teammates/tasks/style/acceso.md` |
+| 5 | Paciente: inicio, agendar, citas, cancelar, reembolsos, caso | `estilo-paciente-citas` | `teammates/tasks/style/paciente-citas.md` |
+| 6 | Paciente: servicios, mis datos, menores | `estilo-paciente-servicios` | `teammates/tasks/style/paciente-servicios-datos.md` |
+| 7 | Médico | `estilo-medico` | `teammates/tasks/style/medico.md` |
+
+To start an area:
+
+```bash
+git fetch origin
+git switch -c estilo-recepcion origin/main
+```
+
+Open a draft PR as soon as the first screen is done, so the owner can look early:
+
+```bash
+git push -u origin estilo-recepcion
+```
+
+Then open the PR on GitHub as a draft, with base `main`.
+
+### B3. How to do one screen
+
+1. Start the app with simulated data (`USE_MOCKS=true` in `app/.env`, as in `app/.env.example`; [setup-demo.md](setup-demo.md) explains the file):
+
+   ```bash
+   npm --prefix app run dev
+   ```
+
+   Open the page in the browser. The address and port are printed in the terminal.
+2. Open the canvas page of that screen next to it. The checklist names it.
+3. Apply the checklist items of that screen, high priority first. Use the constants of `ui/look-*.ts` instead of writing the same long class string again.
+4. Compare again with the canvas at 1280 px and at 320 px wide. Then use only the keyboard: Tab through the screen and check that the focus is always visible.
+5. Run the checks of section 5.
+6. Commit only that screen's files:
+
+   ```bash
+   git add <files>
+   git commit -m "Dar a <pantalla> el aspecto del lienzo"
+   git push
+   ```
+
+7. Go to the next screen. When the whole area is done, mark the PR "Ready for review" and tell the owner.
+
+If an item of the checklist does not match the code anymore (the file or the element changed), do what the item intends and say so in the PR description.
+
+### B4. Six small fixes that travel with the style
+
+The review of PR 53 left six small fixes in screens of Recepción and Paciente. Do them in the style branch of that area, as the first commit of the branch, so they never collide with PR 51. They are the only behavior changes allowed in Task B:
+
+| Branch | Screen | What to change |
+| --- | --- | --- |
+| `estilo-recepcion` | Personal | Clear the "unknown" notice when the kind of person changes. |
+| `estilo-recepcion` | Registro | The previous lookup must treat only "not found" as not found; any other failure shows its message. |
+| `estilo-recepcion` | Llegadas | Refresh the "unknown" banner text after a reschedule. |
+| `estilo-recepcion` | Reprogramar | Link the slot error to its radio group with `aria-describedby`. |
+| `estilo-paciente-citas` | Citas | The link to book a replacement must respect `canBook`. |
+| `estilo-paciente-citas` | Revisión de agendar | A No-show replacement is not "seguimiento del caso"; use the replacement wording the screen already uses elsewhere. |
+
+## 5. Checks before every push
+
+```bash
+python scripts/front_quality_check.py
+npm --prefix app run typecheck
+npm --prefix app test
+npm --prefix app run build
+```
+
+If `python` does not exist on Windows, use `py`. The first command must report 0 errors, and the other three must end without errors. If you changed a Markdown file, also run `python scripts/trace_check.py`; it must report 0 errors.
+
+## 6. Prompt to paste in your Claude
+
+> Trabajo en el repositorio Proyecto_Hospital. Lee completo `teammates/tasks/handoff-2026-12-08-pr51-and-style.md` (o su versión en español en `espanol/teammates/tasks/handoff-2026-12-08-pr51-and-style.md`) y `teammates/tasks/front-quality.md`, y sigue la guía paso a paso, en orden, sin saltarte ni inventar pasos. Reglas que no rompes nunca:
+> - No tocas `espanol/DB/`, `app/server/`, `app/shared/`, `app/web/src/style.css` ni `app/web/src/ui/`.
+> - No cambias textos, datos, ids, roles ARIA ni comportamiento al dar estilo.
+> - Nada de archivos CSS, `style=""`, colores hexadecimales en TypeScript, `dark:`, `innerHTML`, aserciones `!` ni archivos de más de 150 líneas.
+> - Si el lienzo rompe una regla de calidad, gana la regla.
+> - No usas la marca `xd`.
+> - Nunca haces push forzado ni rebase, y agregas archivos por nombre.
+>
+> Antes de cada push corres las cuatro verificaciones de la sección 5. Si un paso no funciona como está escrito, o necesitas un dato, una ruta o una clase compartida que no existe, te detienes y me dices qué le tengo que preguntar al dueño. Empieza por la Tarea A, paso A1. El paso A2 y la Tarea B esperan a que el dueño me avise.
