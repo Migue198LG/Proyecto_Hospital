@@ -24,7 +24,7 @@ CREATE TABLE #ult (folio varchar(20) NULL, status nvarchar(60) NULL, paymentRefe
 CREATE TABLE #ultmsg (n int NOT NULL, msg nvarchar(2048) NULL);
 CREATE TABLE #esp (id smallint, code char(3), name nvarchar(80), price decimal(12,2));
 CREATE TABLE #doc (id int, name nvarchar(200), shift nvarchar(40), days nvarchar(200));
-CREATE TABLE #hor (startAt datetime2(3), endAt datetime2(3));
+CREATE TABLE #hor (startAt datetime2(3), endAt datetime2(3), roomId smallint NULL, room varchar(80) NULL); -- 041 agrega roomId y room al final xd
 CREATE TABLE #ordpac (n int IDENTITY(1,1) NOT NULL, x bit NULL);
 GO
 

@@ -984,3 +984,53 @@ Origin: http://localhost:3000
 ### Administrator (sign in as ADM-00001 first): a new temporary password for the receptionist account 7. Expected: 200 with role receptionist
 POST {{base}}/staff/admin/receptionist-accounts/7/temporary-password
 Origin: http://localhost:3000
+
+### 041 (block 4): doctor profile, patient record, service result and incomplete case (doctor session, hospital network) xd
+GET {{base}}/staff/doctor/profile
+###
+GET {{base}}/staff/doctor/patient-file/CIT-2026-000201?date=2026-12-08
+###
+GET {{base}}/staff/doctor/patients/1/service-results/701
+###
+GET {{base}}/staff/doctor/consultations/CIT-2026-000205/incomplete-case
+###
+GET {{base}}/staff/doctor/consultations?from=2026-12-01&to=2026-12-08
+###
+# Patient: choose the incomplete-consultation refund, and read the own account xd
+POST {{base}}/appointments/CIT-2026-000202/incomplete-refund
+Origin: http://localhost:3000
+###
+GET {{base}}/me
+###
+# Public payment (no session): both POST; every failed pair is the same 404 xd
+POST {{base}}/public/appointment-payment/lookup
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "folio": "CIT-2026-000300", "reference": "00000000000000000000" }
+###
+POST {{base}}/public/appointment-payment/pay
+Origin: http://localhost:3000
+Content-Type: application/json
+Idempotency-Key: 6f1c2a54-0b7e-4d0e-9a53-3b9f4f0c1b01
+
+{ "folio": "CIT-2026-000300", "reference": "00000000000000000000" }
+###
+# Former minor (public) and reception portal access xd
+POST {{base}}/auth/former-minor/lookup
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "curp": "FOMA050101HDFRRN03" }
+###
+POST {{base}}/auth/former-minor/activate
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "curp": "FOMA050101HDFRRN03", "email": "fabiola@correo.demo", "password": "una-clave-larga-123", "confirmPassword": "una-clave-larga-123" }
+###
+POST {{base}}/staff/reception/patients/7/portal-access
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "loginEmail": "sinc@correo.demo" }

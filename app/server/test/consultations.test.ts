@@ -188,6 +188,66 @@ describe('autosave with revision and atomic closure (D-30, RN-45)', () => {
   });
 });
 
+describe('the allergies of the consultation (041, item 6; D-120)', () => {
+  const read = (cookie: string, folio: string) => call('GET', `${D}/consultations/${folio}`, { cookie, from: INSIDE });
+
+  it('a repeat ignoring case is 400 ALLERGY_LINE_DUPLICATED and writes nothing', async () => {
+    const cookie = await doctor();
+    const r0 = (await start(cookie, C1)).body.revision as string;
+    const r = await save(cookie, C1, r0, { allergies: ['Penicilina', ' penicilina '] });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'ALLERGY_LINE_DUPLICATED');
+    const after = await read(cookie, C1);
+    assert.deepEqual(after.body.allergies, []);
+    assert.equal(after.body.revision, r0); // the rejected save did not move the revision
+  });
+
+  it('an absent list keeps the saved lines, [] clears them, and a new list replaces them in order', async () => {
+    const cookie = await doctor();
+    const r0 = (await start(cookie, C1)).body.revision as string;
+    const a = await save(cookie, C1, r0, { allergies: ['Penicilina', 'Nueces'] });
+    assert.equal(a.status, 200, JSON.stringify(a.body));
+    assert.deepEqual((await read(cookie, C1)).body.allergies, [{ lineNumber: 1, description: 'Penicilina' }, { lineNumber: 2, description: 'Nueces' }]);
+    const keep = await save(cookie, C1, a.body.revision); // the body has no allergies key
+    assert.equal(keep.status, 200);
+    assert.equal((await read(cookie, C1)).body.allergies.length, 2);
+    const cleared = await save(cookie, C1, keep.body.revision, { allergies: [] });
+    assert.equal(cleared.status, 200);
+    assert.deepEqual((await read(cookie, C1)).body.allergies, []);
+    const again = await save(cookie, C1, cleared.body.revision, { allergies: ['Látex'] });
+    assert.equal(again.status, 200);
+    assert.deepEqual((await read(cookie, C1)).body.allergies, [{ lineNumber: 1, description: 'Látex' }]);
+  });
+
+  it('more than 20 entries, a blank one, a too long one and a non-string are 400 VALIDATION_ERROR; exactly 20 is accepted', async () => {
+    const cookie = await doctor();
+    const r0 = (await start(cookie, C1)).body.revision as string;
+    const many = Array.from({ length: 21 }, (_, i) => `Alergia ${i}`);
+    for (const bad of [many, [''], ['  '], ['a'.repeat(201)], [7], 'Penicilina']) {
+      const r = await save(cookie, C1, r0, { allergies: bad });
+      assert.equal(r.status, 400, JSON.stringify(bad).slice(0, 40));
+      assert.equal(r.body.code, 'VALIDATION_ERROR');
+    }
+    assert.equal((await save(cookie, C1, r0, { allergies: many.slice(0, 20) })).status, 200);
+  });
+
+  it('the detail and the closed prescription show the allergies, the patientId and the outcome; closing copies the lines last saved', async () => {
+    const cookie = await doctor();
+    const r0 = (await start(cookie, C1)).body.revision as string;
+    const saved = await save(cookie, C1, r0, { allergies: ['Penicilina'] });
+    const detail = await read(cookie, C1);
+    assert.equal(detail.body.patientId, 1);
+    assert.deepEqual(detail.body.allergies, [{ lineNumber: 1, description: 'Penicilina' }]);
+    const ok = await close(cookie, C1, saved.body.revision);
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    const rx = await call('GET', `${D}/prescriptions/${C1}`, { cookie, from: INSIDE });
+    assert.equal(rx.status, 200, JSON.stringify(rx.body));
+    assert.equal(rx.body.patientId, 1);
+    assert.equal(rx.body.outcome, 'Alta');
+    assert.deepEqual(rx.body.allergies, [{ lineNumber: 1, description: 'Penicilina' }]);
+  });
+});
+
 describe('the final prescription: the doctor and its PDF (D-142)', () => {
   async function issue(folio: string): Promise<string> {
     const cookie = await doctor();

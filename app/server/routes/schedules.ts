@@ -58,7 +58,7 @@ export function parseScheduleBody(raw: unknown): ChangeScheduleRequest {
 
 const text = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 
-function blockItem(r: Record<string, unknown>): ScheduleBlockItem {
+export function blockItem(r: Record<string, unknown>): ScheduleBlockItem {
   return {
     blockId: Number(r.blockId), doctorId: Number(r.doctorId), weekday: Number(r.weekday), weekdayName: String(r.weekdayName), shift: r.shift as ScheduleBlockItem['shift'],
     startTime: String(r.startTime), endTime: String(r.endTime), roomId: Number(r.roomId), roomCode: String(r.roomCode), validFrom: String(r.validFrom), validTo: text(r.validTo),

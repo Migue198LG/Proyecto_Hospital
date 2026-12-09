@@ -288,3 +288,50 @@ describe('the guardian of an adult ward only reads (D-67; same rule as the datab
     assert.equal(listFreeBenefits(1, null).find((b) => b.folio === ORIGINAL_NO_SHOW)?.canBook, true);
   });
 });
+
+describe('the incomplete-consultation refund (D-79; 041)', () => {
+  const refund = (folio: string, cookie: string | null, origin?: string | null) => call('POST', `/api/appointments/${folio}/incomplete-refund`, { cookie, origin });
+
+  it('the patient chooses it: 200 with the case closed; a repeat is replayed true; staff is 403; no Origin is rejected', async () => {
+    const cookie = await patient();
+    const r = await refund(ORIGINAL_INCOMPLETE, cookie);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.caseState, 'closed');
+    assert.equal(r.body.choice, 'refund');
+    assert.equal(r.body.replayed, false);
+    assert.equal((await refund(ORIGINAL_INCOMPLETE, cookie)).body.replayed, true);
+    assert.equal((await refund(ORIGINAL_INCOMPLETE, await reception())).status, 403);
+    assert.equal((await refund(ORIGINAL_INCOMPLETE, cookie, null)).status, 403);
+  });
+
+  it('another patient\'s or an unknown folio is 404 APPOINTMENT_NOT_FOUND and a malformed one is 400', async () => {
+    const cookie = await patient();
+    const unknown = await refund('CIT-2026-999999', cookie);
+    assert.equal(unknown.status, 404);
+    assert.equal(unknown.body.code, 'APPOINTMENT_NOT_FOUND');
+    // Another patient's real folio (CIT-2026-000207, patient 3) answers exactly as the unknown one: same status, code and message, so its existence is not revealed
+    const other = await refund('CIT-2026-000207', cookie);
+    assert.equal(other.status, unknown.status);
+    assert.deepEqual(other.body, unknown.body);
+    assert.equal((await refund('bad', cookie)).status, 400);
+  });
+
+  it('after the follow-up was chosen (booked) the refund is 409 INCOMPLETE_CASE_NOT_AWAITING', async () => {
+    const cookie = await patient();
+    assert.equal((await book(ORIGINAL_INCOMPLETE, cookie, { doctorId: 1, startAt: startOn(10) })).status, 201);
+    const r = await refund(ORIGINAL_INCOMPLETE, cookie);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.code, 'INCOMPLETE_CASE_NOT_AWAITING');
+  });
+});
+
+describe('GET /api/me (041)', () => {
+  it('a patient reads the own account; staff is 403 and no session is 401', async () => {
+    const r = await call('GET', '/api/me', { cookie: await patient() });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.ok(r.body.loginEmail);
+    assert.ok(r.body.curp);
+    assert.equal((await call('GET', '/api/me', { cookie: await reception() })).status, 403);
+    assert.equal((await call('GET', '/api/me')).status, 401);
+  });
+});

@@ -22,7 +22,8 @@ GO
 CREATE TABLE #res (caso nvarchar(250) NOT NULL, ok bit NOT NULL);
 CREATE TABLE #ult (folio varchar(20) NULL, status nvarchar(60) NULL, price decimal(12,2) NULL, originalFolio varchar(20) NULL, reason varchar(24) NULL, startAt datetime2(3) NULL);
 CREATE TABLE #ben (folio varchar(20) NULL, reason varchar(24) NULL, patientId int NULL, specialtyId smallint NULL, specialty nvarchar(80) NULL, originalDoctorId int NULL,
-                   originalDoctor nvarchar(200) NULL, originalStartAt datetime2(3) NULL, openedAt datetime2(3) NULL, deadline datetime2(3) NULL, state varchar(14) NULL, freeFolio varchar(20) NULL, canBook bit NULL);
+                   originalDoctor nvarchar(200) NULL, originalStartAt datetime2(3) NULL, openedAt datetime2(3) NULL, deadline datetime2(3) NULL, state varchar(14) NULL, freeFolio varchar(20) NULL, canBook bit NULL,
+                   caseReason nvarchar(300) NULL, declaredBy varchar(12) NULL, choiceAt datetime2(3) NULL); -- 041 agrega las tres ultimas columnas xd
 CREATE TABLE #ordpac (n int IDENTITY(1,1) NOT NULL, x bit NULL);
 GO
 
@@ -126,7 +127,7 @@ BEGIN
     DECLARE @n int = 0, @msg nvarchar(2048) = N'';
     DELETE FROM #ben;
     BEGIN TRY
-        INSERT INTO #ben (folio, reason, patientId, specialtyId, specialty, originalDoctorId, originalDoctor, originalStartAt, openedAt, deadline, state, freeFolio, canBook)
+        INSERT INTO #ben (folio, reason, patientId, specialtyId, specialty, originalDoctorId, originalDoctor, originalStartAt, openedAt, deadline, state, freeFolio, canBook, caseReason, declaredBy, choiceAt)
         EXEC dbo.usp_listar_beneficios_gratuitos_con_referencia @cuenta, @pac, @ref;
     END TRY
     BEGIN CATCH

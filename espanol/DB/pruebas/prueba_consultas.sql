@@ -310,6 +310,30 @@ SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.partida_receta pr JOIN dbo.receta 
                 AND EXISTS (SELECT 1 FROM dbo.partida_receta pr JOIN dbo.receta r ON r.id_receta = pr.id_receta WHERE r.id_cita = @c2 AND pr.numero_linea = 1 AND pr.texto_medicamento = N'Naproxeno 500 mg') THEN 1 ELSE 0 END;
 EXEC #verificar N'Guardado: las lineas se reemplazan por completo', @ok, N'las lineas no son las del ultimo guardado';
 
+-- Alergias de la consulta (041, D-120): con @alergias se guardan; con el valor por omision (NULL) se conservan; con [] se borran; el comportamiento sin el parametro no cambia xd
+SET @rv = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE c.folio = @f2);
+SET @sql = CONCAT(@pref, N'@revision = ''', @rv, N''', @diagnostico = N''Lumbalgia mecánica'', @tratamiento = N''Analgésico y reposo'', @duracion = N''5 días'', @desenlace = N''Alta con tratamiento'', @medicamentos = N''',
+    REPLACE(N'[{"text":"Naproxeno 500 mg","instructions":"Cada 12 horas."}]', N'''', N''''''), N''', @servicios = N''[]'', @alergias = N''["Penicilina"]'';');
+EXEC #t N'Guardado (041): con @alergias se guarda la partida', @sql, 0;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.partida_alergia_receta pa JOIN dbo.receta r ON r.id_receta = pa.id_receta WHERE r.id_cita = @c2 AND pa.descripcion = N'Penicilina') = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'Guardado (041): la alergia queda como partida de la receta en curso', @ok, N'no quedo la partida';
+SET @rv = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE c.folio = @f2);
+SET @sql = CONCAT(@pref, N'@revision = ''', @rv, N''', @diagnostico = N''Lumbalgia mecánica'', @tratamiento = N''Analgésico y reposo'', @duracion = N''5 días'', @desenlace = N''Alta con tratamiento'', @medicamentos = N''',
+    REPLACE(N'[{"text":"Naproxeno 500 mg","instructions":"Cada 12 horas."}]', N'''', N''''''), N''', @servicios = N''[]'';');
+EXEC #t N'Guardado (041): sin @alergias (valor por omision) el guardado pasa igual que antes', @sql, 0;
+SET @ok = CASE WHEN (SELECT COUNT(*) FROM dbo.partida_alergia_receta pa JOIN dbo.receta r ON r.id_receta = pa.id_receta WHERE r.id_cita = @c2) = 1 THEN 1 ELSE 0 END;
+EXEC #verificar N'Guardado (041): sin @alergias la partida guardada se conserva', @ok, N'se perdio la partida';
+SET @rv = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE c.folio = @f2);
+SET @sql = CONCAT(@pref, N'@revision = ''', @rv, N''', @diagnostico = N''Lumbalgia mecánica'', @tratamiento = N''Analgésico y reposo'', @duracion = N''5 días'', @desenlace = N''Alta con tratamiento'', @medicamentos = N''',
+    REPLACE(N'[{"text":"Naproxeno 500 mg","instructions":"Cada 12 horas."}]', N'''', N''''''), N''', @servicios = N''[]'', @alergias = N''["Penicilina"," penicilina "]'';');
+EXEC #t N'Guardado (041): una alergia repetida da 51303', @sql, 51303;
+SET @rv = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE c.folio = @f2);
+SET @sql = CONCAT(@pref, N'@revision = ''', @rv, N''', @diagnostico = N''Lumbalgia mecánica'', @tratamiento = N''Analgésico y reposo'', @duracion = N''5 días'', @desenlace = N''Alta con tratamiento'', @medicamentos = N''',
+    REPLACE(N'[{"text":"Naproxeno 500 mg","instructions":"Cada 12 horas."}]', N'''', N''''''), N''', @servicios = N''[]'', @alergias = N''[]'';');
+EXEC #t N'Guardado (041): con [] se borran las partidas', @sql, 0;
+SET @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM dbo.partida_alergia_receta pa JOIN dbo.receta r ON r.id_receta = pa.id_receta WHERE r.id_cita = @c2) THEN 1 ELSE 0 END;
+EXEC #verificar N'Guardado (041): sin alergias la consulta cierra como antes (no deja partidas)', @ok, N'quedaron partidas';
+
 -- ===== Cierre: campos obligatorios, revision, cierre atomico y receta final xd
 SET @rv = (SELECT CONVERT(varchar(18), CAST(r.version_fila AS binary(8)), 1) FROM dbo.receta AS r JOIN dbo.cita AS c ON c.id_cita = r.id_cita WHERE c.folio = @f2);
 SET @r = DATEADD(minute, 20, @i2);

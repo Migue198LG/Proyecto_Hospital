@@ -137,6 +137,18 @@ export type ErrorCode =
   | 'SERVICE_RESCHEDULE_NOT_ALLOWED'
   | 'SERVICE_NOT_SELLABLE'
   | 'SERVICE_START_RULE'
+  // Doctor, patient and public routes (041_medico_paciente_publico.sql, block 51300-51319; D-24, D-68, D-79, D-137, D-139) xd
+  | 'PATIENT_RECORD_NOT_AVAILABLE'
+  | 'SERVICE_RESULT_NOT_FOUND'
+  | 'ALLERGY_LINE_DUPLICATED'
+  | 'INCOMPLETE_CASE_NOT_FOUND'
+  | 'INCOMPLETE_CASE_NOT_AWAITING'
+  | 'INCOMPLETE_CASE_NO_PAYMENT'
+  | 'PUBLIC_PAYMENT_NOT_FOUND'
+  | 'FORMER_MINOR_NOT_ELIGIBLE'
+  | 'PORTAL_ACCESS_NOT_ALLOWED'
+  | 'RECORD_APPOINTMENT_NOT_FOUND'
+  | 'RECORD_NOT_OPEN'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -174,6 +186,9 @@ export interface Doctor {
 export interface Slot {
   startAt: string;
   endAt: string;
+  /** Room of the doctor's schedule block for that start (041, item 12); null when the database gives none. room reads like the other room fields: "Consultorio 101" xd */
+  roomId: number | null;
+  room: string | null;
 }
 
 /** GET /api/demo/patients (demo only: there is no login yet) */
@@ -212,6 +227,13 @@ export interface PatientAppointment {
   paymentReference: string | null;
   paymentDeadline: string | null;
   price: number;
+  /** 041 (P18, item 13): when the online payment was verified, null if not paid */
+  paidAt: string | null;
+  doctorId: number;
+  specialtyId: number;
+  /** When the appointment was canceled and the fixed text of who canceled it (not the doctor's free reason, open question 3); both null otherwise */
+  cancelledAt: string | null;
+  cancellationReason: string | null;
 }
 
 /** GET /api/staff/doctor-agenda?doctorId=&date=YYYY-MM-DD (hospital network only) */
@@ -530,10 +552,12 @@ export interface ArrivalRegistryItem {
   windowState: 'arrived' | 'before' | 'open' | 'closed' | 'not_applicable';
 }
 
-/** GET /api/staff/doctor/consultations?date=YYYY-MM-DD (doctor of the session, hospital network only): "Por cerrar" is consultationState 'to_close' (D-57); no consultation content xd */
+/** GET /api/staff/doctor/consultations?date=YYYY-MM-DD or ?from=&to= (041: a range with no day limit, no carry-over; doctor of the session, hospital network only): "Por cerrar" is consultationState 'to_close' (D-57); no consultation content xd */
 export interface DoctorConsultationItem {
   appointmentId: number;
   folio: string;
+  /** 041 (item 9): the patient's id, to open the record */
+  patientId: number;
   patient: string;
   isMinor: boolean;
   startAt: string;
@@ -779,6 +803,11 @@ export interface MedicationLine {
   text: string;
   instructions: string;
 }
+/** An allergy line of the consultation (041, item 6) xd */
+export interface AllergyLine {
+  lineNumber: number;
+  description: string;
+}
 /** Services the doctor indicates are plain text lines of the prescription, never an order (D-77) xd */
 export interface ServiceLine {
   text: string;
@@ -788,6 +817,8 @@ export interface ServiceLine {
 /** The consultation of the assigned doctor. revision is an opaque text token ('0x' and 16 hex digits): the screen only echoes it back xd */
 export interface ConsultationDetail {
   folio: string;
+  /** 041 (item 9) */
+  patientId: number;
   patient: string;
   birthDate: string;
   ageYears: number;
@@ -818,6 +849,8 @@ export interface ConsultationDetail {
   alreadyStarted: boolean | null;
   medications: MedicationLine[];
   services: ServiceLine[];
+  /** 041 (item 6): the allergies this consultation adds; they enter the patient's record as clinician entries at closure (D-120) */
+  allergies: AllergyLine[];
 }
 
 /** PUT /api/staff/doctor/consultations/:folio (autosave). A stale revision is 409 CONSULTATION_STALE_REVISION and nothing is written xd */
@@ -833,6 +866,8 @@ export interface SaveConsultationRequest {
   outcome: string | null;
   medications: MedicationLine[];
   services: ServiceLine[];
+  /** 041 (item 6): the allergy descriptions this consultation adds. Absent keeps what is saved; [] clears this consultation's lines; at most 20, each 1-200 characters, no duplicates ignoring case */
+  allergies?: string[];
 }
 export interface SaveConsultationResponse {
   revision: string;
@@ -881,6 +916,10 @@ export interface PrescriptionView {
   prescriptionFolio: string;
   issuedAt: string;
   appointmentFolio: string;
+  /** 041 (item 9) */
+  patientId: number;
+  /** 041 (item 7): the outcome (desenlace) the doctor wrote; the PDF does not print it (RF-12) */
+  outcome: string | null;
   specialty: string;
   doctor: string;
   doctorLicense: string;
@@ -895,6 +934,8 @@ export interface PrescriptionView {
   observations: string | null;
   medications: MedicationLine[];
   services: ServiceLine[];
+  /** 041 (item 6): the allergies this consultation added */
+  allergies: AllergyLine[];
 }
 
 // ---- Cashier, administrator and doctor-log routes (SPEC-015, SPEC-017, SPEC-018 minimum; migrations 011, 012 and 020), lane L6. Mounted under
@@ -1493,6 +1534,12 @@ export interface FreeBenefitItem {
   freeFolio: string | null;
   /** True when the caller may book it now: state available and the caller is the patient, the guardian of a minor, or reception; the guardian of an adult only reads it */
   canBook: boolean;
+  /** 041 (item 8): the reason of the incomplete care (the fixed text when the system declared it, D-79); null for a No-show */
+  caseReason: string | null;
+  /** Who opened the case: the system (24-hour window, or a No-show), reception or the doctor */
+  declaredBy: 'system' | 'receptionist' | 'doctor';
+  /** When the patient chose the refund or the follow-up; null while undecided */
+  choiceAt: string | null;
 }
 
 /** POST /api/appointments/:folio/free-appointment (the folio is the original's) and POST /api/staff/appointments/:folio/free-appointment: person and specialty come from the original; patientId is only a selector among the session's patients */
@@ -1570,4 +1617,139 @@ export interface DoctorPrescriptionListItem {
   treatmentDuration: string;
   observations: string | null;
   medications: Array<{ lineNumber: number; text: string; instructions: string }>;
+}
+
+// ---- Doctor's own profile and patient record, the patient's account, the public payment page and the former-minor activation (041_medico_paciente_publico.sql; block 4) xd
+
+/** GET /api/staff/doctor/profile (D-121): the signed-in doctor's data and current and future schedule, read-only; e-mail and phone change through PATCH /api/staff/me/contact.
+ * Field names and nesting are the ones of the front contract adopted from Diego's branch (d0eeeb7); the optional fields are additions of block 4 (see the PR body). */
+export interface DoctorProfile {
+  identifier: string;
+  fullName: string;
+  specialty: string;
+  license: string;
+  curp: string;
+  employeeNumber: string;
+  hiredOn: string;
+  seesMinors: boolean;
+  email: string | null;
+  phone: string | null;
+  schedule: Array<{
+    weekday: number; weekdayName: string; shift: string; startTime: string; endTime: string; roomCode: string; validFrom: string; validTo: string | null; isCurrent: boolean;
+    /** Block 4 addition: ids the schedule view of reception already uses */
+    blockId?: number; roomId?: number; isFuture?: boolean;
+  }>;
+  /** Block 4 addition */
+  specialtyId?: number;
+}
+
+/** GET /api/staff/doctor/patient-file/:folio?date=YYYY-MM-DD (UI-D03; D-24, D-61, D-122, D-142): the read-only record of the patient of one of the doctor's appointments, open from 24 hours
+ * before that paid appointment until its consultation ends or its clinical window closes. A previous consultation carries its prescription folio only when the requesting doctor issued it;
+ * other doctors' prescriptions are never sent. Field names and nesting are the ones of the front contract adopted from Diego's branch (d0eeeb7); the optional fields are additions of block 4. */
+export interface DoctorPatientFile {
+  header: {
+    patientId: number; fullName: string; birthDate: string; age: number; gender: string | null; bloodType: string | null;
+    /** Block 4 addition: 'unknown' | 'none_known' | 'recorded' */
+    allergyState?: 'unknown' | 'none_known' | 'recorded';
+    /** Block 4 addition: end of the access window of this appointment */
+    accessUntil?: string;
+  };
+  health: Array<{ kind: 'allergy' | 'condition' | 'measurement'; description: string; source: string; recordedAt: string; active: boolean }>;
+  consultations: Array<{
+    appointmentFolio: string; startAt: string; specialty: string; doctor: string; prescriptionFolio: string | null;
+    /** Block 4 additions: the diagnosis only of the doctor's own prescription (D-142), the status text and its code (6 attended, 8 incomplete care: metadata only, D-42) */
+    diagnosis?: string | null; status?: string; statusCode?: number;
+  }>;
+  results: Array<{
+    requestId: number; reservationFolio: string; service: string; laboratory: string; startAt: string; generatedAt: string; version: number;
+    summary: string | null; isSimulated: boolean;
+  }>;
+}
+
+/** GET /api/staff/doctor/consultations/:folio/incomplete-case: who declared the incomplete care, when and why (D-57, D-81, D-140); works without a prescription */
+export interface IncompleteCaseDetail {
+  folio: string;
+  declaredBy: 'system' | 'receptionist' | 'doctor';
+  declaredByName: string | null;
+  declaredAt: string;
+  reason: string;
+  careProvided: 'none' | 'partial' | null;
+  caseState: 'awaiting_choice' | 'closed';
+}
+
+/** POST /api/appointments/:folio/incomplete-refund (no body): the patient chooses the 100 % refund of an incomplete consultation (D-79); a repeat answers the same with replayed true */
+export interface IncompleteRefundResult {
+  folio: string;
+  caseState: 'closed';
+  choice: 'refund';
+  choiceAt: string;
+  refundAmount: number;
+  refundState: string;
+  replayed: boolean;
+}
+
+/** GET /api/me: the signed-in patient's own account data (item 11); never cached */
+export interface OwnPatientAccount {
+  patientId: number;
+  fullName: string;
+  birthDate: string;
+  curp: string;
+  loginEmail: string;
+  contactEmail: string | null;
+  phone: string | null;
+}
+
+/** POST /api/public/appointment-payment/lookup body: both the folio and the 20-digit payment reference are needed (D-139). Any failed pair is the same 404 PUBLIC_PAYMENT_NOT_FOUND */
+export interface PublicPaymentLookupRequest {
+  folio: string;
+  reference: string;
+}
+/** Only the amount, the deadline and the state: never a name, doctor, specialty or time (D-139) */
+export interface PublicPaymentStatus {
+  amount: number;
+  currency: 'MXN';
+  paymentDeadline: string;
+  status: 'pending' | 'paid' | 'expired' | 'canceled';
+}
+/** POST /api/public/appointment-payment/pay body, with the Idempotency-Key header; simulate 'declined' writes nothing (D-138) */
+export interface PublicPaymentPayRequest extends PublicPaymentLookupRequest {
+  simulate?: 'declined';
+}
+export interface PublicPaymentResult {
+  outcome: PaymentOutcome;
+  status: PublicPaymentStatus['status'];
+  amount: number;
+  currency: 'MXN';
+  paidAt: string | null;
+}
+
+/** POST /api/auth/former-minor/lookup (public, "Active su cuenta", D-68): outcome by CURP; fullName and birthDate only when eligible */
+export interface FormerMinorLookupRequest {
+  curp: string;
+}
+export interface FormerMinorLookup {
+  outcome: 'no_record' | 'account_exists' | 'under_18' | 'never_linked' | 'eligible';
+  fullName?: string;
+  birthDate?: string;
+}
+/** POST /api/auth/former-minor/activate (public): the person chooses their own password, so no change is forced (D-150 does not apply) */
+export interface ActivateFormerMinorRequest {
+  curp: string;
+  email: string;
+  password: string;
+  confirmPassword?: string;
+  phone?: string | null;
+  gender?: PatientGender | null;
+}
+
+/** POST /api/staff/reception/patients/:patientId/portal-access body: reception enables the portal of an existing adult record without an account (D-137), after verifying an official identification at the desk (not recorded here, open question 16) */
+export interface EnablePortalAccessRequest {
+  loginEmail: string;
+}
+/** 200 with Cache-Control: no-store; the temporary password is shown once and the account must change it at its first sign-in (D-150, D-136) */
+export interface PortalAccessEnabled {
+  patientId: number;
+  fullName: string;
+  loginEmail: string;
+  temporaryPassword: string;
 }

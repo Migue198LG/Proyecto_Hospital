@@ -29,6 +29,7 @@ interface MockAccount {
   reactivatedAt: string | null;
   hash: string;
   mustChange: boolean; // D-150: password set by someone else, not yet changed by its owner xd
+  curp?: string; // patient accounts created in this process (041, GET /api/me); the seeds read theirs from SEED_CURP xd
 }
 
 interface MockSession {
@@ -242,6 +243,12 @@ export async function updateOwnContact(tokenHash: Buffer, email: string | null, 
   account.phone = phone;
 }
 
+// The contact data the account itself keeps (what updateOwnContact writes), for the mock doctor profile; null when none was set xd
+export async function ownStaffContact(accountId: number): Promise<{ email: string | null; phone: string | null; createdAt: string } | null> {
+  const a = (await load()).find((x) => x.id === accountId);
+  return a ? { email: a.contactEmail, phone: a.phone, createdAt: a.createdAt } : null;
+}
+
 export async function listReceptionistAccounts(): Promise<ReceptionistAccountItem[]> {
   return (await load())
     .filter((a) => a.role === 'receptionist')
@@ -374,7 +381,10 @@ export async function isAccessTaken(access: string): Promise<boolean> {
 }
 
 // A11: the patient that reception registers with a login e-mail becomes a patient account of this mock, flagged by D-150; patientId is the one regMock gave xd
-export async function addCreatedPatientAccount(p: { patientId: number; loginEmail: string; fullName: string; birthDate: string; passwordHash: string }): Promise<{ accountId: number }> {
+// mustChange is true for a password someone else set (reception's registration and portal enabling, D-150, D-136); the former-minor activation passes false because the
+// person chose their own password (041). curp feeds GET /api/me. Block 5 unifies the mock patient lists (critique B5): this account and regMock/minorsMock records will
+// then hang from one list xd
+export async function addCreatedPatientAccount(p: { patientId: number; loginEmail: string; fullName: string; birthDate: string; passwordHash: string; mustChange?: boolean; curp?: string }): Promise<{ accountId: number }> {
   if (!p.passwordHash.startsWith('$argon2id$')) throw new AppError('VALIDATION_ERROR');
   const all = await load();
   if (all.some((a) => normalize(a.access) === normalize(p.loginEmail))) throw new AppError('EMAIL_TAKEN');
@@ -382,9 +392,33 @@ export async function addCreatedPatientAccount(p: { patientId: number; loginEmai
   all.push({
     id, role: 'patient', access: p.loginEmail.trim().toLowerCase(), identifier: null, displayName: p.fullName, active: true, patientId: p.patientId, employeeId: null, doctorId: null,
     patients: [{ patientId: p.patientId, name: p.fullName, birthDate: p.birthDate, isOwn: true, isMinor: false }],
-    contactEmail: null, phone: null, createdAt: new Date().toISOString(), deactivatedAt: null, reactivatedAt: null, hash: p.passwordHash, mustChange: true, // D-150 xd
+    contactEmail: null, phone: null, createdAt: new Date().toISOString(), deactivatedAt: null, reactivatedAt: null, hash: p.passwordHash, mustChange: p.mustChange ?? true, // D-150 xd
+    ...(p.curp === undefined ? {} : { curp: p.curp }),
   });
   return { accountId: id };
+}
+
+// True when an account of this mock is already linked to the patient record (041: the portal enabling and the former-minor lookup ask before they write) xd
+export async function hasPatientAccount(patientId: number): Promise<boolean> {
+  return (await load()).some((a) => a.role === 'patient' && a.patientId === patientId);
+}
+
+// CURP of the seeded patient records (the same values registrationMock and minorsMock use for them) xd
+const SEED_CURP: Record<number, string> = { 1: 'PADA900515HDFRRN01', 3: 'DEMI850101HDFMNC03' };
+
+// GET /api/me (041, usp_cuenta_propia_paciente): the account's own data; a role other than patient or an inactive account is ACCOUNT_ACTION_NOT_ALLOWED (51079), a patient account
+// with no patient record linked is PATIENT_ACCESS_DENIED (51082) xd
+export async function ownPatientAccount(accountId: number): Promise<{ accountId: number; patientId: number; fullName: string; birthDate: string; curp: string; loginEmail: string; contactEmail: string | null; phone: string | null }> {
+  const a = (await load()).find((x) => x.id === accountId);
+  if (!a || a.role !== 'patient' || !a.active) throw new AppError('ACCOUNT_ACTION_NOT_ALLOWED');
+  const own = a.patients.find((p) => p.isOwn);
+  if (a.patientId === null || !own) throw new AppError('PATIENT_ACCESS_DENIED');
+  return { accountId: a.id, patientId: a.patientId, fullName: own.name, birthDate: own.birthDate, curp: a.curp ?? SEED_CURP[a.patientId] ?? '', loginEmail: a.access, contactEmail: a.contactEmail, phone: a.phone };
+}
+
+// CURP a registered doctor was created with (the doctor's own profile in mock mode) xd
+export function registeredCurp(employeeId: number): string | undefined {
+  return registered.get(employeeId)?.curp;
 }
 
 // D-136, D-149: a new temporary password for an existing account, with the order of checks of usp_emitir_contrasena_temporal_con_referencia: hash format, actor

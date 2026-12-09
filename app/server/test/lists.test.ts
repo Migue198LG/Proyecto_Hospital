@@ -215,3 +215,69 @@ describe('shared PDF helper', () => {
     assert.ok(pdfText(buf).includes('Valor'));
   });
 });
+
+describe('the doctor consultations range (041)', () => {
+  const LIST = '/api/staff/doctor/consultations';
+  const shift = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+  it('from and to give a range with patientId in every row, and a row outside the range is excluded', async () => {
+    const doctor = await login('DOC-MGE-00001', INSIDE);
+    const d = today();
+    const inRange = await call('GET', `${LIST}?from=${d}&to=${d}`, { cookie: doctor, from: INSIDE });
+    assert.equal(inRange.status, 200, JSON.stringify(inRange.body));
+    assert.ok(inRange.body.length > 0, 'the seeded day must have consultations, or the loop below proves nothing');
+    for (const row of inRange.body) {
+      assert.equal(typeof row.patientId, 'number');
+      assert.equal(row.startAt.slice(0, 10), d);
+    }
+    // A range that starts after the day, and one that ends before it, leave out every row of the day (the other end of each range stays open)
+    const folios = new Set(inRange.body.map((r: any) => r.folio));
+    const after = await call('GET', `${LIST}?from=${shift(d, 1)}`, { cookie: doctor, from: INSIDE });
+    const before = await call('GET', `${LIST}?to=${shift(d, -1)}`, { cookie: doctor, from: INSIDE });
+    assert.equal(after.status, 200);
+    assert.equal(before.status, 200);
+    for (const row of [...after.body, ...before.body]) assert.ok(!folios.has(row.folio), `${row.folio} is outside the range`);
+  });
+
+  it('from after to is PERIOD_INVALID; date together with from is 400', async () => {
+    const doctor = await login('DOC-MGE-00001', INSIDE);
+    const d = today();
+    const bad = await call('GET', `${LIST}?from=2026-12-31&to=2026-01-01`, { cookie: doctor, from: INSIDE });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.body.code, 'PERIOD_INVALID');
+    assert.equal((await call('GET', `${LIST}?date=${d}&from=${d}`, { cookie: doctor, from: INSIDE })).status, 400);
+  });
+});
+
+describe('the new appointment-list and slot fields (041, items 12, 13 and P18)', () => {
+  it('the patient appointments carry doctorId, specialtyId, paidAt, cancelledAt and cancellationReason', async () => {
+    const cookie = await login('paciente.demo@correo.demo');
+    const r = await call('GET', '/api/patients/1/appointments', { cookie });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.ok(r.body.length > 0);
+    for (const a of r.body) {
+      for (const k of ['doctorId', 'specialtyId', 'paidAt', 'cancelledAt', 'cancellationReason']) assert.ok(k in a, `${a.folio} lacks ${k}`);
+      assert.ok(a.doctorId > 0 && a.specialtyId > 0, a.folio);
+    }
+    const byFolio = Object.fromEntries(r.body.map((a: any) => [a.folio, a]));
+    const paid = byFolio['CIT-2026-000110']; // paid, still to attend
+    assert.ok(Date.parse(paid.paidAt) > 0);
+    assert.equal(paid.cancelledAt, null);
+    assert.equal(paid.cancellationReason, null);
+    const canceled = byFolio['CIT-2026-000098']; // canceled by the patient
+    assert.equal(canceled.cancellationReason, 'Cancelada por el paciente');
+    assert.ok(Date.parse(canceled.cancelledAt) > 0);
+  });
+
+  it('the slots carry the room of the schedule block that covers each start', async () => {
+    const date = startOn(9).slice(0, 10);
+    const r = await call('GET', `/api/doctors/1/slots?date=${date}`);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.ok(r.body.length > 0);
+    for (const s of r.body) {
+      assert.ok('roomId' in s && 'room' in s);
+      assert.ok((s.roomId === null && s.room === null) || (typeof s.roomId === 'number' && /^Consultorio /.test(s.room)), JSON.stringify(s));
+    }
+    assert.ok(r.body.some((s: any) => typeof s.roomId === 'number'), 'at least one slot has the room of its block');
+  });
+});

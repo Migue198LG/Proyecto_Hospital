@@ -5,6 +5,7 @@ import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { getPool, sql } from '../db.js';
 import { VIEW_ARRIVAL_REGISTRY, VIEW_DOCTOR_CONSULTATIONS, VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN } from '../dbNames.js';
+import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
 import { toOffsetIso } from '../time.js';
 import { parseDateText } from './catalog.js';
@@ -63,22 +64,11 @@ export function carryOverSince(date: string, now: Date = new Date()): Date | nul
   return toOffsetIso(now).slice(0, 10) === date ? new Date(now.getTime() - 24 * 60 * 60 * 1000) : null;
 }
 
-// GET /api/staff/doctor/consultations?date=YYYY-MM-DD: only the consultations of the doctor of the session, filtered by the session's institutional identifier,
-// never by a value from the client (D-87) xd
-listsRouter.get('/doctor/consultations', requireStaffRole('doctor'), async (req, res) => {
-  const date = parseDateText(req.query.date);
-  if (config.useMocks) return res.json(mocks.listDoctorConsultations(date));
-  const result = await (await getPool())
-    .request()
-    .input('identificador', sql.VarChar(20), req.actor!.identifier)
-    .input('fecha', sql.Date, day(date))
-    .input('desde', sql.DateTime2, carryOverSince(date))
-    .query(
-      `SELECT appointmentId, folio, patient, isMinor, startAt, endAt, localDate, room, statusCode, [status], isFree, arrivedAt, consultationState FROM ${VIEW_DOCTOR_CONSULTATIONS} WHERE ${VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN} = @identificador AND (localDate = @fecha OR (@desde IS NOT NULL AND localDate < @fecha AND consultationState = 'to_close' AND startAt >= @desde)) ORDER BY startAt, appointmentId`,
-    );
-  const items: DoctorConsultationItem[] = result.recordset.map((r) => ({
+function toDoctorItem(r: Record<string, any>): DoctorConsultationItem {
+  return {
     appointmentId: Number(r.appointmentId),
     folio: r.folio,
+    patientId: Number(r.patientId),
     patient: r.patient,
     isMinor: Boolean(r.isMinor),
     startAt: iso(r.startAt),
@@ -90,6 +80,42 @@ listsRouter.get('/doctor/consultations', requireStaffRole('doctor'), async (req,
     isFree: Boolean(r.isFree),
     arrivedAt: isoOrNull(r.arrivedAt),
     consultationState: r.consultationState,
-  }));
-  res.json(items);
+  };
+}
+
+const DOCTOR_COLUMNS = 'appointmentId, folio, patientId, patient, isMinor, startAt, endAt, localDate, room, statusCode, [status], isFree, arrivedAt, consultationState';
+
+// GET /api/staff/doctor/consultations?date=YYYY-MM-DD or ?from=YYYY-MM-DD&to=YYYY-MM-DD: only the consultations of the doctor of the session, filtered by the session's institutional
+// identifier, never by a value from the client (D-87). ?date keeps the carry-over of the "to close" rows of the last 24 hours. ?from and ?to (either may be missing) are a range
+// of local days with no day limit and no carry-over (041, item 3); from after to is PERIOD_INVALID (the read is a SELECT on a view, so the order is checked here); date with
+// from or to is VALIDATION_ERROR xd
+listsRouter.get('/doctor/consultations', requireStaffRole('doctor'), async (req, res) => {
+  const ranged = req.query.from !== undefined || req.query.to !== undefined;
+  if (ranged && req.query.date !== undefined) throw new AppError('VALIDATION_ERROR');
+  if (ranged) {
+    const from = req.query.from === undefined ? null : parseDateText(req.query.from);
+    const to = req.query.to === undefined ? null : parseDateText(req.query.to);
+    if (from !== null && to !== null && from > to) throw new AppError('PERIOD_INVALID');
+    if (config.useMocks) return res.json(mocks.listDoctorConsultationsRange(from, to));
+    const result = await (await getPool())
+      .request()
+      .input('identificador', sql.VarChar(20), req.actor!.identifier)
+      .input('desde_fecha', sql.Date, from === null ? null : day(from))
+      .input('hasta_fecha', sql.Date, to === null ? null : day(to))
+      .query(
+        `SELECT ${DOCTOR_COLUMNS} FROM ${VIEW_DOCTOR_CONSULTATIONS} WHERE ${VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN} = @identificador AND (@desde_fecha IS NULL OR localDate >= @desde_fecha) AND (@hasta_fecha IS NULL OR localDate <= @hasta_fecha) ORDER BY startAt, appointmentId`,
+      );
+    return res.json(result.recordset.map(toDoctorItem));
+  }
+  const date = parseDateText(req.query.date);
+  if (config.useMocks) return res.json(mocks.listDoctorConsultations(date));
+  const result = await (await getPool())
+    .request()
+    .input('identificador', sql.VarChar(20), req.actor!.identifier)
+    .input('fecha', sql.Date, day(date))
+    .input('desde', sql.DateTime2, carryOverSince(date))
+    .query(
+      `SELECT ${DOCTOR_COLUMNS} FROM ${VIEW_DOCTOR_CONSULTATIONS} WHERE ${VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN} = @identificador AND (localDate = @fecha OR (@desde IS NOT NULL AND localDate < @fecha AND consultationState = 'to_close' AND startAt >= @desde)) ORDER BY startAt, appointmentId`,
+    );
+  res.json(result.recordset.map(toDoctorItem));
 });

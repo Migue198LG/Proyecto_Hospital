@@ -1,8 +1,11 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
-import type { AppointmentReceiptData, ArrivalRegistryItem, DoctorConsultationItem, AppointmentPaymentDetail, ArrivalItem, CancelAppointmentResponse, CancellationPreview, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, PayAppointmentResponse, PaymentState, Slot, Specialty } from '../shared/contract.js';
+import type { PublicPaymentResult, PublicPaymentStatus, AppointmentReceiptData, ArrivalRegistryItem, DoctorConsultationItem, AppointmentPaymentDetail, ArrivalItem, CancelAppointmentResponse, CancellationPreview, CreateCancellationRequest, CreateCancellationResponse, DecideCancellationRequest, DecideCancellationResponse, DoctorCancellationRequestItem, ReceptionCancellationRequestItem, RecentCancellationItem, RefundItem, RegisterArrivalRequest, RegisterArrivalResponse, BookAppointmentRequest, BookAppointmentResponse, DemoPatient, Doctor, DoctorAgendaItem, ReceptionFollowUpItem, PatientAppointment, PayAppointmentResponse, PaymentState, Slot, Specialty } from '../shared/contract.js';
 import { config } from './config.js';
 import { AppError } from './errors.js';
 import { toOffsetIso } from './time.js';
+
+// The appointment as the mock stores it; the five fields of 041 (paidAt, doctorId, specialtyId, cancelledAt, cancellationReason) are derived when it is listed xd
+type MockAppointment = Omit<PatientAppointment, 'paidAt' | 'doctorId' | 'specialtyId' | 'cancelledAt' | 'cancellationReason'>;
 
 // All names below are fictional. Used only when USE_MOCKS=true. xd
 
@@ -103,10 +106,10 @@ const overlapsBooked = (doctorId: number, startMs: number) =>
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const localClock = (date: string, minutes: number) => `${date}T${pad2(Math.floor(minutes / 60) % 24)}:${pad2(minutes % 60)}:00-06:00`;
 
-export function listSlots(doctorId: number, date: string): Slot[] {
+export function listSlots(doctorId: number, date: string): Array<Omit<Slot, 'roomId' | 'room'>> {
   const doctor = doctors.find((d) => d.id === doctorId);
   if (!doctor || !doctor.days.includes(weekdayOf(date))) return [];
-  const out: Slot[] = [];
+  const out: Array<Omit<Slot, 'roomId' | 'room'>> = [];
   // Starts every 30 min while the whole 120-min block fits in the shift; overlapping starts are allowed (D-32). xd
   for (let m = doctor.from * 60; m + DURATION_MIN <= doctor.to * 60; m += 30) {
     const startAt = localClock(date, m);
@@ -153,6 +156,7 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
     paymentDeadline: toOffsetIso(new Date(now.getTime() + 8 * 3600 * 1000)), // 8-hour payment window shown in the Paciente canvas (UI-P04) xd
     price: specialty.price,
   };
+  publicLines.set(result.folio, { reference: result.paymentReference, deadline: result.paymentDeadline });
   booked.push({
     patientId: patient.id,
     doctorId: doctor.id,
@@ -174,7 +178,7 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
 }
 
 // Fixed fictional history plus the bookings made during this run (newest first). xd
-const history: { patientId: number; appointment: PatientAppointment }[] = [
+const history: { patientId: number; appointment: MockAppointment }[] = [
   {
     patientId: 1,
     appointment: { folio: 'CIT-2026-000101', specialty: 'Medicina general', doctor: 'Dr. Demo Uno', startAt: '2026-09-14T09:00:00-06:00', endAt: '2026-09-14T11:00:00-06:00', room: 'Consultorio 2', status: 'Atendida', paymentReference: null, paymentDeadline: null, price: 500 },
@@ -192,10 +196,10 @@ const history: { patientId: number; appointment: PatientAppointment }[] = [
     appointment: { folio: 'CIT-2026-000105', specialty: 'Pediatría', doctor: 'Dra. Demo Tres', startAt: '2026-10-06T09:00:00-06:00', endAt: '2026-10-06T11:00:00-06:00', room: 'Consultorio 3', status: 'Atendida', paymentReference: null, paymentDeadline: null, price: 600 },
   },
 ];
-const booked: { patientId: number; doctorId: number; startMs: number; appointment: PatientAppointment }[] = [];
+const booked: { patientId: number; doctorId: number; startMs: number; appointment: MockAppointment }[] = [];
 // Paid appointments of patient 1 relative to now, so each refund band and the "already started" error can be tried (RN-07) xd
 const HALF_HOUR = 30 * 60_000;
-function relativePaid(folio: string, hoursAhead: number, status = 'Pagada pendiente por atender'): { patientId: number; appointment: PatientAppointment } {
+function relativePaid(folio: string, hoursAhead: number, status = 'Pagada pendiente por atender'): { patientId: number; appointment: MockAppointment } {
   const start = new Date(Math.round((Date.now() + hoursAhead * 3_600_000) / HALF_HOUR) * HALF_HOUR);
   return {
     patientId: 1,
@@ -205,18 +209,36 @@ function relativePaid(folio: string, hoursAhead: number, status = 'Pagada pendie
 history.push(relativePaid('CIT-2026-000111', 60), relativePaid('CIT-2026-000112', 36), relativePaid('CIT-2026-000113', 12), relativePaid('CIT-2026-000114', -1));
 
 
+// 041 (P18, item 13): paidAt, doctorId, specialtyId, cancelledAt and cancellationReason. The reason is the fixed text of who canceled, never the doctor's free reason (open question 3);
+// a seeded paid appointment with no payment made in this process reads as paid three days before its start xd
+const cancelledAtOf = new Map<string, string>([['CIT-2026-000098', '2026-08-01T10:00:00.000-06:00']]);
+function derivedFields(a: MockAppointment): Pick<PatientAppointment, 'paidAt' | 'doctorId' | 'specialtyId' | 'cancelledAt' | 'cancellationReason'> {
+  const status = effectiveStatus(a);
+  const paid = paymentStateOf(a) === 'paid';
+  const paidMs = paidAtMs.get(a.folio);
+  const canceled = status.startsWith('Cancelada');
+  return {
+    paidAt: paid ? toOffsetIso(new Date(paidMs ?? Date.parse(a.startAt) - 3 * 86_400_000)) : null,
+    doctorId: doctors.find((d) => d.name === a.doctor)?.id ?? 0,
+    specialtyId: specialties.find((sp) => sp.name === a.specialty)?.id ?? 0,
+    cancelledAt: canceled ? cancelledAtOf.get(a.folio) ?? (a.paymentDeadline ?? a.startAt) : null,
+    cancellationReason: canceled ? status : null,
+  };
+}
+
 export function listPatientAppointments(patientId: number): PatientAppointment[] {
   return [...history, ...booked]
     .filter((e) => e.patientId === patientId)
-    .map((e) => e.appointment)
+    // The stored object itself is returned, with the derived fields refreshed on it: the tests move a deadline on the objects the mock lists xd
+    .map((e) => Object.assign(e.appointment, derivedFields(e.appointment)))
     .sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
 }
 
 // Fictional staff data for the hospital-network routes xd
 export function listDoctorAgenda(_doctorId: number, date: string): DoctorAgendaItem[] {
   return [
-    { folio: 'CIT-DEMO-0001', patient: 'Paciente Demo Adulto', startAt: `${date}T09:00:00-06:00`, endAt: `${date}T09:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
-    { folio: 'CIT-DEMO-0002', patient: 'Paciente Demo Menor', startAt: `${date}T11:00:00-06:00`, endAt: `${date}T11:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
+    { folio: 'CIT-2026-000201', patient: 'Paciente Demo Adulto', startAt: `${date}T09:00:00-06:00`, endAt: `${date}T09:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
+    { folio: 'CIT-2026-000204', patient: 'Paciente Demo Menor', startAt: `${date}T11:00:00-06:00`, endAt: `${date}T11:30:00-06:00`, room: 'Consultorio 101', status: 'Pagada' },
   ];
 }
 
@@ -271,7 +293,7 @@ export function registerArrival(req: RegisterArrivalRequest): RegisterArrivalRes
 // ---- Cancellation and refunds (SPEC-013), same bands, rounding and errors as the stored procedures xd
 const REFUND_BANDS_H = { full: 48, partial: 24 }; // RN-07: >= 48 h 100%, 24 h <= t < 48 h 50%, 0 < t < 24 h 0% xd
 const refunds: (RefundItem & { patientId: number })[] = [];
-const canceledLog: (RecentCancellationItem & { appointment: PatientAppointment })[] = [];
+const canceledLog: (RecentCancellationItem & { appointment: MockAppointment })[] = [];
 let lastRefundId = 0;
 const CANCELED_STATUS = 'Cancelada por el paciente';
 
@@ -279,7 +301,7 @@ const bandPercent = (msToStart: number) => (msToStart <= 0 ? 0 : msToStart >= RE
 // D-24: round half away from zero on whole cents; amounts are positive here xd
 const refundOf = (paid: number, percent: number) => Math.round(Math.round(paid * 100) * percent / 100) / 100;
 
-type OwnEntry = { patientId: number; appointment: PatientAppointment; doctorId?: number; startMs?: number };
+type OwnEntry = { patientId: number; appointment: MockAppointment; doctorId?: number; startMs?: number };
 
 function findOwn(folio: string, patientId: number | null): OwnEntry {
   const e: OwnEntry | undefined = [...history, ...booked].find((x) => x.appointment.folio === folio && (patientId === null || x.patientId === patientId));
@@ -297,7 +319,7 @@ const NOT_CANCELABLE_REASON: Record<string, string> = {
 };
 
 // Effective status: an unpaid hold past its deadline is already expired (D-24, D-89) xd
-function effectiveStatus(a: PatientAppointment): string {
+function effectiveStatus(a: MockAppointment): string {
   return a.status === 'Agendada pendiente de pago' && a.paymentDeadline !== null && Date.parse(a.paymentDeadline) < Date.now() ? 'Cancelada por falta de pago' : a.status;
 }
 
@@ -348,6 +370,7 @@ function doCancel(e: OwnEntry, by: string): CancelAppointmentResponse {
   const percent = paid ? bandPercent(startMs - Date.now()) : 0;
   const amount = paid ? refundOf(a.price, percent) : 0;
   a.status = CANCELED_STATUS;
+  cancelledAtOf.set(a.folio, toOffsetIso(new Date()));
   // A canceled booking frees the doctor's slot and the patient's pending mark, as in the database (RN-03) xd
   releaseBooking(e);
   a.paymentReference = null;
@@ -378,6 +401,13 @@ export function listRefunds(patientId: number): RefundItem[] {
       return Date.now() >= due ? { ...r, state: 'completed', executedAt: toOffsetIso(new Date(due)) } : r;
     })
     .sort((a, b) => b.refundId - a.refundId);
+}
+
+// 041 (D-79): the refund a patient chose for an incomplete consultation, 100 % of what was paid; it completes after the configured delay like the others xd
+export function addIncompleteRefund(patientId: number, folio: string, specialty: string, doctor: string, amount: number): RefundItem {
+  const item: RefundItem & { patientId: number } = { patientId, refundId: ++lastRefundId, folio, specialty, doctor, paidAmount: amount, percent: 100, amount, origin: 'incomplete_consultation', state: 'processing', requestedAt: toOffsetIso(new Date()), executedAt: null };
+  refunds.push(item);
+  return item;
 }
 
 export function recentCancellations(): RecentCancellationItem[] {
@@ -450,6 +480,7 @@ export function decideCancellationRequest(requestId: number, body: DecideCancell
   }
   r.state = 'approved';
   a.status = DOCTOR_CANCELED_STATUS;
+  cancelledAtOf.set(a.folio, now);
   const e = r.entry;
   releaseBooking(e);
   refunds.push({ patientId: e.patientId, refundId: ++lastRefundId, folio: a.folio, specialty: a.specialty, doctor: a.doctor, paidAmount: a.price, percent: 100, amount: a.price, origin: 'doctor_cancellation', state: 'processing', requestedAt: now, executedAt: null });
@@ -468,7 +499,7 @@ const SEEDED_PAID_THEN_CANCELED = new Set(['CIT-2026-000098']);
 const paidLines = new Set<string>(history.filter((h) => PAID_STATUSES.has(h.appointment.status) || SEEDED_PAID_THEN_CANCELED.has(h.appointment.folio)).map((h) => h.appointment.folio));
 const latePaid = new Set<string>(); // folios that already received a late payment and its refund (a second attempt is a duplicate) xd
 
-function paymentStateOf(a: PatientAppointment): PaymentState {
+function paymentStateOf(a: MockAppointment): PaymentState {
   if (a.price === 0) return 'none';
   const status = effectiveStatus(a);
   if (paidLines.has(a.folio) || PAID_STATUSES.has(status)) return 'paid';
@@ -532,26 +563,42 @@ export function appointmentDetail(folio: string, patientId: number): Appointment
 }
 
 // ---- Lists of M4-C and the appointment receipt (mock mode) xd
+function registryRows(): ArrivalRegistryItem[] {
+  return listArrivals().map((a): ArrivalRegistryItem => ({
+    kind: 'consultation', itemId: a.appointmentId, folio: a.folio, patient: a.patient, isMinor: a.isMinor, guardianId: a.guardianId, guardianName: a.guardianName,
+    doctor: a.doctor, service: null, place: a.room, technician: null, startAt: a.startAt, endAt: a.endAt, localDate: a.startAt.slice(0, 10), shift: 'Matutino',
+    statusCode: a.status === 'Pagada pendiente por atender' ? '2' : a.status === 'Agendada pendiente de pago' ? '1' : '3', status: a.status, paid: a.paid, isFree: false,
+    channel: 'online', arrivedAt: a.arrivedAt,
+    windowState: a.arrivedAt ? 'arrived' : a.status !== 'Pagada pendiente por atender' ? 'not_applicable' : a.windowOpen ? 'open' : 'before',
+  }));
+}
+
 export function listArrivalRegistry(date: string): ArrivalRegistryItem[] {
-  return listArrivals()
-    .map((a): ArrivalRegistryItem => ({
-      kind: 'consultation', itemId: a.appointmentId, folio: a.folio, patient: a.patient, isMinor: a.isMinor, guardianId: a.guardianId, guardianName: a.guardianName,
-      doctor: a.doctor, service: null, place: a.room, technician: null, startAt: a.startAt, endAt: a.endAt, localDate: a.startAt.slice(0, 10), shift: 'Matutino',
-      statusCode: a.status === 'Pagada pendiente por atender' ? '2' : a.status === 'Agendada pendiente de pago' ? '1' : '3', status: a.status, paid: a.paid, isFree: false,
-      channel: 'online', arrivedAt: a.arrivedAt,
-      windowState: a.arrivedAt ? 'arrived' : a.status !== 'Pagada pendiente por atender' ? 'not_applicable' : a.windowOpen ? 'open' : 'before',
-    }))
-    .filter((r) => r.localDate === date);
+  return registryRows().filter((r) => r.localDate === date);
+}
+
+// The patient id of each fictional arrival row (041, item 9); the real one comes from the view xd
+const ARRIVAL_PATIENT_ID: Record<string, number> = {
+  'Paciente Demo Adulto': 1, 'Paciente Demo Menor': 2, 'Paciente Demo Pendiente': 11, 'Paciente Demo Registrado': 12, 'Paciente Demo Vencido': 13, 'Paciente Demo Temprano': 14,
+};
+
+function asDoctorItem(r: ArrivalRegistryItem): DoctorConsultationItem {
+  return {
+    appointmentId: r.itemId, folio: r.folio, patientId: ARRIVAL_PATIENT_ID[r.patient] ?? 0, patient: r.patient, isMinor: r.isMinor, startAt: r.startAt, endAt: r.endAt, localDate: r.localDate, room: r.place,
+    statusCode: r.statusCode, status: r.status, isFree: r.isFree, arrivedAt: r.arrivedAt,
+    consultationState: r.statusCode === '2' ? 'not_started' : 'not_applicable',
+  };
 }
 
 export function listDoctorConsultations(date: string): DoctorConsultationItem[] {
-  return listArrivalRegistry(date)
-    .filter((r) => r.doctor === 'Dr. Demo Uno')
-    .map((r): DoctorConsultationItem => ({
-      appointmentId: r.itemId, folio: r.folio, patient: r.patient, isMinor: r.isMinor, startAt: r.startAt, endAt: r.endAt, localDate: r.localDate, room: r.place,
-      statusCode: r.statusCode, status: r.status, isFree: r.isFree, arrivedAt: r.arrivedAt,
-      consultationState: r.statusCode === '2' ? 'not_started' : 'not_applicable',
-    }));
+  return listArrivalRegistry(date).filter((r) => r.doctor === 'Dr. Demo Uno').map(asDoctorItem);
+}
+
+// A range of local days, either end open (041, item 3): no carry-over of the "to close" rows and no limit of days; the doctor's own consultations only xd
+export function listDoctorConsultationsRange(from: string | null, to: string | null): DoctorConsultationItem[] {
+  return registryRows()
+    .filter((r) => r.doctor === 'Dr. Demo Uno' && (from === null || r.localDate >= from) && (to === null || r.localDate <= to))
+    .map(asDoctorItem);
 }
 
 // Receipt data of an own appointment; only a paid one has it (51112); a foreign or unknown folio is APPOINTMENT_NOT_FOUND (51019) xd
@@ -566,4 +613,31 @@ export function receiptData(folio: string, patientId: number): AppointmentReceip
     transactionId: 'SIMTXN-DEMO', paymentReference: null, policyName: 'Política de cancelación vigente', fullRefundHours: REFUND_BANDS_H.full, partialRefundHours: REFUND_BANDS_H.partial,
     fullRefundPercent: 100, partialRefundPercent: 50, lateRefundPercent: 0,
   };
+}
+
+// ---- Public payment by folio and payment reference (041, D-139; usp_consultar_pago_publico and usp_pagar_cita_publico) xd
+// The reference of each online payment line, kept apart from the appointment because paying clears the appointment's own copy (the database keeps the line after it is paid) xd
+const publicLines = new Map<string, { reference: string; deadline: string }>();
+
+const PUBLIC_STATUS: Record<PaymentState, PublicPaymentStatus['status'] | null> = { issued: 'pending', paid: 'paid', expired: 'expired', canceled: 'canceled', none: null };
+
+// One failure for every miss: unknown folio, a reference of another appointment, a bad format, or an appointment with no payment line (a free one) xd
+function publicEntry(folio: string, reference: string): { entry: OwnEntry; deadline: string } {
+  const line = publicLines.get(folio);
+  const entry = [...history, ...booked].find((x) => x.appointment.folio === folio);
+  if (!line || line.reference !== reference || !entry) throw new AppError('PUBLIC_PAYMENT_NOT_FOUND');
+  return { entry, deadline: line.deadline };
+}
+
+export function publicLookup(folio: string, reference: string): PublicPaymentStatus {
+  const { entry, deadline } = publicEntry(folio, reference);
+  const status = PUBLIC_STATUS[paymentStateOf(entry.appointment)];
+  if (status === null) throw new AppError('PUBLIC_PAYMENT_NOT_FOUND');
+  return { amount: entry.appointment.price, currency: 'MXN', paymentDeadline: deadline, status };
+}
+
+export function publicPay(folio: string, reference: string, key: string): PublicPaymentResult {
+  const { entry } = publicEntry(folio, reference);
+  const r = payAppointment(folio, entry.patientId, key);
+  return { outcome: r.outcome, status: PUBLIC_STATUS[r.paymentState] ?? 'pending', amount: r.amount, currency: 'MXN', paidAt: r.paidAt };
 }

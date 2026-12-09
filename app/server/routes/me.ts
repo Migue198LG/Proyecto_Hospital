@@ -2,11 +2,14 @@
 // Own-credential changes of the patient (D-64; SPEC-009/CA-14, CA-15). The current password is verified here (Argon2id, D-88) and the database
 // compares the hash it was verified against under lock, so a concurrent change cannot overwrite a newer password (CA-17). xd
 import { Router } from 'express';
-import type { ChangeLoginEmailRequest, ChangePasswordRequest } from '../../shared/contract.js';
+import type { ChangeLoginEmailRequest, ChangePasswordRequest, OwnPatientAccount } from '../../shared/contract.js';
 import { requirePatient } from '../auth.js';
 import { config } from '../config.js';
+import { execProc, sql } from '../db.js';
+import { PROC_OWN_PATIENT_ACCOUNT } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import { identity } from '../identity.js';
+import * as identityMock from '../identityMock.js';
 import { assertOwnChangeAllowed, clearOwnChangeAttempts, recordOwnChangeAttempt, releaseOwnChangeAttempt } from '../ownChangeLimiter.js';
 import { hashPassword, PASSWORD_MAX_LENGTH, verifyPassword } from '../password.js';
 
@@ -78,4 +81,22 @@ meRouter.patch('/me/email', requirePatient, async (req, res) => {
   }
   const loginEmail = await identity.changeLoginEmail(req.sessionTokenHash!, stored.passwordHash, email);
   res.json({ loginEmail });
+});
+
+// GET /api/me: the signed-in patient's own account data (041, item 11): name, birth date, CURP, sign-in e-mail, contact e-mail and phone. The account is the session's. It is NOT in
+// OPEN_WHILE_MUST_CHANGE, so a session whose password someone else set (D-150) must change it first xd
+meRouter.get('/me', requirePatient, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (config.useMocks) {
+    const { accountId: _a, ...own } = await identityMock.ownPatientAccount(req.actor!.accountId);
+    return res.json(own satisfies OwnPatientAccount);
+  }
+  const [rows] = await execProc<Record<string, unknown>>(PROC_OWN_PATIENT_ACCOUNT, { id_cuenta_actor: { type: sql.Int, value: req.actor!.accountId } }, { retryDeadlock: true });
+  const r = rows?.[0];
+  if (!r) throw new AppError('INTERNAL_ERROR');
+  const body: OwnPatientAccount = {
+    patientId: Number(r.patientId), fullName: String(r.fullName), birthDate: r.birthDate instanceof Date ? r.birthDate.toISOString().slice(0, 10) : String(r.birthDate).slice(0, 10), curp: String(r.curp), loginEmail: String(r.loginEmail),
+    contactEmail: r.contactEmail === null || r.contactEmail === undefined ? null : String(r.contactEmail), phone: r.phone === null || r.phone === undefined ? null : String(r.phone),
+  };
+  res.json(body);
 });

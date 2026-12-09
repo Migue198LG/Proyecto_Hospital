@@ -7,6 +7,7 @@ import { config } from '../config.js';
 import { PARAMS, PROC_DOCTOR_SLOTS, PROC_LIST_DOCTORS, PROC_LIST_SPECIALTIES } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mocks from '../mocks.js';
+import * as scheduleMock from '../scheduleMock.js';
 import { toOffsetIso } from '../time.js';
 
 export const catalogRouter = Router();
@@ -81,12 +82,22 @@ catalogRouter.get('/doctors', async (req, res) => {
 catalogRouter.get('/doctors/:id/slots', async (req, res) => {
   const doctorId = parseIdText(req.params.id);
   const date = parseDateText(req.query.date);
-  if (config.useMocks) return res.json(mocks.listSlots(doctorId, date));
-  const [rows] = await execProc<{ startAt: Date; endAt: Date }>(PROC_DOCTOR_SLOTS, {
+  if (config.useMocks) {
+    // The room of the doctor's schedule block that covers each start (041, item 12), from the schedule mock xd
+    const blocks = scheduleMock.listBlocks(doctorId);
+    const weekday = ((new Date(`${date}T12:00:00-06:00`).getUTCDay() + 6) % 7) + 1; // 1 Monday to 7 Sunday, as the procedures number them
+    const withRoom: Slot[] = mocks.listSlots(doctorId, date).map((s) => {
+      const hhmm = s.startAt.slice(11, 16);
+      const b = blocks.find((x) => x.weekday === weekday && x.startTime <= hhmm && hhmm < x.endTime);
+      return { ...s, roomId: b?.roomId ?? null, room: b ? `Consultorio ${b.roomCode}` : null };
+    });
+    return res.json(withRoom);
+  }
+  const [rows] = await execProc<{ startAt: Date; endAt: Date; roomId: number | null; room: string | null }>(PROC_DOCTOR_SLOTS, {
     [PARAMS.doctorId]: { type: sql.Int, value: doctorId },
     [PARAMS.date]: { type: sql.Date, value: new Date(date + 'T00:00:00Z') }, // UTC midnight: the server's time zone cannot shift the day xd
   });
-  const slots: Slot[] = (rows ?? []).map((r) => ({ startAt: toOffsetIso(r.startAt), endAt: toOffsetIso(r.endAt) }));
+  const slots: Slot[] = (rows ?? []).map((r) => ({ startAt: toOffsetIso(r.startAt), endAt: toOffsetIso(r.endAt), roomId: r.roomId === null || r.roomId === undefined ? null : Number(r.roomId), room: r.room ? `Consultorio ${r.room}` : null }));
   res.json(slots);
 });
 

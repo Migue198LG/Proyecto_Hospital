@@ -3,11 +3,11 @@
 // The patient (or the guardian of a linked minor) books from the portal; reception books on behalf of the present patient from the hospital network. The
 // person and the specialty come from the original appointment, never from the client. The database checks the account, the 48 hours and the date rules. xd
 import { Router } from 'express';
-import type { BookFreeAppointmentRequest, FreeAppointmentResponse, FreeBenefitItem } from '../../shared/contract.js';
+import type { BookFreeAppointmentRequest, FreeAppointmentResponse, FreeBenefitItem, IncompleteRefundResult } from '../../shared/contract.js';
 import { requirePatient, requireStaffRole, resolvePatientSubject } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, sql } from '../db.js';
-import { PARAMS, PARAM_ORIGINAL_FOLIO, PROC_BOOK_FREE_APPOINTMENT, PROC_BOOK_FREE_APPOINTMENT_RECEPTION, PROC_LIST_FREE_BENEFITS, PROC_LIST_FREE_BENEFITS_RECEPTION } from '../dbNames.js';
+import { PARAMS, PARAM_ORIGINAL_FOLIO, PROC_BOOK_FREE_APPOINTMENT, PROC_CHOOSE_INCOMPLETE_REFUND, PROC_BOOK_FREE_APPOINTMENT_RECEPTION, PROC_LIST_FREE_BENEFITS, PROC_LIST_FREE_BENEFITS_RECEPTION } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mock from '../freeAppointmentsMock.js';
 import { toOffsetIso } from '../time.js';
@@ -57,6 +57,9 @@ function toBenefit(r: Record<string, unknown>): FreeBenefitItem {
     state: r.state as FreeBenefitItem['state'],
     freeFolio: r.freeFolio === null || r.freeFolio === undefined ? null : String(r.freeFolio),
     canBook: Boolean(r.canBook),
+    caseReason: r.caseReason === null || r.caseReason === undefined ? null : String(r.caseReason),
+    declaredBy: (r.declaredBy ?? 'system') as FreeBenefitItem['declaredBy'],
+    choiceAt: r.choiceAt === null || r.choiceAt === undefined ? null : iso(r.choiceAt),
   };
 }
 
@@ -70,7 +73,7 @@ freeAppointmentsRouter.get('/patients/:id/free-appointments', requirePatient, as
   const patientId = resolvePatientSubject(req, parseIdText(req.params.id));
   if (config.useMocks) return res.json(mock.listFreeBenefits(patientId, req.actor!));
   const [rows] = await execProc<Record<string, unknown>>(PROC_LIST_FREE_BENEFITS, {
-    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId }, // the session's account, checked against the patient in SQL (51082) xd
+    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId }, // the session's account, checked against the patient in SQL (51082 when it may not act for that patient) xd
     [PARAMS.patientId]: { type: sql.Int, value: patientId },
   });
   res.json((rows ?? []).map(toBenefit));
@@ -90,6 +93,23 @@ freeAppointmentsRouter.post('/appointments/:folio/free-appointment', requirePati
     [PARAMS.startAt]: { type: sql.DateTimeOffset(3), value: new Date(body.startAt) },
   });
   res.status(201).json(toBooked(rows?.[0]));
+});
+// POST /api/appointments/CIT-2026-000110/incomplete-refund (no body): the patient, or the guardian of a minor, chooses the 100 % refund of an incomplete consultation (D-79); it
+// needs no administrator validation. The account is the session's, never the client's; the database checks it may act for the patient of the appointment (and answers 51019, as for an unknown folio). A repeat of
+// the same choice is 200 with replayed true and writes nothing xd
+freeAppointmentsRouter.post('/appointments/:folio/incomplete-refund', requirePatient, async (req, res) => {
+  const folio = parseFolio(req.params.folio);
+  if (config.useMocks) return res.json(mock.chooseIncompleteRefund(folio, req.actor!));
+  const [rows] = await execProc<Record<string, unknown>>(PROC_CHOOSE_INCOMPLETE_REFUND, {
+    [PARAMS.actorAccountId]: { type: sql.Int, value: req.actor!.accountId },
+    folio_cita: { type: sql.VarChar(20), value: folio },
+  });
+  const r = rows?.[0];
+  if (!r) throw new AppError('INTERNAL_ERROR');
+  const body: IncompleteRefundResult = {
+    folio: String(r.folio), caseState: 'closed', choice: 'refund', choiceAt: iso(r.choiceAt), refundAmount: Number(r.refundAmount), refundState: String(r.refundState), replayed: Boolean(r.replayed),
+  };
+  res.json(body);
 });
 freeAppointmentsRouter.use(onBadPathEncoding);
 

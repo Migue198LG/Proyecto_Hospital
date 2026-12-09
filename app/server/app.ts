@@ -11,6 +11,7 @@ import { requireHospitalNetwork } from './network.js';
 import { accountsRouter } from './routes/accounts.js';
 import { adminRouter } from './routes/admin.js';
 import { adminReviewRouter } from './routes/adminReview.js';
+import { doctorPatientRecordRouter } from './routes/doctorPatientRecord.js';
 import { doctorRecordsRouter } from './routes/doctorRecords.js';
 import { cashierRouter } from './routes/cashier.js';
 import { appointmentsRouter } from './routes/appointments.js';
@@ -25,6 +26,7 @@ import { meRouter } from './routes/me.js';
 import { minorsRouter } from './routes/minors.js';
 import { peopleRouter } from './routes/people.js';
 import { patientsRouter } from './routes/patients.js';
+import { publicPaymentRouter } from './routes/publicPayment.js';
 import { paymentsRouter } from './routes/payments.js';
 import { receiptsRouter } from './routes/receipts.js';
 import { registrationRouter } from './routes/registration.js';
@@ -85,10 +87,12 @@ export function createApp(): express.Express {
   // Patient record and catalog change log (030_administracion_revision.sql; SPEC-018, ADM-28) xd
   app.use('/api/staff', adminReviewRouter);
   app.use('/api/staff', doctorRecordsRouter); // rubric 3P (038): the doctor's patient log and the history of issued prescriptions xd
+  app.use('/api/staff', doctorPatientRecordRouter); // 041: the doctor's own profile, the record of a patient inside the D-24 window, a service result and an incomplete case xd
   app.use('/api/staff', ticketsRouter); // D-113; D-147: patient ticket for reception and the administrator
   app.use('/api/staff', servicesHospitalRouter); // D-94 in-hospital service purchases (reception and cashier), lane servicios-c xd
   app.use('/api/staff', temporaryPasswordsRouter); // D-136, D-149: a new temporary password for an existing account (reception and the administrator)
   app.use('/api/staff', servicesStaffRouter); // carril servicios-a: reception check-in, day's services and technicians (D-84) xd
+  app.use('/api/public', publicPaymentRouter); // 041: payment by folio and payment reference, no session (D-139); outside /api/staff, so no network check xd
   app.use('/api/auth', authRouter);
   app.use('/api', meRouter, minorsRouter, catalogRouter, appointmentsRouter, patientsRouter, cancellationsRouter, paymentsRouter, receiptsRouter, freeAppointmentsRouter);
   // Alta-perfil-paciente: registration of people (staff paths under /staff/registration keep the prefix-level network check above) and POST /auth/register xd
