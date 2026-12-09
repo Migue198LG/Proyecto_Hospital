@@ -1,11 +1,11 @@
 // Owner: team front-acceso (UI-C01–UI-C04). Other teams change this file only through a reviewed PR.
 // Password field with a show/hide button and a Caps Lock warning.
 import { el } from '../ui/dom.js';
-import { CAPS, FIELD_ERROR, FIELD_WRAP, HINT, INPUT, LABEL } from '../ui/look-form.js';
+import { CAPS, FIELD_ERROR, FIELD_WRAP, HINT, INPUT, INPUT_LG, LABEL } from '../ui/look-form.js';
 
 // Show/hide inside the control, at its right edge; the focus ring is drawn in ink. xd
 const TOGGLE =
-  'absolute top-1/2 right-1 inline-flex min-h-11 -translate-y-1/2 cursor-pointer items-center rounded-md px-3 text-base font-medium ' +
+  'absolute top-1/2 right-1 inline-flex min-h-12 -translate-y-1/2 cursor-pointer items-center rounded-md px-3 text-base font-medium ' +
   'text-ink-soft hover:bg-hover hover:text-mint focus-visible:outline-3 focus-visible:outline-offset-0 focus-visible:outline-ink aria-pressed:text-mint';
 
 export interface PasswordProps {
@@ -17,6 +17,8 @@ export interface PasswordProps {
   autocomplete: 'current-password' | 'new-password';
   error?: string;
   hint?: string;
+  /** 56 px, as the sign-in and password pages draw their fields. xd */
+  large?: boolean;
   onInput: (value: string) => void;
   onToggle: () => void;
   onCaps: (on: boolean) => void;
@@ -26,7 +28,7 @@ export function passwordField(p: PasswordProps): HTMLElement {
   const notes: [string, string | undefined][] = [[`${p.id}-hint`, p.hint], [`${p.id}-caps`, p.caps ? 'Bloq Mayús está activado.' : undefined], [`${p.id}-error`, p.error]];
   const described = notes.filter(([, text]) => text).map(([id]) => id).join(' ');
   const input = el('input', {
-    class: `${INPUT} pr-26`,
+    class: `${p.large ? INPUT_LG : INPUT} pr-26`,
     attrs: { id: p.id, type: p.shown ? 'text' : 'password', autocomplete: p.autocomplete, spellcheck: 'false' },
   });
   input.value = p.value;

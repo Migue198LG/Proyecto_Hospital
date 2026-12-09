@@ -9,8 +9,8 @@ export function section(n: number, title: string, children: Node[], optional = f
   const h2 = el('h2', { class: QUESTION, attrs: { id } }, [
     el('span', { class: QUESTION_N, text: String(n), attrs: { 'aria-hidden': 'true' } }),
     el('span', { class: 'sr-only', text: `Sección ${n}: ` }),
-    el('span', { text: title }),
+    // «(opcional)» at the title's size, grey and weight 400, inside the same span. xd
+    el('span', {}, optional ? [title, ' ', el('span', { class: 'font-normal text-ink-soft', text: '(opcional)' })] : [title]),
   ]);
-  if (optional) h2.append(el('span', { class: 'text-base font-normal text-ink-soft', text: '(opcional)' }));
   return el('section', { class: SECTION, attrs: { 'aria-labelledby': id } }, [h2, ...children]);
 }
