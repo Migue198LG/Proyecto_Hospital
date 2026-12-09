@@ -3,7 +3,8 @@
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { formatMoney } from '../ui/format.js';
-import { SECTION } from '../ui/look-list.js';
+import { STICKY_ACTS } from '../ui/look-frame.js';
+import { FORM_ACTS } from '../ui/look-list.js';
 import { buyerFields } from './components/buyer.js';
 import { linePicker, type PickerActions } from './components/line-picker.js';
 import { recentList } from './components/recent.js';
@@ -27,11 +28,9 @@ function result(a: ViewActions): HTMLElement[] {
 function form(a: ViewActions): HTMLElement[] {
   const send = button(state.sending ? 'Registrando…' : 'Registrar compra', a.onRegister);
   send.disabled = state.sending;
-  const end: HTMLElement[] = [el('p', { class: 'text-2xl font-semibold', text: `Total: ${formatMoney(total())}` })];
-  if (state.errors.server) end.push(message('error', state.errors.server));
-  end.push(el('div', {}, [send]));
-  // The closing block: total, errors and the register action under one line xd
-  return [buyerFields(a.onChange), linePicker(a), el('div', { class: SECTION }, end)];
+  // The closing bar: the total stays visible beside the register action, sticky on phones xd
+  return [buyerFields(a.onChange), linePicker(a), ...(state.errors.server ? [message('error', state.errors.server)] : []),
+    el('div', { class: `${FORM_ACTS} ${STICKY_ACTS}` }, [el('p', { class: 'text-2xl font-semibold', text: `Total: ${formatMoney(total())}` }), send])];
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
@@ -39,5 +38,5 @@ export function render(main: HTMLElement, a: ViewActions): void {
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando catálogo…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.loadError), button('Reintentar', a.onRetry)); return; }
   const body = state.result ? result(a) : form(a);
-  main.replaceChildren(intro, el('div', { class: 'flex flex-col' }, body), recentList(state.recent));
+  main.replaceChildren(intro, el('div', { class: 'flex flex-col gap-4' }, body), recentList(state.recent));
 }

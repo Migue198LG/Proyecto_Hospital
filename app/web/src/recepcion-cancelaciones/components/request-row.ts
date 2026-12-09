@@ -5,6 +5,7 @@ import { button, field, message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatTime } from '../../ui/format.js';
 import { linkButton, listRow } from '../../ui/list-row.js';
+import { FIELD_MAX } from '../../ui/look-form.js';
 import { ACTS, INLINE_PANEL, statusChip, type Tone } from '../../ui/look-list.js';
 import type { Decision } from '../state.js';
 
@@ -17,8 +18,6 @@ export interface RowActions {
 
 const STATE = { pending: 'Pendiente', approved: 'Aprobada', rejected: 'Rechazada' };
 const TONE: Record<ReceptionCancellationRequestItem['state'], Tone> = { pending: 'normal', approved: 'done', rejected: 'done' };
-// Reason field of 640 px; becomes FIELD_MAX from ui/ when it exists xd
-const FIELD_MAX = 'max-w-160';
 
 function decisionForm(d: Decision, a: RowActions): HTMLElement {
   const send = button(d.sending ? 'Guardando…' : d.approve ? 'Confirmar aprobación' : 'Confirmar rechazo', a.onConfirm);

@@ -3,7 +3,8 @@
 import { button, field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { formatDate } from '../ui/format.js';
-import { FILTER_FIELD, FILTERS, ROWS, SECTION } from '../ui/look-list.js';
+import { emptyLine } from '../ui/list-row.js';
+import { COUNT, FILTER_FIELD, FILTERS, ROWS, SECTION, SECTION_TITLE } from '../ui/look-list.js';
 import { registryRow } from './components/registry-row.js';
 import { state } from './state.js';
 
@@ -12,16 +13,10 @@ export interface ViewActions {
   onSearch: () => void;
 }
 
-// Section title of 22 px; becomes SECTION_TITLE from ui/ when it exists xd
-const SECTION_TITLE = 'text-2xl font-semibold';
-
-// Count line of 16 px; becomes COUNT from ui/ when it exists xd
-const COUNT = 'text-base text-ink-soft';
-
 function results(a: ViewActions): HTMLElement {
   if (state.status === 'loading') return message('loading', 'Cargando el registro…');
   if (state.status === 'failed') return el('div', { class: 'flex flex-col gap-3.5' }, [message('error', state.error), button('Reintentar', a.onSearch)]);
-  if (!state.items.length) return message('empty', 'No hay consultas ni servicios ese día.');
+  if (!state.items.length) return emptyLine('No hay consultas ni servicios ese día.', 'search');
   return el('section', { class: SECTION }, [
     el('h2', { class: SECTION_TITLE, text: formatDate(`${state.date}T12:00:00-06:00`) }),
     el('p', { class: COUNT, text: `${state.items.length} registros` }),

@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
           'recepcion-paciente': resolve(import.meta.dirname, 'web/recepcion-paciente.html'),
           'recepcion-servicios': resolve(import.meta.dirname, 'web/recepcion-servicios.html'),
           'recepcion-sin-costo': resolve(import.meta.dirname, 'web/recepcion-sin-costo.html'),
+          'recepcion-sin-costo-agendar': resolve(import.meta.dirname, 'web/recepcion-sin-costo-agendar.html'),
           'recepcion-horarios': resolve(import.meta.dirname, 'web/recepcion-horarios.html'),
           'caja-venta': resolve(import.meta.dirname, 'web/caja-venta.html'),
           'caja-recibos': resolve(import.meta.dirname, 'web/caja-recibos.html'),

@@ -4,45 +4,42 @@ import type { FreeBenefitItem } from '../../../shared/contract.js';
 import { field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { formatDate, formatTime } from '../ui/format.js';
-import { linkButton, listRow } from '../ui/list-row.js';
-import { ACTION_QUIET } from '../ui/look-form.js';
-import { FILTER_FIELD, FILTERS, ROWS, SECTION } from '../ui/look-list.js';
-import { bookingForm, type BookingActions } from './components/booking-form.js';
+import { emptyLine, listRow } from '../ui/list-row.js';
+import { LINK_ROW } from '../ui/look-form.js';
+import { FILTERS, ROWS, SECTION } from '../ui/look-list.js';
 import { REASON_TEXT, STATE_TEXT, state } from './state.js';
 
-export interface ViewActions extends BookingActions {
+export interface ViewActions {
   onPatient: (value: string) => void;
   onSearch: () => void;
-  onStart: (folio: string) => void;
 }
+
+// The search field grows to 520 px with «Buscar» inside it (canvas .field.grow) xd
+const FIELD_GROW = 'flex min-w-0 max-w-130 flex-[2_1_320px] flex-col gap-1.5';
 
 const when = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
 
-function row(x: FreeBenefitItem, a: ViewActions): HTMLElement {
-  const b = state.booking?.benefit.folio === x.folio ? state.booking : undefined;
+function row(x: FreeBenefitItem): HTMLElement {
   const lines = [`${x.specialty} con ${x.originalDoctor}; cita original ${when(x.originalStartAt)}`,
     x.state === 'available' ? `Se puede agendar hasta ${when(x.deadline)}` : `${STATE_TEXT[x.state]}${x.freeFolio ? `: ${x.freeFolio}` : ''}`];
-  return listRow(`${x.folio}: ${REASON_TEXT[x.reason]}`, lines, x.canBook && !b ? [linkButton('Agendar', () => a.onStart(x.folio))] : [], b ? bookingForm(b, a) : undefined);
+  return listRow(`${x.folio}: ${REASON_TEXT[x.reason]}`, lines, x.canBook ? [el('a', { class: LINK_ROW, text: 'Agendar', attrs: { href: `/recepcion-sin-costo-agendar.html?paciente=${x.patientId}&cita=${encodeURIComponent(x.folio)}` } })] : []);
 }
 
-function results(a: ViewActions): HTMLElement[] {
+function results(): HTMLElement[] {
   switch (state.status) {
     case 'idle': return [];
     case 'loading': return [message('loading', 'Buscando…')];
     case 'failed': return [message('error', state.loadError)];
     case 'ready':
-      return [state.benefits.length ? el('ul', { class: ROWS }, state.benefits.map((x) => row(x, a))) : message('empty', 'Este paciente no tiene citas sin costo.')];
+      return [state.benefits.length ? el('ul', { class: ROWS }, state.benefits.map(row)) : emptyLine('Este paciente no tiene citas sin costo.', 'calendar')];
   }
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
   const search = el('form', { class: FILTERS, attrs: { novalidate: '' } }, [
-    el('div', { class: FILTER_FIELD }, [field({ id: 'patient', label: 'Número de paciente', type: 'number', value: state.patientId, error: state.patientError, onInput: a.onPatient })]),
-    el('button', { class: ACTION_QUIET, text: 'Buscar', attrs: { type: 'submit' } }),
+    el('div', { class: FIELD_GROW }, [field({ id: 'patient', label: 'Número de paciente', type: 'number', value: state.patientId, error: state.patientError, onInput: a.onPatient, action: { text: 'Buscar', type: 'submit' } })]),
   ]);
   search.addEventListener('submit', (e) => { e.preventDefault(); a.onSearch(); });
   const parts: HTMLElement[] = [heading('Citas sin costo', 'Seguimiento por consulta incompleta o reposición por inasistencia, dentro de las 48 horas, con el paciente presente.', 'staff'), search];
-  const d = state.done;
-  if (d) parts.push(message('ok', `Cita sin costo ${d.folio} agendada para ${when(d.startAt)} (original ${d.originalFolio}).`));
-  main.replaceChildren(...parts, ...(state.status === 'idle' ? [] : [el('section', { class: SECTION }, results(a))]));
+  main.replaceChildren(...parts, ...(state.status === 'idle' ? [] : [el('section', { class: SECTION }, results())]));
 }

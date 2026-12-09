@@ -1,8 +1,9 @@
 // Owner: team front-base. Other teams change this file only through a reviewed PR. xd
 // The table of the canvases (.tbl): no frame, a 2 px ink line under the headers and a 1 px line between rows. xd
 
-/** Scroll container of a wide table; give it tabindex=0, role=region and an aria-label when it can overflow. xd */
-export const TABLE_SCROLL = 'max-w-full overflow-x-auto focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-mint';
+/** Scroll container of a wide table; give it tabindex=0, role=region and an aria-label when it can overflow. It is relative, so an
+ * absolute child (a sr-only header) stays clipped inside it instead of widening the page. xd */
+export const TABLE_SCROLL = 'relative max-w-full overflow-x-auto focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-mint';
 /** The <table>: 760 px minimum, so a narrow screen scrolls it instead of crushing it. xd */
 export const TABLE_PLAIN = 'w-full min-w-190 border-collapse text-base';
 export const TH = 'border-b-2 border-ink py-2.5 pr-4 text-left align-bottom font-medium whitespace-nowrap text-ink-soft';

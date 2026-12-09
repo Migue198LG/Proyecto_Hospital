@@ -2,10 +2,8 @@
 // The fields every staff member has: name, CURP, employee number, hire date and contact.
 import { field } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { FIELD_GRID } from '../../ui/look-form.js';
 import { state, type FieldName } from '../state.js';
-
-// Fields grid of 240 px columns; becomes FIELD_GRID from ui/ when it exists xd
-const FIELD_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-x-6 gap-y-4.5';
 
 const FIELDS: [FieldName, string, string?, string?][] = [
   ['firstName', 'Nombre(s) (obligatorio)'],
