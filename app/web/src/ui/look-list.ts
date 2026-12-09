@@ -69,6 +69,12 @@ export const R_TAG = 'inline-flex items-center rounded-sm border border-line px-
 export const SECTION = 'flex flex-col gap-3.5 border-t-2 border-line pt-7 pb-8';
 export const SECTION_HELP = '-mt-2 max-w-[70ch] text-sm text-ink-soft';
 export const ACTS = 'flex flex-wrap items-center gap-x-7 gap-y-2';
+/** The title (h2) of a SECTION. xd */
+export const SECTION_TITLE = 'text-2xl leading-snug font-semibold';
+/** A count or short summary under a section title. xd */
+export const COUNT = 'text-base text-ink-soft';
+/** The closing row of a form: a 2 px line above and its actions. xd */
+export const FORM_ACTS = `${ACTS} border-t-2 border-line pt-7`;
 /** A confirmation inside the page (not a dialog): a line above, a title and the actions. xd */
 export const INLINE_PANEL = 'mt-3.5 flex flex-col gap-4 border-t border-line-mid pt-4';
 export const INLINE_TITLE = 'text-xl font-semibold';

@@ -3,7 +3,7 @@
 // Put the class ROWS on the <ul> so the container query works. xd
 import { el } from './dom.js';
 import { LINK_ROW } from './look-form.js';
-import { ROW, ROW_END, ROW_META, ROW_NAME } from './look-list.js';
+import { EMPTY, EMPTY_LINE, ROW, ROW_END, ROW_META, ROW_NAME } from './look-list.js';
 
 /** A row action drawn as the canvas link (.lnk): mint, underlined, 44 px, still a real <button type="button">. xd */
 export function linkButton(text: string, onClick: () => void): HTMLButtonElement {
@@ -22,4 +22,9 @@ export function listRow(name: string, lines: string[], end: Node[], extra?: HTML
   if (end.length > 0) parts.push(el('div', { class: ROW_END }, end));
   if (extra) parts.push(el('div', { class: 'col-span-full' }, [extra]));
   return el('li', { class: ROW }, parts);
+}
+
+/** An empty list as the canvas draws it: one quiet line with a line below, no box. xd */
+export function emptyLine(text: string): HTMLDivElement {
+  return el('div', { class: EMPTY }, [el('p', { class: EMPTY_LINE, text })]);
 }
