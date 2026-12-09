@@ -15,10 +15,12 @@ export interface LineState {
   result: PublicPaymentResult | undefined;
   /** One key per payment attempt: a retry after a lost answer reuses it, a new attempt after a decline gets another. xd */
   key: string;
+  /** Counts the requests started or abandoned: a late answer of an older one is ignored. xd */
+  attempt: number;
 }
 
 export const state: LineState = {
-  values: { folio: '', reference: '' }, errors: {}, alert: '', busy: false, pair: undefined, status: undefined, result: undefined, key: crypto.randomUUID(),
+  values: { folio: '', reference: '' }, errors: {}, alert: '', busy: false, pair: undefined, status: undefined, result: undefined, key: crypto.randomUUID(), attempt: 0,
 };
 
 export const cleanFolio = (v: string): string => v.trim().toUpperCase();
@@ -33,5 +35,6 @@ export function validate(): Key[] {
 
 /** Back to the empty form for another appointment. xd */
 export function reset(): void {
+  state.attempt += 1;
   Object.assign(state, { pair: undefined, status: undefined, result: undefined, alert: '', errors: {}, values: { folio: '', reference: '' }, key: crypto.randomUUID() });
 }

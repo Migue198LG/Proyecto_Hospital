@@ -21,13 +21,13 @@ function items(p: DoctorProfile): HTMLElement[] {
   return rows;
 }
 
-/** `problem` is the Spanish message of the failed read: it takes the place of the data that could not be read. xd */
+/** `problem` is the Spanish message of the failed read: it takes the place of the data that could not be read; the page announces it through its live region. xd */
 export function renderSummary(name: string, user: string, profile: DoctorProfile | null, problem: string): HTMLElement {
   const parts: Node[] = [
     el('h2', { class: 'text-lg font-semibold', text: 'Sus datos', attrs: { id: SECTION_ID } }),
     el('dl', { class: 'mt-2 grid gap-4 sm:grid-cols-2' }, profile ? items(profile) : [item('Nombre', name), item('Usuario', user)]),
   ];
   if (profile) parts.push(el('p', { class: 'mt-2 text-sm text-ink-soft', text: 'Si un dato es incorrecto, pida a recepción que lo corrija.' }));
-  else parts.push(el('p', { class: 'mt-2 text-ink-soft', text: problem || 'No se pudieron leer sus demás datos.', attrs: { role: 'status' } }));
+  else parts.push(el('p', { class: 'mt-2 text-ink-soft', text: problem || 'No se pudieron leer sus demás datos.' }));
   return el('section', { class: 'mb-8', attrs: { 'aria-labelledby': SECTION_ID } }, parts);
 }
