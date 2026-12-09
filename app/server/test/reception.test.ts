@@ -206,7 +206,7 @@ describe('patient search and record (A7)', () => {
 
   it('the database sets become the same record (buildPatientRecord) and an empty header is PATIENT_RECORD_NOT_FOUND', () => {
     const header = [{ patientId: 12, fullName: 'Ana Ruiz', birthDate: new Date('2015-03-01T00:00:00Z'), isMinor: 1, curp: 'RUAA150301MDFZNA03', phone: null, contactEmail: null, hasAccount: 0, isActive: 1, guardianId: 4, guardianName: 'Luis Ruiz', gender: 'female', createdAt: new Date('2026-12-01T15:00:00Z') }];
-    const links = [{ relation: 'guardian', guardianId: 4, name: 'Luis Ruiz', phone: '5551234567', email: null, relationship: 'Padre', hasAccount: 1 }, { relation: 'minor', patientId: 13, fullName: 'Otro', birthDate: new Date('2016-01-01T00:00:00Z') }];
+    const links = [{ relation: 'guardian', guardianId: 4, name: 'Luis Ruiz', phone: '5551234567', email: null, relationship: 'Padre', hasAccount: 1 }, { relation: 'minor', guardianId: null, patientId: 13, name: 'Otro', birthDate: new Date('2016-01-01T00:00:00Z'), phone: null, email: null, relationship: 'Padre', hasAccount: 0 }];
     const rec = buildPatientRecord(header, links, [{ folio: 'CIT-2026-000001', specialty: 'Pediatría', doctor: 'Dra. X', startAt: new Date('2026-12-09T16:00:00Z'), statusCode: '2', status: 'Pagada pendiente por atender', paid: 1, isFree: 0 }], []);
     assert.equal(rec.patient.birthDate, '2015-03-01');
     assert.equal(rec.patient.isMinor, true);

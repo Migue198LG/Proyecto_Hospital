@@ -68,7 +68,8 @@ function toSearchItem(r: Row): ReceptionPatientSearchItem {
 
 // ---- Patients: search, record, status xd
 
-// The four sets of usp_ficha_paciente_recepcion as the contract: the links set has a relation column (guardian | minor); an empty header means the patient does not exist xd
+// The four sets of usp_ficha_paciente_recepcion as the contract: the links set has a relation column (guardian | minor) and, being a UNION, names both kinds of row by `name`;
+// an empty header means the patient does not exist xd
 export function buildPatientRecord(header: Row[], links: Row[], appointments: Row[], servicesRows: Row[]): ReceptionPatientRecord {
   const h = header[0];
   if (!h) throw new AppError('PATIENT_RECORD_NOT_FOUND');
@@ -76,7 +77,7 @@ export function buildPatientRecord(header: Row[], links: Row[], appointments: Ro
   const guardian: ReceptionGuardian | null = guardianRow
     ? { guardianId: Number(guardianRow.guardianId), name: String(guardianRow.name), phone: strOrNull(guardianRow.phone), email: strOrNull(guardianRow.email), relationship: String(guardianRow.relationship ?? ''), hasAccount: Boolean(guardianRow.hasAccount) }
     : null;
-  const minors: ReceptionLinkedMinor[] = links.filter((l) => l.relation === 'minor').map((l) => ({ patientId: Number(l.patientId), fullName: String(l.fullName), birthDate: dateText(l.birthDate) }));
+  const minors: ReceptionLinkedMinor[] = links.filter((l) => l.relation === 'minor').map((l) => ({ patientId: Number(l.patientId), fullName: String(l.name), birthDate: dateText(l.birthDate) }));
   return {
     patient: { ...toSearchItem(h), gender: strOrNull(h.gender) as PatientGender | null, createdAt: iso(h.createdAt) },
     guardian,

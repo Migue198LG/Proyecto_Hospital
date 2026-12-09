@@ -166,7 +166,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   // The doctor's record by folio (the front contract of Diego's branch keeps these two names; his numbers 51280 and 51281 are not used: 51280 is OUTSIDE_HOSPITAL_NETWORK) xd
   RECORD_APPOINTMENT_NOT_FOUND: { sqlNumber: 51310, status: 404, message: 'La cita no existe para este médico.' },
   RECORD_NOT_OPEN: { sqlNumber: 51311, status: 409, message: 'El expediente se abre 24 horas antes de una cita pagada y se cierra cuando termina la consulta.' },
-  // Reception: patients, technicians and minors (042_recepcion_pacientes_registro_bajas.sql, block 51340-51349; the numbers are PROVISIONAL until the integrator closes glosario.md; these procedures resolve the actor by @hash_token) xd
+  // Reception: patients, technicians and minors (042_recepcion_pacientes_registro_bajas.sql, block 51340-51349, recorded in glosario.md; these procedures resolve the actor by @hash_token) xd
   PATIENT_DEACTIVATION_PENDING: { sqlNumber: 51340, status: 409, message: 'El paciente tiene citas o servicios pendientes y no se puede dar de baja.' },
   PATIENT_DEACTIVATION_GUARDIAN: { sqlNumber: 51341, status: 409, message: 'El paciente es tutor activo de un menor y no se puede dar de baja.' },
   TECHNICIAN_DEACTIVATION_BLOCKED: { sqlNumber: 51342, status: 409, message: 'El técnico tiene un servicio con llegada registrada que aún no termina y no se puede dar de baja.' },

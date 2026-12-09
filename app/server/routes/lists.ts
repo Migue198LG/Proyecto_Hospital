@@ -67,7 +67,7 @@ listsRouter.get('/arrival-registry', requireStaffRole('receptionist'), async (re
     where += ' AND folio = @folio';
   } else if (q !== undefined) {
     request.input('q', sql.NVarChar(300), `%${q.replace(/[\\%_[]/g, (c) => `\\${c}`)}%`);
-    where += " AND patient LIKE @q ESCAPE '\\'";
+    where += " AND patient COLLATE Latin1_General_CI_AI LIKE @q ESCAPE '\\'";
   }
   const result = await request.query(
     `SELECT TOP (500) kind, itemId, folio, patient, isMinor, guardianId, guardianName, doctor, [service], place, technician, startAt, endAt, localDate, shift, statusCode, [status], paid, isFree, channel, arrivedAt, windowState FROM ${VIEW_ARRIVAL_REGISTRY} WHERE ${where} ORDER BY startAt, kind, itemId`,

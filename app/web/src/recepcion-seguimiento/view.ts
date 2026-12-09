@@ -24,7 +24,7 @@ function progressRow(x: ReceptionInProgressItem, a: ViewActions): HTMLElement {
   const d = state.declaration?.folio === x.folio ? state.declaration : undefined;
   const lines = [`Cita ${x.folio}: ${x.doctor}${x.room ? `, ${x.room}` : ''}`, `${x.startedAt ? `Inició ${formatTime(x.startedAt)}` : 'Sin iniciar'}; el plazo vence ${formatDate(x.windowEndsAt)}, ${formatTime(x.windowEndsAt)}`];
   const end = x.canDeclare && !d ? [button('Declarar incompleta', () => a.onStart(x.folio), false)] : [];
-  return item(x.patient, lines, end, d ? declareForm(d, a) : undefined);
+  return item(x.patient, lines, end, d ? declareForm(d, a, x.startedAt !== null) : undefined);
 }
 
 function followRow(x: ReceptionFollowUpItem): HTMLElement {

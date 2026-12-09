@@ -37,7 +37,7 @@ function content(a: ViewActions): HTMLElement[] {
   const consults = state.arrivals.map((x) => consultationRow(x, () => a.onOpen('consultation', x.appointmentId),
     formFor('consultation', x.appointmentId, x.patient, x.isMinor ? x.guardianName : null, a)));
   const services = state.services.map((s) => serviceRow(s, () => a.onOpen('service', s.requestId), () => a.onMove(s.requestId),
-    state.move?.requestId === s.requestId ? moveForm(state.move, a) : formFor('service', s.requestId, s.customer, null, a)));
+    state.move?.requestId === s.requestId ? moveForm(state.move, a) : formFor('service', s.requestId, s.customer, s.isMinor ? s.guardianName : null, a)));
   const out: HTMLElement[] = [];
   if (state.unknown) out.push(unknownResult('Las listas ya se recargaron: revise si la llegada quedó registrada antes de intentarlo otra vez.'));
   if (state.done) out.push(message('ok', state.done));
