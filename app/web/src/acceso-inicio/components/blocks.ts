@@ -2,6 +2,7 @@
 // Fixed blocks of the home: hero, «De hoy a su consulta», specialties and services, and «Su visita».
 import { el } from '../../ui/dom.js';
 import { formatMoney } from '../../ui/format.js';
+import { icon, type IconName } from '../../ui/icon.js';
 import { LINK_ACTION, LINK_ACTION_LG } from '../../ui/look-form.js';
 import { state } from '../state.js';
 
@@ -19,8 +20,8 @@ export function hero(): HTMLElement {
     ]),
     el('p', { class: 'max-w-[46ch] text-lg text-ink-soft', text: 'Elija especialidad, médico y horario, y pague en línea. El día de su cita, registre su llegada en recepción con una identificación oficial.' }),
     el('a', { class: `${LINK_ACTION_LG} self-start`, text: 'Ver especialidades', attrs: { href: '#especialidades' } }),
-    el('ul', { class: 'flex list-disc flex-wrap gap-x-5.5 gap-y-2 text-base' }, ['Desde su teléfono o computadora', 'Para usted o un menor vinculado a su cuenta', 'Pago en línea, no en caja']
-      .map((t) => el('li', { class: 'ml-5', text: t }))),
+    el('ul', { class: 'flex flex-wrap gap-x-5.5 gap-y-2 text-base' }, ['Desde su teléfono o computadora', 'Para usted o un menor vinculado a su cuenta', 'Pago en línea, no en caja']
+      .map((t) => el('li', { class: 'flex items-center gap-2' }, [icon('check', { size: 16, class: 'size-4.5 flex-none text-mint' }), t]))),
   ]);
 }
 
@@ -45,15 +46,26 @@ export function steps(): HTMLElement {
   ]);
 }
 
+// The canvas illustration of each specialty (30 px, mint); a name without one gets no icon. xd
+const SPEC_ICON: Record<string, IconName> = {
+  'Medicina general': 'spec-general-medicine', 'Cardiología': 'spec-cardiology', 'Dermatología': 'spec-dermatology', 'Ginecología': 'spec-gynecology',
+  'Nefrología': 'spec-nephrology', 'Nutrición': 'spec-nutrition', 'Oftalmología': 'spec-ophthalmology', 'Oncología': 'spec-oncology',
+  'Ortopedia': 'spec-orthopedics', 'Pediatría': 'spec-pediatrics',
+};
+
 const SERVICES: [string, number][] = [['Electrocardiograma', 450], ['Ecocardiograma', 1200], ['Análisis de sangre', 280], ['Radiografía', 650]];
 
 export function specialties(onPick: (id: number) => void): HTMLElement {
   const list = state.specialties.map((s) => {
     // A flat row with a line below; the name turns mint and underlined on hover. xd
-    const b = el('button', { class: 'group flex min-h-16 w-full cursor-pointer flex-col items-start justify-center border-b border-line-soft py-2 text-left text-ink', attrs: { type: 'button' } }, [
-      el('span', { class: 'text-lg font-semibold group-hover:text-mint group-hover:underline group-hover:underline-offset-3', text: s.name }),
-      el('span', { class: 'text-sm text-ink-soft', text: s.summary }),
-      el('span', { class: 'sr-only', text: ': ver horarios' }),
+    const name = SPEC_ICON[s.name];
+    const b = el('button', { class: 'group flex min-h-16 w-full cursor-pointer items-center gap-3.5 border-b border-line-soft py-2 text-left text-ink', attrs: { type: 'button' } }, [
+      ...(name ? [icon(name, { size: 30, class: 'flex-none text-mint' })] : []),
+      el('span', { class: 'flex min-w-0 flex-col' }, [
+        el('span', { class: 'text-lg font-semibold group-hover:text-mint group-hover:underline group-hover:underline-offset-3', text: s.name }),
+        el('span', { class: 'text-sm text-ink-soft', text: s.summary }),
+        el('span', { class: 'sr-only', text: ': ver horarios' }),
+      ]),
     ]);
     b.addEventListener('click', () => onPick(s.id));
     return el('li', {}, [b]);

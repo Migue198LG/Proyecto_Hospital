@@ -1,6 +1,7 @@
 // Owner: team front-acceso (UI-C00). Other teams change this file only through a reviewed PR.
 // «Preguntas frecuentes» and the help row of the home.
 import { el } from '../../ui/dom.js';
+import { icon } from '../../ui/icon.js';
 import { LINK_ACTION_LG, LINK_INLINE } from '../../ui/look-form.js';
 import { BLOCK, H2 } from './blocks.js';
 
@@ -30,9 +31,13 @@ const part = (p: Part): HTMLElement => (typeof p === 'string'
   : el('ul', { class: 'list-disc pl-5' }, p.map((t) => el('li', { text: t }))));
 
 export function faq(): HTMLElement {
-  // One column of at most 860 px with a line above; each question has a line below and keeps the native marker (icons wait for the owner). xd
-  const items = FAQ.map(([question, answer]) => el('details', { class: 'border-b border-line-soft' }, [
-    el('summary', { class: 'min-h-15 cursor-pointer content-center py-2 text-lg font-medium', text: question }),
+  // One column of at most 860 px with a line above; each question has a line below and a mint plus (closed) or minus (open) at the right. xd
+  const items = FAQ.map(([question, answer]) => el('details', { class: 'group border-b border-line-soft' }, [
+    el('summary', { class: 'flex min-h-15 cursor-pointer list-none items-center justify-between gap-4 py-2 text-lg font-medium [&::-webkit-details-marker]:hidden' }, [
+      el('span', { text: question }),
+      el('span', { class: 'flex flex-none text-mint group-open:hidden' }, [icon('plus', { size: 20 })]),
+      el('span', { class: 'hidden flex-none text-mint group-open:flex' }, [icon('minus', { size: 20 })]),
+    ]),
     el('div', { class: 'flex max-w-[70ch] flex-col gap-2 pb-4.5 text-ink-soft' }, answer.map(part)),
   ]));
   // D-139: the payment of a consultation booked by reception for someone without an account.
