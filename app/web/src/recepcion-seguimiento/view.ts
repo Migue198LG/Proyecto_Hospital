@@ -46,7 +46,7 @@ function sections(a: ViewActions): HTMLElement[] {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const parts: HTMLElement[] = [heading('Consultas en curso', 'Recepción no ve el contenido de la consulta ni de la receta.')];
+  const parts: HTMLElement[] = [heading('Consultas en curso', 'Recepción no ve el contenido de la consulta ni de la receta.', 'staff')];
   if (state.done) parts.push(message('ok', state.done));
   main.replaceChildren(...parts, ...sections(a));
 }

@@ -1,6 +1,7 @@
 // Owner: team front-medico (UI-D06). Other teams change this file only through a reviewed PR. xd
 // Draws one cancellation request page: the sent request, the form while it can still be sent, or why it cannot (D-122). xd
 import { el } from '../../../ui/dom.js';
+import { CRUMB_LINK } from '../../../ui/look-list.js';
 import { requestOf } from '../comun/solicitudes.js';
 import { cancellable, doctorPage } from '../comun/reglas.js';
 import { dateInSentence, dateTimeInSentence, timeRange } from '../comun/fechas.js';
@@ -10,7 +11,7 @@ import { renderForm, type FormProps } from './components/form.js';
 import { state } from './state.js';
 
 const crumb = (folio: string): HTMLElement =>
-  el('p', { class: 'mb-4 text-sm' }, [link('Solicitudes de cancelación', doctorPage('solicitudes')), ` / ${folio}`]);
+  el('p', { class: 'mb-4 text-sm' }, [link('Solicitudes de cancelación', doctorPage('solicitudes'), CRUMB_LINK), ` / ${folio}`]);
 
 function outcome(): HTMLElement[] {
   const o = state.outcome;

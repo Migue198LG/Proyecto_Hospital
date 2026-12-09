@@ -3,6 +3,7 @@
 import type { DoctorPrescriptionListItem } from '../../../../../../shared/contract.js';
 import { el } from '../../../../ui/dom.js';
 import { formatDate, formatTime } from '../../../../ui/format.js';
+import { LINK_ROW } from '../../../../ui/look-form.js';
 import { link } from '../../comun/piezas.js';
 import { prescriptionHref } from '../../comun/reglas.js';
 
@@ -25,8 +26,8 @@ function row(r: DoctorPrescriptionListItem): HTMLElement {
       soft(`Diagnóstico: ${r.diagnosis}`),
     ]),
     el('div', { class: 'flex gap-4' }, [
-      labeled(link('Ver', href), `Ver receta ${r.prescriptionFolio}`),
-      labeled(link('Imprimir', `${href}&imprimir=1`), `Imprimir receta ${r.prescriptionFolio}`),
+      labeled(link('Ver', href, LINK_ROW), `Ver receta ${r.prescriptionFolio}`),
+      labeled(link('Imprimir', `${href}&imprimir=1`, LINK_ROW), `Imprimir receta ${r.prescriptionFolio}`),
     ]),
   ]);
 }

@@ -38,7 +38,7 @@ function group(title: string, list: Appointment[], chosen: Appointment | undefin
 }
 
 export function render(main: HTMLElement, self: SessionPatient, people: SessionPatient[], a: ViewActions): void {
-  const head = heading('Citas', formatDate(new Date().toISOString()));
+  const head = heading('Citas', formatDate(new Date().toISOString()), 'portal');
   if (state.status === 'loading') return main.replaceChildren(head, message('loading', 'Cargando sus citas…'));
   if (state.status === 'failed') {
     return main.replaceChildren(head, message('error', `No se pudo cargar su historial de citas. Sus citas no cambiaron. ${state.error}`), button('Intentar de nuevo', a.onRetry));

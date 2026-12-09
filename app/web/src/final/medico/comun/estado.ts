@@ -1,27 +1,17 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
-// Status texts of the doctor's pages and their tone; mint is kept for actions, so no status uses it. xd
+// Status texts of the doctor's pages and their tone (the shared tones of ui/look-list.ts); mint is kept for actions, so no status uses it. xd
 import type { DoctorCancellationRequestItem } from '../../../../../shared/contract.js';
 import { formatTime } from '../../../ui/format.js';
+import { STATUS_TONE, type Tone } from '../../../ui/look-list.js';
 import type { Appt } from './citas.js';
 import { STATUS_PAID } from './reglas.js';
 
-export type Tone = 'normal' | 'soft' | 'warn' | 'bad';
+export type { Tone } from '../../../ui/look-list.js';
 
 export interface StatusText {
   text: string;
   tone: Tone;
 }
-
-/** Tailwind classes of each tone (theme tokens of style.css). xd */
-export const TONE_CLASS: Record<Tone, string> = {
-  normal: 'text-ink',
-  soft: 'text-ink-soft',
-  warn: 'text-amber',
-  bad: 'text-error',
-};
-
-// Tone of the database's appointment status codes: 3–5 canceled, 6 attended, 7 no-show, 8 incomplete care (D-81; D-131). xd
-const STATUS_TONE: Record<number, Tone> = { 3: 'soft', 4: 'soft', 5: 'soft', 7: 'bad', 8: 'warn' };
 
 /** Status as the doctor reads it: «Por cerrar», «En consulta» and «Llegó» refine status 2 (paid); otherwise the server's text. xd */
 export function apptStatus(a: Appt): StatusText {
@@ -38,7 +28,7 @@ export function apptStatus(a: Appt): StatusText {
 export function requestStatus(r: DoctorCancellationRequestItem): StatusText {
   switch (r.state) {
     case 'approved':
-      return { text: 'Aprobada', tone: 'normal' };
+      return { text: 'Aprobada', tone: 'done' };
     case 'rejected':
       return { text: 'Rechazada', tone: 'bad' };
     case 'pending':
@@ -56,15 +46,15 @@ export interface StateInfo extends StatusText {
 
 /** Every state of an appointment for the doctor, with its meaning (legend of Agenda, filter of Consultas). xd */
 export const STATE_INFO: Record<StateKey, StateInfo> = {
-  pending_payment: { text: 'Agendada pendiente de pago', tone: 'soft', meaning: 'El paciente agendó y todavía no paga; aún no puede atenderse.' },
+  pending_payment: { text: 'Agendada pendiente de pago', tone: 'normal', meaning: 'El paciente agendó y todavía no paga; aún no puede atenderse.' },
   paid: { text: 'Pagada pendiente por atender', tone: 'normal', meaning: 'Pagada; falta que el paciente llegue al hospital.' },
   arrived: { text: 'Llegó', tone: 'normal', meaning: 'Recepción registró la llegada; ya puede iniciar la consulta.' },
   in_progress: { text: 'En consulta', tone: 'normal', meaning: 'La consulta está iniciada y se guarda mientras la escribe.' },
   to_close: { text: 'Por cerrar', tone: 'warn', meaning: 'Pasaron sus 2 horas y sigue abierta; ciérrela o declárela incompleta.' },
   expired: { text: 'Venció la ventana de 24 horas', tone: 'bad', meaning: 'No se cerró a tiempo; el sistema la deja como atención incompleta.' },
-  attended: { text: 'Atendida', tone: 'normal', meaning: 'La consulta se cerró y la receta quedó emitida.' },
-  canceled: { text: 'Cancelada', tone: 'soft', meaning: 'La cita se canceló por falta de pago, por el paciente o por el doctor.' },
-  no_show: { text: 'No acudió', tone: 'bad', meaning: 'El paciente no llegó dentro de los 15 minutos siguientes al inicio.' },
+  attended: { text: 'Atendida', tone: 'done', meaning: 'La consulta se cerró y la receta quedó emitida.' },
+  canceled: { text: 'Cancelada', tone: 'bad', meaning: 'La cita se canceló por falta de pago, por el paciente o por el doctor.' },
+  no_show: { text: 'No acudió', tone: 'soft', meaning: 'El paciente no llegó dentro de los 15 minutos siguientes al inicio.' },
   incomplete: { text: 'Atención incompleta', tone: 'warn', meaning: 'La consulta no se completó; el paciente decide su reembolso o su cita de seguimiento.' },
 };
 

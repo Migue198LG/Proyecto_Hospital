@@ -27,7 +27,7 @@ function row(r: CashierReceipt, a: ViewActions): HTMLElement {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const intro = heading('Recibos', 'Una venta cobrada es definitiva: no se cancela ni se modifica.');
+  const intro = heading('Recibos', 'Una venta cobrada es definitiva: no se cancela ni se modifica.', 'staff');
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando recibos…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.error), button('Reintentar', a.onRetry)); return; }
   const list = visible();

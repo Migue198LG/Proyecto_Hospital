@@ -4,6 +4,7 @@
 import type { SessionInfo } from '../../../../../shared/contract.js';
 import { api, LOGIN_PAGE } from '../../../api.js';
 import { el } from '../../../ui/dom.js';
+import { PAGE_MAIN, SKIP, STAFF_BODY } from '../../../ui/look-frame.js';
 import { doctorHeader, doctorNav, type DoctorPage } from './cabecera.js';
 import { showFailure } from './fallo.js';
 
@@ -57,11 +58,11 @@ export async function mountDoctorFrame(current: DoctorPage): Promise<DoctorFrame
     location.assign(CHANGE_PASSWORD_PAGE);
     return undefined;
   }
-  const skip = el('a', { class: 'sr-only focus:not-sr-only focus:block focus:p-2', text: 'Saltar al contenido', attrs: { href: '#contenido' } });
-  const main = el('main', { class: 'min-w-0 flex-1', attrs: { id: 'contenido', tabindex: '-1' } }, [
+  const skip = el('a', { class: SKIP, text: 'Saltar al contenido', attrs: { href: '#contenido' } });
+  const main = el('main', { class: PAGE_MAIN, attrs: { id: 'contenido', tabindex: '-1' } }, [
     el('p', { class: 'text-ink-soft', text: 'Cargando…' }),
   ]);
-  const body = el('div', { class: 'mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 md:flex-row' }, [doctorNav(current), main]);
+  const body = el('div', { class: STAFF_BODY }, [doctorNav(current), main]);
   root.replaceChildren(skip, doctorHeader(session), live, body);
   live.textContent = 'Cargando…';
   return { main, live, session };

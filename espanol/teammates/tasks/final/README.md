@@ -46,6 +46,8 @@ Cada página de un canvas tiene un nombre en la lista de páginas del canvas (po
 
 El dueño crea las cuatro ramas desde `main`. No las crees tú.
 
+Entrega de trabajo vigente (2026-12-08): [handoff-2026-12-08-pr51-and-style.md](../handoff-2026-12-08-pr51-and-style.md) explica cómo se rehace el PR 51, qué números y archivos están reservados para el dueño y en qué orden el front recibe el aspecto de los lienzos.
+
 ### 2.1 Detalle del bloque 1: el paciente según el canvas y según lo que ya quedó de agendar
 
 Agendar consulta ya quedó como Final en la segunda entrega (`agendar.html`, pasos 1 y 2). Tómalo como referencia de calidad y de estilo. Lo que sigue del flujo de agendar es el comprobante: `comprobante.html` sigue Provisional.

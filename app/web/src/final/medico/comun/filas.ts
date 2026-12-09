@@ -3,6 +3,8 @@
 import type { DoctorCancellationRequestItem } from '../../../../../shared/contract.js';
 import { el } from '../../../ui/dom.js';
 import { formatDate, formatTime } from '../../../ui/format.js';
+import { LINK_ROW } from '../../../ui/look-form.js';
+import { R_TAG, ROW_SELECTED } from '../../../ui/look-list.js';
 import type { Appt } from './citas.js';
 import { apptStatus, requestStatus } from './estado.js';
 import { dateInSentence, nowIso, sameDay, timeRange } from './fechas.js';
@@ -27,23 +29,26 @@ export interface ApptRowOptions {
 }
 
 // Stacked on narrow screens so the status column never squeezes the patient's name to one word per line. xd
-const ROW = 'flex flex-col gap-3 border-b border-line-soft py-3 sm:flex-row sm:items-start sm:justify-between';
+const ROW = 'flex flex-col gap-3 border-b border-line-soft py-3.5 sm:flex-row sm:items-start sm:justify-between';
+// «Siguiente» keeps its quiet text (owner decision pending); «Sin costo» is a neutral tag, never mint. xd
 const tag = (text: string): HTMLElement => el('span', { class: 'ml-2 text-sm text-ink-soft', text });
+const freeTag = (): HTMLElement => el('span', { class: `ml-2 ${R_TAG}`, text: 'Sin costo' });
 const meta = (text: string): HTMLElement => el('p', { class: 'text-sm text-ink-soft', text });
+const rowLink = (text: string, href: string): HTMLAnchorElement => link(text, href, LINK_ROW);
 
 /** The links of an appointment: consultation, record, prescription and a pending cancellation request. xd */
 export function apptActions(a: Appt, opts: ApptRowOptions = {}): HTMLAnchorElement[] {
   const out: HTMLAnchorElement[] = [];
   if (opts.goTo !== undefined) {
-    if (opts.goTo && a.status === STATUS_PAID) out.push(link('Ir a consultas', opts.goTo));
-    if (recordOpen(a)) out.push(link('Ver expediente', apptHref('expediente', a)));
+    if (opts.goTo && a.status === STATUS_PAID) out.push(rowLink('Ir a consultas', opts.goTo));
+    if (recordOpen(a)) out.push(rowLink('Ver expediente', apptHref('expediente', a)));
   } else {
-    if (consultationOpen(a) && !opts.start) out.push(link(started(a) ? 'Continuar consulta' : 'Ir a la consulta', apptHref('consulta', a)));
-    if (recordOpen(a)) out.push(link('Ver expediente', apptHref('expediente', a)));
-    if (a.state === 'closed') out.push(link('Ver receta', prescriptionHref(a.folio)));
+    if (consultationOpen(a) && !opts.start) out.push(rowLink(started(a) ? 'Continuar consulta' : 'Ir a la consulta', apptHref('consulta', a)));
+    if (recordOpen(a)) out.push(rowLink('Ver expediente', apptHref('expediente', a)));
+    if (a.state === 'closed') out.push(rowLink('Ver receta', prescriptionHref(a.folio)));
   }
   const r = requestOf(a.folio);
-  if (r?.state === 'pending' && r.isOpen) out.push(link('Cancelación solicitada', apptHref('solicitud', a)));
+  if (r?.state === 'pending' && r.isOpen) out.push(rowLink('Cancelación solicitada', apptHref('solicitud', a)));
   return out;
 }
 
@@ -60,15 +65,15 @@ export function apptRow(a: Appt, opts: ApptRowOptions = {}): HTMLElement {
   const when: Node[] = [];
   if (opts.date || pending) when.push(el('span', { class: 'block', text: formatDate(a.start) }));
   when.push(el('span', { class: 'block', text: timeRange(a.start, a.end) }));
-  const name = el('p', { class: 'font-medium', text: a.patient });
+  const name = el('p', { class: 'text-md font-medium', text: a.patient });
   if (opts.next) name.append(tag('Siguiente'));
-  if (a.free) name.append(tag('Sin costo'));
+  if (a.free) name.append(freeTag());
   const lines = [meta(`Folio ${a.folio}`)];
   if (a.room) lines.push(meta(a.room));
   if (pending) lines.push(el('p', { class: 'text-sm text-amber', text: closeBy(a) }));
   const actions: HTMLElement[] = [...(opts.start ? [opts.start] : []), ...apptActions(a, opts)];
   const attrs: Record<string, string> = opts.highlight ? { id: `cita-${a.folio}`, tabindex: '-1' } : {};
-  return el('li', { class: opts.highlight ? `${ROW} bg-mint-bg px-3` : ROW, attrs }, [
+  return el('li', { class: opts.highlight ? `${ROW} ${ROW_SELECTED}` : ROW, attrs }, [
     el('div', { class: 'min-w-0 flex-1' }, [el('p', { class: 'text-sm text-ink-soft' }, when), name, ...lines]),
     el('div', { class: 'flex flex-col items-start gap-1 sm:items-end' }, [statusLabel(apptStatus(a)), ...actions]),
   ]);
@@ -78,11 +83,11 @@ export function apptRow(a: Appt, opts: ApptRowOptions = {}): HTMLElement {
 export function requestRow(r: DoctorCancellationRequestItem, href: string): HTMLElement {
   return el('li', { class: ROW }, [
     el('div', { class: 'min-w-0 flex-1' }, [
-      el('p', { class: 'font-medium', text: r.patient }),
+      el('p', { class: 'text-md font-medium', text: r.patient }),
       meta(`${formatDate(r.startAt)}, ${formatTime(r.startAt)}`),
       meta(`Folio ${r.folio}`),
       meta(`Motivo: ${r.reason}`),
     ]),
-    el('div', { class: 'flex flex-col items-start gap-1 sm:items-end' }, [statusLabel(requestStatus(r)), link('Ver solicitud', href)]),
+    el('div', { class: 'flex flex-col items-start gap-1 sm:items-end' }, [statusLabel(requestStatus(r)), rowLink('Ver solicitud', href)]),
   ]);
 }

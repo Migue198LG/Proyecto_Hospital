@@ -4,6 +4,9 @@
 import type { Role, SessionInfo } from '../../../shared/contract.js';
 import { api, ApiClientError, CHANGE_PASSWORD_PAGE, LOGIN_PAGE } from '../api.js';
 import { el } from './dom.js';
+import {
+  BRAND, HEADER, HEADER_ROW_WIDE, PAGE_MAIN, SIDE_LINK, SIDE_LIST, SIDE_NAV, SIGN_OUT, SKIP, STAFF_BODY, WHO_NAME, WHO_STAFF,
+} from './look-frame.js';
 
 export interface Frame {
   main: HTMLElement;
@@ -19,16 +22,16 @@ export interface FrameOptions<P extends string> {
 }
 
 function header(session: SessionInfo, area: string): HTMLElement {
-  const out = el('button', { class: 'underline underline-offset-4 hover:text-mint', text: 'Cerrar sesión', attrs: { type: 'button' } });
+  const out = el('button', { class: SIGN_OUT, text: 'Cerrar sesión', attrs: { type: 'button' } });
   out.addEventListener('click', () => {
     api.logout().finally(() => location.assign(LOGIN_PAGE));
   });
-  return el('header', { class: 'border-b border-line-soft print:hidden' }, [
-    el('div', { class: 'mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3' }, [
-      el('p', { class: 'font-semibold', text: `Hospital Callejas, ${area}` }),
-      el('div', { class: 'flex flex-wrap items-center gap-4 text-sm' }, [
-        el('span', { text: `${session.displayName}${session.identifier ? ` (${session.identifier})` : ''}` }),
-        el('a', { class: 'underline underline-offset-4 hover:text-mint', text: 'Cambiar contraseña', attrs: { href: CHANGE_PASSWORD_PAGE } }),
+  return el('header', { class: `${HEADER} print:hidden` }, [
+    el('div', { class: HEADER_ROW_WIDE }, [
+      el('p', { class: BRAND, text: `Hospital Callejas, ${area}` }),
+      el('div', { class: WHO_STAFF }, [
+        el('span', { class: WHO_NAME, text: `${session.displayName}${session.identifier ? ` (${session.identifier})` : ''}` }),
+        el('a', { class: SIGN_OUT, text: 'Cambiar contraseña', attrs: { href: CHANGE_PASSWORD_PAGE } }),
         out,
       ]),
     ]),
@@ -37,12 +40,11 @@ function header(session: SessionInfo, area: string): HTMLElement {
 
 function nav<P extends string>(o: FrameOptions<P>): HTMLElement {
   const links = o.pages.map(([id, label, href]) => {
-    const a = el('a', { class: 'block border-l-4 px-3 py-2 hover:bg-mint-bg', text: label, attrs: { href } });
-    a.classList.add(id === o.current ? 'border-mint' : 'border-transparent');
+    const a = el('a', { class: SIDE_LINK, text: label, attrs: { href } });
     if (id === o.current) a.setAttribute('aria-current', 'page');
     return el('li', {}, [a]);
   });
-  return el('nav', { class: 'md:w-56 md:shrink-0 print:hidden', attrs: { 'aria-label': o.menuLabel } }, [el('ul', { class: 'flex flex-col gap-1' }, links)]);
+  return el('nav', { class: `${SIDE_NAV} print:hidden`, attrs: { 'aria-label': o.menuLabel } }, [el('ul', { class: SIDE_LIST }, links)]);
 }
 
 // Draws the frame once the session is confirmed to belong to the role; any other session goes to the sign-in page.
@@ -67,9 +69,9 @@ export async function mountStaffFrame<P extends string>(o: FrameOptions<P>): Pro
     location.assign(CHANGE_PASSWORD_PAGE);
     return undefined;
   }
-  const skip = el('a', { class: 'sr-only focus:not-sr-only focus:block focus:p-2 print:hidden', text: 'Saltar al contenido', attrs: { href: '#contenido' } });
-  const main = el('main', { class: 'min-w-0 flex-1', attrs: { id: 'contenido', tabindex: '-1' } });
-  const body = el('div', { class: 'mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 md:flex-row' }, [nav(o), main]);
+  const skip = el('a', { class: `${SKIP} print:hidden`, text: 'Saltar al contenido', attrs: { href: '#contenido' } });
+  const main = el('main', { class: PAGE_MAIN, attrs: { id: 'contenido', tabindex: '-1' } });
+  const body = el('div', { class: STAFF_BODY }, [nav(o), main]);
   root.replaceChildren(skip, header(session, o.area), live, body);
   return { main, live };
 }

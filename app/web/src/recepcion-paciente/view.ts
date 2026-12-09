@@ -40,5 +40,5 @@ function form(a: ViewActions): HTMLElement[] {
 
 export function render(main: HTMLElement, a: ViewActions): void {
   const intro = 'Un adulto que quiere consulta. Una persona tiene un solo registro: si la CURP ya existe, el sistema lo rechaza.';
-  main.replaceChildren(heading('Registrar paciente', intro), ...(state.result ? result(a) : form(a)));
+  main.replaceChildren(heading('Registrar paciente', intro, 'staff'), ...(state.result ? result(a) : form(a)));
 }

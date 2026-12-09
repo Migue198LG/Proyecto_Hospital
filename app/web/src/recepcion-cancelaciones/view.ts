@@ -24,7 +24,7 @@ function list(a: ViewActions): HTMLElement {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const parts: HTMLElement[] = [heading('Cancelaciones', 'Un médico nunca cancela directamente: recepción aprueba o rechaza su solicitud antes del inicio de la cita.')];
+  const parts: HTMLElement[] = [heading('Cancelaciones', 'Un médico nunca cancela directamente: recepción aprueba o rechaza su solicitud antes del inicio de la cita.', 'staff')];
   if (state.unknown) parts.push(unknownResult('La lista ya se recargó: revise si la decisión quedó antes de intentarlo otra vez.'));
   if (state.done) parts.push(message('ok', state.done));
   main.replaceChildren(...parts, list(a), recentSection(a.onRetryRecent));

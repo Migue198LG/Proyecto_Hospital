@@ -17,7 +17,7 @@ export interface ViewActions {
 function alertBox(a: LoginAlert): HTMLElement {
   const parts: (Node | string)[] = [el('span', { text: a.text })];
   if (a.network) parts.push(' ', el('a', { class: 'underline underline-offset-4', text: 'Ver qué hacer', attrs: { href: '/final/solo-red.html?caso=fuera' } }));
-  return el('p', { class: 'mb-4 rounded-md border border-error px-3 py-2 text-error', attrs: { role: 'alert' } }, parts);
+  return el('p', { class: 'rounded-md border border-error px-3 py-2 text-error', attrs: { role: 'alert' } }, parts);
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
@@ -51,8 +51,8 @@ export function render(main: HTMLElement, a: ViewActions): void {
     e.preventDefault();
     a.onSubmit();
   });
-  const parts: (Node | string)[] = [el('h1', { class: 'mb-6 text-2xl font-semibold', text: 'Iniciar sesión', attrs: { id: 'login-title' } })];
+  const parts: (Node | string)[] = [el('h1', { class: 'text-2xl font-semibold', text: 'Iniciar sesión', attrs: { id: 'login-title' } })];
   if (state.alert) parts.push(alertBox(state.alert));
-  parts.push(form, el('p', { class: 'mt-6' }, ['¿No tiene cuenta? ', el('a', { class: 'font-medium text-mint underline underline-offset-4', text: 'Crear cuenta', attrs: { href: '/final/crear-cuenta.html' } })]));
-  main.replaceChildren(el('div', { class: 'rounded-lg border border-line-soft p-6' }, parts));
+  parts.push(form, el('p', {}, ['¿No tiene cuenta? ', el('a', { class: 'font-medium text-mint underline underline-offset-4', text: 'Crear cuenta', attrs: { href: '/final/crear-cuenta.html' } })]));
+  main.replaceChildren(el('div', { class: 'flex flex-col gap-5' }, parts));
 }

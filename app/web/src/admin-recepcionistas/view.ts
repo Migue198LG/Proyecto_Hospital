@@ -13,7 +13,7 @@ export interface ViewActions extends RowActions, FormActions {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const intro = heading('Recepcionistas', 'Administración solo crea, desactiva y reactiva cuentas de recepción. Las demás cuentas las maneja recepción y nadie cambia roles.');
+  const intro = heading('Recepcionistas', 'Administración solo crea, desactiva y reactiva cuentas de recepción. Las demás cuentas las maneja recepción y nadie cambia roles.', 'staff');
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando cuentas…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.error), button('Reintentar', a.onRetry)); return; }
   const parts: HTMLElement[] = [intro];

@@ -31,7 +31,7 @@ export function render(main: HTMLElement, a: ViewActions): void {
     el('button', { class: 'min-h-11 rounded-md bg-mint px-4 py-2 font-medium text-white', text: 'Emitir ticket', attrs: { type: 'submit' } }),
   ]);
   form.addEventListener('submit', (e) => { e.preventDefault(); a.onIssue(); });
-  const parts: HTMLElement[] = [heading('Ticket del paciente', 'Suma de los servicios y medicamentos que el paciente ya pagó.'), form];
+  const parts: HTMLElement[] = [heading('Ticket del paciente', 'Suma de los servicios y medicamentos que el paciente ya pagó.', 'staff'), form];
   if (state.status === 'loading') parts.push(message('loading', 'Emitiendo…'));
   if (state.status === 'failed') parts.push(message('error', state.loadError));
   if (state.status === 'ready' && state.ticket) parts.push(ticketView(state.ticket));

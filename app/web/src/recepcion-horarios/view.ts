@@ -48,7 +48,7 @@ function doctorPart(a: ViewActions): HTMLElement[] {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const intro = heading('Horarios de médicos', 'Recepción mantiene el horario semanal de cada médico. Un cambio que deje citas fuera del horario se rechaza.');
+  const intro = heading('Horarios de médicos', 'Recepción mantiene el horario semanal de cada médico. Un cambio que deje citas fuera del horario se rechaza.', 'staff');
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.loadError), button('Reintentar', a.onRetry)); return; }
   main.replaceChildren(intro, el('div', { class: 'flex flex-col gap-8' }, [doctorChoice(a), ...doctorPart(a)]));

@@ -34,7 +34,7 @@ function form(a: ViewActions): HTMLElement[] {
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const intro = heading('Compra de servicios', 'Recepción registra la compra; el cobro es en caja. Los servicios no se cancelan ni se reembolsan.');
+  const intro = heading('Compra de servicios', 'Recepción registra la compra; el cobro es en caja. Los servicios no se cancelan ni se reembolsan.', 'staff');
   if (state.status === 'loading') { main.replaceChildren(intro, message('loading', 'Cargando catálogo…')); return; }
   if (state.status === 'failed') { main.replaceChildren(intro, message('error', state.loadError), button('Reintentar', a.onRetry)); return; }
   const body = state.result ? result(a) : form(a);

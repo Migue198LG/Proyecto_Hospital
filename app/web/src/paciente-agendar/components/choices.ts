@@ -18,12 +18,12 @@ const err = (show: boolean, id: string, text: string): { id: string; text: strin
 
 export function personQuestion(people: SessionPatient[], n: number, a: ChoiceActions): HTMLElement {
   const cards = people.filter((p) => !followUp() || p.patientId === state.person).map((p) => radioCard({
-    name: 'person', value: String(p.patientId), title: p.name, checked: p.patientId === state.person, disabled: !p.isOwn && !p.isMinor,
+    name: 'person', value: String(p.patientId), title: p.name, checked: p.patientId === state.person, disabled: !p.isOwn && !p.isMinor, variant: 'row',
     meta: [p.isOwn ? `Usted, ${yearsBetween(p.birthDate, today)} años` : p.isMinor ? `Menor vinculado a su cuenta, ${yearsBetween(p.birthDate, today)} años` : 'Ya cumplió 18 años: usted ya no puede agendar a su nombre'],
     onSelect: (v) => a.onPerson(Number(v)),
   }));
   const adult = people.find((p) => !p.isOwn && !p.isMinor);
-  const parts: Node[] = [question(n, '¿Para quién es la consulta?', 'q-person'), cardGroup('¿Para quién es la consulta?', cards)];
+  const parts: Node[] = [question(n, '¿Para quién es la consulta?', 'q-person'), cardGroup('¿Para quién es la consulta?', cards, 'rows')];
   if (adult && !followUp()) parts.push(el('p', { class: 'rounded-md bg-mint-bg px-4 py-3 text-sm', text: `${firstName(adult)} ya cumplió 18 años: debe crear su propia cuenta con su propio correo. Al crearla, su expediente se vincula a esa cuenta automáticamente.` }));
   return el('section', { class: 'flex flex-col gap-3', attrs: { 'aria-labelledby': 'q-person' } }, parts);
 }
@@ -37,7 +37,7 @@ export function specialtyQuestion(person: SessionPatient, n: number, a: ChoiceAc
   }));
   const parts: Node[] = [question(n, '¿Qué especialidad necesita?', 'q-specialty'), el('p', { class: 'text-sm text-ink-soft', text: 'Precio por consulta de 2 horas. El precio ya no cambia cuando reciba su línea de captura.' })];
   if (person.isMinor) parts.push(el('p', { class: 'text-sm text-ink-soft', text: `Para ${firstName(person)} se muestra Pediatría y las especialidades con médicos que también atienden a menores.` }));
-  parts.push(cardGroup('Especialidad', cards, err(state.tried && !state.specialty, 'specialty-error', 'Elija una especialidad para continuar.'), true));
+  parts.push(cardGroup('Especialidad', cards, 'tiles2', err(state.tried && !state.specialty, 'specialty-error', 'Elija una especialidad para continuar.')));
   return el('section', { class: 'flex flex-col gap-3', attrs: { 'aria-labelledby': 'q-specialty' } }, parts);
 }
 
@@ -56,7 +56,7 @@ export function doctorQuestion(n: number, a: ChoiceActions): HTMLElement {
       });
     });
     parts.push(el('p', { class: 'text-sm text-ink-soft', text: `Médicos de ${sp.name}. Cada médico atiende en un turno y días fijos; al elegirlo, abajo verá sus días y horarios libres.` }),
-      cardGroup('Médico', cards, err(state.tried && !state.doctor, 'doctor-error', 'Elija un médico para continuar.'), true));
+      cardGroup('Médico', cards, 'tiles2', err(state.tried && !state.doctor, 'doctor-error', 'Elija un médico para continuar.')));
   }
   return el('section', { class: 'flex flex-col gap-3', attrs: { 'aria-labelledby': 'q-doctor' } }, parts);
 }
