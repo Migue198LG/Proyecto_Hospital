@@ -1,12 +1,11 @@
 // Owner: team front-medico (UI-D02, UI-D03). Other teams change this file only through a reviewed PR. xd
 // The patient's box shared by «Consulta» and «Expediente»: name, age and birth date (once the consultation is started), appointment, arrival. xd
-// The API has no doctor endpoint yet for the patient's conditions, allergies, body data, previous consultations or service results. xd
+// Allergies, conditions, body data and the patient's history are drawn below the box by record.ts (UI-D03). xd
 import type { ConsultationDetail } from '../../../../../shared/contract.js';
 import { el } from '../../../ui/dom.js';
 import { formatBirthDate, formatTime } from '../../../ui/format.js';
 import type { Appt } from '../comun/citas.js';
 import { dateInSentence } from '../comun/fechas.js';
-import { UNAVAILABLE } from '../comun/constantes.js';
 
 // The database keeps the gender as a code; the screen writes it in Spanish. xd
 // Lowercase: the gender follows the age after a comma («52 años, masculino»). xd
@@ -29,7 +28,6 @@ export function patientBox(a: Appt, detail: ConsultationDetail | null = null): H
   facts.push(
     fact('Cita', `${a.folio}, ${dateInSentence(a.start)}, ${formatTime(a.start)}${place}`),
     fact('Llegada', a.arrivedAt ? formatTime(a.arrivedAt) : 'Sin registrar'),
-    fact('Padecimientos, alergias, estatura y peso', UNAVAILABLE, true),
   );
   return el('dl', { class: 'grid gap-4 border-y border-line-soft py-4 sm:grid-cols-2' }, facts);
 }

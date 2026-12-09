@@ -1,6 +1,6 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
 // The page state of UI-D02: the appointment, the consultation, the form and the autosave status; one object and the functions that change it. xd
-import type { ConsultationDetail } from '../../../../../shared/contract.js';
+import type { ConsultationDetail, DoctorPatientFile } from '../../../../../shared/contract.js';
 import type { Appt } from '../comun/citas.js';
 import type { DoctorFrame } from '../comun/marco.js';
 import type { SaveBar } from './components/save-bar.js';
@@ -20,6 +20,10 @@ export interface ConsultState {
   dayHint: string;
   appt: Appt | undefined;
   detail: ConsultationDetail | null;
+  /** The patient's record while the consultation is in progress (UI-D03). xd */
+  file: DoctorPatientFile | null;
+  /** The Spanish message when the record could not be read for a reason other than «not open»; empty otherwise. xd */
+  fileProblem: string;
   draft: Draft | undefined;
   /** The server's opaque revision of what is saved. xd */
   revision: string;
@@ -38,6 +42,8 @@ export const state: ConsultState = {
   dayHint: '',
   appt: undefined,
   detail: null,
+  file: null,
+  fileProblem: '',
   draft: undefined,
   revision: '',
   savedAt: '',

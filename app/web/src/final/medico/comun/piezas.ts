@@ -5,7 +5,6 @@ import { LINK_INLINE, MORE_SUMMARY, MORE_TEXT } from '../../../ui/look-form.js';
 import { INTRO_STAFF, TITLE_STAFF } from '../../../ui/look-frame.js';
 import { statusChip } from '../../../ui/look-list.js';
 import { NOTICE, notice } from '../../../ui/notice.js';
-import { UNAVAILABLE } from './constantes.js';
 import type { StatusText } from './estado.js';
 
 // Notes keep their margin inside a section; as a direct child of <main> the frame's gap spaces them instead (PAGE_MAIN). xd
@@ -32,14 +31,6 @@ export const statusLabel = (s: StatusText): HTMLElement => statusChip(s.text, s.
 
 /** A navigation link: inline in a sentence by default; a standalone action, a list row or a breadcrumb passes its class. xd */
 export const link = (text: string, href: string, cls = LINK_INLINE): HTMLAnchorElement => el('a', { class: cls, text, attrs: { href } });
-
-/** A section whose data have no endpoint yet; it never shows simulated data. xd */
-export function unavailableSection(title: string, id: string): HTMLElement {
-  return el('section', { class: 'mt-8', attrs: { 'aria-labelledby': id } }, [
-    el('h2', { class: 'text-lg font-semibold', text: title, attrs: { id } }),
-    el('p', { class: 'text-ink-soft', text: UNAVAILABLE }),
-  ]);
-}
 
 /** Help longer than two lines: one line and «Leer más / Leer menos», which shows or hides the rest. xd */
 export function readMore(first: string, rest: string, id: string): HTMLElement {

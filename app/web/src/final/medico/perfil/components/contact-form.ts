@@ -26,8 +26,8 @@ export function renderContactForm(p: ContactProps): HTMLElement {
   return el('section', { class: 'mb-8', attrs: { 'aria-labelledby': 'perfil-contacto' } }, [
     el('h2', { class: 'text-lg font-semibold', text: 'Contacto', attrs: { id: 'perfil-contacto' } }),
     readMore(
-      'Su correo y su teléfono actuales todavía no se pueden mostrar aquí.',
-      'Escriba los dos: al guardar, ambos reemplazan a los anteriores. Estos datos nunca sirven para iniciar sesión.',
+      'Su correo y su teléfono de contacto.',
+      'Al guardar, ambos reemplazan a los anteriores. Estos datos nunca sirven para iniciar sesión.',
       'ayuda-contacto',
     ),
     ...(outcome ? [outcome] : []),
