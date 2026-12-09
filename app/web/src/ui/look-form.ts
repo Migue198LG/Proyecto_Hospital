@@ -87,3 +87,12 @@ export const HOUR_NAME = 'text-xl font-semibold';
 /** Numbered question or section heading: a plain number, never a circle. xd */
 export const QUESTION = 'flex items-baseline gap-3 text-2xl leading-snug font-semibold';
 export const QUESTION_N = 'w-7 flex-none font-semibold text-mint';
+
+/** Grid of form fields: 240 px columns (reception), or 280 px (administration). xd */
+export const FIELD_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-x-6 gap-y-4.5';
+export const FIELD_GRID_WIDE = 'grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-x-6 gap-y-5';
+/** «Buscar» inside a field: the input grows, the button keeps its width. xd */
+export const SEARCH = 'flex gap-2';
+export const SEARCH_BTN =
+  'min-h-12 flex-none cursor-pointer rounded-md border border-line bg-paper px-4 text-base font-medium text-ink hover:border-ink-soft ' +
+  'hover:bg-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink';

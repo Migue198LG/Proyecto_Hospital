@@ -56,3 +56,26 @@ export const TITLE_PORTAL = 'text-3xl font-semibold tracking-[-0.01em] text-bala
 export const INTRO_PORTAL = 'mt-1 max-w-[62ch] text-base text-ink-soft';
 export const TITLE_STAFF = 'text-3xl font-semibold tracking-[-0.01em] text-balance min-[700px]:text-4xl';
 export const INTRO_STAFF = 'mt-1 text-ink-soft';
+
+/** Page title with its action at the right (wraps under it on narrow screens). xd */
+export const PAGE_HEAD = 'flex flex-wrap items-end justify-between gap-x-6 gap-y-3';
+/** A form's closing bar that stays at the foot of a phone screen (under 700 px wide and over 600 px tall). xd */
+export const STICKY_ACTS =
+  '[@media(max-width:699px)_and_(min-height:600px)]:sticky [@media(max-width:699px)_and_(min-height:600px)]:bottom-0 ' +
+  '[@media(max-width:699px)_and_(min-height:600px)]:z-3 [@media(max-width:699px)_and_(min-height:600px)]:-mx-4 ' +
+  '[@media(max-width:699px)_and_(min-height:600px)]:bg-paper [@media(max-width:699px)_and_(min-height:600px)]:px-4 ' +
+  '[@media(max-width:699px)_and_(min-height:600px)]:py-3 [@media(max-width:699px)_and_(min-height:600px)]:pb-[calc(12px+env(safe-area-inset-bottom,0px))]';
+
+/** Staff frame with the compact menu: under 1024 px the side menu and who are hidden and «Menú» opens them under the header. xd */
+export const STAFF_BODY_COMPACT =
+  'mx-auto grid max-w-330 grid-cols-1 gap-x-8 px-4 min-[1024px]:grid-cols-[220px_minmax(0,1fr)] print:grid-cols-1';
+export const SIDE_NAV_COMPACT = 'self-start pt-7 max-[1023px]:hidden min-[1024px]:sticky min-[1024px]:top-0';
+export const WHO_COMPACT = `${WHO_STAFF} max-[1023px]:hidden`;
+export const MENU = 'ml-auto min-[1024px]:hidden';
+export const MENU_BUTTON =
+  'flex min-h-12 cursor-pointer list-none items-center rounded-md border border-line px-4 font-medium [&::-webkit-details-marker]:hidden ' +
+  'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink';
+export const MENU_LIST = 'absolute inset-x-0 top-full z-4 flex flex-col border-b border-line-soft bg-paper px-4 pt-2 pb-4';
+export const MENU_LINK =
+  'flex min-h-13 items-center border-b border-line-soft text-ink aria-[current=page]:font-medium aria-[current=page]:text-mint';
+export const MENU_WHO = 'flex flex-col gap-1 pt-3 text-sm text-ink-soft';
