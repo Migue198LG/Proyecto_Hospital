@@ -3,17 +3,22 @@
 import { checkbox, message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
+import { LEGEND } from '../../ui/look-form.js';
+import { SECTION } from '../../ui/look-list.js';
 import { state } from '../state.js';
+
+// Section title of 22 px; becomes SECTION_TITLE from ui/ when it exists xd
+const SECTION_TITLE = 'text-2xl font-semibold';
 
 export function serviceSection(onChange: () => void): HTMLElement | undefined {
   if (state.mode !== 'registered' || !state.buyer) return undefined;
   let body: HTMLElement;
   if (state.serviceStatus === 'loading') body = message('loading', 'Cargando servicios por cobrar…');
   else if (state.serviceStatus === 'failed') body = message('error', `No se pudieron cargar los servicios por cobrar. ${state.serviceError}`);
-  else if (!state.services.length) body = message('empty', 'Esta persona no tiene servicios por cobrar.');
+  else if (!state.services.length) body = el('p', { class: 'text-base text-ink-soft', text: 'Esta persona no tiene servicios por cobrar.' });
   else {
-    body = el('fieldset', { class: 'flex flex-col' }, [
-      el('legend', { class: 'mb-1 font-medium', text: 'Servicios por cobrar' }),
+    body = el('fieldset', { class: 'flex min-w-0 flex-col' }, [
+      el('legend', { class: LEGEND, text: 'Servicios por cobrar' }),
       ...state.services.map((l) => checkbox({
         id: `svc-${l.requestId}`, label: `${l.service}, ${formatMoney(l.price)}`, checked: state.chosen.has(l.requestId), disabled: l.mandatory,
         hint: `${l.folio}, ${l.laboratory}${l.startAt ? `; ${formatDate(l.startAt)}, ${formatTime(l.startAt)}` : ''}; ${l.stateLabel}${l.mandatory ? '; se cobra en esta venta' : ''}`,
@@ -21,5 +26,5 @@ export function serviceSection(onChange: () => void): HTMLElement | undefined {
       })),
     ]);
   }
-  return el('section', { class: 'flex max-w-xl flex-col gap-3' }, [el('h2', { class: 'text-xl font-semibold', text: '2. Servicios' }), body]);
+  return el('section', { class: SECTION }, [el('h2', { class: SECTION_TITLE, text: '2. Servicios' }), body]);
 }

@@ -4,10 +4,11 @@ import '../style.css';
 import { INDEX, mountPublicFrame } from '../acceso-comun/frame.js';
 import { button } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { TITLE_PORTAL } from '../ui/look-frame.js';
+import { ACTION_PRIMARY, LINK_ACTION } from '../ui/look-form.js';
 import { CASES, currentCase } from './state.js';
 
 const LOGIN = '/final/iniciar-sesion.html';
-const LINK = 'inline-flex min-h-11 items-center font-medium text-mint underline underline-offset-4';
 const { main } = mountPublicFrame('notice');
 const c = CASES[currentCase()];
 document.title = `${c.title} · Hospital Callejas`;
@@ -19,12 +20,12 @@ function retry(): void {
 }
 
 const actions: HTMLElement[] = c.ended
-  ? [el('a', { class: 'inline-flex min-h-11 items-center rounded-md bg-mint px-4 py-2 font-medium text-white', text: 'Iniciar sesión de nuevo', attrs: { href: LOGIN } })]
-  : [button('Intentar de nuevo', retry), el('a', { class: LINK, text: 'Volver a iniciar sesión', attrs: { href: LOGIN } })];
-actions.push(el('a', { class: LINK, text: 'Ir al inicio del hospital', attrs: { href: INDEX } }));
+  ? [el('a', { class: ACTION_PRIMARY, text: 'Iniciar sesión de nuevo', attrs: { href: LOGIN } })]
+  : [button('Intentar de nuevo', retry), el('a', { class: LINK_ACTION, text: 'Volver a iniciar sesión', attrs: { href: LOGIN } })];
+actions.push(el('a', { class: LINK_ACTION, text: 'Ir al inicio del hospital', attrs: { href: INDEX } }));
 
-main.replaceChildren(el('div', { class: 'flex flex-col gap-5' }, [
-  el('h1', { class: 'text-2xl font-semibold', text: c.title }),
+main.replaceChildren(el('div', { class: 'flex flex-col gap-4' }, [
+  el('h1', { class: TITLE_PORTAL, text: c.title }),
   el('p', { class: 'text-lg', text: c.text }),
   el('p', { class: 'text-ink-soft', text: c.help }),
   el('div', { class: 'flex flex-wrap items-center gap-x-6 gap-y-3 pt-2' }, actions),

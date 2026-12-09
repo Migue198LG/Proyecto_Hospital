@@ -2,6 +2,7 @@
 // Section 1 «Sus datos»: name, birth date (day, month, year), CURP, gender and telephone.
 import { field } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { FIELD_ERROR, LEGEND } from '../../ui/look-form.js';
 import { select } from '../../ui/select.js';
 import type { RegisterActions } from '../actions.js';
 import { state } from '../state.js';
@@ -18,11 +19,12 @@ function birth(a: RegisterActions): HTMLElement {
   const month = select({ id: 'month', label: 'Mes', value: f.month, options: MONTHS, autocomplete: 'bday-month', onChange: (v) => a.onField('month', v) });
   const year = field({ id: 'year', label: 'Año', value: f.year, inputmode: 'numeric', placeholder: '1985', autocomplete: 'bday-year', attrs: { maxlength: '4' }, onInput: (v) => a.onField('year', v) });
   const set = el('fieldset', { class: 'min-w-0' }, [
-    el('legend', { class: 'mb-1 font-medium', text: 'Fecha de nacimiento' }),
-    el('div', { class: 'grid grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] gap-2' }, [day, month, year]),
+    el('legend', { class: LEGEND, text: 'Fecha de nacimiento' }),
+    // Day, month and year: 90 px / flexible / 120 px when the form is wider than 520 px; narrower columns below, so the month never clips. xd
+    el('div', { class: 'grid grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] gap-2 @min-[521px]:grid-cols-[90px_minmax(0,1fr)_120px] @min-[521px]:gap-2.5' }, [day, month, year]),
   ]);
   if (error) {
-    set.append(el('p', { class: 'mt-1 text-sm text-error', text: error, attrs: { id: 'day-error' } }));
+    set.append(el('p', { class: `${FIELD_ERROR} mt-1.5`, text: error, attrs: { id: 'day-error' } }));
     const input = day.querySelector('input');
     input?.setAttribute('aria-invalid', 'true');
     input?.setAttribute('aria-describedby', 'day-error');
