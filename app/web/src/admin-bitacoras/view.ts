@@ -14,7 +14,7 @@ export interface ViewActions extends FilterActions {
 }
 
 function results(a: ViewActions): HTMLElement[] {
-  if (state.status === 'idle') return [message('empty', 'Elija la bitácora y presione «Consultar».')];
+  if (state.status === 'idle') return [message('empty', 'Elija la bitácora y presione «Buscar».')];
   if (state.status === 'loading') return [message('loading', 'Consultando…')];
   if (state.status === 'failed') return [message('error', state.error)];
   const l = state.loaded;

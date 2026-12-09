@@ -23,7 +23,7 @@ export function filters(a: FilterActions): HTMLElement {
       el('div', { class: FILTER_FIELD }, [field({ id: 'to', label: 'Hasta', type: 'date', value: state.to, error: state.errors.to, onInput: (v) => { state.to = v; } })]),
       el('div', { class: FILTER_FIELD }, [extra]),
     ]),
-    el('div', {}, [el('button', { class: ACTION_PRIMARY_SM, text: 'Consultar', attrs: { type: 'submit' } })]),
+    el('div', {}, [el('button', { class: ACTION_PRIMARY_SM, text: 'Buscar', attrs: { type: 'submit' } })]),
   ]);
   form.addEventListener('submit', (e) => { e.preventDefault(); a.onSearch(); });
   return el('section', { class: 'max-w-205' }, [form]);
