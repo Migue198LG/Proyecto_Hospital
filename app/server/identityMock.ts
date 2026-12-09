@@ -289,6 +289,28 @@ export async function setStaffAccountState(tokenHash: Buffer, employeeId: number
   return setState(account, target, active, reason);
 }
 
+// ---- Block 5 (reception's patient status): the account of a patient record, and its state change with the sessions it closes (usp_cambiar_estado_paciente) xd
+// The patient account whose own record is patientId (null for a record without an account); accounts of other roles never match xd
+export async function accountOfPatient(patientId: number): Promise<{ accountId: number; active: boolean; displayName: string } | null> {
+  const a = (await load()).find((x) => x.role === 'patient' && (x.patientId === patientId || x.patients.some((p) => p.patientId === patientId && p.isOwn)));
+  return a ? { accountId: a.id, active: a.active, displayName: a.displayName } : null;
+}
+// Moves the account of the record to the requested state when it differs (the database logs one deactivated or reactivated event; with no account or an account already there it
+// logs the record event instead, which the mock does not keep). Returns how many sessions the change closed xd
+export async function setPatientAccountState(patientId: number, active: boolean): Promise<{ hasAccount: boolean; revokedSessions: number }> {
+  const target = (await load()).find((x) => x.role === 'patient' && (x.patientId === patientId || x.patients.some((p) => p.patientId === patientId && p.isOwn)));
+  if (!target) return { hasAccount: false, revokedSessions: 0 };
+  if (target.active === active) return { hasAccount: true, revokedSessions: 0 };
+  const now = new Date().toISOString();
+  target.active = active;
+  if (active) target.reactivatedAt = now;
+  else {
+    target.deactivatedAt = now;
+    return { hasAccount: true, revokedSessions: revokeAll(target.id) };
+  }
+  return { hasAccount: true, revokedSessions: 0 };
+}
+
 // ---- Registration of doctors (016_registro_personas.sql; D-116) xd
 const staffKeys = new Set<string>(); // CURP, employee number and license already used by a registered doctor (the seeds are not listed) xd
 const doctorsWithAppointments = new Map<number, string[]>(); // employee id -> folios of the appointments in effective state 1 or 2 that block the deactivation (test helper) xd

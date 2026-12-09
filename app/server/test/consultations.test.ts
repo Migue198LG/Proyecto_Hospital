@@ -319,12 +319,48 @@ describe('incomplete care (D-92, D-81)', () => {
     const rec = await reception();
     const list = await call('GET', '/api/staff/reception/consultations-in-progress', { cookie: rec, from: INSIDE });
     assert.equal(list.status, 200);
-    assert.equal(list.body.length, 1);
-    for (const k of ['diagnosis', 'findings', 'treatment', 'observations', 'medications']) assert.equal(k in list.body[0], false, k);
+    const started = list.body.find((x: { folio: string }) => x.folio === C1);
+    assert.ok(started && started.startedAt !== null && started.arrivedAt !== null);
+    for (const k of ['diagnosis', 'findings', 'treatment', 'observations', 'medications']) assert.equal(k in started, false, k);
     const ok = await call('POST', `/api/staff/reception/consultations/${C1}/incomplete`, { cookie: rec, from: INSIDE, body: { reason: 'El doctor no puede atender', careProvided: 'partial' } });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     const denied = await call('POST', `/api/staff/reception/consultations/${C1}/incomplete`, { cookie: doc, from: INSIDE, body: { reason: 'x', careProvided: 'partial' } });
     assert.equal(denied.status, 403);
     assert.equal((await call('GET', '/api/staff/reception/consultations-in-progress', { cookie: rec, from: OUTSIDE })).body.code, 'OUTSIDE_HOSPITAL_NETWORK');
+  });
+
+  // Block 5 (D-140; PROVISIONAL readings of open question 7.2: from the start time, careProvided 'none' only)
+  it('D-140: a paid consultation with an arrival that the doctor never started is listed with startedAt null and reception declares it incomplete with none', async () => {
+    const rec = await reception();
+    const list = await call('GET', '/api/staff/reception/consultations-in-progress', { cookie: rec, from: INSIDE });
+    const never = list.body.find((x: { folio: string }) => x.folio === C1);
+    assert.ok(never, 'the arrived consultation is listed');
+    assert.equal(never.startedAt, null);
+    assert.equal(typeof never.arrivedAt, 'string');
+    assert.equal(never.canDeclare, true);
+    assert.equal(list.body.find((x: { folio: string }) => x.folio === C2), undefined, 'no check-in: not listed');
+    const future = list.body.find((x: { folio: string }) => x.folio === C4);
+    assert.ok(future && future.startedAt === null && future.canDeclare === false, 'before the start it is listed but not declarable');
+    const partial = await call('POST', `/api/staff/reception/consultations/${C1}/incomplete`, { cookie: rec, from: INSIDE, body: { reason: 'El doctor no llegó', careProvided: 'partial' } });
+    assert.equal(partial.status, 400);
+    assert.equal(partial.body.code, 'VALIDATION_ERROR');
+    const early = await call('POST', `/api/staff/reception/consultations/${C4}/incomplete`, { cookie: rec, from: INSIDE, body: { reason: 'Aún no es la hora', careProvided: 'none' } });
+    assert.equal(early.status, 422);
+    assert.equal(early.body.code, 'INCOMPLETE_DECLARATION_NOT_ALLOWED');
+    const noArrival = await call('POST', `/api/staff/reception/consultations/${C2}/incomplete`, { cookie: rec, from: INSIDE, body: { reason: 'Sin llegada', careProvided: 'none' } });
+    assert.equal(noArrival.status, 422);
+    assert.equal(noArrival.body.code, 'INCOMPLETE_DECLARATION_NOT_ALLOWED');
+    const ok = await call('POST', `/api/staff/reception/consultations/${C1}/incomplete`, { cookie: rec, from: INSIDE, body: { reason: 'El doctor no llegó', careProvided: 'none' } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.appointmentStatus, 'Atención incompleta');
+    const after = await call('GET', '/api/staff/reception/consultations-in-progress', { cookie: rec, from: INSIDE });
+    assert.equal(after.body.find((x: { folio: string }) => x.folio === C1), undefined, 'a declared consultation leaves the list');
+  });
+
+  it('D-140: the doctor still cannot declare a consultation that was never started (51146 unchanged)', async () => {
+    const doc = await doctor();
+    const r = await call('POST', `/api/staff/doctor/consultations/${C1}/incomplete`, { cookie: doc, from: INSIDE, body: { reason: 'x', careProvided: 'none' } });
+    assert.equal(r.status, 422);
+    assert.equal(r.body.code, 'INCOMPLETE_DECLARATION_NOT_ALLOWED');
   });
 });

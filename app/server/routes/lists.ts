@@ -6,7 +6,8 @@ import { config } from '../config.js';
 import { getPool, sql } from '../db.js';
 import { VIEW_ARRIVAL_REGISTRY, VIEW_DOCTOR_CONSULTATIONS, VIEW_DOCTOR_CONSULTATIONS_DOCTOR_COLUMN } from '../dbNames.js';
 import { AppError } from '../errors.js';
-import * as mocks from '../mocks.js';
+import * as mocks from '../receptionMock.js';
+import * as doctorMocks from '../mocks.js';
 import { toOffsetIso } from '../time.js';
 import { parseDateText } from './catalog.js';
 
@@ -21,16 +22,56 @@ const roomText = (code: unknown) => (code ? `Consultorio ${code}` : null);
 // Midnight UTC of the requested date, so the server's time zone cannot shift the day xd
 const day = (date: string) => new Date(`${date}T00:00:00Z`);
 
-// GET /api/staff/arrival-registry?date=YYYY-MM-DD: the day's consultations with arrival and no-show state (REC-41, REC-12); no clinical columns (RN-14) xd
+const MAX_REGISTRY_DAYS = 93; // PROVISIONAL technical limit of block 5 (open question 7.7): a range of at most 93 days xd
+const STATUS_CODE = /^[a-z0-9_]{1,18}$/;
+const REGISTRY_FOLIO = /^(CIT|SRV)-\d{4}-\d{6}$/i;
+const localToday = () => toOffsetIso(new Date()).slice(0, 10);
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+// GET /api/staff/arrival-registry (D-130, UI-R06): reception's history of consultations and services. ?date=YYYY-MM-DD keeps working; ?from=&to= (both, inclusive, from <= to, at most 93 days) is a range;
+// with neither, today. Optional ?kind=consultation|service, ?status=<statusCode> (1 to 18 of [a-z0-9_]) and ?q= (1 to 100 characters: a folio, or part of the patient's name). At most 500 rows, by start; there is
+// no paging (open question 7.7). No clinical columns (RN-14); for a service, place is the laboratory xd
 listsRouter.get('/arrival-registry', requireStaffRole('receptionist'), async (req, res) => {
-  const date = parseDateText(req.query.date);
-  if (config.useMocks) return res.json(mocks.listArrivalRegistry(date));
-  const result = await (await getPool())
-    .request()
-    .input('fecha', sql.Date, day(date))
-    .query(
-      `SELECT kind, itemId, folio, patient, isMinor, guardianId, guardianName, doctor, [service], place, technician, startAt, endAt, localDate, shift, statusCode, [status], paid, isFree, channel, arrivedAt, windowState FROM ${VIEW_ARRIVAL_REGISTRY} WHERE localDate = @fecha ORDER BY startAt, itemId`,
-    );
+  const ranged = req.query.from !== undefined || req.query.to !== undefined;
+  if (ranged && (req.query.date !== undefined || req.query.from === undefined || req.query.to === undefined)) throw new AppError('VALIDATION_ERROR');
+  let from: string;
+  let to: string;
+  if (ranged) {
+    from = parseDateText(req.query.from);
+    to = parseDateText(req.query.to);
+    if (from > to) throw new AppError('PERIOD_INVALID');
+    if (daysBetween(from, to) + 1 > MAX_REGISTRY_DAYS) throw new AppError('VALIDATION_ERROR');
+  } else {
+    from = to = req.query.date === undefined ? localToday() : parseDateText(req.query.date);
+  }
+  const kind = req.query.kind;
+  if (kind !== undefined && kind !== 'consultation' && kind !== 'service') throw new AppError('VALIDATION_ERROR');
+  const status = req.query.status;
+  if (status !== undefined && (typeof status !== 'string' || !STATUS_CODE.test(status))) throw new AppError('VALIDATION_ERROR');
+  const q = req.query.q === undefined ? undefined : typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (q !== undefined && (q.length < 1 || q.length > 100)) throw new AppError('VALIDATION_ERROR');
+  if (config.useMocks) return res.json(mocks.listArrivalRegistry({ from, to, kind, status, q }));
+  const folioQuery = q !== undefined && REGISTRY_FOLIO.test(q);
+  const request = (await getPool()).request().input('desde', sql.Date, day(from)).input('hasta', sql.Date, day(to));
+  let where = 'localDate BETWEEN @desde AND @hasta';
+  if (kind !== undefined) {
+    request.input('tipo', sql.VarChar(12), kind);
+    where += ' AND kind = @tipo';
+  }
+  if (status !== undefined) {
+    request.input('estado', sql.VarChar(18), status);
+    where += ' AND statusCode = @estado';
+  }
+  if (q !== undefined && folioQuery) {
+    request.input('folio', sql.VarChar(20), q.toUpperCase());
+    where += ' AND folio = @folio';
+  } else if (q !== undefined) {
+    request.input('q', sql.NVarChar(300), `%${q.replace(/[\\%_[]/g, (c) => `\\${c}`)}%`);
+    where += " AND patient COLLATE Latin1_General_CI_AI LIKE @q ESCAPE '\\'";
+  }
+  const result = await request.query(
+    `SELECT TOP (500) kind, itemId, folio, patient, isMinor, guardianId, guardianName, doctor, [service], place, technician, startAt, endAt, localDate, shift, statusCode, [status], paid, isFree, channel, arrivedAt, windowState FROM ${VIEW_ARRIVAL_REGISTRY} WHERE ${where} ORDER BY startAt, kind, itemId`,
+  );
   const items: ArrivalRegistryItem[] = result.recordset.map((r) => ({
     kind: r.kind,
     itemId: Number(r.itemId),
@@ -41,7 +82,8 @@ listsRouter.get('/arrival-registry', requireStaffRole('receptionist'), async (re
     guardianName: r.guardianName ?? null,
     doctor: r.doctor ?? null,
     service: r.service ?? null,
-    place: roomText(r.place),
+    // A consultation's place is the room code; a service's is the laboratory name xd
+    place: r.kind === 'consultation' ? roomText(r.place) : r.place ?? null,
     technician: r.technician ?? null,
     startAt: iso(r.startAt),
     endAt: iso(r.endAt),
@@ -96,7 +138,7 @@ listsRouter.get('/doctor/consultations', requireStaffRole('doctor'), async (req,
     const from = req.query.from === undefined ? null : parseDateText(req.query.from);
     const to = req.query.to === undefined ? null : parseDateText(req.query.to);
     if (from !== null && to !== null && from > to) throw new AppError('PERIOD_INVALID');
-    if (config.useMocks) return res.json(mocks.listDoctorConsultationsRange(from, to));
+    if (config.useMocks) return res.json(doctorMocks.listDoctorConsultationsRange(from, to));
     const result = await (await getPool())
       .request()
       .input('identificador', sql.VarChar(20), req.actor!.identifier)
@@ -108,7 +150,7 @@ listsRouter.get('/doctor/consultations', requireStaffRole('doctor'), async (req,
     return res.json(result.recordset.map(toDoctorItem));
   }
   const date = parseDateText(req.query.date);
-  if (config.useMocks) return res.json(mocks.listDoctorConsultations(date));
+  if (config.useMocks) return res.json(doctorMocks.listDoctorConsultations(date));
   const result = await (await getPool())
     .request()
     .input('identificador', sql.VarChar(20), req.actor!.identifier)

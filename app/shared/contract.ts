@@ -149,6 +149,11 @@ export type ErrorCode =
   | 'PORTAL_ACCESS_NOT_ALLOWED'
   | 'RECORD_APPOINTMENT_NOT_FOUND'
   | 'RECORD_NOT_OPEN'
+  | 'PATIENT_DEACTIVATION_PENDING'
+  | 'PATIENT_DEACTIVATION_GUARDIAN'
+  | 'TECHNICIAN_DEACTIVATION_BLOCKED'
+  | 'TECHNICIAN_NOT_FOUND'
+  | 'GUARDIAN_NOT_ELIGIBLE'
   | 'INTERNAL_ERROR';
 
 export interface ApiError {
@@ -156,7 +161,7 @@ export interface ApiError {
   message: string;
   /** Only with RATE_LIMITED from the sign-in: whole minutes (rounded up, at least 1) left of the lock on the access value; the same Retry-After header carries seconds. */
   retryAfterMinutes?: number;
-  /** Only with SCHEDULE_STRANDS_APPOINTMENTS (027) and DOCTOR_DEACTIVATION_BLOCKED (016): the folios of the appointments in the way, at most 20 xd */
+  /** Only with SCHEDULE_STRANDS_APPOINTMENTS (027), DOCTOR_DEACTIVATION_BLOCKED (016), PATIENT_DEACTIVATION_PENDING and TECHNICIAN_DEACTIVATION_BLOCKED (block 5): the CIT or SRV folios in the way, at most 20; also with PENDING_WITH_SAME_DOCTOR: the folio of the pending appointment (SPEC-011/CA-15) xd */
   folios?: string[];
 }
 
@@ -526,7 +531,8 @@ export interface AppointmentPaymentDetail {
 
 // ---- Lists of M4-C and the appointment receipt (SPEC-005, SPEC-011, D-52, D-76) xd
 
-/** GET /api/staff/arrival-registry?date=YYYY-MM-DD (reception, hospital network only): the day's consultations with arrival and no-show state; the service columns stay empty until M6; never clinical data (RN-14) xd */
+/** GET /api/staff/arrival-registry (reception, hospital network only): reception's history of consultations and services (D-130). Query: date=YYYY-MM-DD (one local day), or from and to (inclusive, from <= to, at most 93 days); with none of them, today;
+ * optional kind=consultation|service, status=<statusCode> and q (a folio, or part of the patient's name). For a service, place is the laboratory and doctor is null. Never clinical data (RN-14) xd */
 export interface ArrivalRegistryItem {
   kind: 'consultation' | 'service';
   itemId: number;
@@ -898,7 +904,10 @@ export interface ReceptionInProgressItem {
   doctor: string;
   room: string | null;
   startAt: string;
-  startedAt: string;
+  /** Block 5 (D-140): null for a paid consultation with an arrival that the doctor never started */
+  startedAt: string | null;
+  /** Block 5: when reception recorded the arrival of the appointment */
+  arrivedAt: string | null;
   windowEndsAt: string;
   canDeclare: boolean;
 }
@@ -1297,6 +1306,12 @@ export interface StaffServiceTodayItem {
   paid: boolean;
   arrivedAt: string | null;
   technician: string | null;
+  /** Block 5 (A10): the customer is a minor (a patient under 18, or a customer with no account who has a guardian) */
+  isMinor: boolean;
+  guardianId: number | null;
+  guardianName: string | null;
+  /** True from 15 minutes before the start to 15 minutes after (the check-in window of D-83) */
+  windowOpen: boolean;
 }
 /** GET /api/staff/services/technicians?laboratory=: active technicians, optionally only those of one laboratory, by its name (D-84) */
 export interface ServiceTechnicianItem {
@@ -1753,3 +1768,169 @@ export interface PortalAccessEnabled {
   loginEmail: string;
   temporaryPassword: string;
 }
+
+// ---- Reception block 5 (042_recepcion_pacientes_registro_bajas.sql): patient search and record, status changes, booking and minors on behalf of a patient, details, replacements.
+// Every route is under /api/staff, role receptionist, hospital network only; none returns clinical content (RN-14). The actor is the session, never a value of the request xd
+
+/** GET /api/staff/reception/patients/search?q= (3 to 100 characters: a CURP, a CIT or SRV folio, an e-mail, a telephone or a name; at most 50 rows). Never by the internal id (D-35 and the reception rule) xd */
+export interface ReceptionPatientSearchItem {
+  patientId: number;
+  fullName: string;
+  birthDate: string;
+  isMinor: boolean;
+  curp: string;
+  phone: string | null;
+  contactEmail: string | null;
+  hasAccount: boolean;
+  isActive: boolean;
+  guardianId: number | null;
+  guardianName: string | null;
+}
+/** The active guardian of a minor, in the patient record */
+export interface ReceptionGuardian {
+  guardianId: number;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  relationship: string;
+  hasAccount: boolean;
+}
+/** A minor with an active link, in the record of the guardian */
+export interface ReceptionLinkedMinor {
+  patientId: number;
+  fullName: string;
+  birthDate: string;
+}
+export interface ReceptionPatientAppointment {
+  folio: string;
+  specialty: string;
+  doctor: string;
+  startAt: string;
+  statusCode: string;
+  status: string;
+  paid: boolean;
+  isFree: boolean;
+}
+export interface ReceptionPatientService {
+  requestId: number;
+  folio: string;
+  service: string;
+  laboratory: string;
+  startAt: string | null;
+  statusCode: string;
+  status: string;
+  paid: boolean;
+}
+/** GET /api/staff/reception/patients/:patientId: header, links, appointments (newest first) and services; free benefits stay in GET /api/staff/patients/:id/free-appointments */
+export interface ReceptionPatientRecord {
+  patient: ReceptionPatientSearchItem & { gender: PatientGender | null; createdAt: string };
+  guardian: ReceptionGuardian | null;
+  minors: ReceptionLinkedMinor[];
+  appointments: ReceptionPatientAppointment[];
+  services: ReceptionPatientService[];
+}
+/** POST /api/staff/reception/patients/:patientId/status (D-125): reason 1 to 300 characters */
+export interface PatientStateRequest {
+  active: boolean;
+  reason: string;
+}
+export interface PatientStateResponse {
+  patientId: number;
+  isActive: boolean;
+  changedAt: string;
+  /** Sessions closed by the change (0 for a record with no account) */
+  revokedSessions: number;
+}
+/** POST /api/staff/reception/technicians/:technicianId/status (D-126): a technician has no account (D-33), so this route is apart from the staff one */
+export interface TechnicianStateResponse {
+  technicianId: number;
+  isActive: boolean;
+  changedAt: string;
+}
+/** POST /api/staff/reception/patients/:patientId/appointments body: the same fields as POST /api/appointments; the answer is a BookAppointmentResponse (status 1, online payment, D-04) */
+export interface ReceptionBookAppointmentRequest {
+  doctorId: number;
+  specialtyId: number;
+  startAt: string;
+}
+/** POST /api/staff/reception/minors body (D-124, D-67): the guardian is an existing adult patient with an active account */
+export type ReceptionMinorRequest = LinkMinorRequest & { guardianPatientId: number };
+export interface ReceptionMinorCreated {
+  patientId: number;
+  fullName: string;
+  guardianId: number;
+  guardianName: string;
+}
+/** One change in the appointment's status history (D-120): state, instant and actor; never the reason (open question 6 of block 5) */
+export interface AppointmentStatusChange {
+  fromStatus: string;
+  toStatus: string;
+  changedAt: string;
+  actor: string;
+}
+export interface ReceptionCancellationRequestSummary {
+  requestedAt: string;
+  reason: string;
+  decision: string;
+  decidedAt: string | null;
+}
+/** GET /api/staff/reception/appointments/:folio (D-130, D-120, UI-R09): administrative detail with the status history; no diagnosis, findings, prescription or result */
+export interface ReceptionAppointmentDetail {
+  folio: string;
+  patientId: number;
+  patient: string;
+  isMinor: boolean;
+  guardianName: string | null;
+  specialty: string;
+  doctor: string;
+  room: string | null;
+  startAt: string;
+  endAt: string;
+  statusCode: string;
+  status: string;
+  isFree: boolean;
+  paid: boolean;
+  paidAt: string | null;
+  paymentDeadline: string | null;
+  refundState: string | null;
+  arrivedAt: string | null;
+  arrivalRegisteredBy: string | null;
+  identityDocumentType: 'ine' | 'passport' | 'other' | null;
+  arrivalGuardianName: string | null;
+  /** The appointment this free one replaces */
+  replacesFolio: string | null;
+  /** The free appointment created from this one */
+  replacementFolio: string | null;
+  statusHistory: AppointmentStatusChange[];
+  cancellationRequests: ReceptionCancellationRequestSummary[];
+}
+/** GET /api/staff/reception/service-requests/:requestId: administrative detail of a service; never its result (RN-14) */
+export interface ReceptionServiceDetail {
+  requestId: number;
+  folio: string;
+  customer: string;
+  customerKind: 'patient' | 'walk_in';
+  isMinor: boolean;
+  guardianName: string | null;
+  service: string;
+  laboratory: string;
+  startAt: string | null;
+  endAt: string | null;
+  statusCode: string;
+  status: string;
+  paid: boolean;
+  paymentChannel: 'online' | 'cashier' | null;
+  paidAt: string | null;
+  bookingChannel: 'online' | 'reception';
+  purchasedAt: string;
+  arrivedAt: string | null;
+  arrivalRegisteredBy: string | null;
+  identityDocumentType: 'ine' | 'passport' | 'other' | null;
+  technician: string | null;
+}
+/** GET /api/staff/reception/free-replacements (UI-R08 1): the open free replacements after a No-show, for every patient; the booking is POST /api/staff/appointments/:folio/free-appointment */
+export type ReceptionFreeReplacementItem = FreeBenefitItem & {
+  patient: string;
+  isMinor: boolean;
+  guardianName: string | null;
+};

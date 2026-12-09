@@ -244,20 +244,21 @@ staffConsultationsRouter.get('/doctor/prescriptions/:folio/pdf', requireStaffRol
 
 // ---- Reception: incomplete care only; reception never sees a prescription (RN-31) xd
 
-// GET /api/staff/reception/consultations-in-progress: folio, patient, doctor and times; no clinical content xd
+// GET /api/staff/reception/consultations-in-progress: folio, patient, doctor and times; no clinical content. Block 5 (D-140): also the paid consultations with an arrival that the doctor never started, with startedAt null xd
 staffConsultationsRouter.get('/reception/consultations-in-progress', requireStaffRole('receptionist'), async (_req, res) => {
   if (config.useMocks) return res.json(mock.receptionInProgress());
   const result = await (await getPool())
     .request()
-    .query(`SELECT folio, patient, doctor, room, startAt, startedAt, windowEndsAt, canDeclare FROM ${VIEW_RECEPTION_CONSULTATIONS_IN_PROGRESS} ORDER BY startAt`);
+    .query(`SELECT folio, patient, doctor, room, startAt, startedAt, arrivedAt, windowEndsAt, canDeclare FROM ${VIEW_RECEPTION_CONSULTATIONS_IN_PROGRESS} ORDER BY startAt`);
   const items: ReceptionInProgressItem[] = result.recordset.map((r) => ({
-    folio: r.folio, patient: r.patient, doctor: r.doctor, room: r.room ? `Consultorio ${r.room}` : null, startAt: iso(r.startAt), startedAt: iso(r.startedAt),
-    windowEndsAt: iso(r.windowEndsAt), canDeclare: Boolean(r.canDeclare),
+    folio: r.folio, patient: r.patient, doctor: r.doctor, room: r.room ? `Consultorio ${r.room}` : null, startAt: iso(r.startAt), startedAt: r.startedAt === null || r.startedAt === undefined ? null : iso(r.startedAt),
+    arrivedAt: r.arrivedAt === null || r.arrivedAt === undefined ? null : iso(r.arrivedAt), windowEndsAt: iso(r.windowEndsAt), canDeclare: Boolean(r.canDeclare),
   }));
   res.json(items);
 });
 
-// POST /api/staff/reception/consultations/CIT-2027-000123/incomplete body { reason, careProvided } (D-92; PROVISIONAL MED-07: a consultation started that same day) xd
+// POST /api/staff/reception/consultations/CIT-2027-000123/incomplete body { reason, careProvided } (D-92; PROVISIONAL MED-07: a consultation started that same day). Block 5 (D-140): a consultation never started
+// is declared from its start time with careProvided 'none' (partial is VALIDATION_ERROR; before the start or without an arrival is INCOMPLETE_DECLARATION_NOT_ALLOWED; PROVISIONAL, open question 7.2) xd
 staffConsultationsRouter.post('/reception/consultations/:folio/incomplete', requireStaffRole('receptionist'), async (req, res) => {
   const folio = parseFolio(req.params.folio);
   const body = parseDeclare(req.body);

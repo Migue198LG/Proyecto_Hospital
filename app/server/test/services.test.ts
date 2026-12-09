@@ -263,6 +263,43 @@ describe('reception check-in (hospital network and role receptionist)', () => {
   });
 });
 
+describe('the day list of reception with the minor and the window (block 5, A10; D-128, D-83)', () => {
+  it('the rows carry isMinor, guardianId, guardianName and windowOpen: a minor with a guardian, an adult, and a start outside the window', async () => {
+    const adult = servicesMock.seedRequestForCheckIn(new Date(Date.now() + 5 * 60_000), 1);
+    const minor = servicesMock.seedRequestForCheckIn(new Date(Date.now() + 5 * 60_000), 2);
+    const far = servicesMock.seedRequestForCheckIn(new Date(Date.now() + 3 * 3_600_000), 1);
+    const cookie = await login('REC-00001', INSIDE);
+    const date = toOffsetIso(new Date(Date.now() + 5 * 60_000)).slice(0, 10);
+    const r = await call('GET', `/api/staff/services/today?date=${date}`, { cookie, from: INSIDE });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const row = (id: number) => r.body.find((x: { requestId: number }) => x.requestId === id);
+    assert.deepEqual([row(adult).isMinor, row(adult).guardianId, row(adult).guardianName, row(adult).windowOpen], [false, null, null, true]);
+    assert.equal(row(minor).isMinor, true);
+    assert.equal(typeof row(minor).guardianId, 'number');
+    assert.equal(typeof row(minor).guardianName, 'string');
+    assert.equal(row(minor).windowOpen, true);
+    // Three hours ahead is still the same local day unless the run is near midnight; only then is the row absent xd
+    if (row(far)) assert.equal(row(far).windowOpen, false);
+    for (const x of r.body) for (const k of ['isMinor', 'guardianId', 'guardianName', 'windowOpen']) assert.ok(k in x, `${k} missing`);
+  });
+
+  it('the check-in of a minor needs its guardian: none or another is 422 CHECKIN_GUARDIAN_REQUIRED, the right one is 200, and an adult with a guardian sent is accepted as before', async () => {
+    const minor = servicesMock.seedRequestForCheckIn(new Date(Date.now() + 5 * 60_000), 2);
+    const cookie = await login('REC-00001', INSIDE);
+    const date = toOffsetIso(new Date(Date.now() + 5 * 60_000)).slice(0, 10);
+    const row = (await call('GET', `/api/staff/services/today?date=${date}`, { cookie, from: INSIDE })).body.find((x: { requestId: number }) => x.requestId === minor);
+    const body = { technicianId: 56, documentType: 'ine' };
+    const none = await call('POST', `/api/staff/services/${minor}/check-in`, { cookie, from: INSIDE, body });
+    assert.equal(none.status, 422, JSON.stringify(none.body));
+    assert.equal(none.body.code, 'CHECKIN_GUARDIAN_REQUIRED');
+    const wrong = await call('POST', `/api/staff/services/${minor}/check-in`, { cookie, from: INSIDE, body: { ...body, guardianId: row.guardianId + 1000 } });
+    assert.equal(wrong.status, 422);
+    assert.equal(wrong.body.code, 'CHECKIN_GUARDIAN_REQUIRED');
+    const ok = await call('POST', `/api/staff/services/${minor}/check-in`, { cookie, from: INSIDE, body: { ...body, guardianId: row.guardianId } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  });
+});
+
 describe('error mapping of the block 51160-51179', () => {
   it('each SQL number maps to its code and status', () => {
     const cases: Array<[number, string, number]> = [

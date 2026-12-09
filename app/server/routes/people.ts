@@ -11,6 +11,7 @@ import { PROC_REGISTER_STAFF, VIEW_RECEPTION_STAFF } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import * as mock from '../identityMock.js';
 import * as mocks from '../mocks.js';
+import * as servicesMock from '../servicesMock.js';
 import { clientAddress } from '../network.js';
 import { generateTemporaryPassword, hashPassword } from '../password.js';
 import { onBadPathEncoding, parseDateText } from './catalog.js';
@@ -117,8 +118,12 @@ peopleRouter.get('/reception/staff', requireStaffRole('receptionist'), async (re
   const kind = req.query.kind;
   if (kind !== undefined && !['doctor', 'receptionist', 'cashier', 'technician'].includes(String(kind))) throw new AppError('VALIDATION_ERROR');
   if (config.useMocks) {
-    // Technicians have no account in the mock identity service; block 5 completes kind=technician xd
-    const staff = await mock.listStaff();
+    // Technicians have no account in the mock identity service: block 5 adds them from the services mock, inactive ones included (vw_personal_recepcion lists them) xd
+    const technicians: StaffListItem[] = servicesMock.listAllTechnicians().map((t) => ({
+      employeeId: t.technicianId, kind: 'technician', fullName: t.name, employeeNumber: `TEC-${String(t.technicianId).padStart(5, '0')}`, identifier: null, active: t.active, specialtyId: t.specialtyId,
+      specialty: t.specialtyId === null ? null : t.laboratory.replace('Laboratorio de ', ''), professionalLicense: null, attendsMinors: null, laboratory: t.laboratory,
+    }));
+    const staff = [...(await mock.listStaff()), ...technicians];
     return res.json(staff.filter((s) => kind === undefined || s.kind === kind) as StaffListItem[]);
   }
   const rows = await query<Record<string, unknown>>(

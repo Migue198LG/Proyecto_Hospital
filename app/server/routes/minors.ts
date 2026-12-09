@@ -56,16 +56,21 @@ minorsRouter.get('/me/minors', requirePatient, async (req, res) => {
   res.json(list);
 });
 
-// POST /api/me/minors: add a minor, or relink one this account unlinked before (D-67) xd
-minorsRouter.post('/me/minors', requirePatient, async (req, res) => {
-  const b = bodyOf(req.body) as Partial<Record<keyof LinkMinorRequest, unknown>>;
+// The body of POST /api/me/minors and of reception's registration of a minor (block 5): the same fields and the same validation, 51250 (MINOR_INVALID) for any bad value xd
+export function parseLinkMinorBody(raw: unknown): Required<Omit<LinkMinorRequest, 'lastName2'>> & { lastName2: string | null } {
+  const b = bodyOf(raw) as Partial<Record<keyof LinkMinorRequest, unknown>>;
   const curp = typeof b.curp === 'string' ? b.curp.trim().toUpperCase() : '';
   if (!CURP.test(curp)) throw new AppError('MINOR_INVALID');
   if (typeof b.gender !== 'string' || !GENDERS.includes(b.gender as PatientGender)) throw new AppError('MINOR_INVALID');
-  const input = {
+  return {
     curp, names: text(b.names, 60)!, lastName1: text(b.lastName1, 60)!, lastName2: text(b.lastName2, 60, true), birthDate: date(b.birthDate),
     gender: b.gender as PatientGender, relationship: text(b.relationship, 40)!,
   };
+}
+
+// POST /api/me/minors: add a minor, or relink one this account unlinked before (D-67) xd
+minorsRouter.post('/me/minors', requirePatient, async (req, res) => {
+  const input = parseLinkMinorBody(req.body);
   const accountId = req.actor!.accountId;
   if (config.useMocks) return void res.status(201).json(await mock.linkMinor(accountId, input));
   const [rows = []] = await execProc<Record<string, unknown>>(PROC_LINK_MINOR, {

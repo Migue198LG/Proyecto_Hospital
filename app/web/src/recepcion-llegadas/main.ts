@@ -88,7 +88,9 @@ if (frame) {
       return;
     }
     const consult = state.arrivals.find((a) => a.appointmentId === f.id);
-    const isMinor = f.kind === 'consultation' && consult?.isMinor === true;
+    const service = state.services.find((s) => s.requestId === f.id);
+    // D-128: a minor arrives with the guardian, for a consultation or a service xd
+    const isMinor = f.kind === 'consultation' ? consult?.isMinor === true : service?.isMinor === true;
     if (!validate(f, isMinor)) {
       update();
       focusFirstError(main);
@@ -102,7 +104,7 @@ if (frame) {
         const r = await api.registerArrival({ appointmentId: f.id, ...doc, guardianId: isMinor ? consult?.guardianId ?? undefined : undefined });
         state.done = `Se registró la llegada de ${r.patient} (${r.folio}).`;
       } else {
-        const r = await api.serviceCheckIn(f.id, { technicianId: f.technicianId ?? 0, ...doc });
+        const r = await api.serviceCheckIn(f.id, { technicianId: f.technicianId ?? 0, ...doc, guardianId: isMinor ? service?.guardianId ?? undefined : undefined });
         state.done = `Se registró la llegada de ${r.customer} (${r.folio}); técnico: ${r.technician}.`;
       }
       closeForm();

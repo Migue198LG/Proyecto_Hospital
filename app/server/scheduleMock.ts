@@ -1,8 +1,9 @@
 // Owner: server/DB team (project owner). Changes through a reviewed PR. xd
 // In-memory doctor schedules for USE_MOCKS=true (027_personal_horarios.sql; SPEC-011; no absences, D-132). It repeats the shape rules of the procedures (JSON shape, shift fit, at
 // least 120 minutes, two blocks of one shift may not overlap or touch and no break is imposed (D-127), room conflict D-73, past dates) so the screens can be built. Every
-// simulated doctor starts with a seeded weekly schedule that follows its shift and days. It does NOT prove the SQL (that is espanol/DB/pruebas/prueba_horarios.sql) and it
-// knows no appointments, so it never rejects a change for stranding appointments. xd
+// simulated doctor starts with a seeded weekly schedule that follows its shift and days. It does NOT prove the SQL (that is espanol/DB/pruebas/prueba_horarios.sql). Block 5 (D-141):
+// it knows two seeded appointments of one doctor (one in state 1 and one in state 2), so a change that would leave them outside the schedule is SCHEDULE_STRANDS_APPOINTMENTS with
+// their folios; as in the procedure, only an appointment that fits today and would no longer fit counts, so a doctor with no schedule is never blocked. xd
 import type { ChangeScheduleRequest, ChangeScheduleResponse, RoomOption, ScheduleBlockItem } from '../shared/contract.js';
 import { AppError } from './errors.js';
 import * as mocks from './mocks.js';
@@ -20,6 +21,20 @@ interface Block { blockId: number; doctorId: number; weekday: number; start: num
 
 let blocks: Block[] = [];
 let nextBlock = 1;
+
+// D-141: appointments in effective state 1 or 2 of a simulated doctor (Dra. Demo Cuatro, afternoons Monday to Friday), a Monday and a Tuesday at 15:00 local about three weeks ahead xd
+interface SeededAppointment { folio: string; doctorId: number; startMs: number }
+const OFFSET_MS = 6 * 3600000;
+function nextWeekdayAt(weekday: number, hour: number, minDaysAhead: number): number {
+  const local = new Date(Date.now() - OFFSET_MS + minDaysAhead * 86400000);
+  while (((local.getUTCDay() + 6) % 7) + 1 !== weekday) local.setUTCDate(local.getUTCDate() + 1);
+  return Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), hour) + OFFSET_MS;
+}
+const seededAppointments = (): SeededAppointment[] => [
+  { folio: 'CIT-2026-000601', doctorId: 4, startMs: nextWeekdayAt(1, 15, 21) }, // state 2
+  { folio: 'CIT-2026-000602', doctorId: 4, startMs: nextWeekdayAt(2, 15, 21) }, // state 1
+];
+let appointments: SeededAppointment[] = seededAppointments();
 
 // The weekday numbers of mocks.listDoctors (names) as the procedures number them: 1 Monday to 7 Sunday xd
 const DAY_NUMBER: Record<string, number> = { Lunes: 1, Martes: 2, Miércoles: 3, Jueves: 4, Viernes: 5, Sábado: 6, Domingo: 7 };
@@ -41,6 +56,7 @@ function seededBlocks(): Block[] {
 export function resetMockSchedules(seed = true): void {
   blocks = seed ? seededBlocks() : [];
   nextBlock = blocks.length + 1;
+  appointments = seededAppointments();
 }
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -112,6 +128,19 @@ export function changeSchedule(doctorId: number, req: ChangeScheduleRequest): Ch
       throw new AppError('SCHEDULE_ROOM_CONFLICT');
     }
   }
+  // D-141 (051192): an appointment that fits today and would stay outside the new schedule stops the change, named by its folio xd
+  const localOf = (ms: number) => new Date(ms - OFFSET_MS);
+  const dateOf = (ms: number) => localOf(ms).toISOString().slice(0, 10);
+  const weekdayOf = (ms: number) => ((localOf(ms).getUTCDay() + 6) % 7) + 1;
+  const minuteOf = (ms: number) => localOf(ms).getUTCHours() * 60 + localOf(ms).getUTCMinutes();
+  const fits = (a: { weekday: number; start: number; end: number }, ms: number) => a.weekday === weekdayOf(ms) && a.start <= minuteOf(ms) && minuteOf(ms) + MIN_BLOCK <= a.end;
+  const stranded = appointments
+    .filter((a) => a.doctorId === doctorId && dateOf(a.startMs) >= from)
+    .filter((a) => mine.some((b) => b.from <= dateOf(a.startMs) && (b.to === null || b.to >= dateOf(a.startMs)) && fits(b, a.startMs)) && !wanted.some((w) => fits(w, a.startMs)))
+    .map((a) => a.folio)
+    .sort()
+    .slice(0, 20);
+  if (stranded.length > 0) throw new AppError('SCHEDULE_STRANDS_APPOINTMENTS', undefined, undefined, stranded);
   for (const b of toClose) b.to = addDays(from, -1);
   for (const w of toOpen) blocks.push({ blockId: nextBlock++, doctorId, weekday: w.weekday, start: w.start, end: w.end, shift: w.shift as 'morning' | 'afternoon', roomId: w.roomId, from, to: null });
   return { doctorId, effectiveFrom: from, openedBlocks: toOpen.length, closedBlocks: toClose.length, blocks: listBlocks(doctorId) };

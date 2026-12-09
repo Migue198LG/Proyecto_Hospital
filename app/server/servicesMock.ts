@@ -2,10 +2,11 @@
 // In-memory services for USE_MOCKS=true (M6 online purchase and reads; reception check-in): the same rules as 019_servicios.sql in a reduced form.
 // Fictional data; the real behavior is proved in espanol/DB/pruebas/prueba_servicios.sql, not here. xd
 import type {
-  OnlineServiceItem, PatientServiceItem, PatientServicePurchase, PatientServiceResult, PurchaseServicesRequest, PurchaseServicesResponse,
+  ArrivalRegistryItem, OnlineServiceItem, PatientServiceItem, PatientServicePurchase, PatientServiceResult, PurchaseServicesRequest, PurchaseServicesResponse,
   ServiceCheckInRequest, ServiceCheckInResponse, ServiceSlot, ServiceTechnicianItem, StaffServiceTodayItem,
 } from '../shared/contract.js';
 import { AppError } from './errors.js';
+import * as mocks from './mocks.js';
 import { toOffsetIso } from './time.js';
 
 const OFFSET_MS = 6 * 3_600_000; // America/Mexico_City, fixed UTC-6 (fn_hora_local) xd
@@ -20,6 +21,8 @@ const CATALOG: OnlineServiceItem[] = [
 interface MockRequest extends PatientServiceItem {
   patientId: number;
   laboratorySpecialtyId: number | null;
+  /** The document reception verified at the check-in (D-128) */
+  documentType?: 'ine' | 'passport' | 'other';
 }
 interface StoredPurchase {
   key: string;
@@ -33,6 +36,7 @@ let nextRequest = 1;
 let nextFolio = 900;
 
 export function resetServicesMock(): void {
+  technicians = seedTechnicians();
   requests = [];
   purchases = [];
   nextRequest = 1;
@@ -148,25 +152,28 @@ export function result(patientId: number, requestId: number): PatientServiceResu
 }
 
 // ---- Reception (stage 3): today's services and the check-in with a technician of the laboratory (D-84) xd
-const TECHNICIANS = [
-  { technicianId: 56, name: 'Itzel Barragán Toro', specialtyId: null as number | null, active: true },
+// Each technician belongs to one laboratory, recorded by reception (D-84); an inactive one is listed by reception but never offered at check-in xd
+interface MockTechnician { technicianId: number; name: string; specialtyId: number | null; active: boolean }
+const seedTechnicians = (): MockTechnician[] => [
+  { technicianId: 56, name: 'Itzel Barragán Toro', specialtyId: null, active: true },
   { technicianId: 49, name: 'Daniel Fierro Lozano', specialtyId: 2, active: true },
   { technicianId: 60, name: 'Beatriz Ocampo Vite', specialtyId: 2, active: false },
 ];
+let technicians: MockTechnician[] = seedTechnicians();
 
 const LABORATORY: Record<number, string> = { 2: 'Laboratorio de Cardiología', 7: 'Laboratorio de Pediatría' };
 const laboratoryOf = (specialtyId: number | null) => (specialtyId === null ? 'Laboratorio de Servicios generales' : LABORATORY[specialtyId] ?? 'Laboratorio de Servicios generales');
 // Active technicians, optionally of one laboratory (D-84), as vw_tecnicos_laboratorio xd
 export const listTechnicians = (laboratory?: string): ServiceTechnicianItem[] =>
-  TECHNICIANS.filter((t) => t.active && (laboratory === undefined || laboratoryOf(t.specialtyId) === laboratory))
+  technicians.filter((t) => t.active && (laboratory === undefined || laboratoryOf(t.specialtyId) === laboratory))
     .map((t) => ({ technicianId: t.technicianId, name: t.name, laboratory: laboratoryOf(t.specialtyId) }))
     .sort((a, b) => a.laboratory.localeCompare(b.laboratory) || a.name.localeCompare(b.name));
 
 // Test helper: a paid, to_perform general service of patient 1 starting at the given instant (no grid rule), so the check-in can be tried at any hour xd
-export function seedRequestForCheckIn(start: Date): number {
+export function seedRequestForCheckIn(start: Date, patientId = 1): number {
   const at = toOffsetIso(new Date(start.getTime() - 86_400_000));
   const row: MockRequest = {
-    patientId: 1, laboratorySpecialtyId: null, requestId: nextRequest++, folio: `SRV-2026-${String(nextFolio++).padStart(6, '0')}`, service: 'Química sanguínea',
+    patientId, laboratorySpecialtyId: null, requestId: nextRequest++, folio: `SRV-2026-${String(nextFolio++).padStart(6, '0')}`, service: 'Química sanguínea',
     laboratory: 'Laboratorio de Servicios generales', startAt: toOffsetIso(start), endAt: toOffsetIso(new Date(start.getTime() + 3_600_000)), shift: 'Matutino',
     state: 'to_perform', stateLabel: 'Por realizar', collectionOverdue: false, technician: null, arrivedAt: null, outcomeAt: null, paid: true,
     paymentChannel: 'online', paidAt: at, price: 320, bookingChannel: 'online', purchasedAt: at, resultAvailable: false,
@@ -175,12 +182,78 @@ export function seedRequestForCheckIn(start: Date): number {
   return row.requestId;
 }
 
+// The customer of a request is the patient of the single list (block 5), with the minor and guardian facts that D-128 and the check-in need xd
+interface Customer { name: string; isMinor: boolean; guardianId: number | null; guardianName: string | null }
+function customerOf(patientId: number, startAt: string | null = null): Customer {
+  const c = mocks.findPatientCard(patientId);
+  if (!c) return { name: 'Paciente Demo', isMinor: false, guardianId: null, guardianName: null };
+  // Like fn_registro_llegadas and usp_detalle_servicio_recepcion: the age is the one on the local date of the service, and an adult shows no guardian xd
+  const isMinor = ageOnLocal(c.birthDate, startAt === null ? new Date() : new Date(startAt)) < 18;
+  return { name: c.name, isMinor, guardianId: isMinor ? c.guardian?.accountId ?? null : null, guardianName: isMinor ? c.guardian?.name ?? null : null };
+}
+function ageOnLocal(birthDate: string, now = new Date()): number {
+  const [by, bm, bd] = birthDate.split('-').map(Number) as [number, number, number];
+  const l = new Date(now.getTime() - OFFSET_MS);
+  const y = l.getUTCFullYear(), m = l.getUTCMonth() + 1, d = l.getUTCDate();
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+}
+// The check-in window of D-83: from 15 minutes before the start to 15 minutes after, for a paid service that is still to perform xd
+const windowOpenAt = (r: MockRequest, now: Date): boolean => r.state === 'to_perform' && r.paid && r.startAt !== null && Math.abs(now.getTime() - Date.parse(r.startAt)) <= 15 * 60_000;
+
 // The day's services by local start date, as the view does xd
-export const listTodayServices = (date: string): StaffServiceTodayItem[] =>
-  requests.filter((r) => r.startAt !== null && toOffsetIso(new Date(r.startAt)).slice(0, 10) === date).map((r) => ({
-    requestId: r.requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, startAt: r.startAt!, endAt: r.endAt!,
-    state: r.state, stateLabel: r.stateLabel, paid: r.paid, arrivedAt: r.arrivedAt, technician: r.technician,
-  }));
+export const listTodayServices = (date: string, now = new Date()): StaffServiceTodayItem[] =>
+  requests.filter((r) => r.startAt !== null && toOffsetIso(new Date(r.startAt)).slice(0, 10) === date).map((r) => {
+    const c = customerOf(r.patientId, r.startAt);
+    return {
+      requestId: r.requestId, folio: r.folio, customer: c.name, service: r.service, laboratory: r.laboratory, startAt: r.startAt!, endAt: r.endAt!,
+      state: r.state, stateLabel: r.stateLabel, paid: r.paid, arrivedAt: r.arrivedAt, technician: r.technician,
+      isMinor: c.isMinor, guardianId: c.guardianId, guardianName: c.guardianName, windowOpen: windowOpenAt(r, now),
+    };
+  });
+
+// Block 5: the service rows of "Registro de llegada" (D-130), with the columns of vw_registro_llegadas (place is the laboratory, channel the booking channel) xd
+export function serviceRegistryRows(now = new Date()): ArrivalRegistryItem[] {
+  return requests.filter((r) => r.startAt !== null).map((r) => {
+    const c = customerOf(r.patientId, r.startAt);
+    const startMs = Date.parse(r.startAt!);
+    const windowState: ArrivalRegistryItem['windowState'] = r.arrivedAt ? 'arrived'
+      : r.state !== 'to_perform' || !r.paid ? 'not_applicable'
+      : now.getTime() < startMs - 15 * 60_000 ? 'before' : now.getTime() <= startMs + 15 * 60_000 ? 'open' : 'closed';
+    return {
+      kind: 'service', itemId: r.requestId, folio: r.folio, patient: c.name, isMinor: c.isMinor, guardianId: c.guardianId, guardianName: c.guardianName, doctor: null,
+      service: r.service, place: r.laboratory, technician: r.technician, startAt: r.startAt!, endAt: r.endAt!, localDate: toOffsetIso(new Date(startMs)).slice(0, 10), shift: r.shift ?? '',
+      statusCode: r.state, status: r.stateLabel, paid: r.paid, isFree: false, channel: r.bookingChannel === 'online' ? 'online' : 'reception', arrivedAt: r.arrivedAt, windowState,
+    };
+  });
+}
+
+// D-125: the folios of the patient's services that are still to perform or with the arrival registered (a pending collection or an ended service does not block) xd
+export const pendingServiceFolios = (patientId: number): string[] =>
+  requests.filter((r) => r.patientId === patientId && (r.state === 'to_perform' || r.state === 'arrival_registered')).sort((a, b) => Date.parse(a.startAt ?? '') - Date.parse(b.startAt ?? '')).map((r) => r.folio);
+
+// D-126: the folios of the services a technician attends right now (arrival registered and the scheduled end not yet reached) xd
+export function technicianBlockingFolios(technicianId: number, now = new Date()): string[] {
+  const t = technicians.find((x) => x.technicianId === technicianId);
+  if (!t) return [];
+  return requests.filter((r) => r.state === 'arrival_registered' && r.technician === t.name && r.endAt !== null && now.getTime() < Date.parse(r.endAt)).map((r) => r.folio);
+}
+export const findTechnician = (technicianId: number): { technicianId: number; name: string; active: boolean } | undefined => {
+  const t = technicians.find((x) => x.technicianId === technicianId);
+  return t ? { technicianId: t.technicianId, name: t.name, active: t.active } : undefined;
+};
+export function setTechnicianActive(technicianId: number, active: boolean): void {
+  const t = technicians.find((x) => x.technicianId === technicianId);
+  if (t) t.active = active;
+}
+// Every technician of the mock, inactive ones included, for the staff list of reception (kind=technician) xd
+export const listAllTechnicians = (): Array<{ technicianId: number; name: string; specialtyId: number | null; laboratory: string; active: boolean }> =>
+  technicians.map((t) => ({ technicianId: t.technicianId, name: t.name, specialtyId: t.specialtyId, laboratory: laboratoryOf(t.specialtyId), active: t.active }));
+
+// The administrative detail of one request (never the result, RN-14) xd
+export function findServiceRequest(requestId: number): { row: MockRequest; customer: Customer } | undefined {
+  const row = requests.find((r) => r.requestId === requestId);
+  return row ? { row, customer: customerOf(row.patientId, row.startAt) } : undefined;
+}
 
 export function checkIn(requestId: number, body: ServiceCheckInRequest, now = new Date()): ServiceCheckInResponse {
   const r = requests.find((x) => x.requestId === requestId);
@@ -190,11 +263,18 @@ export function checkIn(requestId: number, body: ServiceCheckInRequest, now = ne
   if (r.state !== 'to_perform') throw new AppError('SERVICE_CHECKIN_WRONG_STATE');
   const start = Date.parse(r.startAt!);
   if (now.getTime() < start - 15 * 60_000 || now.getTime() > start + 15 * 60_000) throw new AppError('SERVICE_CHECKIN_OUTSIDE_WINDOW');
-  const tech = TECHNICIANS.find((t) => t.technicianId === body.technicianId);
+  // A minor registers the arrival with the guardian present (D-128; 51015 as the consultation's check-in) xd
+  const customer = customerOf(r.patientId, r.startAt);
+  if (customer.isMinor && body.guardianId !== customer.guardianId) throw new AppError('CHECKIN_GUARDIAN_REQUIRED');
+  const tech = technicians.find((t) => t.technicianId === body.technicianId);
   if (!tech || !tech.active || tech.specialtyId !== r.laboratorySpecialtyId) throw new AppError('SERVICE_TECHNICIAN_INVALID');
+  r.documentType = body.documentType;
   r.state = 'arrival_registered';
   r.stateLabel = 'Llegada registrada';
   r.arrivedAt = toOffsetIso(now);
   r.technician = tech.name;
-  return { requestId, folio: r.folio, customer: 'Paciente Demo', service: r.service, laboratory: r.laboratory, technician: tech.name, startAt: r.startAt!, endAt: r.endAt!, arrivedAt: r.arrivedAt };
+  return { requestId, folio: r.folio, customer: customer.name, service: r.service, laboratory: r.laboratory, technician: tech.name, startAt: r.startAt!, endAt: r.endAt!, arrivedAt: r.arrivedAt };
 }
+
+// Block 5: the patients that own a purchase folio (reception's search by SRV folio) xd
+export const patientIdsOfFolio = (folio: string): number[] => [...new Set(requests.filter((r) => r.folio === folio).map((r) => r.patientId))];

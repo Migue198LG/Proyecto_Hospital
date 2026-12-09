@@ -997,7 +997,7 @@ GET {{base}}/staff/doctor/consultations/CIT-2026-000205/incomplete-case
 GET {{base}}/staff/doctor/consultations?from=2026-12-01&to=2026-12-08
 ###
 # Patient: choose the incomplete-consultation refund, and read the own account xd
-POST {{base}}/appointments/CIT-2026-000202/incomplete-refund
+POST {{base}}/appointments/CIT-2026-000502/incomplete-refund
 Origin: http://localhost:3000
 ###
 GET {{base}}/me
@@ -1034,3 +1034,26 @@ Origin: http://localhost:3000
 Content-Type: application/json
 
 { "loginEmail": "sinc@correo.demo" }
+###
+# Block 5 (042): reception patients, bajas, minors and details (receptionist session, hospital network) xd
+GET {{base}}/staff/reception/patients/search?q=Garc%C3%ADa
+###
+GET {{base}}/staff/reception/patients/1
+###
+POST {{base}}/staff/reception/patients/1/status
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "active": false, "reason": "Solicitud del paciente." }
+###
+POST {{base}}/staff/reception/technicians/1/status
+Origin: http://localhost:3000
+Content-Type: application/json
+
+{ "active": false, "reason": "Cambio de plantilla." }
+###
+GET {{base}}/staff/arrival-registry?from=2026-12-01&to=2026-12-08&kind=service
+###
+GET {{base}}/staff/reception/appointments/CIT-2026-000001
+###
+GET {{base}}/staff/reception/free-replacements
