@@ -6,9 +6,10 @@ import { findAppointment, forgetDays } from '../comun/citas.js';
 import { errorText, showFailure } from '../comun/fallo.js';
 import { mountDoctorFrame, type DoctorFrame } from '../comun/marco.js';
 import { busy } from '../comun/piezas.js';
+import { reasonError } from '../comun/motivo.js';
 import { param } from '../comun/reglas.js';
 import { loadRequests } from '../comun/solicitudes.js';
-import { MAX_REASON, state } from './state.js';
+import { state } from './state.js';
 import { render } from './view.js';
 
 const folio = param('cita');
@@ -38,8 +39,7 @@ function draw(frame: DoctorFrame, message: string): void {
 async function send(frame: DoctorFrame, button: HTMLButtonElement): Promise<void> {
   const reason = state.reason.trim();
   state.outcome = null;
-  state.error = reason ? '' : 'Escriba el motivo.';
-  if (reason.length > MAX_REASON) state.error = `El motivo admite hasta ${MAX_REASON} caracteres.`;
+  state.error = reasonError(reason);
   if (state.error) return draw(frame, state.error);
   try {
     await busy(button, 'Enviando…', () => doctorApi.requestCancellation({ folio, reason }));

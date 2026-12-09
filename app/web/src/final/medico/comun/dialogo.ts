@@ -2,6 +2,7 @@
 // A modal confirmation on the native <dialog>: showModal() traps the focus, Escape closes it, and the focus returns where it was. xd
 import { button } from '../../../ui/controls.js';
 import { el } from '../../../ui/dom.js';
+import { FIELD_ERROR } from '../../../ui/look-form.js';
 import { DIALOG, DIALOG_ACTS, DIALOG_BODY, DIALOG_TITLE } from '../../../ui/look-list.js';
 
 export interface DialogOptions {
@@ -27,9 +28,9 @@ export interface ConfirmDialog {
 export function openDialog(o: DialogOptions): ConfirmDialog {
   const back = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
   const titleId = `${o.id}-title`;
-  const error = el('p', { class: 'text-error', attrs: { role: 'alert' } });
+  const error = el('p', { class: FIELD_ERROR, attrs: { role: 'alert' } });
   const root = el('dialog', {
-    class: DIALOG,
+    class: `${DIALOG} max-[521px]:px-4 max-[521px]:pt-5 max-[521px]:pb-3`,
     attrs: { id: o.id, 'aria-labelledby': titleId },
   });
   const handle: ConfirmDialog = {

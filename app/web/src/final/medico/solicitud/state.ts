@@ -2,8 +2,6 @@
 // The state of one cancellation request page: the reason being typed, its error and the outcome of the last send. xd
 import type { Appt } from '../comun/citas.js';
 
-export const MAX_REASON = 300;
-
 export interface RequestState {
   appt: Appt | undefined;
   reason: string;

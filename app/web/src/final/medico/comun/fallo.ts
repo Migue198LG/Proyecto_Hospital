@@ -2,8 +2,11 @@
 // A failed page load: the hospital-network block of D-122/D-134 for OUTSIDE_HOSPITAL_NETWORK, otherwise the server's message; both retry. xd
 import type { ErrorCode } from '../../../../../shared/contract.js';
 import { ApiClientError } from '../../../api.js';
-import { button, errorText } from '../../../ui/controls.js';
+import { button, errorText, message } from '../../../ui/controls.js';
 import { el } from '../../../ui/dom.js';
+import { icon } from '../../../ui/icon.js';
+import { TITLE_STAFF } from '../../../ui/look-frame.js';
+import { ACTS } from '../../../ui/look-list.js';
 
 export { errorText };
 
@@ -13,19 +16,18 @@ export const errorCode = (error: unknown): ErrorCode => (error instanceof ApiCli
 export const isOffNetwork = (error: unknown): boolean => errorCode(error) === 'OUTSIDE_HOSPITAL_NETWORK';
 
 function networkBlock(onRetry: () => void): HTMLElement {
-  return el('div', { class: 'flex max-w-xl flex-col gap-3 py-6' }, [
-    el('h1', { class: 'text-2xl font-semibold', text: 'Disponible solo desde la red del hospital', attrs: { tabindex: '-1' } }),
-    el('p', { text: 'Su sesión se abrió en el hospital, pero el equipo ya no está conectado a su red. Por eso se bloqueó esta función.' }),
-    el('p', { class: 'text-ink-soft', text: 'Vuelva a conectarse a la red del hospital e intente de nuevo. No se perdió lo que ya estaba guardado.' }),
-    el('div', {}, [button('Intentar de nuevo', onRetry)]),
+  return el('div', { class: 'mx-auto flex max-w-140 flex-col gap-4 py-6' }, [
+    icon('lock', { size: 40, class: 'text-ink-soft' }),
+    el('h1', { class: TITLE_STAFF, text: 'Disponible solo desde la red del hospital', attrs: { tabindex: '-1' } }),
+    el('p', { class: 'text-lg', text: 'Su sesión se abrió en el hospital, pero el equipo ya no está conectado a su red. Por eso se bloqueó esta función.' }),
+    el('p', { class: 'text-md text-ink-soft', text: 'Vuelva a conectarse a la red del hospital e intente de nuevo. No se perdió lo que ya estaba guardado.' }),
+    el('div', { class: ACTS }, [button('Intentar de nuevo', onRetry)]),
   ]);
 }
 
+// Not centered: failView is also drawn inside the «Anteriores» tab. xd
 function errorBlock(text: string, onRetry: () => void): HTMLElement {
-  return el('div', { class: 'flex max-w-xl flex-col gap-3 py-6' }, [
-    el('p', { class: 'border-l-4 border-error py-1 pl-4 text-error', text, attrs: { role: 'alert', tabindex: '-1' } }),
-    el('div', {}, [button('Intentar de nuevo', onRetry)]),
-  ]);
+  return el('div', { class: 'flex max-w-155 flex-col gap-3' }, [message('error', text), el('div', { class: ACTS }, [button('Intentar de nuevo', onRetry)])]);
 }
 
 /** The view of a failed load, ready to put in <main>. xd */
