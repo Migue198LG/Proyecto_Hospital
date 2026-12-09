@@ -3,12 +3,15 @@
 import type { RefundItem } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { formatDateTime, formatMoney, formatTime } from '../../ui/format.js';
-import { TONE_TEXT } from '../../ui/look-list.js';
+import { ACTION_QUIET, LINK_ACTION } from '../../ui/look-form.js';
+import { linkButton } from '../../ui/list-row.js';
+import { ACTS, DD, DL_ROW, DT, SECTION, statusChip } from '../../ui/look-list.js';
+import { DL_WRAP, SECTION_TITLE } from '../../paciente-comun/look.js';
 import { lowerFirst, sentence } from '../../paciente-comun/texts.js';
 import { ORIGIN } from '../state.js';
 import { summaryRow } from './summary.js';
 
-const LINK = 'inline-flex min-h-11 items-center font-medium text-mint underline underline-offset-4';
+const STEP = 'grid grid-cols-[32px_minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-1 border-b border-line-soft py-3.5 @max-[521px]:grid-cols-[32px_minmax(0,1fr)]';
 const at = (iso: string): string => lowerFirst(formatDateTime(iso));
 
 function data(r: RefundItem): [string, string][] {
@@ -40,27 +43,27 @@ function steps(r: RefundItem): [string, string, string, boolean][] {
 export function detail(r: RefundItem, many: boolean, onList: () => void): HTMLElement[] {
   const parts: HTMLElement[] = [];
   if (many) {
-    const back = el('button', { class: LINK, text: 'Volver a sus reembolsos', attrs: { type: 'button', id: 'to-list' } });
-    back.addEventListener('click', onList);
+    const back = linkButton('Volver a sus reembolsos', onList);
+    back.id = 'to-list';
     parts.push(back);
   }
   parts.push(
-    el('section', { class: 'flex flex-col gap-2' }, [
-      el('h2', { class: 'text-xl font-semibold', text: ORIGIN[r.origin], attrs: { id: 'refund-title', tabindex: '-1' } }),
+    el('section', { class: SECTION }, [
+      el('h2', { class: SECTION_TITLE, text: ORIGIN[r.origin], attrs: { id: 'refund-title', tabindex: '-1' } }),
       summaryRow(r),
-      el('dl', {}, data(r).map(([k, v]) => el('div', { class: 'flex flex-wrap justify-between gap-x-4 border-b border-line-soft py-2' }, [el('dt', { class: 'text-ink-soft', text: k }), el('dd', { class: 'font-medium', text: v })]))),
+      el('dl', { class: DL_WRAP }, data(r).map(([k, v]) => el('div', { class: DL_ROW }, [el('dt', { class: DT, text: k }), el('dd', { class: DD, text: v })]))),
     ]),
-    el('section', { class: 'flex flex-col gap-2' }, [
-      el('h2', { class: 'text-xl font-semibold', text: 'Seguimiento' }),
-      el('ol', { class: 'flex flex-col gap-3' }, steps(r).map(([name, text, st, ok], i) => el('li', { class: 'flex gap-3' }, [
-        el('span', { class: 'w-8 shrink-0 text-lg font-semibold text-ink-soft', text: String(i + 1), attrs: { 'aria-hidden': 'true' } }),
-        el('div', { class: 'min-w-0 flex-1' }, [el('p', { class: 'font-medium', text: name }), el('p', { class: 'text-sm', text })]),
-        el('span', { class: `text-sm font-medium ${ok ? TONE_TEXT.done : 'text-ink-soft'}`, text: st }),
+    el('section', { class: SECTION }, [
+      el('h2', { class: SECTION_TITLE, text: 'Seguimiento' }),
+      el('ol', { class: 'max-w-190' }, steps(r).map(([name, text, st, ok], i) => el('li', { class: STEP }, [
+        el('span', { class: 'text-lg font-semibold text-ink-soft', text: String(i + 1), attrs: { 'aria-hidden': 'true' } }),
+        el('div', { class: 'min-w-0' }, [el('p', { class: 'block text-lg font-medium', text: name }), el('p', { class: 'block max-w-[60ch] text-base text-ink-soft', text })]),
+        el('span', { class: '@max-[521px]:col-start-2' }, [statusChip(st, ok ? 'done' : st === 'En curso' ? 'normal' : 'soft')]),
       ]))),
     ]),
-    el('div', { class: 'flex flex-wrap gap-x-6' }, [
-      ...(r.origin === 'incomplete_consultation' ? [el('a', { class: LINK, text: `Ver caso ${r.folio}`, attrs: { href: `/final/paciente/consulta-incompleta.html?caso=${encodeURIComponent(r.folio)}` } })] : []),
-      el('a', { class: LINK, text: 'Ir a Citas', attrs: { href: `/final/paciente/citas.html?folio=${encodeURIComponent(r.folio)}` } }),
+    el('div', { class: ACTS }, [
+      ...(r.origin === 'incomplete_consultation' ? [el('a', { class: ACTION_QUIET, text: `Ver caso ${r.folio}`, attrs: { href: `/final/paciente/consulta-incompleta.html?caso=${encodeURIComponent(r.folio)}` } })] : []),
+      el('a', { class: LINK_ACTION, text: 'Ir a Citas', attrs: { href: `/final/paciente/citas.html?folio=${encodeURIComponent(r.folio)}` } }),
     ]),
   );
   return parts;
