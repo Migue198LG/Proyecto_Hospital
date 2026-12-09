@@ -2,7 +2,7 @@
 // Small form and message pieces shared by the staff pages: buttons, labeled fields, radio groups and state messages.
 import { ApiClientError } from '../api.js';
 import { el } from './dom.js';
-import { ACTION_PRIMARY, ACTION_QUIET, FIELD_ERROR, FIELD_WRAP, HINT, INPUT, INPUT_LG, LABEL } from './look-form.js';
+import { ACTION_PRIMARY, ACTION_QUIET, FIELD_ERROR, FIELD_WRAP, HINT, INPUT, INPUT_LG, LABEL, SEARCH, SEARCH_BTN } from './look-form.js';
 import { INTRO_PORTAL, INTRO_STAFF, TITLE_PORTAL, TITLE_STAFF } from './look-frame.js';
 import { LOADING } from './look-list.js';
 import { icon } from './icon.js';
@@ -65,7 +65,16 @@ export interface FieldProps {
   attrs?: Record<string, string>;
   /** The 56 px control of the access pages. xd */
   large?: boolean;
+  /** A button inside the field at the right of the input («Buscar»); submit when it sends its form. xd */
+  action?: { text: string; type?: 'button' | 'submit'; onClick?: () => void };
   onInput: (value: string) => void;
+}
+
+function withAction(input: HTMLInputElement, a: NonNullable<FieldProps['action']>): HTMLElement {
+  input.classList.add('min-w-0', 'flex-auto');
+  const b = el('button', { class: SEARCH_BTN, text: a.text, attrs: { type: a.type ?? 'button' } });
+  if (a.onClick) b.addEventListener('click', a.onClick);
+  return el('div', { class: SEARCH }, [input, b]);
 }
 
 export function field(p: FieldProps): HTMLElement {
@@ -78,7 +87,7 @@ export function field(p: FieldProps): HTMLElement {
   input.addEventListener('input', () => p.onInput(input.value));
   const parts: Node[] = [el('label', { class: LABEL, text: p.label, attrs: { for: p.id } })];
   if (p.hint) parts.push(el('p', { class: HINT, text: p.hint, attrs: { id: `${p.id}-hint` } }));
-  parts.push(input);
+  parts.push(p.action ? withAction(input, p.action) : input);
   const described = [p.hint ? `${p.id}-hint` : '', p.error ? `${p.id}-error` : ''].filter(Boolean).join(' ');
   if (described) input.setAttribute('aria-describedby', described);
   if (p.error) {
