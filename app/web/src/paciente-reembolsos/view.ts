@@ -2,6 +2,7 @@
 // Draws «Seguimiento de reembolsos»: the list by origin or the detail of one refund.
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { icon } from '../ui/icon.js';
 import { formatDateTime } from '../ui/format.js';
 import { linkButton } from '../ui/list-row.js';
 import { LINK_ACTION } from '../ui/look-form.js';
@@ -47,6 +48,7 @@ export function render(main: HTMLElement, a: ViewActions): void {
   let body: HTMLElement[];
   if (!all.length) {
     body = [el('div', { class: EMPTY }, [
+      icon('credit-card', { size: 28, class: 'text-ink-soft' }),
       el('h2', { class: EMPTY_TITLE, text: 'No tiene reembolsos' }),
       el('p', { class: EMPTY_LINE, text: 'Aquí verá los reembolsos de las citas que usted cancele con anticipación, de las que cancele el médico y de las consultas incompletas en que pida reembolso.' }),
       el('a', { class: LINK_ACTION, text: 'Ver mis citas', attrs: { href: '/final/paciente/citas.html' } }),

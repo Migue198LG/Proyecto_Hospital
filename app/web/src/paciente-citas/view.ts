@@ -3,6 +3,7 @@
 import type { SessionPatient } from '../../../shared/contract.js';
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { icon } from '../ui/icon.js';
 import { formatDate, hospitalDay } from '../ui/format.js';
 import { ACTION_PRIMARY, ACTION_QUIET, LINK_ACTION } from '../ui/look-form.js';
 import { EMPTY, EMPTY_LINE, EMPTY_TITLE, ROWS, SECTION, SECTION_TITLE } from '../ui/look-list.js';
@@ -48,6 +49,7 @@ export function render(main: HTMLElement, self: SessionPatient, people: SessionP
   const all = state.records.appointments;
   if (!all.length) {
     return main.replaceChildren(head, el('div', { class: EMPTY }, [
+      icon('calendar', { size: 28, class: 'text-ink-soft' }),
       el('h2', { class: EMPTY_TITLE, text: 'Aún no tiene citas' }),
       el('p', { class: EMPTY_LINE, text: 'Aquí verá sus citas próximas y anteriores, con su comprobante y sus cancelaciones.' }),
       el('a', { class: ACTION_PRIMARY, text: 'Agendar consulta', attrs: { href: '/final/paciente/agendar.html' } }),
@@ -62,6 +64,7 @@ export function render(main: HTMLElement, self: SessionPatient, people: SessionP
   ])];
   if (!vis.length) {
     list.push(el('div', { class: EMPTY }, [
+      icon('search', { size: 28, class: 'text-ink-soft' }),
       el('h2', { class: EMPTY_TITLE, text: 'No hay citas con estos filtros' }),
       el('p', { class: EMPTY_LINE, text: 'Cambie la persona, el estado o las fechas.' }),
       button('Quitar filtros', a.onClear, false),

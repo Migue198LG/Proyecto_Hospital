@@ -1,6 +1,7 @@
 // Owner: team front-paciente (UI-P01). Other teams change this file only through a reviewed PR.
 // The next appointment and the two boxes «Pendientes de pago» and «Pagadas, por atender».
 import { el } from '../../ui/dom.js';
+import { icon } from '../../ui/icon.js';
 import { ACTION_PRIMARY, LINK_ACTION } from '../../ui/look-form.js';
 import { TITLE_PORTAL } from '../../ui/look-frame.js';
 import { firstName, type Appointment } from '../../paciente-comun/records.js';
@@ -8,26 +9,35 @@ import { arrival, payAction, sentence, when } from '../../paciente-comun/texts.j
 
 // The title of a minor's block is smaller than the page title; each color pair is a whole string. xd
 const KID_TITLE = 'text-3xl leading-tight font-semibold tracking-[-0.01em] text-balance';
-const BOX: Record<'due' | 'paid', string> = { due: 'flex min-w-0 flex-col border-t-4 border-error', paid: 'flex min-w-0 flex-col border-t-4 border-line' };
-const BOX_TITLE: Record<'due' | 'paid', string> = {
-  due: 'flex items-center gap-2.5 pt-4 pb-3 text-xl font-semibold text-error',
-  paid: 'flex items-center gap-2.5 pt-4 pb-3 text-xl font-semibold text-ink',
+const BOX: Record<'due' | 'paid', string> = {
+  due: 'flex min-w-0 flex-col rounded-lg border border-t-4 border-line-soft border-t-error',
+  paid: 'flex min-w-0 flex-col rounded-lg border border-t-4 border-line-soft border-t-ok-ink',
 };
-const ACTION_NOW = 'mt-1 block text-base font-medium text-error';
-const ACTION_NEXT = 'mt-1 block text-base font-medium text-ink';
+const BOX_TITLE: Record<'due' | 'paid', string> = {
+  due: 'flex items-center gap-2.5 px-5 pt-4 pb-3 text-xl font-semibold text-error',
+  paid: 'flex items-center gap-2.5 px-5 pt-4 pb-3 text-xl font-semibold text-ok-ink',
+};
+// The action line of an appointment: the due ones in red, the paid ones in the green of the canvas. xd
+const ACTION: Record<'due' | 'paid', string> = {
+  due: 'mt-1 flex items-start gap-1.5 text-base font-medium text-error',
+  paid: 'mt-1 flex items-start gap-1.5 text-base font-medium text-ok-ink',
+};
+const BOX_ICON = { due: 'alarm-clock', paid: 'check-circle' } as const;
+const ACTION_ICON = { due: 'alarm-clock', paid: 'map-pin' } as const;
 const href = (a: Appointment): string => `/final/paciente/citas.html?folio=${encodeURIComponent(a.folio)}`;
 
 function item(a: Appointment, kid: boolean): HTMLElement {
+  const kind = a.statusNo === 1 ? 'due' : 'paid';
   const action = a.statusNo === 1 ? payAction(a) : `Registre ${kid ? 'la' : 'su'} llegada entre ${arrival(a.startAt)}`;
   const parts: Node[] = [];
   if (kid) parts.push(el('span', { class: 'block text-sm font-semibold text-ink-soft', text: a.person.name }));
   parts.push(
     el('span', { class: 'block text-lg leading-snug font-semibold', text: `${a.specialty}${a.freeOrigin ? ' (seguimiento sin costo)' : ''}` }),
     el('span', { class: 'block text-sm text-ink-soft', text: `Con ${a.doctor}; ${when(a.startAt)}` }),
-    el('span', { class: a.statusNo === 1 ? ACTION_NOW : ACTION_NEXT, text: action }),
+    el('span', { class: ACTION[kind] }, [icon(ACTION_ICON[kind], { size: 20, class: 'mt-0.5' }), el('span', { text: action })]),
   );
   return el('li', { class: 'border-t border-line-soft' }, [
-    el('a', { class: 'group grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-3 py-3.5 text-ink hover:bg-hover', attrs: { href: href(a) } }, [
+    el('a', { class: 'group grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3.5 text-ink hover:bg-hover', attrs: { href: href(a) } }, [
       el('span', { class: 'min-w-0' }, parts),
       el('span', { class: 'text-base font-medium whitespace-nowrap text-mint group-hover:underline', text: 'Ver detalle' }),
     ]),
@@ -38,12 +48,14 @@ export function box(kind: 'due' | 'paid', list: Appointment[], kid: boolean, lev
   const title = kind === 'due' ? 'Pendientes de pago' : 'Pagadas, por atender';
   const what = kind === 'due' ? 'pendientes de pago' : 'pagadas por atender';
   const shown = kind === 'paid' ? list.slice(0, 3) : list;
-  const parts: Node[] = [el(level, { class: BOX_TITLE[kind], text: `${title} (${list.length})` })];
+  const parts: Node[] = [
+    el(level, { class: BOX_TITLE[kind] }, [icon(BOX_ICON[kind], { size: 20 }), el('span', { text: `${title} (${list.length})` })]),
+  ];
   parts.push(list.length
     ? el('ul', { class: 'flex flex-col' }, shown.map((a) => item(a, kid)))
-    : el('p', { class: 'border-t border-line-soft pt-4.5 pb-5.5 text-base text-ink-soft', text: kid ? `Sus menores no tienen citas ${what}.` : `No tiene citas ${what}.` }));
+    : el('p', { class: 'border-t border-line-soft px-5 pt-4.5 pb-5.5 text-base text-ink-soft', text: kid ? `Sus menores no tienen citas ${what}.` : `No tiene citas ${what}.` }));
   if (list.length > shown.length) {
-    parts.push(el('div', { class: 'mt-auto border-t border-line-soft pt-1.5 pb-2' }, [
+    parts.push(el('div', { class: 'mt-auto border-t border-line-soft px-5 pt-1.5 pb-2' }, [
       el('a', { class: LINK_ACTION, text: `Ver todas (${list.length}) en Citas`, attrs: { href: '/final/paciente/citas.html' } }),
     ]));
   }
@@ -69,7 +81,12 @@ export function nextAppointment(a: Appointment | undefined, kid: boolean): HTMLE
     el(level, { class: titleClass, text: `${kid ? `${name}: ` : ''}${a.specialty}${a.freeOrigin ? ' (seguimiento sin costo)' : ''}, ${when(a.startAt)}` }),
     el('p', { class: 'text-lg', text: `Con ${a.doctor}, ${a.room ?? 'Consultorio por asignar'}` }),
   ];
-  if (a.statusNo === 1) parts.push(el('p', { class: 'text-base font-medium text-error', text: `Pendiente de pago: ${sentence(payAction(a).replace(/^P/, 'p'))} Si no paga a tiempo, la cita se cancela.` }));
+  if (a.statusNo === 1) {
+    parts.push(el('p', { class: 'flex items-start gap-2 text-base font-medium text-error' }, [
+      icon('alarm-clock', { size: 20, class: 'mt-0.5' }),
+      el('span', { text: `Pendiente de pago: ${sentence(payAction(a).replace(/^P/, 'p'))} Si no paga a tiempo, la cita se cancela.` }),
+    ]));
+  }
   parts.push(el('p', {
     class: 'max-w-[70ch] text-sm text-ink-soft',
     text: kid

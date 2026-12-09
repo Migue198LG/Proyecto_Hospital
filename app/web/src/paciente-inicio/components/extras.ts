@@ -2,10 +2,12 @@
 // The notice of open incomplete-consultation cases (D-57; D-80) and the list of linked minors.
 import type { FreeBenefitItem, SessionPatient } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
+import { icon } from '../../ui/icon.js';
 import { formatDateTime } from '../../ui/format.js';
 import { LINK_ACTION } from '../../ui/look-form.js';
 import { ROW, ROW_END, ROW_NAME, ROWS, statusChip } from '../../ui/look-list.js';
-import { NOTICE, notice } from '../../ui/notice.js';
+import { NOTICE } from '../../ui/notice.js';
+import { noteMore } from '../../paciente-comun/more.js';
 import { firstName } from '../../paciente-comun/records.js';
 import { lowerFirst, when } from '../../paciente-comun/texts.js';
 
@@ -26,7 +28,9 @@ export function casesNotice(list: FreeBenefitItem[], who: string): HTMLElement |
     ]);
   });
   return el('details', { class: NOTICE.warn }, [
-    el('summary', { class: 'flex min-h-12 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-md font-semibold text-amber [&::-webkit-details-marker]:hidden', text: head }),
+    el('summary', { class: 'flex min-h-12 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-md font-semibold text-amber [&::-webkit-details-marker]:hidden' }, [
+      el('span', { class: 'flex items-start gap-2.5' }, [icon('warning', { size: 22, class: 'mt-0.75' }), el('span', { text: head })]),
+    ]),
     el('ul', { class: 'mt-3 flex flex-col gap-2.5 border-t border-line-mid pt-3' }, items),
   ]);
 }
@@ -42,9 +46,8 @@ export function minorsList(minors: SessionPatient[]): HTMLElement {
   ]));
   const parts: Node[] = [el('h2', { class: 'text-3xl leading-tight font-semibold', text: 'Sus menores' }), el('ul', { class: ROWS }, rows)];
   if (adult) {
-    parts.push(notice('info', [`${firstName(adult)} puede crearla con su propio correo. Al crearla, su expediente se vincula a esa cuenta automáticamente y su acceso como tutor termina. Mientras tanto usted ya no puede agendar a su nombre.`], {
-      title: `${firstName(adult)} ya cumplió 18 años: debe crear su propia cuenta.`,
-    }));
+    parts.push(noteMore(`${firstName(adult)} ya cumplió 18 años: debe crear su propia cuenta.`,
+      `${firstName(adult)} puede crearla con su propio correo. Al crearla, su expediente se vincula a esa cuenta automáticamente y su acceso como tutor termina. Mientras tanto usted ya no puede agendar a su nombre.`));
   }
   return el('div', { class: 'flex flex-col gap-4' }, parts);
 }

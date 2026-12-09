@@ -1,6 +1,6 @@
 // Owner: team front-paciente (UI-P01–UI-P13). Other teams change this file only through a reviewed PR.
 import { MORE_SUMMARY } from '../ui/look-form.js';
-import { DD } from '../ui/look-list.js';
+import { DD, type Tone } from '../ui/look-list.js';
 // Clínica blanca classes of the patient portal that ui/ does not have: columns, the sticky receipt, action bars and sections. xd
 
 /** Two columns: the questions (FORM) and «Su cita» (DOC_WRAP) beside them from 1000 px. xd */
@@ -38,3 +38,14 @@ export const BACK = 'mt-2 inline-flex min-h-12 items-center self-start text-md t
 export const DL_WRAP = '@container max-w-160';
 export const DD_BIG = `${DD} flex flex-wrap items-baseline gap-x-4 gap-y-1`;
 export const DD_NUM = 'text-lg tracking-[0.04em]';
+
+// The status chip under a page title: the tones of ui/look-list.ts at the 16 px size of the canvas (padding 6 × 12 px). xd
+const CHIP_LG = 'inline-flex w-fit items-center gap-2 whitespace-nowrap rounded-md border px-3 py-1.5 text-base font-medium';
+const DOT_LG = 'before:size-2.5 before:rounded-full before:border-2';
+export const STATUS_CHIP_LG: Record<Tone, string> = {
+  normal: `${CHIP_LG} border-line text-ink ${DOT_LG} before:border-ink-soft`,
+  done: `${CHIP_LG} border-line text-ink ${DOT_LG} before:border-ink before:bg-ink`,
+  soft: `${CHIP_LG} border-dashed border-line text-ink-off before:h-0.5 before:w-3 before:bg-ink-off`,
+  warn: `${CHIP_LG} border-line text-amber before:size-3 before:bg-current before:[clip-path:polygon(50%_0,100%_100%,0_100%)]`,
+  bad: `${CHIP_LG} border-error-line text-error before:size-2.5 before:rounded-xs before:bg-error`,
+};

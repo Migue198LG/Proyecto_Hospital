@@ -1,8 +1,10 @@
 // Owner: team front-paciente (UI-P01–UI-P16). Other teams change this file only through a reviewed PR.
 // Texts about an appointment shared by Inicio, Citas and the booking pages, all in hospital time.
+import { el } from '../ui/dom.js';
 import { addDays, addHours } from '../ui/days.js';
 import { formatDate, formatDay, formatMoney, formatTime, hospitalDay } from '../ui/format.js';
 import { STATUS_TONE, statusChip } from '../ui/look-list.js';
+import { STATUS_CHIP_LG } from './look.js';
 import { STATUS, type Appointment } from './records.js';
 
 const lower = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
@@ -36,6 +38,10 @@ export function statusText(a: Appointment): string {
 
 /** The appointment's state as a bordered chip with a shape and its text. xd */
 export const statusLabel = (a: Appointment): HTMLElement => statusChip(statusText(a), STATUS_TONE[a.statusNo] ?? 'normal');
+
+/** The same chip, large, for under a page title. xd */
+export const statusLabelLg = (a: Appointment): HTMLElement =>
+  el('span', { class: STATUS_CHIP_LG[STATUS_TONE[a.statusNo] ?? 'normal'], text: statusText(a) });
 
 /** Refund policy of a consultation (D-36; D-75): 100% up to 48 h before, 50% up to 24 h before, then nothing. */
 export function refundPolicy(startAt: string, price: number): string[] {
