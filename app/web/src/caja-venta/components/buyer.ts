@@ -31,7 +31,7 @@ function results(a: BuyerActions): HTMLElement {
 }
 
 function registered(a: BuyerActions): HTMLElement[] {
-  if (state.buyer && !state.results.length) return [message('ok', `Comprador: ${buyerLabel(state.buyer)}`)];
+  if (state.buyer && !state.results.length) return [message('ok', `Cliente: ${buyerLabel(state.buyer)}`)];
   const form = el('form', { class: FILTERS, attrs: { novalidate: '' } }, [
     el('div', { class: FILTER_FIELD_GROW }, [field({ id: 'q', label: 'Nombre o correo', hint: 'Busque por nombre o correo.', value: state.query, error: state.resultStatus === 'failed' ? undefined : state.errors.query,
       onInput: (v) => { state.query = v; }, action: { text: 'Buscar', type: 'submit' } })]),
@@ -43,15 +43,15 @@ function registered(a: BuyerActions): HTMLElement[] {
 export function buyerSection(a: BuyerActions): HTMLElement {
   const modes: [BuyerMode, string][] = [['registered', 'Paciente o cliente registrado'], ['name', 'Solo nombre (solo medicamentos)']];
   const parts: HTMLElement[] = [
-    el('h2', { class: SECTION_TITLE, text: '1. Comprador' }),
-    radios<BuyerMode>({ name: 'mode', legend: '¿Quién compra?', options: modes, selected: state.mode, layout: 'columns', error: state.mode ? undefined : state.errors.buyer, onSelect: a.onMode }),
+    el('h2', { class: SECTION_TITLE, text: '1. Cliente' }),
+    radios<BuyerMode>({ name: 'mode', legend: 'Tipo de cliente', options: modes, selected: state.mode, layout: 'columns', error: state.mode ? undefined : state.errors.buyer, onSelect: a.onMode }),
   ];
   if (state.mode === 'registered') parts.push(...registered(a));
   // «Cobrar» without a chosen buyer: the radio list may not be on screen yet, so the error goes here xd
   const listed = state.resultStatus === 'ready' && state.results.length > 0;
   if (state.mode === 'registered' && state.errors.buyer && !listed) parts.push(message('error', state.errors.buyer));
   if (state.mode === 'name') {
-    parts.push(el('div', { class: FIELD_MAX }, [field({ id: 'buyer-name', label: 'Nombre del comprador', value: state.buyerName, error: state.errors.buyerName,
+    parts.push(el('div', { class: FIELD_MAX }, [field({ id: 'buyer-name', label: 'Nombre del cliente', value: state.buyerName, error: state.errors.buyerName,
       onInput: (v) => { state.buyerName = v; } })]));
   }
   parts.push(el('p', { class: HINT, text: 'Un medicamento para un menor se vende al tutor presente, nunca al menor solo.' }));

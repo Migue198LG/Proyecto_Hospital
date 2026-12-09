@@ -100,10 +100,10 @@ export function addMedication(): boolean {
 export function checkSale(): boolean {
   const e: SaleErrors = {};
   if (hospitalPrescription()) {
-    if (state.mode === 'name' || state.buyer?.kind === 'walk_in') e.source = 'Con receta del hospital, la venta queda a nombre del paciente de la receta: elija a ese paciente o no elija comprador.';
-  } else if (!state.mode) e.buyer = 'Elija el tipo de comprador.';
-  else if (state.mode === 'registered' && !state.buyer) e.buyer = 'Busque y elija al comprador.';
-  else if (state.mode === 'name' && !state.buyerName.trim()) e.buyerName = 'Escriba el nombre del comprador.';
+    if (state.mode === 'name' || state.buyer?.kind === 'walk_in') e.source = 'Con receta del hospital, la venta queda a nombre del paciente de la receta: elija a ese paciente o no elija cliente.';
+  } else if (!state.mode) e.buyer = 'Elija el tipo de cliente.';
+  else if (state.mode === 'registered' && !state.buyer) e.buyer = 'Busque y elija al cliente.';
+  else if (state.mode === 'name' && !state.buyerName.trim()) e.buyerName = 'Escriba el nombre del cliente.';
   if (!state.lines.length && !state.chosen.size) e.lines = 'Agregue un medicamento o marque un servicio por cobrar.';
   if (needsPrescription()) {
     if (!state.source) e.source = 'Elija el origen de la receta.';
