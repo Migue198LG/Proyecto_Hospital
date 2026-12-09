@@ -4,8 +4,13 @@ import type { CashierMedication } from '../../../../shared/contract.js';
 import { button, field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatMoney } from '../../ui/format.js';
+import { linkButton, listRow } from '../../ui/list-row.js';
+import { EMPTY, EMPTY_LINE, ROWS, SECTION } from '../../ui/look-list.js';
 import { state } from '../state.js';
 import { prescriptionLookup } from './prescription.js';
+
+// Section title of 22 px; becomes SECTION_TITLE from ui/ when it exists xd
+const SECTION_TITLE = 'text-2xl font-semibold';
 
 export interface MedActions {
   onChange: () => void;
@@ -20,19 +25,18 @@ function medLabel(m: CashierMedication): string {
 }
 
 function lineList(a: MedActions): HTMLElement {
-  if (!state.lines.length) return el('p', { class: 'text-ink-soft', text: 'Aún no hay medicamentos en la venta.' });
-  return el('ul', {}, state.lines.map((l, i) => el('li', { class: 'flex flex-wrap items-center justify-between gap-3 border-b border-line-soft py-2' }, [
-    el('p', { text: `${l.quantity} × ${l.med.name} ${l.med.presentation}: ${formatMoney(l.med.unitPrice * l.quantity)}` }),
-    button(`Quitar ${l.med.name}`, () => a.onRemove(i), false),
-  ])));
+  if (!state.lines.length) return el('div', { class: EMPTY }, [el('p', { class: EMPTY_LINE, text: 'Aún no hay medicamentos en la venta.' })]); // Empty line; becomes emptyLine() from ui/ when it exists xd
+  return el('ul', { class: `${ROWS} border-t-2 border-ink` }, state.lines.map((l, i) => listRow(
+    `${l.quantity} × ${l.med.name} ${l.med.presentation}: ${formatMoney(l.med.unitPrice * l.quantity)}`, [],
+    [linkButton(`Quitar ${l.med.name}`, () => a.onRemove(i))])));
 }
 
 export function medicationSection(a: MedActions): HTMLElement {
   const available = state.medications.filter((m) => m.stock > 0);
-  return el('section', { class: 'flex max-w-xl flex-col gap-4' }, [
-    el('h2', { class: 'text-xl font-semibold', text: '3. Medicamentos (opcional)' }),
+  return el('section', { class: SECTION }, [
+    el('h2', { class: SECTION_TITLE, text: '3. Medicamentos (opcional)' }),
     prescriptionLookup(a.onLookup),
-    el('div', { class: 'max-h-80 overflow-y-auto' }, [radios<string>({ name: 'med', legend: 'Medicamento', error: state.errors.med,
+    el('div', { class: 'max-h-80 overflow-y-auto border-y border-line-soft' }, [radios<string>({ name: 'med', legend: 'Medicamento', error: state.errors.med,
       options: available.map((m) => [String(m.medicationId), medLabel(m)]), selected: state.medId === undefined ? undefined : String(state.medId),
       onSelect: (v) => { state.medId = Number(v); a.onChange(); } })]),
     el('div', { class: 'w-40' }, [field({ id: 'qty', label: 'Cantidad', type: 'number', value: state.quantity, error: state.errors.quantity, onInput: (v) => { state.quantity = v; } })]),
