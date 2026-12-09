@@ -5,7 +5,8 @@ import { api, isLost } from '../api.js';
 import { mountFrame } from '../admin-comun/frame.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { orNull } from '../ui/validate.js';
-import { openForm, state, validate } from './state.js';
+import { openChangeDialog, type ChangeDialog } from './components/change-dialog.js';
+import { openForm, state, validate, type Change } from './state.js';
 import { render } from './view.js';
 
 const frame = await mountFrame('recepcionistas');
@@ -16,9 +17,14 @@ if (frame) {
     onOpen: () => { openForm(); update(); document.getElementById('firstName')?.focus(); },
     onClose: () => { state.creating = false; state.created = undefined; update(); },
     onSubmit: () => { void create(); },
-    onStart: (account) => { state.done = ''; state.unknown = ''; state.change = { account, reason: '', error: undefined, sending: false }; update(); document.getElementById('reason')?.focus(); },
-    onConfirm: () => { void confirm(); },
-    onCancel: () => { const id = state.change?.account.accountId; state.change = undefined; update(); main.querySelector<HTMLElement>(`#cuenta-${id} button`)?.focus(); },
+    onStart: (account) => {
+      const c: Change = { account, reason: '', error: undefined, sending: false };
+      state.done = ''; state.unknown = ''; state.change = c;
+      update();
+      // Focus the fresh row link first, so the dialog stores it as its opener xd
+      main.querySelector<HTMLElement>(`#cuenta-${account.accountId} button`)?.focus();
+      const d: ChangeDialog = openChangeDialog(c, () => { void confirm(c, d); });
+    },
     onRetry: () => { void load(); },
   }));
 
@@ -34,18 +40,18 @@ if (frame) {
     update();
   }
 
-  async function confirm(): Promise<void> {
-    const c = state.change;
-    if (!c) return;
-    c.error = c.reason.trim() ? undefined : 'Escriba el motivo.';
-    if (c.error) { update(); focusFirstError(main); return; }
-    c.sending = true;
-    update();
+  async function confirm(c: Change, d: ChangeDialog): Promise<void> {
+    if (c.sending) return;
+    if (!c.reason.trim()) { d.showReasonError('Escriba el motivo.'); return; }
+    d.clearReasonError(); // an earlier error must not stay next to the sending state or a server error xd
+    d.handle.setError('');
+    d.setSending(true);
     try {
       const r = await api.setReceptionistState(c.account.accountId, !c.account.isActive, c.reason.trim());
       state.done = `La cuenta ${c.account.identifier} quedó ${r.isActive ? 'activa' : 'desactivada'}.`;
       state.change = undefined;
       live.textContent = state.done;
+      await d.close();
       await load();
       return;
     } catch (error) {
@@ -54,16 +60,17 @@ if (frame) {
         state.change = undefined;
         state.unknown = 'La lista ya se recargó: revise el estado de la cuenta antes de intentarlo otra vez.';
         live.textContent = 'No se sabe si se guardó; se recargó la lista.';
+        await d.close(); // the dialog's own refocus happens before ours xd
         await load();
         main.querySelector<HTMLElement>('[data-unknown]')?.focus();
         return;
       }
       c.error = errorText(error);
-      c.sending = false;
+      d.setSending(false);
+      d.handle.setError(c.error);
       live.textContent = c.error;
+      document.getElementById('reason')?.focus();
     }
-    update();
-    focusFirstError(main);
   }
 
   async function create(): Promise<void> {
