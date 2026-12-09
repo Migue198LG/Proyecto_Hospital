@@ -1,5 +1,6 @@
 // Owner: team front-acceso (UI-C01–UI-C06). Other teams change this file only through a reviewed PR.
 // Frame of the public pages: skip link, header with the hospital's name and the way back, live region and <main>.
+import { ACCESS_MAIN, accessBackdrop } from '../ui/access-backdrop.js';
 import { el } from '../ui/dom.js';
 import { DOC_REF } from '../ui/look-list.js';
 import { ACTION_PRIMARY_SM, ACTION_QUIET_SM, LINK_INLINE } from '../ui/look-form.js';
@@ -16,11 +17,12 @@ export const INDEX = '/final/index.html';
 export type PublicWidth = 'login' | 'form' | 'notice' | 'register' | 'full';
 
 // Forms sit on white in a readable column (no card, no band); the landing page takes the window's full width and sets its own columns. xd
+// The card's column (owner exception: the access pages C01–C05 put the form in a white card on the band, as the canvas). xd
 const WIDTH: Record<PublicWidth, string> = {
-  login: 'max-w-115 pt-14',
-  form: 'max-w-130 pt-14',
-  notice: 'max-w-140 pt-14',
-  register: 'max-w-198 pt-12',
+  login: 'max-w-115 pt-14 pb-18',
+  form: 'max-w-130 pt-14 pb-18',
+  notice: 'max-w-140 pt-14 pb-18',
+  register: 'max-w-190 pt-12 pb-18',
   full: '',
 };
 
@@ -96,7 +98,9 @@ export function mountPublicFrame(width: PublicWidth, links: [string, string][] =
   if (!root) throw new Error('The page has no #app element');
   const skip = el('a', { class: SKIP, text: 'Saltar al contenido', attrs: { href: '#contenido' } });
   const live = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } });
-  const main = el('main', { class: width === 'full' ? 'w-full' : `mx-auto w-full px-4 pb-18 ${WIDTH[width]}`, attrs: { id: 'contenido', tabindex: '-1' } });
+  const main = el('main', { class: width === 'full' ? 'w-full' : ACCESS_MAIN, attrs: { id: 'contenido', tabindex: '-1' } });
   root.replaceChildren(skip, header(links, actions, extra), live, main, footer(width));
+  // The pages draw into the card; the home draws into <main>. xd
+  if (width !== 'full') return { main: accessBackdrop(main, WIDTH[width]), live };
   return { main, live };
 }

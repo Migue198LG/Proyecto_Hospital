@@ -14,6 +14,8 @@
   --color-mint-bg: #E9F4F1;
   --color-hover: #F7FAF9;
   --color-band: #F2F6F5;
+  /* Owner exception 2026-12-09: the appointment blocks behind the access card (C01–C05) xd */
+  --color-slot: #E3EFEB;
   --color-off-bg: #F1F4F3;
   --color-line: #7A918B;
   --color-line-mid: #C9D6D2;
