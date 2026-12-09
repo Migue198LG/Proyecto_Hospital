@@ -3,6 +3,7 @@
 import type { SessionPatient } from '../../../../shared/contract.js';
 import { field } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { FILTER_FIELD, FILTERS } from '../../ui/look-list.js';
 import { select } from '../../ui/select.js';
 import { STATUS } from '../../paciente-comun/records.js';
 import { rangeWrong, state, type Filters } from '../state.js';
@@ -19,5 +20,5 @@ export function filters(people: SessionPatient[], onFilter: (key: keyof Filters,
     field({ id: 'f-from', label: 'Desde', type: 'date', value: f.from, error: wrong, onInput: (v) => onFilter('from', v) }),
     field({ id: 'f-to', label: 'Hasta', type: 'date', value: f.to, onInput: (v) => onFilter('to', v) }),
   );
-  return el('div', { class: 'grid gap-3 sm:grid-cols-2', attrs: { role: 'search', 'aria-label': 'Filtrar mis citas' } }, parts);
+  return el('div', { class: FILTERS, attrs: { role: 'search', 'aria-label': 'Filtrar mis citas' } }, parts.map((c) => el('div', { class: FILTER_FIELD }, [c])));
 }

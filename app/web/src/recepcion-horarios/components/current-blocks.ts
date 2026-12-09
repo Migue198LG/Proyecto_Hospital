@@ -4,6 +4,7 @@ import type { ScheduleBlockItem } from '../../../../shared/contract.js';
 import { message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatBirthDate, formatTime } from '../../ui/format.js';
+import { DL_SUMMARY } from '../../ui/look-list.js';
 
 const SHIFT = { morning: 'Matutino', afternoon: 'Vespertino' };
 
@@ -17,7 +18,7 @@ function validity(b: ScheduleBlockItem): string {
 
 export function currentBlocks(blocks: ScheduleBlockItem[]): HTMLElement {
   if (!blocks.length) return message('empty', 'Este médico aún no tiene horario.');
-  return el('ul', { class: 'max-w-3xl' }, blocks.map((b) => el('li', { class: 'flex flex-wrap justify-between gap-2 border-b border-line-soft py-2' }, [
+  return el('ul', { class: 'max-w-205' }, blocks.map((b) => el('li', { class: DL_SUMMARY }, [
     el('span', { class: 'font-medium', text: `${b.weekdayName}, ${clock(b.startTime)} a ${clock(b.endTime)}; ${SHIFT[b.shift]}; Consultorio ${b.roomCode}` }),
     el('span', { class: 'text-sm text-ink-soft', text: `${b.isFuture ? 'Programado' : 'Vigente'} ${validity(b)}` }),
   ])));
