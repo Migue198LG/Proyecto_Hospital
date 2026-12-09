@@ -38,7 +38,7 @@ if (frame) {
       .finally(() => {
         if (mine !== seq) return;
         update();
-        main.querySelector<HTMLElement>('[data-unknown], li [role="alert"]')?.focus();
+        main.querySelector<HTMLElement>('[data-unknown], tbody [role="alert"]')?.focus();
       });
   }
 

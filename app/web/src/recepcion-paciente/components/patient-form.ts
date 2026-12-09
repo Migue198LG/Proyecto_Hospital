@@ -3,10 +3,8 @@
 import type { PatientGender } from '../../../../shared/contract.js';
 import { field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { FIELD_GRID, FIELD_MAX } from '../../ui/look-form.js';
 import { state, type FieldName } from '../state.js';
-
-// Fields grid of 240 px columns; becomes FIELD_GRID from ui/ when it exists xd
-const FIELD_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-x-6 gap-y-4.5';
 
 const FIELDS: [FieldName, string, string?, string?][] = [
   ['firstName', 'Nombre(s) (obligatorio)'],
@@ -26,7 +24,7 @@ export function patientForm(onChange: () => void): HTMLElement[] {
   return [
     el('div', { class: FIELD_GRID }, FIELDS.map(([n, l, t, h]) => input(n, l, t, h))),
     el('div', { class: 'max-w-md' }, [radios<PatientGender>({ name: 'gender', legend: 'Género (opcional)', options: GENDERS, selected: state.gender, onSelect: (v) => { state.gender = v; onChange(); } })]),
-    el('div', { class: 'max-w-md' }, [input('loginEmail', 'Correo para la cuenta en línea', 'email',
+    el('div', { class: FIELD_MAX }, [input('loginEmail', 'Correo para la cuenta en línea', 'email',
       'Opcional. Si lo escribe, el paciente tendrá cuenta en el portal con una contraseña temporal; el correo no debe usarlo otra cuenta.')]),
   ];
 }
