@@ -5,7 +5,7 @@ import { signOut } from '../acceso-comun/account.js';
 import { api, CHANGE_PASSWORD_PAGE, LOGIN_PAGE } from '../api.js';
 import { el } from '../ui/dom.js';
 import {
-  BRAND, FOOTER, FOOTER_TEXT, HEADER, HEADER_ROW, PORTAL_MAIN, SIGN_OUT, SKIP, TOP_NAV, TOP_NAV_LINK, TOP_NAV_LIST, WHO_PORTAL,
+  BRAND, FOOTER, FOOTER_TEXT, HEADER, HEADER_ROW, PORTAL_MAIN, SIGN_OUT, SKIP, TOP_NAV_LINK, TOP_NAV_LIST, WHO_PORTAL,
 } from '../ui/look-frame.js';
 
 export type PatientPage = 'inicio' | 'agendar' | 'citas' | 'servicios' | 'menores' | 'datos';
@@ -24,19 +24,38 @@ const PAGES: [PatientPage, string, string][] = [
   ['servicios', 'Servicios', 'servicios.html'], ['menores', 'Mis menores', 'menores.html'], ['datos', 'Mis datos', 'mis-datos.html'],
 ];
 
+// As the canvas: the menu sits on the brand's row from 1024 px with who is signed in at the right; under 1024 px both fold into «Menú»,
+// a disclosure whose list (the same pages and «Cerrar sesión (name)») drops below the header. xd
 function header(f: Omit<PatientFrame, 'main' | 'live'>, current: PatientPage): HTMLElement {
-  const links = PAGES.filter(([id]) => id !== 'menores' || f.people.length > 1).map(([id, label, href]) => {
+  const pages = PAGES.filter(([id]) => id !== 'menores' || f.people.length > 1);
+  const signOutNow = (): void => void signOut().then(() => location.assign('/final/index.html'));
+  const links = pages.map(([id, label, href]) => {
     const a = el('a', { class: TOP_NAV_LINK, text: label, attrs: { href: `/final/paciente/${href}` } });
     if (id === current) a.setAttribute('aria-current', 'page');
     return el('li', {}, [a]);
   });
   const out = el('button', { class: SIGN_OUT, text: 'Cerrar sesión', attrs: { type: 'button' } });
-  out.addEventListener('click', () => void signOut().then(() => location.assign('/final/index.html')));
-  return el('header', { class: `${HEADER} print:hidden` }, [
+  out.addEventListener('click', signOutNow);
+  const ROW = 'flex min-h-13 w-full items-center border-b border-line-soft text-left text-ink aria-[current=page]:font-medium aria-[current=page]:text-mint';
+  const folded = pages.map(([id, label, href]) => {
+    const a = el('a', { class: ROW, text: label, attrs: { href: `/final/paciente/${href}` } });
+    if (id === current) a.setAttribute('aria-current', 'page');
+    return el('li', {}, [a]);
+  });
+  const outFolded = el('button', { class: `${ROW} cursor-pointer`, text: `Cerrar sesión (${f.self.name})`, attrs: { type: 'button' } });
+  outFolded.addEventListener('click', signOutNow);
+  const menu = el('details', { class: 'group ml-auto hidden max-[1024px]:block' }, [
+    el('summary', { class: 'flex min-h-12 cursor-pointer list-none items-center rounded-md border border-line px-4 font-medium [&::-webkit-details-marker]:hidden', text: 'Menú' }),
+    el('nav', { class: 'absolute inset-x-0 top-full z-4 hidden flex-col border-b border-line-soft bg-paper px-4 pt-2 pb-4 group-open:flex', attrs: { 'aria-label': 'Menú principal' } }, [
+      el('ul', { class: 'flex flex-col' }, [...folded, el('li', {}, [outFolded])]),
+    ]),
+  ]);
+  return el('header', { class: `relative ${HEADER} print:hidden` }, [
     el('div', { class: HEADER_ROW }, [
       el('a', { class: BRAND, text: 'Hospital Callejas', attrs: { href: '/final/paciente/inicio.html' } }),
-      el('div', { class: WHO_PORTAL }, [el('span', { text: f.self.name }), out]),
-      el('nav', { class: TOP_NAV, attrs: { 'aria-label': 'Menú principal' } }, [el('ul', { class: TOP_NAV_LIST }, links)]),
+      el('nav', { class: 'max-[1024px]:hidden', attrs: { 'aria-label': 'Menú principal' } }, [el('ul', { class: TOP_NAV_LIST }, links)]),
+      el('div', { class: `${WHO_PORTAL} max-[1024px]:hidden` }, [el('span', { text: f.self.name }), out]),
+      menu,
     ]),
   ]);
 }
