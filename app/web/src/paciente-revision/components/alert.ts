@@ -7,9 +7,9 @@ import { lowerFirst } from '../../paciente-comun/texts.js';
 import { firstName } from '../../paciente-comun/records.js';
 import type { BookingDraft } from '../../paciente-comun/draft.js';
 import { isoAt } from '../../ui/days.js';
+import { LINK_ACTION } from '../../ui/look-form.js';
+import { notice } from '../../ui/notice.js';
 import { backHref, state } from '../state.js';
-
-const LINK = 'inline-flex min-h-11 items-center font-medium text-mint underline underline-offset-4';
 
 export function alert(d: BookingDraft, person: SessionPatient | undefined): HTMLElement | undefined {
   if (!state.outcome) return undefined;
@@ -21,7 +21,7 @@ export function alert(d: BookingDraft, person: SessionPatient | undefined): HTML
     failed: ['No se pudo confirmar la cita.', 'Revise su conexión e intente de nuevo. Si el problema sigue, revise en «Citas» si la cita se creó antes de volver a confirmar.'],
   };
   const [title, text] = texts[state.outcome];
-  const parts: Node[] = [el('p', {}, [el('strong', { text: `${title} ` }), text])];
-  if (state.outcome === 'pending') parts.push(el('a', { class: LINK, text: 'Elegir otro médico', attrs: { href: backHref(d) } }));
-  return el('div', { class: 'flex flex-col gap-1 rounded-md border border-error px-4 py-3 text-error', attrs: { id: 'notice', tabindex: '-1', role: 'alert' } }, parts);
+  const body: (Node | string)[] = [el('strong', { class: 'font-semibold', text: `${title} ` }), text];
+  if (state.outcome === 'pending') body.push(el('a', { class: `${LINK_ACTION} mr-5`, text: 'Elegir otro médico', attrs: { href: backHref(d) } }));
+  return notice('error', body, { attrs: { id: 'notice', tabindex: '-1', role: 'alert' } });
 }

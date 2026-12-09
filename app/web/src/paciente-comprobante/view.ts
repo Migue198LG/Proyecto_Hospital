@@ -2,7 +2,10 @@
 // Draws «Comprobante de cita»: title and status, the payment or what was settled, notes and the receipt.
 import { button, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
-import { refundPolicy, statusClass, statusText } from '../paciente-comun/texts.js';
+import { LINK_ACTION, MORE_BODY, MORE_SUMMARY, MORE_TEXT } from '../ui/look-form.js';
+import { INTRO_PORTAL, TITLE_PORTAL } from '../ui/look-frame.js';
+import { COLS, DOC_WRAP, FORM, MORE_ACTIONS, TOP } from '../paciente-comun/look.js';
+import { refundPolicy, statusLabel } from '../paciente-comun/texts.js';
 import type { Appointment } from '../paciente-comun/records.js';
 import { pdfNote } from '../paciente-comun/pdf.js';
 import { receipt } from './components/aside.js';
@@ -10,7 +13,7 @@ import { arrivalWindow, settled } from './components/outcome.js';
 import { payment, type PaymentActions } from './components/payment.js';
 import { pendingPhase, state } from './state.js';
 
-const LINK = 'inline-flex min-h-11 items-center font-medium text-mint underline underline-offset-4';
+const ACTIONS = `${MORE_ACTIONS} print:hidden`;
 
 export interface ViewActions extends PaymentActions {
   onPdf: () => void;
@@ -28,27 +31,29 @@ function notes(a: Appointment): HTMLElement | undefined {
   const kid = !a.person.isOwn;
   const parts: Node[] = [];
   if (pendingPhase()) {
-    parts.push(el('p', {}, [el('strong', { text: 'Recuerde: ' }), `registre ${kid ? 'la' : 'su'} llegada en recepción con una identificación oficial${kid ? ' (la de quien acompaña al menor como tutor)' : ''}. Tiene 15 minutos de tolerancia (${arrivalWindow(a)}). Después, la cita se marca «No acudió» y no hay reembolso.`]));
+    parts.push(el('p', {}, [el('strong', { class: 'font-semibold text-ink', text: 'Recuerde: ' }), `registre ${kid ? 'la' : 'su'} llegada en recepción con una identificación oficial${kid ? ' (la de quien acompaña al menor como tutor)' : ''}. Tiene 15 minutos de tolerancia (${arrivalWindow(a)}). Después, la cita se marca «No acudió» y no hay reembolso.`]));
   }
-  parts.push(el('details', {}, [
-    el('summary', { class: 'min-h-11 cursor-pointer content-center font-medium text-mint', text: 'Ver política de cancelación' }),
-    el('p', { text: 'Puede cancelar en línea, en «Citas», antes de la consulta. De la consulta se le devuelve:' }),
-    el('ul', { class: 'list-disc pl-6' }, refundPolicy(a.startAt, 0).map((t) => el('li', { text: t }))),
-    el('p', { text: 'Las citas no se cambian de fecha. Si necesita otra fecha, cancele esta cita y agende una nueva.' }),
+  parts.push(el('details', { class: MORE_TEXT }, [
+    el('summary', { class: MORE_SUMMARY, text: 'Ver política de cancelación' }),
+    el('div', { class: MORE_BODY }, [
+      el('p', { text: 'Puede cancelar en línea, en «Citas», antes de la consulta. De la consulta se le devuelve:' }),
+      el('ul', { class: 'flex list-disc flex-col gap-1 pl-6' }, refundPolicy(a.startAt, 0).map((t) => el('li', { text: t }))),
+      el('p', { text: 'Las citas no se cambian de fecha. Si necesita otra fecha, cancele esta cita y agende una nueva.' }),
+    ]),
   ]));
-  return el('section', { class: 'flex flex-col gap-2', attrs: { 'aria-label': 'Información adicional' } }, parts);
+  return el('section', { class: 'flex flex-col gap-1 border-t border-line-soft pt-5 text-sm text-ink-soft', attrs: { 'aria-label': 'Información adicional' } }, parts);
 }
 
 export function render(main: HTMLElement, a: ViewActions): void {
-  const back = el('a', { class: LINK, text: 'Ir a mis citas', attrs: { href: '/final/paciente/citas.html' } });
+  const back = el('a', { class: LINK_ACTION, text: 'Ir a mis citas', attrs: { href: '/final/paciente/citas.html' } });
   if (state.phase === 'loading') return main.replaceChildren(message('loading', 'Cargando su cita…'));
   if (state.phase === 'failedLoad') return main.replaceChildren(message('error', state.error), button('Intentar de nuevo', a.onRetry));
   const appt = state.appointment;
   if (state.phase === 'missing' || !appt) return main.replaceChildren(el('div', { class: 'flex flex-col gap-3' }, [message('error', 'No encontramos esa cita. Revise sus citas en «Citas».'), back]));
   const parts: Node[] = [
-    el('div', { class: 'flex flex-wrap items-start justify-between gap-3' }, [
-      el('div', {}, [el('h1', { class: 'text-2xl font-semibold', text: title(), attrs: { id: 'title', tabindex: '-1' } }), el('p', { class: 'text-ink-soft', text: `Folio ${appt.folio}.` })]),
-      el('span', { class: `font-medium ${statusClass(appt)}`, text: statusText(appt) }),
+    el('div', { class: TOP }, [
+      el('div', {}, [el('h1', { class: TITLE_PORTAL, text: title(), attrs: { id: 'title', tabindex: '-1' } }), el('p', { class: INTRO_PORTAL, text: `Folio ${appt.folio}.` })]),
+      el('div', { class: '-mt-2' }, [statusLabel(appt)]),
     ]),
     pendingPhase() ? payment(appt, a) : settled(appt),
   ];
@@ -61,11 +66,11 @@ export function render(main: HTMLElement, a: ViewActions): void {
     pdf.id = 'pdf';
     actions.push(pdf);
   }
-  actions.push(el('a', { class: LINK, text: 'Ir a mis citas', attrs: { href: `/final/paciente/citas.html?folio=${encodeURIComponent(appt.folio)}` } }));
-  parts.push(el('div', { class: 'flex flex-wrap items-center gap-x-6 gap-y-3 print:hidden' }, actions));
+  actions.push(el('a', { class: LINK_ACTION, text: 'Ir a mis citas', attrs: { href: `/final/paciente/citas.html?folio=${encodeURIComponent(appt.folio)}` } }));
+  parts.push(el('div', { class: ACTIONS }, actions));
   const note = state.phase === 'paid' ? pdfNote(appt.folio) : undefined;
   if (note) parts.push(note);
-  main.replaceChildren(el('div', { class: 'grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]' }, [
-    el('div', { class: 'flex min-w-0 flex-col gap-6 print:hidden' }, parts), el('div', { class: 'lg:self-start' }, [receipt(appt)]),
+  main.replaceChildren(el('div', { class: COLS }, [
+    el('div', { class: `${FORM} gap-5 print:hidden` }, parts), el('div', { class: DOC_WRAP }, [receipt(appt)]),
   ]));
 }

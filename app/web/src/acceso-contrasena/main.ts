@@ -5,6 +5,8 @@ import '../style.css';
 import { changeTemporaryPassword, pendingChange, signOut } from '../acceso-comun/account.js';
 import { mountPublicFrame } from '../acceso-comun/frame.js';
 import { keepFocus } from '../ui/controls.js';
+import { el } from '../ui/dom.js';
+import { SIGN_OUT } from '../ui/look-frame.js';
 import { state, validate } from './state.js';
 import { render } from './view.js';
 
@@ -16,7 +18,10 @@ const pending = await pendingChange();
 if (!pending) {
   location.replace(LOGIN);
 } else {
-  const { main, live } = mountPublicFrame('form', pending.forced ? [] : [['Volver', HOME_BACK]]);
+  // Signing out discards the pending change; the temporary password keeps working. In the forced case it sits in the header (canvas C04). xd
+  const out = el('button', { class: SIGN_OUT, text: 'Cerrar sesión', attrs: { type: 'button' } });
+  out.addEventListener('click', () => { void signOut().then(() => location.assign(LOGIN)); });
+  const { main, live } = mountPublicFrame('form', pending.forced ? [] : [['Volver', HOME_BACK]], [], pending.forced ? [out] : []);
   state.account = pending.account;
   state.forced = pending.forced;
   const focus = (id: string): void => document.getElementById(id)?.focus();
@@ -30,8 +35,6 @@ if (!pending) {
     onToggle() { state.shown = !state.shown; update(); },
     onCaps(on) { state.caps = on; update(); },
     onSubmit,
-    // Signing out discards the pending change; the temporary password keeps working.
-    onSignOut() { void signOut().then(() => location.assign(LOGIN)); },
   }));
 
   function onSubmit(): void {

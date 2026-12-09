@@ -4,17 +4,20 @@ import type { SessionPatient } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { addHours } from '../../ui/days.js';
 import { formatDay, formatTime } from '../../ui/format.js';
+import { MORE_BODY, MORE_SUMMARY, MORE_TEXT } from '../../ui/look-form.js';
+import { SECTION, SECTION_TITLE } from '../../ui/look-list.js';
+import { FACT_ROW } from '../../paciente-comun/look.js';
 import { refundPolicy } from '../../paciente-comun/texts.js';
 import type { BookingDraft } from '../../paciente-comun/draft.js';
 import { startAt } from '../state.js';
 
 function more(label: string, body: Node[]): HTMLElement {
-  return el('details', {}, [el('summary', { class: 'min-h-11 cursor-pointer content-center font-medium text-mint', text: label }), el('div', { class: 'flex flex-col gap-1' }, body)]);
+  return el('details', { class: MORE_TEXT }, [el('summary', { class: MORE_SUMMARY, text: label }), el('div', { class: MORE_BODY }, body)]);
 }
 
 function fact(title: string, text: string, extra?: HTMLElement): HTMLElement {
-  return el('li', { class: 'grid gap-1 border-b border-line-soft py-3 sm:grid-cols-[9rem_1fr]' }, [
-    el('strong', { text: title }), el('div', {}, extra ? [el('p', { text }), extra] : [el('p', { text })]),
+  return el('li', { class: FACT_ROW }, [
+    el('strong', { class: 'font-semibold', text: title }), el('div', {}, extra ? [el('p', { text }), extra] : [el('p', { text })]),
   ]);
 }
 
@@ -36,11 +39,11 @@ export function facts(d: BookingDraft, person: SessionPatient | undefined): HTML
       })])),
       fact('Si cancela', 'Le devolvemos según la anticipación con que cancele.', more('Ver política de cancelación', [
         el('p', { text: 'Puede cancelar en línea antes de la consulta. De la consulta se le devuelve:' }),
-        el('ul', { class: 'list-disc pl-6' }, refundPolicy(start, d.price).map((t) => el('li', { text: t }))),
+        el('ul', { class: 'mt-1.5 flex list-disc flex-col gap-1 pl-5' }, refundPolicy(start, d.price).map((t) => el('li', { text: t }))),
       ])),
       fact('Cambio de fecha', 'Las citas no se cambian de fecha.', more('Leer más', [el('p', { text: 'Si necesita otra fecha, cancele esta cita y agende una nueva.' })])),
     ];
-  return el('section', { class: 'flex flex-col gap-2', attrs: { 'aria-labelledby': 'facts-title' } }, [
-    el('h2', { class: 'text-xl font-semibold', text: 'Antes de confirmar', attrs: { id: 'facts-title' } }), el('ul', {}, items),
+  return el('section', { class: SECTION, attrs: { 'aria-labelledby': 'facts-title' } }, [
+    el('h2', { class: SECTION_TITLE, text: 'Antes de confirmar', attrs: { id: 'facts-title' } }), el('ul', {}, items),
   ]);
 }

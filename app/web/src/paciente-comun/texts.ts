@@ -2,6 +2,7 @@
 // Texts about an appointment shared by Inicio, Citas and the booking pages, all in hospital time.
 import { addDays, addHours } from '../ui/days.js';
 import { formatDate, formatDay, formatMoney, formatTime, hospitalDay } from '../ui/format.js';
+import { STATUS_TONE, statusChip } from '../ui/look-list.js';
 import { STATUS, type Appointment } from './records.js';
 
 const lower = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
@@ -33,13 +34,8 @@ export function statusText(a: Appointment): string {
   return a.freeOrigin && a.statusNo === 2 ? 'Sin costo, pendiente por atender' : STATUS[a.statusNo] ?? a.status;
 }
 
-/** Text color of each status, with the text itself always visible. */
-export function statusClass(a: Appointment): string {
-  if (a.statusNo === 2 || a.statusNo === 6) return 'text-mint';
-  if (a.statusNo === 1 || a.statusNo === 8) return 'text-amber';
-  if (a.statusNo >= 3 && a.statusNo <= 5) return 'text-error';
-  return 'text-ink-soft';
-}
+/** The appointment's state as a bordered chip with a shape and its text. xd */
+export const statusLabel = (a: Appointment): HTMLElement => statusChip(statusText(a), STATUS_TONE[a.statusNo] ?? 'normal');
 
 /** Refund policy of a consultation (D-36; D-75): 100% up to 48 h before, 50% up to 24 h before, then nothing. */
 export function refundPolicy(startAt: string, price: number): string[] {

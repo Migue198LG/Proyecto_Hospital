@@ -2,6 +2,9 @@
 // Questions «¿Para quién es la consulta?», «¿Qué especialidad necesita?» and «¿Con qué médico?».
 import type { SessionPatient } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
+import { notice } from '../../ui/notice.js';
+import { SECTION, SECTION_HELP_INDENT } from '../../ui/look-list.js';
+import { WAIT } from '../../paciente-comun/look.js';
 import { yearsBetween } from '../../ui/days.js';
 import { formatDay, formatMoney } from '../../ui/format.js';
 import { cardGroup, question, radioCard } from '../../paciente-comun/choice.js';
@@ -24,28 +27,28 @@ export function personQuestion(people: SessionPatient[], n: number, a: ChoiceAct
   }));
   const adult = people.find((p) => !p.isOwn && !p.isMinor);
   const parts: Node[] = [question(n, '¿Para quién es la consulta?', 'q-person'), cardGroup('¿Para quién es la consulta?', cards, 'rows')];
-  if (adult && !followUp()) parts.push(el('p', { class: 'rounded-md bg-mint-bg px-4 py-3 text-sm', text: `${firstName(adult)} ya cumplió 18 años: debe crear su propia cuenta con su propio correo. Al crearla, su expediente se vincula a esa cuenta automáticamente.` }));
-  return el('section', { class: 'flex flex-col gap-3', attrs: { 'aria-labelledby': 'q-person' } }, parts);
+  if (adult && !followUp()) parts.push(notice('info', [`${firstName(adult)} ya cumplió 18 años: debe crear su propia cuenta con su propio correo. Al crearla, su expediente se vincula a esa cuenta automáticamente.`]));
+  return el('section', { class: SECTION, attrs: { 'aria-labelledby': 'q-person' } }, parts);
 }
 
 export function specialtyQuestion(person: SessionPatient, n: number, a: ChoiceActions): HTMLElement {
   const cards = specialties().filter((s) => !state.kase || s.id === state.kase.specialtyId).map((s) => radioCard({
-    name: 'specialty', value: String(s.id), title: s.name, checked: s.id === state.specialty, disabled: s.doctors.length === 0,
+    name: 'specialty', value: String(s.id), title: s.name, checked: s.id === state.specialty, disabled: s.doctors.length === 0, variant: 'row',
     meta: [s.doctors.length === 0 ? 'Sin médicos disponibles por ahora' : s.doctors.length === 1 ? '1 médico' : `${s.doctors.length} médicos`],
     end: followUp() ? 'Sin costo' : formatMoney(s.price), invalid: state.tried && !state.specialty ? 'specialty-error' : undefined,
     onSelect: (v) => a.onSpecialty(Number(v)),
   }));
-  const parts: Node[] = [question(n, '¿Qué especialidad necesita?', 'q-specialty'), el('p', { class: 'text-sm text-ink-soft', text: 'Precio por consulta de 2 horas. El precio ya no cambia cuando reciba su línea de captura.' })];
-  if (person.isMinor) parts.push(el('p', { class: 'text-sm text-ink-soft', text: `Para ${firstName(person)} se muestra Pediatría y las especialidades con médicos que también atienden a menores.` }));
-  parts.push(cardGroup('Especialidad', cards, 'tiles2', err(state.tried && !state.specialty, 'specialty-error', 'Elija una especialidad para continuar.')));
-  return el('section', { class: 'flex flex-col gap-3', attrs: { 'aria-labelledby': 'q-specialty' } }, parts);
+  const parts: Node[] = [question(n, '¿Qué especialidad necesita?', 'q-specialty'), el('p', { class: SECTION_HELP_INDENT, text: 'Precio por consulta de 2 horas. El precio ya no cambia cuando reciba su línea de captura.' })];
+  if (person.isMinor) parts.push(el('p', { class: SECTION_HELP_INDENT, text: `Para ${firstName(person)} se muestra Pediatría y las especialidades con médicos que también atienden a menores.` }));
+  parts.push(cardGroup('Especialidad', cards, 'rows2', err(state.tried && !state.specialty, 'specialty-error', 'Elija una especialidad para continuar.')));
+  return el('section', { class: SECTION, attrs: { 'aria-labelledby': 'q-specialty' } }, parts);
 }
 
 export function doctorQuestion(n: number, a: ChoiceActions): HTMLElement {
   const sp = chosenSpecialty();
   const parts: Node[] = [question(n, '¿Con qué médico?', 'q-doctor')];
   if (!sp) {
-    parts.push(el('p', { class: 'text-ink-soft', text: `Elija primero una especialidad en la pregunta ${n - 1}. Aquí aparecerán sus médicos.` }));
+    parts.push(el('p', { class: WAIT, text: `Elija primero una especialidad en la pregunta ${n - 1}. Aquí aparecerán sus médicos.` }));
   } else {
     const cards = sp.doctors.map((d) => {
       const next = state.next[d.id];
@@ -55,8 +58,8 @@ export function doctorQuestion(n: number, a: ChoiceActions): HTMLElement {
         invalid: state.tried && !state.doctor ? 'doctor-error' : undefined, onSelect: (v) => a.onDoctor(Number(v)),
       });
     });
-    parts.push(el('p', { class: 'text-sm text-ink-soft', text: `Médicos de ${sp.name}. Cada médico atiende en un turno y días fijos; al elegirlo, abajo verá sus días y horarios libres.` }),
+    parts.push(el('p', { class: SECTION_HELP_INDENT, text: `Médicos de ${sp.name}. Cada médico atiende en un turno y días fijos; al elegirlo, abajo verá sus días y horarios libres.` }),
       cardGroup('Médico', cards, 'tiles2', err(state.tried && !state.doctor, 'doctor-error', 'Elija un médico para continuar.')));
   }
-  return el('section', { class: 'flex flex-col gap-3', attrs: { 'aria-labelledby': 'q-doctor' } }, parts);
+  return el('section', { class: SECTION, attrs: { 'aria-labelledby': 'q-doctor' } }, parts);
 }
