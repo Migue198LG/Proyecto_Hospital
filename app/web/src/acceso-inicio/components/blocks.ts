@@ -1,5 +1,6 @@
 // Owner: team front-acceso (UI-C00). Other teams change this file only through a reviewed PR.
 // Fixed blocks of the home: hero, «De hoy a su consulta», specialties and services, and «Su visita».
+import { DOC_REF } from '../../acceso-comun/doc-ref.js';
 import { el } from '../../ui/dom.js';
 import { formatMoney } from '../../ui/format.js';
 import { icon, type IconName } from '../../ui/icon.js';
@@ -13,10 +14,10 @@ const INTRO = '-mt-3.5 max-w-[60ch] text-lg text-ink-soft';
 const H3 = 'text-xl font-semibold';
 
 export function hero(): HTMLElement {
-  // Title, text, link, then the list in one row (the canvas order); the stressed part of the title stays in ink (mint is only for actions). xd
+  // Title, text, link, then the list in one row (the canvas order); the stressed part of the title is mint, as the canvas draws it. xd
   return el('div', { class: 'flex min-w-0 grow-999 basis-115 flex-col gap-5.5' }, [
     el('h1', { class: 'max-w-[15ch] text-[length:clamp(38px,5.4vw,64px)] leading-[1.04] font-normal tracking-[-0.02em] text-balance' }, [
-      'Su cita médica, ', el('span', { class: 'font-semibold', text: 'en línea y a su hora' }),
+      'Su cita médica, ', el('span', { class: 'font-semibold text-mint', text: 'en línea y a su hora' }),
     ]),
     el('p', { class: 'max-w-[46ch] text-lg text-ink-soft', text: 'Elija especialidad, médico y horario, y pague en línea. El día de su cita, registre su llegada en recepción con una identificación oficial.' }),
     el('a', { class: `${LINK_ACTION_LG} self-start`, text: 'Ver especialidades', attrs: { href: '#especialidades' } }),
@@ -99,7 +100,7 @@ export function visit(): HTMLElement {
   return el('section', { class: BLOCK, attrs: { id: 'visita', 'aria-labelledby': 'visit-title' } }, [
     el('h2', { class: H2, text: 'Su visita', attrs: { id: 'visit-title' } }),
     el('div', { class: 'grid grid-cols-1 gap-x-16 gap-y-10 @min-[821px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]' }, [
-      el('div', {}, [el('h3', { class: `mb-1.5 ${H3}`, text: 'Cómo llegar' }), el('p', { class: 'max-w-[60ch] text-ink-soft', text: 'Dirección y mapa: por definir.' })]),
+      el('div', {}, [el('h3', { class: `mb-1.5 ${H3}`, text: 'Cómo llegar' }), el('p', { class: 'max-w-[60ch]' }, [el('span', { class: DOC_REF, text: 'Dirección y mapa: por definir.' })])]),
       el('div', {}, [
         el('h3', { class: `mb-1.5 ${H3}`, text: 'Horarios' }),
         // The hours under a 2 px ink line: the name and its note at the left, the hours at the right. xd

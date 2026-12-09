@@ -1,5 +1,6 @@
 // Owner: team front-acceso (UI-C00). Other teams change this file only through a reviewed PR.
 // «Preguntas frecuentes» and the help row of the home.
+import { DOC_REF } from '../../acceso-comun/doc-ref.js';
 import { el } from '../../ui/dom.js';
 import { icon } from '../../ui/icon.js';
 import { LINK_ACTION_LG, LINK_INLINE } from '../../ui/look-form.js';
@@ -58,7 +59,7 @@ export function help(): HTMLElement {
     el('div', { class: 'flex flex-wrap items-baseline justify-between gap-x-10 gap-y-3' }, [
       el('div', {}, [
         el('h2', { class: 'text-2xl font-semibold', text: '¿Necesita ayuda para agendar?', attrs: { id: 'help-title' } }),
-        el('p', { class: 'mt-1 text-lg text-ink-soft', text: 'Revise las preguntas frecuentes. Teléfono de contacto: por definir.' }),
+        el('p', { class: 'mt-1 text-lg text-ink-soft' }, ['Revise las preguntas frecuentes. ', el('span', { class: DOC_REF, text: 'Teléfono de contacto: por definir.' })]),
       ]),
       el('a', { class: LINK_ACTION_LG, text: 'Ver preguntas frecuentes', attrs: { href: '#preguntas' } }),
     ]),
