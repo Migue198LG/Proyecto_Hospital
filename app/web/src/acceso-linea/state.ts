@@ -8,7 +8,8 @@ export interface LineState {
   values: Record<Key, string>;
   errors: Partial<Record<Key, string>>;
   alert: string;
-  busy: boolean;
+  /** The request on its way: only its own button shows the busy text. xd */
+  busy: 'search' | 'pay' | undefined;
   /** The cleaned pair the status was found with; the payment sends the same pair. xd */
   pair: { folio: string; reference: string } | undefined;
   status: PublicPaymentStatus | undefined;
@@ -20,11 +21,16 @@ export interface LineState {
 }
 
 export const state: LineState = {
-  values: { folio: '', reference: '' }, errors: {}, alert: '', busy: false, pair: undefined, status: undefined, result: undefined, key: crypto.randomUUID(), attempt: 0,
+  values: { folio: '', reference: '' }, errors: {}, alert: '', busy: undefined, pair: undefined, status: undefined, result: undefined, key: crypto.randomUUID(), attempt: 0,
 };
 
 export const cleanFolio = (v: string): string => v.trim().toUpperCase();
 export const cleanReference = (v: string): string => v.replace(/\s/g, '');
+
+/** The form stays editable all the time: false when it no longer holds that pair. xd */
+export const holds = (pair: LineState['pair']): boolean => pair?.folio === cleanFolio(state.values.folio) && pair.reference === cleanReference(state.values.reference);
+/** Whether the form still names the line found below it. xd */
+export const sameLine = (): boolean => holds(state.pair);
 
 export function validate(): Key[] {
   state.errors = {};
