@@ -28,7 +28,6 @@ export interface DatosState {
     adding: boolean;
     allergy: string;
     allergyError: string;
-    removing: { id: number; reason: string; error: string } | undefined;
     notice: Notice | undefined;
   };
   mail: { email: string; password: string; errors: { email?: string; password?: string }; notice: Notice | undefined };
@@ -38,7 +37,7 @@ export interface DatosState {
 export const state: DatosState = {
   status: 'loading', error: '', profile: undefined, name: '', birth: '', email: '', busy: undefined,
   personal: { editing: undefined, phone: '', gender: '', error: '', notice: undefined },
-  health: { measure: undefined, open: { height: false, weight: false }, adding: false, allergy: '', allergyError: '', removing: undefined, notice: undefined },
+  health: { measure: undefined, open: { height: false, weight: false }, adding: false, allergy: '', allergyError: '', notice: undefined },
   mail: { email: '', password: '', errors: {}, notice: undefined },
   pass: { values: { current: '', next: '', repeat: '' }, errors: {}, notice: undefined },
 };

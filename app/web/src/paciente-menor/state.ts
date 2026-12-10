@@ -20,7 +20,6 @@ export interface MinorState {
   open: Record<Measure, boolean>;
   editing: { kind: Measure; draft: string; error: string } | undefined;
   adding: { draft: string; error: string } | undefined;
-  removing: { allergyId: number; reason: string; error: string } | undefined;
   /** Visible result of the last write that is not tied to one field: what was saved, or why nothing changed. xd */
   notice: { kind: 'ok' | 'error'; text: string } | undefined;
   busy: boolean;
@@ -32,7 +31,7 @@ export const minorId: number | undefined = /^[1-9]\d{0,9}$/.test(rawId) ? Number
 
 export const state: MinorState = {
   status: 'loading', error: '', minor: undefined, health: undefined, appointments: [], services: [], results: {}, showing: undefined,
-  open: { height: false, weight: false }, editing: undefined, adding: undefined, removing: undefined, notice: undefined, busy: false,
+  open: { height: false, weight: false }, editing: undefined, adding: undefined, notice: undefined, busy: false,
 };
 
 export const firstName = (m: MinorItem): string => m.names.split(' ')[0] ?? m.names;

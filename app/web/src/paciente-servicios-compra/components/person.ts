@@ -5,7 +5,10 @@ import { el } from '../../ui/dom.js';
 import { yearsBetween } from '../../ui/days.js';
 import { hospitalDay } from '../../ui/format.js';
 import { cardGroup, question, radioCard } from '../../paciente-comun/choice.js';
+import { noticeMore } from '../../paciente-comun/look-servicios.js';
 import { firstName } from '../../paciente-comun/records.js';
+import { SECTION } from '../../ui/look-list.js';
+import { NOTICE_TITLE } from '../../ui/notice.js';
 import { state } from '../state.js';
 
 export function person(people: SessionPatient[], onPerson: (id: number) => void): HTMLElement {
@@ -18,11 +21,8 @@ export function person(people: SessionPatient[], onPerson: (id: number) => void)
   const parts: Node[] = [question(1, '¿Para quién son los servicios?', 'q-person'), cardGroup('¿Para quién son los servicios?', cards, 'rows')];
   const adult = people.find((p) => !p.isOwn && !p.isMinor);
   if (adult) {
-    parts.push(el('div', { class: 'rounded-md bg-mint-bg px-4 py-3 text-sm' }, [
-      el('p', { class: 'font-medium', text: `${firstName(adult)} ya cumplió 18 años: debe crear su propia cuenta.` }),
-      el('details', {}, [el('summary', { class: 'min-h-11 cursor-pointer content-center font-medium text-mint', text: 'Leer más' }),
-        el('p', { text: `${firstName(adult)} puede crearla con su propio correo. Al crearla, su expediente se vincula a esa cuenta automáticamente. Usted ya no puede reservar a su nombre.` })]),
-    ]));
+    parts.push(noticeMore('div', el('p', { class: NOTICE_TITLE.info, text: `${firstName(adult)} ya cumplió 18 años: debe crear su propia cuenta.` }),
+      `${firstName(adult)} puede crearla con su propio correo. Al crearla, su expediente se vincula a esa cuenta automáticamente. Usted ya no puede reservar a su nombre.`));
   }
-  return el('section', { class: 'flex flex-col gap-3', attrs: { 'aria-labelledby': 'q-person' } }, parts);
+  return el('section', { class: SECTION, attrs: { 'aria-labelledby': 'q-person' } }, parts);
 }

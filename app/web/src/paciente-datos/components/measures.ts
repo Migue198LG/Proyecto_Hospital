@@ -3,6 +3,8 @@
 import type { HealthMeasurement } from '../../../../shared/contract.js';
 import { field } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { EARLIER_ROW, INLINE_FORM } from '../../paciente-comun/look-servicios.js';
+import { ROW, ROW_END, ROW_NAME } from '../../ui/look-list.js';
 import { state, type Kind } from '../state.js';
 import { link, sourceText, submit } from './parts.js';
 
@@ -36,8 +38,8 @@ export function invalidMessage(kind: Kind): string {
 
 function editor(kind: Kind, a: MeasureActions): HTMLElement {
   const m = state.health.measure;
-  const form = el('form', { class: 'flex flex-wrap items-end gap-3', attrs: { novalidate: '' } }, [
-    field({ id: `measure-${kind}`, label: TEXT[kind].input, value: m?.draft ?? '', inputmode: 'decimal', placeholder: TEXT[kind].example, error: m?.error || undefined, onInput: a.onInput }),
+  const form = el('form', { class: `col-span-full ${INLINE_FORM}`, attrs: { novalidate: '' } }, [
+    el('div', { class: 'min-w-55 flex-1' }, [field({ id: `measure-${kind}`, label: TEXT[kind].input, value: m?.draft ?? '', inputmode: 'decimal', placeholder: TEXT[kind].example, error: m?.error || undefined, onInput: a.onInput })]),
     submit('Guardar', 'measure'), link('Cancelar', a.onCancel),
   ]);
   form.addEventListener('submit', (e) => { e.preventDefault(); a.onSave(); });
@@ -51,22 +53,20 @@ export function measureRow(kind: Kind, a: MeasureActions): HTMLElement {
   const open = state.health.open[kind];
   const label = TEXT[kind].label.toLowerCase();
   const parts: Node[] = [
-    el('div', { class: 'flex flex-wrap items-center justify-between gap-x-4' }, [
-      el('div', {}, [
-        el('p', { class: 'font-medium', text: `${TEXT[kind].label}: ${value === null ? 'Sin registrar' : show(value, kind)}` }),
-        el('p', { class: 'text-sm text-ink-soft', text: current ? sourceText(current.reportedBy, current.recordedAt) : 'Todavía no hay un valor registrado.' }),
-      ]),
-      el('div', { class: 'flex gap-4' }, [
-        link('Editar', () => a.onEdit(kind), { label: `Editar ${label}`, id: `edit-${kind}` }),
-        link(open ? 'Ocultar anteriores' : 'Ver anteriores', () => a.onToggle(kind), { label: `${open ? 'Ocultar' : 'Ver'} anteriores de ${label}`, id: `toggle-${kind}`, expanded: open }),
-      ]),
+    el('span', { class: 'min-w-0' }, [
+      el('span', { class: ROW_NAME, text: `${TEXT[kind].label}: ${value === null ? 'Sin registrar' : show(value, kind)}` }),
+      el('span', { class: 'block text-sm text-ink-soft', text: current ? sourceText(current.reportedBy, current.recordedAt) : 'Todavía no hay un valor registrado.' }),
+    ]),
+    el('div', { class: ROW_END }, [
+      link('Editar', () => a.onEdit(kind), { label: `Editar ${label}`, id: `edit-${kind}`, icon: 'edit' }),
+      link(open ? 'Ocultar anteriores' : 'Ver anteriores', () => a.onToggle(kind), { label: `${open ? 'Ocultar' : 'Ver'} anteriores de ${label}`, id: `toggle-${kind}`, expanded: open }),
     ]),
   ];
   if (state.health.measure?.kind === kind) parts.push(editor(kind, a));
   if (open) {
-    parts.push(el('ul', { class: 'flex flex-col gap-1', attrs: { 'aria-label': `Valores anteriores de ${label}` } }, earlier.length
-      ? earlier.map((m) => el('li', { text: `${show(valueOf(m, kind) ?? 0, kind)}. ${sourceText(m.reportedBy, m.recordedAt)}.` }))
-      : [el('li', { class: 'text-ink-soft', text: 'Sin valores anteriores' })]));
+    parts.push(el('ul', { class: 'col-span-full mt-1 flex flex-col', attrs: { 'aria-label': `Valores anteriores de ${label}` } }, earlier.length
+      ? earlier.map((m) => el('li', { class: EARLIER_ROW, text: `${show(valueOf(m, kind) ?? 0, kind)}. ${sourceText(m.reportedBy, m.recordedAt)}.` }))
+      : [el('li', { class: `${EARLIER_ROW} text-ink-soft`, text: 'Sin valores anteriores' })]));
   }
-  return el('div', { class: 'flex flex-col gap-2 border-b border-line-soft py-3' }, parts);
+  return el('div', { class: ROW }, parts);
 }
