@@ -5,7 +5,7 @@ import { doctorApi } from '../../../api-medico.js';
 import { isUnknown } from '../comun/envio.js';
 import { errorCode, errorText } from '../comun/fallo.js';
 import { toSaveRequest } from './draft.js';
-import { findLostSave } from './lost-save.js';
+import { findLostSave, readAgain, type Found } from './lost-save.js';
 import { state, type Page } from './state.js';
 
 const AUTOSAVE_MS = 1500;
@@ -28,33 +28,35 @@ function fail(error: unknown): void {
   }
 }
 
-/** After a lost answer: adopts the save when it is there, or shows what is known; closing stays blocked unless everything is saved. xd */
-async function settleLost(page: Page, error: unknown): Promise<void> {
+/** After a lost answer: adopts the save when it is there, or leaves the reason for the bar; closing stays blocked unless everything is saved. xd */
+async function checkLost(page: Page): Promise<Found> {
   const found = await findLostSave(page);
-  if (found === 'conflict' || found === 'unknown') state.problem = found;
-  else if (found === 'not_saved') fail(error);
+  if (found === 'conflict' || found === 'unknown' || found === 'off_network') state.problem = found;
+  return found;
 }
 
-/** Sends the draft as it is now; a stale revision answers 409 and nothing is written. xd */
-async function send(page: Page): Promise<void> {
+/** Sends the draft as it is now; a stale revision answers 409 and nothing is written. Returns 'closed' when the page was read again. xd */
+async function send(page: Page): Promise<Found> {
   const body = state.draft && toSaveRequest(state.draft, state.revision);
-  if (!body) return;
+  if (!body) return 'not_saved';
   const sent = JSON.stringify(state.draft);
   try {
     const saved = await doctorApi.saveConsultation(state.folio, body);
     // The consultation was closed or declared incomplete meanwhile: there is no form to mark as changed. xd
-    if (!state.draft) return;
+    if (!state.draft) return 'closed';
     state.revision = saved.revision;
     state.savedAt = saved.savedAt;
     state.lost = [];
     state.dirty = JSON.stringify(state.draft) !== sent;
+    return 'saved';
   } catch (error) {
-    if (CLOSED_CODES.includes(errorCode(error))) return page.reloadWith(error);
+    if (CLOSED_CODES.includes(errorCode(error))) return readAgain(page, error);
     if (isUnknown(error)) state.lost.push(body);
     // A stale revision right after a lost answer may be this tab's own save, arrived late. xd
     const maybeOwn = isUnknown(error) || (errorCode(error) === 'CONSULTATION_STALE_REVISION' && state.lost.length > 0);
-    if (maybeOwn) await settleLost(page, error);
-    else fail(error);
+    const found = maybeOwn ? await checkLost(page) : 'not_saved';
+    if (found === 'not_saved') fail(error);
+    return found;
   }
 }
 
@@ -71,13 +73,15 @@ export async function save(page: Page): Promise<void> {
   state.problem = 'none';
   state.problemText = '';
   state.bar?.update();
+  let found: Found = 'not_saved';
   try {
-    const found = unknown ? await findLostSave(page) : 'not_saved';
-    if (found === 'conflict' || found === 'unknown') state.problem = found;
-    else if (found === 'not_saved' || (found === 'saved' && state.dirty)) await send(page);
+    if (unknown) found = await checkLost(page);
+    if (found === 'not_saved' || (found === 'saved' && state.dirty)) found = await send(page);
   } finally {
     state.saving = false;
   }
+  // The page was read again, or shows that it could not be: nothing is retried behind it. xd
+  if (found === 'closed') return;
   if (state.draft && state.dirty && state.problem === 'none') schedule(page);
   state.bar?.update();
 }
