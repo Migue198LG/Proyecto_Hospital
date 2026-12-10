@@ -12,6 +12,7 @@ import { appointment, current, state } from './state.js';
 import { render, type ViewActions } from './view.js';
 
 const DONE = 'Listo: su reembolso quedó en proceso y el caso se cerró.';
+const UNKNOWN = 'No sabemos si su reembolso se solicitó. Pulse «Intentar de nuevo» para volver a consultar el caso.';
 const frame = await mountPatientFrame('citas');
 
 if (frame) {
@@ -80,7 +81,11 @@ if (frame) {
     update();
     return loadRecords(people, true)
       .then((records) => { state.records = records; state.status = 'ready'; })
-      .catch((error: unknown) => { state.status = 'failed'; state.error = errorText(error); })
+      .catch((error: unknown) => {
+        state.status = 'failed';
+        // A refund still without a known result: the page says so, because the retry only reads the case again (D-145) xd
+        state.error = state.failed ? `${errorText(error)} ${UNKNOWN}` : errorText(error);
+      })
       .finally(update);
   }
 

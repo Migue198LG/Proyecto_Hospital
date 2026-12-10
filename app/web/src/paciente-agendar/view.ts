@@ -8,6 +8,7 @@ import { ACTION_PRIMARY, ACTION_QUIET } from '../ui/look-form.js';
 import { TITLE_PORTAL } from '../ui/look-frame.js';
 import { notice } from '../ui/notice.js';
 import { COLS, DOC_WRAP, FORM, MTOTAL, TOP } from '../paciente-comun/look.js';
+import { kindOf } from '../paciente-comun/free.js';
 import { flowSteps } from '../paciente-comun/steps.js';
 import { calendar } from './components/calendar.js';
 import { doctorQuestion, personQuestion, specialtyQuestion, type ChoiceActions } from './components/choices.js';
@@ -38,10 +39,11 @@ export function render(main: HTMLElement, people: SessionPatient[], a: ViewActio
   if (state.status === 'loading') return main.replaceChildren(message('loading', 'Cargando especialidades y médicos…'));
   if (state.status === 'failed') return main.replaceChildren(message('error', state.error), button('Intentar de nuevo', a.onRetry));
   if (caseId && !state.kase) {
+    const free = state.reason ? `cita de ${kindOf(state.reason)}` : 'cita sin costo';
     return main.replaceChildren(el('div', { class: 'flex flex-col gap-5 pt-2' }, [
-      el('h1', { class: TITLE_PORTAL, text: 'Agendar cita de seguimiento' }),
+      el('h1', { class: TITLE_PORTAL, text: `Agendar ${free}` }),
       notice('error', [
-        el('strong', { class: 'font-semibold', text: 'Esta cita de seguimiento ya no se puede agendar. ' }),
+        el('strong', { class: 'font-semibold', text: `Esta ${free} ya no se puede agendar. ` }),
         `La cita ${caseId} ya tiene una elección o una cita sin costo, o pasaron las 48 horas para agendarla.`,
       ], { attrs: { role: 'alert' } }),
       el('a', { class: ACTION_PRIMARY, text: 'Ir a mis citas', attrs: { href: `/final/paciente/citas.html?folio=${encodeURIComponent(caseId)}` } }),

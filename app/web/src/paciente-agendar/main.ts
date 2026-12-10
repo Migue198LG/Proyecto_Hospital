@@ -87,6 +87,7 @@ if (frame) {
     if (!caseId) return;
     const lists = await Promise.all(people.map((p) => api.patientFreeBenefits(p.patientId).catch(() => [])));
     const k = lists.flat().find((x) => x.folio === caseId);
+    state.reason = k?.reason;
     if (!k || k.state !== 'available' || Date.parse(k.deadline) <= Date.now()) return;
     state.kase = k;
     Object.assign(state, { person: k.patientId, specialty: k.specialtyId, doctor: k.originalDoctorId });

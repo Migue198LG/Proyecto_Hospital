@@ -18,6 +18,7 @@ const focusAfter = (pair: LineState['pair'], id: string): void => {
 
 const NOT_APPLIED = 'El pago no se aplicó a la cita.';
 const LATE = 'Si el pago llegó después del plazo, la cita no se reactiva y se le reembolsa el 100 %.';
+const CANCELED = 'La cita está cancelada. Si el pago se recibió, no la reactiva y se le reembolsa el 100 %.';
 const UNKNOWN = 'No sabemos si el pago se aplicó. Vuelva a consultar la cita antes de pagar de nuevo.';
 
 function fail(error: unknown): void {
@@ -32,8 +33,8 @@ function reread(pair: { folio: string; reference: string }, mine: number, failur
       if (mine !== state.attempt) return;
       state.status = status;
       state.unknown = false;
-      // A late payment leaves the line expired or canceled, so the page cannot tell whether one arrived: it says what happens if it did. xd
-      state.alert = status.status === 'paid' ? '' : status.status === 'pending' ? failure : LATE;
+      // A payment refunded in full leaves the line expired or canceled, so the page cannot tell whether one arrived: it says what happens if it did. xd
+      state.alert = { paid: '', pending: failure, expired: LATE, canceled: CANCELED }[status.status];
       live.textContent = state.alert || 'Pago registrado.';
     })
     .catch(() => {
