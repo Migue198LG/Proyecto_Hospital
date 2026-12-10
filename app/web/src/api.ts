@@ -15,16 +15,22 @@ export class ApiClientError extends Error implements ApiError {
   folios: string[];
   /** True when the answer never arrived or could not be read, so a write may or may not have been saved (D-145). */
   lost: boolean;
-  constructor(e: ApiError, lost = false) {
+  /** The HTTP status of the answer, or undefined when none arrived. xd */
+  status: number | undefined;
+  constructor(e: ApiError, lost = false, status?: number) {
     super(e.message);
     this.code = e.code;
     this.folios = e.folios ?? [];
     this.lost = lost;
+    this.status = status;
   }
 }
 
 /** D-145: the write's result is unknown; the page reloads before letting it be sent again. */
 export const isLost = (error: unknown): boolean => error instanceof ApiClientError && error.lost;
+
+/** D-145: a lost answer, a 5xx or a 409 means that the state shown may be old; a 400, 404, 422 or 429 wrote nothing. xd */
+export const needsReread = (error: unknown): boolean => isLost(error) || (error instanceof ApiClientError && error.status !== undefined && (error.status >= 500 || error.status === 409));
 
 const UNEXPECTED: ApiError = { code: 'INTERNAL_ERROR', message: 'Ocurrió un error inesperado.' };
 const OFFLINE: ApiError = { code: 'INTERNAL_ERROR', message: 'No se pudo conectar con el servidor.' };
@@ -66,7 +72,7 @@ export async function request<T>(path: string, init: RequestInit = {}, canTimeOu
   if (!res.ok) {
     if (res.status === 401 && isApiError(data) && data.code === 'SESSION_INVALID') location.assign(LOGIN_PAGE);
     if (isApiError(data)) leaveFor(data.code);
-    throw new ApiClientError(isApiError(data) ? data : UNEXPECTED, !isApiError(data) && res.status >= 500);
+    throw new ApiClientError(isApiError(data) ? data : UNEXPECTED, !isApiError(data) && res.status >= 500, res.status);
   }
   if (data === undefined) throw new ApiClientError(UNEXPECTED);
   return data as T;

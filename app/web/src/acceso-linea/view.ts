@@ -14,6 +14,8 @@ export interface LineActions {
   onInput: (key: Key, value: string) => void;
   onSearch: () => void;
   onPay: (declined: boolean) => void;
+  /** Reads the line again when the result of the payment is unknown (D-145). xd */
+  onRecheck: () => void;
   onAnother: () => void;
 }
 
@@ -52,8 +54,10 @@ function form(a: LineActions): HTMLElement {
   return f;
 }
 
+const PAID_NEXT = 'Preséntese en recepción con su identificación el día de la cita.';
+
 function outcome(r: PublicPaymentResult): HTMLElement {
-  if (r.outcome === 'matched') return message('ok', `Pago registrado${r.paidAt ? ` (${formatDateTime(r.paidAt)})` : ''}. Preséntese en recepción con su identificación el día de la cita.`);
+  if (r.outcome === 'matched') return message('ok', `Pago registrado${r.paidAt ? ` (${formatDateTime(r.paidAt)})` : ''}. ${PAID_NEXT}`);
   if (r.outcome === 'late') return notice('warn', [`El pago llegó después del plazo: la cita no se reactiva y se le reembolsa el 100 %, ${formatMoney(r.amount)}.`], { attrs: { role: 'status' } });
   if (r.outcome === 'duplicate') return notice('info', ['Esta línea de captura ya estaba pagada; no se cobró de nuevo.'], { attrs: { role: 'status' } });
   return message('error', 'No se pudo completar el pago. No se realizó ningún cargo; puede intentarlo de nuevo antes del plazo.');
@@ -62,24 +66,28 @@ function outcome(r: PublicPaymentResult): HTMLElement {
 function summary(status: PublicPaymentStatus, a: LineActions): HTMLElement {
   const result = state.result;
   const shown = STATUS[result && result.outcome !== 'declined' ? result.status : status.status];
-  const settled = Boolean(result && result.outcome !== 'declined');
+  const unknown = state.reread === 'unknown';
+  // A paid line has no deadline left to show. xd
+  const settled = Boolean(result && result.outcome !== 'declined') || status.status === 'paid';
   const parts: Node[] = [
     el('h2', { class: SECTION_TITLE, text: `Cita ${state.pair?.folio ?? ''}`, attrs: { id: 'line-title', tabindex: '-1' } }),
     // The chip sits under the title as in the canvas; «Estado del pago» stays for screen readers. xd
-    el('p', {}, [el('span', { class: 'sr-only', text: 'Estado del pago: ' }), el('span', { class: STATUS_CHIP_LG[shown.tone], text: shown.text })]),
+    el('p', {}, [el('span', { class: 'sr-only', text: 'Estado del pago: ' }), el('span', { class: STATUS_CHIP_LG[unknown ? 'normal' : shown.tone], text: unknown ? 'Por confirmar' : shown.text })]),
     el('dl', {}, [
       row('Importe', formatMoney(status.amount), PAY_DD_BIG),
       ...(settled ? [] : [row('Pagar antes de', formatDateTime(status.paymentDeadline), status.status === 'pending' ? PAY_DD_LATE : PAY_DD)]),
     ]),
   ];
   if (result) parts.push(outcome(result));
-  const pay = !settled && status.status === 'pending';
+  else if (state.reread === 'paid') parts.push(message('ok', `Pago registrado. ${PAID_NEXT}`));
+  const pay = !unknown && !settled && status.status === 'pending';
   const another = button('Buscar otra cita', a.onAnother, false);
   another.id = 'another';
   if (state.busy) another.setAttribute('aria-disabled', 'true');
   parts.push(el('div', { class: ACTS }, [
     ...(pay ? [busyButton('pay', `Pagar ${formatMoney(status.amount)} (simulado)`, 'Pagando…', () => a.onPay(false)),
       busyButton('pay-declined', 'Simular pago rechazado', 'Pagando…', () => a.onPay(true), false)] : []),
+    ...(unknown ? [busyButton('recheck', 'Volver a consultar', 'Consultando…', a.onRecheck)] : []),
     another,
   ]));
   // The simulated-payment note follows the buttons, as in the canvas. xd
