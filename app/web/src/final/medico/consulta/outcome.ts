@@ -1,0 +1,114 @@
+// Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
+// Sends the closure or the incomplete declaration and tells what the server really holds afterwards: when the write fails or its answer is
+// lost, the consultation is read again before saying the result (D-145). xd
+import type { ConsultationDetail, ErrorCode } from '../../../../../shared/contract.js';
+import type { ConfirmDialog } from '../comun/dialogo.js';
+import { isUnknown, showUnread } from '../comun/envio.js';
+import { errorCode, errorText, isOffNetwork } from '../comun/fallo.js';
+import { consultationOrNull } from '../comun/lecturas.js';
+import { busy } from '../comun/piezas.js';
+import { load } from './load.js';
+import { schedule } from './save.js';
+import { leaveForm, state, type Page } from './state.js';
+
+const CLOSED_CODES: readonly ErrorCode[] = ['CONSULTATION_NOT_IN_PROGRESS', 'CONSULTATION_WINDOW_CLOSED'];
+const CONFLICT = 'No se cerró: hay una versión más nueva guardada en otra pestaña.';
+
+export interface Write {
+  /** The state the consultation has when the write is saved. xd */
+  target: 'issued' | 'incomplete';
+  busyText: string;
+  send: () => Promise<unknown>;
+  done: string;
+  notDone: string;
+  unknown: string;
+}
+
+const focusTitle = (page: Page): void => page.frame.main.querySelector<HTMLElement>('h1')?.focus();
+
+function showOutcome(page: Page): void {
+  page.redraw();
+  focusTitle(page);
+}
+
+/** The write stopped the autosave timer; the form is still open, so a pending change is saved now. xd */
+function resumeSave(page: Page): void {
+  if (state.dirty && !state.saving && state.problem === 'none') schedule(page);
+}
+
+/** Still in progress: the form and what the doctor typed stay; only a clean form can be told to be behind another tab. xd */
+function keepForm(page: Page, w: Write, c: ConsultationDetail, error: unknown): void {
+  if (w.target === 'issued' && c.revision !== state.revision) state.problem = 'conflict';
+  const text = state.problem === 'conflict' && w.target === 'issued' ? CONFLICT : `${w.notDone} ${errorText(error)}`;
+  page.redraw({ kind: 'alert', text });
+  resumeSave(page);
+}
+
+/** Reads the consultation, or undefined when its 24-hour window has just closed: the next read brings it as incomplete. xd */
+async function readNow(): Promise<{ detail?: ConsultationDetail | null; windowText?: string }> {
+  try {
+    return { detail: await consultationOrNull(state.folio) };
+  } catch (error) {
+    if (errorCode(error) !== 'CONSULTATION_WINDOW_CLOSED') throw error;
+    return { windowText: errorText(error) };
+  }
+}
+
+/** What to say when the write failed and the consultation cannot be read either. xd */
+function unreadText(w: Write, error: unknown): string {
+  if (isUnknown(error)) return w.unknown;
+  return CLOSED_CODES.includes(errorCode(error)) ? errorText(error) : `${w.notDone} ${errorText(error)}`;
+}
+
+/** After a failed write: reads the consultation again and shows how it is now; `before` runs just before the page changes. xd */
+async function settle(page: Page, w: Write, error: unknown, before: () => void): Promise<void> {
+  try {
+    const { detail, windowText } = await readNow();
+    if (detail?.state === 'in_progress') {
+      before();
+      return keepForm(page, w, detail, error);
+    }
+    await load();
+    before();
+    const reached = state.detail?.state === w.target;
+    // A closed consultation shows its prescription. An incomplete one that this answer refused was declared by someone else: say why. xd
+    if (reached && (w.target === 'issued' || isUnknown(error))) return showOutcome(page);
+    page.redraw({ kind: 'alert', text: reached ? errorText(error) : `${w.notDone} ${windowText ?? errorText(error)}` });
+  } catch (reloadError) {
+    before();
+    // «Intentar de nuevo» reads again through here, so an unsaved draft is not replaced while the consultation is still open. xd
+    showUnread(page.frame, { sent: false, text: unreadText(w, error), reloadError }, () => void settle(page, w, error, () => undefined));
+  }
+}
+
+async function sendAndRead(page: Page, w: Write, closeDialog: () => void): Promise<void> {
+  try {
+    await w.send();
+  } catch (error) {
+    // Outside the network the server refused it before reading it, and the consultation cannot be read either. xd
+    if (!isOffNetwork(error)) return settle(page, w, error, closeDialog);
+    closeDialog();
+    page.redraw({ kind: 'alert', text: `${w.notDone} ${errorText(error)}` });
+    return resumeSave(page);
+  }
+  leaveForm();
+  try {
+    await load();
+    closeDialog();
+    showOutcome(page);
+  } catch (reloadError) {
+    closeDialog();
+    showUnread(page.frame, { sent: true, text: w.done, reloadError }, () => void page.reloadQuietly().then(() => focusTitle(page)));
+  }
+}
+
+/** Runs the write with the dialog locked; the dialog closes when the page is about to show the result. xd */
+export async function runWrite(page: Page, dialog: ConfirmDialog, w: Write): Promise<void> {
+  clearTimeout(state.timer);
+  dialog.setLocked(true);
+  const closeDialog = (): void => {
+    dialog.setLocked(false);
+    if (dialog.root.open) dialog.close();
+  };
+  await busy(dialog.confirm, w.busyText, () => sendAndRead(page, w, closeDialog));
+}
