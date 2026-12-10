@@ -29,7 +29,7 @@ if (frame) {
       if (!c || state.confirming || state.sending) return;
       state.confirming = true;
       const dialog = openRefundDialog(c.item, appointment(c.item.folio)?.price ?? 0, followOpen(c.item), submit);
-      dialog.root.addEventListener('close', () => { state.confirming = false; });
+      dialog.root.addEventListener('close', () => { state.confirming = dialog.root.open; });
     },
     onRetry: load,
   };
@@ -38,9 +38,8 @@ if (frame) {
     const c = current();
     if (!c || state.sending) return;
     state.sending = true;
-    dialog.confirm.textContent = 'Enviando…';
-    dialog.confirm.setAttribute('aria-disabled', 'true');
     dialog.setError('');
+    dialog.setBusy('Enviando…');
     let shown = false;
     api.chooseIncompleteRefund(c.item.folio)
       .then(() => { dialog.close(); state.failed = false; state.notice = 'Listo: su reembolso quedó en proceso y el caso se cerró.'; shown = true; return load(); })
@@ -56,16 +55,12 @@ if (frame) {
             if (current()?.item.state === 'refund_chosen') { state.failed = false; state.notice = 'Listo: su reembolso quedó en proceso y el caso se cerró.'; }
           });
         }
-        // The case still awaits the choice: the error stays inside the open dialog, or goes to the page notice if the patient closed it meanwhile xd
-        if (dialog.root.open) { dialog.setError(errorText(error)); return; }
-        state.failed = true;
-        state.notice = errorText(error);
-        shown = true;
+        // The case still awaits the choice: the error stays inside the dialog, which cannot be closed while it sends xd
+        dialog.setBusy();
+        dialog.setError(errorText(error));
       })
       .finally(() => {
         state.sending = false;
-        dialog.confirm.textContent = 'Solicitar reembolso';
-        dialog.confirm.removeAttribute('aria-disabled');
         if (!shown) return;
         update();
         live.textContent = state.status === 'failed' ? state.error : state.notice;
