@@ -1,5 +1,6 @@
 // Owner: team front-medico (UI-D06). Other teams change this file only through a reviewed PR. xd
 // Sends a cancellation request and tells what the server really holds afterwards: a lost answer is unknown until the lists are read again (D-145). xd
+import type { ErrorCode } from '../../../../../shared/contract.js';
 import { isLost } from '../../../api.js';
 import { doctorApi } from '../../../api-medico.js';
 import { message } from '../../../ui/controls.js';
@@ -17,8 +18,9 @@ export interface SendResult {
   reloadError?: unknown;
 }
 
-// No answer, or a server failure with or without its own message: the request may be saved. xd
-const isUnknown = (error: unknown): boolean => isLost(error) || errorCode(error) === 'INTERNAL_ERROR';
+// No answer, or a 5xx of this operation (the server or its database failed): the request may be saved. xd
+const SERVER_FAILED: readonly ErrorCode[] = ['INTERNAL_ERROR', 'DB_UNAVAILABLE'];
+const isUnknown = (error: unknown): boolean => isLost(error) || SERVER_FAILED.includes(errorCode(error));
 
 /** Sends the reason, runs `reload` (requests and appointments) and returns the result as the server has it. xd */
 export async function sendRequest(folio: string, reason: string, reload: () => Promise<void>): Promise<SendResult> {
