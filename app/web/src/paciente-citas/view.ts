@@ -15,9 +15,9 @@ import { filters } from './components/filters.js';
 import { row, type RowActions } from './components/row.js';
 import { rangeWrong, state, upcoming, type Filters } from './state.js';
 
-// The receipt column, wider than DOC_WRAP so «Comprobante de cita» and its folio fit in one row. xd
+// The receipt column, wider than DOC_WRAP so «Comprobante de cita» and its folio fit in one row, once the list still fits beside it. xd
 const DOC_WIDE =
-  'min-w-0 max-w-full flex-[1_1_400px] min-[1000px]:sticky min-[1000px]:top-[max(24px,calc(50vh_-_220px))] ' +
+  'min-w-0 max-w-full flex-[1_1_300px] min-[1120px]:basis-100 min-[1000px]:sticky min-[1000px]:top-[max(24px,calc(50vh_-_220px))] ' +
   'min-[1000px]:max-h-[calc(100vh_-_48px)] min-[1000px]:max-w-100 min-[1000px]:overflow-auto';
 
 export interface ViewActions extends RowActions {

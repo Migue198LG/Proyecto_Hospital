@@ -1,6 +1,6 @@
-// Owner: team front-paciente (UI-P05). Other teams change this file only through a reviewed PR.
-// Wording of a free appointment by its reason, shared by the row and the detail so they cannot differ. xd
-import type { Appointment } from '../../paciente-comun/records.js';
+// Owner: team front-paciente (UI-P01, UI-P05). Other teams change this file only through a reviewed PR.
+// Wording of a free appointment by its reason, shared by Inicio and Citas so they cannot differ. xd
+import type { Appointment } from './records.js';
 
 const isReplacement = (a: Appointment): boolean => a.freeOrigin?.reason === 'no_show';
 
