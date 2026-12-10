@@ -1,5 +1,7 @@
 // Owner: team front-medico (UI-D05). Other teams change this file only through a reviewed PR. xd
-// The state of Mi perfil: what the doctor typed in each form, each field's error and the outcome of each save (D-121; D-150). xd
+// The state of Mi perfil: the doctor's data read from the server, what the doctor typed in each form, each field's error and the outcome of each save (D-121; D-150). xd
+import type { DoctorProfile } from '../../../../../shared/contract.js';
+
 export type FieldKey = 'email' | 'phone' | 'current' | 'next' | 'confirm';
 
 export interface Outcome {
@@ -8,6 +10,10 @@ export interface Outcome {
 }
 
 export interface ProfileState {
+  /** The doctor's own data and schedule; null while unread or when the read failed. xd */
+  profile: DoctorProfile | null;
+  /** The Spanish message of the failed read (rule 13); empty when it did not fail. xd */
+  problem: string;
   values: Record<FieldKey, string>;
   errors: Record<FieldKey, string>;
   contact: Outcome | null;
@@ -21,7 +27,7 @@ export const PASSWORD_FIELDS: FieldKey[] = ['current', 'next', 'confirm'];
 
 const EMPTY_FIELDS = (): Record<FieldKey, string> => ({ email: '', phone: '', current: '', next: '', confirm: '' });
 
-export const state: ProfileState = { values: EMPTY_FIELDS(), errors: EMPTY_FIELDS(), contact: null, password: null };
+export const state: ProfileState = { profile: null, problem: '', values: EMPTY_FIELDS(), errors: EMPTY_FIELDS(), contact: null, password: null };
 
 export function setValue(key: FieldKey, value: string): void {
   state.values[key] = value;

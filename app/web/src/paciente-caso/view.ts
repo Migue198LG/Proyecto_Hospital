@@ -54,7 +54,12 @@ export function render(main: HTMLElement, a: ViewActions): void {
       el('span', { class: 'font-medium text-amber', text: stateText(c) }),
     ]),
   ];
-  if (state.notice) parts.push(el('p', { class: 'rounded-md border border-amber px-4 py-3 text-amber', text: state.notice, attrs: { id: 'notice', tabindex: '-1', role: 'status' } }));
+  if (state.notice) {
+    const note = message(state.failed ? 'error' : 'ok', state.notice);
+    note.id = 'notice';
+    note.tabIndex = -1;
+    parts.push(note);
+  }
   parts.push(facts(c, found.person, appt));
   const done = outcome();
   if (done) parts.push(done);
