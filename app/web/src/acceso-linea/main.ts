@@ -5,11 +5,16 @@ import '../style.css';
 import { api, needsReread } from '../api.js';
 import { mountPublicFrame } from '../acceso-comun/frame.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
-import { cleanFolio, cleanReference, reset, sameLine, state, validate } from './state.js';
+import { cleanFolio, cleanReference, holds, reset, sameLine, state, validate, type LineState } from './state.js';
 import { render } from './view.js';
 
 const { main, live } = mountPublicFrame('form');
 const focus = (id: string): void => document.getElementById(id)?.focus();
+// An answer takes the focus to its result, unless the person is already writing other data: the announcement is enough then. xd
+const focusAfter = (pair: LineState['pair'], id: string): void => {
+  if (document.activeElement instanceof HTMLInputElement && !holds(pair)) return;
+  focus(id);
+};
 
 const NOT_APPLIED = 'El pago no se aplicó a la cita.';
 const LATE = 'Si el pago llegó después del plazo, la cita no se reactiva y se le reembolsa el 100 %.';
@@ -66,7 +71,7 @@ const update = (): void => keepFocus(main, () => render(main, {
     api.lookupPublicPayment(pair)
       .then((status) => { if (mine !== state.attempt) return; state.pair = pair; state.status = status; live.textContent = `Cita ${pair.folio} encontrada.`; })
       .catch((error: unknown) => { if (mine === state.attempt) fail(error); })
-      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focus(state.status ? 'line-title' : 'alert'); });
+      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focusAfter(pair, state.status ? 'line-title' : 'alert'); });
   },
   onPay(declined) {
     const pair = state.pair;
@@ -94,7 +99,7 @@ const update = (): void => keepFocus(main, () => render(main, {
         fail(error);
         return undefined;
       })
-      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focus(state.alert ? 'alert' : 'line-title'); });
+      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focusAfter(pair, state.alert ? 'alert' : 'line-title'); });
   },
   onRecheck() {
     const pair = state.pair;
