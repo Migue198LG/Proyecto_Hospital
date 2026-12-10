@@ -4,12 +4,9 @@ import type { RecentCancellationItem } from '../../../../shared/contract.js';
 import { button, message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
-import { listRow } from '../../ui/list-row.js';
-import { ROWS, SECTION } from '../../ui/look-list.js';
+import { emptyLine, listRow } from '../../ui/list-row.js';
+import { COUNT, ROWS, SECTION, SECTION_TITLE } from '../../ui/look-list.js';
 import { state } from '../state.js';
-
-// Section title of 22 px; becomes SECTION_TITLE from ui/ when it exists xd
-const SECTION_TITLE = 'text-2xl font-semibold';
 
 const BY_PATIENT = 'Cancelada por el paciente';
 // canceledBy is the actor's role code; an empty value (no recorded actor) names nobody xd
@@ -26,7 +23,7 @@ function row(x: RecentCancellationItem): HTMLElement {
 function group(title: string, items: RecentCancellationItem[]): HTMLElement {
   return el('section', { class: 'flex flex-col gap-2' }, [
     el('h3', { class: 'text-lg font-semibold', text: title }),
-    items.length ? el('ul', { class: ROWS }, items.map(row)) : message('empty', 'Ninguna en los últimos 30 días.'),
+    items.length ? el('ul', { class: ROWS }, items.map(row)) : emptyLine('Ninguna en los últimos 30 días.'),
   ]);
 }
 
@@ -36,6 +33,7 @@ export function recentSection(onRetry: () => void): HTMLElement {
   if (r.status === 'loading') parts.push(message('loading', 'Cargando las cancelaciones recientes…'));
   else if (r.status === 'failed') parts.push(message('error', r.error), button('Reintentar', onRetry));
   else {
+    parts.push(el('p', { class: COUNT, text: r.items.length === 1 ? '1 cancelación' : `${r.items.length} cancelaciones` }));
     parts.push(group('Del paciente', r.items.filter((x) => x.status === BY_PATIENT)));
     parts.push(group('Del médico (aprobadas por recepción)', r.items.filter((x) => x.status !== BY_PATIENT)));
   }

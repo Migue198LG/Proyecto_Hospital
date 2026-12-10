@@ -2,12 +2,9 @@
 // Prescription verification before a sale with a fraction IV medicine; an antibiotic adds only its register entry (D-49; D-119 point 3).
 import { checkbox, field, radios } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
-import { HINT } from '../../ui/look-form.js';
-import { SECTION, SECTION_HELP } from '../../ui/look-list.js';
+import { FIELD_MAX, HINT } from '../../ui/look-form.js';
+import { SECTION, SECTION_HELP, SECTION_TITLE } from '../../ui/look-list.js';
 import { hasAntibiotic, needsPrescription, state, type Source } from '../state.js';
-
-// Section title of 22 px; becomes SECTION_TITLE from ui/ when it exists xd
-const SECTION_TITLE = 'text-2xl font-semibold';
 
 export function verificationSection(onChange: () => void): HTMLElement | undefined {
   if (!needsPrescription()) return undefined;
@@ -22,7 +19,7 @@ export function verificationSection(onChange: () => void): HTMLElement | undefin
   if (state.source === 'hospital') {
     parts.push(
       el('p', { class: `${HINT} max-w-[70ch]`, text: 'La venta queda a nombre del paciente de la receta; si es menor, a nombre del menor.' }),
-      el('div', { class: 'w-56' }, [field({ id: 'folio', label: 'Folio de la receta', value: state.folio, error: e.folio, onInput: (v) => { state.folio = v; } })]),
+      el('div', { class: FIELD_MAX }, [field({ id: 'folio', label: 'Folio de la receta', value: state.folio, error: e.folio, onInput: (v) => { state.folio = v; } })]),
     );
   }
   parts.push(checkbox({ id: 'confirmed', label: 'Verifiqué la receta', checked: state.confirmed, error: e.confirmed, onChange: (v) => { state.confirmed = v; } }));

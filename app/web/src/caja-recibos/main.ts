@@ -49,8 +49,8 @@ if (frame) {
     }
     if (state.opened === o) {
       update();
-      const node = document.getElementById(folio);
-      node?.scrollIntoView({ block: 'start' });
+      const node = document.getElementById('recibo-abierto');
+      node?.scrollIntoView({ block: 'nearest' });
       node?.querySelector<HTMLElement>('h3')?.setAttribute('tabindex', '-1');
       node?.querySelector<HTMLElement>('h3')?.focus();
     }

@@ -2,12 +2,10 @@
 // The parts of a patient record. A consultation in progress shows no content (D-30), nor does an incomplete one (D-42).
 import type { PatientRecord } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
-import { listRow } from '../../ui/list-row.js';
-import { EMPTY, EMPTY_LINE, ROW_META, ROWS, SECTION } from '../../ui/look-list.js';
+import { emptyLine, listRow } from '../../ui/list-row.js';
+import { ROW_META, ROWS, SECTION, SECTION_TITLE } from '../../ui/look-list.js';
 import { formatBirthDate, formatDate, formatMoney, formatTime } from '../../ui/format.js';
 
-// Section title of 22 px; becomes SECTION_TITLE from ui/ when it exists xd
-const SECTION_TITLE = 'text-2xl font-semibold';
 type Rec = PatientRecord;
 const when = (iso: string): string => `${formatDate(iso)}, ${formatTime(iso)}`;
 const KIND = { allergy: 'Alergia', condition: 'Padecimiento', measurement: 'Medición' };
@@ -26,7 +24,7 @@ const PAY = { consultation_payment: 'Pago de consulta', service_payment: 'Pago d
 function section(title: string, items: HTMLElement[], empty: string): HTMLElement {
   return el('section', { class: SECTION }, [
     el('h2', { class: SECTION_TITLE, text: title }),
-    items.length ? el('ul', { class: ROWS }, items) : el('div', { class: EMPTY }, [el('p', { class: EMPTY_LINE, text: empty })]), // Empty line; becomes emptyLine() from ui/ when it exists xd
+    items.length ? el('ul', { class: ROWS }, items) : emptyLine(empty),
   ]);
 }
 
@@ -43,7 +41,7 @@ export function header(r: Rec): HTMLElement {
   ]);
 }
 
-export const health = (r: Rec): HTMLElement => section('Salud', r.health.map((x) => item(`${KIND[x.kind]}: ${x.description}`, [
+export const health = (r: Rec): HTMLElement => section('Datos de salud', r.health.map((x) => item(`${KIND[x.kind]}: ${x.description}`, [
   `${x.source}; ${when(x.recordedAt)}${x.active ? '' : '; inactivo'}`,
 ])), 'Sin datos de salud.');
 

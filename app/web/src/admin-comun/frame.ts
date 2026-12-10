@@ -8,7 +8,7 @@ export type PageId = 'recepcionistas' | 'bitacoras' | 'expedientes' | 'ticket';
 const PAGES: [PageId, string, string][] = [
   ['recepcionistas', 'Recepcionistas', '/admin-recepcionistas.html'],
   ['bitacoras', 'Bitácoras', '/admin-bitacoras.html'],
-  ['expedientes', 'Expedientes', '/admin-expedientes.html'],
+  ['expedientes', 'Expedientes del hospital', '/admin-expedientes.html'],
   ['ticket', 'Ticket del paciente', '/admin-ticket.html'],
 ];
 
