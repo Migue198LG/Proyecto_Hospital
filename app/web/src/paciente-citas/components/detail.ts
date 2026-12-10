@@ -10,7 +10,7 @@ import type { Appointment } from '../../paciente-comun/records.js';
 import { lowerFirst, statusText } from '../../paciente-comun/texts.js';
 import { caseOf, refundOf, state, upcoming } from '../state.js';
 import { detailNote } from './detail-note.js';
-import { freeKind } from './free.js';
+import { freeKind } from '../../paciente-comun/free.js';
 import { pdfNote } from '../../paciente-comun/pdf.js';
 
 const CHOICE: Record<string, string> = { available: 'Pendiente', used: 'Continuar seguimiento', refund_chosen: 'Solicitar reembolso', forfeited: 'Continuar seguimiento', expired: 'Pendiente' };

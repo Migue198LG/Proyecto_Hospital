@@ -7,7 +7,7 @@ import { R_TAG, ROW, ROW_END, ROW_META, ROW_NAME, ROW_SELECTED } from '../../ui/
 import type { Appointment } from '../../paciente-comun/records.js';
 import { statusLabel } from '../../paciente-comun/texts.js';
 import { caseOf, refundOf, replacementOf, upcoming } from '../state.js';
-import { freeKind } from './free.js';
+import { freeKind } from '../../paciente-comun/free.js';
 import { caseLine, extraLine } from './case-line.js';
 
 // The end column and the row, in whole strings: the chosen row has a light mint fill. xd
@@ -58,7 +58,7 @@ export function row(a: Appointment, selected: boolean, r: RowActions): HTMLEleme
   if (a.statusNo === 8) end.push(el('span', { class: R_TAG, text: 'Consulta incompleta' }));
   // One tag as in the canvas: the follow-up says its origin aloud; «Sin costo» is hidden where the status chip already says it. xd
   const origin = a.freeOrigin;
-  if (origin?.reason === 'incomplete_consultation') end.push(el('span', { class: R_TAG, text: 'Seguimiento de consulta incompleta' }));
+  if (origin?.reason === 'incomplete_consultation') end.push(el('span', { class: `${R_TAG} max-[380px]:whitespace-normal`, text: 'Seguimiento de consulta incompleta' }));
   else if (origin && a.statusNo !== 2) end.push(el('span', { class: R_TAG, text: 'Sin costo', attrs: { 'aria-hidden': 'true' } }));
   const extra = extraLine(a);
   if (extra) end.push(el('p', { class: extra.late ? 'text-sm font-medium text-amber @min-[521px]:text-right' : 'text-sm text-ink-soft @min-[521px]:text-right', text: extra.text }));

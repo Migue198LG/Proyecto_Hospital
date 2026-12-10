@@ -4,6 +4,7 @@ import { el } from '../../ui/dom.js';
 import { icon } from '../../ui/icon.js';
 import { ACTION_PRIMARY, LINK_ACTION } from '../../ui/look-form.js';
 import { TITLE_PORTAL } from '../../ui/look-frame.js';
+import { freeKind } from '../../paciente-comun/free.js';
 import { firstName, type Appointment } from '../../paciente-comun/records.js';
 import { arrival, payAction, sentence, when } from '../../paciente-comun/texts.js';
 
@@ -22,7 +23,7 @@ const ACTION: Record<'due' | 'paid', string> = {
   due: 'mt-1 flex items-start gap-1.5 text-base font-medium text-error',
   paid: 'mt-1 flex items-start gap-1.5 text-base font-medium text-ok-ink',
 };
-// The count pill of a box title and the tag of a free follow-up, each color set in a whole string. xd
+// The count pill of a box title and the tag of a free appointment, each color set in a whole string. xd
 const PILL: Record<'due' | 'paid', string> = {
   due: 'ml-auto min-w-7 rounded-full border border-error-line bg-error-bg px-2.25 py-0.5 text-center text-sm font-semibold',
   paid: 'ml-auto min-w-7 rounded-full border border-ok-rule bg-ok-bg px-2.25 py-0.5 text-center text-sm font-semibold',
@@ -38,7 +39,7 @@ function item(a: Appointment, kid: boolean): HTMLElement {
   const parts: Node[] = [];
   if (kid) parts.push(el('span', { class: 'block text-sm font-semibold text-ink-soft', text: a.person.name }));
   parts.push(
-    el('span', { class: 'block text-lg leading-snug font-semibold' }, [`${a.specialty} `, ...(a.freeOrigin ? [el('span', { class: FREE_TAG, text: 'Seguimiento · Sin costo' })] : [])]),
+    el('span', { class: 'block text-lg leading-snug font-semibold' }, [`${a.specialty} `, ...(a.freeOrigin ? [el('span', { class: FREE_TAG, text: `${freeKind(a) === 'reposición' ? 'Reposición' : 'Seguimiento'} · Sin costo` })] : [])]),
     el('span', { class: 'block text-sm text-ink-soft', text: `Con ${a.doctor}; ${when(a.startAt)}` }),
     el('span', { class: ACTION[kind] }, [icon(ACTION_ICON[kind], { size: 20, class: 'mt-0.5' }), el('span', { text: action })]),
   );
@@ -87,7 +88,7 @@ export function nextAppointment(a: Appointment | undefined, kid: boolean): HTMLE
   const name = firstName(a.person);
   const parts: Node[] = [
     eyebrow,
-    el(level, { class: titleClass, text: `${kid ? `${name}: ` : ''}${a.specialty}${a.freeOrigin ? ' (seguimiento sin costo)' : ''}, ${when(a.startAt)}` }),
+    el(level, { class: titleClass, text: `${kid ? `${name}: ` : ''}${a.specialty}${a.freeOrigin ? ` (${freeKind(a)} sin costo)` : ''}, ${when(a.startAt)}` }),
     el('p', { class: 'text-lg', text: `Con ${a.doctor}, ${a.room ?? 'Consultorio por asignar'}` }),
   ];
   if (a.statusNo === 1) {
