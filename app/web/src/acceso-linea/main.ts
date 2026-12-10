@@ -5,7 +5,7 @@ import '../style.css';
 import { api } from '../api.js';
 import { mountPublicFrame } from '../acceso-comun/frame.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
-import { cleanFolio, cleanReference, reset, state, validate } from './state.js';
+import { cleanFolio, cleanReference, reset, sameLine, state, validate } from './state.js';
 import { render } from './view.js';
 
 const { main, live } = mountPublicFrame('form');
@@ -19,9 +19,11 @@ function fail(error: unknown): void {
 const update = (): void => keepFocus(main, () => render(main, {
   onInput(key, value) {
     const hadError = Boolean(state.errors[key]);
+    const same = sameLine();
     state.values[key] = value;
     delete state.errors[key];
-    if (hadError) update();
+    // The payment goes away as soon as the form names another line, and comes back if the data are restored. xd
+    if (hadError || (state.status && same !== sameLine())) update();
   },
   onSearch() {
     if (state.busy) return;
@@ -35,20 +37,20 @@ const update = (): void => keepFocus(main, () => render(main, {
     if (validate().length) { update(); focusFirstError(main); return; }
     const pair = { folio: cleanFolio(state.values.folio), reference: cleanReference(state.values.reference) };
     const mine = ++state.attempt;
-    state.busy = true;
+    state.busy = 'search';
     update();
     api.lookupPublicPayment(pair)
       .then((status) => { if (mine !== state.attempt) return; state.pair = pair; state.status = status; live.textContent = `Cita ${pair.folio} encontrada.`; })
       .catch((error: unknown) => { if (mine === state.attempt) fail(error); })
-      .finally(() => { if (mine !== state.attempt) return; state.busy = false; update(); focus(state.status ? 'line-title' : 'alert'); });
+      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focus(state.status ? 'line-title' : 'alert'); });
   },
   onPay(declined) {
     const pair = state.pair;
-    if (state.busy || !pair) return;
+    if (state.busy || !pair || !sameLine()) return;
     state.alert = '';
     state.result = undefined;
     const mine = ++state.attempt;
-    state.busy = true;
+    state.busy = 'pay';
     update();
     api.payPublicPayment({ ...pair, simulate: declined ? 'declined' : undefined }, state.key)
       .then((result) => {
@@ -73,7 +75,7 @@ const update = (): void => keepFocus(main, () => render(main, {
           })
           .catch(() => undefined);
       })
-      .finally(() => { if (mine !== state.attempt) return; state.busy = false; update(); focus(state.alert ? 'alert' : 'line-title'); });
+      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focus(state.alert ? 'alert' : 'line-title'); });
   },
   onAnother() {
     if (state.busy) return;

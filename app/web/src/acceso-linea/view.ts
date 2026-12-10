@@ -8,7 +8,7 @@ import { formatDateTime, formatMoney } from '../ui/format.js';
 import { ACTS, SECTION_TITLE } from '../ui/look-list.js';
 import { notice } from '../ui/notice.js';
 import { PAY_DD, PAY_DD_BIG, PAY_DD_LATE, PAY_DT, PAY_ROW, STATUS_CHIP_LG } from './look.js';
-import { state, type Key } from './state.js';
+import { sameLine, state, type Key } from './state.js';
 
 export interface LineActions {
   onInput: (key: Key, value: string) => void;
@@ -36,7 +36,7 @@ function busyButton(id: string, text: string, busyText: string, onClick: () => v
 
 // The only search path: the form's submit handler, so Enter and the click both go through it. xd
 function submitButton(): HTMLButtonElement {
-  return el('button', { class: ACTION_PRIMARY, text: state.busy ? 'Buscando…' : 'Buscar',
+  return el('button', { class: ACTION_PRIMARY, text: state.busy === 'search' ? 'Buscando…' : 'Buscar',
     attrs: { type: 'submit', id: 'search', ...(state.busy ? { 'aria-disabled': 'true' } : {}) } });
 }
 
@@ -75,7 +75,10 @@ function summary(status: PublicPaymentStatus, a: LineActions): HTMLElement {
     ]),
   ];
   if (result) parts.push(outcome(result));
-  const pay = !settled && status.status === 'pending';
+  const payable = !settled && status.status === 'pending';
+  // Only the line that the form still names can be paid; a payment already on its way keeps its busy buttons. xd
+  const pay = payable && (state.busy === 'pay' || sameLine());
+  if (payable && !pay) parts.push(el('p', { class: 'text-md', text: 'Cambió el folio o la referencia. Pulse «Buscar» para ver el pago de esa cita.', attrs: { id: 'changed', role: 'status' } }));
   const another = button('Buscar otra cita', a.onAnother, false);
   another.id = 'another';
   if (state.busy) another.setAttribute('aria-disabled', 'true');
