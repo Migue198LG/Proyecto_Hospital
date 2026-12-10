@@ -7,6 +7,7 @@ import { R_TAG, ROW, ROW_END, ROW_META, ROW_NAME, ROW_SELECTED } from '../../ui/
 import type { Appointment } from '../../paciente-comun/records.js';
 import { statusLabel } from '../../paciente-comun/texts.js';
 import { caseOf, refundOf, replacementOf, upcoming } from '../state.js';
+import { freeKind } from './free.js';
 import { caseLine, extraLine } from './case-line.js';
 
 // The end column and the row, in whole strings: the chosen row has a light mint fill. xd
@@ -47,7 +48,7 @@ export function row(a: Appointment, selected: boolean, r: RowActions): HTMLEleme
   const left: Node[] = [
     el('p', { class: ROW_NAME, text: `${a.specialty} con ${a.doctor}` }),
     meta(`${formatDate(a.startAt)}, ${formatTime(a.startAt)} a ${formatTime(a.endAt)}`),
-    meta(`${a.person.name}${kid ? ', menor a su cargo' : ''}${a.freeOrigin ? ', cita de seguimiento sin costo' : ''}. Folio ${a.folio}`),
+    meta(`${a.person.name}${kid ? ', menor a su cargo' : ''}${a.freeOrigin ? `, cita de ${freeKind(a)} sin costo` : ''}. Folio ${a.folio}`),
   ];
   if (a.freeOrigin) left.push(meta(`Ligada a la cita original ${a.freeOrigin.folio}.`));
   if (kid && upcoming(a)) left.push(meta('Puede cancelar las citas de su menor con las mismas reglas que las suyas.'));
@@ -55,6 +56,10 @@ export function row(a: Appointment, selected: boolean, r: RowActions): HTMLEleme
   if (c) left.push(meta(caseLine(c.item)));
   const end: Node[] = [statusLabel(a)];
   if (a.statusNo === 8) end.push(el('span', { class: R_TAG, text: 'Consulta incompleta' }));
+  // One tag as in the canvas: the follow-up says its origin aloud; «Sin costo» is hidden where the status chip already says it. xd
+  const origin = a.freeOrigin;
+  if (origin?.reason === 'incomplete_consultation') end.push(el('span', { class: R_TAG, text: 'Seguimiento de consulta incompleta' }));
+  else if (origin && a.statusNo !== 2) end.push(el('span', { class: R_TAG, text: 'Sin costo', attrs: { 'aria-hidden': 'true' } }));
   const extra = extraLine(a);
   if (extra) end.push(el('p', { class: extra.late ? 'text-sm font-medium text-amber @min-[521px]:text-right' : 'text-sm text-ink-soft @min-[521px]:text-right', text: extra.text }));
   end.push(actions(a, selected, r));
