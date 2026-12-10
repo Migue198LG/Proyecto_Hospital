@@ -5,11 +5,16 @@ import '../style.css';
 import { api } from '../api.js';
 import { mountPublicFrame } from '../acceso-comun/frame.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
-import { cleanFolio, cleanReference, reset, sameLine, state, validate } from './state.js';
+import { cleanFolio, cleanReference, holds, reset, sameLine, state, validate, type LineState } from './state.js';
 import { render } from './view.js';
 
 const { main, live } = mountPublicFrame('form');
 const focus = (id: string): void => document.getElementById(id)?.focus();
+// An answer takes the focus to its result, unless the person is already writing other data: the announcement is enough then. xd
+const focusAfter = (pair: LineState['pair'], id: string): void => {
+  if (document.activeElement instanceof HTMLInputElement && !holds(pair)) return;
+  focus(id);
+};
 
 function fail(error: unknown): void {
   state.alert = errorText(error);
@@ -42,7 +47,7 @@ const update = (): void => keepFocus(main, () => render(main, {
     api.lookupPublicPayment(pair)
       .then((status) => { if (mine !== state.attempt) return; state.pair = pair; state.status = status; live.textContent = `Cita ${pair.folio} encontrada.`; })
       .catch((error: unknown) => { if (mine === state.attempt) fail(error); })
-      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focus(state.status ? 'line-title' : 'alert'); });
+      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focusAfter(pair, state.status ? 'line-title' : 'alert'); });
   },
   onPay(declined) {
     const pair = state.pair;
@@ -75,7 +80,7 @@ const update = (): void => keepFocus(main, () => render(main, {
           })
           .catch(() => undefined);
       })
-      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focus(state.alert ? 'alert' : 'line-title'); });
+      .finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focusAfter(pair, state.alert ? 'alert' : 'line-title'); });
   },
   onAnother() {
     if (state.busy) return;

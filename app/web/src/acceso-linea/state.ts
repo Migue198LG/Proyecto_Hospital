@@ -27,8 +27,10 @@ export const state: LineState = {
 export const cleanFolio = (v: string): string => v.trim().toUpperCase();
 export const cleanReference = (v: string): string => v.replace(/\s/g, '');
 
-/** The form stays editable below a line already found: false when it no longer holds the pair of that line. xd */
-export const sameLine = (): boolean => state.pair?.folio === cleanFolio(state.values.folio) && state.pair.reference === cleanReference(state.values.reference);
+/** The form stays editable all the time: false when it no longer holds that pair. xd */
+export const holds = (pair: LineState['pair']): boolean => pair?.folio === cleanFolio(state.values.folio) && pair.reference === cleanReference(state.values.reference);
+/** Whether the form still names the line found below it. xd */
+export const sameLine = (): boolean => holds(state.pair);
 
 export function validate(): Key[] {
   state.errors = {};
