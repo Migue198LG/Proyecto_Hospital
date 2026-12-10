@@ -53,6 +53,8 @@ if (frame) {
       live.textContent = state.done;
       await d.close();
       await load();
+      // The row was drawn again: the focus goes back to its action xd
+      main.querySelector<HTMLElement>(`#cuenta-${c.account.accountId} button`)?.focus();
       return;
     } catch (error) {
       if (isLost(error)) {
