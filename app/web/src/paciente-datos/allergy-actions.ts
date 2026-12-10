@@ -1,6 +1,8 @@
 // Owner: team front-paciente (UI-P02). Other teams change this file only through a reviewed PR. xd
 // Actions of «Alergias»: add one inline and withdraw a self-reported one with its mandatory reason (D-61; D-66). xd
-import { api } from '../api.js';
+import { api, isLost } from '../api.js';
+import { openReasonDialog, UNKNOWN_RESULT } from '../paciente-comun/reason-dialog.js';
+import type { ModalDialog } from '../ui/dialog.js';
 import type { AllergyActions } from './components/allergies.js';
 import { allergyGone, inputFailure } from './errors.js';
 import { guarded, type Ctx } from './run.js';
@@ -9,10 +11,36 @@ import { state } from './state.js';
 const h = state.health;
 const NAME_ERROR = 'Escriba el nombre de la alergia, con 200 caracteres como máximo.';
 const REASON_ERROR = 'Escriba el motivo para eliminarla, con 300 caracteres como máximo.';
+const BUSY_ERROR = 'Se está guardando otro cambio. Intente de nuevo en un momento.';
 
-// A failed withdrawal of an allergy that is gone or no longer withdrawable: read the list again; if that also fails the old list stays. xd
-async function reload(): Promise<void> {
-  state.profile = await api.health().catch(() => state.profile);
+// A withdrawal that got no answer, or of an allergy that is gone or no longer withdrawable: read the list again; if that also fails the old list stays. xd
+async function reload(): Promise<boolean> {
+  try { state.profile = await api.health(); return true; } catch { return false; }
+}
+
+// Runs the withdrawal from the modal: a failure shows inside it and keeps it open. xd
+function confirmRemove(ctx: Ctx, id: number, name: string, reason: string, dialog: ModalDialog): void {
+  if (state.busy) { dialog.setError(BUSY_ERROR); return; }
+  h.notice = undefined;
+  const done = `Datos guardados. Se eliminó la alergia ${name}; queda en su historial.`;
+  dialog.setBusy('Guardando…');
+  void guarded(ctx, 'remove', async () => {
+    state.profile = await api.withdrawAllergy(id, { reason });
+    dialog.close();
+    h.notice = { ok: true, text: done };
+    ctx.say(h.notice.text);
+    return 'health-notice';
+  }, async (error) => {
+    const f = inputFailure(error, REASON_ERROR);
+    if (!allergyGone(error) && !isLost(error)) { dialog.setBusy(); dialog.setError(f.text); return undefined; }
+    // D-145: with no answer the result is unknown, so the list is read before telling it. xd
+    const reread = await reload();
+    const gone = reread && isLost(error) && !state.profile?.allergies.some((x) => x.allergyId === id && x.active);
+    h.notice = gone ? { ok: true, text: done } : { ok: false, text: isLost(error) && !reread ? UNKNOWN_RESULT : f.text };
+    dialog.close();
+    ctx.say(h.notice.text);
+    return 'health-notice';
+  });
 }
 
 export function allergyActions(ctx: Ctx): AllergyActions {
@@ -46,46 +74,14 @@ export function allergyActions(ctx: Ctx): AllergyActions {
         return f.field ? 'allergy' : 'health-notice';
       });
     },
-    onRemove(id) { h.removing = { id, reason: '', error: '' }; h.notice = undefined; ctx.update(); ctx.focus('remove-title'); },
-    onReasonInput(value) {
-      if (!h.removing) return;
-      h.removing.reason = value;
-      if (h.removing.error) { h.removing.error = ''; ctx.update(); }
-    },
-    onCancelRemove() {
-      const id = h.removing?.id;
-      h.removing = undefined;
-      ctx.update();
-      if (id !== undefined) ctx.focus(`remove-${id}`);
-    },
-    onConfirmRemove() {
-      const r = h.removing;
-      if (!r) return;
-      h.notice = undefined;
-      const name = state.profile?.allergies.find((x) => x.allergyId === r.id)?.description ?? '';
-      const reason = r.reason.trim();
-      if (!reason || reason.length > 300) {
-        r.error = REASON_ERROR;
-        ctx.update();
-        ctx.focus('remove-reason');
-        return;
-      }
-      void guarded(ctx, 'remove', async () => {
-        state.profile = await api.withdrawAllergy(r.id, { reason });
-        h.removing = undefined;
-        h.notice = { ok: true, text: `Datos guardados. Se eliminó la alergia ${name}; queda en su historial.` };
-        ctx.say(h.notice.text);
-        return 'health-notice';
-      }, async (error) => {
-        const f = inputFailure(error, REASON_ERROR);
-        if (f.field) r.error = f.text;
-        else h.notice = { ok: false, text: f.text };
-        if (allergyGone(error)) {
-          h.removing = undefined;
-          await reload();
-        }
-        ctx.say(f.text);
-        return f.field ? 'remove-reason' : 'health-notice';
+    onRemove(id) {
+      const name = state.profile?.allergies.find((x) => x.allergyId === id)?.description ?? '';
+      openReasonDialog({
+        title: `¿Eliminar la alergia «${name}»?`,
+        text: 'Dejará de aparecer entre sus alergias. No se borra: queda en su historial con el motivo que escriba.',
+        placeholder: 'Por ejemplo: ya no la tengo',
+        invalid: REASON_ERROR,
+        onConfirm: (reason, dialog) => confirmRemove(ctx, id, name, reason, dialog),
       });
     },
   };

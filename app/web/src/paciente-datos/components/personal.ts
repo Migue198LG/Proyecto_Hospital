@@ -3,6 +3,7 @@
 import type { PatientGender } from '../../../../shared/contract.js';
 import { field } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
+import { INLINE_FORM, SECTION_SUB } from '../../paciente-comun/look-servicios.js';
 import { formatBirthDate, hospitalDay } from '../../ui/format.js';
 import { yearsBetween } from '../../ui/days.js';
 import { select } from '../../ui/select.js';
@@ -26,8 +27,8 @@ function genders(): [string, string][] {
 }
 
 function editor(control: HTMLElement, a: PersonalActions): Node[] {
-  const form = el('form', { class: 'flex flex-wrap items-end gap-3', attrs: { novalidate: '' } }, [
-    control, submit('Guardar', 'personal'), link('Cancelar', a.onCancel),
+  const form = el('form', { class: INLINE_FORM, attrs: { novalidate: '' } }, [
+    el('div', { class: 'min-w-55 flex-1' }, [control]), submit('Guardar', 'personal'), link('Cancelar', a.onCancel),
   ]);
   form.addEventListener('submit', (e) => { e.preventDefault(); a.onSave(); });
   return [form];
@@ -39,7 +40,7 @@ function phoneRow(a: PersonalActions): HTMLElement {
     return row('Teléfono', editor(field({ id: 'phone', label: 'Teléfono', value: p.phone, type: 'tel', attrs: { maxlength: '20' }, inputmode: 'tel', autocomplete: 'tel', error: p.error || undefined, onInput: a.onPhone }), a));
   }
   const phone = state.profile?.phone ?? '';
-  return row('Teléfono', [el('span', { text: phone || 'Sin teléfono registrado' }), link('Editar', () => a.onEdit('phone'), { label: 'Editar teléfono', id: 'edit-phone' })]);
+  return row('Teléfono', [el('span', { text: phone || 'Sin teléfono registrado' }), link('Editar', () => a.onEdit('phone'), { label: 'Editar teléfono', id: 'edit-phone', end: true, icon: 'edit' })]);
 }
 
 function genderRow(a: PersonalActions): HTMLElement {
@@ -48,13 +49,13 @@ function genderRow(a: PersonalActions): HTMLElement {
     return row('Género', editor(select({ id: 'gender', label: 'Género', value: p.gender, options: genders(), error: p.error || undefined, onChange: a.onGender }), a));
   }
   const gender = state.profile?.gender;
-  return row('Género', [el('span', { text: gender ? GENDER_TEXT[gender] : 'Sin registrar' }), link('Editar', () => a.onEdit('gender'), { label: 'Editar género', id: 'edit-gender' })]);
+  return row('Género', [el('span', { text: gender ? GENDER_TEXT[gender] : 'Sin registrar' }), link('Editar', () => a.onEdit('gender'), { label: 'Editar género', id: 'edit-gender', end: true, icon: 'edit' })]);
 }
 
 export function personal(a: PersonalActions): HTMLElement {
   const age = state.birth ? yearsBetween(state.birth, hospitalDay()) : undefined;
   return section('personal-title', 'Datos personales', [
-    el('dl', {}, [
+    el('dl', { class: 'max-w-160' }, [
       row('Nombre', [el('span', { text: state.name })]),
       row('Fecha de nacimiento', [el('span', { text: state.birth ? `${formatBirthDate(state.birth)} (${age} años)` : 'Sin registrar' })]),
       row('CURP', [el('span', { text: 'No disponible en el portal' })]),
@@ -62,6 +63,6 @@ export function personal(a: PersonalActions): HTMLElement {
       genderRow(a),
     ]),
     ...notice(state.personal.notice, 'personal-notice'),
-    el('p', { class: 'text-ink-soft', text: 'Su nombre, fecha de nacimiento y CURP no se pueden cambiar aquí. Si necesita corregirlos, acuda a recepción del hospital.' }),
+    el('p', { class: SECTION_SUB, text: 'Su nombre, fecha de nacimiento y CURP no se pueden cambiar aquí. Si necesita corregirlos, acuda a recepción del hospital.' }),
   ]);
 }
