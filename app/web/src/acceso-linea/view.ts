@@ -64,12 +64,14 @@ function summary(status: PublicPaymentStatus, a: LineActions): HTMLElement {
   const shown = STATUS[result && result.outcome !== 'declined' ? result.status : status.status];
   const settled = Boolean(result && result.outcome !== 'declined');
   const parts: Node[] = [
-    el('h2', { class: SECTION_TITLE, text: `Cita ${state.pair?.folio ?? ''}`, attrs: { id: 'line-title', tabindex: '-1' } }),
+    el('h2', { class: SECTION_TITLE, text: 'Su pago', attrs: { id: 'line-title', tabindex: '-1' } }),
     // The chip sits under the title as in the canvas; «Estado del pago» stays for screen readers. xd
     el('p', {}, [el('span', { class: 'sr-only', text: 'Estado del pago: ' }), el('span', { class: STATUS_CHIP_LG[shown.tone], text: shown.text })]),
     el('dl', {}, [
-      row('Importe', formatMoney(status.amount), PAY_DD_BIG),
-      ...(settled ? [] : [row('Pagar antes de', formatDateTime(status.paymentDeadline), status.status === 'pending' ? PAY_DD_LATE : PAY_DD)]),
+      // The canvas has no folio row; it stays so the patient sees which appointment is paid. xd
+      row('Folio de la cita', state.pair?.folio ?? ''),
+      row('Monto', formatMoney(status.amount), PAY_DD_BIG),
+      ...(settled ? [] : [row('Fecha límite', formatDateTime(status.paymentDeadline), status.status === 'pending' ? PAY_DD_LATE : PAY_DD)]),
     ]),
   ];
   if (result) parts.push(outcome(result));
