@@ -3,7 +3,7 @@
 import '../style.css';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
 import { loadRecords } from '../paciente-comun/records.js';
-import { ApiClientError, api, isLost } from '../api.js';
+import { api, needsReread } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import type { ModalDialog } from '../ui/dialog.js';
 import { followOpen } from './components/choice.js';
@@ -11,6 +11,7 @@ import { openRefundDialog } from './components/refund-dialog.js';
 import { appointment, current, state } from './state.js';
 import { render, type ViewActions } from './view.js';
 
+const DONE = 'Listo: su reembolso quedó en proceso y el caso se cerró.';
 const frame = await mountPatientFrame('citas');
 
 if (frame) {
@@ -31,7 +32,8 @@ if (frame) {
       const dialog = openRefundDialog(c.item, appointment(c.item.folio)?.price ?? 0, followOpen(c.item), submit);
       dialog.root.addEventListener('close', () => { state.confirming = dialog.root.open; });
     },
-    onRetry: load,
+    // After a lost answer, a retry that works also decides what really happened with the refund (D-145) xd
+    onRetry() { void reread().then(() => { if (state.notice) announce(); }); },
   };
   // D-79: the server closes the case and creates the 100% refund; a repeat of the choice (replayed) is also a success. The page reloads the case, which then shows «Reembolso en proceso». xd
   const submit = (dialog: ModalDialog): void => {
@@ -42,18 +44,15 @@ if (frame) {
     dialog.setBusy('Enviando…');
     let shown = false;
     api.chooseIncompleteRefund(c.item.folio)
-      .then(() => { dialog.close(); state.failed = false; state.notice = 'Listo: su reembolso quedó en proceso y el caso se cerró.'; shown = true; return load(); })
+      .then(() => { dialog.close(); state.failed = false; state.notice = DONE; shown = true; return load(); })
       // Lost answer, 5xx or 409 (case no longer awaiting): the dialog closes and the case is read again (D-145) xd
       .catch((error: unknown) => {
-        if (isLost(error) || (error instanceof ApiClientError && (error.code === 'INTERNAL_ERROR' || error.code === 'INCOMPLETE_CASE_NOT_AWAITING'))) {
+        if (needsReread(error)) {
           dialog.close();
           state.failed = true;
           state.notice = errorText(error);
           shown = true;
-          return load().then(() => {
-            // The refund was in fact created: the real state replaces the error (D-145) xd
-            if (current()?.item.state === 'refund_chosen') { state.failed = false; state.notice = 'Listo: su reembolso quedó en proceso y el caso se cerró.'; }
-          });
+          return reread();
         }
         // The case still awaits the choice: the error stays inside the dialog, which cannot be closed while it sends xd
         dialog.setBusy();
@@ -61,19 +60,25 @@ if (frame) {
       })
       .finally(() => {
         state.sending = false;
-        if (!shown) return;
-        update();
-        live.textContent = state.status === 'failed' ? state.error : state.notice;
-        // The failed view has no #notice: the focus goes to its alert xd
-        if (document.getElementById('notice')) focus('notice'); else focusFirstError(main);
+        if (shown) announce();
       });
   };
+  const announce = (): void => {
+    update();
+    live.textContent = state.status === 'failed' ? state.error : state.notice;
+    // The failed view has no #notice: the focus goes to its alert xd
+    if (document.getElementById('notice')) focus('notice'); else focusFirstError(main);
+  };
+  // The refund was in fact created: the real state replaces the error (D-145) xd
+  const reread = (): Promise<void> => load().then(() => {
+    if (state.failed && state.status === 'ready' && current()?.item.state === 'refund_chosen') { state.failed = false; state.notice = DONE; }
+  });
   const update = (): void => keepFocus(main, () => render(main, actions));
 
   function load(): Promise<void> {
     state.status = 'loading';
     update();
-    return loadRecords(people)
+    return loadRecords(people, true)
       .then((records) => { state.records = records; state.status = 'ready'; })
       .catch((error: unknown) => { state.status = 'failed'; state.error = errorText(error); })
       .finally(update);

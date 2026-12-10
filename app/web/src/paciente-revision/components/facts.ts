@@ -6,6 +6,7 @@ import { addHours } from '../../ui/days.js';
 import { formatDay, formatTime } from '../../ui/format.js';
 import { SECTION, SECTION_TITLE } from '../../ui/look-list.js';
 import { FACT_ROW } from '../../paciente-comun/look.js';
+import { freeCost } from '../../paciente-comun/free.js';
 import { more } from '../../paciente-comun/more.js';
 import { refundPolicy } from '../../paciente-comun/texts.js';
 import type { BookingDraft } from '../../paciente-comun/draft.js';
@@ -23,7 +24,7 @@ export function facts(d: BookingDraft, person: SessionPatient | undefined): HTML
   const kid = Boolean(person && !person.isOwn);
   const items = d.caseId
     ? [
-      fact('Pago', `Sin costo: es la cita de seguimiento del caso ${d.caseId}. No hay línea de captura ni plazo de pago.`),
+      fact('Pago', `${freeCost(d.freeReason, d.caseId)}. No hay línea de captura ni plazo de pago.`),
       fact('Llegada', `${win}, en recepción, con una identificación oficial. Después, la cita se marca como «No acudió» y ya no hay otra cita sin costo.`),
       fact('Si cancela', 'Puede cancelarla en línea antes de su inicio, pero no hay reembolso (no pagó nada en esta cita) y pierde la cita sin costo.'),
       fact('Cambio de fecha', 'Las citas no se cambian de fecha.'),

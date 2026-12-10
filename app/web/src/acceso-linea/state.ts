@@ -9,11 +9,15 @@ export interface LineState {
   errors: Partial<Record<Key, string>>;
   alert: string;
   /** The request on its way: only its own button shows the busy text. xd */
-  busy: 'search' | 'pay' | undefined;
+  busy: 'search' | 'pay' | 'recheck' | undefined;
   /** The cleaned pair the status was found with; the payment sends the same pair. xd */
   pair: { folio: string; reference: string } | undefined;
   status: PublicPaymentStatus | undefined;
   result: PublicPaymentResult | undefined;
+  /** The result of the last payment is unknown: its answer was lost and the re-read failed too (D-145). xd */
+  unknown: boolean;
+  /** A payment was tried on this line since it was found: only then is a paid line known to be of a current appointment. xd */
+  tried: boolean;
   /** One key per payment attempt: a retry after a lost answer reuses it, a new attempt after a decline gets another. xd */
   key: string;
   /** Counts the requests started or abandoned: a late answer of an older one is ignored. xd */
@@ -21,7 +25,7 @@ export interface LineState {
 }
 
 export const state: LineState = {
-  values: { folio: '', reference: '' }, errors: {}, alert: '', busy: undefined, pair: undefined, status: undefined, result: undefined, key: crypto.randomUUID(), attempt: 0,
+  values: { folio: '', reference: '' }, errors: {}, alert: '', busy: undefined, pair: undefined, status: undefined, result: undefined, unknown: false, tried: false, key: crypto.randomUUID(), attempt: 0,
 };
 
 export const cleanFolio = (v: string): string => v.trim().toUpperCase();
@@ -42,5 +46,5 @@ export function validate(): Key[] {
 /** Back to the empty form for another appointment. xd */
 export function reset(): void {
   state.attempt += 1;
-  Object.assign(state, { pair: undefined, status: undefined, result: undefined, alert: '', errors: {}, values: { folio: '', reference: '' }, key: crypto.randomUUID() });
+  Object.assign(state, { pair: undefined, status: undefined, result: undefined, unknown: false, tried: false, alert: '', errors: {}, values: { folio: '', reference: '' }, key: crypto.randomUUID() });
 }
