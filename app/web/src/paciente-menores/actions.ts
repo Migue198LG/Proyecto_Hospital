@@ -5,7 +5,9 @@ import { api } from '../api.js';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
 import { STATUS } from '../paciente-comun/records.js';
 import { errorText, focusFirstError } from '../ui/controls.js';
+import type { ModalDialog } from '../ui/dialog.js';
 import { hospitalDay } from '../ui/format.js';
+import { openUnlinkDialog } from './components/unlink-dialog.js';
 import { errorCode, linkProblem } from './errors.js';
 import { EMPTY_FORM, fullName, state, toGender, type FormKey } from './state.js';
 import type { ViewActions } from './view.js';
@@ -92,22 +94,37 @@ export function createActions(ui: Ui, update: () => void, load: () => void): Vie
     focus('list-title');
   }
 
-  async function unlink(m: MinorItem): Promise<void> {
+  async function unlink(m: MinorItem, dialog: ModalDialog): Promise<void> {
     if (state.sending) return;
     state.sending = true;
+    Object.assign(state, { doneName: '', listError: '' });
+    const label = dialog.confirm.textContent;
+    dialog.confirm.textContent = 'Desvinculando…';
+    dialog.confirm.disabled = true;
     update();
     try {
       await api.unlinkMinor(m.patientId);
     } catch (error: unknown) {
-      Object.assign(state, { confirmId: undefined, doneName: '', listError: errorText(error) });
-      // Someone already ended this link (another tab): the list is read again so it stops showing the minor. xd
-      if (errorCode(error) === 'MINOR_NOT_LINKED') await refresh(); else state.sending = false;
+      dialog.confirm.textContent = label;
+      dialog.confirm.disabled = false;
+      // Someone already ended this link (another tab): the dialog closes and the list is read again so it stops showing the minor. xd
+      if (errorCode(error) === 'MINOR_NOT_LINKED') {
+        dialog.close();
+        state.listError = errorText(error);
+        await refresh();
+        update();
+        say(state.listError);
+        focus('list-error');
+        return;
+      }
+      state.sending = false;
+      dialog.setError(errorText(error));
       update();
-      say(state.listError);
-      focus('list-error');
+      say(errorText(error));
       return;
     }
-    Object.assign(state, { confirmId: undefined, doneName: fullName(m), listError: '' });
+    dialog.close();
+    Object.assign(state, { doneName: fullName(m), listError: '' });
     await refresh();
     update();
     say(`Se desvinculó a ${fullName(m)} de su cuenta. Su expediente y su historial médico se conservan.`);
@@ -115,9 +132,7 @@ export function createActions(ui: Ui, update: () => void, load: () => void): Vie
   }
 
   return {
-    onAskUnlink(id) { Object.assign(state, { confirmId: id, doneName: '', listError: '' }); update(); focus(`confirm-${id}`); },
-    onCancelUnlink() { const id = state.confirmId; state.confirmId = undefined; update(); focus(`unlink-${id ?? ''}`); },
-    onUnlink: (m) => void unlink(m),
+    onAskUnlink(m) { openUnlinkDialog(m, (dialog) => void unlink(m, dialog)); },
     onOpen() { Object.assign(state, { addOpen: true, addOk: '' }); update(); focus('add-curp'); },
     onClose() { Object.assign(state, { addOpen: false, errors: {}, formError: '' }); update(); focus('add-open'); },
     onField(key: FormKey, value: string) {

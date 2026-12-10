@@ -3,6 +3,7 @@
 import type { HealthReporter, PatientGender } from '../../../shared/contract.js';
 import { STATUS } from '../paciente-comun/records.js';
 import { formatDate } from '../ui/format.js';
+import { STATUS_TONE, type Tone } from '../ui/look-list.js';
 import type { Measure } from './state.js';
 
 // Labels as in acceso-registro/components/personal.ts. xd
@@ -42,10 +43,8 @@ export function showMeasure(k: Measure, value: number): string {
   return `${two.endsWith('0') ? value.toFixed(1) : two} kg`;
 }
 
-/** Text color of an appointment status; the text itself is always visible. xd */
-export function statusTone(text: string): string {
+/** The tone of an appointment status, from its database code; an unknown text is a normal one. xd */
+export function statusTone(text: string): Tone {
   const no = Number(Object.entries(STATUS).find(([, t]) => t === text)?.[0] ?? 0);
-  if (no === 2 || no === 6) return 'text-mint';
-  if (no === 1 || no === 8) return 'text-amber';
-  return no >= 3 && no <= 5 ? 'text-error' : 'text-ink-soft';
+  return STATUS_TONE[no] ?? 'normal';
 }
