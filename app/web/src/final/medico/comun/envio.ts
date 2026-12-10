@@ -20,7 +20,7 @@ export interface SendResult {
 
 // No answer, or a 5xx of this operation (the server or its database failed): the request may be saved. xd
 const SERVER_FAILED: readonly ErrorCode[] = ['INTERNAL_ERROR', 'DB_UNAVAILABLE'];
-const isUnknown = (error: unknown): boolean => isLost(error) || SERVER_FAILED.includes(errorCode(error));
+export const isUnknown = (error: unknown): boolean => isLost(error) || SERVER_FAILED.includes(errorCode(error));
 
 /** Sends the reason, runs `reload` (requests and appointments) and returns the result as the server has it. xd */
 export async function sendRequest(folio: string, reason: string, reload: () => Promise<void>): Promise<SendResult> {
@@ -45,7 +45,7 @@ export async function sendRequest(folio: string, reason: string, reload: () => P
   return { sent, text: sent ? SENT : notSent };
 }
 
-/** The lists could not be read after a send: the failed load with its retry, and above it what is known of the request. xd */
+/** Nothing could be read after a write: the failed load with its retry, and above it what is known of the write. xd */
 export function showUnread(frame: DoctorFrame, r: SendResult, onRetry: () => void): void {
   showFailure(frame.main, frame.live, r.reloadError, onRetry);
   const box = message(r.sent ? 'ok' : 'error', r.text);
