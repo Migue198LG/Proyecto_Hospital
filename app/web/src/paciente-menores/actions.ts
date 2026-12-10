@@ -1,15 +1,16 @@
 // Owner: team front-paciente (UI-P12). Other teams change this file only through a reviewed PR. xd
 // What the buttons do: validate and link a minor, confirm and unlink one, then redraw the frame (D-67; D-133). xd
 import type { LinkMinorRequest, LinkMinorResponse, MinorItem } from '../../../shared/contract.js';
-import { api } from '../api.js';
+import { api, isLost } from '../api.js';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
+import { UNKNOWN_RESULT } from '../paciente-comun/reason-dialog.js';
 import { STATUS } from '../paciente-comun/records.js';
 import { errorText, focusFirstError } from '../ui/controls.js';
 import type { ModalDialog } from '../ui/dialog.js';
-import { hospitalDay } from '../ui/format.js';
 import { openUnlinkDialog } from './components/unlink-dialog.js';
 import { errorCode, linkProblem } from './errors.js';
 import { EMPTY_FORM, fullName, state, toGender, type FormKey } from './state.js';
+import { validate } from './validate.js';
 import type { ViewActions } from './view.js';
 
 export interface Ui {
@@ -17,7 +18,6 @@ export interface Ui {
   live: HTMLElement;
 }
 
-const CURP = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/;
 const focus = (id: string): void => document.getElementById(id)?.focus();
 
 // The pending appointments of each minor; the earliest is the «Próxima cita». xd
@@ -29,20 +29,6 @@ export async function readMinors(): Promise<void> {
     const open = (rows[i] ?? []).filter((x) => x.status === STATUS[1] || x.status === STATUS[2]);
     state.next[m.patientId] = open.sort((x, y) => x.startAt.localeCompare(y.startAt))[0];
   });
-}
-
-function validate(): boolean {
-  const f = state.form;
-  const e: typeof state.errors = {};
-  if (!CURP.test(f.curp.trim())) e.curp = 'Escriba la CURP completa de 18 caracteres, por ejemplo HEOM180622HDFRRT06.';
-  if (!f.names.trim()) e.names = 'Escriba el nombre o los nombres del menor.';
-  if (!f.lastName1.trim()) e.lastName1 = 'Escriba el primer apellido del menor.';
-  if (!f.birthDate) e.birthDate = 'Escriba la fecha de nacimiento.';
-  else if (f.birthDate > hospitalDay()) e.birthDate = 'La fecha de nacimiento no puede ser posterior a hoy.';
-  if (!toGender(f.gender)) e.gender = 'Elija el género.';
-  if (!f.relationship) e.relationship = 'Elija el parentesco.';
-  state.errors = e;
-  return Object.keys(e).length === 0;
 }
 
 export function createActions(ui: Ui, update: () => void, load: () => void): ViewActions {
@@ -94,41 +80,45 @@ export function createActions(ui: Ui, update: () => void, load: () => void): Vie
     focus('list-title');
   }
 
+  function unlinked(m: MinorItem): void {
+    state.doneName = fullName(m);
+    update();
+    say(`Se desvinculó a ${fullName(m)} de su cuenta. Su expediente y su historial médico se conservan.`);
+    focus(state.listError ? 'list-error' : 'done');
+  }
+
   async function unlink(m: MinorItem, dialog: ModalDialog): Promise<void> {
     if (state.sending) return;
     state.sending = true;
     Object.assign(state, { doneName: '', listError: '' });
-    const label = dialog.confirm.textContent;
-    dialog.confirm.textContent = 'Desvinculando…';
-    dialog.confirm.disabled = true;
+    dialog.setError('');
+    dialog.setBusy('Desvinculando…');
     update();
     try {
       await api.unlinkMinor(m.patientId);
     } catch (error: unknown) {
-      dialog.confirm.textContent = label;
-      dialog.confirm.disabled = false;
-      // Someone already ended this link (another tab): the dialog closes and the list is read again so it stops showing the minor. xd
-      if (errorCode(error) === 'MINOR_NOT_LINKED') {
-        dialog.close();
-        state.listError = errorText(error);
-        await refresh();
-        update();
-        say(state.listError);
-        focus('list-error');
-        return;
+      // Someone already ended this link (another tab), or no answer came (D-145): the list is read again before telling the result. xd
+      const lost = isLost(error);
+      const reread = lost ? await readMinors().then(() => true, () => false) : errorCode(error) === 'MINOR_NOT_LINKED';
+      if (!reread) {
+        // Without connection refresh() would leave the page: the dialog stays and shows the failure, or that the result is unknown. xd
+        state.sending = false;
+        dialog.setBusy();
+        dialog.setError(lost ? UNKNOWN_RESULT : errorText(error));
+        return update();
       }
-      state.sending = false;
-      dialog.setError(errorText(error));
+      await refresh();
+      dialog.close();
+      if (lost && !state.listError && !state.minors.some((x) => x.patientId === m.patientId)) return unlinked(m);
+      state.listError = state.listError || errorText(error);
       update();
-      say(errorText(error));
-      return;
+      say(state.listError);
+      return focus('list-error');
     }
     dialog.close();
-    Object.assign(state, { doneName: fullName(m), listError: '' });
+    state.listError = '';
     await refresh();
-    update();
-    say(`Se desvinculó a ${fullName(m)} de su cuenta. Su expediente y su historial médico se conservan.`);
-    focus(state.listError ? 'list-error' : 'done');
+    unlinked(m);
   }
 
   return {
