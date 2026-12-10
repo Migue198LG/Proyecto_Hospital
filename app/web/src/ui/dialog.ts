@@ -39,7 +39,7 @@ export function openDialog(o: DialogOptions): ModalDialog {
   const titleId = `${o.id}-title`;
   const error = el('p', { class: 'text-error', attrs: { role: 'alert' } });
   const root = el('dialog', { class: DIALOG, attrs: { id: o.id, 'aria-labelledby': titleId } });
-  const title = el('h2', { class: DIALOG_TITLE, text: o.title, attrs: { id: titleId, tabindex: '-1' } });
+  const title = el('h2', { class: DIALOG_TITLE, text: o.title, attrs: { id: titleId } });
   let busy = false;
   const confirm = button(o.confirmText, () => { if (!busy) o.onConfirm(handle); });
   const cancel = button(o.cancelText, () => { if (!busy) root.close(); }, false);
@@ -78,8 +78,8 @@ export function openDialog(o: DialogOptions): ModalDialog {
     finish();
   });
   document.body.append(root);
+  // showModal() focuses the first control: the field, or, with no field to fill, the question instead of the button that confirms. xd
+  if (!root.querySelector('input, select, textarea')) title.tabIndex = -1;
   root.showModal();
-  // With no field to fill, the focus starts on the question and not on the button that confirms. xd
-  if (!root.querySelector('input, select, textarea')) title.focus();
   return handle;
 }
