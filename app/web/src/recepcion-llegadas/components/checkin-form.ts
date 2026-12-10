@@ -47,7 +47,9 @@ export function renderCheckInForm(p: CheckInProps): HTMLElement {
   if (f.errors.server) parts.push(message('error', f.errors.server));
   parts.push(el('p', { class: 'text-ink-soft', text: 'La llegada queda definitiva: no se corrige ni se anula.' }));
   const send = button(f.sending ? 'Registrando…' : 'Registrar llegada', p.onSubmit);
+  const cancel = button('Cancelar', p.onCancel, false);
   send.disabled = f.sending;
-  parts.push(el('div', { class: ACTS }, [send, button('Cancelar', p.onCancel, false)]));
+  cancel.disabled = f.sending;
+  parts.push(el('div', { class: ACTS }, [send, cancel]));
   return el('div', { class: INLINE_PANEL }, parts);
 }

@@ -51,6 +51,9 @@ export function clearResult(): void {
   Object.assign(state, { done: '', unknown: false, failure: '' });
 }
 
+/** While a write runs, its form stays open: no other row opens and it cannot be closed, so its answer always has where to show. xd */
+export const isSending = (): boolean => Boolean(state.form?.sending || state.move?.sending);
+
 /** After the lists are read again: a form whose row is gone cannot be drawn, so it closes and its error moves to the page. xd */
 export function dropOrphanForms(): void {
   const { form: f, move: m } = state;

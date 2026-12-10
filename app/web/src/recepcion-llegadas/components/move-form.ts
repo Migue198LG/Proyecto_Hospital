@@ -15,7 +15,9 @@ export interface MoveActions {
 
 export function moveForm(m: MoveForm, a: MoveActions): HTMLElement {
   const send = button(m.sending ? 'Guardando…' : 'Confirmar nuevo horario', a.onMoveConfirm);
+  const cancel = button('Cancelar', a.onMoveCancel, false);
   send.disabled = m.sending;
+  cancel.disabled = m.sending;
   const parts: Node[] = [
     el('h3', { class: INLINE_TITLE, text: 'Reprogramar el servicio' }),
     el('p', { class: 'max-w-[70ch] text-ink-soft', text: 'El cobro venció sin pagarse. Se conserva el folio y el precio; el servicio se paga en caja antes de realizarse.' }),
@@ -23,6 +25,6 @@ export function moveForm(m: MoveForm, a: MoveActions): HTMLElement {
       onDate: a.onMoveDate, onSelect: a.onMoveSlot }),
   ];
   if (m.error && m.slotStatus !== 'failed') parts.push(message('error', m.error));
-  parts.push(el('div', { class: ACTS }, [send, button('Cancelar', a.onMoveCancel, false)]));
+  parts.push(el('div', { class: ACTS }, [send, cancel]));
   return el('div', { class: INLINE_PANEL }, parts);
 }

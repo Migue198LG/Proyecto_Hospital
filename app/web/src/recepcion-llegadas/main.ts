@@ -5,7 +5,7 @@ import { api, isBadInput, isUnknownResult } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { hospitalDay } from '../ui/format.js';
-import { closeForm, dropOrphanForms, openForm, state, validate } from './state.js';
+import { closeForm, dropOrphanForms, isSending, openForm, state, validate } from './state.js';
 import { confirmMove, moveDate, openMove, type MoveHooks } from './move.js';
 import { rowActionId } from './components/rows.js';
 import { render } from './view.js';
@@ -17,11 +17,11 @@ if (frame) {
   const hooks: MoveHooks = { update: () => update(), reload: () => load(), say: (t) => { live.textContent = t; }, fail: () => { update(); focusFirstError(main); } };
   const update = (): void => keepFocus(main, () => render(main, {
     onOpen, onChange: update, onSubmit, onCancel, onRetry: load,
-    onMove: (id) => { openMove(id, hooks); main.querySelector<HTMLElement>('#move-day')?.focus(); },
+    onMove: (id) => { if (isSending()) return; openMove(id, hooks); main.querySelector<HTMLElement>('#move-day')?.focus(); },
     onMoveDate: (d) => { void moveDate(d, hooks); },
     onMoveSlot: (t) => { if (state.move) { state.move.slotStart = t; state.move.error = ''; } update(); },
     onMoveConfirm: () => { void confirmMove(hooks); },
-    onMoveCancel: () => { const id = state.move?.requestId; state.move = undefined; update(); focusRow('service', id); },
+    onMoveCancel: () => { if (isSending()) return; const id = state.move?.requestId; state.move = undefined; update(); focusRow('service', id); },
   }));
 
   // Only the latest load is drawn; a late answer is discarded xd
@@ -54,6 +54,7 @@ if (frame) {
   }
 
   function onOpen(kind: 'consultation' | 'service', id: number): void {
+    if (isSending()) return;
     openForm(kind, id);
     update();
     main.querySelector<HTMLInputElement>('input[name="doc"]')?.focus();
@@ -82,6 +83,7 @@ if (frame) {
   }
 
   function onCancel(): void {
+    if (isSending()) return;
     const f = state.form;
     closeForm();
     update();
