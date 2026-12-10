@@ -26,6 +26,8 @@ export interface BookingState {
   next: Record<number, string | null>;
   /** The incomplete-consultation case whose free follow-up is being booked (D-80). */
   kase: FreeBenefitItem | undefined;
+  /** Why the appointment in the address is free, known also when it can no longer be booked. xd */
+  reason: FreeBenefitItem['reason'] | undefined;
 }
 
 export const caseId = new URLSearchParams(location.search).get('caso') ?? '';
@@ -34,7 +36,7 @@ export const lastDay = addMonths(today, 3);
 
 export const state: BookingState = {
   status: 'loading', error: '', catalog: {}, person: 0, specialty: undefined, doctor: undefined, month: today.slice(0, 7),
-  day: undefined, hour: undefined, tried: false, slots: {}, next: {}, kase: undefined,
+  day: undefined, hour: undefined, tried: false, slots: {}, next: {}, kase: undefined, reason: undefined,
 };
 
 export const slotKey = (doctorId: number, day: string): string => `${doctorId}|${day}`;
