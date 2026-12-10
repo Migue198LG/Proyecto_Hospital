@@ -54,12 +54,13 @@ function form(a: LineActions): HTMLElement {
   return f;
 }
 
+export const ALREADY_PAID = 'Esta línea de captura ya estaba pagada; no se cobró de nuevo.';
 const PAID_NEXT = 'Preséntese en recepción con su identificación el día de la cita.';
 
 function outcome(r: PublicPaymentResult): HTMLElement {
   if (r.outcome === 'matched') return message('ok', `Pago registrado${r.paidAt ? ` (${formatDateTime(r.paidAt)})` : ''}. ${PAID_NEXT}`);
   if (r.outcome === 'late') return notice('warn', [`El pago llegó después del plazo: la cita no se reactiva y se le reembolsa el 100 %, ${formatMoney(r.amount)}.`], { attrs: { role: 'status' } });
-  if (r.outcome === 'duplicate') return notice('info', ['Esta línea de captura ya estaba pagada; no se cobró de nuevo.'], { attrs: { role: 'status' } });
+  if (r.outcome === 'duplicate') return notice('info', [ALREADY_PAID], { attrs: { role: 'status' } });
   return message('error', 'No se pudo completar el pago. No se realizó ningún cargo; puede intentarlo de nuevo antes del plazo.');
 }
 
@@ -80,8 +81,8 @@ function summary(status: PublicPaymentStatus, a: LineActions): HTMLElement {
       ...(settled ? [] : [row('Fecha límite', formatDateTime(status.paymentDeadline), status.status === 'pending' ? PAY_DD_LATE : PAY_DD)]),
     ]),
   ];
-  // A line already paid says so however the page learned it, also when the simulated decline found it paid. xd
-  if (status.status === 'paid' && (!result || result.outcome === 'declined')) parts.push(message('ok', `Pago registrado. ${PAID_NEXT}`));
+  // A paid line says so however the page learned it. A search alone does not say to attend: the line stays paid after its appointment is canceled. xd
+  if (status.status === 'paid' && (!result || result.outcome === 'declined')) parts.push(message('ok', state.tried ? `Pago registrado. ${PAID_NEXT}` : 'Pago registrado.'));
   else if (result) parts.push(outcome(result));
   const payable = !unknown && !settled && status.status === 'pending';
   // Only the line that the form still names can be paid; a payment already on its way keeps its busy buttons. xd

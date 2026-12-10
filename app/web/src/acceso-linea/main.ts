@@ -6,7 +6,7 @@ import { api, needsReread } from '../api.js';
 import { mountPublicFrame } from '../acceso-comun/frame.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { cleanFolio, cleanReference, holds, reset, sameLine, state, validate, type LineState } from './state.js';
-import { render } from './view.js';
+import { ALREADY_PAID, render } from './view.js';
 
 const { main, live } = mountPublicFrame('form');
 const focus = (id: string): void => document.getElementById(id)?.focus();
@@ -58,6 +58,7 @@ const update = (): void => keepFocus(main, () => render(main, {
     state.alert = '';
     state.result = undefined;
     state.unknown = false;
+    state.tried = false;
     // The form stays on screen: a new search drops the line shown before, so it never reads as the new one's xd
     state.status = undefined;
     state.pair = undefined;
@@ -79,6 +80,7 @@ const update = (): void => keepFocus(main, () => render(main, {
     state.alert = '';
     state.result = undefined;
     state.unknown = false;
+    state.tried = true;
     const mine = ++state.attempt;
     state.busy = 'pay';
     update();
@@ -90,7 +92,7 @@ const update = (): void => keepFocus(main, () => render(main, {
         if (state.status) state.status = { ...state.status, status: result.status };
         // A declined attempt wrote nothing: the next one is a new attempt with a new key (D-138) xd
         if (result.outcome === 'declined') state.key = crypto.randomUUID();
-        live.textContent = result.outcome === 'matched' || (result.outcome === 'declined' && result.status === 'paid') ? 'Pago registrado.' : NOT_APPLIED;
+        live.textContent = result.outcome === 'duplicate' ? ALREADY_PAID : result.outcome !== 'late' && result.status === 'paid' ? 'Pago registrado.' : NOT_APPLIED;
       })
       // Lost answer, 5xx or 409: the real state is read again before anything is announced, never the old pending one (D-145) xd
       .catch((error: unknown) => {
@@ -108,7 +110,7 @@ const update = (): void => keepFocus(main, () => render(main, {
     const mine = ++state.attempt;
     state.busy = 'recheck';
     update();
-    reread(pair, mine, NOT_APPLIED).finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focus(state.alert ? 'alert' : 'line-title'); });
+    reread(pair, mine, NOT_APPLIED).finally(() => { if (mine !== state.attempt) return; state.busy = undefined; update(); focusAfter(pair, state.alert ? 'alert' : 'line-title'); });
   },
   onAnother() {
     if (state.busy) return;
