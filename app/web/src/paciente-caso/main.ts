@@ -3,7 +3,7 @@
 import '../style.css';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
 import { loadRecords } from '../paciente-comun/records.js';
-import { ApiClientError, api, isLost } from '../api.js';
+import { api, needsReread } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import type { ModalDialog } from '../ui/dialog.js';
 import { followOpen } from './components/choice.js';
@@ -47,7 +47,7 @@ if (frame) {
       .then(() => { dialog.close(); state.failed = false; state.notice = DONE; shown = true; return load(); })
       // Lost answer, 5xx or 409 (case no longer awaiting): the dialog closes and the case is read again (D-145) xd
       .catch((error: unknown) => {
-        if (isLost(error) || (error instanceof ApiClientError && (error.code === 'INTERNAL_ERROR' || error.code === 'INCOMPLETE_CASE_NOT_AWAITING'))) {
+        if (needsReread(error)) {
           dialog.close();
           state.failed = true;
           state.notice = errorText(error);
@@ -78,7 +78,7 @@ if (frame) {
   function load(): Promise<void> {
     state.status = 'loading';
     update();
-    return loadRecords(people)
+    return loadRecords(people, true)
       .then((records) => { state.records = records; state.status = 'ready'; })
       .catch((error: unknown) => { state.status = 'failed'; state.error = errorText(error); })
       .finally(update);

@@ -13,8 +13,8 @@ export interface LineState {
   pair: { folio: string; reference: string } | undefined;
   status: PublicPaymentStatus | undefined;
   result: PublicPaymentResult | undefined;
-  /** What the re-read after a failed payment found (D-145): the line paid, or nothing, because the re-read failed too. xd */
-  reread: 'paid' | 'unknown' | undefined;
+  /** The result of the last payment is unknown: its answer was lost and the re-read failed too (D-145). xd */
+  unknown: boolean;
   /** One key per payment attempt: a retry after a lost answer reuses it, a new attempt after a decline gets another. xd */
   key: string;
   /** Counts the requests started or abandoned: a late answer of an older one is ignored. xd */
@@ -22,7 +22,7 @@ export interface LineState {
 }
 
 export const state: LineState = {
-  values: { folio: '', reference: '' }, errors: {}, alert: '', busy: false, pair: undefined, status: undefined, result: undefined, reread: undefined, key: crypto.randomUUID(), attempt: 0,
+  values: { folio: '', reference: '' }, errors: {}, alert: '', busy: false, pair: undefined, status: undefined, result: undefined, unknown: false, key: crypto.randomUUID(), attempt: 0,
 };
 
 export const cleanFolio = (v: string): string => v.trim().toUpperCase();
@@ -38,5 +38,5 @@ export function validate(): Key[] {
 /** Back to the empty form for another appointment. xd */
 export function reset(): void {
   state.attempt += 1;
-  Object.assign(state, { pair: undefined, status: undefined, result: undefined, reread: undefined, alert: '', errors: {}, values: { folio: '', reference: '' }, key: crypto.randomUUID() });
+  Object.assign(state, { pair: undefined, status: undefined, result: undefined, unknown: false, alert: '', errors: {}, values: { folio: '', reference: '' }, key: crypto.randomUUID() });
 }

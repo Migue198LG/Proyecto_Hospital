@@ -12,6 +12,7 @@ const { main, live } = mountPublicFrame('form');
 const focus = (id: string): void => document.getElementById(id)?.focus();
 
 const NOT_APPLIED = 'El pago no se aplicó a la cita.';
+const LATE = 'Si el pago llegó después del plazo, la cita no se reactiva y se le reembolsa el 100 %.';
 const UNKNOWN = 'No sabemos si el pago se aplicó. Vuelva a consultar la cita antes de pagar de nuevo.';
 
 function fail(error: unknown): void {
@@ -19,19 +20,20 @@ function fail(error: unknown): void {
   live.textContent = state.alert;
 }
 
-// Reads the line again after a payment whose result is unknown (D-145) and announces once: paid, still pending (with the error of the attempt), or unknown. xd
+// Reads the line again after a payment whose result is unknown (D-145) and announces once: paid, closed, still pending (with the error of the attempt), or unknown. xd
 function reread(pair: { folio: string; reference: string }, mine: number, failure: string): Promise<void> {
   return api.lookupPublicPayment(pair)
     .then((status) => {
       if (mine !== state.attempt) return;
       state.status = status;
-      state.reread = status.status === 'paid' ? 'paid' : undefined;
-      state.alert = state.reread ? '' : failure;
-      live.textContent = state.reread ? 'Pago registrado.' : failure;
+      state.unknown = false;
+      // A late payment leaves the line expired or canceled, so the page cannot tell whether one arrived: it says what happens if it did. xd
+      state.alert = status.status === 'paid' ? '' : status.status === 'pending' ? failure : LATE;
+      live.textContent = state.alert || 'Pago registrado.';
     })
     .catch(() => {
       if (mine !== state.attempt) return;
-      state.reread = 'unknown';
+      state.unknown = true;
       state.alert = UNKNOWN;
       live.textContent = UNKNOWN;
     });
@@ -48,7 +50,7 @@ const update = (): void => keepFocus(main, () => render(main, {
     if (state.busy) return;
     state.alert = '';
     state.result = undefined;
-    state.reread = undefined;
+    state.unknown = false;
     // The form stays on screen: a new search drops the line shown before, so it never reads as the new one's xd
     state.status = undefined;
     state.pair = undefined;
@@ -69,7 +71,7 @@ const update = (): void => keepFocus(main, () => render(main, {
     if (state.busy || !pair) return;
     state.alert = '';
     state.result = undefined;
-    state.reread = undefined;
+    state.unknown = false;
     const mine = ++state.attempt;
     state.busy = true;
     update();
@@ -81,7 +83,7 @@ const update = (): void => keepFocus(main, () => render(main, {
         if (state.status) state.status = { ...state.status, status: result.status };
         // A declined attempt wrote nothing: the next one is a new attempt with a new key (D-138) xd
         if (result.outcome === 'declined') state.key = crypto.randomUUID();
-        live.textContent = result.outcome === 'matched' ? 'Pago registrado.' : NOT_APPLIED;
+        live.textContent = result.outcome === 'matched' || (result.outcome === 'declined' && result.status === 'paid') ? 'Pago registrado.' : NOT_APPLIED;
       })
       // Lost answer, 5xx or 409: the real state is read again before anything is announced, never the old pending one (D-145) xd
       .catch((error: unknown) => {
@@ -95,6 +97,7 @@ const update = (): void => keepFocus(main, () => render(main, {
   onRecheck() {
     const pair = state.pair;
     if (state.busy || !pair) return;
+    state.alert = '';
     const mine = ++state.attempt;
     state.busy = true;
     update();

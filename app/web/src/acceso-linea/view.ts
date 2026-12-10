@@ -66,7 +66,7 @@ function outcome(r: PublicPaymentResult): HTMLElement {
 function summary(status: PublicPaymentStatus, a: LineActions): HTMLElement {
   const result = state.result;
   const shown = STATUS[result && result.outcome !== 'declined' ? result.status : status.status];
-  const unknown = state.reread === 'unknown';
+  const { unknown } = state;
   // A paid line has no deadline left to show. xd
   const settled = Boolean(result && result.outcome !== 'declined') || status.status === 'paid';
   const parts: Node[] = [
@@ -80,8 +80,9 @@ function summary(status: PublicPaymentStatus, a: LineActions): HTMLElement {
       ...(settled ? [] : [row('Fecha límite', formatDateTime(status.paymentDeadline), status.status === 'pending' ? PAY_DD_LATE : PAY_DD)]),
     ]),
   ];
-  if (result) parts.push(outcome(result));
-  else if (state.reread === 'paid') parts.push(message('ok', `Pago registrado. ${PAID_NEXT}`));
+  // A line already paid says so however the page learned it, also when the simulated decline found it paid. xd
+  if (status.status === 'paid' && (!result || result.outcome === 'declined')) parts.push(message('ok', `Pago registrado. ${PAID_NEXT}`));
+  else if (result) parts.push(outcome(result));
   const pay = !unknown && !settled && status.status === 'pending';
   const another = button('Buscar otra cita', a.onAnother, false);
   another.id = 'another';
