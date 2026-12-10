@@ -32,6 +32,12 @@ export const isLost = (error: unknown): boolean => error instanceof ApiClientErr
 /** D-145: a lost answer, a success that could not be read, a 5xx or a 409 means that the state shown may be old; a 400, 404, 422 or 429 wrote nothing. xd */
 export const needsReread = (error: unknown): boolean => isLost(error) || (error instanceof ApiClientError && error.status !== undefined && (error.status < 400 || error.status === 409 || error.status >= 500));
 
+const statusOf = (error: unknown): number | undefined => (error instanceof ApiClientError ? error.status : undefined);
+/** D-145: the write may have been saved: no answer, a success that could not be read or a 5xx (a 409 is a clear rejection). xd */
+export const isUnknownResult = (error: unknown): boolean => needsReread(error) && statusOf(error) !== 409;
+/** The request was refused before anything was checked against the data, so what the page shows is still right. xd */
+export const isBadInput = (error: unknown): boolean => [400, 429].includes(statusOf(error) ?? 0);
+
 const UNEXPECTED: ApiError = { code: 'INTERNAL_ERROR', message: 'Ocurrió un error inesperado.' };
 const OFFLINE: ApiError = { code: 'INTERNAL_ERROR', message: 'No se pudo conectar con el servidor.' };
 const TIMEOUT: ApiError = { code: 'INTERNAL_ERROR', message: 'El servidor tardó demasiado en responder. Intente de nuevo.' };
