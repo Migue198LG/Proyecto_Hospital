@@ -36,7 +36,7 @@ export function render(main: HTMLElement, state: PrescriptionState, doctorName: 
     title,
     prescriptionDoc(prescription, doctorName),
     pdf.root,
-    notice('info', ['Receta final: no admite correcciones ni agregados.'], { class: 'print:hidden' }),
+    notice('info', ['Receta final: no admite correcciones ni agregados.']),
   );
   return pdf;
 }

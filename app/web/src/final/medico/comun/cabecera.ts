@@ -73,5 +73,5 @@ export function doctorHeader(session: SessionInfo, current: DoctorPage): HTMLEle
 
 /** The side menu (a column from 1024 px; under it «Menú» in the header replaces it); the current page carries aria-current. xd */
 export function doctorNav(current: DoctorPage): HTMLElement {
-  return el('nav', { class: SIDE_NAV_COMPACT, attrs: { 'aria-label': 'Menú del médico' } }, [el('ul', { class: SIDE_LIST }, links(current, SIDE_LINK))]);
+  return el('nav', { class: `${SIDE_NAV_COMPACT} print:hidden`, attrs: { 'aria-label': 'Menú del médico' } }, [el('ul', { class: SIDE_LIST }, links(current, SIDE_LINK))]);
 }

@@ -49,7 +49,8 @@ export function saveBar(live: HTMLElement, retry: () => void, reload: () => void
   const action = el('span');
   const deadline = state.detail?.windowEndsAt;
   const limit = deadline ? `Cierre a más tardar el ${dateInSentence(deadline)}, ${formatTime(deadline)}` : '';
-  const root = el('div', { class: 'sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-line-soft bg-white py-2' }, [
+  // z-3, like the sticky action bar of ui/: over the form, under the open «Menú» (z-4). xd
+  const root = el('div', { class: 'sticky top-0 z-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-line-soft bg-white py-2' }, [
     status, action, el('span', { class: 'ml-auto text-sm text-ink-soft', text: limit }),
   ]);
   let last = '';

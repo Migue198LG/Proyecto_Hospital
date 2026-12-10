@@ -29,7 +29,7 @@ export function results(a: LogActions): HTMLElement {
     return el('div', { class: EMPTY }, [
       icon('search', { size: 28, class: 'text-ink-soft' }),
       el('h2', { class: EMPTY_TITLE, text: 'Busque un paciente' }),
-      el('p', { class: EMPTY_LINE, text: 'Escriba su identificador o su nombre y elija «Buscar».' }),
+      el('p', { class: EMPTY_LINE, text: 'Escriba su número de paciente o su nombre y elija «Buscar».' }),
     ]);
   }
   if (!r.items.length) {

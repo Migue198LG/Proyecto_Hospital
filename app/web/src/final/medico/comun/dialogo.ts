@@ -21,6 +21,8 @@ export interface ConfirmDialog {
   confirm: HTMLButtonElement;
   /** Shows an error inside the dialog (role alert), or clears it with ''. xd */
   setError: (text: string) => void;
+  /** While locked («Enviando…») neither «Volver» nor Escape closes the dialog. xd */
+  setLocked: (on: boolean) => void;
   close: () => void;
 }
 
@@ -33,13 +35,27 @@ export function openDialog(o: DialogOptions): ConfirmDialog {
     class: `${DIALOG} max-[521px]:px-4 max-[521px]:pt-5 max-[521px]:pb-3`,
     attrs: { id: o.id, 'aria-labelledby': titleId },
   });
+  // Chrome lets a page refuse only one close request in a row, so the Escape key itself is refused too. The key is heard on the document
+  // because the disabled «confirm» loses the focus. xd
+  const refuse = (e: Event): void => e.preventDefault();
+  const refuseEscape = (e: KeyboardEvent): void => { if (e.key === 'Escape') e.preventDefault(); };
+  const cancel = button(o.cancelText ?? 'Volver', () => root.close(), false);
   const handle: ConfirmDialog = {
     root,
     confirm: button(o.confirmText, () => o.onConfirm(handle)),
     setError: (text) => { error.textContent = text; },
+    setLocked: (on) => {
+      cancel.disabled = on;
+      if (on) {
+        root.addEventListener('cancel', refuse);
+        document.addEventListener('keydown', refuseEscape, true);
+      } else {
+        root.removeEventListener('cancel', refuse);
+        document.removeEventListener('keydown', refuseEscape, true);
+      }
+    },
     close: () => root.close(),
   };
-  const cancel = button(o.cancelText ?? 'Volver', handle.close, false);
   root.append(
     el('h2', { class: DIALOG_TITLE, text: o.title, attrs: { id: titleId } }),
     el('div', { class: DIALOG_BODY }, [...o.body, error]),

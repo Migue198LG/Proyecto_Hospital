@@ -10,8 +10,9 @@ import { statusLabel } from '../../comun/piezas.js';
 import { nextToStart, toClose } from '../../comun/reglas.js';
 import { goTo } from './appointments.js';
 
+// The weekend columns never get narrower than their longest word, so a status chip stays inside its column. xd
 const GRID =
-  'grid grid-cols-1 gap-5 @min-[901px]:grid-cols-[repeat(5,minmax(0,1fr))_repeat(2,minmax(0,0.6fr))] @min-[901px]:gap-x-3 @min-[901px]:gap-y-0';
+  'grid grid-cols-1 gap-5 @min-[901px]:grid-cols-[repeat(5,minmax(0,1fr))_repeat(2,minmax(min-content,0.6fr))] @min-[901px]:gap-x-3 @min-[901px]:gap-y-0';
 const HEAD = 'border-b-2 border-ink py-2 text-base font-semibold';
 const HEAD_TODAY = 'border-b-3 border-mint py-2 text-base font-semibold';
 const HEAD_QUIET = 'border-b-2 border-line-soft py-2 text-base font-semibold text-ink-soft';
