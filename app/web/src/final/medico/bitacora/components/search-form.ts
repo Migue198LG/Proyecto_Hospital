@@ -2,9 +2,8 @@
 // The search of the log: by name or by patient number, one field and «Buscar». xd
 import { field, radios } from '../../../../ui/controls.js';
 import { el } from '../../../../ui/dom.js';
+import { FIELD_MAX } from '../../../../ui/look-form.js';
 import { state, type SearchBy } from '../state.js';
-
-const BUTTON = 'min-h-11 rounded-md border border-line px-4 py-2 font-medium text-ink';
 
 export interface SearchActions {
   onBy: (by: SearchBy) => void;
@@ -21,14 +20,12 @@ export function searchForm(a: SearchActions): HTMLFormElement {
     value: state.text,
     error: state.error,
     inputmode: byName ? undefined : 'numeric',
+    action: { text: 'Buscar', type: 'submit' },
     onInput: (v) => { state.text = v; },
   });
-  const form = el('form', { class: 'mb-6 flex max-w-xl flex-col gap-4', attrs: { role: 'search', novalidate: '' } }, [
+  const form = el('form', { class: `flex flex-col gap-4 ${FIELD_MAX}`, attrs: { role: 'search', novalidate: '' } }, [
     radios<SearchBy>({ name: 'buscar-por', legend: 'Buscar por', options, selected: state.by, onSelect: a.onBy }),
-    el('div', { class: 'flex flex-wrap items-end gap-3' }, [
-      el('div', { class: 'min-w-0 flex-1 basis-64' }, [input]),
-      el('button', { class: BUTTON, text: 'Buscar', attrs: { type: 'submit' } }),
-    ]),
+    input,
   ]);
   form.addEventListener('submit', (event) => {
     event.preventDefault();

@@ -1,8 +1,11 @@
 // Owner: team front-medico (UI-D04). Other teams change this file only through a reviewed PR. xd
-// The search of the list: a labeled field, «Buscar» and, while a search is active, «Quitar búsqueda». xd
+// The search of the list: a labeled field with «Buscar» inside it and, while a search is active, «Quitar búsqueda». xd
 import { el } from '../../../../ui/dom.js';
+import { ACTION_QUIET, LABEL, SEARCH, SEARCH_BTN } from '../../../../ui/look-form.js';
+import { FILTER_INPUT, FILTERS } from '../../../../ui/look-list.js';
 
-const BUTTON = 'min-h-11 rounded-md border border-line px-4 py-2 font-medium text-ink';
+// The search field grows up to 520 px and wraps under the button row when the form is narrow. xd
+const FIELD_GROW = 'flex min-w-0 max-w-130 flex-[2_1_320px] flex-col gap-1.5';
 
 export interface SearchProps {
   query: string;
@@ -11,18 +14,17 @@ export interface SearchProps {
 
 export function searchForm(p: SearchProps): HTMLFormElement {
   const input = el('input', {
-    class: 'min-h-11 w-full rounded-md border border-line px-3',
+    class: `${FILTER_INPUT} min-w-0 flex-auto`,
     attrs: { id: 'buscar-receta', type: 'text', autocomplete: 'off' },
   });
   input.value = p.query;
-  const form = el('form', { class: 'mb-4 flex flex-wrap items-end gap-3', attrs: { role: 'search' } }, [
-    el('div', { class: 'min-w-0 flex-1 basis-64' }, [
-      el('label', { class: 'mb-1 block', text: 'Buscar paciente, receta o cita', attrs: { for: 'buscar-receta' } }),
-      input,
+  const form = el('form', { class: FILTERS, attrs: { role: 'search', 'aria-label': 'Buscar recetas' } }, [
+    el('div', { class: FIELD_GROW }, [
+      el('label', { class: LABEL, text: 'Folio, paciente o cita', attrs: { for: 'buscar-receta' } }),
+      el('div', { class: SEARCH }, [input, el('button', { class: SEARCH_BTN, text: 'Buscar', attrs: { type: 'submit' } })]),
     ]),
-    el('button', { class: BUTTON, text: 'Buscar', attrs: { type: 'submit' } }),
   ]);
-  const clear = el('button', { class: BUTTON, text: 'Quitar búsqueda', attrs: { type: 'button' } });
+  const clear = el('button', { class: ACTION_QUIET, text: 'Quitar búsqueda', attrs: { type: 'button' } });
   clear.hidden = p.query === '';
   clear.addEventListener('click', () => {
     input.value = '';

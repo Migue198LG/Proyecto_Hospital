@@ -2,6 +2,7 @@
 // Recetas: every prescription this doctor issued (D-122; D-142), newest first, searched and paged by the server. xd
 import '../../../style.css';
 import { el } from '../../../ui/dom.js';
+import { LOADING } from '../../../ui/look-list.js';
 import { errorText, showFailure } from '../comun/fallo.js';
 import { mountDoctorFrame, type DoctorFrame } from '../comun/marco.js';
 import { loadPage, setPage, setQuery, state } from './state.js';
@@ -34,7 +35,7 @@ function wire(frame: DoctorFrame): void {
 }
 
 async function load(frame: DoctorFrame): Promise<void> {
-  frame.main.replaceChildren(el('p', { class: 'text-ink-soft', text: 'Cargando…' }));
+  frame.main.replaceChildren(el('p', { class: LOADING, text: 'Cargando…' }));
   frame.live.textContent = 'Cargando…';
   try {
     await loadPage();

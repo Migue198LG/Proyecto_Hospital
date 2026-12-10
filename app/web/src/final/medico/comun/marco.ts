@@ -4,7 +4,8 @@
 import type { SessionInfo } from '../../../../../shared/contract.js';
 import { api, LOGIN_PAGE } from '../../../api.js';
 import { el } from '../../../ui/dom.js';
-import { PAGE_MAIN, SKIP, STAFF_BODY } from '../../../ui/look-frame.js';
+import { PAGE_MAIN, SKIP, STAFF_BODY_COMPACT } from '../../../ui/look-frame.js';
+import { LOADING } from '../../../ui/look-list.js';
 import { doctorHeader, doctorNav, type DoctorPage } from './cabecera.js';
 import { showFailure } from './fallo.js';
 
@@ -33,7 +34,7 @@ async function readSession(root: HTMLElement, live: HTMLElement): Promise<Sessio
     return await api.session();
   } catch (error) {
     // SESSION_INVALID already sent the browser to the sign-in page from api.ts. xd
-    const main = el('main', { class: 'mx-auto max-w-3xl px-4 py-8', attrs: { id: 'contenido', tabindex: '-1' } });
+    const main = el('main', { class: `mx-auto w-full max-w-330 px-4 ${PAGE_MAIN}`, attrs: { id: 'contenido', tabindex: '-1' } });
     root.replaceChildren(live, main);
     showFailure(main, live, error, () => location.reload());
     return undefined;
@@ -60,10 +61,10 @@ export async function mountDoctorFrame(current: DoctorPage): Promise<DoctorFrame
   }
   const skip = el('a', { class: SKIP, text: 'Saltar al contenido', attrs: { href: '#contenido' } });
   const main = el('main', { class: PAGE_MAIN, attrs: { id: 'contenido', tabindex: '-1' } }, [
-    el('p', { class: 'text-ink-soft', text: 'Cargando…' }),
+    el('p', { class: LOADING, text: 'Cargando…' }),
   ]);
-  const body = el('div', { class: STAFF_BODY }, [doctorNav(current), main]);
-  root.replaceChildren(skip, doctorHeader(session), live, body);
+  const body = el('div', { class: STAFF_BODY_COMPACT }, [doctorNav(current), main]);
+  root.replaceChildren(skip, doctorHeader(session, current), live, body);
   live.textContent = 'Cargando…';
   return { main, live, session };
 }
