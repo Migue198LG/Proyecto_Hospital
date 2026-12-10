@@ -8,6 +8,8 @@ import { refundOf } from '../state.js';
 
 export function caseLine(c: FreeBenefitItem): string {
   if (c.state === 'used') return `Caso ${c.folio}: agendó su cita de seguimiento sin costo${c.freeFolio ? ` (${c.freeFolio})` : ''}.`;
+  // Canceling the follow-up loses the benefit: no other free appointment and no refund (D-80; D-82; RN-64) xd
+  if (c.state === 'forfeited') return `Caso ${c.folio}: canceló su cita de seguimiento sin costo${c.freeFolio ? ` (${c.freeFolio})` : ''} y perdió ese beneficio; no hay otra cita sin costo ni reembolso.`;
   if (c.state === 'refund_chosen') {
     const r = refundOf(c.folio);
     return `Caso ${c.folio}: solicitó reembolso; ${r?.executedAt ? 'ya se realizó' : 'está en proceso'}.`;

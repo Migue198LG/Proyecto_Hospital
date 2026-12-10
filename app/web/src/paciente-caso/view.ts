@@ -26,7 +26,9 @@ function outcome(): HTMLElement | undefined {
     if (refund) parts.push(el('a', { class: LINK_ACTION, text: 'Ver seguimiento del reembolso', attrs: { href: `/final/paciente/reembolsos.html?id=${refund.refundId}` } }));
   } else {
     parts.push(el('h2', { class: SECTION_TITLE, text: 'Su cita de seguimiento' }),
-      el('p', { class: 'max-w-[70ch]', text: `Usted agendó su cita de seguimiento sin costo, ligada a la cita ${c.folio} y a este caso. Se atiende como cualquier otra cita.` }));
+      el('p', { class: 'max-w-[70ch]', text: c.state === 'forfeited'
+        ? 'Usted canceló su cita de seguimiento sin costo y perdió ese beneficio: no hay otra cita sin costo ni reembolso.'
+        : `Usted agendó su cita de seguimiento sin costo, ligada a la cita ${c.folio} y a este caso. Se atiende como cualquier otra cita.` }));
     if (follow) {
       parts.push(el('dl', { class: DL_WRAP }, ([['Folio', follow.folio], ['Fecha y horario', `${formatDate(follow.startAt)}, ${formatTime(follow.startAt)} a ${formatTime(follow.endAt)}`],
         ['Médico', `${follow.doctor}${follow.room ? `, ${follow.room}` : ''}`], ['Importe', 'Sin costo, sin línea de captura'], ['Estado', follow.status]] as [string, string][])
