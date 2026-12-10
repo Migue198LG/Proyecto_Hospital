@@ -41,13 +41,28 @@ export interface ArrivalsState {
   done: string;
   // D-145: the last check-in got no answer; the lists were reloaded xd
   unknown: boolean;
+  // A rejection whose row is no longer in the lists, so it is shown on the page xd
+  failure: string;
 }
 
-export const state: ArrivalsState = { status: 'loading', loadError: '', arrivals: [], services: [], form: undefined, move: undefined, done: '', unknown: false };
+export const state: ArrivalsState = { status: 'loading', loadError: '', arrivals: [], services: [], form: undefined, move: undefined, done: '', unknown: false, failure: '' };
+
+export function clearResult(): void {
+  Object.assign(state, { done: '', unknown: false, failure: '' });
+}
+
+/** After the lists are read again: a form whose row is gone cannot be drawn, so it closes and its error moves to the page. xd */
+export function dropOrphanForms(): void {
+  const { form: f, move: m } = state;
+  const inServices = (id: number): boolean => state.services.some((s) => s.requestId === id);
+  if (m && !inServices(m.requestId)) Object.assign(state, { failure: m.error, move: undefined });
+  if (f && !(f.kind === 'service' ? inServices(f.id) : state.arrivals.some((a) => a.appointmentId === f.id))) {
+    Object.assign(state, { failure: f.errors.server ?? '', form: undefined });
+  }
+}
 
 export function openForm(kind: CheckInForm['kind'], id: number): void {
-  state.done = '';
-  state.unknown = false;
+  clearResult();
   state.move = undefined;
   state.form = { kind, id, docType: undefined, otherName: '', guardianPresent: false, technicianId: undefined, technicians: [], techniciansLoading: kind === 'service', techniciansError: '', errors: {}, sending: false };
 }

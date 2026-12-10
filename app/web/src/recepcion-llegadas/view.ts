@@ -1,5 +1,6 @@
 // Owner: team front-recepcion (UI-R01). Other teams change this file only through a reviewed PR.
 // Draws «Llegadas de hoy» from the state; main.ts calls it again after every change.
+import { doneMessage } from '../recepcion-comun/done.js';
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { emptyLine } from '../ui/list-row.js';
@@ -50,7 +51,8 @@ function result(): HTMLElement[] {
   const checked = state.status === 'failed' ? 'Cuando las listas carguen,' : 'Las listas ya se recargaron:';
   const out: HTMLElement[] = [];
   if (state.unknown && state.status !== 'loading') out.push(unknownResult(`${checked} revise si el cambio quedó registrado antes de intentarlo otra vez.`));
-  if (state.done) out.push(message('ok', state.done));
+  if (state.failure) out.push(message('error', state.failure));
+  if (state.done) out.push(doneMessage(state.done));
   return out;
 }
 

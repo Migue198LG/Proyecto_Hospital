@@ -10,6 +10,8 @@ export interface FollowState {
   done: string;
   // D-145: the last declaration got no answer; the lists were reloaded xd
   unknown: boolean;
+  // The server's rejection, shown on the page because its consultation may no longer be in the list xd
+  failure: string;
 }
 
-export const state: FollowState = { status: 'loading', error: '', inProgress: [], followUp: [], done: '', unknown: false };
+export const state: FollowState = { status: 'loading', error: '', inProgress: [], followUp: [], done: '', unknown: false, failure: '' };

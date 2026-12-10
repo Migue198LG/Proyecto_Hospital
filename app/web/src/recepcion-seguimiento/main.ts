@@ -2,7 +2,7 @@
 // Entry point of «Consultas en curso»: loads both lists and sends the declaration of an incomplete consultation.
 import '../style.css';
 import type { DeclareIncompleteRequest, ReceptionInProgressItem } from '../../../shared/contract.js';
-import { api, isLost, needsReread } from '../api.js';
+import { api, isBadInput, isUnknownResult } from '../api.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { errorText, keepFocus } from '../ui/controls.js';
 import type { ModalDialog } from '../ui/dialog.js';
@@ -33,13 +33,12 @@ if (frame) {
       .finally(() => {
         if (mine !== seq) return;
         update();
-        main.querySelector<HTMLElement>('[data-unknown]')?.focus();
+        main.querySelector<HTMLElement>('[data-unknown], [data-done], [role="alert"]')?.focus();
       });
   }
 
   function onDeclare(x: ReceptionInProgressItem): void {
-    state.done = '';
-    state.unknown = false;
+    Object.assign(state, { done: '', unknown: false, failure: '' });
     update();
     openDeclareDialog(x, (request, dialog) => { void declare(x.folio, request, dialog); });
   }
@@ -51,16 +50,15 @@ if (frame) {
       state.done = `La cita ${r.appointmentFolio} quedó «${r.appointmentStatus}» y se abrió el caso ${r.caseId}.`;
       live.textContent = state.done;
     } catch (error) {
-      if (!isLost(error)) {
+      if (isBadInput(error)) {
         dialog.setBusy();
         dialog.setError(errorText(error));
-        // A conflict or a server failure: the consultation may have changed, so the lists behind are read again (D-145) xd
-        if (needsReread(error)) load();
         return;
       }
-      // D-145: unknown result; close the question and reload before any new attempt xd
-      state.unknown = true;
-      live.textContent = 'No se sabe si se declaró incompleta; se recargaron las listas.';
+      // D-145: unknown or rejected by the current data; close the question and read the lists again before any new attempt xd
+      state.unknown = isUnknownResult(error);
+      state.failure = state.unknown ? '' : errorText(error);
+      live.textContent = state.failure || 'No se sabe si se declaró incompleta; se recargaron las listas.';
     }
     dialog.close();
     load();

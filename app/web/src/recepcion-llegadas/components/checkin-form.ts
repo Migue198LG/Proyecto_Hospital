@@ -22,7 +22,7 @@ function technicianChoice(p: CheckInProps): HTMLElement {
   const f = p.form;
   if (f.techniciansLoading) return message('loading', 'Cargando los técnicos del laboratorio…');
   if (f.techniciansError) return message('error', f.techniciansError);
-  if (!f.technicians.length) return notice('warn', ['No hay técnicos activos en este laboratorio.']);
+  if (!f.technicians.length) return notice('warn', ['No hay técnicos activos en este laboratorio.'], { attrs: { role: 'alert', tabindex: '-1' } });
   return radios<string>({ name: 'tech', legend: '¿Qué técnico realizará el servicio?', layout: 'columns', error: f.errors.technician,
     options: f.technicians.map((t) => [String(t.technicianId), t.name, t.laboratory]),
     selected: f.technicianId === undefined ? undefined : String(f.technicianId), onSelect: (v) => { f.technicianId = Number(v); p.onChange(); } });
@@ -36,7 +36,7 @@ export function renderCheckInForm(p: CheckInProps): HTMLElement {
       onSelect: (v) => { f.docType = v; p.onChange(); } }),
   ];
   if (f.docType === 'other') {
-    parts.push(el('div', { class: FIELD_MAX }, [field({ id: 'other-doc', label: 'Nombre de la identificación', value: f.otherName, error: f.errors.other,
+    parts.push(el('div', { class: FIELD_MAX }, [field({ id: 'other-doc', label: 'Nombre de la identificación', value: f.otherName, error: f.errors.other, attrs: { maxlength: '60' },
       onInput: (v) => { f.otherName = v; } })]));
   }
   if (p.guardianName !== null || f.errors.guardian) {

@@ -21,7 +21,7 @@ export function consultationRow(a: ArrivalItem, onCheckIn: () => void, form: HTM
   const lines = [`Consulta ${a.folio}: ${a.doctor}${a.room ? `, ${a.room}` : ''}`, `${formatTime(a.startAt)} a ${formatTime(a.endAt)}`];
   if (a.isMinor) lines.push(`Menor. Tutora o tutor: ${a.guardianName ?? 'sin registrar'}`);
   // An unpaid appointment is either waiting for its payment or canceled for lack of it; its status says which xd
-  const tone: Tone = a.arrivedAt ? 'done' : a.status.startsWith('Cancelada') ? 'bad' : 'normal';
+  const tone: Tone = a.arrivedAt ? 'done' : a.status.startsWith('Cancelada') || a.status === 'No acudió' ? 'bad' : 'normal';
   const end: Node[] = [wrapChip(a.arrivedAt ? `Llegó ${formatTime(a.arrivedAt)}` : a.status, tone)];
   if (!a.arrivedAt && a.paid && a.windowOpen && !form) end.push(rowAction('Registrar llegada', `${a.patient}, cita ${a.folio}`, rowActionId('consultation', a.appointmentId), onCheckIn));
   return arrivalRow(formatTime(a.startAt), a.patient, lines, end, form);

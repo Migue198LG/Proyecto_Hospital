@@ -1,6 +1,7 @@
 // Owner: team front-recepcion (UI-R08). Other teams change this file only through a reviewed PR.
 // Draws «Consultas en curso»: consultations reception may declare incomplete, and appointments to follow up.
 import type { ReceptionFollowUpItem, ReceptionInProgressItem } from '../../../shared/contract.js';
+import { doneMessage } from '../recepcion-comun/done.js';
 import { button, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
 import { formatDate, formatTime } from '../ui/format.js';
@@ -15,7 +16,7 @@ export interface ViewActions {
 }
 
 function progressRow(x: ReceptionInProgressItem, a: ViewActions): HTMLElement {
-  const lines = [`Cita ${x.folio}: ${x.doctor}${x.room ? `, ${x.room}` : ''}`, `Inició ${formatTime(x.startedAt)}; el plazo vence ${formatDate(x.windowEndsAt)}, ${formatTime(x.windowEndsAt)}`];
+  const lines = [`Cita ${x.folio}: ${x.doctor}${x.room ? `, ${x.room}` : ''}`, `Inició ${formatTime(x.startedAt)}; el plazo vence el ${formatDate(x.windowEndsAt).toLowerCase()}, ${formatTime(x.windowEndsAt)}`];
   const end: Node[] = [statusChip('Consulta en curso', 'normal')];
   if (x.canDeclare) {
     const declare = linkButton('Declarar consulta incompleta', () => a.onDeclare(x));
@@ -51,6 +52,7 @@ function content(a: ViewActions): HTMLElement[] {
 export function render(main: HTMLElement, a: ViewActions): void {
   const parts: HTMLElement[] = [heading('Consultas en curso', 'Recepción no ve el contenido de la consulta ni de la receta.', 'staff')];
   if (state.unknown && state.status !== 'loading') parts.push(unknownResult(state.status === 'failed' ? 'Cuando la lista cargue, revise si la consulta sigue en curso antes de intentarlo otra vez.' : 'Las listas ya se recargaron: revise si la consulta sigue en curso antes de intentarlo otra vez.'));
-  if (state.done) parts.push(message('ok', state.done));
+  if (state.failure) parts.push(message('error', state.failure));
+  if (state.done) parts.push(doneMessage(state.done));
   main.replaceChildren(...parts, ...content(a));
 }
