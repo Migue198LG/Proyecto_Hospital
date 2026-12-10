@@ -1,7 +1,7 @@
 // Owner: team front-paciente (UI-P02). Other teams change this file only through a reviewed PR. xd
 // Actions of «Alergias»: add one inline and withdraw a self-reported one with its mandatory reason (D-61; D-66). xd
 import { api, isLost } from '../api.js';
-import { openReasonDialog } from '../paciente-comun/reason-dialog.js';
+import { openReasonDialog, UNKNOWN_RESULT } from '../paciente-comun/reason-dialog.js';
 import type { ModalDialog } from '../ui/dialog.js';
 import type { AllergyActions } from './components/allergies.js';
 import { allergyGone, inputFailure } from './errors.js';
@@ -36,7 +36,7 @@ function confirmRemove(ctx: Ctx, id: number, name: string, reason: string, dialo
     // D-145: with no answer the result is unknown, so the list is read before telling it. xd
     const reread = await reload();
     const gone = reread && isLost(error) && !state.profile?.allergies.some((x) => x.allergyId === id && x.active);
-    h.notice = gone ? { ok: true, text: done } : { ok: false, text: f.text };
+    h.notice = gone ? { ok: true, text: done } : { ok: false, text: isLost(error) && !reread ? UNKNOWN_RESULT : f.text };
     dialog.close();
     ctx.say(h.notice.text);
     return 'health-notice';

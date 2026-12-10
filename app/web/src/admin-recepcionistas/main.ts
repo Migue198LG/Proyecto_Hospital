@@ -51,7 +51,7 @@ if (frame) {
       state.done = `La cuenta ${c.account.identifier} quedó ${r.isActive ? 'activa' : 'desactivada'}.`;
       state.change = undefined;
       live.textContent = state.done;
-      await d.close();
+      d.close();
       await load();
       // The row was drawn again: the focus goes back to its action xd
       main.querySelector<HTMLElement>(`#cuenta-${c.account.accountId} button`)?.focus();
@@ -62,7 +62,7 @@ if (frame) {
         state.change = undefined;
         state.unknown = 'La lista ya se recargó: revise el estado de la cuenta antes de intentarlo otra vez.';
         live.textContent = 'No se sabe si se guardó; se recargó la lista.';
-        await d.close(); // the dialog's own refocus happens before ours xd
+        d.close(); // the dialog's own refocus happens before ours xd
         await load();
         main.querySelector<HTMLElement>('[data-unknown]')?.focus();
         return;

@@ -3,6 +3,7 @@
 import type { LinkMinorRequest, LinkMinorResponse, MinorItem } from '../../../shared/contract.js';
 import { api, isLost } from '../api.js';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
+import { UNKNOWN_RESULT } from '../paciente-comun/reason-dialog.js';
 import { STATUS } from '../paciente-comun/records.js';
 import { errorText, focusFirstError } from '../ui/controls.js';
 import type { ModalDialog } from '../ui/dialog.js';
@@ -112,21 +113,22 @@ export function createActions(ui: Ui, update: () => void, load: () => void): Vie
       await api.unlinkMinor(m.patientId);
     } catch (error: unknown) {
       // Someone already ended this link (another tab), or no answer came (D-145): the list is read again before telling the result. xd
-      if (errorCode(error) === 'MINOR_NOT_LINKED' || isLost(error)) {
-        await refresh();
-        dialog.close();
-        if (isLost(error) && !state.listError && !state.minors.some((x) => x.patientId === m.patientId)) { unlinked(m); return; }
-        state.listError = state.listError || errorText(error);
-        update();
-        say(state.listError);
-        focus('list-error');
-        return;
+      const lost = isLost(error);
+      const reread = lost ? await readMinors().then(() => true, () => false) : errorCode(error) === 'MINOR_NOT_LINKED';
+      if (!reread) {
+        // Without connection refresh() would leave the page: the dialog stays and shows the failure, or that the result is unknown. xd
+        state.sending = false;
+        dialog.setBusy();
+        dialog.setError(lost ? UNKNOWN_RESULT : errorText(error));
+        return update();
       }
-      state.sending = false;
-      dialog.setBusy();
-      dialog.setError(errorText(error));
+      await refresh();
+      dialog.close();
+      if (lost && !state.listError && !state.minors.some((x) => x.patientId === m.patientId)) return unlinked(m);
+      state.listError = state.listError || errorText(error);
       update();
-      return;
+      say(state.listError);
+      return focus('list-error');
     }
     dialog.close();
     state.listError = '';

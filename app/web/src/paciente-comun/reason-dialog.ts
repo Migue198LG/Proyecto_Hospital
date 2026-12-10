@@ -7,6 +7,9 @@ import { el } from '../ui/dom.js';
 // Length the server accepts (routes/healthProfile.ts). xd
 const MAX_REASON = 300;
 
+/** D-145: neither the write nor the read that follows it got an answer. xd */
+export const UNKNOWN_RESULT = 'No hubo respuesta y no se sabe si se guardó. Revise su conexión y vuelva a cargar la página.';
+
 export interface ReasonDialogOptions {
   title: string;
   text: string;

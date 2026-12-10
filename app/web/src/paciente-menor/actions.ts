@@ -1,8 +1,8 @@
 // Owner: team front-paciente (UI-P12). Other teams change this file only through a reviewed PR. xd
 // The health writes of the guardian (D-61; D-67): one at a time, each with its result or its failure visible and announced. xd
 import type { HealthProfile } from '../../../shared/contract.js';
-import { api, isLost } from '../api.js';
-import { openReasonDialog } from '../paciente-comun/reason-dialog.js';
+import { api, ApiClientError, isLost } from '../api.js';
+import { openReasonDialog, UNKNOWN_RESULT } from '../paciente-comun/reason-dialog.js';
 import type { ModalDialog } from '../ui/dialog.js';
 import type { AllergyActions } from './components/allergies.js';
 import type { MeasureActions } from './components/measure.js';
@@ -64,7 +64,8 @@ function write(ctx: Ctx, target: Form | ModalDialog, focusId: string, call: () =
           ctx.say(state.notice.text);
           return ctx.reload();
         case 'field': {
-          const text = `No se pudo guardar. ${f.text}`;
+          // With no answer the write may have been saved, so the text does not say it was not (D-145). xd
+          const text = isLost(error) ? f.text : `No se pudo guardar. ${f.text}`;
           if (typeof target === 'string') return invalid(ctx, target, text, focusId);
           target.setBusy();
           target.setError(text);
@@ -118,7 +119,7 @@ export function healthActions(ctx: Ctx): MeasureActions & AllergyActions {
           // D-145: with no answer the result is unknown, so the profile is read before telling it. xd
           const call = (): Promise<HealthProfile> => api.withdrawAllergy(allergyId, { reason }, ctx.id).catch(async (error: unknown) => {
             if (!isLost(error)) throw error;
-            const profile = await api.health(ctx.id).catch(() => { throw error; });
+            const profile = await api.health(ctx.id).catch(() => { throw new ApiClientError({ code: 'INTERNAL_ERROR', message: UNKNOWN_RESULT }, true); });
             if (profile.allergies.some((x) => x.allergyId === allergyId && x.active)) throw error;
             return profile;
           });
