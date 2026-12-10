@@ -10,15 +10,19 @@ type Care = DeclareIncompleteRequest['careProvided'];
 
 const CARE_OPTIONS: [Care, string][] = [['partial', 'Se atendió en parte'], ['none', 'No se atendió']];
 
+// What was sent last: while the consultation is still open, a failed declaration opens again with it. xd
+let kept: DeclareIncompleteRequest = { reason: '', careProvided: 'partial' };
+
 /** `onConfirm` receives the valid request; an empty reason is stopped here with its message and the focus on the box. xd */
 export function openIncompleteDialog(onConfirm: (dialog: ConfirmDialog, request: DeclareIncompleteRequest) => void): ConfirmDialog {
-  let care: Care = 'partial';
+  let care: Care = kept.careProvided;
   // The error sits under the box and is linked to it, so a screen reader reads it when the focus returns to the box. xd
   const error = el('p', { class: 'text-sm text-error', attrs: { id: 'incomplete-reason-error' } });
   const reason = el('textarea', {
     class: 'min-h-24 w-full rounded-md border border-line px-3 py-2',
     attrs: { id: 'incomplete-reason', maxlength: '4000', 'aria-describedby': 'incomplete-reason-error' },
   });
+  reason.value = kept.reason;
   const careGroup = (): HTMLElement => radios<Care>({ name: 'care', legend: '¿Hubo atención?', options: CARE_OPTIONS, selected: care, onSelect: (v) => { care = v; } });
   return openDialog({
     id: 'incomplete-dialog',
@@ -43,7 +47,8 @@ export function openIncompleteDialog(onConfirm: (dialog: ConfirmDialog, request:
       }
       reason.removeAttribute('aria-invalid');
       error.textContent = '';
-      onConfirm(dialog, { reason: reason.value.trim(), careProvided: care });
+      kept = { reason: reason.value.trim(), careProvided: care };
+      onConfirm(dialog, kept);
     },
   });
 }

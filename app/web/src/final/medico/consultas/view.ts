@@ -39,9 +39,9 @@ function matches(a: Appt, f: Filters): boolean {
 }
 
 // Canvas count: «3 consultas hoy»; in «Anteriores», «6 consultas del jueves 29 de octubre al miércoles 4 de noviembre» (no year inside one year). xd
-function countText(n: number, today: boolean, keys: string[]): string {
+function countText(n: number, today: boolean, keys: string[], above: number): string {
   const head = n === 1 ? '1 consulta' : `${n} consultas`;
-  if (today) return `${head} hoy`;
+  if (today) return above > 0 ? `${head} hoy, además de ${above} por cerrar` : `${head} hoy`;
   const from = sinceActive() || keys[keys.length - 1];
   const sentence = (key: string): string => {
     const text = keyDateInSentence(key);
@@ -49,6 +49,9 @@ function countText(n: number, today: boolean, keys: string[]): string {
   };
   return `${head} del ${sentence(from)} al ${sentence(keys[0])}`;
 }
+
+// Today's appointments shown in «Por cerrar», above the tabs: the list leaves them out, so its help, count and empty text say so. xd
+const closingToday = (): number => appointmentsOn(todayKey()).filter(toClose).length;
 
 function dayList(actions: Actions): HTMLElement {
   const ready = state.past === 'ready' || state.tab === 'hoy';
@@ -58,14 +61,15 @@ function dayList(actions: Actions): HTMLElement {
   const keys = today ? [todayKey()] : dayRange(todayKey(), -PAST_DAYS);
   const appts = keys.flatMap((k) => appointmentsOn(k)).filter((a) => !toClose(a) && matches(a, state.filters) && (today || pastListed(a)));
   if (!today) appts.sort((a, b) => b.start.localeCompare(a.start));
+  const above = closingToday();
   const filtered = hasFilters() ? ' con esos filtros' : '';
   const list = renderList({
     appts, withDate: !today, highlight: state.highlight, onStart: actions.onStart,
     next: today ? nextToStart(appointmentsOn(todayKey()).filter((a) => !toClose(a)))?.folio : undefined,
-    emptyText: today ? `Sin consultas hoy${filtered}.` : `Sin consultas anteriores${filtered}.`,
+    emptyText: today ? `Sin ${above > 0 ? 'otras ' : ''}consultas hoy${filtered}.` : `Sin consultas anteriores${filtered}.`,
   });
   if (appts.length === 0) return list;
-  return el('div', { class: 'flex flex-col gap-3.5' }, [el('p', { class: COUNT, text: countText(appts.length, today, keys) }), list]);
+  return el('div', { class: 'flex flex-col gap-3.5' }, [el('p', { class: COUNT, text: countText(appts.length, today, keys, above) }), list]);
 }
 
 function panel(actions: Actions): HTMLElement {
@@ -75,7 +79,8 @@ function panel(actions: Actions): HTMLElement {
     filters: state.filters, states: STATE_OPTIONS[state.tab], range: [oldest, addDays(today, -1)], showSince: state.tab === 'anteriores', canClear: hasFilters(),
     onApply: actions.onApply, onClear: actions.onClear,
   })];
-  children.push(el('p', { class: 'text-sm text-ink-soft', text: TAB_HELP[state.tab] }));
+  const closing = state.tab === 'hoy' && closingToday() > 0 ? ' Las que faltan por cerrar están arriba.' : '';
+  children.push(el('p', { class: 'text-sm text-ink-soft', text: `${TAB_HELP[state.tab]}${closing}` }));
   if (state.tab === 'anteriores') children.push(el('p', { class: 'text-sm text-ink-soft', text: windowHelp(PAST_DAYS, oldest) }));
   if (state.startError) children.push(message('error', state.startError));
   children.push(dayList(actions));
