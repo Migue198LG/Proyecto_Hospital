@@ -1,13 +1,13 @@
 // Owner: team front-medico (UI-D01–UI-D06). Other teams change this file only through a reviewed PR. xd
 // The page state of UI-D02: the appointment, the consultation, the form and the autosave status; one object and the functions that change it. xd
-import type { ConsultationDetail, DoctorPatientFile } from '../../../../../shared/contract.js';
+import type { ConsultationDetail, DoctorPatientFile, SaveConsultationRequest } from '../../../../../shared/contract.js';
 import type { Appt } from '../comun/citas.js';
 import type { DoctorFrame } from '../comun/marco.js';
 import type { SaveBar } from './components/save-bar.js';
 import type { Draft } from './draft.js';
 
-/** Why the last autosave did not go through, or 'none'. xd */
-export type Problem = 'none' | 'failed' | 'conflict' | 'off_network' | 'bad_number';
+/** Why the last autosave did not go through, or 'none'; 'unknown' when its answer was lost and it could not be checked. xd */
+export type Problem = 'none' | 'failed' | 'unknown' | 'conflict' | 'off_network' | 'bad_number';
 
 /** A message above the page content: 'alert' is an error, 'warn' a note. xd */
 export interface Notice {
@@ -33,6 +33,8 @@ export interface ConsultState {
   problem: Problem;
   problemText: string;
   timer: number;
+  /** The saves whose answer was lost since the last confirmed one; the server may hold one of them. xd */
+  lost: SaveConsultationRequest[];
   notice: Notice | undefined;
   bar: SaveBar | undefined;
 }
@@ -52,6 +54,7 @@ export const state: ConsultState = {
   problem: 'none',
   problemText: '',
   timer: 0,
+  lost: [],
   notice: undefined,
   bar: undefined,
 };
@@ -60,6 +63,7 @@ export const state: ConsultState = {
 export function leaveForm(): void {
   clearTimeout(state.timer);
   state.draft = undefined;
+  state.lost = [];
   state.dirty = false;
   state.problem = 'none';
 }

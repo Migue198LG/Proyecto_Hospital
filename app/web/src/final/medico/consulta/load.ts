@@ -33,6 +33,7 @@ function adoptDetail(c: ConsultationDetail): void {
   state.draft = draftOf(c);
   state.revision = c.revision;
   state.savedAt = c.lastSavedAt;
+  state.lost = [];
   state.dirty = false;
   state.problem = 'none';
 }

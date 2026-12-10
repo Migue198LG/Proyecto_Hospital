@@ -20,7 +20,7 @@ export function openIncompleteDialog(onConfirm: (dialog: ConfirmDialog, request:
   const error = el('p', { class: 'text-sm text-error', attrs: { id: 'incomplete-reason-error' } });
   const reason = el('textarea', {
     class: 'min-h-24 w-full rounded-md border border-line px-3 py-2',
-    attrs: { id: 'incomplete-reason', maxlength: '4000', 'aria-describedby': 'incomplete-reason-error' },
+    attrs: { id: 'incomplete-reason', maxlength: '300', 'aria-describedby': 'incomplete-reason-error' },
   });
   reason.value = kept.reason;
   const careGroup = (): HTMLElement => radios<Care>({ name: 'care', legend: '¿Hubo atención?', options: CARE_OPTIONS, selected: care, onSelect: (v) => { care = v; } });

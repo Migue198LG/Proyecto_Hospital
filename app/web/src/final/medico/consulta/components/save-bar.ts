@@ -24,6 +24,8 @@ function view(retry: () => void, reload: () => void): BarView {
   switch (state.problem) {
     case 'failed':
       return { bad: true, warn: false, text: `No se pudo guardar el último cambio. ${state.problemText}`, action: ['Reintentar ahora', retry] };
+    case 'unknown':
+      return { bad: true, warn: false, text: 'No hubo respuesta del servidor y no se sabe si se guardó el último cambio.', action: ['Comprobar ahora', retry] };
     case 'conflict':
       return {
         bad: true, warn: false, action: ['Cargar la versión guardada', reload],
