@@ -13,6 +13,8 @@ import { leaveForm, state, type Page } from './state.js';
 
 const CLOSED_CODES: readonly ErrorCode[] = ['CONSULTATION_NOT_IN_PROGRESS', 'CONSULTATION_WINDOW_CLOSED'];
 const SAVE_WAIT_MS = 5000;
+// True also when the first close was this tab's own and its answer was lost. xd
+const CLOSED_BEFORE = 'La consulta ya se había cerrado antes, por ejemplo en otra pestaña. La receta es la de esa versión.';
 const CONFLICT = 'No se cerró: hay una versión más nueva guardada en otra pestaña.';
 
 export interface Write {
@@ -59,8 +61,8 @@ function unreadText(w: Write, error: unknown): string {
   return CLOSED_CODES.includes(errorCode(error)) ? errorText(error) : `${w.notDone} ${errorText(error)}`;
 }
 
-/** The consultation is in the target state: whether that counts as this write done, though its answer was an error. xd */
-const isDone = (w: Write, error: unknown): boolean => w.target === 'issued' || isUnknown(error);
+/** The server refused the write because the consultation already had that outcome. xd */
+const refusedText = (w: Write, error: unknown): string => (w.target === 'issued' ? CLOSED_BEFORE : errorText(error));
 
 /** After a failed write: reads the consultation again and shows how it is now; `before` runs just before the page changes. xd */
 async function settle(page: Page, w: Write, error: unknown, before: () => void): Promise<void> {
@@ -75,16 +77,17 @@ async function settle(page: Page, w: Write, error: unknown, before: () => void):
     await load();
     before();
     const reached = state.detail?.state === w.target;
-    // A closed consultation shows its prescription. An incomplete one that this answer refused, or whose window ended, was not declared by
-    // this doctor: say why. xd
-    if (reached && !windowText && isDone(w, error)) return showOutcome(page);
-    const why = windowText ?? errorText(error);
+    // Only a lost answer counts as this write done. When the server refused it, or the window ended, someone else got there first: say so. xd
+    if (reached && !windowText && isUnknown(error)) return showOutcome(page);
+    const why = windowText ?? (reached ? refusedText(w, error) : errorText(error));
     page.redraw({ kind: 'alert', text: reached ? why : `${w.notDone} ${why}` });
   } catch (reloadError) {
     before();
     // «Intentar de nuevo» reads again through here, so an unsaved draft is not replaced while the consultation is still open. xd
-    const sent = seen?.state === w.target && isDone(w, error);
-    showUnread(page.frame, { sent, text: sent ? w.done : unreadText(w, error), reloadError }, () => void settle(page, w, error, () => undefined));
+    const reached = seen?.state === w.target;
+    const sent = reached && isUnknown(error);
+    const refused = reached ? refusedText(w, error) : unreadText(w, error);
+    showUnread(page.frame, { sent, text: sent ? w.done : refused, reloadError }, () => void settle(page, w, error, () => undefined));
   }
 }
 
