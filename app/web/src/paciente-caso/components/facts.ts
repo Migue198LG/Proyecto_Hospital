@@ -3,6 +3,8 @@
 import type { FreeBenefitItem, SessionPatient } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatDateTime, formatMoney, formatTime } from '../../ui/format.js';
+import { DD, DL_ROW, DT, SECTION, SECTION_HELP, SECTION_TITLE, type Tone } from '../../ui/look-list.js';
+import { DL_WRAP } from '../../paciente-comun/look.js';
 import type { Appointment } from '../../paciente-comun/records.js';
 
 export const STATE_TEXT: Record<FreeBenefitItem['state'], string> = {
@@ -10,8 +12,14 @@ export const STATE_TEXT: Record<FreeBenefitItem['state'], string> = {
   refund_chosen: 'Reembolso elegido: caso cerrado', expired: 'Solo puede pedir reembolso',
 };
 
+/** The tone of the case's status chip; never mint. xd */
+export const STATE_TONE: Record<FreeBenefitItem['state'], Tone> = { available: 'normal', used: 'done', forfeited: 'soft', refund_chosen: 'done', expired: 'warn' };
+
+/** A case whose follow-up deadline passed reads as «expired». xd */
+export const stateKey = (c: FreeBenefitItem): FreeBenefitItem['state'] => (c.state === 'available' && Date.parse(c.deadline) <= Date.now() ? 'expired' : c.state);
+
 export function stateText(c: FreeBenefitItem): string {
-  return c.state === 'available' && Date.parse(c.deadline) <= Date.now() ? STATE_TEXT.expired : STATE_TEXT[c.state];
+  return STATE_TEXT[stateKey(c)];
 }
 
 export function facts(c: FreeBenefitItem, person: SessionPatient, a: Appointment | undefined): HTMLElement {
@@ -26,9 +34,9 @@ export function facts(c: FreeBenefitItem, person: SessionPatient, a: Appointment
     ['Estado de la cita', 'Atención incompleta'],
     ['Estado del caso', stateText(c)],
   ];
-  return el('section', { class: 'flex flex-col gap-2' }, [
-    el('h2', { class: 'text-xl font-semibold', text: 'Datos del caso' }),
-    el('dl', {}, rows.map(([k, v]) => el('div', { class: 'flex flex-wrap justify-between gap-x-4 border-b border-line-soft py-2' }, [el('dt', { class: 'text-ink-soft', text: k }), el('dd', { class: 'font-medium', text: v })]))),
-    el('p', { class: 'text-sm text-ink-soft', text: 'Aquí no se muestra contenido clínico de la consulta. La consulta original no se reanuda: si elige seguimiento, tendrá una consulta nueva.' }),
+  return el('section', { class: SECTION }, [
+    el('h2', { class: SECTION_TITLE, text: 'Datos del caso' }),
+    el('dl', { class: DL_WRAP }, rows.map(([k, v]) => el('div', { class: DL_ROW }, [el('dt', { class: DT, text: k }), el('dd', { class: DD, text: v })]))),
+    el('p', { class: SECTION_HELP, text: 'Aquí no se muestra contenido clínico de la consulta. La consulta original no se reanuda: si elige seguimiento, tendrá una consulta nueva.' }),
   ]);
 }

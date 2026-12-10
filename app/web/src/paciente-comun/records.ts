@@ -19,12 +19,12 @@ export interface Appointment extends PatientAppointment {
 const statusNumber = (text: string): number => Number(Object.entries(STATUS).find(([, t]) => t === text)?.[0] ?? 0);
 export const byStart = (a: { startAt: string }, b: { startAt: string }): number => a.startAt.localeCompare(b.startAt);
 
-async function personAppointments(person: SessionPatient, withRefunds = true): Promise<{ list: Appointment[]; benefits: FreeBenefitItem[]; refunds: RefundItem[] }> {
+async function personAppointments(person: SessionPatient, withRefunds = true, strict = false): Promise<{ list: Appointment[]; benefits: FreeBenefitItem[]; refunds: RefundItem[] }> {
   const id = person.patientId;
   // The portal shows no prescriptions (D-142): the patient receives the printed prescription when the consultation closes.
   const [appts, benefits, refunds] = await Promise.all([
     api.patientAppointments(id),
-    api.patientFreeBenefits(id).catch((): FreeBenefitItem[] => []),
+    strict ? api.patientFreeBenefits(id) : api.patientFreeBenefits(id).catch((): FreeBenefitItem[] => []),
     withRefunds ? api.patientRefunds(id).catch((): RefundItem[] => []) : Promise.resolve([]),
   ]);
   const origin = new Map(benefits.filter((b) => b.freeFolio).map((b) => [b.freeFolio ?? '', b]));
@@ -46,9 +46,9 @@ export interface Records {
 /** A free appointment that can still be booked: no choice made and its 48 hours not over. */
 export const bookable = (b: FreeBenefitItem): boolean => b.state === 'available' && Date.parse(b.deadline) > Date.now();
 
-/** Everything about appointments for the given people, newest first. */
-export async function loadRecords(people: SessionPatient[]): Promise<Records> {
-  const all = await Promise.all(people.map((p) => personAppointments(p)));
+/** Everything about appointments for the given people, newest first. With `strict`, a failed read of the cases fails the whole load instead of looking like «no cases». xd */
+export async function loadRecords(people: SessionPatient[], strict = false): Promise<Records> {
+  const all = await Promise.all(people.map((p) => personAppointments(p, true, strict)));
   const appointments = all.flatMap((x) => x.list).sort((a, b) => byStart(b, a));
   const cases = all.flatMap((x, i) => x.benefits.filter((b) => b.reason === 'incomplete_consultation').map((item) => ({ item, person: people[i] ?? people[0] })))
     .filter((c): c is Records['cases'][number] => c.person !== undefined);

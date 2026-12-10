@@ -6,6 +6,7 @@ import { formatDate, formatDateTime, formatMoney, formatTime } from '../ui/forma
 import { ACTION_PRIMARY, ACTION_QUIET } from '../ui/look-form.js';
 import { DD, DL_ROW, DT, FORM_ACTS_STICKY, SECTION, SECTION_TITLE } from '../ui/look-list.js';
 import { notice } from '../ui/notice.js';
+import { freeKind } from '../paciente-comun/free.js';
 import { BACK, DL_WRAP, TOP } from '../paciente-comun/look.js';
 import { STATUS } from '../paciente-comun/records.js';
 import { lowerFirst, sentence } from '../paciente-comun/texts.js';
@@ -40,7 +41,7 @@ export function render(main: HTMLElement, onCancel: () => void): void {
     parts.push(box(started ? `${sentence(`No se puede cancelar: la cita empezó a las ${formatTime(a.startAt)}`)} Desde la hora de inicio ya no se puede cancelar en línea. No se cambió nada.` : p.reason ?? `Esta cita ya está en estado «${a.status}». Solo se cancelan las citas pendientes de pago o pagadas que aún no empiezan.`));
   }
   if (state.failed) parts.push(box(state.failed, 'failed'));
-  if (a.freeOrigin && !d) parts.push(notice('info', [`Es una cita de seguimiento sin costo, ligada a la cita original ${a.freeOrigin.folio}. Si la cancela, no hay reembolso (no pagó nada en esta cita) y pierde la cita sin costo.`], { class: 'mb-6' }));
+  if (a.freeOrigin && !d) parts.push(notice('info', [`Es una cita de ${freeKind(a)} sin costo, ligada a la cita original ${a.freeOrigin.folio}. Si la cancela, no hay reembolso (no pagó nada en esta cita) y pierde la cita sin costo.`], { class: 'mb-6' }));
   const data: [string, string][] = [
     ['Folio', a.folio], ['Paciente', a.person.isOwn ? a.person.name : `${a.person.name}, menor a su cargo`], ['Consulta', `${a.specialty} con ${a.doctor}`],
     ['Fecha y horario', `${formatDate(a.startAt)}, ${formatTime(a.startAt)} a ${formatTime(a.endAt)}`], ['Estado', d ? STATUS[4] ?? '' : a.status],
