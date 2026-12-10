@@ -1,6 +1,6 @@
 // Owner: team front-recepcion (UI-R01). Other teams change this file only through a reviewed PR.
 // «Reprogramar» a service whose collection expired (start + 15 minutes, still unpaid): same folio and frozen price (D-109; D-145).
-import { api, isLost } from '../api.js';
+import { api, isLost, needsReread } from '../api.js';
 import { errorText } from '../ui/controls.js';
 import { formatDate, formatTime, hospitalDay } from '../ui/format.js';
 import { state } from './state.js';
@@ -60,7 +60,8 @@ export async function confirmMove(h: MoveHooks): Promise<void> {
     } else {
       Object.assign(m, { sending: false, error: errorText(error) });
       h.say(m.error);
-      h.update();
+      // A conflict or a server failure: the lists are read again and the form stays with its error (D-145) xd
+      if (needsReread(error)) h.reload(); else h.update();
       return;
     }
   }

@@ -14,6 +14,8 @@ export interface CheckInForm {
   technicians: ServiceTechnicianItem[];
   // The laboratory's technicians are read when the form opens; until then the list is not empty, only unknown xd
   techniciansLoading: boolean;
+  // Why that list could not be read; without it, an empty list means that the laboratory has no active technician xd
+  techniciansError: string;
   errors: { doc?: string; other?: string; guardian?: string; technician?: string; server?: string };
   sending: boolean;
 }
@@ -47,7 +49,7 @@ export function openForm(kind: CheckInForm['kind'], id: number): void {
   state.done = '';
   state.unknown = false;
   state.move = undefined;
-  state.form = { kind, id, docType: undefined, otherName: '', guardianPresent: false, technicianId: undefined, technicians: [], techniciansLoading: kind === 'service', errors: {}, sending: false };
+  state.form = { kind, id, docType: undefined, otherName: '', guardianPresent: false, technicianId: undefined, technicians: [], techniciansLoading: kind === 'service', techniciansError: '', errors: {}, sending: false };
 }
 
 export function closeForm(): void {

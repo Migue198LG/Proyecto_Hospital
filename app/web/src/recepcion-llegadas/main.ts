@@ -1,12 +1,13 @@
 // Owner: team front-recepcion (UI-R01). Other teams change this file only through a reviewed PR.
 // Entry point of «Llegadas de hoy»: mounts the frame, loads today's consultations and services and wires the check-in.
 import '../style.css';
-import { api, isLost } from '../api.js';
+import { api, isLost, needsReread } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { mountFrame } from '../recepcion-comun/frame.js';
 import { hospitalDay } from '../ui/format.js';
 import { closeForm, openForm, state, validate } from './state.js';
 import { confirmMove, moveDate, openMove, type MoveHooks } from './move.js';
+import { rowActionId } from './components/rows.js';
 import { render } from './view.js';
 
 const frame = await mountFrame('llegadas');
@@ -20,7 +21,7 @@ if (frame) {
     onMoveDate: (d) => { void moveDate(d, hooks); },
     onMoveSlot: (t) => { if (state.move) { state.move.slotStart = t; state.move.error = ''; } update(); },
     onMoveConfirm: () => { void confirmMove(hooks); },
-    onMoveCancel: () => { state.move = undefined; update(); },
+    onMoveCancel: () => { const id = state.move?.requestId; state.move = undefined; update(); focusRow('service', id); },
   }));
 
   // Only the latest load is drawn; a late answer is discarded xd
@@ -46,7 +47,7 @@ if (frame) {
       .finally(() => {
         if (mine !== seq) return;
         update();
-        main.querySelector<HTMLElement>('[data-unknown]')?.focus();
+        main.querySelector<HTMLElement>('[data-unknown], li [role="alert"]')?.focus();
         openWanted();
       });
   }
@@ -61,7 +62,7 @@ if (frame) {
     const form = state.form;
     api.technicians(service.laboratory)
       .then((list) => { if (form) form.technicians = list; })
-      .catch((error: unknown) => { if (form) form.errors.server = errorText(error); })
+      .catch((error: unknown) => { if (form) form.techniciansError = errorText(error); })
       .finally(() => { if (form) form.techniciansLoading = false; if (state.form === form) update(); });
   }
 
@@ -74,9 +75,16 @@ if (frame) {
     if (state.arrivals.some((a) => a.appointmentId === wanted)) onOpen('consultation', wanted);
   }
 
+  // A closed form gives the focus back to the action of its row xd
+  function focusRow(kind: 'consultation' | 'service', id: number | undefined): void {
+    document.getElementById(rowActionId(kind, id ?? 0))?.focus();
+  }
+
   function onCancel(): void {
+    const f = state.form;
     closeForm();
     update();
+    if (f) focusRow(f.kind, f.id);
   }
 
   async function onSubmit(): Promise<void> {
@@ -120,6 +128,8 @@ if (frame) {
       f.sending = false;
       f.errors.server = errorText(error);
       live.textContent = f.errors.server;
+      // A conflict or a server failure: the row may have changed, so the lists are read again and the form stays with its error (D-145) xd
+      if (needsReread(error)) { load(); return; }
       update();
       focusFirstError(main);
     }
