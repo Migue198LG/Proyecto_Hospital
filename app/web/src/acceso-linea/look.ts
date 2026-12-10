@@ -10,8 +10,8 @@ export const STATUS_CHIP_LG: Record<'normal' | 'done' | 'bad', string> = {
   bad: `${CHIP_LG} border-error-line text-error before:rounded-xs before:bg-error`,
 };
 
-/** A term and its value side by side (the page column is narrower than DL_ROW's breakpoint). xd */
-export const PAY_ROW = 'grid grid-cols-[150px_minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 border-b border-line-soft py-2.5';
+/** A term and its value side by side (the page column is narrower than DL_ROW's breakpoint); on a small phone the value goes below, or a full date would break into many lines. xd */
+export const PAY_ROW = 'grid grid-cols-[150px_minmax(0,1fr)] max-[400px]:grid-cols-1 items-baseline gap-x-4 gap-y-0.5 border-b border-line-soft py-2.5';
 export const PAY_DT = 'text-base text-ink-soft';
 export const PAY_DD = 'text-md font-medium';
 export const PAY_DD_BIG = 'text-xl font-semibold';
