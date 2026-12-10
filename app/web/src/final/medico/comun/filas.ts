@@ -4,7 +4,8 @@ import type { DoctorCancellationRequestItem } from '../../../../../shared/contra
 import { el } from '../../../ui/dom.js';
 import { formatDate, formatTime } from '../../../ui/format.js';
 import { LINK_ROW } from '../../../ui/look-form.js';
-import { R_TAG, ROW_SELECTED } from '../../../ui/look-list.js';
+import { listRow } from '../../../ui/list-row.js';
+import { ROW_META, ROW_NAME, ROW_SELECTED } from '../../../ui/look-list.js';
 import type { Appt } from './citas.js';
 import { apptStatus, requestStatus } from './estado.js';
 import { dateInSentence, nowIso, sameDay, timeRange } from './fechas.js';
@@ -15,6 +16,8 @@ import { requestOf } from './solicitudes.js';
 export interface ApptRowOptions {
   /** Marks the next consultation of the day («Siguiente»). xd */
   next?: boolean;
+  /** Text of the next-consultation tag; «Siguiente» when omitted. xd */
+  nextLabel?: string;
   /** Shows the full date above the time (week view, past lists); «Por cerrar» rows always show it. xd */
   date?: boolean;
   /**
@@ -28,13 +31,21 @@ export interface ApptRowOptions {
   highlight?: boolean;
 }
 
-// Stacked on narrow screens so the status column never squeezes the patient's name to one word per line. xd
-const ROW = 'flex flex-col gap-3 border-b border-line-soft py-3.5 sm:flex-row sm:items-start sm:justify-between';
-// «Siguiente» keeps its quiet text (owner decision pending); «Sin costo» is a neutral tag, never mint. xd
-const tag = (text: string): HTMLElement => el('span', { class: 'ml-2 text-sm text-ink-soft', text });
-const freeTag = (): HTMLElement => el('span', { class: `ml-2 ${R_TAG}`, text: 'Sin costo' });
-const meta = (text: string): HTMLElement => el('p', { class: 'text-sm text-ink-soft', text });
+// Three columns from 641 px of the list (time, patient, end column), one column below (canvas .ag). xd
+const APPT_ROW = 'grid grid-cols-1 items-start gap-x-5 gap-y-1.5 border-b border-line-soft py-3.5 @min-[641px]:grid-cols-[minmax(150px,210px)_minmax(0,1fr)_auto]';
+// D-122 next consultation: blue band with a 4 px bar at the left (canvas li.is-next). xd
+export const NEXT_BAND = 'rounded-md border-l-4 border-l-info bg-info-bg pr-3 pl-4';
+// «Sin costo»: ink border, never a status color (canvas .free); «Siguiente»: blue-ruled tag on paper (canvas .next-tag). xd
+const FREE_TAG = 'inline-flex w-fit items-center rounded-md border border-ink px-2 py-0.5 text-sm font-semibold text-ink';
+export const NEXT_TAG = 'inline-flex w-fit items-center rounded-md border border-info-line bg-paper px-2 py-0.5 text-sm font-semibold text-info';
+const meta = (text: string): HTMLElement => el('p', { class: ROW_META, text });
 const rowLink = (text: string, href: string): HTMLAnchorElement => link(text, href, LINK_ROW);
+
+/** Adds the canvas screen-reader suffix « de la cita de {patient}» to a row action. xd */
+export function withPatient<T extends HTMLElement>(node: T, patient: string): T {
+  node.append(el('span', { class: 'sr-only', text: ` de la cita de ${patient}` }));
+  return node;
+}
 
 /** The links of an appointment: consultation, record, prescription and a pending cancellation request. xd */
 export function apptActions(a: Appt, opts: ApptRowOptions = {}): HTMLAnchorElement[] {
@@ -52,42 +63,48 @@ export function apptActions(a: Appt, opts: ApptRowOptions = {}): HTMLAnchorEleme
   return out;
 }
 
-// «Cierre a más tardar 9:00 a. m. de hoy» or «… del jueves 5 de noviembre de 2026». xd
-function closeBy(a: Appt): string {
+/** «Cierre a más tardar 9:00 a. m. de hoy» or «… del jueves 5 de noviembre de 2026». xd */
+export function closeBy(a: Appt): string {
   const limit = deadline(a);
   const when = sameDay(limit, nowIso()) ? 'de hoy' : `del ${dateInSentence(limit)}`;
   return `Cierre a más tardar ${formatTime(limit)} ${when}`;
 }
 
-/** One appointment: time (and date), patient with tags, folio and room, status and links. xd */
+/** The «Siguiente» and «Sin costo» tags of an appointment, or nothing when it has neither. xd */
+export function apptTags(a: Appt, next: boolean, label = 'Siguiente'): HTMLElement | undefined {
+  if (!next && !a.free) return undefined;
+  return el('div', { class: 'flex flex-wrap items-center gap-2 pt-1' }, [
+    ...(next ? [el('span', { class: NEXT_TAG, text: label })] : []),
+    ...(a.free ? [el('span', { class: FREE_TAG, text: 'Sin costo' })] : []),
+  ]);
+}
+
+/** One appointment: time (and date), patient, folio and room, tags, status and links. xd */
 export function apptRow(a: Appt, opts: ApptRowOptions = {}): HTMLElement {
   const pending = toClose(a);
   const when: Node[] = [];
   if (opts.date || pending) when.push(el('span', { class: 'block', text: formatDate(a.start) }));
   when.push(el('span', { class: 'block', text: timeRange(a.start, a.end) }));
-  const name = el('p', { class: 'text-md font-medium', text: a.patient });
-  if (opts.next) name.append(tag('Siguiente'));
-  if (a.free) name.append(freeTag());
   const lines = [meta(`Folio ${a.folio}`)];
   if (a.room) lines.push(meta(a.room));
-  if (pending) lines.push(el('p', { class: 'text-sm text-amber', text: closeBy(a) }));
-  const actions: HTMLElement[] = [...(opts.start ? [opts.start] : []), ...apptActions(a, opts)];
+  const tags = apptTags(a, opts.next === true, opts.nextLabel);
+  const end: Node[] = [statusLabel(apptStatus(a))];
+  if (pending) end.push(el('p', { class: 'max-w-[38ch] text-sm text-amber @min-[641px]:text-right', text: closeBy(a) }));
+  end.push(...(opts.start ? [opts.start] : []), ...apptActions(a, opts));
   const attrs: Record<string, string> = opts.highlight ? { id: `cita-${a.folio}`, tabindex: '-1' } : {};
-  return el('li', { class: opts.highlight ? `${ROW} ${ROW_SELECTED}` : ROW, attrs }, [
-    el('div', { class: 'min-w-0 flex-1' }, [el('p', { class: 'text-sm text-ink-soft' }, when), name, ...lines]),
-    el('div', { class: 'flex flex-col items-start gap-1 sm:items-end' }, [statusLabel(apptStatus(a)), ...actions]),
+  const look = opts.highlight ? ROW_SELECTED : opts.next ? NEXT_BAND : '';
+  return el('li', { class: `${APPT_ROW} ${look}`.trim(), attrs }, [
+    el('p', { class: 'pt-0.75 text-base font-medium' }, when),
+    el('div', { class: 'min-w-0' }, [el('p', { class: ROW_NAME, text: a.patient }), ...lines, ...(tags ? [tags] : [])]),
+    el('div', { class: 'flex flex-col items-start gap-1.5 @min-[641px]:items-end' }, end),
   ]);
 }
 
 /** One cancellation request: patient, appointment date and time, folio, reason, state and a link to its page. xd */
 export function requestRow(r: DoctorCancellationRequestItem, href: string): HTMLElement {
-  return el('li', { class: ROW }, [
-    el('div', { class: 'min-w-0 flex-1' }, [
-      el('p', { class: 'text-md font-medium', text: r.patient }),
-      meta(`${formatDate(r.startAt)}, ${formatTime(r.startAt)}`),
-      meta(`Folio ${r.folio}`),
-      meta(`Motivo: ${r.reason}`),
-    ]),
-    el('div', { class: 'flex flex-col items-start gap-1 sm:items-end' }, [statusLabel(requestStatus(r)), rowLink('Ver solicitud', href)]),
-  ]);
+  return listRow(
+    r.patient,
+    [`${formatDate(r.startAt)}, ${formatTime(r.startAt)}`, `Folio ${r.folio}`, `Motivo: ${r.reason}`],
+    [statusLabel(requestStatus(r)), withPatient(rowLink('Ver solicitud', href), r.patient)],
+  );
 }

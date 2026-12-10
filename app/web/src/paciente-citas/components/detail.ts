@@ -10,6 +10,7 @@ import type { Appointment } from '../../paciente-comun/records.js';
 import { lowerFirst, statusText } from '../../paciente-comun/texts.js';
 import { caseOf, refundOf, state, upcoming } from '../state.js';
 import { detailNote } from './detail-note.js';
+import { freeKind } from '../../paciente-comun/free.js';
 import { pdfNote } from '../../paciente-comun/pdf.js';
 
 const CHOICE: Record<string, string> = { available: 'Pendiente', used: 'Continuar seguimiento', refund_chosen: 'Solicitar reembolso', forfeited: 'Continuar seguimiento', expired: 'Pendiente' };
@@ -29,6 +30,9 @@ function rows(a: Appointment, self: SessionPatient): [string, string, boolean?][
   else if (paidAt) out.push(['Pagado', `${formatMoney(a.price)}, el ${lowerFirst(formatDateTime(paidAt))}`]);
   const r = refundOf(a.folio);
   if (a.statusNo === 4 || a.statusNo === 5) out.push(['Reembolso', r ? `${formatMoney(r.amount)} (${r.percent}%)` : 'Sin reembolso']);
+  // The replacement booked for a No-show, read from the benefit itself, not from the bookable ones. xd
+  const rep = state.records.replacements.find((b) => b.folio === a.folio)?.freeFolio;
+  if (rep) out.push(['Cita de reposición', rep]);
   const c = caseOf(a.folio);
   if (c) {
     out.push(['Caso', c.item.folio], ['Su elección', CHOICE[c.item.state] ?? 'Pendiente']);
@@ -40,7 +44,7 @@ function rows(a: Appointment, self: SessionPatient): [string, string, boolean?][
 
 export function detail(a: Appointment, self: SessionPatient, onPdf: (a: Appointment) => void): HTMLElement {
   const receipt = upcoming(a) || a.statusNo === 6;
-  const title = a.freeOrigin ? 'Cita de seguimiento sin costo' : receipt ? 'Comprobante de cita' : 'Detalle de la cita';
+  const title = a.freeOrigin ? `Cita de ${freeKind(a)} sin costo` : receipt ? 'Comprobante de cita' : 'Detalle de la cita';
   const extra: Node[] = [el('p', { class: 'mt-2.5 text-sm leading-snug text-ink-soft', text: detailNote(a) })];
   if (upcoming(a) && !a.freeOrigin) {
     extra.push(el('p', { class: 'mt-2.5 text-sm leading-snug text-ink-soft', text: 'Política de cancelación: puede cancelar en línea antes de la hora de inicio; reembolso del 100% con 48 horas o más de anticipación, del 50% de 24 a menos de 48 horas y del 0% con menos de 24 horas.' }));

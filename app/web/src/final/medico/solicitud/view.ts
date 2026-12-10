@@ -1,22 +1,24 @@
 // Owner: team front-medico (UI-D06). Other teams change this file only through a reviewed PR. xd
 // Draws one cancellation request page: the sent request, the form while it can still be sent, or why it cannot (D-122). xd
+import { message } from '../../../ui/controls.js';
 import { el } from '../../../ui/dom.js';
-import { CRUMB_LINK } from '../../../ui/look-list.js';
+import { icon } from '../../../ui/icon.js';
+import { CRUMB_LINK, EMPTY, EMPTY_TITLE } from '../../../ui/look-list.js';
 import { requestOf } from '../comun/solicitudes.js';
 import { cancellable, doctorPage } from '../comun/reglas.js';
 import { dateInSentence, dateTimeInSentence, timeRange } from '../comun/fechas.js';
-import { alertBox, link, note, pageTitle } from '../comun/piezas.js';
+import { link, note, pageTitle } from '../comun/piezas.js';
 import { renderDetail } from './components/detail.js';
 import { renderForm, type FormProps } from './components/form.js';
 import { state } from './state.js';
 
 const crumb = (folio: string): HTMLElement =>
-  el('p', { class: 'mb-4 text-sm' }, [link('Solicitudes de cancelación', doctorPage('solicitudes'), CRUMB_LINK), ` / ${folio}`]);
+  el('p', { class: 'text-sm text-ink-soft' }, [link('Solicitudes de cancelación', doctorPage('solicitudes'), CRUMB_LINK), ` / ${folio}`]);
 
 function outcome(): HTMLElement[] {
   const o = state.outcome;
   if (!o) return [];
-  const box = o.kind === 'ok' ? note([o.text]) : alertBox(o.text);
+  const box = o.kind === 'ok' ? note([o.text]) : message('error', o.text);
   box.setAttribute('tabindex', '-1');
   return [box];
 }
@@ -25,7 +27,11 @@ export function render(main: HTMLElement, folio: string, actions: FormProps): vo
   const r = requestOf(folio);
   const a = state.appt;
   if (!a && !r) {
-    main.replaceChildren(crumb(folio), ...outcome(), el('h1', { class: 'text-2xl font-semibold', text: 'No se encontró la cita', attrs: { tabindex: '-1' } }));
+    main.replaceChildren(
+      crumb(folio),
+      ...outcome(),
+      el('div', { class: EMPTY }, [icon('file-text', { size: 28, class: 'text-ink-soft' }), el('h1', { class: EMPTY_TITLE, text: 'No se encontró la cita', attrs: { tabindex: '-1' } })]),
+    );
     return;
   }
   const patient = a?.patient ?? r?.patient ?? '';

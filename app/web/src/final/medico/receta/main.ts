@@ -1,10 +1,12 @@
 // Owner: team front-medico (UI-D04, UI-D08). Other teams change this file only through a reviewed PR. xd
 // Receta: one prescription this doctor issued (D-142), final (D-120). GET /api/staff/doctor/prescriptions/:folio and its /pdf (D-52). xd
 import '../../../style.css';
+import { message } from '../../../ui/controls.js';
 import { el } from '../../../ui/dom.js';
+import { LOADING } from '../../../ui/look-list.js';
 import { errorText, showFailure } from '../comun/fallo.js';
 import { mountDoctorFrame, type DoctorFrame } from '../comun/marco.js';
-import { alertBox, busy } from '../comun/piezas.js';
+import { busy } from '../comun/piezas.js';
 import { param } from '../comun/reglas.js';
 import type { PdfActions } from './components/actions.js';
 import { startPdfDownload } from './pdf.js';
@@ -18,14 +20,14 @@ async function downloadPdf(frame: DoctorFrame, folio: string, ui: PdfActions): P
     frame.live.textContent = 'Se inició la descarga del PDF.';
   } catch (error) {
     // The alert has role="alert": it is announced by itself and takes the focus. xd
-    const alert = alertBox(`No se pudo descargar el PDF. ${errorText(error)}`);
+    const alert = message('error', `No se pudo descargar el PDF. ${errorText(error)}`);
     ui.message.replaceChildren(alert);
     alert.focus();
   }
 }
 
 async function load(frame: DoctorFrame): Promise<void> {
-  frame.main.replaceChildren(el('p', { class: 'text-ink-soft', text: 'Cargando…' }));
+  frame.main.replaceChildren(el('p', { class: LOADING, text: 'Cargando…' }));
   frame.live.textContent = 'Cargando…';
   try {
     const state = await loadPrescription(param('folio'));
