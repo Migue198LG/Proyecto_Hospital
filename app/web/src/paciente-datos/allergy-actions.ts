@@ -1,9 +1,9 @@
 // Owner: team front-paciente (UI-P02). Other teams change this file only through a reviewed PR. xd
 // Actions of «Alergias»: add one inline and withdraw a self-reported one with its mandatory reason (D-61; D-66). xd
-import { api } from '../api.js';
+import { api, isLost } from '../api.js';
+import { openReasonDialog } from '../paciente-comun/reason-dialog.js';
 import type { ModalDialog } from '../ui/dialog.js';
 import type { AllergyActions } from './components/allergies.js';
-import { openRemoveDialog } from './components/remove-dialog.js';
 import { allergyGone, inputFailure } from './errors.js';
 import { guarded, type Ctx } from './run.js';
 import { state } from './state.js';
@@ -11,40 +11,34 @@ import { state } from './state.js';
 const h = state.health;
 const NAME_ERROR = 'Escriba el nombre de la alergia, con 200 caracteres como máximo.';
 const REASON_ERROR = 'Escriba el motivo para eliminarla, con 300 caracteres como máximo.';
+const BUSY_ERROR = 'Se está guardando otro cambio. Intente de nuevo en un momento.';
 
-// A failed withdrawal of an allergy that is gone or no longer withdrawable: read the list again; if that also fails the old list stays. xd
-async function reload(): Promise<void> {
-  state.profile = await api.health().catch(() => state.profile);
+// A withdrawal that got no answer, or of an allergy that is gone or no longer withdrawable: read the list again; if that also fails the old list stays. xd
+async function reload(): Promise<boolean> {
+  try { state.profile = await api.health(); return true; } catch { return false; }
 }
 
-// Confirms the withdrawal from the modal: the reason is validated inside it, a failure shows inside it and keeps it open. xd
-function confirmRemove(ctx: Ctx, id: number, name: string, raw: string, dialog: ModalDialog): void {
-  if (state.busy) return;
+// Runs the withdrawal from the modal: a failure shows inside it and keeps it open. xd
+function confirmRemove(ctx: Ctx, id: number, name: string, reason: string, dialog: ModalDialog): void {
+  if (state.busy) { dialog.setError(BUSY_ERROR); return; }
   h.notice = undefined;
-  const reason = raw.trim();
-  if (!reason || reason.length > 300) {
-    dialog.setError(REASON_ERROR);
-    dialog.root.querySelector<HTMLElement>('#remove-reason')?.focus();
-    return;
-  }
-  const label = dialog.confirm.textContent;
-  dialog.confirm.textContent = 'Guardando…';
-  dialog.confirm.disabled = true;
+  const done = `Datos guardados. Se eliminó la alergia ${name}; queda en su historial.`;
+  dialog.setBusy('Guardando…');
   void guarded(ctx, 'remove', async () => {
     state.profile = await api.withdrawAllergy(id, { reason });
     dialog.close();
-    h.notice = { ok: true, text: `Datos guardados. Se eliminó la alergia ${name}; queda en su historial.` };
+    h.notice = { ok: true, text: done };
     ctx.say(h.notice.text);
     return 'health-notice';
   }, async (error) => {
     const f = inputFailure(error, REASON_ERROR);
-    dialog.confirm.textContent = label;
-    dialog.confirm.disabled = false;
-    ctx.say(f.text);
-    if (!allergyGone(error)) { dialog.setError(f.text); return undefined; }
+    if (!allergyGone(error) && !isLost(error)) { dialog.setBusy(); dialog.setError(f.text); return undefined; }
+    // D-145: with no answer the result is unknown, so the list is read before telling it. xd
+    const reread = await reload();
+    const gone = reread && isLost(error) && !state.profile?.allergies.some((x) => x.allergyId === id && x.active);
+    h.notice = gone ? { ok: true, text: done } : { ok: false, text: f.text };
     dialog.close();
-    h.notice = { ok: false, text: f.text };
-    await reload();
+    ctx.say(h.notice.text);
     return 'health-notice';
   });
 }
@@ -82,7 +76,13 @@ export function allergyActions(ctx: Ctx): AllergyActions {
     },
     onRemove(id) {
       const name = state.profile?.allergies.find((x) => x.allergyId === id)?.description ?? '';
-      openRemoveDialog(name, (reason, dialog) => confirmRemove(ctx, id, name, reason, dialog));
+      openReasonDialog({
+        title: `¿Eliminar la alergia «${name}»?`,
+        text: 'Dejará de aparecer entre sus alergias. No se borra: queda en su historial con el motivo que escriba.',
+        placeholder: 'Por ejemplo: ya no la tengo',
+        invalid: REASON_ERROR,
+        onConfirm: (reason, dialog) => confirmRemove(ctx, id, name, reason, dialog),
+      });
     },
   };
 }

@@ -11,7 +11,7 @@ export interface ChangeDialog {
   showReasonError: (text: string) => void;
   /** Redraws the reason field without an error and without moving the focus. xd */
   clearReasonError: () => void;
-  /** Disables the confirm button and shows «Guardando…», or restores «<verb> cuenta». xd */
+  /** Keeps the dialog open and shows «Guardando…», or restores «<verb> cuenta». xd */
   setSending: (on: boolean) => void;
   /** Closes the dialog and resolves after its close event (at once if it is already closed), so the caller's focus is not taken back afterwards. xd */
   close: () => Promise<void>;
@@ -39,7 +39,7 @@ export function openChangeDialog(c: Change, onConfirm: () => void): ChangeDialog
     handle,
     showReasonError: (text) => { c.error = text; slot.replaceChildren(reasonField(text)); document.getElementById('reason')?.focus(); },
     clearReasonError: () => { c.error = undefined; slot.replaceChildren(reasonField()); },
-    setSending: (on) => { c.sending = on; handle.confirm.disabled = on; handle.confirm.textContent = on ? 'Guardando…' : `${verb} cuenta`; },
+    setSending: (on) => { c.sending = on; handle.setBusy(on ? 'Guardando…' : undefined); },
     close: () => (handle.root.open
       ? new Promise<void>((resolve) => { handle.root.addEventListener('close', () => resolve(), { once: true }); handle.close(); })
       : Promise.resolve()),

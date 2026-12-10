@@ -1,7 +1,7 @@
 // Owner: team front-paciente (UI-P12). Other teams change this file only through a reviewed PR. xd
 // What the buttons do: validate and link a minor, confirm and unlink one, then redraw the frame (D-67; D-133). xd
 import type { LinkMinorRequest, LinkMinorResponse, MinorItem } from '../../../shared/contract.js';
-import { api } from '../api.js';
+import { api, isLost } from '../api.js';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
 import { STATUS } from '../paciente-comun/records.js';
 import { errorText, focusFirstError } from '../ui/controls.js';
@@ -94,41 +94,44 @@ export function createActions(ui: Ui, update: () => void, load: () => void): Vie
     focus('list-title');
   }
 
+  function unlinked(m: MinorItem): void {
+    state.doneName = fullName(m);
+    update();
+    say(`Se desvinculó a ${fullName(m)} de su cuenta. Su expediente y su historial médico se conservan.`);
+    focus(state.listError ? 'list-error' : 'done');
+  }
+
   async function unlink(m: MinorItem, dialog: ModalDialog): Promise<void> {
     if (state.sending) return;
     state.sending = true;
     Object.assign(state, { doneName: '', listError: '' });
-    const label = dialog.confirm.textContent;
-    dialog.confirm.textContent = 'Desvinculando…';
-    dialog.confirm.disabled = true;
+    dialog.setError('');
+    dialog.setBusy('Desvinculando…');
     update();
     try {
       await api.unlinkMinor(m.patientId);
     } catch (error: unknown) {
-      dialog.confirm.textContent = label;
-      dialog.confirm.disabled = false;
-      // Someone already ended this link (another tab): the dialog closes and the list is read again so it stops showing the minor. xd
-      if (errorCode(error) === 'MINOR_NOT_LINKED') {
-        dialog.close();
-        state.listError = errorText(error);
+      // Someone already ended this link (another tab), or no answer came (D-145): the list is read again before telling the result. xd
+      if (errorCode(error) === 'MINOR_NOT_LINKED' || isLost(error)) {
         await refresh();
+        dialog.close();
+        if (isLost(error) && !state.listError && !state.minors.some((x) => x.patientId === m.patientId)) { unlinked(m); return; }
+        state.listError = state.listError || errorText(error);
         update();
         say(state.listError);
         focus('list-error');
         return;
       }
       state.sending = false;
+      dialog.setBusy();
       dialog.setError(errorText(error));
       update();
-      say(errorText(error));
       return;
     }
     dialog.close();
-    Object.assign(state, { doneName: fullName(m), listError: '' });
+    state.listError = '';
     await refresh();
-    update();
-    say(`Se desvinculó a ${fullName(m)} de su cuenta. Su expediente y su historial médico se conservan.`);
-    focus(state.listError ? 'list-error' : 'done');
+    unlinked(m);
   }
 
   return {
