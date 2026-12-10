@@ -31,11 +31,14 @@ function consultationRow(c: Consultation): HTMLElement {
 
 /** «Ver resultado»: the first press reads the result and shows it under the row; the next ones show or hide it. A late answer is drawn only while the panel is still open. xd */
 function resultRow(patientId: number, r: Result): HTMLElement {
-  const panel = el('div', { class: 'flex flex-col gap-1', attrs: { role: 'status' } });
+  const panelId = `resultado-${r.requestId}`;
+  const panel = el('div', { class: 'flex flex-col gap-1', attrs: { id: panelId, role: 'status' } });
   let open = false;
   const toggle = linkButton('Ver resultado', () => {
     open = !open;
     toggle.textContent = open ? 'Ocultar resultado' : 'Ver resultado';
+    toggle.setAttribute('aria-label', `${open ? 'Ocultar' : 'Ver'} resultado de ${r.service}`);
+    toggle.setAttribute('aria-expanded', String(open));
     if (!open) return panel.replaceChildren();
     panel.textContent = 'Cargando el resultado…';
     serviceResultOf(patientId, r.requestId)
@@ -50,6 +53,8 @@ function resultRow(patientId: number, r: Result): HTMLElement {
       .catch((error: unknown) => { if (open) panel.textContent = errorText(error); });
   });
   toggle.setAttribute('aria-label', `Ver resultado de ${r.service}`);
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', panelId);
   return listRow(`${r.service}, ${when(r.startAt)}`, [`${r.laboratory}. Folio ${r.reservationFolio}`], [toggle], panel);
 }
 

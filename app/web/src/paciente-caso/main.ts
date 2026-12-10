@@ -3,7 +3,7 @@
 import '../style.css';
 import { mountPatientFrame } from '../paciente-comun/frame.js';
 import { loadRecords } from '../paciente-comun/records.js';
-import { api } from '../api.js';
+import { ApiClientError, api, isLost } from '../api.js';
 import { errorText, focusFirstError, keepFocus } from '../ui/controls.js';
 import { current, state } from './state.js';
 import { render, type ViewActions } from './view.js';
@@ -34,8 +34,25 @@ if (frame) {
       update();
       api.chooseIncompleteRefund(c.item.folio)
         .then(() => { state.confirming = false; state.failed = false; state.notice = 'Listo: su reembolso quedó en proceso y el caso se cerró.'; return load(); })
-        .catch((error: unknown) => { state.failed = true; state.notice = errorText(error); })
-        .finally(() => { state.sending = false; update(); live.textContent = state.notice; focus('notice'); });
+        // Lost answer, 5xx or 409 (case no longer awaiting): the case is read again and the panel closes (D-145) xd
+        .catch((error: unknown) => {
+          state.failed = true;
+          state.notice = errorText(error);
+          if (isLost(error) || (error instanceof ApiClientError && (error.code === 'INTERNAL_ERROR' || error.code === 'INCOMPLETE_CASE_NOT_AWAITING'))) {
+            state.confirming = false;
+            return load().then(() => {
+              // The refund was in fact created: the real state replaces the error (D-145) xd
+              if (current()?.item.state === 'refund_chosen') { state.failed = false; state.notice = 'Listo: su reembolso quedó en proceso y el caso se cerró.'; }
+            });
+          }
+        })
+        .finally(() => {
+          state.sending = false;
+          update();
+          live.textContent = state.status === 'failed' ? state.error : state.notice;
+          // The failed view has no #notice: the focus goes to its alert xd
+          if (document.getElementById('notice')) focus('notice'); else focusFirstError(main);
+        });
     },
     onBack() { state.confirming = false; update(); focus('choice-go'); },
     onRetry: load,

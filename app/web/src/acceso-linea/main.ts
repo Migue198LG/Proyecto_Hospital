@@ -26,31 +26,52 @@ const update = (): void => keepFocus(main, () => render(main, {
   onSearch() {
     if (state.busy) return;
     state.alert = '';
+    state.result = undefined;
     if (validate().length) { update(); focusFirstError(main); return; }
     const pair = { folio: cleanFolio(state.values.folio), reference: cleanReference(state.values.reference) };
+    const mine = ++state.attempt;
     state.busy = true;
     update();
     api.lookupPublicPayment(pair)
-      .then((status) => { state.pair = pair; state.status = status; live.textContent = `Cita ${pair.folio} encontrada.`; })
-      .catch(fail)
-      .finally(() => { state.busy = false; update(); focus(state.status ? 'line-title' : 'alert'); });
+      .then((status) => { if (mine !== state.attempt) return; state.pair = pair; state.status = status; live.textContent = `Cita ${pair.folio} encontrada.`; })
+      .catch((error: unknown) => { if (mine === state.attempt) fail(error); })
+      .finally(() => { if (mine !== state.attempt) return; state.busy = false; update(); focus(state.status ? 'line-title' : 'alert'); });
   },
   onPay(declined) {
-    if (state.busy || !state.pair) return;
+    const pair = state.pair;
+    if (state.busy || !pair) return;
     state.alert = '';
+    state.result = undefined;
+    const mine = ++state.attempt;
     state.busy = true;
     update();
-    api.payPublicPayment({ ...state.pair, simulate: declined ? 'declined' : undefined }, state.key)
+    api.payPublicPayment({ ...pair, simulate: declined ? 'declined' : undefined }, state.key)
       .then((result) => {
+        if (mine !== state.attempt) return;
         state.result = result;
+        // The server's answer carries the real status of the line, also after a decline (D-145) xd
+        if (state.status) state.status = { ...state.status, status: result.status };
         // A declined attempt wrote nothing: the next one is a new attempt with a new key (D-138) xd
         if (result.outcome === 'declined') state.key = crypto.randomUUID();
         live.textContent = result.outcome === 'matched' ? 'Pago registrado.' : 'El pago no se aplicó a la cita.';
       })
-      .catch(fail)
-      .finally(() => { state.busy = false; update(); focus(state.alert ? 'alert' : 'line-title'); });
+      // Lost answer, 5xx or 409: the real state is read again and shown, never the old pending one (D-145) xd
+      .catch((error: unknown) => {
+        if (mine !== state.attempt) return;
+        fail(error);
+        return api.lookupPublicPayment(pair)
+          .then((status) => {
+            if (mine !== state.attempt) return;
+            state.status = status;
+            // The re-read state speaks: a line already paid drops the connection error (D-145) xd
+            if (status.status === 'paid') { state.alert = ''; live.textContent = 'Pago registrado.'; }
+          })
+          .catch(() => undefined);
+      })
+      .finally(() => { if (mine !== state.attempt) return; state.busy = false; update(); focus(state.alert ? 'alert' : 'line-title'); });
   },
   onAnother() {
+    if (state.busy) return;
     reset();
     update();
     focus('folio');

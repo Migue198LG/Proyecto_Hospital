@@ -3,9 +3,14 @@
 import type { ArrivalRegistryItem } from '../../../../shared/contract.js';
 import { el } from '../../ui/dom.js';
 import { formatTime } from '../../ui/format.js';
-import { listRow } from '../../ui/list-row.js';
 import { LINK_ROW } from '../../ui/look-form.js';
-import { ROW_META, statusChip } from '../../ui/look-list.js';
+import { ROW_META, ROW_NAME, statusChip, type Tone } from '../../ui/look-list.js';
+
+// The canvas row (.rows.arr): a 104 px start-time column, the name, and the end column; one column under 641 px xd
+const ARR_ROW = 'grid grid-cols-1 items-start gap-x-5 gap-y-1.5 border-b border-line-soft py-3.5 @min-[641px]:grid-cols-[104px_minmax(0,1fr)_auto]';
+const ARR_TIME = 'pt-0.5 pr-3 text-md font-semibold [overflow-wrap:anywhere]';
+const ARR_END = 'flex flex-col items-start gap-1.5 @min-[641px]:max-w-105 @min-[641px]:items-end';
+const ARR_EXTRA = 'text-sm text-ink-soft @min-[641px]:text-right';
 
 const WINDOW: Record<ArrivalRegistryItem['windowState'], string> = {
   arrived: 'Llegada registrada',
@@ -22,16 +27,21 @@ export function registryRow(x: ArrivalRegistryItem): HTMLElement {
   if (x.technician) lines.push(`Técnico: ${x.technician}`);
   if (x.isFree) lines.push('Sin costo');
   const status = x.arrivedAt ? `${x.status}. Llegó ${formatTime(x.arrivedAt)}` : x.status;
-  const chip = statusChip(status, x.arrivedAt ? 'done' : 'normal');
+  // statusCode '7' is No acudió (bad); an arrival is done xd
+  const tone: Tone = x.statusCode === '7' ? 'bad' : x.arrivedAt ? 'done' : 'normal';
+  const chip = statusChip(status, tone);
   // The longest chip text, «Atención incompleta. Llegó 12:30 p. m.», must wrap at 320 px xd
   chip.classList.replace('whitespace-nowrap', 'whitespace-normal');
   const side: Node[] = [chip];
-  if (WINDOW[x.windowState]) side.push(el('p', { class: ROW_META, text: WINDOW[x.windowState] }));
+  if (WINDOW[x.windowState]) side.push(el('p', { class: ARR_EXTRA, text: WINDOW[x.windowState] }));
   // While the check-in window is open, the row leads to «Llegadas de hoy» with the form already open (D-55; D-128) xd
   if (x.kind === 'consultation' && x.windowState === 'open' && !x.arrivedAt && (x.paid || x.isFree)) {
     side.push(el('a', { class: LINK_ROW, text: 'Registrar llegada',
       attrs: { href: `/recepcion-llegadas.html?cita=${encodeURIComponent(x.itemId)}`, 'aria-label': `Registrar llegada de ${x.patient}, cita ${x.folio}` } }));
   }
-  // The end column stacks its parts and aligns them to the right from 521 px xd
-  return listRow(x.patient, lines, [el('div', { class: 'flex flex-col items-start gap-1 @min-[521px]:items-end' }, side)]);
+  return el('li', { class: ARR_ROW }, [
+    el('p', { class: ARR_TIME, text: formatTime(x.startAt) }),
+    el('div', { class: 'min-w-0' }, [el('p', { class: ROW_NAME, text: x.patient }), ...lines.map((l) => el('p', { class: ROW_META, text: l }))]),
+    el('div', { class: ARR_END }, side),
+  ]);
 }

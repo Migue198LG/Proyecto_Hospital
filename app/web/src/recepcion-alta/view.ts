@@ -4,8 +4,11 @@ import type { StaffKind } from '../../../shared/contract.js';
 import { button, heading, message, radios } from '../ui/controls.js';
 import { ONCE_TEXT } from '../ui/validate.js';
 import { el } from '../ui/dom.js';
-import { ACTS, CRUMB_LINK } from '../ui/look-list.js';
-import { NOTICE, NOTICE_TITLE } from '../ui/notice.js';
+import { ONE_TIME_PASSWORD } from '../ui/look-doc.js';
+import { ACTION_QUIET } from '../ui/look-form.js';
+import { STICKY_ACTS } from '../ui/look-frame.js';
+import { CRUMB_LINK, FORM_ACTS, SECTION_TITLE } from '../ui/look-list.js';
+import { notice } from '../ui/notice.js';
 import { unknownResult } from '../ui/unknown.js';
 import { personFields } from './components/person-fields.js';
 import { roleFields } from './components/role-fields.js';
@@ -18,20 +21,12 @@ export interface ViewActions {
   onAgain: () => void;
 }
 
-// Closing bar of a form; becomes FORM_ACTS from ui/ when it exists xd
-const FORM_ACTS = `${ACTS} border-t-2 border-line pt-7`;
-
 const KINDS: [StaffKind, string][] = [['doctor', 'Médico'], ['receptionist', 'Recepcionista'], ['cashier', 'Cajero'], ['technician', 'Técnico (sin cuenta)']];
 
 function result(r: Result, a: ViewActions): HTMLElement[] {
   const out: HTMLElement[] = [el('p', { class: 'text-base font-medium text-ink', text: `Se registró a ${r.fullName}${r.identifier ? ` con el identificador ${r.identifier}` : ''}.`, attrs: { role: 'status', tabindex: '-1' } })];
   if (r.password) {
-    out.push(el('div', { class: NOTICE.info }, [
-      el('p', { class: NOTICE_TITLE.info, text: 'Contraseña temporal' }),
-      // One-time password look; becomes oneTimePassword()/ONCE_BOX from ui/ when it exists xd
-      el('p', { class: 'my-2 font-mono text-xl', text: r.password }),
-      el('p', { class: 'text-sm', text: ONCE_TEXT }),
-    ]));
+    out.push(notice('info', [el('span', { class: `my-2 block ${ONE_TIME_PASSWORD}`, text: r.password }), el('span', { class: 'block text-sm', text: ONCE_TEXT })], { title: 'Contraseña temporal' }));
   }
   out.push(button('Registrar a otra persona', a.onAgain, false));
   return out;
@@ -40,11 +35,12 @@ function result(r: Result, a: ViewActions): HTMLElement[] {
 function form(a: ViewActions): HTMLElement[] {
   const send = button(state.sending ? 'Registrando…' : 'Registrar', a.onSubmit);
   send.disabled = state.sending;
-  const parts: HTMLElement[] = [radios<StaffKind>({ name: 'kind', legend: 'Tipo de personal', options: KINDS, selected: state.kind, error: state.errors.kind, onSelect: a.onKind })];
-  if (state.kind) parts.push(personFields(), ...roleFields(a.onChange));
+  const parts: HTMLElement[] = [radios<StaffKind>({ name: 'kind', legend: 'Tipo de personal', options: KINDS, selected: state.kind, error: state.errors.kind, layout: 'columns', onSelect: a.onKind })];
+  if (state.kind) parts.push(el('h2', { class: SECTION_TITLE, text: 'Datos del empleado' }), personFields(), ...roleFields(a.onChange));
   if (state.unknown) parts.push(unknownResult(state.unknown));
   if (state.errors.server) parts.push(message('error', state.errors.server));
-  parts.push(el('div', { class: FORM_ACTS }, [send]));
+  // «Cancelar» leaves for «Personal», a real link as the canvas draws it xd
+  parts.push(el('div', { class: `${FORM_ACTS} ${STICKY_ACTS}` }, [send, el('a', { class: ACTION_QUIET, text: 'Cancelar', attrs: { href: '/recepcion-personal.html' } })]));
   return [el('div', { class: 'flex max-w-220 flex-col gap-6' }, parts)];
 }
 

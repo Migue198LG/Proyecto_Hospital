@@ -4,11 +4,8 @@ import { checkbox, message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
 import { LEGEND } from '../../ui/look-form.js';
-import { SECTION } from '../../ui/look-list.js';
+import { SECTION, SECTION_TITLE } from '../../ui/look-list.js';
 import { state } from '../state.js';
-
-// Section title of 22 px; becomes SECTION_TITLE from ui/ when it exists xd
-const SECTION_TITLE = 'text-2xl font-semibold';
 
 export function serviceSection(onChange: () => void): HTMLElement | undefined {
   if (state.mode !== 'registered' || !state.buyer) return undefined;

@@ -1,10 +1,10 @@
 // Owner: team front-recepcion (UI-R04). Other teams change this file only through a reviewed PR.
 // The doctor's blocks in force and the ones already scheduled to start later.
 import type { ScheduleBlockItem } from '../../../../shared/contract.js';
-import { message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
 import { formatBirthDate, formatTime } from '../../ui/format.js';
-import { DL_SUMMARY } from '../../ui/look-list.js';
+import { emptyLine } from '../../ui/list-row.js';
+import { ROW_TH, T_MAIN, T_SUB, TABLE_PLAIN, TABLE_SCROLL, TD, TH, TR } from '../../ui/look-table.js';
 
 const SHIFT = { morning: 'Matutino', afternoon: 'Vespertino' };
 
@@ -17,9 +17,13 @@ function validity(b: ScheduleBlockItem): string {
 }
 
 export function currentBlocks(blocks: ScheduleBlockItem[]): HTMLElement {
-  if (!blocks.length) return message('empty', 'Este médico aún no tiene horario.');
-  return el('ul', { class: 'max-w-205' }, blocks.map((b) => el('li', { class: DL_SUMMARY }, [
-    el('span', { class: 'font-medium', text: `${b.weekdayName}, ${clock(b.startTime)} a ${clock(b.endTime)}; ${SHIFT[b.shift]}; Consultorio ${b.roomCode}` }),
-    el('span', { class: 'text-sm text-ink-soft', text: `${b.isFuture ? 'Programado' : 'Vigente'} ${validity(b)}` }),
-  ])));
+  if (!blocks.length) return emptyLine('Este médico aún no tiene horario.');
+  const head = el('tr', {}, ['Día', 'Turno', 'Consultorio'].map((h) => el('th', { class: TH, text: h, attrs: { scope: 'col' } })));
+  const rows = blocks.map((b) => el('tr', { class: TR }, [
+    el('th', { class: ROW_TH, attrs: { scope: 'row' } }, [el('span', { class: T_MAIN, text: b.weekdayName }), el('span', { class: T_SUB, text: `${b.isFuture ? 'Programado' : 'Vigente'} ${validity(b)}` })]),
+    el('td', { class: TD }, [el('span', { class: T_MAIN, text: SHIFT[b.shift] }), el('span', { class: T_SUB, text: `${clock(b.startTime)} a ${clock(b.endTime)}` })]),
+    el('td', { class: TD, text: b.roomCode }),
+  ]));
+  const table = el('table', { class: TABLE_PLAIN }, [el('thead', {}, [head]), el('tbody', {}, rows)]);
+  return el('div', { class: `${TABLE_SCROLL} max-w-205`, attrs: { role: 'region', tabindex: '0', 'aria-labelledby': 'horario-actual' } }, [table]);
 }

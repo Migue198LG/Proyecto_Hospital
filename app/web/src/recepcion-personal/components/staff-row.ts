@@ -3,8 +3,9 @@
 import type { StaffListItem } from '../../../../shared/contract.js';
 import { button, field, message } from '../../ui/controls.js';
 import { el } from '../../ui/dom.js';
-import { linkButton, listRow } from '../../ui/list-row.js';
+import { linkButton } from '../../ui/list-row.js';
 import { ACTS, INLINE_PANEL, statusChip } from '../../ui/look-list.js';
+import { ROW_TH, T_ACT, T_ACTS, T_ID, T_MAIN, T_SUB, TD, TR } from '../../ui/look-table.js';
 import { canToggle, type Change } from '../state.js';
 
 export interface RowActions {
@@ -34,11 +35,17 @@ function changeForm(c: Change, a: RowActions): HTMLElement {
   ]);
 }
 
-export function staffRow(x: StaffListItem, c: Change | undefined, a: RowActions): HTMLElement {
-  const lines = [[x.identifier, x.employeeNumber].filter(Boolean).join(', ')];
-  if (x.specialty) lines.push(`${x.specialty}${x.professionalLicense ? `, cédula ${x.professionalLicense}` : ''}${x.attendsMinors ? ', atiende menores' : ''}`);
-  if (x.laboratory) lines.push(x.laboratory);
-  const end: Node[] = [statusChip(x.active ? 'Activo' : 'Inactivo', x.active ? 'done' : 'soft')];
-  if (canToggle(x) && !c) end.push(linkButton(x.active ? 'Desactivar' : 'Reactivar', a.onStart));
-  return listRow(x.fullName, lines, end, c ? changeForm(c, a) : undefined);
+export function staffRows(x: StaffListItem, c: Change | undefined, a: RowActions, cols: number, tech: boolean): HTMLTableRowElement[] {
+  const sub: HTMLElement[] = [];
+  if (x.specialty) sub.push(el('span', { class: T_SUB, text: `${x.specialty}${x.professionalLicense ? `, cédula ${x.professionalLicense}` : ''}${x.attendsMinors ? ', atiende menores' : ''}` }));
+  if (tech && x.employeeNumber) sub.push(el('span', { class: T_SUB, text: x.employeeNumber }));
+  if (!tech && x.laboratory) sub.push(el('span', { class: T_SUB, text: x.laboratory }));
+  const cells: HTMLElement[] = [el('th', { class: ROW_TH, attrs: { scope: 'row' } }, [el('span', { class: T_MAIN, text: x.fullName }), ...sub])];
+  if (tech) cells.push(el('td', { class: TD, text: x.laboratory ?? '' }));
+  else cells.push(el('td', { class: TD }, [el('span', { class: `${T_MAIN} ${T_ID}`, text: x.identifier ?? '' }), el('span', { class: T_SUB, text: x.employeeNumber })]));
+  cells.push(el('td', { class: TD }, [statusChip(x.active ? 'Activo' : 'Inactivo', x.active ? 'done' : 'soft')]));
+  cells.push(el('td', { class: `${TD} ${T_ACT}` }, canToggle(x) && !c ? [el('div', { class: T_ACTS }, [linkButton(x.active ? 'Desactivar' : 'Reactivar', a.onStart)])] : []));
+  const rows = [el('tr', { class: TR }, cells)];
+  if (c) rows.push(el('tr', {}, [el('td', { class: 'border-b border-line-soft pb-4', attrs: { colspan: String(cols) } }, [el('div', { class: 'sticky left-0 max-w-[min(40rem,calc(100vw-2rem))]' }, [changeForm(c, a)])])]));
+  return rows;
 }

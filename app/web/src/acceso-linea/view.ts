@@ -3,6 +3,7 @@
 import type { PublicPaymentResult, PublicPaymentStatus } from '../../../shared/contract.js';
 import { button, field, heading, message } from '../ui/controls.js';
 import { el } from '../ui/dom.js';
+import { ACTION_PRIMARY } from '../ui/look-form.js';
 import { formatDateTime, formatMoney } from '../ui/format.js';
 import { DD_SUMMARY, DL_SUMMARY, DT_SUMMARY, type Tone, statusChip } from '../ui/look-list.js';
 import { notice } from '../ui/notice.js';
@@ -25,10 +26,17 @@ const STATUS: Record<PublicPaymentStatus['status'], { text: string; tone: Tone }
 const row = (term: string, value: Node | string): HTMLElement => el('div', { class: DL_SUMMARY }, [el('dt', { class: DT_SUMMARY, text: term }), el('dd', { class: DD_SUMMARY }, [value])]);
 
 // A button that is busy keeps the focus: aria-disabled instead of disabled; the handlers ignore the click while busy. xd
-function busyButton(text: string, busyText: string, onClick: () => void, primary = true): HTMLButtonElement {
+function busyButton(id: string, text: string, busyText: string, onClick: () => void, primary = true): HTMLButtonElement {
   const b = button(state.busy ? busyText : text, onClick, primary);
+  b.id = id;
   if (state.busy) b.setAttribute('aria-disabled', 'true');
   return b;
+}
+
+// The only search path: the form's submit handler, so Enter and the click both go through it. xd
+function submitButton(): HTMLButtonElement {
+  return el('button', { class: ACTION_PRIMARY, text: state.busy ? 'Buscando…' : 'Buscar',
+    attrs: { type: 'submit', id: 'search', ...(state.busy ? { 'aria-disabled': 'true' } : {}) } });
 }
 
 function form(a: LineActions): HTMLElement {
@@ -36,7 +44,7 @@ function form(a: LineActions): HTMLElement {
     field({ id: 'folio', label: 'Folio de la cita', value: state.values.folio, error: state.errors.folio, placeholder: 'CIT-2026-000073', onInput: (v) => a.onInput('folio', v) }),
     field({ id: 'reference', label: 'Referencia de pago (20 dígitos)', value: state.values.reference, error: state.errors.reference, inputmode: 'numeric',
       hint: 'Viene en la línea de captura que le dio recepción.', onInput: (v) => a.onInput('reference', v) }),
-    busyButton('Buscar', 'Buscando…', a.onSearch),
+    submitButton(),
   ]);
   f.addEventListener('submit', (e) => { e.preventDefault(); a.onSearch(); });
   return f;
@@ -66,12 +74,15 @@ function summary(status: PublicPaymentStatus, a: LineActions): HTMLElement {
     parts.push(
       el('p', { class: 'text-sm text-ink-soft', text: 'El pago es simulado en esta versión académica: no se cobra dinero real.' }),
       el('div', { class: 'flex flex-wrap items-center gap-x-7 gap-y-2' }, [
-        busyButton(`Pagar ${formatMoney(status.amount)} (simulado)`, 'Pagando…', () => a.onPay(false)),
-        busyButton('Simular pago rechazado', 'Pagando…', () => a.onPay(true), false),
+        busyButton('pay', `Pagar ${formatMoney(status.amount)} (simulado)`, 'Pagando…', () => a.onPay(false)),
+        busyButton('pay-declined', 'Simular pago rechazado', 'Pagando…', () => a.onPay(true), false),
       ]),
     );
   }
-  parts.push(el('div', {}, [button('Buscar otra cita', a.onAnother, false)]));
+  const another = button('Buscar otra cita', a.onAnother, false);
+  another.id = 'another';
+  if (state.busy) another.setAttribute('aria-disabled', 'true');
+  parts.push(el('div', {}, [another]));
   return el('section', { class: 'flex flex-col gap-4', attrs: { 'aria-labelledby': 'line-title' } }, parts);
 }
 

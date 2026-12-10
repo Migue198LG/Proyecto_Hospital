@@ -47,7 +47,7 @@ export function validate(): boolean {
   const v = state.values;
   const e: AccountsState['errors'] = {
     firstName: required(v.firstName, 'Escriba el nombre.'),
-    lastNamePaternal: required(v.lastNamePaternal, 'Escriba el apellido paterno.'),
+    lastNamePaternal: required(v.lastNamePaternal, 'Escriba el primer apellido.'),
     curp: curpError(v.curp),
     employeeNumber: required(v.employeeNumber, 'Escriba el número de empleado.'),
     hireDate: required(v.hireDate, 'Escriba la fecha de ingreso.'),
