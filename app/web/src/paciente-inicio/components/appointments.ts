@@ -22,6 +22,12 @@ const ACTION: Record<'due' | 'paid', string> = {
   due: 'mt-1 flex items-start gap-1.5 text-base font-medium text-error',
   paid: 'mt-1 flex items-start gap-1.5 text-base font-medium text-ok-ink',
 };
+// The count pill of a box title and the tag of a free follow-up, each color set in a whole string. xd
+const PILL: Record<'due' | 'paid', string> = {
+  due: 'ml-auto min-w-7 rounded-full border border-error-line bg-error-bg px-2.25 py-0.5 text-center text-sm font-semibold',
+  paid: 'ml-auto min-w-7 rounded-full border border-ok-rule bg-ok-bg px-2.25 py-0.5 text-center text-sm font-semibold',
+};
+const FREE_TAG = 'ml-1 inline-block rounded-sm border border-ok-rule bg-ok-bg px-2 py-px align-[2px] text-xs font-medium text-ok-ink';
 const BOX_ICON = { due: 'alarm-clock', paid: 'check-circle' } as const;
 const ACTION_ICON = { due: 'alarm-clock', paid: 'map-pin' } as const;
 const href = (a: Appointment): string => `/final/paciente/citas.html?folio=${encodeURIComponent(a.folio)}`;
@@ -32,14 +38,14 @@ function item(a: Appointment, kid: boolean): HTMLElement {
   const parts: Node[] = [];
   if (kid) parts.push(el('span', { class: 'block text-sm font-semibold text-ink-soft', text: a.person.name }));
   parts.push(
-    el('span', { class: 'block text-lg leading-snug font-semibold', text: `${a.specialty}${a.freeOrigin ? ' (seguimiento sin costo)' : ''}` }),
+    el('span', { class: 'block text-lg leading-snug font-semibold' }, [`${a.specialty} `, ...(a.freeOrigin ? [el('span', { class: FREE_TAG, text: 'Seguimiento · Sin costo' })] : [])]),
     el('span', { class: 'block text-sm text-ink-soft', text: `Con ${a.doctor}; ${when(a.startAt)}` }),
     el('span', { class: ACTION[kind] }, [icon(ACTION_ICON[kind], { size: 20, class: 'mt-0.5' }), el('span', { text: action })]),
   );
   return el('li', { class: 'border-t border-line-soft' }, [
     el('a', { class: 'group grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3.5 text-ink hover:bg-hover', attrs: { href: href(a) } }, [
       el('span', { class: 'min-w-0' }, parts),
-      el('span', { class: 'text-base font-medium whitespace-nowrap text-mint group-hover:underline', text: 'Ver detalle' }),
+      el('span', { class: 'text-base font-medium whitespace-nowrap text-mint group-hover:underline' }, ['Ver detalle ', el('span', { text: '›', attrs: { 'aria-hidden': 'true' } })]),
     ]),
   ]);
 }
@@ -49,7 +55,10 @@ export function box(kind: 'due' | 'paid', list: Appointment[], kid: boolean, lev
   const what = kind === 'due' ? 'pendientes de pago' : 'pagadas por atender';
   const shown = kind === 'paid' ? list.slice(0, 3) : list;
   const parts: Node[] = [
-    el(level, { class: BOX_TITLE[kind] }, [icon(BOX_ICON[kind], { size: 20 }), el('span', { text: `${title} (${list.length})` })]),
+    el(level, { class: BOX_TITLE[kind] }, [
+      icon(BOX_ICON[kind], { size: 20 }), el('span', { text: title }),
+      el('span', { class: PILL[kind] }, [String(list.length), el('span', { class: 'sr-only', text: list.length === 1 ? ' cita' : ' citas' })]),
+    ]),
   ];
   parts.push(list.length
     ? el('ul', { class: 'flex flex-col' }, shown.map((a) => item(a, kid)))

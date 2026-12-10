@@ -8,19 +8,25 @@ const STEP = 'flex min-w-0 flex-col justify-end gap-0.5 border-b-4 pb-2.5 text-b
 
 const LINK = 'flex min-h-12 flex-col justify-end text-mint underline underline-offset-3 hover:text-mint-deep';
 
+// Screen readers hear the canvas's «Paso 1 de 2» on the current step and «Paso 2, pendiente / hecho» on the others; the number drawn stays hidden from them. xd
+const stepLabel = (i: number, current: number, total: number): string => (i === current ? `Paso ${i + 1} de ${total}` : `Paso ${i + 1}, ${i < current ? 'hecho' : 'pendiente'}`);
+
 // On a phone only the current step shows its name; the others keep it for screen readers. xd
-const stepText = (text: string, visible: boolean): HTMLElement => el('span', { class: visible ? '' : 'max-[700px]:sr-only', text });
+const stepText = (label: string, number: number, name: string, visible: boolean): HTMLElement => el('span', { class: 'flex flex-col' }, [
+  el('span', { class: 'sr-only', text: `${label}, ` }),
+  el('span', { class: visible ? '' : 'max-[700px]:sr-only' }, [el('span', { text: `${number}. `, attrs: { 'aria-hidden': 'true' } }), name]),
+]);
 
 export function flowSteps(label: string, steps: { name: string; href?: string }[], current: number): HTMLElement {
   const cols = COLUMNS[steps.length] ?? 'grid-cols-1';
   // With no current step (current past the last) every name stays visible. xd
   const hide = current < steps.length;
   return el('nav', { attrs: { 'aria-label': label } }, [el('ol', { class: `grid gap-2 ${cols}` }, steps.map((s, i) => {
-    const text = `${i + 1}. ${s.name}`;
-    if (i === current) return el('li', { class: `${STEP} border-mint font-semibold text-ink`, attrs: { 'aria-current': 'step' } }, [stepText(text, true)]);
+    const text = (visible: boolean): HTMLElement => stepText(stepLabel(i, current, steps.length), i + 1, s.name, visible);
+    if (i === current) return el('li', { class: `${STEP} border-mint font-semibold text-ink`, attrs: { 'aria-current': 'step' } }, [text(true)]);
     if (s.href && i < current) {
-      return el('li', { class: `${STEP} border-line` }, [el('a', { class: LINK, attrs: { href: s.href } }, [stepText(text, !hide)])]);
+      return el('li', { class: `${STEP} border-line` }, [el('a', { class: LINK, attrs: { href: s.href } }, [text(!hide)])]);
     }
-    return el('li', { class: `${STEP} ${i < current ? 'border-line text-ink' : 'border-line-soft text-ink-soft'}` }, [stepText(text, !hide)]);
+    return el('li', { class: `${STEP} ${i < current ? 'border-line text-ink' : 'border-line-soft text-ink-soft'}` }, [text(!hide)]);
   }))]);
 }
