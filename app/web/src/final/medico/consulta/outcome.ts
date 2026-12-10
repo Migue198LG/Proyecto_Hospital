@@ -12,6 +12,7 @@ import { schedule } from './save.js';
 import { leaveForm, state, type Page } from './state.js';
 
 const CLOSED_CODES: readonly ErrorCode[] = ['CONSULTATION_NOT_IN_PROGRESS', 'CONSULTATION_WINDOW_CLOSED'];
+const SAVE_WAIT_MS = 5000;
 const CONFLICT = 'No se cerró: hay una versión más nueva guardada en otra pestaña.';
 
 export interface Write {
@@ -24,11 +25,9 @@ export interface Write {
   unknown: string;
 }
 
-const focusTitle = (page: Page): void => page.frame.main.querySelector<HTMLElement>('h1')?.focus();
-
 function showOutcome(page: Page): void {
   page.redraw();
-  focusTitle(page);
+  page.frame.main.querySelector<HTMLElement>('h1')?.focus();
 }
 
 /** The write stopped the autosave timer; the form is still open, so a pending change is saved now. xd */
@@ -60,10 +59,15 @@ function unreadText(w: Write, error: unknown): string {
   return CLOSED_CODES.includes(errorCode(error)) ? errorText(error) : `${w.notDone} ${errorText(error)}`;
 }
 
+/** The consultation is in the target state: whether that counts as this write done, though its answer was an error. xd */
+const isDone = (w: Write, error: unknown): boolean => w.target === 'issued' || isUnknown(error);
+
 /** After a failed write: reads the consultation again and shows how it is now; `before` runs just before the page changes. xd */
 async function settle(page: Page, w: Write, error: unknown, before: () => void): Promise<void> {
+  let seen: ConsultationDetail | null | undefined;
   try {
     const { detail, windowText } = await readNow();
+    seen = detail;
     if (detail?.state === 'in_progress') {
       before();
       return keepForm(page, w, detail, error);
@@ -71,17 +75,39 @@ async function settle(page: Page, w: Write, error: unknown, before: () => void):
     await load();
     before();
     const reached = state.detail?.state === w.target;
-    // A closed consultation shows its prescription. An incomplete one that this answer refused was declared by someone else: say why. xd
-    if (reached && (w.target === 'issued' || isUnknown(error))) return showOutcome(page);
-    page.redraw({ kind: 'alert', text: reached ? errorText(error) : `${w.notDone} ${windowText ?? errorText(error)}` });
+    // A closed consultation shows its prescription. An incomplete one that this answer refused, or whose window ended, was not declared by
+    // this doctor: say why. xd
+    if (reached && !windowText && isDone(w, error)) return showOutcome(page);
+    const why = windowText ?? errorText(error);
+    page.redraw({ kind: 'alert', text: reached ? why : `${w.notDone} ${why}` });
   } catch (reloadError) {
     before();
     // «Intentar de nuevo» reads again through here, so an unsaved draft is not replaced while the consultation is still open. xd
-    showUnread(page.frame, { sent: false, text: unreadText(w, error), reloadError }, () => void settle(page, w, error, () => undefined));
+    const sent = seen?.state === w.target && isDone(w, error);
+    showUnread(page.frame, { sent, text: sent ? w.done : unreadText(w, error), reloadError }, () => void settle(page, w, error, () => undefined));
   }
 }
 
+/** After a write that worked: the result from the server; until it can be read, the page keeps saying that it was saved. xd */
+async function showSaved(page: Page, w: Write, before: () => void): Promise<void> {
+  try {
+    await load();
+    before();
+    showOutcome(page);
+  } catch (reloadError) {
+    before();
+    showUnread(page.frame, { sent: true, text: w.done, reloadError }, () => void showSaved(page, w, () => undefined));
+  }
+}
+
+/** Lets a save in flight end first (at most SAVE_WAIT_MS), so it does not reach the server after the write and fail. xd */
+async function saveEnded(): Promise<void> {
+  for (let waited = 0; state.saving && waited < SAVE_WAIT_MS; waited += 100) await new Promise((r) => { setTimeout(r, 100); });
+  clearTimeout(state.timer);
+}
+
 async function sendAndRead(page: Page, w: Write, closeDialog: () => void): Promise<void> {
+  await saveEnded();
   try {
     await w.send();
   } catch (error) {
@@ -92,19 +118,11 @@ async function sendAndRead(page: Page, w: Write, closeDialog: () => void): Promi
     return resumeSave(page);
   }
   leaveForm();
-  try {
-    await load();
-    closeDialog();
-    showOutcome(page);
-  } catch (reloadError) {
-    closeDialog();
-    showUnread(page.frame, { sent: true, text: w.done, reloadError }, () => void page.reloadQuietly().then(() => focusTitle(page)));
-  }
+  await showSaved(page, w, closeDialog);
 }
 
 /** Runs the write with the dialog locked; the dialog closes when the page is about to show the result. xd */
 export async function runWrite(page: Page, dialog: ConfirmDialog, w: Write): Promise<void> {
-  clearTimeout(state.timer);
   dialog.setLocked(true);
   const closeDialog = (): void => {
     dialog.setLocked(false);

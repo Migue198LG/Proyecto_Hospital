@@ -43,6 +43,8 @@ export async function save(page: Page): Promise<void> {
   state.bar?.update();
   try {
     const saved = await doctorApi.saveConsultation(state.folio, body);
+    // The consultation was closed or declared incomplete meanwhile: there is no form to mark as changed. xd
+    if (!state.draft) return;
     state.revision = saved.revision;
     state.savedAt = saved.savedAt;
     state.dirty = JSON.stringify(state.draft) !== sent;
