@@ -7,10 +7,10 @@ import { UNKNOWN_RESULT } from '../paciente-comun/reason-dialog.js';
 import { STATUS } from '../paciente-comun/records.js';
 import { errorText, focusFirstError } from '../ui/controls.js';
 import type { ModalDialog } from '../ui/dialog.js';
-import { hospitalDay } from '../ui/format.js';
 import { openUnlinkDialog } from './components/unlink-dialog.js';
 import { errorCode, linkProblem } from './errors.js';
 import { EMPTY_FORM, fullName, state, toGender, type FormKey } from './state.js';
+import { validate } from './validate.js';
 import type { ViewActions } from './view.js';
 
 export interface Ui {
@@ -18,7 +18,6 @@ export interface Ui {
   live: HTMLElement;
 }
 
-const CURP = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/;
 const focus = (id: string): void => document.getElementById(id)?.focus();
 
 // The pending appointments of each minor; the earliest is the «Próxima cita». xd
@@ -30,20 +29,6 @@ export async function readMinors(): Promise<void> {
     const open = (rows[i] ?? []).filter((x) => x.status === STATUS[1] || x.status === STATUS[2]);
     state.next[m.patientId] = open.sort((x, y) => x.startAt.localeCompare(y.startAt))[0];
   });
-}
-
-function validate(): boolean {
-  const f = state.form;
-  const e: typeof state.errors = {};
-  if (!CURP.test(f.curp.trim())) e.curp = 'Escriba la CURP completa de 18 caracteres, por ejemplo HEOM180622HDFRRT06.';
-  if (!f.names.trim()) e.names = 'Escriba el nombre o los nombres del menor.';
-  if (!f.lastName1.trim()) e.lastName1 = 'Escriba el primer apellido del menor.';
-  if (!f.birthDate) e.birthDate = 'Escriba la fecha de nacimiento.';
-  else if (f.birthDate > hospitalDay()) e.birthDate = 'La fecha de nacimiento no puede ser posterior a hoy.';
-  if (!toGender(f.gender)) e.gender = 'Elija el género.';
-  if (!f.relationship) e.relationship = 'Elija el parentesco.';
-  state.errors = e;
-  return Object.keys(e).length === 0;
 }
 
 export function createActions(ui: Ui, update: () => void, load: () => void): ViewActions {
