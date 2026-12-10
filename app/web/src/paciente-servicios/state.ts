@@ -18,9 +18,6 @@ export interface Filters {
 export const STATE_TEXT: Record<ServiceRequestState, string> = {
   pending_collection: 'Por realizar', to_perform: 'Por realizar', arrival_registered: 'Llegada registrada', performed: 'Realizado', no_show: 'No acudió',
 };
-export const STATE_CLASS: Record<ServiceRequestState, string> = {
-  pending_collection: 'text-ink', to_perform: 'text-ink', arrival_registered: 'text-mint', performed: 'text-mint', no_show: 'text-error',
-};
 
 export const NO_FILTERS: Filters = { person: 'todas', state: 'todos', from: '', to: '' };
 

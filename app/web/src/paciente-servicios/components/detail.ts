@@ -3,6 +3,9 @@
 import { el } from '../../ui/dom.js';
 import { addHours } from '../../ui/days.js';
 import { formatDate, formatMoney, formatTime } from '../../ui/format.js';
+import { ACTION_QUIET, FIELD_ERROR } from '../../ui/look-form.js';
+import { docAside } from '../../paciente-comun/doc.js';
+import { RESULT_BLOCK } from '../../paciente-comun/look-servicios.js';
 import { lineWhen } from '../../paciente-comun/purchase.js';
 import { firstName } from '../../paciente-comun/records.js';
 import { lowerFirst } from '../../paciente-comun/texts.js';
@@ -27,11 +30,11 @@ function note(r: ServiceRow): string {
 function result(r: ServiceRow): HTMLElement | undefined {
   if (state.showing !== r.key) return undefined;
   const res = state.results[r.key];
-  const body: Node[] = [el('h3', { class: 'font-semibold', text: 'Resultado', attrs: { id: 'result-title', tabindex: '-1' } })];
+  const body: Node[] = [el('h3', { class: 'text-lg font-semibold', text: 'Resultado', attrs: { id: 'result-title', tabindex: '-1' } })];
   if (res === undefined) body.push(el('p', { class: 'text-ink-soft', text: 'Cargando el resultado…' }));
-  else if (res === null) body.push(el('p', { class: 'text-error', text: 'No se pudo cargar el resultado. Intente de nuevo.', attrs: { role: 'alert' } }));
+  else if (res === null) body.push(el('p', { class: FIELD_ERROR, text: 'No se pudo cargar el resultado. Intente de nuevo.', attrs: { role: 'alert' } }));
   else body.push(el('p', { text: res.summary ?? 'Resultado disponible.' }), el('p', { class: 'text-sm text-ink-soft', text: `Realizado por ${res.technician ?? 'el laboratorio'}. Folio ${r.folio}.` }));
-  return el('section', { class: 'flex flex-col gap-1 rounded-md bg-mint-bg p-3', attrs: { 'aria-labelledby': 'result-title' } }, body);
+  return el('section', { class: RESULT_BLOCK, attrs: { 'aria-labelledby': 'result-title' } }, body);
 }
 
 export function detail(r: ServiceRow): HTMLElement {
@@ -41,13 +44,9 @@ export function detail(r: ServiceRow): HTMLElement {
     ['Técnico', technicianText(r, false)], ['Realización', STATE_TEXT[r.state]], ['Llegada', arrival(r)], ['Pago', paid],
     ['Resultado', r.resultAvailable ? 'Listo para ver e imprimir' : r.state === 'no_show' ? 'No hay: el servicio no se realizó' : 'Se genera al realizarse el servicio'],
   ];
-  const parts: Node[] = [
-    el('div', { class: 'flex flex-wrap items-baseline justify-between gap-2' }, [el('h2', { class: 'text-xl font-semibold', text: r.service, attrs: { id: 'detail-title', tabindex: '-1' } }), el('span', { class: 'text-sm text-ink-soft', text: `Folio ${r.folio}` })]),
-    el('dl', {}, rows.map(([k, v]) => el('div', { class: 'flex flex-wrap justify-between gap-x-4 border-b border-line-soft py-2' }, [el('dt', { class: 'text-ink-soft', text: k }), el('dd', { class: 'font-medium', text: v })]))),
-    el('p', { class: 'text-sm', text: note(r) }),
-  ];
+  const extra: Node[] = [el('p', { class: 'mt-2.5 text-sm leading-snug text-ink-soft', text: note(r) })];
   const res = result(r);
-  if (res) parts.push(res);
-  parts.push(el('a', { class: 'inline-flex min-h-11 items-center self-start rounded-md border border-line px-4 py-2 font-medium', text: 'Ver comprobante de compra', attrs: { href: `/final/paciente/servicios-comprobante.html?folio=${encodeURIComponent(r.folio)}` } }));
-  return el('aside', { class: 'flex flex-col gap-3 rounded-lg border border-line-soft p-5', attrs: { 'aria-labelledby': 'detail-title' } }, parts);
+  if (res) extra.push(res);
+  extra.push(el('a', { class: `${ACTION_QUIET} mt-1.5`, text: 'Ver comprobante de compra', attrs: { href: `/final/paciente/servicios-comprobante.html?folio=${encodeURIComponent(r.folio)}` } }));
+  return docAside({ label: r.service, title: r.service, titleId: 'detail-title', folio: `Folio ${r.folio}`, rows }, extra);
 }
