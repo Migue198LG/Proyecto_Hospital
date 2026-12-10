@@ -59,7 +59,7 @@ const PAID_NEXT = 'Preséntese en recepción con su identificación el día de l
 
 function outcome(r: PublicPaymentResult): HTMLElement {
   if (r.outcome === 'matched') return message('ok', `Pago registrado${r.paidAt ? ` (${formatDateTime(r.paidAt)})` : ''}. ${PAID_NEXT}`);
-  if (r.outcome === 'late') return notice('warn', [`El pago llegó después del plazo: la cita no se reactiva y se le reembolsa el 100 %, ${formatMoney(r.amount)}.`], { attrs: { role: 'status' } });
+  if (r.outcome === 'late') return notice('warn', [`${r.status === 'canceled' ? 'La cita ya estaba cancelada: el pago no la reactiva' : 'El pago llegó después del plazo: la cita no se reactiva'} y se le reembolsa el 100 %, ${formatMoney(r.amount)}.`], { attrs: { role: 'status' } });
   if (r.outcome === 'duplicate') return notice('info', [ALREADY_PAID], { attrs: { role: 'status' } });
   return message('error', 'No se pudo completar el pago. No se realizó ningún cargo; puede intentarlo de nuevo antes del plazo.');
 }
