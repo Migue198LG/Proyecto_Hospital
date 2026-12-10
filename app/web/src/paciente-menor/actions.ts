@@ -1,11 +1,11 @@
 // Owner: team front-paciente (UI-P12). Other teams change this file only through a reviewed PR. xd
 // The health writes of the guardian (D-61; D-67): one at a time, each with its result or its failure visible and announced. xd
 import type { HealthProfile } from '../../../shared/contract.js';
-import { api } from '../api.js';
+import { api, ApiClientError, isLost } from '../api.js';
+import { openReasonDialog, UNKNOWN_RESULT } from '../paciente-comun/reason-dialog.js';
 import type { ModalDialog } from '../ui/dialog.js';
 import type { AllergyActions } from './components/allergies.js';
 import type { MeasureActions } from './components/measure.js';
-import { openRemoveDialog } from './components/remove-dialog.js';
 import { writeFailure } from './errors.js';
 import { firstName, history, state, valueOf, type Measure } from './state.js';
 import { MEASURE_HELP, parseMeasure, showMeasure } from './texts.js';
@@ -32,9 +32,11 @@ function invalid(ctx: Ctx, form: Form, text: string, focusId: string): void {
 
 // target: the inline form that is saved, or the modal that keeps its error inside and closes when the write succeeds. xd
 function write(ctx: Ctx, target: Form | ModalDialog, focusId: string, call: () => Promise<HealthProfile>, done: string): void {
-  if (state.busy) return;
-  const label = typeof target === 'string' ? undefined : target.confirm.textContent;
-  if (typeof target !== 'string') { target.confirm.textContent = 'Eliminando…'; target.confirm.disabled = true; }
+  if (state.busy) {
+    if (typeof target !== 'string') target.setError('Se está guardando otro cambio. Intente de nuevo en un momento.');
+    return;
+  }
+  if (typeof target !== 'string') target.setBusy('Eliminando…');
   state.busy = true;
   state.notice = undefined;
   ctx.say('Guardando…');
@@ -51,7 +53,6 @@ function write(ctx: Ctx, target: Form | ModalDialog, focusId: string, call: () =
     })
     .catch((error: unknown) => {
       state.busy = false;
-      if (typeof target !== 'string') { target.confirm.textContent = label ?? null; target.confirm.disabled = false; }
       const f = writeFailure(error);
       switch (f.kind) {
         case 'ended':
@@ -63,10 +64,11 @@ function write(ctx: Ctx, target: Form | ModalDialog, focusId: string, call: () =
           ctx.say(state.notice.text);
           return ctx.reload();
         case 'field': {
-          const text = `No se pudo guardar. ${f.text}`;
+          // With no answer the write may have been saved, so the text does not say it was not (D-145). xd
+          const text = isLost(error) ? f.text : `No se pudo guardar. ${f.text}`;
           if (typeof target === 'string') return invalid(ctx, target, text, focusId);
+          target.setBusy();
           target.setError(text);
-          ctx.say(text);
           return ctx.update();
         }
       }
@@ -108,16 +110,21 @@ export function healthActions(ctx: Ctx): MeasureActions & AllergyActions {
       const allergy = state.health?.allergies.find((x) => x.allergyId === allergyId);
       const minor = state.minor;
       if (!allergy || !minor) return;
-      openRemoveDialog(allergy, minor, (raw, dialog) => {
-        const reason = raw.trim();
-        if (!reason) {
-          const text = 'Escriba el motivo para eliminarla.';
-          dialog.setError(text);
-          ctx.say(text);
-          dialog.root.querySelector<HTMLElement>('#reason')?.focus();
-          return;
-        }
-        write(ctx, dialog, 'reason', () => api.withdrawAllergy(allergyId, { reason }, ctx.id), `Se eliminó la alergia ${allergy.description}; queda en su historial.`);
+      openReasonDialog({
+        title: `¿Eliminar la alergia «${allergy.description}»?`,
+        text: `Dejará de aparecer entre las alergias de ${firstName(minor)}. No se borra: queda en su historial con el motivo que escriba.`,
+        placeholder: 'Por ejemplo: ya no la tiene',
+        invalid: 'Escriba el motivo para eliminarla.',
+        onConfirm: (reason, dialog) => {
+          // D-145: with no answer the result is unknown, so the profile is read before telling it. xd
+          const call = (): Promise<HealthProfile> => api.withdrawAllergy(allergyId, { reason }, ctx.id).catch(async (error: unknown) => {
+            if (!isLost(error)) throw error;
+            const profile = await api.health(ctx.id).catch(() => { throw new ApiClientError({ code: 'INTERNAL_ERROR', message: UNKNOWN_RESULT }, true); });
+            if (profile.allergies.some((x) => x.allergyId === allergyId && x.active)) throw error;
+            return profile;
+          });
+          write(ctx, dialog, 'reason', call, `Se eliminó la alergia ${allergy.description}; queda en su historial.`);
+        },
       });
     },
   };
