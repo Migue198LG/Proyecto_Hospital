@@ -7,6 +7,7 @@ import { LINK_ACTION } from '../ui/look-form.js';
 import { INTRO_PORTAL, TITLE_PORTAL } from '../ui/look-frame.js';
 import { COLS, DOC_WRAP, FORM, MORE_ACTIONS, TOP } from '../paciente-comun/look.js';
 import { more } from '../paciente-comun/more.js';
+import { freeKind } from '../paciente-comun/free.js';
 import { flowSteps } from '../paciente-comun/steps.js';
 import { refundPolicy, statusLabelLg } from '../paciente-comun/texts.js';
 import type { Appointment } from '../paciente-comun/records.js';
@@ -23,8 +24,8 @@ export interface ViewActions extends PaymentActions {
   onRetry: () => void;
 }
 
-function title(): string {
-  if (state.phase === 'free') return 'Su cita de seguimiento está agendada';
+function title(a: Appointment): string {
+  if (state.phase === 'free') return `Su cita de ${freeKind(a)} está agendada`;
   if (state.phase === 'paid') return state.justPaid ? 'Pago verificado: su cita está pagada' : 'Su cita está pagada';
   return state.phase === 'expired' ? 'Su cita se canceló por falta de pago' : 'Su cita está agendada: falta pagarla';
 }
@@ -54,7 +55,7 @@ export function render(main: HTMLElement, people: SessionPatient[], a: ViewActio
   const steps = flowSteps('Pasos para agendar', [{ name: people.length > 1 ? 'Persona, médico y horario' : 'Médico y horario' }, { name: 'Revisión' }], 2);
   const parts: Node[] = [
     el('div', { class: TOP }, [
-      el('div', {}, [el('h1', { class: TITLE_PORTAL, text: title(), attrs: { id: 'title', tabindex: '-1' } }), el('p', { class: INTRO_PORTAL, text: `Folio ${appt.folio}.` })]),
+      el('div', {}, [el('h1', { class: TITLE_PORTAL, text: title(appt), attrs: { id: 'title', tabindex: '-1' } }), el('p', { class: INTRO_PORTAL, text: `Folio ${appt.folio}.` })]),
       el('div', { class: '-mt-2' }, [statusLabelLg(appt)]),
     ]),
     pendingPhase() ? payment(appt, a) : settled(appt),

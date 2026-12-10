@@ -69,7 +69,7 @@ if (frame) {
       }
       saveBooking({
         patientId: p.patientId, personName: p.name, specialtyId: sp.id, specialty: sp.name, price: state.kase ? 0 : sp.price,
-        doctorId: doc.id, doctor: doc.name, day: state.day, start: state.hour, caseId: state.kase ? caseId : '',
+        doctorId: doc.id, doctor: doc.name, day: state.day, start: state.hour, caseId: state.kase ? caseId : '', freeReason: state.kase?.reason,
       });
       location.href = `/final/paciente/agendar-revision.html${state.kase ? `?caso=${encodeURIComponent(caseId)}` : ''}`;
     },

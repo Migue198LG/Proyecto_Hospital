@@ -1,5 +1,5 @@
 // Owner: team front-paciente (UI-P04). Other teams change this file only through a reviewed PR.
-// The body once the payment is settled: paid, free follow-up (D-80) or cancelled for lack of payment (D-24).
+// The body once the payment is settled: paid, free (D-80) or cancelled for lack of payment (D-24).
 import { el } from '../../ui/dom.js';
 import { addHours } from '../../ui/days.js';
 import { formatDate, formatDateTime, formatMoney, formatTime } from '../../ui/format.js';
@@ -7,6 +7,7 @@ import { ACTION_PRIMARY } from '../../ui/look-form.js';
 import { notice } from '../../ui/notice.js';
 import { FACT_ROW } from '../../paciente-comun/look.js';
 import { firstName, type Appointment } from '../../paciente-comun/records.js';
+import { freeCost } from '../../paciente-comun/free.js';
 import { more } from '../../paciente-comun/more.js';
 import { lowerFirst } from '../../paciente-comun/texts.js';
 import { state } from '../state.js';
@@ -32,7 +33,7 @@ export function settled(a: Appointment): HTMLElement {
   if (state.phase === 'free') {
     const o = a.freeOrigin;
     return el('ul', { class: 'flex flex-col pt-2' }, [
-      item('Costo', el('p', { text: `Sin costo: es la cita de seguimiento del caso ${o?.folio ?? ''}, ligada a esa cita. No hay línea de captura ni pago.` })),
+      item('Costo', el('p', { text: `${freeCost(o?.reason, o?.folio ?? '')}${o?.reason === 'no_show' ? '' : ', ligada a esa cita'}. No hay línea de captura ni pago.` })),
       item('Llegada', el('p', { text: `${win}, en recepción, con una identificación oficial. Después, la cita se marca «No acudió» y ya no hay otra cita sin costo.` })),
       item('Si cancela', el('p', { text: 'Puede cancelarla en «Citas» antes de su inicio, sin reembolso, y pierde la cita sin costo.' })),
     ]);

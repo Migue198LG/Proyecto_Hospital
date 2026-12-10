@@ -8,6 +8,7 @@ import { formatDay, formatMoney, formatTime } from '../ui/format.js';
 import { ACTION_PRIMARY, ACTION_QUIET } from '../ui/look-form.js';
 import { docAside } from '../paciente-comun/doc.js';
 import { ACTION_BAR_AFTER_ALERT, COLS, DOC_WRAP, FORM, MTOTAL, TOP } from '../paciente-comun/look.js';
+import { kindOf } from '../paciente-comun/free.js';
 import { flowSteps } from '../paciente-comun/steps.js';
 import type { BookingDraft } from '../paciente-comun/draft.js';
 import { alert } from './components/alert.js';
@@ -34,7 +35,7 @@ function primary(d: BookingDraft, a: ViewActions): HTMLElement {
     return link;
   }
   if (state.outcome === 'pending') return el('a', { class: ACTION_PRIMARY, text: 'Ver mis citas', attrs: { href: '/final/paciente/citas.html' } });
-  const go = button(state.sending ? 'Confirmando…' : d.caseId ? 'Confirmar cita de seguimiento' : 'Confirmar cita', a.onConfirm);
+  const go = button(state.sending ? 'Confirmando…' : d.caseId ? `Confirmar cita de ${kindOf(d.freeReason)}` : 'Confirmar cita', a.onConfirm);
   go.id = 'confirm';
   if (state.sending) go.setAttribute('aria-disabled', 'true');
   return go;
@@ -48,7 +49,7 @@ export function render(main: HTMLElement, people: SessionPatient[], d: BookingDr
   const parts: Node[] = [
     el('div', { class: TOP }, [heading('Revisión', 'Revise los datos de su consulta y confirme la cita.', 'portal')]),
     facts(d, person),
-    el('p', { class: 'border-t-2 border-line pt-6 text-md text-ink-soft', text: d.caseId ? 'Al confirmar se crea su cita de seguimiento sin costo, ligada a su cita original y al caso.' : 'Al confirmar se crea la cita y su línea de captura. Todavía no se cobra nada.' }),
+    el('p', { class: 'border-t-2 border-line pt-6 text-md text-ink-soft', text: d.caseId ? `Al confirmar se crea su cita de ${kindOf(d.freeReason)} sin costo, ligada a su cita original${d.freeReason === 'no_show' ? '' : ' y al caso'}.` : 'Al confirmar se crea la cita y su línea de captura. Todavía no se cobra nada.' }),
   ];
   const notice = alert(d, person);
   if (notice) parts.push(notice);
