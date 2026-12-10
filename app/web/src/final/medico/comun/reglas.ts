@@ -55,3 +55,7 @@ export const pastListed = (a: Appt): boolean => a.status >= 5 && a.status <= 8;
 
 /** Consultas can highlight this appointment: it is today's or still «Por cerrar» (Consultas lists no future day). xd */
 export const listedToday = (a: Appt, today: string): boolean => toClose(a) || a.localDate === today;
+
+/** The next consultation of today (D-122): arrival registered, not started, not over yet. xd */
+export const nextToStart = (today: Appt[]): Appt | undefined =>
+  today.find((a) => a.arrivedAt !== null && a.state === 'not_started' && !isPast(a.end));

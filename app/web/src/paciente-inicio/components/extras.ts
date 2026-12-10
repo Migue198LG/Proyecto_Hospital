@@ -7,7 +7,7 @@ import { formatDateTime } from '../../ui/format.js';
 import { LINK_ACTION } from '../../ui/look-form.js';
 import { ROW, ROW_END, ROW_NAME, ROWS, statusChip } from '../../ui/look-list.js';
 import { NOTICE } from '../../ui/notice.js';
-import { noteMore } from '../../paciente-comun/more.js';
+import { noteMore, switchText } from '../../paciente-comun/more.js';
 import { firstName } from '../../paciente-comun/records.js';
 import { lowerFirst, when } from '../../paciente-comun/texts.js';
 
@@ -27,12 +27,17 @@ export function casesNotice(list: FreeBenefitItem[], who: string): HTMLElement |
       el('a', { class: LINK_ACTION, text: 'Ver detalle del caso', attrs: { href: `/final/paciente/consulta-incompleta.html?caso=${encodeURIComponent(c.folio)}` } }),
     ]);
   });
-  return el('details', { class: NOTICE.warn }, [
+  // The canvas ends the summary with «Ver más / Ver menos», which switches as the details open. xd
+  const toggle = el('span', { class: 'inline-flex min-h-11 items-center text-base font-medium underline underline-offset-3', text: 'Ver más' });
+  const box = el('details', { class: NOTICE.warn }, [
     el('summary', { class: 'flex min-h-12 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-md font-semibold text-amber [&::-webkit-details-marker]:hidden' }, [
       el('span', { class: 'flex items-start gap-2.5' }, [icon('warning', { size: 22, class: 'mt-0.75' }), el('span', { text: head })]),
+      toggle,
     ]),
     el('ul', { class: 'mt-3 flex flex-col gap-2.5 border-t border-line-mid pt-3' }, items),
   ]);
+  switchText(box, toggle, 'Ver más', 'Ver menos');
+  return box;
 }
 
 export function minorsList(minors: SessionPatient[]): HTMLElement {

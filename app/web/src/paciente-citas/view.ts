@@ -8,12 +8,17 @@ import { formatDate, hospitalDay } from '../ui/format.js';
 import { ACTION_PRIMARY, ACTION_QUIET, LINK_ACTION } from '../ui/look-form.js';
 import { EMPTY, EMPTY_LINE, EMPTY_TITLE, ROWS, SECTION, SECTION_TITLE } from '../ui/look-list.js';
 import { notice } from '../ui/notice.js';
-import { COLS, DOC_WRAP, FORM, MORE_ACTIONS, TOP } from '../paciente-comun/look.js';
+import { COLS, FORM, MORE_ACTIONS, TOP } from '../paciente-comun/look.js';
 import { byStart, STATUS, type Appointment } from '../paciente-comun/records.js';
 import { detail } from './components/detail.js';
 import { filters } from './components/filters.js';
 import { row, type RowActions } from './components/row.js';
 import { rangeWrong, state, upcoming, type Filters } from './state.js';
+
+// The receipt column, wider than DOC_WRAP so «Comprobante de cita» and its folio fit in one row, once the list still fits beside it. xd
+const DOC_WIDE =
+  'min-w-0 max-w-full flex-[1_1_300px] min-[1120px]:basis-100 min-[1000px]:sticky min-[1000px]:top-[max(24px,calc(50vh_-_220px))] ' +
+  'min-[1000px]:max-h-[calc(100vh_-_48px)] min-[1000px]:max-w-100 min-[1000px]:overflow-auto';
 
 export interface ViewActions extends RowActions {
   onFilter: (key: keyof Filters, value: string) => void;
@@ -80,6 +85,6 @@ export function render(main: HTMLElement, self: SessionPatient, people: SessionP
     ]),
   );
   const columns: Node[] = [el('div', { class: FORM }, list)];
-  if (chosen) columns.push(el('div', { class: DOC_WRAP }, [detail(chosen, self, a.onPdf)]));
+  if (chosen) columns.push(el('div', { class: DOC_WIDE }, [detail(chosen, self, a.onPdf)]));
   main.replaceChildren(head, el('div', { class: COLS }, columns));
 }

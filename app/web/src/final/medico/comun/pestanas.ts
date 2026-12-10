@@ -53,4 +53,4 @@ export function tabs<T extends string>(p: TabsProps<T>): HTMLElement {
 
 /** The panel of the selected tab: same id as TabsProps.panelId, labelled by the selected tab. xd */
 export const tabPanel = (panelId: string, current: string, children: Node[]): HTMLElement =>
-  el('div', { attrs: { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(current) } }, children);
+  el('div', { class: 'flex flex-col gap-6 *:my-0', attrs: { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(current) } }, children);

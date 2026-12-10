@@ -20,7 +20,7 @@ export function hours(n: number, onHour: (m: number) => void): HTMLElement {
   else {
     const error = state.tried && state.hour === undefined ? { id: 'hour-error', text: 'Elija un horario para continuar.' } : undefined;
     const cards = starts.map((t) => radioCard({
-      name: 'hour', value: String(t), title: hourText(day, t), checked: t === state.hour, invalid: error?.id, variant: 'hour', onSelect: (v) => onHour(Number(v)),
+      name: 'hour', value: String(t), title: hourText(day, t), checked: t === state.hour, invalid: error?.id, variant: 'hour', chosenMark: 'Su elección', onSelect: (v) => onHour(Number(v)),
     }));
     parts.push(el('p', { class: SECTION_HELP_INDENT, text: 'Cada consulta dura 2 horas.' }), cardGroup('Horarios disponibles', cards, 'tiles3', error));
   }

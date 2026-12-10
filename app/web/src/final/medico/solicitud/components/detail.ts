@@ -5,10 +5,18 @@ import { el } from '../../../../ui/dom.js';
 import { requestStatus } from '../../comun/estado.js';
 import { dateTime, dateTimeInSentence } from '../../comun/fechas.js';
 import { note, statusLabel } from '../../comun/piezas.js';
+import { DD, DL_ROW, DT, ROWS, SECTION, SECTION_TITLE } from '../../../../ui/look-list.js';
 
-function item(term: string, value: Node | string, wide = false): HTMLElement {
-  return el('div', { class: wide ? 'sm:col-span-2' : '' }, [el('dt', { class: 'text-sm text-ink-soft', text: term }), el('dd', { class: 'font-medium' }, [value])]);
-}
+const item = (term: string, value: Node | string): HTMLElement =>
+  el('div', { class: DL_ROW }, [el('dt', { class: DT, text: term }), el('dd', { class: DD }, [value])]);
+
+/** A canvas section: its title and a list of terms. xd */
+const block = (id: string, title: string, items: HTMLElement[], after: HTMLElement[] = []): HTMLElement =>
+  el('section', { class: `${SECTION} *:my-0`, attrs: { 'aria-labelledby': id } }, [
+    el('h2', { class: SECTION_TITLE, text: title, attrs: { id } }),
+    el('dl', { class: `${ROWS} max-w-190` }, items),
+    ...after,
+  ]);
 
 // What the state means for the appointment; a pending request that no longer applies says so. xd
 function meaning(r: DoctorCancellationRequestItem): HTMLElement | null {
@@ -31,8 +39,12 @@ function decidedBy(r: DoctorCancellationRequestItem, decidedAt: string): string 
 }
 
 export function renderDetail(r: DoctorCancellationRequestItem): HTMLElement {
-  const items = [item('Enviada', dateTime(r.requestedAt)), item('Estado', statusLabel(requestStatus(r))), item('Motivo', r.reason, true)];
-  if (r.decidedAt) items.push(item('Decidió', decidedBy(r, r.decidedAt)));
-  if (r.rejectionReason) items.push(item('Motivo del rechazo', r.rejectionReason, true));
-  return el('div', {}, [el('dl', { class: 'my-4 grid gap-4 sm:grid-cols-2' }, items), ...[meaning(r)].filter((n): n is HTMLElement => n !== null)]);
+  const reply = [item('Respuesta', statusLabel(requestStatus(r)))];
+  if (r.decidedAt) reply.push(item('Respondió', decidedBy(r, r.decidedAt)));
+  if (r.rejectionReason) reply.push(item('Motivo del rechazo', r.rejectionReason));
+  return el('div', { class: 'flex flex-col gap-6 *:my-0' }, [
+    block('solicitud-cita', 'Cita', [item('Paciente', r.patient), item('Folio de la cita', r.folio), item('Fecha y hora', dateTime(r.startAt))]),
+    block('solicitud-enviada', 'Su solicitud', [item('Enviada', dateTime(r.requestedAt)), item('Motivo', r.reason)]),
+    block('solicitud-respuesta', 'Respuesta de recepción', reply, [meaning(r)].filter((n): n is HTMLElement => n !== null)),
+  ]);
 }
