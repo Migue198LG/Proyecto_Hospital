@@ -3,12 +3,14 @@
 import type {
   AccountStateResponse,
   AppointmentStatusLogItem,
+  CashierBuyer,
   CatalogChangeLogItem,
   ConsultationHistoryLogItem,
   LogPage,
   PatientRecord,
   PatientTicket,
   ReceptionistAccountItem,
+  ServicePurchaseTicket,
 } from '../../shared/contract.js';
 import { enc, post, request } from './api.js';
 
@@ -40,5 +42,9 @@ export const adminApi = {
   catalogLog: (f: LogFilter) => request<LogPage<CatalogChangeLogItem>>(`/api/staff/admin/logs/catalog?${logQuery(f)}`),
   // Patient ticket (D-113; D-147): reception and the administrator xd
   patientTicket: (patientId: number) => request<PatientTicket>(`/api/staff/tickets/patients/${enc(patientId)}`),
+  // Patients and customers without an account by name, to choose whose ticket to issue (D-151)
+  ticketCustomers: (q: string) => request<CashierBuyer[]>(`/api/staff/tickets/customers?q=${enc(q)}`),
+  walkInTicket: (customerId: number) => request<PatientTicket>(`/api/staff/tickets/walk-ins/${enc(customerId)}`),
+  purchaseTicket: (folio: string) => request<ServicePurchaseTicket>(`/api/staff/tickets/purchases/${enc(folio)}`),
   patientRecord: (patientId: number) => request<PatientRecord>(`/api/staff/admin/records/patients/${enc(patientId)}`),
 };

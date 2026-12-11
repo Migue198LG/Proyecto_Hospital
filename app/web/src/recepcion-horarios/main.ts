@@ -33,8 +33,8 @@ if (frame) {
   function load(): void {
     state.status = 'loading';
     update();
-    Promise.all([api.specialties(), api.rooms()])
-      .then(([specialties, rooms]) => { state.specialties = specialties; state.rooms = rooms; state.status = 'ready'; })
+    Promise.all([api.specialties(), api.rooms(), api.roomOccupancy()])
+      .then(([specialties, rooms, occupancy]) => { Object.assign(state, { specialties, rooms, occupancy, status: 'ready' }); })
       .catch((error: unknown) => { state.status = 'failed'; state.loadError = errorText(error); live.textContent = state.loadError; })
       .finally(update);
   }
@@ -86,6 +86,8 @@ if (frame) {
       });
       state.blocks = r.blocks;
       state.draft = undefined;
+      // The saved blocks now hold their rooms for the next doctor; a failed refresh only leaves the marks as they were
+      state.occupancy = await api.roomOccupancy().catch(() => state.occupancy);
       state.done = `Horario guardado desde el ${formatBirthDate(r.effectiveFrom)}: ${r.openedBlocks} bloque(s) nuevos y ${r.closedBlocks} cerrados.`;
       live.textContent = state.done;
     } catch (error) {

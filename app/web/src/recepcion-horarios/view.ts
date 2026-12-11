@@ -25,13 +25,13 @@ function editor(d: DraftBlock[], a: ViewActions): HTMLElement {
   save.disabled = state.sending;
   const parts: HTMLElement[] = [
     el('h2', { class: INLINE_TITLE, text: 'Nuevo horario semanal' }),
-    el('p', { class: 'text-sm text-ink-soft', text: 'Escriba el horario completo. Matutino de 07:00 a 14:00 y vespertino de 14:00 a 21:00; cada bloque dura al menos dos horas y usa un solo consultorio por turno.' }),
+    el('p', { class: 'text-sm text-ink-soft', text: 'Arme el horario completo. Matutino de 7:00 a. m. a 2:00 p. m. y vespertino de 2:00 p. m. a 9:00 p. m.; cada bloque dura al menos dos horas (una consulta) y usa un solo consultorio por turno. Los consultorios que otro médico ocupa a esas horas lo indican.' }),
     el('ol', { class: 'flex flex-col gap-4' }, d.map((b, i) => blockEditor(b, i, state.rooms, a.onChange, () => a.onRemove(i)))),
     el('div', {}, [button('Agregar bloque', a.onAdd, false)]),
   ];
   if (state.errors.draft) parts.push(el('p', { class: FIELD_ERROR, text: state.errors.draft, attrs: { role: 'alert' } }));
   parts.push(
-    el('div', { class: 'w-56' }, [field({ id: 'from', label: 'Aplica desde', type: 'date', value: state.effectiveFrom, error: state.errors.effectiveFrom, onInput: (v) => { state.effectiveFrom = v; } })]),
+    el('div', { class: 'w-56' }, [field({ id: 'from', label: 'Aplica desde', type: 'date', value: state.effectiveFrom, error: state.errors.effectiveFrom, onInput: (v) => { state.effectiveFrom = v; a.onChange(); } })]),
     el('div', { class: FIELD_MAX }, [field({ id: 'reason', label: 'Motivo (opcional)', value: state.reason, onInput: (v) => { state.reason = v; } })]),
   );
   if (state.errors.server) parts.push(message('error', state.errors.server));

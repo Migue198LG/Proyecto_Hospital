@@ -5,6 +5,7 @@ import type {
   ArrivalItem,
   ArrivalRegistryItem,
   BookFreeAppointmentRequest,
+  CashierBuyer,
   ChangeScheduleRequest,
   ChangeScheduleResponse,
   DecideCancellationRequest,
@@ -26,6 +27,9 @@ import type {
   RegisterStaffResponse,
   RegisterTechnicianRequest,
   RegisterTechnicianResponse,
+  RegisterWalkInRequest,
+  RegisterWalkInResponse,
+  RoomOccupancyItem,
   RoomOption,
   ScheduleBlockItem,
   ServiceCheckInRequest,
@@ -68,6 +72,8 @@ export const receptionApi = {
   registerTechnician: (body: RegisterTechnicianRequest) => post<RegisterTechnicianResponse>('/api/staff/registration/technicians', body),
   registerPatient: (body: RegisterPatientByReceptionRequest) =>
     post<RegisterPatientByReceptionResponse>('/api/staff/registration/patients', body),
+  // A customer without an account, after the name search found nobody (UI-R07, D-58, D-70)
+  registerWalkIn: (body: RegisterWalkInRequest) => post<RegisterWalkInResponse>('/api/staff/registration/walk-ins', body),
   // Services bought at the hospital: registered by reception, paid at the cash desk (D-83; D-144) xd
   servicePurchases: () => request<ServicePurchaseStatus[]>('/api/staff/reception/service-purchases'),
   // Moves a service whose collection expired to another hour: same folio and frozen price (D-109) xd
@@ -80,6 +86,9 @@ export const receptionApi = {
     post<FreeAppointmentResponse>(`/api/staff/appointments/${enc(folio)}/free-appointment`, body),
   // Doctors' weekly schedules by blocks (D-141: a change that strands appointments is rejected) xd
   rooms: () => request<RoomOption[]>('/api/staff/reception/rooms'),
+  // Patients and walk-in customers by name (or e-mail, or a walk-in's telephone), to choose who buys services
+  buyers: (q: string) => request<CashierBuyer[]>(`/api/staff/reception/buyers?q=${enc(q)}`),
+  roomOccupancy: () => request<RoomOccupancyItem[]>('/api/staff/reception/rooms/occupancy'),
   schedule: (doctorId: number) => request<ScheduleBlockItem[]>(`/api/staff/reception/doctors/${enc(doctorId)}/schedule`),
   changeSchedule: (doctorId: number, body: ChangeScheduleRequest) =>
     request<ChangeScheduleResponse>(`/api/staff/reception/doctors/${enc(doctorId)}/schedule`,

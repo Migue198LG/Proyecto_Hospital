@@ -160,7 +160,7 @@ describe('doctor consultations (MED-22, D-57)', () => {
 describe('appointment receipt PDF (D-52, D-76, UI-P05)', () => {
   it('a paid appointment gives a PDF that starts with %PDF and carries the folio', async () => {
     const cookie = await login('paciente.demo@correo.demo');
-    const folio = await bookFor(cookie, 10);
+    const folio = await bookFor(cookie, 11);
     const paid = await call('POST', `/api/appointments/${folio}/payment`, { cookie, key: KEY, body: {} });
     assert.equal(paid.status, 200, JSON.stringify(paid.body));
     const r = await call('GET', `/api/appointments/${folio}/receipt.pdf`, { cookie });
@@ -185,7 +185,7 @@ describe('appointment receipt PDF (D-52, D-76, UI-P05)', () => {
 
   it('an unpaid appointment is 409 RECEIPT_NOT_AVAILABLE and a foreign or unknown folio is 404', async () => {
     const cookie = await login('paciente.demo@correo.demo');
-    const b = await call('POST', '/api/appointments', { cookie, body: { doctorId: 4, specialtyId: 3, startAt: startOn(15) } });
+    const b = await call('POST', '/api/appointments', { cookie, body: { doctorId: 4, specialtyId: 3, startAt: startOn(16) } });
     assert.equal(b.status, 201, JSON.stringify(b.body));
     const folio: string = b.body.folio;
     const unpaid = await call('GET', `/api/appointments/${folio}/receipt.pdf`, { cookie });

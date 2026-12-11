@@ -3,7 +3,7 @@
 // least 120 minutes, two blocks of one shift may not overlap or touch and no break is imposed (D-127), room conflict D-73, past dates) so the screens can be built. Every
 // simulated doctor starts with a seeded weekly schedule that follows its shift and days. It does NOT prove the SQL (that is espanol/DB/pruebas/prueba_horarios.sql) and it
 // knows no appointments, so it never rejects a change for stranding appointments. xd
-import type { ChangeScheduleRequest, ChangeScheduleResponse, RoomOption, ScheduleBlockItem } from '../shared/contract.js';
+import type { ChangeScheduleRequest, ChangeScheduleResponse, RoomOccupancyItem, RoomOption, ScheduleBlockItem } from '../shared/contract.js';
 import { AppError } from './errors.js';
 import * as mocks from './mocks.js';
 
@@ -68,6 +68,16 @@ export function listBlocks(doctorId: number): ScheduleBlockItem[] {
     .filter((b) => b.doctorId === doctorId && (b.to === null || b.to >= today))
     .sort((a, b) => a.weekday - b.weekday || a.start - b.start || a.blockId - b.blockId)
     .map(item);
+}
+
+// Every doctor's open blocks with the room, as GET /api/staff/reception/rooms/occupancy lists them
+export function listOccupancy(): RoomOccupancyItem[] {
+  const today = localToday();
+  const names = new Map(mocks.listSpecialties().flatMap((s) => mocks.listDoctors(s.id)).map((d) => [d.id, d.name]));
+  return blocks
+    .filter((b) => b.to === null || b.to >= today)
+    .sort((a, b) => a.roomId - b.roomId || a.weekday - b.weekday || a.start - b.start)
+    .map((b) => ({ roomId: b.roomId, doctorId: b.doctorId, doctor: names.get(b.doctorId) ?? '', weekday: b.weekday, startTime: hhmm(b.start), endTime: hhmm(b.end), validFrom: b.from, validTo: b.to }));
 }
 
 export function listRooms(): RoomOption[] {

@@ -59,6 +59,8 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   CASHIER_ACTOR_UNAVAILABLE: { sqlNumber: 51037, status: 500, message: 'La cuenta del cajero de la demostración no está disponible.' },
   BUYER_NOT_FOUND: { sqlNumber: 51038, status: 404, message: 'El comprador no existe.' },
   TICKET_PATIENT_NOT_FOUND: { status: 404, message: 'El paciente no existe.' },
+  TICKET_CUSTOMER_NOT_FOUND: { sqlNumber: 51372, status: 404, message: 'El cliente sin cuenta no existe.' },
+  TICKET_PURCHASE_NOT_FOUND: { sqlNumber: 51373, status: 404, message: 'No existe una compra de servicios con ese folio.' },
   IMMUTABLE_RECORD: { sqlNumber: 51039, status: 409, message: 'Este registro ya no se puede cambiar ni borrar.' },
   // Online payment (SPEC-012, M3); the numbers are the PROVISIONAL block 51110-51119 of 014_pagos_en_linea.sql xd
   PAYMENT_KEY_REUSED: { sqlNumber: 51110, status: 422, message: 'Esta solicitud de pago ya se usó con otros datos.' },
@@ -83,6 +85,8 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorInfo> = {
   CONSULTATION_REQUIRED_FIELDS: { sqlNumber: 51145, status: 422, message: 'Para cerrar la consulta faltan diagnóstico, tratamiento, duración o desenlace.' },
   INCOMPLETE_DECLARATION_NOT_ALLOWED: { sqlNumber: 51146, status: 422, message: 'No se puede declarar incompleta esta consulta.' },
   CONSULTATION_PRESCRIPTION_NOT_FOUND: { sqlNumber: 51147, status: 404, message: 'La receta no existe.' },
+  WALK_IN_ALREADY_REGISTERED: { sqlNumber: 51370, status: 409, message: 'Este cliente ya está registrado: búsquelo por su nombre y elíjalo.' },
+  WALK_IN_GUARDIAN_RULE: { sqlNumber: 51371, status: 422, message: 'Un menor se registra solo con su tutor presente, que debe ser mayor de edad; un adulto se registra sin tutor.' },
   PRESCRIPTION_IMMUTABLE: { sqlNumber: 51150, status: 409, message: 'Una receta emitida no se puede cambiar ni borrar.' },
   CONSULTATION_BEFORE_START: { sqlNumber: 51151, status: 422, message: 'La consulta no puede empezar ni cerrarse antes de la hora programada.' },
   // Administrator catalogs (SPEC-017, 011_catalogos_admin.sql) xd

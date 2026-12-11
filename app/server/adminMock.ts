@@ -244,7 +244,15 @@ const patientsForSale = [
   { id: 1, fullName: 'Paciente Demo Adulto', email: 'paciente.demo@correo.demo' },
   { id: 2, fullName: 'Paciente Demo Menor', email: null },
 ];
-const walkIns = [{ id: 1, fullName: 'Cliente Demo Sin Cuenta', phone: '5552001001' }];
+const walkIns = [{ id: 1, fullName: 'Cliente Demo Sin Cuenta', phone: '5552001001', birthDate: '1990-01-01' }];
+
+// Mock of usp_registrar_cliente_sin_cuenta: the same full name and date of birth is already registered (51286)
+export function registerWalkIn(fullName: string, birthDate: string, phone: string | null): { customerId: number } {
+  if (walkIns.some((w) => w.fullName.toLowerCase() === fullName.toLowerCase() && w.birthDate === birthDate)) throw new AppError('WALK_IN_ALREADY_REGISTERED');
+  const customerId = Math.max(...walkIns.map((w) => w.id)) + 1;
+  walkIns.push({ id: customerId, fullName, phone: phone ?? '', birthDate });
+  return { customerId };
+}
 
 // A folio that exists as an issued prescription gives its medication lines; any other folio gives no rows (the route answers PRESCRIPTION_NOT_FOUND) xd
 export function findPrescription(folio: string): CashierPrescription | null {

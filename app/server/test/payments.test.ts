@@ -125,7 +125,7 @@ describe('who may pay (SPEC-012/CA-06 over HTTP)', () => {
 
   it('the guardian of a linked minor pays for the minor with patientId 2', async () => {
     const cookie = await patient();
-    const folio = await book(cookie, { patientId: 2, doctorId: 3, specialtyId: 2, hour: 10 });
+    const folio = await book(cookie, { patientId: 2, doctorId: 3, specialtyId: 2, hour: 11 });
     const r = await pay(folio, cookie, KEY_1, { patientId: 2 });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.outcome, 'matched');
@@ -174,7 +174,7 @@ describe('the request (validation before the data)', () => {
 describe('the simulated payment (D-38, D-24, D-50)', () => {
   it('approved before the deadline, the same key returns the stored result, another key is a duplicate, and the detail shows paid with its receipt', async () => {
     const cookie = await patient();
-    const folio = await book(cookie, { doctorId: 1, specialtyId: 1, hour: 10 });
+    const folio = await book(cookie, { doctorId: 1, specialtyId: 1, hour: 11 });
     const before = await call('GET', `/api/appointments/${folio}`, { cookie });
     assert.equal(before.status, 200);
     assert.equal(before.body.paymentState, 'issued');
@@ -215,7 +215,7 @@ describe('the simulated payment (D-38, D-24, D-50)', () => {
 
   it('a payment after the deadline is late: the appointment is not reactivated and the full amount is refunded (D-24)', async () => {
     const cookie = await patient();
-    const folio = await book(cookie, { doctorId: 4, specialtyId: 3, hour: 15 });
+    const folio = await book(cookie, { doctorId: 4, specialtyId: 3, hour: 14 });
     // The mock keeps the objects it lists: move the deadline into the past, as if the 8 hours had gone by xd
     const held = mocks.listPatientAppointments(1).find((a) => a.folio === folio)!;
     held.paymentDeadline = toOffsetIso(new Date(Date.now() - 60_000));
@@ -301,7 +301,7 @@ describe('payment state is kept apart from the appointment status (regressions o
 
   it('an appointment that was never paid, canceled and then paid, is a late payment refunded in full (D-24)', async () => {
     const cookie = await patient();
-    const folio = await book(cookie, { doctorId: 4, specialtyId: 3, hour: 17 });
+    const folio = await book(cookie, { doctorId: 4, specialtyId: 3, hour: 14 });
     assert.equal((await cancel(folio, cookie)).status, 200);
     const r = await pay(folio, cookie, KEY_1);
     assert.equal(r.body.outcome, 'late');

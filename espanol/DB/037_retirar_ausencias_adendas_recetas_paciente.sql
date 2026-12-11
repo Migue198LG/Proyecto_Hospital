@@ -37,6 +37,8 @@ RETURN
        AND x.fecha_local <= ISNULL(b.fecha_vigencia_fin, '99991231')
        AND x.inicio_local >= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_inicio), CAST(x.fecha_local AS datetime2(3)))
        AND x.fin_local <= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_fin), CAST(x.fecha_local AS datetime2(3)))
+       -- Consultas seguidas desde el inicio del bloque (D-127, 043): solo inicios a 0, 120, 240... minutos de su hora de inicio xd
+       AND DATEDIFF(second, b.hora_inicio, x.hora_local) % 7200 = 0
     JOIN dbo.consultorio AS c
         ON c.id_consultorio = b.id_consultorio AND c.activo = 1
     JOIN dbo.turno AS t

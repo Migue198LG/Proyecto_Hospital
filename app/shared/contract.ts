@@ -77,6 +77,10 @@ export type ErrorCode =
   | 'CONSULTATION_REQUIRED_FIELDS'
   | 'INCOMPLETE_DECLARATION_NOT_ALLOWED'
   | 'CONSULTATION_PRESCRIPTION_NOT_FOUND'
+  | 'WALK_IN_ALREADY_REGISTERED'
+  | 'WALK_IN_GUARDIAN_RULE'
+  | 'TICKET_CUSTOMER_NOT_FOUND'
+  | 'TICKET_PURCHASE_NOT_FOUND'
   | 'PRESCRIPTION_IMMUTABLE'
   | 'CONSULTATION_BEFORE_START'
   | 'CATALOG_VALIDATION'
@@ -722,6 +726,33 @@ export interface RegisterPatientByReceptionResponse {
   hasAccount: boolean;
   fullName: string;
   initialPassword: string | null;
+}
+/** POST /api/staff/registration/walk-ins: reception records a customer without an account (UI-R07, D-58, D-70); a minor only with the guardian present */
+export interface RegisterWalkInRequest {
+  firstName: string;
+  lastNamePaternal: string;
+  lastNameMaternal?: string | null;
+  gender: PatientGender;
+  birthDate: string;
+  /** Exactly one of phone and contactEmail for an adult; at most one for a minor. */
+  phone?: string | null;
+  contactEmail?: string | null;
+  /** Required for a minor, refused for an adult. */
+  guardian?: {
+    firstName: string;
+    lastNamePaternal: string;
+    lastNameMaternal?: string | null;
+    gender: PatientGender;
+    birthDate: string;
+    relationship: string;
+    phone?: string | null;
+    contactEmail?: string | null;
+  } | null;
+}
+export interface RegisterWalkInResponse {
+  customerId: number;
+  fullName: string;
+  isMinor: boolean;
 }
 /** POST /api/auth/register (public): adult self-registration; a conflict never says which value clashed (PROVISIONAL, no enumeration of CURP or e-mail) xd */
 export interface RegisterPatientRequest {
@@ -1488,11 +1519,27 @@ export interface PatientRecord {
 }
 /** GET /api/staff/tickets/patients/:id (reception and administrator, D-113; D-147): what the patient already paid for services and medications, summed (fn_ticket_paciente). No payments, sale details or clinical content */
 export interface PatientTicket {
+  /** Whose ticket: a patient, or a customer without an account (D-151); patientId is then the walk-in customer's id. Absent means patient. */
+  customerKind?: 'patient' | 'walk_in';
   patientId: number;
   patientName: string;
   issuedAt: string;
   lines: Array<{ kind: 'service' | 'medication'; reference: string; itemName: string; quantity: number; unitPrice: number; lineTotal: number; createdAt: string }>;
   total: number;
+}
+/** GET /api/staff/tickets/purchases/:folio (D-151, 045): the ticket of one service purchase, with what is paid and what is still due at the cashier */
+export interface ServicePurchaseTicket {
+  folio: string;
+  registeredAt: string;
+  customer: string;
+  customerKind: 'patient' | 'walk_in';
+  /** Pendiente de cobro | Cobro vencido | Cobrada | No acudió */
+  status: string;
+  issuedAt: string;
+  lines: Array<{ service: string; laboratory: string; startAt: string; endAt: string; quantity: number; unitPrice: number; lineTotal: number; paid: boolean; receipt: string | null }>;
+  total: number;
+  paidTotal: number;
+  dueTotal: number;
 }
 /** GET /api/staff/admin/logs/catalog?from=&to=&serviceId=&page=&pageSize= (ADM-28: service catalog changes, insert-only) */
 export interface CatalogChangeLogItem {
@@ -1600,6 +1647,22 @@ export interface RoomOption {
   code: string;
   name: string;
   floor: number | null;
+}
+
+/** GET /api/staff/reception/rooms/occupancy: every open schedule block (in force or scheduled) of every doctor, so reception sees which rooms are taken (D-73) */
+export interface RoomOccupancyItem {
+  roomId: number;
+  doctorId: number;
+  /** The doctor's name with title, as reception reads it. */
+  doctor: string;
+  /** 1 Monday to 7 Sunday. */
+  weekday: number;
+  /** 'HH:MM' local. */
+  startTime: string;
+  endTime: string;
+  /** 'YYYY-MM-DD'. */
+  validFrom: string;
+  validTo: string | null;
 }
 
 /** GET /api/staff/doctor/prescriptions?from=&to=&q=&page=&pageSize= (the signed-in doctor's whole history of issued prescriptions, newest first, D-122, D-142; no 30-day limit) */

@@ -18,13 +18,17 @@ import type {
   RegisterStaffResponse,
   RegisterTechnicianRequest,
   RegisterTechnicianResponse,
+  RegisterWalkInRequest,
+  RegisterWalkInResponse,
 } from '../../shared/contract.js';
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, sql } from '../db.js';
 import {
   PROC_ENABLE_PATIENT_PORTAL, PROC_FORMER_MINOR_ACTIVATE, PROC_FORMER_MINOR_LOOKUP, PROC_REGISTER_PATIENT_RECEPTION, PROC_REGISTER_PATIENT_SELF, PROC_REGISTER_STAFF, PROC_REGISTER_TECHNICIAN,
+  PROC_REGISTER_WALK_IN,
 } from '../dbNames.js';
+import { registerWalkIn } from '../adminMock.js';
 import { AppError, toApiError } from '../errors.js';
 import * as mock from '../identityMock.js';
 import * as minorsMock from '../minorsMock.js';
@@ -253,6 +257,91 @@ registrationRouter.post('/staff/registration/patients', requireStaffRole('recept
     r = { patientId: Number(row.patientId), accountId: row.accountId === null ? null : Number(row.accountId), hasAccount: Boolean(row.hasAccount), fullName: String(row.fullName) };
   }
   const body: RegisterPatientByReceptionResponse = { ...r, initialPassword };
+  noStore(res);
+  res.status(201).json(body);
+});
+
+// Whole years between a date of birth and today, both 'YYYY-MM-DD'
+function ageOn(birthDate: string, today: string): number {
+  const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4));
+  return today.slice(5) < birthDate.slice(5) ? years - 1 : years;
+}
+
+const oneContact = (phoneValue: string | null, emailValue: string | null): number => (phoneValue ? 1 : 0) + (emailValue ? 1 : 0);
+
+// The same rules as usp_registrar_cliente_sin_cuenta (044), so the front desk reads which one failed
+export function parseWalkInBody(b: Record<string, unknown>, today = localToday()): RegisterWalkInRequest {
+  const gender = genderOf(b.gender);
+  if (gender === null) throw new AppError('VALIDATION_ERROR', 'Elija el género del cliente.');
+  const out: RegisterWalkInRequest = {
+    firstName: text(b.firstName, 60)!,
+    lastNamePaternal: text(b.lastNamePaternal, 60)!,
+    lastNameMaternal: text(b.lastNameMaternal, 60, false),
+    gender,
+    birthDate: birthDateOf(b.birthDate),
+    phone: phone(b.phone),
+    contactEmail: email(b.contactEmail, false),
+    guardian: null,
+  };
+  const minor = ageOn(out.birthDate, today) < 18;
+  const contacts = oneContact(out.phone ?? null, out.contactEmail ?? null);
+  if (contacts > 1) throw new AppError('VALIDATION_ERROR', 'Deje un solo medio de contacto: teléfono o correo.');
+  const g = b.guardian === undefined || b.guardian === null ? null : bodyOf(b.guardian);
+  if (!minor) {
+    if (g) throw new AppError('WALK_IN_GUARDIAN_RULE', 'Un cliente adulto se registra sin tutor.');
+    if (contacts === 0) throw new AppError('VALIDATION_ERROR', 'Escriba un medio de contacto: teléfono o correo.');
+    return out;
+  }
+  if (!g) throw new AppError('WALK_IN_GUARDIAN_RULE', 'Un menor se registra solo con su tutor presente: escriba los datos del tutor.');
+  const guardianGender = genderOf(g.gender);
+  if (guardianGender === null) throw new AppError('VALIDATION_ERROR', 'Elija el género del tutor.');
+  out.guardian = {
+    firstName: text(g.firstName, 60)!,
+    lastNamePaternal: text(g.lastNamePaternal, 60)!,
+    lastNameMaternal: text(g.lastNameMaternal, 60, false),
+    gender: guardianGender,
+    birthDate: birthDateOf(g.birthDate),
+    relationship: text(g.relationship, 40)!,
+    phone: phone(g.phone),
+    contactEmail: email(g.contactEmail, false),
+  };
+  if (oneContact(out.guardian.phone ?? null, out.guardian.contactEmail ?? null) !== 1) throw new AppError('VALIDATION_ERROR', 'El tutor deja un solo medio de contacto: teléfono o correo.');
+  if (ageOn(out.guardian.birthDate, today) < 18) throw new AppError('WALK_IN_GUARDIAN_RULE', 'El tutor debe ser mayor de edad.');
+  return out;
+}
+
+// POST /api/staff/registration/walk-ins: reception records a customer without an account after the name search found nobody (UI-R07, D-58, D-70); no account
+registrationRouter.post('/staff/registration/walk-ins', requireStaffRole('receptionist'), async (req, res) => {
+  const w = parseWalkInBody(bodyOf(req.body));
+  const name = fullName({ firstName: w.firstName, lastNamePaternal: w.lastNamePaternal, lastNameMaternal: w.lastNameMaternal ?? null });
+  let body: RegisterWalkInResponse;
+  if (config.useMocks) {
+    body = { ...registerWalkIn(name, w.birthDate, w.phone ?? null), fullName: name, isMinor: w.guardian !== null };
+  } else {
+    const g = w.guardian;
+    const date = (v: string | undefined) => (v ? new Date(`${v}T00:00:00Z`) : null);
+    const [rows] = await execProc<Record<string, unknown>>(PROC_REGISTER_WALK_IN, {
+      hash_token: { type: sql.VarBinary(32), value: req.sessionTokenHash },
+      nombre: { type: sql.NVarChar(4000), value: w.firstName },
+      apellido_paterno: { type: sql.NVarChar(4000), value: w.lastNamePaternal },
+      apellido_materno: { type: sql.NVarChar(4000), value: w.lastNameMaternal ?? null },
+      genero: { type: sql.VarChar(100), value: w.gender },
+      fecha_nacimiento: { type: sql.Date, value: date(w.birthDate) },
+      telefono: { type: sql.VarChar(100), value: w.phone ?? null },
+      correo_contacto: { type: sql.NVarChar(4000), value: w.contactEmail ?? null },
+      tutor_nombre: { type: sql.NVarChar(4000), value: g?.firstName ?? null },
+      tutor_apellido_paterno: { type: sql.NVarChar(4000), value: g?.lastNamePaternal ?? null },
+      tutor_apellido_materno: { type: sql.NVarChar(4000), value: g?.lastNameMaternal ?? null },
+      tutor_genero: { type: sql.VarChar(100), value: g?.gender ?? null },
+      tutor_fecha_nacimiento: { type: sql.Date, value: date(g?.birthDate) },
+      tutor_telefono: { type: sql.VarChar(100), value: g?.phone ?? null },
+      tutor_correo: { type: sql.NVarChar(4000), value: g?.contactEmail ?? null },
+      parentesco: { type: sql.NVarChar(4000), value: g?.relationship ?? null },
+    });
+    const row = rows?.[0];
+    if (!row) throw new AppError('INTERNAL_ERROR');
+    body = { customerId: Number(row.customerId), fullName: String(row.fullName), isMinor: Boolean(row.isMinor) };
+  }
   noStore(res);
   res.status(201).json(body);
 });

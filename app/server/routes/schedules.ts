@@ -3,11 +3,11 @@
 // hospital network; each route then runs session and role (D-41). The actor always comes from the session (the procedures resolve it from the token hash and re-check
 // the role). Two blocks of one shift may not overlap or touch (D-127). xd
 import { Router } from 'express';
-import type { ChangeScheduleRequest, ChangeScheduleResponse, RoomOption, ScheduleBlockItem } from '../../shared/contract.js';
+import type { ChangeScheduleRequest, ChangeScheduleResponse, RoomOccupancyItem, RoomOption, ScheduleBlockItem } from '../../shared/contract.js';
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, query, sql } from '../db.js';
-import { PROC_CHANGE_DOCTOR_SCHEDULE, VIEW_DOCTOR_SCHEDULE, VIEW_RECEPTION_ROOMS } from '../dbNames.js';
+import { PROC_CHANGE_DOCTOR_SCHEDULE, VIEW_ADMIN_DOCTOR_SCHEDULES, VIEW_DOCTOR_SCHEDULE, VIEW_RECEPTION_ROOMS } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import { clientAddress } from '../network.js';
 import * as mock from '../scheduleMock.js';
@@ -71,6 +71,21 @@ schedulesRouter.get('/reception/rooms', requireStaffRole('receptionist'), async 
   if (config.useMocks) return res.json(mock.listRooms());
   const rows = await query<Record<string, unknown>>(`SELECT roomId, code, name, floor FROM ${VIEW_RECEPTION_ROOMS} ORDER BY code`);
   const list: RoomOption[] = rows.map((r) => ({ roomId: Number(r.roomId), code: String(r.code), name: String(r.name), floor: r.floor === null ? null : Number(r.floor) }));
+  res.json(list);
+});
+
+// GET /api/staff/reception/rooms/occupancy: every doctor's open blocks (in force or scheduled) with the room and the doctor's name, so the editor marks the taken
+// rooms (D-73). Inactive doctors' blocks are listed too, because usp_cambiar_horario_doctor still counts them. The procedure keeps the final word (51191).
+schedulesRouter.get('/reception/rooms/occupancy', requireStaffRole('receptionist'), async (_req, res) => {
+  if (config.useMocks) return res.json(mock.listOccupancy());
+  const rows = await query<Record<string, unknown>>(
+    `SELECT h.roomId, h.doctorId, a.doctor, h.[weekday], h.startTime, h.endTime, h.validFrom, h.validTo FROM ${VIEW_DOCTOR_SCHEDULE} AS h `
+      + `JOIN ${VIEW_ADMIN_DOCTOR_SCHEDULES} AS a ON a.blockId = h.blockId WHERE h.isCurrent = 1 OR h.isFuture = 1 ORDER BY h.roomId, h.[weekday], h.startTime`,
+  );
+  const list: RoomOccupancyItem[] = rows.map((r) => ({
+    roomId: Number(r.roomId), doctorId: Number(r.doctorId), doctor: String(r.doctor), weekday: Number(r.weekday), startTime: String(r.startTime).slice(0, 5),
+    endTime: String(r.endTime).slice(0, 5), validFrom: String(r.validFrom), validTo: text(r.validTo),
+  }));
   res.json(list);
 });
 

@@ -79,8 +79,8 @@ describe('public payment: lookup and pay (D-139)', () => {
   let readOnly: { folio: string; reference: string };
   let toPay: { folio: string; reference: string };
   before(async () => {
-    readOnly = await booked(1, 1, 10);
-    toPay = await booked(4, 3, 15);
+    readOnly = await booked(1, 1, 11);
+    toPay = await booked(4, 3, 16);
   });
 
   it('lookup answers exactly four keys, no store, and needs no session', async () => {

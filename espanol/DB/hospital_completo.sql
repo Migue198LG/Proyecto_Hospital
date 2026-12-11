@@ -42,6 +42,10 @@
 --   039_red_sesiones.sql xd
 --   040_contrasena_temporal.sql xd
 --   041_medico_paciente_publico.sql xd
+--   042_personal_demo.sql xd
+--   043_rejilla_consultas_consecutivas.sql xd
+--   044_registro_cliente_sin_cuenta.sql xd
+--   045_ticket_cliente_y_compra.sql xd
 -- Uso: abra este archivo en SSMS y ejecútelo completo (F5), o con sqlcmd: xd
 --   sqlcmd -S <servidor> -U <usuario> -P <contraseña> -C -I -i hospital_completo.sql xd
 -- Crea la base Hospital desde cero; para repetir la carga use antes 000_reiniciar_base.sql. xd
@@ -1669,6 +1673,8 @@ RETURN
        AND x.fecha_local <= ISNULL(b.fecha_vigencia_fin, '99991231')
        AND x.inicio_local >= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_inicio), CAST(x.fecha_local AS datetime2(3)))
        AND x.fin_local <= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_fin), CAST(x.fecha_local AS datetime2(3)))
+       -- Consultas seguidas desde el inicio del bloque (D-127, 043): solo inicios a 0, 120, 240... minutos de su hora de inicio xd
+       AND DATEDIFF(second, b.hora_inicio, x.hora_local) % 7200 = 0
     JOIN dbo.consultorio AS c
         ON c.id_consultorio = b.id_consultorio AND c.activo = 1
     JOIN dbo.turno AS t
@@ -3070,70 +3076,70 @@ CREATE TABLE #b_plan
 INSERT INTO #b_plan (k, estado, pac, doc, dmin, hhmm, h, pg, caso, tipo, parcial, repl, rej) VALUES
     -- Atendidas (6) xd
     (1, 6, 'HEOL', 'DOC-MGE-00014', 20, '09:00', NULL, 1, NULL, NULL, 0, 0, 0),
-    (2, 6, 'HEOL', 'DOC-GIN-00010', 45, '08:00', NULL, 1, NULL, NULL, 0, 0, 0),
-    (3, 6, 'RASJ', 'DOC-CAR-00004', 12, '15:00', NULL, 1, NULL, NULL, 0, 0, 1),
-    (4, 6, 'RASJ', 'DOC-MGE-00017', 40, '10:00', NULL, 1, NULL, NULL, 0, 0, 0),
-    (5, 6, 'CAVE', 'DOC-NEF-00018', 9, '08:30', NULL, 1, NULL, NULL, 0, 0, 0),
+    (2, 6, 'HEOL', 'DOC-GIN-00010', 45, '07:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (3, 6, 'RASJ', 'DOC-CAR-00004', 12, '14:00', NULL, 1, NULL, NULL, 0, 0, 1),
+    (4, 6, 'RASJ', 'DOC-MGE-00017', 40, '09:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (5, 6, 'CAVE', 'DOC-NEF-00018', 9, '07:00', NULL, 1, NULL, NULL, 0, 0, 0),
     (6, 6, 'CAVE', 'DOC-MGE-00014', 33, '11:00', NULL, 1, NULL, NULL, 0, 0, 0),
-    (7, 6, 'BATH', 'DOC-ONC-00030', 15, '10:00', NULL, 1, NULL, NULL, 0, 0, 1),
+    (7, 6, 'BATH', 'DOC-ONC-00030', 15, '09:00', NULL, 1, NULL, NULL, 0, 0, 1),
     (8, 6, 'BATH', 'DOC-CAR-00003', 28, '16:00', NULL, 1, NULL, NULL, 0, 0, 0),
-    (9, 6, 'RIBC', 'DOC-DER-00005', 11, '09:30', NULL, 1, NULL, NULL, 0, 0, 0),
-    (10, 6, 'MECS', 'DOC-GIN-00009', 7, '14:30', NULL, 1, NULL, NULL, 0, 0, 0),
-    (11, 6, 'SAND', 'DOC-ORT-00036', 18, '07:30', NULL, 1, NULL, NULL, 0, 0, 1),
-    (12, 6, 'GART', 'DOC-ORT-00037', 25, '17:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (9, 6, 'RIBC', 'DOC-DER-00005', 11, '09:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (10, 6, 'MECS', 'DOC-GIN-00009', 7, '14:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (11, 6, 'SAND', 'DOC-ORT-00036', 18, '07:00', NULL, 1, NULL, NULL, 0, 0, 1),
+    (12, 6, 'GART', 'DOC-ORT-00037', 25, '16:00', NULL, 1, NULL, NULL, 0, 0, 0),
     (13, 6, 'HEOM', 'DOC-PED-00039', 14, '09:00', NULL, 1, NULL, NULL, 0, 0, 0),
-    (15, 6, 'MOPI', 'DOC-PED-00040', 21, '15:30', NULL, 1, NULL, NULL, 0, 0, 0),
-    (16, 6, 'RIBS', 'DOC-PED-00041', 16, '08:00', NULL, 1, NULL, NULL, 0, 0, 1),
+    (15, 6, 'MOPI', 'DOC-PED-00040', 21, '14:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (16, 6, 'RIBS', 'DOC-PED-00041', 16, '07:00', NULL, 1, NULL, NULL, 0, 0, 1),
     (17, 6, 'RAAL', 'DOC-ORT-00035', 30, '14:00', NULL, 1, NULL, NULL, 0, 0, 0),
     (18, 6, 'SAGP', 'DOC-PED-00039', 35, '11:00', NULL, 1, NULL, NULL, 0, 0, 0),
-    (19, 6, 'IARB', 'DOC-PED-00040', 10, '16:30', NULL, 1, NULL, NULL, 0, 0, 0),
-    (20, 6, 'BAMD', 'DOC-NUT-00023', 24, '09:30', NULL, 1, NULL, NULL, 0, 0, 0),
-    (21, 6, 'IARA', 'DOC-NUT-00022', 13, '14:30', NULL, 1, NULL, NULL, 0, 0, 0),
-    (22, 6, 'CARF', 'DOC-OFT-00028', 19, '10:00', NULL, 1, NULL, NULL, 0, 0, 0),
-    (23, 6, 'PALR', 'DOC-MGE-00016', 60, '15:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (19, 6, 'IARB', 'DOC-PED-00040', 10, '16:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (20, 6, 'BAMD', 'DOC-NUT-00023', 24, '09:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (21, 6, 'IARA', 'DOC-NUT-00022', 13, '14:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (22, 6, 'CARF', 'DOC-OFT-00028', 19, '09:00', NULL, 1, NULL, NULL, 0, 0, 0),
+    (23, 6, 'PALR', 'DOC-MGE-00016', 60, '14:00', NULL, 1, NULL, NULL, 0, 0, 0),
     -- No acudio (7); las seis primeras tienen cita de reemplazo xd
     (24, 7, 'RIBC', 'DOC-CAR-00004', 6, '16:00', NULL, 1, NULL, NULL, 0, 1, 0),
     (25, 7, 'SAND', 'DOC-NEF-00019', 8, '14:00', NULL, 1, NULL, NULL, 0, 1, 0),
     (26, 7, 'CARF', 'DOC-GIN-00011', 5, '09:00', NULL, 1, NULL, NULL, 0, 1, 0),
-    (27, 7, 'MECS', 'DOC-NUT-00025', 4, '15:00', NULL, 1, NULL, NULL, 0, 1, 0),
-    (28, 7, 'RIBS', 'DOC-NUT-00023', 9, '10:00', NULL, 1, NULL, NULL, 0, 1, 0),
-    (29, 7, 'MOPI', 'DOC-OFT-00026', 3, '08:30', NULL, 1, NULL, NULL, 0, 1, 0),
-    (30, 7, 'BATH', 'DOC-OFT-00027', 22, '17:30', NULL, 1, NULL, NULL, 0, 0, 0),
+    (27, 7, 'MECS', 'DOC-NUT-00025', 4, '14:00', NULL, 1, NULL, NULL, 0, 1, 0),
+    (28, 7, 'RIBS', 'DOC-NUT-00023', 9, '09:00', NULL, 1, NULL, NULL, 0, 1, 0),
+    (29, 7, 'MOPI', 'DOC-OFT-00026', 3, '07:00', NULL, 1, NULL, NULL, 0, 1, 0),
+    (30, 7, 'BATH', 'DOC-OFT-00027', 22, '16:00', NULL, 1, NULL, NULL, 0, 0, 0),
     (31, 7, 'PALR', 'DOC-ONC-00031', 70, '09:00', NULL, 1, NULL, NULL, 0, 0, 0),
     -- Atencion incompleta (8) xd
     (32, 8, 'HEOL', 'DOC-MGE-00014', 2, '09:00', NULL, 1, 'aw', 'doctor', 1, 0, 0),
-    (33, 8, 'RASJ', 'DOC-MGE-00017', 3, '10:30', NULL, 1, 'aw', 'receptionist', 0, 0, 0),
-    (34, 8, 'CAVE', 'DOC-CAR-00003', 20, '10:00', NULL, 1, 'fu', 'doctor', 1, 1, 0),
+    (33, 8, 'RASJ', 'DOC-MGE-00017', 3, '09:00', NULL, 1, 'aw', 'receptionist', 0, 0, 0),
+    (34, 8, 'CAVE', 'DOC-CAR-00003', 20, '09:00', NULL, 1, 'fu', 'doctor', 1, 1, 0),
     (35, 8, 'BATH', 'DOC-NEF-00020', 26, '09:00', NULL, 1, 'fu', 'receptionist', 0, 1, 0),
     (36, 8, 'RIBC', 'DOC-MGE-00015', 17, '16:00', NULL, 1, 'fu', 'doctor', 1, 1, 0),
-    (37, 8, 'GART', 'DOC-GIN-00012', 31, '15:30', NULL, 1, 'fu', 'receptionist', 0, 1, 0),
-    (38, 8, 'HEOM', 'DOC-PED-00041', 23, '09:30', NULL, 1, 'fu', 'doctor', 1, 1, 0),
-    (39, 8, 'BAMD', 'DOC-PED-00039', 29, '08:30', NULL, 1, 'rf', 'doctor', 1, 0, 0),
-    (40, 8, 'IARA', 'DOC-ORT-00034', 34, '08:00', NULL, 1, 'rf', 'system', 1, 0, 0),
+    (37, 8, 'GART', 'DOC-GIN-00012', 31, '14:00', NULL, 1, 'fu', 'receptionist', 0, 1, 0),
+    (38, 8, 'HEOM', 'DOC-PED-00041', 23, '09:00', NULL, 1, 'fu', 'doctor', 1, 1, 0),
+    (39, 8, 'BAMD', 'DOC-PED-00039', 29, '07:00', NULL, 1, 'rf', 'doctor', 1, 0, 0),
+    (40, 8, 'IARA', 'DOC-ORT-00034', 34, '07:00', NULL, 1, 'rf', 'system', 1, 0, 0),
     (41, 8, 'RAAL', 'DOC-ORT-00035', 38, '16:00', NULL, 1, 'rf', 'doctor', 1, 0, 0),
-    (42, 8, 'MECS', 'DOC-ONC-00032', 44, '15:00', NULL, 1, 'rf', 'system', 1, 0, 0),
+    (42, 8, 'MECS', 'DOC-ONC-00032', 44, '14:00', NULL, 1, 'rf', 'system', 1, 0, 0),
     -- Canceladas por el doctor (5), aprobadas por recepcion xd
-    (43, 5, 'SAND', 'DOC-DER-00006', 5, '14:30', 44, 1, NULL, NULL, 0, 0, 0),
+    (43, 5, 'SAND', 'DOC-DER-00006', 5, '14:00', 44, 1, NULL, NULL, 0, 0, 0),
     (44, 5, 'RASJ', 'DOC-OFT-00029', 12, '16:00', 44, 1, NULL, NULL, 0, 0, 0),
     (45, 5, 'CARF', 'DOC-ORT-00037', 27, '18:00', 44, 1, NULL, NULL, 0, 0, 0),
     (46, 5, 'RIBS', 'DOC-PED-00040', 7, '14:00', 44, 1, NULL, NULL, 0, 0, 0),
-    (47, 5, 'SAGP', 'DOC-PED-00041', 19, '11:30', 44, 1, NULL, NULL, 0, 0, 0),
-    (48, 5, 'HEOL', 'DOC-DER-00008', 36, '17:00', -1, 1, NULL, NULL, 0, 0, 0),
+    (47, 5, 'SAGP', 'DOC-PED-00041', 19, '11:00', 44, 1, NULL, NULL, 0, 0, 0),
+    (48, 5, 'HEOL', 'DOC-DER-00008', 36, '16:00', -1, 1, NULL, NULL, 0, 0, 0),
     -- Canceladas por el paciente (4): cuatro ya pagadas y tres sin pago xd
     (49, 4, 'MECS', 'DOC-GIN-00009', 15, '16:00', 60, 1, NULL, NULL, 0, 0, 0),
-    (50, 4, 'RIBC', 'DOC-DER-00005', 32, '10:00', 30, 1, NULL, NULL, 0, 0, 0),
+    (50, 4, 'RIBC', 'DOC-DER-00005', 32, '09:00', 30, 1, NULL, NULL, 0, 0, 0),
     (51, 4, 'IARB', 'DOC-PED-00039', 26, '09:00', 60, 1, NULL, NULL, 0, 0, 0),
     (52, 4, 'BATH', 'DOC-NUT-00025', 8, '16:00', 10, 1, NULL, NULL, 0, 0, 0),
-    (53, 4, 'SAND', 'DOC-MGE-00016', 14, '14:30', NULL, 0, NULL, NULL, 0, 0, 0),
-    (54, 4, 'CAVE', 'DOC-ONC-00031', 22, '08:00', NULL, 0, NULL, NULL, 0, 0, 0),
-    (55, 4, 'MOPI', 'DOC-PED-00041', 37, '10:00', NULL, 0, NULL, NULL, 0, 0, 0),
+    (53, 4, 'SAND', 'DOC-MGE-00016', 14, '14:00', NULL, 0, NULL, NULL, 0, 0, 0),
+    (54, 4, 'CAVE', 'DOC-ONC-00031', 22, '07:00', NULL, 0, NULL, NULL, 0, 0, 0),
+    (55, 4, 'MOPI', 'DOC-PED-00041', 37, '09:00', NULL, 0, NULL, NULL, 0, 0, 0),
     -- Canceladas por falta de pago (3); la primera recibio un pago tardio xd
     (56, 3, 'RASJ', 'DOC-NEF-00018', 16, '11:00', NULL, 2, NULL, NULL, 0, 0, 0),
     (57, 3, 'CARF', 'DOC-OFT-00027', 10, '18:00', NULL, 0, NULL, NULL, 0, 0, 0),
-    (58, 3, 'GART', 'DOC-MGE-00017', 41, '12:00', NULL, 0, NULL, NULL, 0, 0, 0),
-    (59, 3, 'RAAL', 'DOC-ORT-00035', 11, '14:30', NULL, 0, NULL, NULL, 0, 0, 0),
-    (60, 3, 'BAMD', 'DOC-PED-00040', 5, '17:00', NULL, 0, NULL, NULL, 0, 0, 0),
-    (61, 3, 'PALR', 'DOC-ORT-00036', 55, '10:30', NULL, 0, NULL, NULL, 0, 0, 0);
+    (58, 3, 'GART', 'DOC-MGE-00017', 41, '11:00', NULL, 0, NULL, NULL, 0, 0, 0),
+    (59, 3, 'RAAL', 'DOC-ORT-00035', 11, '14:00', NULL, 0, NULL, NULL, 0, 0, 0),
+    (60, 3, 'BAMD', 'DOC-PED-00040', 5, '16:00', NULL, 0, NULL, NULL, 0, 0, 0),
+    (61, 3, 'PALR', 'DOC-ORT-00036', 55, '09:00', NULL, 0, NULL, NULL, 0, 0, 0);
 GO
 
 -- Resuelve fecha, consultorio y turno de cada cita pasada con fn_bloque_para_inicio (el primer dia valido desde dmin hacia atras) xd
@@ -4108,9 +4114,9 @@ GO
 -- Plan: tipo 'a' sin llegada; tipo 'b' con llegada y sin receta; dias hacia atras minimos y hora local de inicio xd
 CREATE TABLE #d_plan (k int NOT NULL PRIMARY KEY, tipo char(1) NOT NULL, pac char(4) NOT NULL, doc varchar(20) NOT NULL, dmin smallint NOT NULL, hhmm char(5) NOT NULL);
 INSERT INTO #d_plan (k, tipo, pac, doc, dmin, hhmm) VALUES
-    (1, 'a', 'SAND', 'DOC-OFT-00026', 1, '08:00'),
-    (2, 'a', 'BATH', 'DOC-NUT-00022', 1, '15:00'),
-    (3, 'b', 'CARF', 'DOC-DER-00006', 2, '15:00'),
+    (1, 'a', 'SAND', 'DOC-OFT-00026', 1, '07:00'),
+    (2, 'a', 'BATH', 'DOC-NUT-00022', 1, '14:00'),
+    (3, 'b', 'CARF', 'DOC-DER-00006', 2, '14:00'),
     (4, 'b', 'RIBC', 'DOC-ORT-00034', 2, '09:00');
 
 CREATE TABLE #d_c
@@ -14542,6 +14548,8 @@ RETURN
        AND x.fecha_local <= ISNULL(b.fecha_vigencia_fin, '99991231')
        AND x.inicio_local >= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_inicio), CAST(x.fecha_local AS datetime2(3)))
        AND x.fin_local <= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_fin), CAST(x.fecha_local AS datetime2(3)))
+       -- Consultas seguidas desde el inicio del bloque (D-127, 043): solo inicios a 0, 120, 240... minutos de su hora de inicio xd
+       AND DATEDIFF(second, b.hora_inicio, x.hora_local) % 7200 = 0
     JOIN dbo.consultorio AS c
         ON c.id_consultorio = b.id_consultorio AND c.activo = 1
     JOIN dbo.turno AS t
@@ -19285,6 +19293,8 @@ RETURN
        AND x.fecha_local <= ISNULL(b.fecha_vigencia_fin, '99991231')
        AND x.inicio_local >= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_inicio), CAST(x.fecha_local AS datetime2(3)))
        AND x.fin_local <= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_fin), CAST(x.fecha_local AS datetime2(3)))
+       -- Consultas seguidas desde el inicio del bloque (D-127, 043): solo inicios a 0, 120, 240... minutos de su hora de inicio xd
+       AND DATEDIFF(second, b.hora_inicio, x.hora_local) % 7200 = 0
     JOIN dbo.consultorio AS c
         ON c.id_consultorio = b.id_consultorio AND c.activo = 1
     JOIN dbo.turno AS t
@@ -21478,4 +21488,428 @@ GRANT EXECUTE ON OBJECT::dbo.usp_activar_cuenta_exmenor TO rol_portal_paciente;
 GRANT EXECUTE ON OBJECT::dbo.usp_habilitar_portal_paciente TO rol_portal_paciente;
 GO
 PRINT N'041_medico_paciente_publico: aplicada';
+GO
+
+-- ===== Origen: 042_personal_demo.sql ===== xd
+/*
+  042_personal_demo.sql xd
+  Datos de la demostracion de la 3a entrega: completa cinco cuentas activas de personal por rol (administrador, recepcionista y cajero; los doctores ya son 40) xd
+  Agrega 4 administradores (ADM-00002 a 00005), 3 recepcionistas (REC-00004 a 00006) y 3 cajeros (CAJ-00004 a 00006), con la misma contrasena publica de xd
+  demostracion de 007 (hash Argon2id, D-88) y sin cambio obligatorio de contrasena, para entrar directo en la demostracion. Los identificadores salen de las xd
+  secuencias de acceso de cada rol, como en 007. Datos ficticios. Se puede volver a correr: solo inserta a quien todavia no existe (por CURP) xd
+  No cambia tablas, columnas, procedimientos ni permisos xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- Personal nuevo; los administradores los da de alta el sistema, los recepcionistas ADM-00001 y los cajeros REC-00001, igual que en 007 xd
+CREATE TABLE #p042
+(
+    orden int NOT NULL, num_empleado varchar(20) NOT NULL, id_rol tinyint NOT NULL,
+    nombre nvarchar(60) NOT NULL, apellido_paterno nvarchar(60) NOT NULL, apellido_materno nvarchar(60) NOT NULL,
+    curp char(18) NOT NULL, correo nvarchar(254) NOT NULL, telefono varchar(20) NOT NULL, identificador varchar(20) NULL
+);
+INSERT INTO #p042 (orden, num_empleado, id_rol, nombre, apellido_paterno, apellido_materno, curp, correo, telefono) VALUES
+    (1,  'EMP-00061', 5, N'Ricardo', N'Benítez', N'Olvera', 'BEOR750312HDFNLCA1', N'ricardo.benitez@hospital.demo', '5541401011'),
+    (2,  'EMP-00062', 5, N'Silvia', N'Navarrete', N'Campos', 'NACS780519MDFVMLA2', N'silvia.navarrete@hospital.demo', '5541401022'),
+    (3,  'EMP-00063', 5, N'Arturo', N'Cisneros', N'Peralta', 'CIPA810726HDFSRRA3', N'arturo.cisneros@hospital.demo', '5541401033'),
+    (4,  'EMP-00064', 5, N'Gloria', N'Valdés', N'Ochoa', 'VAOG840903MDFLCLA4', N'gloria.valdes@hospital.demo', '5541401044'),
+    (5,  'EMP-00065', 3, N'Beatriz', N'Lozano', N'Ugalde', 'LOUB870110MDFZGTA5', N'beatriz.lozano@hospital.demo', '5541401055'),
+    (6,  'EMP-00066', 3, N'Óscar', N'Herrera', N'Mora', 'HEMO900217HDFRRSA6', N'oscar.herrera@hospital.demo', '5541401066'),
+    (7,  'EMP-00067', 3, N'Natalia', N'Cervantes', N'Rojo', 'CERN930424MDFRJTA7', N'natalia.cervantes@hospital.demo', '5541401077'),
+    (8,  'EMP-00068', 4, N'Felipe', N'Ordaz', N'Nieto', 'OANF860628HDFRTLA8', N'felipe.ordaz@hospital.demo', '5541401088'),
+    (9,  'EMP-00069', 4, N'Claudia', N'Rubio', N'Esparza', 'RUEC890808MDFBSLA9', N'claudia.rubio@hospital.demo', '5541401099'),
+    (10, 'EMP-00070', 4, N'Sergio', N'Medrano', N'Ruiz', 'MERS921015HDFDZRA0', N'sergio.medrano@hospital.demo', '5541401100');
+-- Quien ya existe no se vuelve a insertar xd
+DELETE p FROM #p042 p WHERE EXISTS (SELECT 1 FROM dbo.empleado e WHERE e.curp = p.curp OR e.numero_empleado = p.num_empleado);
+
+-- Identificadores por rol desde las secuencias de acceso, en el orden de la lista xd
+SELECT orden, NEXT VALUE FOR dbo.seq_acceso_recepcionista OVER (ORDER BY orden) AS n INTO #s_rec FROM #p042 WHERE id_rol = 3;
+SELECT orden, NEXT VALUE FOR dbo.seq_acceso_cajero OVER (ORDER BY orden) AS n INTO #s_caj FROM #p042 WHERE id_rol = 4;
+SELECT orden, NEXT VALUE FOR dbo.seq_acceso_administrador OVER (ORDER BY orden) AS n INTO #s_adm FROM #p042 WHERE id_rol = 5;
+UPDATE p SET identificador = 'REC-' + RIGHT('00000' + CAST(s.n AS varchar(5)), 5) FROM #p042 p JOIN #s_rec s ON s.orden = p.orden;
+UPDATE p SET identificador = 'CAJ-' + RIGHT('00000' + CAST(s.n AS varchar(5)), 5) FROM #p042 p JOIN #s_caj s ON s.orden = p.orden;
+UPDATE p SET identificador = 'ADM-' + RIGHT('00000' + CAST(s.n AS varchar(5)), 5) FROM #p042 p JOIN #s_adm s ON s.orden = p.orden;
+
+BEGIN TRANSACTION;
+DECLARE @ahora datetime2(3) = SYSUTCDATETIME();
+DECLARE @hoy date = CAST(dbo.fn_hora_local(@ahora) AS date);
+DECLARE @cta_adm int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'ADM-00001');
+DECLARE @cta_rec1 int = (SELECT id_cuenta_usuario FROM dbo.cuenta_usuario WHERE identificador_institucional = 'REC-00001');
+
+-- Cuentas con la contrasena publica de demostracion de 007 xd
+INSERT INTO dbo.cuenta_usuario (id_rol, correo_acceso, identificador_institucional, hash_contrasena, activo, fecha_creacion, debe_cambiar_contrasena)
+SELECT id_rol, NULL, identificador, '$argon2id$v=19$m=19456,t=2,p=1$fhQu09UXN3kVRrV/lrd/bA$MQkI5gIBGYCpw3ARpI/HlvST3SxzF7WbGMOfcvaDuQU', 1, DATEADD(month, -3, @ahora), 0
+FROM #p042 ORDER BY orden;
+
+-- Empleados xd
+INSERT INTO dbo.empleado (id_cuenta_usuario, numero_empleado, nombre, apellido_paterno, apellido_materno, curp, fecha_contratacion, correo_contacto, telefono, id_cuenta_registro, activo, fecha_creacion)
+SELECT c.id_cuenta_usuario, p.num_empleado, p.nombre, p.apellido_paterno, p.apellido_materno, p.curp, DATEADD(day, -(90 + p.orden), @hoy), p.correo, p.telefono,
+       CASE p.id_rol WHEN 5 THEN NULL WHEN 3 THEN @cta_adm ELSE @cta_rec1 END, 1, DATEADD(month, -3, @ahora)
+FROM #p042 p JOIN dbo.cuenta_usuario c ON c.identificador_institucional = p.identificador
+ORDER BY p.orden;
+
+-- Bitacora de cuentas: alta e identificador de cada cuenta, como en 007 xd
+INSERT INTO dbo.bitacora_evento_cuenta (id_cuenta_usuario, id_empleado, tipo_evento, valor_anterior, valor_nuevo, tipo_actor, id_cuenta_actor, ip_cliente, motivo, fecha_registro)
+SELECT c.id_cuenta_usuario, e.id_empleado, v.tipo, NULL,
+       CASE v.tipo WHEN 'account_created' THEN r.codigo ELSE c.identificador_institucional END,
+       CASE p.id_rol WHEN 5 THEN 'system' WHEN 3 THEN 'administrator' ELSE 'receptionist' END,
+       CASE p.id_rol WHEN 5 THEN NULL WHEN 3 THEN @cta_adm ELSE @cta_rec1 END,
+       '10.0.0.' + CAST(60 + p.orden AS varchar(3)), NULL, c.fecha_creacion
+FROM #p042 p
+JOIN dbo.cuenta_usuario c ON c.identificador_institucional = p.identificador
+JOIN dbo.empleado e ON e.id_cuenta_usuario = c.id_cuenta_usuario
+JOIN dbo.rol r ON r.id_rol = p.id_rol
+CROSS JOIN (VALUES ('account_created'), ('identifier_issued')) v(tipo);
+COMMIT TRANSACTION;
+
+DROP TABLE #p042, #s_rec, #s_caj, #s_adm;
+GO
+
+PRINT N'042_personal_demo: aplicada';
+GO
+
+-- ===== Origen: 043_rejilla_consultas_consecutivas.sql ===== xd
+/*
+  043_rejilla_consultas_consecutivas.sql xd
+  Las consultas de un bloque de horario van seguidas, sin traslaparse (D-127, D-32): en un bloque de 07:00 a 14:00 los inicios son 07:00, 09:00 y 11:00; en uno de xd
+  14:00 a 21:00, 14:00, 16:00 y 18:00. Antes el inicio podia caer en cualquier punto de la rejilla de 30 minutos (09:30, 10:00, 10:30...), asi que el paciente veia xd
+  horarios encimados del mismo medico. La regla vive en dbo.fn_bloque_para_inicio, que comparten los horarios libres (fn_horarios_doctor y lo que la usa: xd
+  usp_horarios_doctor, fn_horarios_especialidad, fn_proxima_fecha_doctor, fn_horarios_por_dia) y la validacion de todo agendado de consulta (usp_agendar_cita y xd
+  sus variantes de 005, la cita gratuita de reposicion de 029); por eso aplica igual en la pagina publica, en el portal del paciente, en recepcion y al reponer xd
+  Redefine dbo.fn_bloque_para_inicio (copia de 037 con una condicion mas: los minutos desde el inicio del bloque son multiplo de 120). Conserva firma, xd
+  SCHEMABINDING y columnas. Las citas ya guardadas no cambian. Se puede volver a correr. No cambia tablas, columnas ni permisos xd
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- Bloque, consultorio y turno que permiten una cita de 120 minutos con ese inicio; compartida por la agenda y los horarios xd
+-- Redefinida por 043 (D-127): el inicio cae en el inicio del bloque o 2, 4, 6... horas despues, para que las consultas de un bloque no se traslapen xd
+-- No revisa los estados activos xd
+CREATE OR ALTER FUNCTION dbo.fn_bloque_para_inicio (@id_doctor int, @inicio_utc datetime2(3))
+RETURNS TABLE
+WITH SCHEMABINDING
+AS
+RETURN
+(
+    SELECT TOP (1) b.id_bloque_horario, b.id_consultorio, t.id_turno
+    FROM (SELECT CAST(dbo.fn_hora_local(@inicio_utc) AS date) AS fecha_local,
+                 CAST(dbo.fn_hora_local(@inicio_utc) AS time(0)) AS hora_local,
+                 dbo.fn_hora_local(@inicio_utc) AS inicio_local,
+                 DATEADD(minute, 120, dbo.fn_hora_local(@inicio_utc)) AS fin_local) AS x
+    JOIN dbo.bloque_horario AS b
+        ON b.id_doctor = @id_doctor
+       AND b.dia_semana = dbo.fn_dia_semana_iso(x.fecha_local)
+       AND b.fecha_vigencia_inicio <= x.fecha_local
+       AND x.fecha_local <= ISNULL(b.fecha_vigencia_fin, '99991231')
+       AND x.inicio_local >= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_inicio), CAST(x.fecha_local AS datetime2(3)))
+       AND x.fin_local <= DATEADD(second, DATEDIFF(second, '00:00:00', b.hora_fin), CAST(x.fecha_local AS datetime2(3)))
+       -- Consultas seguidas desde el inicio del bloque (D-127): solo inicios a 0, 120, 240... minutos de su hora de inicio xd
+       AND DATEDIFF(second, b.hora_inicio, x.hora_local) % 7200 = 0
+    JOIN dbo.consultorio AS c
+        ON c.id_consultorio = b.id_consultorio AND c.activo = 1
+    JOIN dbo.turno AS t
+        ON t.permite_consultas = 1 AND t.cruza_medianoche = 0
+       AND x.inicio_local >= DATEADD(second, DATEDIFF(second, '00:00:00', t.hora_inicio), CAST(x.fecha_local AS datetime2(3)))
+       AND x.fin_local <= DATEADD(second, DATEDIFF(second, '00:00:00', t.hora_fin), CAST(x.fecha_local AS datetime2(3)))
+    ORDER BY b.id_bloque_horario, t.id_turno
+);
+GO
+
+PRINT N'043_rejilla_consultas_consecutivas: aplicada';
+GO
+
+-- ===== Origen: 044_registro_cliente_sin_cuenta.sql ===== xd
+/*
+  044_registro_cliente_sin_cuenta.sql
+  Recepción registra a un cliente sin cuenta nuevo desde «Compra de servicios» (UI-R07, D-58, D-70): primero lo busca por nombre y, si no aparece,
+  lo registra aquí. No crea cuenta. Un adulto deja un solo medio de contacto (teléfono o correo); un menor se registra solo con su tutor presente,
+  que también deja nombre, género, fecha de nacimiento, parentesco y un solo medio de contacto (el menor puede no dejar contacto propio).
+  Si ya existe un cliente sin cuenta con el mismo nombre completo y fecha de nacimiento, no se duplica: error 51370 y recepción lo elige de la búsqueda.
+  Crea dbo.usp_registrar_cliente_sin_cuenta_con_referencia y su envoltorio dbo.usp_registrar_cliente_sin_cuenta. Se puede volver a correr.
+  No cambia tablas ni columnas; agrega el permiso EXECUTE del envoltorio para la aplicación.
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- Registra al cliente sin cuenta (y a su tutor si es menor) con la sesión de la recepcionista; devuelve customerId y fullName
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_cliente_sin_cuenta_con_referencia
+    @hash_token binary(32),
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @genero varchar(100),
+    @fecha_nacimiento date,
+    @telefono varchar(100) = NULL,
+    @correo_contacto nvarchar(4000) = NULL,
+    @tutor_nombre nvarchar(4000) = NULL,
+    @tutor_apellido_paterno nvarchar(4000) = NULL,
+    @tutor_apellido_materno nvarchar(4000) = NULL,
+    @tutor_genero varchar(100) = NULL,
+    @tutor_fecha_nacimiento date = NULL,
+    @tutor_telefono varchar(100) = NULL,
+    @tutor_correo nvarchar(4000) = NULL,
+    @parentesco nvarchar(4000) = NULL,
+    @fecha_referencia datetime2(3) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ref datetime2(3), @hoy date, @rc int, @recurso nvarchar(255), @id_actor int, @rol varchar(20), @id_sesion bigint;
+    DECLARE @menor bit, @con_tutor bit, @id_tutor int, @id_cliente int;
+    DECLARE @propia bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    BEGIN TRY
+        SET @ref = ISNULL(@fecha_referencia, SYSUTCDATETIME());
+        EXEC dbo.usp_resolver_sesion @hash_token = @hash_token, @fecha_referencia = @ref, @id_cuenta = @id_actor OUTPUT, @rol = @rol OUTPUT, @id_sesion = @id_sesion OUTPUT;
+        IF @rol <> 'receptionist' THROW 51079, N'Su cuenta no puede hacer este cambio.', 1;
+        -- Limpieza: espacios de sobra fuera; vacío es NULL
+        SET @nombre = dbo.fn_texto_limpio(@nombre);
+        SET @apellido_paterno = dbo.fn_texto_limpio(@apellido_paterno);
+        SET @apellido_materno = NULLIF(dbo.fn_texto_limpio(@apellido_materno), N'');
+        SET @genero = NULLIF(LTRIM(RTRIM(@genero)), '');
+        SET @telefono = NULLIF(LTRIM(RTRIM(@telefono)), '');
+        SET @correo_contacto = LOWER(NULLIF(LTRIM(RTRIM(@correo_contacto)), N''));
+        SET @tutor_nombre = NULLIF(dbo.fn_texto_limpio(@tutor_nombre), N'');
+        SET @tutor_apellido_paterno = NULLIF(dbo.fn_texto_limpio(@tutor_apellido_paterno), N'');
+        SET @tutor_apellido_materno = NULLIF(dbo.fn_texto_limpio(@tutor_apellido_materno), N'');
+        SET @tutor_genero = NULLIF(LTRIM(RTRIM(@tutor_genero)), '');
+        SET @tutor_telefono = NULLIF(LTRIM(RTRIM(@tutor_telefono)), '');
+        SET @tutor_correo = LOWER(NULLIF(LTRIM(RTRIM(@tutor_correo)), N''));
+        SET @parentesco = NULLIF(dbo.fn_texto_limpio(@parentesco), N'');
+        SET @hoy = CAST(dbo.fn_hora_local(@ref) AS date);
+        SET @con_tutor = CASE WHEN COALESCE(@tutor_nombre, @tutor_apellido_paterno, @tutor_apellido_materno, @tutor_genero, @tutor_telefono, @tutor_correo, @parentesco) IS NOT NULL
+                                   OR @tutor_fecha_nacimiento IS NOT NULL THEN 1 ELSE 0 END;
+        -- Forma de la persona (51009)
+        IF @nombre IS NULL OR @nombre = N'' OR LEN(@nombre) > 60 OR @apellido_paterno IS NULL OR @apellido_paterno = N'' OR LEN(@apellido_paterno) > 60
+           OR LEN(ISNULL(@apellido_materno, N'')) > 60
+           OR @genero IS NULL OR @genero NOT IN ('female', 'male', 'other', 'undisclosed')
+           OR @fecha_nacimiento IS NULL OR @fecha_nacimiento > @hoy OR @fecha_nacimiento < '1900-01-01'
+           OR (@telefono IS NOT NULL AND (LEN(@telefono) > 20 OR @telefono COLLATE Latin1_General_BIN2 LIKE '%[^0-9 +-]%'))
+           OR (@correo_contacto IS NOT NULL AND (LEN(@correo_contacto) > 254 OR LEN(@correo_contacto) - LEN(REPLACE(@correo_contacto, N'@', N'')) <> 1
+               OR @correo_contacto NOT LIKE N'_%@_%._%' OR @correo_contacto COLLATE Latin1_General_BIN2 LIKE N'% %'))
+            THROW 51009, N'Los datos del cliente no son válidos.', 1;
+        IF @telefono IS NOT NULL AND @correo_contacto IS NOT NULL THROW 51009, N'Deje un solo medio de contacto: teléfono o correo.', 1;
+        SET @menor = CASE WHEN dbo.fn_edad_paciente(@fecha_nacimiento, @hoy) < 18 THEN 1 ELSE 0 END;
+        -- Un adulto: sin tutor y con un medio de contacto. Un menor: con su tutor presente (D-70)
+        IF @menor = 0 AND @con_tutor = 1 THROW 51371, N'Un cliente adulto se registra sin tutor.', 1;
+        IF @menor = 0 AND @telefono IS NULL AND @correo_contacto IS NULL THROW 51009, N'Escriba un medio de contacto: teléfono o correo.', 1;
+        IF @menor = 1 AND @con_tutor = 0 THROW 51371, N'Un menor se registra solo con su tutor presente: escriba los datos del tutor.', 1;
+        IF @menor = 1 AND (@tutor_nombre IS NULL OR LEN(@tutor_nombre) > 60 OR @tutor_apellido_paterno IS NULL OR LEN(@tutor_apellido_paterno) > 60
+           OR LEN(ISNULL(@tutor_apellido_materno, N'')) > 60
+           OR @tutor_genero IS NULL OR @tutor_genero NOT IN ('female', 'male', 'other', 'undisclosed')
+           OR @tutor_fecha_nacimiento IS NULL OR @tutor_fecha_nacimiento > @hoy OR @tutor_fecha_nacimiento < '1900-01-01'
+           OR @parentesco IS NULL OR LEN(@parentesco) > 40
+           OR (@tutor_telefono IS NOT NULL AND (LEN(@tutor_telefono) > 20 OR @tutor_telefono COLLATE Latin1_General_BIN2 LIKE '%[^0-9 +-]%'))
+           OR (@tutor_correo IS NOT NULL AND (LEN(@tutor_correo) > 254 OR LEN(@tutor_correo) - LEN(REPLACE(@tutor_correo, N'@', N'')) <> 1
+               OR @tutor_correo NOT LIKE N'_%@_%._%' OR @tutor_correo COLLATE Latin1_General_BIN2 LIKE N'% %')))
+            THROW 51009, N'Los datos del tutor no son válidos.', 1;
+        IF @menor = 1 AND (CASE WHEN @tutor_telefono IS NULL THEN 0 ELSE 1 END) + (CASE WHEN @tutor_correo IS NULL THEN 0 ELSE 1 END) <> 1
+            THROW 51009, N'El tutor deja un solo medio de contacto: teléfono o correo.', 1;
+        IF @menor = 1 AND dbo.fn_edad_paciente(@tutor_fecha_nacimiento, @hoy) < 18 THROW 51371, N'El tutor debe ser mayor de edad.', 1;
+        BEGIN TRANSACTION;
+        -- Un candado por persona (nombre completo y fecha de nacimiento) evita registrar dos veces al mismo cliente a la vez
+        SET @recurso = N'cliente_sin_cuenta_' + CONVERT(nvarchar(64), HASHBYTES('SHA2_256',
+            CONCAT(UPPER(@nombre), N'|', UPPER(@apellido_paterno), N'|', UPPER(ISNULL(@apellido_materno, N'')), N'|', CONVERT(char(10), @fecha_nacimiento, 23))), 2);
+        EXEC @rc = sys.sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @rc < 0 THROW 51010, N'La agenda está ocupada, intenta de nuevo.', 1;
+        -- La sesión de la recepcionista sigue vigente bajo el candado
+        IF NOT EXISTS (SELECT 1 FROM dbo.sesion_usuario AS s JOIN dbo.cuenta_usuario AS cu ON cu.id_cuenta_usuario = s.id_cuenta_usuario
+                       WHERE s.id_sesion_usuario = @id_sesion AND s.fecha_revocacion IS NULL AND cu.activo = 1)
+            THROW 51075, N'Su sesión venció. Inicie sesión de nuevo.', 1;
+        -- Mismo nombre completo y fecha de nacimiento, sin importar mayúsculas ni acentos: ya existe
+        IF EXISTS (SELECT 1 FROM dbo.cliente_sin_cuenta AS c WITH (UPDLOCK, HOLDLOCK)
+                   WHERE c.fecha_nacimiento = @fecha_nacimiento
+                     AND c.nombre COLLATE Latin1_General_CI_AI = @nombre COLLATE Latin1_General_CI_AI
+                     AND c.apellido_paterno COLLATE Latin1_General_CI_AI = @apellido_paterno COLLATE Latin1_General_CI_AI
+                     AND ISNULL(c.apellido_materno, N'') COLLATE Latin1_General_CI_AI = ISNULL(@apellido_materno, N'') COLLATE Latin1_General_CI_AI)
+            THROW 51370, N'Este cliente ya está registrado: búsquelo por su nombre y elíjalo.', 1;
+        IF @menor = 1
+        BEGIN
+            INSERT INTO dbo.tutor (id_cuenta_usuario, nombre, apellido_paterno, apellido_materno, fecha_nacimiento, genero, correo_contacto, telefono, id_cuenta_registro, fecha_creacion)
+            VALUES (NULL, @tutor_nombre, @tutor_apellido_paterno, @tutor_apellido_materno, @tutor_fecha_nacimiento, @tutor_genero, @tutor_correo, @tutor_telefono, @id_actor, @ref);
+            SET @id_tutor = SCOPE_IDENTITY();
+        END;
+        INSERT INTO dbo.cliente_sin_cuenta (nombre, apellido_paterno, apellido_materno, genero, fecha_nacimiento, telefono, correo_contacto, id_tutor, parentesco_tutor, id_cuenta_registro, fecha_creacion)
+        VALUES (@nombre, @apellido_paterno, @apellido_materno, @genero, @fecha_nacimiento, @telefono, @correo_contacto, @id_tutor,
+                CASE WHEN @menor = 1 THEN @parentesco END, @id_actor, @ref);
+        SET @id_cliente = SCOPE_IDENTITY();
+        COMMIT TRANSACTION;
+        SELECT @id_cliente AS customerId, @nombre + N' ' + @apellido_paterno + ISNULL(N' ' + @apellido_materno, N'') AS fullName, @menor AS isMinor;
+    END TRY
+    BEGIN CATCH
+        IF @propia = 1 AND XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Envoltorio que llama la aplicación (sin fecha de referencia)
+CREATE OR ALTER PROCEDURE dbo.usp_registrar_cliente_sin_cuenta
+    @hash_token binary(32),
+    @nombre nvarchar(4000),
+    @apellido_paterno nvarchar(4000),
+    @apellido_materno nvarchar(4000) = NULL,
+    @genero varchar(100),
+    @fecha_nacimiento date,
+    @telefono varchar(100) = NULL,
+    @correo_contacto nvarchar(4000) = NULL,
+    @tutor_nombre nvarchar(4000) = NULL,
+    @tutor_apellido_paterno nvarchar(4000) = NULL,
+    @tutor_apellido_materno nvarchar(4000) = NULL,
+    @tutor_genero varchar(100) = NULL,
+    @tutor_fecha_nacimiento date = NULL,
+    @tutor_telefono varchar(100) = NULL,
+    @tutor_correo nvarchar(4000) = NULL,
+    @parentesco nvarchar(4000) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_registrar_cliente_sin_cuenta_con_referencia @hash_token = @hash_token, @nombre = @nombre, @apellido_paterno = @apellido_paterno,
+        @apellido_materno = @apellido_materno, @genero = @genero, @fecha_nacimiento = @fecha_nacimiento, @telefono = @telefono, @correo_contacto = @correo_contacto,
+        @tutor_nombre = @tutor_nombre, @tutor_apellido_paterno = @tutor_apellido_paterno, @tutor_apellido_materno = @tutor_apellido_materno,
+        @tutor_genero = @tutor_genero, @tutor_fecha_nacimiento = @tutor_fecha_nacimiento, @tutor_telefono = @tutor_telefono, @tutor_correo = @tutor_correo,
+        @parentesco = @parentesco, @fecha_referencia = NULL;
+END;
+GO
+
+GRANT EXECUTE ON OBJECT::dbo.usp_registrar_cliente_sin_cuenta TO rol_portal_paciente;
+GO
+
+-- ===== Origen: 045_ticket_cliente_y_compra.sql ===== xd
+/*
+  045_ticket_cliente_y_compra.sql
+  Ticket del cliente sin cuenta y ticket de una compra de servicios (D-151; UI-R07, UI-R08):
+  - dbo.fn_ticket_cliente_sin_cuenta: lo que ya pagó un cliente sin cuenta, igual que dbo.fn_ticket_paciente (servicios pagados y ventas de medicamentos cobradas).
+  - dbo.usp_emitir_ticket_cliente_sin_cuenta: igual que dbo.usp_emitir_ticket_paciente (038): recepción o administración; un cliente que no existe es 51372.
+  - dbo.usp_ticket_compra_servicios: el ticket de una compra de servicios por su folio (SRV-), con cada servicio, su estado de pago y el total a pagar
+    en caja o ya pagado; recepción o administración; un folio que no existe es 51373. Los servicios no se cancelan ni se reembolsan (D-78).
+  No cambia tablas ni columnas. Agrega el permiso EXECUTE de los dos procedimientos para la aplicación. Se puede volver a correr.
+*/
+USE Hospital;
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- Servicios pagados (en línea o cobrados en caja) y medicamentos de ventas cobradas de un cliente sin cuenta, con el total en cada fila
+CREATE OR ALTER FUNCTION dbo.fn_ticket_cliente_sin_cuenta (@id_cliente_sin_cuenta int)
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH lineas AS (
+        SELECT CAST('service' AS varchar(10)) AS kind,
+               r.folio AS reference,
+               ss.nombre_servicio_congelado AS itemName,
+               CAST(ss.cantidad AS int) AS quantity,
+               ss.precio_unitario AS unitPrice,
+               CAST(ss.cantidad * ss.precio_unitario AS decimal(12,2)) AS lineTotal,
+               ss.fecha_creacion AS createdAt
+        FROM dbo.solicitud_servicio AS ss
+        JOIN dbo.reserva_servicio AS r ON r.id_reserva_servicio = ss.id_reserva_servicio
+        WHERE r.id_cliente_sin_cuenta = @id_cliente_sin_cuenta
+          AND EXISTS (SELECT 1 FROM dbo.linea_venta AS l2 JOIN dbo.venta AS v2 ON v2.id_venta = l2.id_venta AND v2.estado = 'finalized'
+                      WHERE l2.id_solicitud_servicio = ss.id_solicitud_servicio)
+        UNION ALL
+        SELECT 'medication', v.folio_recibo, m.nombre, lv.cantidad, lv.precio_unitario,
+               CAST(lv.cantidad * lv.precio_unitario AS decimal(12,2)), v.fecha_finalizacion
+        FROM dbo.linea_venta AS lv
+        JOIN dbo.venta AS v ON v.id_venta = lv.id_venta AND v.estado = 'finalized'
+        JOIN dbo.medicamento AS m ON m.id_medicamento = lv.id_medicamento
+        WHERE v.id_cliente_sin_cuenta = @id_cliente_sin_cuenta AND lv.id_medicamento IS NOT NULL
+    )
+    SELECT l.kind, l.reference, l.itemName, l.quantity, l.unitPrice, l.lineTotal, l.createdAt,
+           CAST(SUM(l.lineTotal) OVER () AS decimal(12,2)) AS ticketTotal
+    FROM lineas AS l
+);
+GO
+
+-- La cuenta que emite un ticket: recepción o administración activa (51016 si no; sin identificador, 51009)
+CREATE OR ALTER PROCEDURE dbo.usp_validar_emisor_ticket
+    @identificador_personal varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @identificador_personal IS NULL THROW 51009, N'Falta el identificador del personal.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.cuenta_usuario AS cu JOIN dbo.rol AS r ON r.id_rol = cu.id_rol
+                   WHERE cu.identificador_institucional = @identificador_personal AND cu.activo = 1 AND r.codigo IN ('receptionist', 'administrator'))
+        THROW 51016, N'La cuenta de personal no está disponible para emitir el ticket.', 1;
+END;
+GO
+
+-- Dos conjuntos: (1) customerId, customerName y total; (2) las líneas de dbo.fn_ticket_cliente_sin_cuenta
+CREATE OR ALTER PROCEDURE dbo.usp_emitir_ticket_cliente_sin_cuenta
+    @identificador_personal varchar(20),
+    @id_cliente_sin_cuenta int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    EXEC dbo.usp_validar_emisor_ticket @identificador_personal = @identificador_personal;
+    IF @id_cliente_sin_cuenta IS NULL OR @id_cliente_sin_cuenta < 1 THROW 51181, N'El identificador del cliente no es válido.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.cliente_sin_cuenta WHERE id_cliente_sin_cuenta = @id_cliente_sin_cuenta) THROW 51372, N'El cliente sin cuenta no existe.', 1;
+
+    SELECT c.id_cliente_sin_cuenta AS customerId,
+           CONCAT(c.nombre, N' ', c.apellido_paterno, CASE WHEN c.apellido_materno IS NULL THEN N'' ELSE N' ' + c.apellido_materno END) AS customerName,
+           CAST(ISNULL((SELECT SUM(t.lineTotal) FROM dbo.fn_ticket_cliente_sin_cuenta(c.id_cliente_sin_cuenta) AS t), 0) AS decimal(12,2)) AS total
+    FROM dbo.cliente_sin_cuenta AS c
+    WHERE c.id_cliente_sin_cuenta = @id_cliente_sin_cuenta;
+
+    SELECT t.kind, t.reference, t.itemName, t.quantity, t.unitPrice, t.lineTotal, t.createdAt
+    FROM dbo.fn_ticket_cliente_sin_cuenta(@id_cliente_sin_cuenta) AS t
+    ORDER BY t.createdAt, t.reference, t.kind, t.itemName;
+END;
+GO
+
+-- Ticket de una compra de servicios: (1) folio, persona, estado de la compra, total, lo pagado y lo que falta pagar en caja;
+-- (2) cada servicio con su laboratorio, horario, precio y si ya está pagado (en línea o en una venta cobrada)
+CREATE OR ALTER PROCEDURE dbo.usp_ticket_compra_servicios
+    @identificador_personal varchar(20),
+    @folio varchar(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @id_reserva int;
+    EXEC dbo.usp_validar_emisor_ticket @identificador_personal = @identificador_personal;
+    SELECT @id_reserva = r.id_reserva_servicio FROM dbo.reserva_servicio AS r WHERE r.folio = @folio;
+    IF @id_reserva IS NULL THROW 51373, N'No existe una compra de servicios con ese folio.', 1;
+
+    DECLARE @lineas TABLE (requestId int, service nvarchar(80), laboratory nvarchar(100), startAt datetime2(3), endAt datetime2(3),
+                           quantity int, unitPrice decimal(12,2), lineTotal decimal(12,2), paid bit, receipt varchar(20));
+    INSERT INTO @lineas
+    SELECT ss.id_solicitud_servicio, ss.nombre_servicio_congelado, ss.nombre_laboratorio_congelado, ss.fecha_inicio_programado, ss.fecha_fin_programado,
+           ss.cantidad, ss.precio_unitario, CAST(ss.cantidad * ss.precio_unitario AS decimal(12,2)),
+           CASE WHEN pl.id_reserva_servicio IS NOT NULL OR vc.folio_recibo IS NOT NULL THEN 1 ELSE 0 END,
+           vc.folio_recibo
+    FROM dbo.solicitud_servicio AS ss
+    OUTER APPLY (SELECT TOP (1) p.id_reserva_servicio FROM dbo.pago_en_linea AS p WHERE p.id_reserva_servicio = ss.id_reserva_servicio) AS pl
+    OUTER APPLY (SELECT TOP (1) v.folio_recibo FROM dbo.linea_venta AS l JOIN dbo.venta AS v ON v.id_venta = l.id_venta AND v.estado = 'finalized'
+                 WHERE l.id_solicitud_servicio = ss.id_solicitud_servicio) AS vc
+    WHERE ss.id_reserva_servicio = @id_reserva;
+
+    SELECT e.folio, e.registeredAt, e.customer, e.customerKind, e.status,
+           CAST(SUM(l.lineTotal) AS decimal(12,2)) AS total,
+           CAST(SUM(CASE WHEN l.paid = 1 THEN l.lineTotal ELSE 0 END) AS decimal(12,2)) AS paidTotal,
+           CAST(SUM(CASE WHEN l.paid = 0 THEN l.lineTotal ELSE 0 END) AS decimal(12,2)) AS dueTotal
+    FROM dbo.fn_estado_compra_servicio(SYSUTCDATETIME()) AS e
+    CROSS JOIN @lineas AS l
+    WHERE e.folio = @folio
+    GROUP BY e.folio, e.registeredAt, e.customer, e.customerKind, e.status;
+
+    SELECT requestId, service, laboratory, startAt, endAt, quantity, unitPrice, lineTotal, paid, receipt
+    FROM @lineas
+    ORDER BY startAt, requestId;
+END;
+GO
+
+GRANT EXECUTE ON OBJECT::dbo.usp_emitir_ticket_cliente_sin_cuenta TO rol_portal_paciente;
+GRANT EXECUTE ON OBJECT::dbo.usp_ticket_compra_servicios TO rol_portal_paciente;
 GO

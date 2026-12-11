@@ -170,6 +170,22 @@ describe('doctor schedules by blocks (027; SPEC-011 conducta 7)', () => {
     assert.equal(r.status, 200);
     assert.ok(r.body.length >= 3 && !r.body.some((x: { name: string }) => x.name.includes('inactivo')));
   });
+
+  it('room occupancy: a saved block is listed with its room, day, hours and doctor name; only reception reads it', async () => {
+    const rec = await login('REC-00001');
+    assert.deepEqual((await call('GET', '/api/staff/reception/rooms/occupancy', { cookie: rec })).body, []);
+    assert.equal((await call('PUT', sched('schedule'), { cookie: rec, body: { effectiveFrom: day(10), blocks: [blk(1, '07:00', '11:00')] } })).status, 200);
+    const r = await call('GET', '/api/staff/reception/rooms/occupancy', { cookie: rec });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.length, 1);
+    const [o] = r.body as Array<Record<string, unknown>>;
+    assert.equal(o!.weekday, 1);
+    assert.equal(o!.startTime, '07:00');
+    assert.equal(o!.endTime, '11:00');
+    assert.equal(o!.validTo, null);
+    assert.ok(typeof o!.doctor === 'string' && (o!.doctor as string).length > 0);
+    assert.equal((await call('GET', '/api/staff/reception/rooms/occupancy', { cookie: rec, from: OUTSIDE })).status, 403);
+  });
 });
 
 describe('the doctor absences are gone (D-132)', () => {

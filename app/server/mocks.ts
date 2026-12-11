@@ -110,8 +110,8 @@ export function listSlots(doctorId: number, date: string): Array<Omit<Slot, 'roo
   const doctor = doctors.find((d) => d.id === doctorId);
   if (!doctor || !doctor.days.includes(weekdayOf(date))) return [];
   const out: Array<Omit<Slot, 'roomId' | 'room'>> = [];
-  // Starts every 30 min while the whole 120-min block fits in the shift; overlapping starts are allowed (D-32). xd
-  for (let m = doctor.from * 60; m + DURATION_MIN <= doctor.to * 60; m += 30) {
+  // Consecutive 120-min consultations from the start of the shift, never overlapping (D-127, migration 043). xd
+  for (let m = doctor.from * 60; m + DURATION_MIN <= doctor.to * 60; m += DURATION_MIN) {
     const startAt = localClock(date, m);
     // The demo taken block stays listed on purpose, so the UI can show a SLOT_TAKEN error. xd
     const demoTaken = doctor.id === TAKEN_DOCTOR_ID && m === TAKEN_HOUR * 60;
@@ -136,7 +136,9 @@ export function bookAppointment(req: BookAppointmentRequest): BookAppointmentRes
   const local = toOffsetIso(start); // hospital-local wall clock xd
   const minuteOfDay = Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
   if (minuteOfDay % 30 !== 0 || local.slice(17, 19) !== '00') throw new AppError('VALIDATION_ERROR'); // not on the 30-min grid, as in the database xd
-  const inSchedule = doctor.days.includes(weekdayOf(local.slice(0, 10))) && minuteOfDay >= doctor.from * 60 && minuteOfDay + DURATION_MIN <= doctor.to * 60;
+  // Off the consecutive two-hour starts of the shift the database finds no schedule block either (D-127, 043) xd
+  const inSchedule = doctor.days.includes(weekdayOf(local.slice(0, 10))) && minuteOfDay >= doctor.from * 60 && minuteOfDay + DURATION_MIN <= doctor.to * 60
+    && (minuteOfDay - doctor.from * 60) % DURATION_MIN === 0;
   if (!inSchedule) throw new AppError('OUTSIDE_DOCTOR_SCHEDULE');
 
   const now = new Date();

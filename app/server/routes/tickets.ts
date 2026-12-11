@@ -3,14 +3,15 @@
 // administrator issue it through usp_emitir_ticket_paciente (038_rubrica_3p.sql), which accepts both roles; the database sums the total and the app identity
 // has no SELECT on patients (D-51). Reception sees only the ticket lines. xd
 import { Router } from 'express';
-import type { PatientTicket } from '../../shared/contract.js';
+import type { PatientTicket, ServicePurchaseTicket } from '../../shared/contract.js';
 import { requireStaffRole } from '../auth.js';
 import { config } from '../config.js';
 import { execProc, sql } from '../db.js';
-import { PROC_ISSUE_PATIENT_TICKET } from '../dbNames.js';
+import { PROC_ISSUE_PATIENT_TICKET, PROC_ISSUE_WALK_IN_TICKET, PROC_SERVICE_PURCHASE_TICKET } from '../dbNames.js';
 import { AppError } from '../errors.js';
 import { toOffsetIso } from '../time.js';
 import { onBadPathEncoding, parseIdText } from './catalog.js';
+import { buyerQuery, findBuyers } from './cashier.js';
 
 export const ticketsRouter = Router();
 
@@ -47,6 +48,60 @@ export async function runTicketWithProcedure(exec: typeof execProc, identifier: 
   }));
   return { patientId: Number(head.patientId), patientName: String(head.patientName), issuedAt: toOffsetIso(new Date()), lines, total: Number(head.total) };
 }
+
+// GET /api/staff/tickets/customers?q=: patients (name or e-mail) and customers without an account (name or telephone), at most 20 each, so reception and the
+// administrator choose whose ticket to issue instead of typing a number (D-151)
+ticketsRouter.get('/tickets/customers', requireStaffRole('receptionist', 'administrator'), async (req, res) => {
+  res.json(await findBuyers(buyerQuery(req)));
+});
+
+const toLines = (rows: Row[]): PatientTicket['lines'] => rows.map((r) => ({
+  kind: r.kind === 'service' ? 'service' : 'medication', reference: String(r.reference), itemName: String(r.itemName), quantity: Number(r.quantity),
+  unitPrice: Number(r.unitPrice), lineTotal: Number(r.lineTotal), createdAt: iso(r.createdAt),
+}));
+
+function actorOf(req: { actor?: { identifier?: string | null } }): string {
+  if (!req.actor?.identifier) throw new AppError('SESSION_INVALID');
+  return req.actor.identifier;
+}
+
+// GET /api/staff/tickets/walk-ins/:id: the ticket of a customer without an account (D-151): its paid services and medication sales
+ticketsRouter.get('/tickets/walk-ins/:id', requireStaffRole('receptionist', 'administrator'), async (req, res) => {
+  const id = parseIdText(req.params.id);
+  const identifier = actorOf(req);
+  if (config.useMocks) {
+    if (id !== 1) throw new AppError('TICKET_CUSTOMER_NOT_FOUND');
+    const body: PatientTicket = { customerKind: 'walk_in', patientId: 1, patientName: 'Cliente Demo Sin Cuenta', issuedAt: toOffsetIso(new Date()), lines: [], total: 0 };
+    return res.json(body);
+  }
+  const sets = await execProc<Row>(PROC_ISSUE_WALK_IN_TICKET, { identificador_personal: { type: sql.VarChar(20), value: identifier }, id_cliente_sin_cuenta: { type: sql.Int, value: id } });
+  const head = sets[0]?.[0];
+  if (!head) throw new AppError('INTERNAL_ERROR');
+  const body: PatientTicket = { customerKind: 'walk_in', patientId: Number(head.customerId), patientName: String(head.customerName), issuedAt: toOffsetIso(new Date()),
+    lines: toLines(sets[1] ?? []), total: Number(head.total) };
+  res.json(body);
+});
+
+const PURCHASE_FOLIO = /^SRV-\d{4}-\d{6}$/;
+
+// GET /api/staff/tickets/purchases/:folio: the ticket of one service purchase, with what is paid and what is still due at the cashier (D-151)
+ticketsRouter.get('/tickets/purchases/:folio', requireStaffRole('receptionist', 'administrator'), async (req, res) => {
+  const folio = String(req.params.folio);
+  if (!PURCHASE_FOLIO.test(folio)) throw new AppError('VALIDATION_ERROR');
+  const identifier = actorOf(req);
+  if (config.useMocks) throw new AppError('TICKET_PURCHASE_NOT_FOUND');
+  const sets = await execProc<Row>(PROC_SERVICE_PURCHASE_TICKET, { identificador_personal: { type: sql.VarChar(20), value: identifier }, folio: { type: sql.VarChar(20), value: folio } });
+  const head = sets[0]?.[0];
+  if (!head) throw new AppError('INTERNAL_ERROR');
+  const body: ServicePurchaseTicket = {
+    folio: String(head.folio), registeredAt: iso(head.registeredAt), customer: String(head.customer),
+    customerKind: head.customerKind === 'walk_in' ? 'walk_in' : 'patient', status: String(head.status), issuedAt: toOffsetIso(new Date()),
+    lines: (sets[1] ?? []).map((r) => ({ service: String(r.service), laboratory: String(r.laboratory), startAt: iso(r.startAt), endAt: iso(r.endAt),
+      quantity: Number(r.quantity), unitPrice: Number(r.unitPrice), lineTotal: Number(r.lineTotal), paid: Boolean(r.paid), receipt: r.receipt === null ? null : String(r.receipt) })),
+    total: Number(head.total), paidTotal: Number(head.paidTotal), dueTotal: Number(head.dueTotal),
+  };
+  res.json(body);
+});
 
 ticketsRouter.get('/tickets/patients/:id', requireStaffRole('receptionist', 'administrator'), async (req, res) => {
   const id = parseIdText(req.params.id);

@@ -131,12 +131,15 @@ export function phoneDigits(text: string): string | null {
 
 // GET /api/staff/cashier/buyers?q= (2 to 100 characters): patients by name or e-mail and walk-in customers by name or telephone (D-119 point 1); xd
 // at most 20 each. The telephone only filters and is never returned xd
-cashierRouter.get('/cashier/buyers', requireStaffRole('cashier'), async (req, res) => {
+export function buyerQuery(req: Request): string {
   const q = req.query.q;
   if (typeof q !== 'string' || q.trim().length < 2 || q.trim().length > 100) throw new AppError('VALIDATION_ERROR');
-  cashierIdentifier(req);
-  const text = q.trim();
-  if (config.useMocks) return res.json(mock.searchBuyers(text, phoneDigits(text)));
+  return q.trim();
+}
+
+// Patients by name or e-mail and walk-in customers by name or telephone, at most 20 each; caja and recepción share it
+export async function findBuyers(text: string): Promise<CashierBuyer[]> {
+  if (config.useMocks) return mock.searchBuyers(text, phoneDigits(text));
   const pattern = `%${text.replace(/[\\%_[]/g, (c) => `\\${c}`)}%`;
   const pool = await getPool();
   const patients = await pool.request().input('q', sql.NVarChar(300), pattern).query(
@@ -149,7 +152,18 @@ cashierRouter.get('/cashier/buyers', requireStaffRole('cashier'), async (req, re
     ...patients.recordset.map((r): CashierBuyer => ({ kind: 'patient', id: Number(r.patientId), fullName: String(r.fullName), email: textOrNull(r.email) })),
     ...customers.recordset.map((r): CashierBuyer => ({ kind: 'walk_in', id: Number(r.customerId), fullName: String(r.fullName), email: null })),
   ];
-  res.json(body);
+  return body;
+}
+
+cashierRouter.get('/cashier/buyers', requireStaffRole('cashier'), async (req, res) => {
+  const text = buyerQuery(req);
+  cashierIdentifier(req);
+  res.json(await findBuyers(text));
+});
+
+// GET /api/staff/reception/buyers?q=: the same search for «Compra de servicios», so reception finds the person by name instead of asking for a number
+cashierRouter.get('/reception/buyers', requireStaffRole('receptionist'), async (req, res) => {
+  res.json(await findBuyers(buyerQuery(req)));
 });
 
 // GET /api/staff/cashier/medications: active medications with stock and inventory (UI-K06) xd
